@@ -5,7 +5,7 @@ from sqlmodel import func, select
 from agent.agent import RouteAgent
 from app.models.tables import CatalogueItem, Consent, Lot, Shop
 from app.seed import demo_data
-from tests.demo_ids import ROUTE_ID
+from tests.demo_ids import BANSAL, ROUTE_ID
 
 pytestmark = pytest.mark.db
 
@@ -69,3 +69,19 @@ async def test_persist_lots_writes_back(seeded):
         await s.commit()
     twin2 = await _twin()
     assert twin2.stock(sharma, "parle_g_10") == 11
+
+
+async def test_shop_without_data_use_consent_is_left_out_of_the_twin(seeded):
+    """Refusing data use: the shop's sales are not used for rates and it gets no offers (ARCHITECTURE §8.3)."""
+    from app.db import sessionmaker
+    from app.models.base import utcnow
+
+    async with sessionmaker()() as s:
+        c = (await s.exec(select(Consent).where(Consent.kind == "data_use", Consent.shop_id == BANSAL))).one()
+        c.revoked_at = utcnow()
+        await s.commit()
+    twin = await _twin()
+    assert str(BANSAL) not in twin.shops
+    assert not any(k[0] == str(BANSAL) for k in twin.rates)
+    assert not any(lt.shop_id == str(BANSAL) for lt in twin.lots)
+    assert all(r.shop_id != str(BANSAL) for r in RouteAgent(twin).run_cycle())

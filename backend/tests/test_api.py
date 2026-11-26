@@ -387,3 +387,28 @@ async def test_demo_reset_is_hidden_outside_demo_mode(seeded, client, login, mon
 async def test_problem_json_for_unknown_paths(seeded, client):
     r = await client.get("/v1/nope")
     assert r.status_code == 404 and r.headers["content-type"].startswith("application/problem+json")
+
+
+async def test_concurrent_retries_run_the_change_once(seeded, client, login):
+    """Two copies of the same outbox item racing: one runs, the other gets the stored response."""
+    import asyncio
+
+    h = {**await login(SHARMA_OWNER), "Idempotency-Key": str(uuid.uuid4())}
+    body = {"lot_id": str(SHARMA_LOT), "counted_qty": 5, "observed_at": _now()}
+    a, b = await asyncio.gather(client.post("/v1/stock-counts", headers=h, json=body),
+                                client.post("/v1/stock-counts", headers=h, json=body))
+    assert a.status_code == b.status_code == 201 and a.json() == b.json()
+    page = (await client.get(f"/v1/shops/{SHARMA}/stock-counts", headers=h)).json()
+    assert len(page["items"]) == 1
+
+
+async def test_consent_changes_emit_events(seeded, client, login):
+    h = await login(SHARMA_OWNER)
+    live = [c for c in (await client.get(f"/v1/shops/{SHARMA}/consents", headers=h)).json() if c["live"]]
+    data_use = next(c for c in live if c["kind"] == "data_use")
+    await client.post(f"/v1/consents/{data_use['id']}/revoke", headers=h)
+    ev = (await events())[-1]
+    assert ev.type == "consent.changed" and ev.payload == {"shop_id": str(SHARMA), "kind": "data_use", "live": False}
+    assert ev.audiences == [f"route:{ROUTE_ID}", f"shop:{SHARMA}"]
+    await client.post(f"/v1/consents/{data_use['id']}/revoke", headers=h)  # no change, no event
+    assert (await events())[-1].id == ev.id

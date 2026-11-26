@@ -66,32 +66,41 @@ def body_hash(*parts: bytes | str) -> str:
     return h.hexdigest()
 
 
-async def idempotent_replay(p: Principal, request: Request, key: uuid.UUID | None,
-                            digest: str) -> tuple[Idem | None, JSONResponse | None]:
-    """Same key and body → the stored response. Same key, other body → 422. Still running → 409."""
-    if key is None:
-        return None, None
-    idem = Idem(endpoint=f"{request.method} {request.url.path}", key=key, body_hash=digest)
+async def _stored(p: Principal, idem: Idem) -> JSONResponse | None:
     rec = (await p.session.exec(select(IdempotencyRecord).where(
         IdempotencyRecord.actor_user_id == p.id, IdempotencyRecord.endpoint == idem.endpoint,
-        IdempotencyRecord.key == key))).first()
+        IdempotencyRecord.key == idem.key))).first()
     if rec is None:
-        return idem, None
-    if rec.body_hash != digest:
+        return None
+    if rec.body_hash != idem.body_hash:
         raise ApiError(422, "idempotency_mismatch", "This key was used with a different request")
     if rec.status != "completed" or rec.response_status is None:
         raise ApiError(409, "idempotency_in_progress", "The first request with this key is still running")
-    return idem, JSONResponse(rec.response_body, status_code=rec.response_status,
-                              headers={"Idempotent-Replayed": "true"})
+    return JSONResponse(rec.response_body, status_code=rec.response_status, headers={"Idempotent-Replayed": "true"})
+
+
+async def idempotent_replay(p: Principal, request: Request, key: uuid.UUID | None,
+                            digest: str) -> tuple[Idem | None, JSONResponse | None]:
+    """Same key and body → the stored response. Same key, other body → 422. Still running → 409.
+
+    This early check saves work; the authoritative check runs again inside `route_write` after the route row is
+    locked, so two concurrent retries (even on two API instances) can't both run the change."""
+    if key is None:
+        return None, None
+    idem = Idem(endpoint=f"{request.method} {request.url.path}", key=key, body_hash=digest)
+    return idem, await _stored(p, idem)
 
 
 async def route_write(request: Request, p: Principal, route_id: uuid.UUID, mutate: Mutation[T],
-                      idem: Idem | None = None, status_code: int = 200) -> T:
+                      idem: Idem | None = None, status_code: int = 200) -> T | JSONResponse:
     session: AsyncSession = p.session
     lock = route_locks(request).setdefault(route_id, asyncio.Lock())
     async with lock:
         try:
             route = (await session.exec(select(Route).where(Route.id == route_id).with_for_update())).one()
+            if idem is not None and (replay := await _stored(p, idem)) is not None:
+                await session.rollback()
+                return replay  # a retry that waited on the route lock while the first request finished
             result, drafts = await mutate(route)
             events = append_events(session, p, route, drafts)
             if idem is not None:
@@ -102,9 +111,8 @@ async def route_write(request: Request, p: Principal, route_id: uuid.UUID, mutat
             await session.commit()
         except IntegrityError as exc:
             await session.rollback()
-            if idem is not None and "idempotency_record" in str(exc.orig):
-                raise ApiError(409, "idempotency_in_progress", "The first request with this key is still running") from None
-            raise ApiError(409, "conflict", "This change clashes with another one", str(exc.orig).split("\n")[0]) from None
+            raise ApiError(409, "conflict", "This change clashes with another one",
+                           str(exc.orig).split("\n")[0]) from None
         except BaseException:
             await session.rollback()
             raise

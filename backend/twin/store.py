@@ -65,18 +65,20 @@ async def load_twin(session: AsyncSession, route_id: uuid.UUID) -> RouteTwin:
              for c in (await session.exec(select(CatalogueItem).where(
                  CatalogueItem.distributor_id == route.distributor_id))).all()}
 
-    shop_rows = (await session.exec(select(Shop).where(Shop.route_id == route.id,
-                                                       Shop.distributor_id == route.distributor_id))).all()
-    shop_ids = [s.id for s in shop_rows]
+    route_shops = (await session.exec(select(Shop).where(Shop.route_id == route.id,
+                                                         Shop.distributor_id == route.distributor_id))).all()
+    # Only shops with a live data_use consent are in the twin: without it, a shop's sales stay on its own
+    # phone, are never used for rates, and it neither gives nor receives offers (ARCHITECTURE §8.3).
     sharing = set((await session.exec(select(Consent.shop_id).where(
-        Consent.shop_id.in_(shop_ids), Consent.kind == "data_use", Consent.revoked_at.is_(None)))).all()) \
-        if shop_ids else set()
+        Consent.shop_id.in_([s.id for s in route_shops]), Consent.kind == "data_use",
+        Consent.revoked_at.is_(None)))).all()) if route_shops else set()
+    shop_rows = [s for s in route_shops if s.id in sharing]
+    shop_ids = [s.id for s in shop_rows]
     shops = {}
     for s in shop_rows:
         x, y = km_from_depot(route.depot_lat, route.depot_lng, s.lat, s.lng)
         shops[str(s.id)] = TwinShop(id=str(s.id), name=s.name, x=x, y=y, weekly_budget=s.weekly_budget_paise // 100,
-                                    spent_this_week=s.spent_this_week_paise // 100,
-                                    consent_share_sales=s.id in sharing)
+                                    spent_this_week=s.spent_this_week_paise // 100, consent_share_sales=True)
 
     lots = [TwinLot(id=str(lot.id), shop_id=str(lot.shop_id), item_id=b.item_id, batch=b.batch_code, qty=lot.qty,
                     expiry_day=(b.expiry_on - today).days, reserved_qty=lot.reserved_qty)

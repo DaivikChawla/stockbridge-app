@@ -366,8 +366,8 @@ export interface paths {
         put?: never;
         /**
          * Grant Consent
-         * @description The owner agrees. A helper can record it while the owner is present (`assisted_by` is the helper).
-         *     Granting a kind that is already live returns the live grant (200), so outbox retries are safe.
+         * @description The owner agrees. A helper can record it while the owner is present (`assisted_by` is the helper;
+         *     journey h). Granting a kind that is already live returns the live grant (200), so outbox retries are safe.
          */
         post: operations["grant_consent"];
         delete?: never;
@@ -2790,6 +2790,16 @@ export interface operations {
             };
             /** @description Not found (or not yours) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
