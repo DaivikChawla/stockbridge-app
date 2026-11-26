@@ -54,7 +54,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - The demo distributor's selling-rate window is 28 days, not 14. With whole units it reproduces the prototype's rates exactly, and slow movers need it.
 - Phone numbers are unique across distributors.
 
-**Gates:** backend ruff ✓ · 80 passed (17 pure + 63 on local Postgres 16; CI on Postgres 17) ✓ · both evals ✓ (same numbers) · web lint/typecheck ✓ with the generated types · contract check ✓ · android: CI only · plan reviewed by codex ✓ / agy ✓ (`docs/reviews/2026-11-27-p12-plan-decision.md`) · PR diff reviewed by codex ✓ / agy ✓ / fresh subagent ✓ (`docs/reviews/2026-11-27-p12-pr-decision.md`), fixes applied
+**Gates:** backend ruff ✓ · 80 passed (17 pure + 63 on local Postgres 16; CI on Postgres 17) ✓ · both evals ✓ (same numbers) · web lint/typecheck ✓ with the generated types · contract check ✓ · CI green on PR #38: backend test ✓, contract ✓, web build ✓, android build ✓ (core:model compiles with kotlinx-serialization) · plan reviewed by codex ✓ / agy ✓ (`docs/reviews/2026-11-27-p12-plan-decision.md`) · PR diff reviewed by codex ✓ / agy ✓ / fresh subagent ✓ (`docs/reviews/2026-11-27-p12-pr-decision.md`), fixes applied
 **Blockers / questions for Daivik:** approve or amend ADR-014. Seeded phone numbers are `+91 90000 00xxx` placeholders; OTPs are simulated and never sent.
 
 ---
