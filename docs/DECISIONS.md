@@ -1,0 +1,86 @@
+# DECISIONS: architecture decision records
+
+Each entry: context, decision, consequences, status. A change to the stack or the API contract needs a new entry here approved by Daivik (AGENTS.md §4). Newer entries can supersede older ones; old entries are never deleted.
+
+| # | Decision | Status | Date |
+|---|---|---|---|
+| 001 | Native Kotlin + Jetpack Compose for both Android apps | Accepted | 2026-11-25 |
+| 002 | Online-first, with a Room outbox and idempotency keys | Accepted | 2026-11-25 |
+| 003 | FastAPI + SQLModel on Postgres (Supabase) | Accepted | 2026-11-25 |
+| 004 | One contract, generated from FastAPI | Accepted | 2026-11-26 |
+| 005 | Sarvam streaming STT, with on-device speech as the second path | Accepted | 2026-11-26 |
+| 006 | NVIDIA NIM for LLM calls, rule parser as fallback | Accepted | 2026-11-25 |
+| 007 | Lyzr for owner messaging only | Accepted | 2026-11-26 |
+| 008 | MapLibre with free tiles | Accepted | 2026-11-26 |
+| 009 | Firebase Cloud Messaging for push | Accepted | 2026-11-26 |
+| 010 | One API process, transactional event outbox, per-route lock | Accepted | 2026-11-26 |
+| 011 | Speech proxied through the API; audio and transcripts never stored | Accepted | 2026-11-26 |
+| 012 | Approval reserves stock; only confirmed counts move it | Accepted | 2026-11-26 |
+| 013 | No field interviews; E1/E3 on desk research; team-recorded speech clips | Accepted | 2026-11-26 |
+
+---
+
+## ADR-001: Native Kotlin + Jetpack Compose
+**Context.** The live demo runs on a Galaxy S24 at 120 Hz. The shop app needs a `NotificationListenerService` (UPI alerts), a foreground microphone service and Android `SpeechRecognizer`. The judges score working prototype and polish.
+**Decision.** Kotlin, Jetpack Compose, Material 3 Expressive (material3 1.5.x), Hilt, type-safe Navigation Compose, Ktor client + kotlinx.serialization, Coil, DataStore, Room for cache and outbox. Two apps (`app-shop`, `app-delivery`) in one Gradle project with shared `core/*` modules. Min SDK 29.
+**Consequences.** Full access to the native services the core features need, and Compose motion that holds 120 Hz. No iOS. Cross-platform frameworks (Flutter, React Native) were rejected: the notification listener and foreground mic service would need native bridges anyway, and the team's design system is Compose-first.
+
+## ADR-002: Online-first, with an outbox
+**Context.** Kirana networks are patchy (booklet condition C3), but the agent, the twin and the live demo all need a single shared truth. Offline-first sync (CRDTs, conflict resolution) would cost days we don't have.
+**Decision.** The server is the source of truth and every screen is live. Room holds a start-up cache and an outbox for exactly four kinds of write: sales, answers to offers, delivery counts and confirmations, stock counts. Each outbox row carries a device-made `Idempotency-Key`. Offline sales are Manual mode only. Details: ARCHITECTURE §7.
+**Consequences.** The airplane-mode beat (F6) works without a sync engine. Auto mode is unavailable offline (it needs Sarvam). An offline answer to an offer that changed meanwhile gets `409 request_closed` and the owner sees "This offer changed". Never cut a feature or animation to support offline use.
+
+## ADR-003: FastAPI + Postgres (Supabase)
+**Context.** The agent, planner (OR-Tools) and evals are already Python. We need relational data (lots, moves, documents), transactions and a free hosted database.
+**Decision.** FastAPI with SQLModel on Postgres hosted by Supabase (Mumbai region, pooler URL), Alembic migrations for every schema change. API on Azure App Service (Central India) from Azure for Students credit. Web on Vercel.
+**Consequences.** One language for agent and API; the pure core is reused unchanged by tests and evals. Supabase's free tier pauses after a week idle, so a scheduled ping is needed. Supabase's own client libraries and row-level security are not used for app access; all access goes through the API so privacy rules live in one place.
+
+## ADR-004: One contract, generated from FastAPI
+**Context.** Three clients in two languages will drift from a hand-written API if each reads its own copy.
+**Decision.** `backend/openapi.json` is generated from FastAPI and committed. Web types come from `openapi-typescript` into `web/src/lib/api/`; Android models are kotlinx.serialization classes in `core/model`. Generated files are never hand-edited. `backend/openapi.draft.yaml` (this prompt) is **design input only**: prompt 12 implements it in FastAPI, generates `openapi.json`, and deletes the draft. WebSocket message schemas are generated from the same Pydantic models.
+**Consequences.** A change to the API is a change to Python models plus a regenerate; CI fails if `openapi.json` is stale. The draft can be wrong in small ways without harm, because it is replaced.
+
+## ADR-005: Sarvam streaming STT, with on-device speech as the second path
+**Context.** Counter speech is code-mixed Hindi, Punjabi and English with brand names. Speech is the largest running cost (ARCHITECTURE §12).
+**Decision.** MUST: Sarvam Saaras streaming STT with the distributor's catalogue (aliases, local names) as keyterms, then the LLM parse, then the rule parser. On-device voice activity detection gates streaming so only speech is sent. SHOULD: Android `SpeechRecognizer` (free, on-device) as a second path, chosen per shop.
+**Consequences.** Best accuracy for code-mixed speech on the demo path. Cost per shop is dominated by streamed audio minutes, so VAD is required, and the on-device path is the main cost lever at scale. Results on team-recorded clips are reported with their label (ADR-013).
+
+## ADR-006: NVIDIA NIM for LLM calls
+**Context.** The parser needs a capable instruction model for code-mixed text, constrained to catalogue ids. The team has free NIM access; the prototype already uses its OpenAI-compatible API (`stockbridge/llm.py`).
+**Decision.** NIM through the OpenAI-compatible endpoint, model chosen by environment variable, 12 s timeout, JSON output validated against catalogue ids. On any failure the rule parser runs silently. The LLM never decides prices, pack sizes or moves: the checksum and the planner do.
+**Consequences.** No vendor lock-in beyond an env var. The demo never breaks on a slow free API. Token volume per shop is tracked in prompt 17.
+
+## ADR-007: Lyzr for owner messaging only
+**Context.** The organisers offer Lyzr credits. The booklet rewards acting in external systems, but the agent's decisions must stay deterministic and testable.
+**Decision.** If credits arrive, a Lyzr agent writes the wording of owner messages (vernacular, tone) from the request's message key and parameters. It never chooses moves, quantities or prices, and it never sees another shop's data. Without credits, messages come from our own i18n templates and any Lyzr surface is tagged "Simulated".
+**Consequences.** A clean place to show the platform without risking the core loop. It is fourth in the PRD cut order.
+
+## ADR-008: MapLibre with free tiles
+**Context.** The delivery app and dashboard can show the route on a map (SHOULD). Google Maps needs billing; Mapbox has usage limits and a proprietary SDK licence.
+**Decision.** MapLibre Android and MapLibre GL JS with a free tile source (OpenFreeMap or a MapTiler free key), attribution shown.
+**Consequences.** No billing account. Tile style and attribution must follow the provider's terms. The ordered stop list, not the map, remains the delivery app's main screen.
+
+## ADR-009: Firebase Cloud Messaging for push
+**Context.** WebSockets only reach an app that is open. An owner should hear about a new offer, and a driver about a route change, with the app closed.
+**Decision.** FCM (SHOULD). Push carries only an id and a short localised title; the app fetches details over the authenticated API. WebSocket stays the path for live updates while open.
+**Consequences.** No personal or sales data in push payloads. The demo works without FCM because all three phones keep their apps open.
+
+## ADR-010: One API process, transactional event outbox, per-route lock
+**Context.** Three phones and a dashboard must see the same state within a second, with concurrent answers, re-plans and confirmations. We have 14 days and three builders. Review (`docs/reviews/2026-11-26-p02-plan-decision.md`) showed Supabase's transaction pooler doesn't keep session advisory locks.
+**Decision.** One FastAPI process hosts REST, the WebSocket hub, the speech proxy and the agent worker loop. Every write takes a per-route `asyncio.Lock`, then one short transaction that locks the route row, writes domain rows and `event` rows, and bumps `route.event_seq`. After commit the hub sends the events, projected per audience. The agent cycle row is the durable job. CP-SAT and LLM calls run outside transactions. Clients reconcile by snapshot + `as_of_seq`. Details: ARCHITECTURE §3–5.
+**Consequences.** No Redis, broker or worker container. One instance is a single point of failure, accepted for the prototype. The scale path (advisory xact locks, LISTEN/NOTIFY or Azure Web PubSub, worker pool, event replay) is written in ARCHITECTURE §13 and needs no API change.
+
+## ADR-011: Speech proxied through the API; audio and transcripts never stored
+**Context.** Consent rules: audio is processed and deleted, never stored; minimal data. A Sarvam key on a phone could be extracted.
+**Decision.** The shop app streams PCM frames to `/v1/speech/stream`; the API relays them to Sarvam from memory and returns partial and final transcripts and parsed items. No audio is written to disk, the database or logs. Raw transcripts are not stored; only the matched words per sale line (60 chars max). The endpoint refuses to start without a live microphone consent.
+**Consequences.** One extra network hop (same region, small). The server holds the only Sarvam key. Evals use team-recorded clips stored separately with the team's consent, not counter audio.
+
+## ADR-012: Approval reserves stock; only confirmed counts move it
+**Context.** The prototype moves units in the twin as soon as both owners approve (`stockbridge/agent.py`, `_commit_ready`). Both reviewers flagged that a missed pick-up or a short count would leave the twin wrong.
+**Decision.** A move goes `proposed → approved → picked_up → delivered` (or `discrepancy` / `cancelled`). Approval reserves units on the source lot; a pick-up confirmed by the holder removes them; a drop confirmed by the receiver adds them. The driver's count alone changes nothing. Documents are drafted at approval and revised to the delivered quantity.
+**Consequences.** The dashboard shows reserved and in-transit stock honestly. The delivery beat needs the owner's tap on the shop app, which the demo script already has.
+
+## ADR-013: No field interviews; desk research for E1/E3; team-recorded speech clips
+**Context.** The team has no time to visit shops in the prototype window (decision of 26 Nov; `PROGRESS.md`, prompt 05 rewritten). The PRD planned 10 kirana and 2 distributor interviews for problem relevance (E1) and business model (E3), and counter clips for the speech eval.
+**Decision.** No field interviews. E1 and E3 rest on desk research (`docs/research/MARKET.md`) and are expected to score lower; we say so rather than overstate. The speech eval uses 30 clips recorded by the three of us from a script (prompt 05: `docs/field/clip_script.md`, `clips_truth.csv`), labelled "team-recorded, not real shop counters" everywhere they appear.
+**Consequences.** PRD §7 keeps the interview questions as open gaps and deck assumptions. Pricing stays an ESTIMATE. The eval page and `EvalResult.label` carry the `team_recorded_clips` label. If a field visit becomes possible later, a new ADR supersedes this one.
