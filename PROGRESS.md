@@ -16,6 +16,31 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-11-26 · p01 plan master · Parv (Claude Code, Parv's session)
+**Branch / PR:** p01-plan-master · PR link in the PR list
+**Done:**
+- `docs/PRD.md`: personas, MUST/SHOULD/COULD/OUT for the 4 surfaces, journeys a–j (numbers from running the seed), criteria map for every CRITERIA line, non-functional targets, simulated vs real, open questions.
+- New **release gate (PRD §0):** one vertical slice must pass 5 rehearsals before any SHOULD work starts. Target 9 Dec.
+- `docs/DEMO_SCRIPT.md`: 3-minute demo in 3 acts and 5-minute finale (F1–F10), with devices, lines, screens, criteria and fallbacks.
+- Plan reviewed by Codex and Gemini; reconciliation in `docs/reviews/2026-11-26-p01-plan-decision.md`.
+**Not done / next step:**
+- Daivik: read PRD §0 and §2 (MUST) and say if they are achievable; then prompt 02.
+- Daivik: copy the PRD cut order (adds "reorder UI" and "clearance-specific UI") into `playbook/MASTER_WORKFLOW.md` §7.
+- Parv (prompt 05): record 20–30 consented counter clips at the 27–28 Nov interviews, so evals v2 (prompt 17) has them before 5 Dec. Use the PRD §7 questions.
+- Prompt 31: the demo sale should say "ek surf ek good day" (Surf first), so the one-tap question is about Surf; `SAMPLE_SALES` currently asks about Good Day.
+**Decisions:**
+- Single STT path in MUST (Sarvam with keyterms); on-device SpeechRecognizer is SHOULD.
+- FCM, MapLibre, clearance UI, Tally export and dashboard languages are SHOULD.
+- MUST adds a one-screen helper stock check (C4) and a refusal card on the dashboard.
+- Pricing: ₹150 per active shop for distributors above ~₹10 Cr turnover is primary; outcome fee and brand co-pay are tested in interviews.
+**Gates:** docs only, no code changed · backend tests ✓ · reviewed by codex ✓ / agy ✓
+**Blockers / questions for Daivik:**
+- `docs/round2_requirements.md` is still missing; booklet questions are PRD §7, items 13–18.
+- How many Android phones can we use for the demo? The script needs 3 plus a laptop.
+- `scripts/ask-codex.sh`: the default model in `~/.codex/config.toml` is refused on a ChatGPT account. Pass a supported model with `-m` (or change the config) until the script takes a model option.
+
+---
+
 ## 2026-11-26 · p04 market research · Parv
 **Branch / PR:** p04-market-research
 **Done:** `docs/research/MARKET.md`: the raw deep-research report (`docs/research/raw/research_brief.md`) fact-checked source by source. Contents: 10 deck numbers with labels (VERIFIED / VENDOR CLAIM / ESTIMATE), competitor table, rebuilt market size (₹702 Cr India / ~₹15 Cr Punjab, counting each shop once), ROI check at ₹150/shop/month, and a corrections log. Major fixes: VoiceKhata is now free; Punjab counts use the 2.19% population share; the ₹3,645 Cr figure (counts shops several times) moved to the appendix.
