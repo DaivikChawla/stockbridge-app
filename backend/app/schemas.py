@@ -1,0 +1,375 @@
+"""API request and response shapes. One schema per audience where audiences differ (ARCHITECTURE §8.1).
+
+Money is integer paise, times are UTC (`*_at`), calendar dates are IST (`*_on`).
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, date, datetime
+from typing import Annotated, Literal
+
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
+
+from app.models.enums import ConsentKind, LotSource, Role, StockCountStatus
+from app.models.enums import Locale as LocaleEnum
+
+Phone = Annotated[str, StringConstraints(pattern=r"^\+[1-9][0-9]{7,14}$")]
+Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9_]{2,40}$")]
+Paise = Annotated[int, Field(ge=0)]
+LocalNames = dict[LocaleEnum, list[str]]
+
+
+def _utc(d: datetime) -> datetime:
+    return d.replace(tzinfo=UTC) if d.tzinfo is None else d.astimezone(UTC)
+
+
+# Every time the API returns is UTC, whatever the database session's time zone.
+Utc = Annotated[datetime, AfterValidator(_utc)]
+
+
+class Out(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ---------------------------------------------------------------- auth
+
+
+class OtpRequest(BaseModel):
+    phone: Phone
+
+
+class OtpRequested(BaseModel):
+    simulated: bool = Field(description="True in demo mode: no SMS is sent and the code is fixed")
+    label: str | None = Field(None, description='"Simulated OTP" when simulated')
+
+
+class OtpVerify(BaseModel):
+    phone: Phone
+    code: Annotated[str, StringConstraints(pattern=r"^[0-9]{4,8}$")]
+
+
+class UserOut(Out):
+    id: uuid.UUID
+    phone: str
+    name: str
+    role: Role
+    helper_org: str | None = None
+    locale: LocaleEnum
+    disabled: bool = False
+
+
+class DistributorBrief(Out):
+    id: uuid.UUID
+    name: str
+    synthetic: bool = Field(description="Seeded demo data: clients show a 'Synthetic data' tag")
+
+
+class ShopBrief(Out):
+    id: uuid.UUID
+    name: str
+    route_id: uuid.UUID
+
+
+class RouteBrief(Out):
+    id: uuid.UUID
+    name: str
+
+
+class Me(BaseModel):
+    user: UserOut
+    distributor: DistributorBrief
+    shops: list[ShopBrief]
+    routes: list[RouteBrief]
+
+
+class SessionOut(BaseModel):
+    token: str
+    token_type: Literal["bearer"] = "bearer"
+    expires_at: Utc
+    simulated_otp: bool
+    me: Me
+
+
+# ---------------------------------------------------------------- distributor, routes, shops, users
+
+
+class Policy(BaseModel):
+    """Twin policy (twin.Policy). Unknown keys are rejected."""
+
+    model_config = ConfigDict(extra="forbid")
+    return_window_days: int = Field(30, ge=0, le=365)
+    min_sell_days: int = Field(7, ge=0, le=365)
+    lead_days: int = Field(2, ge=0, le=30)
+    clearance_discount: float = Field(0.6, gt=0, le=1)
+    rate_window_days: int = Field(14, ge=1, le=90)
+    horizon_days: int = Field(90, ge=1, le=730)
+
+
+class DistributorOut(Out):
+    id: uuid.UUID
+    name: str
+    city: str
+    gstin: str | None
+    policy: Policy
+    synthetic: bool
+
+
+class DistributorUpdate(BaseModel):
+    policy: Policy
+
+
+class RouteOut(Out):
+    id: uuid.UUID
+    name: str
+    depot_lat: float
+    depot_lng: float
+    visit_days: list[int]
+    twin_today: date | None = Field(None, description="Demo only: the pinned 'today' of the seed")
+
+
+class ShopOut(Out):
+    id: uuid.UUID
+    route_id: uuid.UUID
+    name: str
+    shop_type: str
+    address: str
+    lat: float
+    lng: float
+    languages: list[LocaleEnum]
+    weekly_budget_paise: int
+    spent_this_week_paise: int
+    budget_left_paise: int
+    onboarded_at: Utc | None
+
+
+class ShopCreate(BaseModel):
+    route_id: uuid.UUID
+    name: Annotated[str, StringConstraints(min_length=2, max_length=80)]
+    shop_type: Annotated[str, StringConstraints(min_length=2, max_length=40)]
+    address: Annotated[str, StringConstraints(min_length=2, max_length=200)]
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    languages: list[LocaleEnum] = Field(default_factory=lambda: [LocaleEnum.pa, LocaleEnum.hi])
+    weekly_budget_paise: Paise = 0
+
+
+class ShopUpdate(BaseModel):
+    name: Annotated[str, StringConstraints(min_length=2, max_length=80)] | None = None
+    shop_type: Annotated[str, StringConstraints(min_length=2, max_length=40)] | None = None
+    address: Annotated[str, StringConstraints(min_length=2, max_length=200)] | None = None
+    lat: float | None = Field(None, ge=-90, le=90)
+    lng: float | None = Field(None, ge=-180, le=180)
+    languages: list[LocaleEnum] | None = None
+    weekly_budget_paise: Paise | None = None
+
+
+class UserCreate(BaseModel):
+    phone: Phone
+    name: Annotated[str, StringConstraints(min_length=1, max_length=80)]
+    role: Role
+    helper_org: str | None = None
+    locale: LocaleEnum = LocaleEnum.en
+    shop_ids: list[uuid.UUID] = Field(default_factory=list)
+    route_ids: list[uuid.UUID] = Field(default_factory=list)
+
+
+class UserUpdate(BaseModel):
+    name: Annotated[str, StringConstraints(min_length=1, max_length=80)] | None = None
+    role: Role | None = None
+    helper_org: str | None = None
+    locale: LocaleEnum | None = None
+    disabled: bool | None = None
+    shop_ids: list[uuid.UUID] | None = Field(None, description="Replaces the user's shop assignments")
+    route_ids: list[uuid.UUID] | None = Field(None, description="Replaces the user's route assignments")
+
+
+class UserDetail(UserOut):
+    shop_ids: list[uuid.UUID]
+    route_ids: list[uuid.UUID]
+
+
+# ---------------------------------------------------------------- catalogue, batches, lots
+
+
+class CatalogueItemOut(Out):
+    """What a shop sees: retail price, aliases and local names. No distributor cost."""
+
+    id: str
+    name: str
+    pack: str
+    category: str
+    mrp_paise: int
+    shelf_life_days: int
+    aliases: list[str]
+    local_names: LocalNames
+    active: bool
+
+
+class CatalogueItemAdmin(CatalogueItemOut):
+    unit_cost_paise: int
+
+
+class CatalogueItemCreate(BaseModel):
+    id: Slug
+    name: Annotated[str, StringConstraints(min_length=1, max_length=80)]
+    pack: Annotated[str, StringConstraints(min_length=1, max_length=40)]
+    category: Annotated[str, StringConstraints(min_length=1, max_length=40)]
+    mrp_paise: Paise
+    unit_cost_paise: Paise
+    shelf_life_days: int = Field(gt=0, le=3650)
+    aliases: list[str] = Field(default_factory=list)
+    local_names: LocalNames = Field(default_factory=dict)
+
+
+class CatalogueItemUpdate(BaseModel):
+    name: str | None = None
+    pack: str | None = None
+    category: str | None = None
+    mrp_paise: Paise | None = None
+    unit_cost_paise: Paise | None = None
+    shelf_life_days: int | None = Field(None, gt=0, le=3650)
+    aliases: list[str] | None = None
+    local_names: LocalNames | None = None
+    active: bool | None = None
+
+
+class BatchOut(Out):
+    id: uuid.UUID
+    item_id: str
+    batch_code: str
+    expiry_on: date
+    mfg_on: date | None
+
+
+class BatchCreate(BaseModel):
+    item_id: Slug
+    batch_code: Annotated[str, StringConstraints(min_length=1, max_length=40)]
+    expiry_on: date
+    mfg_on: date | None = None
+
+
+class LotView(BaseModel):
+    id: uuid.UUID
+    shop_id: uuid.UUID
+    batch_id: uuid.UUID
+    item_id: str
+    item_name: str
+    pack: str
+    batch_code: str
+    expiry_on: date
+    days_to_expiry: int
+    qty: int
+    reserved_qty: int
+    source: LotSource
+    version: int
+    stock_changed_at: Utc
+
+
+class ImportRowError(BaseModel):
+    row: int = Field(description="1-based data row (the header is row 0)")
+    field: str | None = None
+    message: str
+
+
+class ImportResult(BaseModel):
+    simulated: Literal[True] = True
+    label: Literal["Simulated import"] = "Simulated import"
+    shop_id: uuid.UUID
+    rows: int
+    batches_created: int
+    batches_reused: int
+    lots_created: int
+    lots_topped_up: int
+
+
+# ---------------------------------------------------------------- sales (read only in prompt 12)
+
+
+class SaleLineOut(Out):
+    item_id: str
+    qty: int
+    unit_price_paise: int
+    heard: str | None
+
+
+class SaleOut(Out):
+    id: uuid.UUID
+    shop_id: uuid.UUID
+    mode: str
+    status: str
+    paid_paise: int | None
+    total_paise: int
+    payment_source: str
+    parser: str
+    checksum_result: str
+    client_created_at: Utc
+    lines: list[SaleLineOut]
+
+
+class SalePage(BaseModel):
+    items: list[SaleOut]
+    next_cursor: str | None
+
+
+# ---------------------------------------------------------------- consents and stock counts
+
+
+class ConsentGrant(BaseModel):
+    kind: ConsentKind
+    text_version: Annotated[str, StringConstraints(pattern=r"^[a-z_]+-v[0-9]+$")] = Field(examples=["mic-v1"])
+    locale: LocaleEnum
+
+
+class ConsentOut(Out):
+    id: uuid.UUID
+    shop_id: uuid.UUID
+    user_id: uuid.UUID
+    kind: ConsentKind
+    text_version: str
+    locale: LocaleEnum
+    granted_at: Utc
+    revoked_at: Utc | None
+    assisted_by_user_id: uuid.UUID | None
+    live: bool
+
+
+class ConsentStatus(BaseModel):
+    """What the distributor sees: whether each kind is live. No text, language or people."""
+
+    kind: ConsentKind
+    live: bool
+    since: Utc | None
+
+
+class StockCountCreate(BaseModel):
+    lot_id: uuid.UUID
+    counted_qty: int = Field(ge=0, le=100_000)
+    observed_at: AwareDatetime = Field(description="When the helper counted, on the device, with its UTC offset")
+
+
+class StockCountOut(Out):
+    id: uuid.UUID
+    shop_id: uuid.UUID
+    lot_id: uuid.UUID
+    counted_qty: int
+    system_qty: int
+    observed_at: Utc
+    status: StockCountStatus
+    counted_by_user_id: uuid.UUID
+    created_at: Utc
+
+
+class StockCountPage(BaseModel):
+    items: list[StockCountOut]
+    next_cursor: str | None
+
+
+class DemoResetOut(BaseModel):
+    simulated: Literal[True] = True
+    today: date
+    counts: dict[str, int]
+
+
+class Health(BaseModel):
+    status: Literal["ok"]
+    database: bool

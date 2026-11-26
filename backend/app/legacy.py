@@ -1,13 +1,14 @@
-"""Stockbridge demo server: shop app, distributor dashboard and delivery route in one page.
+"""The prototype's one-page demo (shop counter, dashboard and route on one screen), in memory.
 
-Run from backend/:  uv run uvicorn app.main:app --reload   then open http://localhost:8000
+Kept at `/` and `/api/*` until the new clients replace it (ARCHITECTURE §11). Not part of the API contract:
+it is excluded from openapi.json and never touches the database.
 """
 from __future__ import annotations
 
 import uuid
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
@@ -17,7 +18,7 @@ from app.seed.catalogue import BY_ID
 from capture import capture, checksum
 from speech import llm
 
-app = FastAPI(title="Stockbridge")
+router = APIRouter(include_in_schema=False)
 UI = Path(__file__).parent / "static" / "index.html"
 
 STATE: dict = {}
@@ -31,12 +32,12 @@ def reset() -> None:
 reset()
 
 
-@app.get("/")
+@router.get("/")
 def index() -> FileResponse:
     return FileResponse(UI)
 
 
-@app.get("/api/state")
+@router.get("/api/state")
 def state() -> dict:
     twin, agent = STATE["twin"], STATE["agent"]
     snap = twin.snapshot()
@@ -58,7 +59,7 @@ class Sale(BaseModel):
     shop_id: str = "sharma"
 
 
-@app.post("/api/sale")
+@router.post("/api/sale")
 def sale(s: Sale) -> dict:
     lines, parser = capture.parse(s.transcript)
     res = checksum.reconcile(lines, s.amount)
@@ -77,7 +78,7 @@ class Answer(BaseModel):
     confirm: bool = False
 
 
-@app.post("/api/sale/answer")
+@router.post("/api/sale/answer")
 def sale_answer(a: Answer) -> dict:
     p = STATE["pending_sales"].get(a.sale_id)
     if not p:
@@ -104,7 +105,7 @@ def _save(sid: str, bill: list[dict]) -> dict:
     return rec
 
 
-@app.post("/api/agent/cycle")
+@router.post("/api/agent/cycle")
 def cycle() -> dict:
     STATE["agent"].run_cycle()
     return state()
@@ -115,7 +116,7 @@ class Reply(BaseModel):
     accept_qty: int
 
 
-@app.post("/api/agent/respond")
+@router.post("/api/agent/respond")
 def respond(r: Reply) -> dict:
     STATE["agent"].respond(r.request_id, r.accept_qty)
     return state()
@@ -126,12 +127,12 @@ class WhatIf(BaseModel):
     demand_multiplier: float = 1.0
 
 
-@app.post("/api/whatif")
+@router.post("/api/whatif")
 def whatif(w: WhatIf) -> dict:
     return STATE["twin"].simulate_expiry(w.days, w.demand_multiplier)
 
 
-@app.post("/api/reset")
+@router.post("/api/reset")
 def do_reset() -> dict:
     reset()
     return state()

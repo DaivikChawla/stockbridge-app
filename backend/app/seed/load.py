@@ -1,0 +1,284 @@
+"""Load the Patiala demo route into the database (synthetic data).
+
+    uv run python -m app.seed.load            # uses DATABASE_URL; today = the real date (IST)
+    uv run python -m app.seed.load --today 2026-12-12
+
+Also behind POST /v1/demo/reset. Re-running replaces the demo distributor's rows; ids are deterministic
+(UUIDv5), so signed-in demo phones keep working across resets. Route rows are updated in place, so their
+event cursor keeps counting up.
+
+What's in it: 1 distributor, 1 route, 10 shops, 44 SKUs, the prototype's 17 lots with expiry dates relative to
+the reset day (DEMO_SCRIPT), a few long-dated lots at the two extra shops, 14 days of sales history that
+reproduces the prototype's selling rates, consents, and users for every role. Everything is synthetic:
+`distributor.is_synthetic` is true and the apps show a "Synthetic data" tag.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import uuid
+from datetime import date, datetime, time, timedelta
+
+from sqlalchemy import delete
+from sqlmodel import SQLModel, select
+from sqlmodel.ext.asyncio.session import AsyncSession
+
+from app.models.base import utcnow
+from app.models.enums import Role
+from app.models.tables import (
+    AppUser,
+    Batch,
+    CatalogueItem,
+    Consent,
+    Distributor,
+    Event,
+    Lot,
+    Route,
+    Sale,
+    SaleLine,
+    Shop,
+    UserScope,
+)
+from app.seed import demo_data
+from app.seed.catalogue import ITEMS
+from app.seed.catalogue_extra import EXTRA_ITEMS, LOCAL_NAMES
+from twin.store import IST, latlng_from_km, route_today
+
+NS = uuid.UUID("6b9f6a52-4e8f-4f0e-9a43-5d1f2c6c7e01")
+
+
+def sid(kind: str, key: str) -> uuid.UUID:
+    """Deterministic id for a seeded row."""
+    return uuid.uuid5(NS, f"{kind}:{key}")
+
+
+DISTRIBUTOR_ID = sid("distributor", "gupta-patiala")
+ROUTE_ID = sid("route", "patiala-4")
+DEPOT = (30.339800, 76.386900)  # Patiala, near Leela Bhawan (synthetic depot)
+
+# Shop details for the 8 prototype shops (positions come from demo_data) and 2 more on the route.
+SHOP_INFO = {
+    "sharma": ("kirana", "Tripuri Town, Patiala", ["pa", "hi"], "Ramesh Sharma"),
+    "bansal": ("kirana", "Leela Bhawan Market, Patiala", ["hi", "pa"], "Sunil Bansal"),
+    "school": ("provision store", "School Road, near Model Town, Patiala", ["pa", "hi"], "Harjit Kaur"),
+    "gill": ("provision store", "Sanauri Adda, Patiala", ["pa"], "Balwinder Gill"),
+    "arora": ("kirana", "Adalat Bazaar, Patiala", ["hi", "pa"], "Vijay Arora"),
+    "verma": ("mart", "Urban Estate Phase 2, Patiala", ["hi", "en"], "Anil Verma"),
+    "sethi": ("kirana", "Bhupindra Road, Patiala", ["pa", "hi"], "Manpreet Sethi"),
+    "kaur": ("provision store", "Gurbax Colony, Patiala", ["pa"], "Jaswinder Kaur"),
+    "dhillon": ("kirana", "Rajpura Road, Patiala", ["pa"], "Kuldeep Dhillon"),
+    "goyal": ("mart", "Sirhind Road, Patiala", ["hi", "pa"], "Pankaj Goyal"),
+}
+EXTRA_SHOPS = [  # (key, name, x km, y km, weekly budget ₹)
+    ("dhillon", "Dhillon Kiryana Store", 4.6, 2.6, 5000),
+    ("goyal", "Goyal Super Mart", 0.2, 4.4, 10000),
+]
+# Long-dated stock at the extra shops: beyond the 90-day horizon, so the agent's story is unchanged.
+EXTRA_LOTS = [  # (key, shop, item, batch, qty, expiry offset days)
+    ("X1", "dhillon", "tata_tea_premium_250", "TT2611", 12, 200),
+    ("X2", "dhillon", "fortune_soya_1l", "FS1108", 10, 150),
+    ("X3", "dhillon", "clinic_plus_2", "CP0921", 96, 600),
+    ("X4", "goyal", "bisleri_1l", "BW1123", 24, 300),
+    ("X5", "goyal", "harpic_500", "HP0730", 6, 400),
+    ("X6", "goyal", "good_knight_refill", "GK0615", 8, 500),
+    ("X7", "goyal", "parachute_100", "PC1002", 10, 300),
+]
+EXTRA_RATES = [("dhillon", "tata_tea_premium_250", 0.30), ("dhillon", "fortune_soya_1l", 0.25),
+               ("dhillon", "clinic_plus_2", 2.0), ("goyal", "bisleri_1l", 1.5), ("goyal", "harpic_500", 0.10),
+               ("goyal", "good_knight_refill", 0.15), ("goyal", "parachute_100", 0.20)]
+
+STAFF = [  # (key, name, phone, role, helper_org)
+    ("admin", "Rakesh Gupta", "+919000000001", Role.distributor_admin, None),
+    ("accountant", "Neha Malhotra", "+919000000002", Role.accountant, None),
+    ("driver", "Gurpreet Singh", "+919000000003", Role.delivery_partner, None),
+    ("cafe_helper", "Amandeep Kaur", "+919000000004", Role.helper, "JanAI Café, Rajpura Road"),
+]
+CAFE_HELPER_SHOPS = ["dhillon", "goyal"]
+DEMO_PHONES = ["sharma", "bansal", "school"]  # the shops on the demo phones get mic + notification consent
+TEXT_VERSION = {"microphone": "mic-v1", "notification_access": "notif-v1", "data_use": "data-v1"}
+SHOP_ORDER = [s.id for s in demo_data.SHOPS] + [k for k, *_ in EXTRA_SHOPS]
+
+
+def owner_phone(i: int) -> str:
+    return f"+9190000001{i:02d}"
+
+
+def _sale_history(today: date, window: int, rates: list[tuple[str, str, float]],
+                  mrp: dict[str, int]) -> tuple[list[Sale], list[SaleLine]]:
+    """Synthetic sales spread over the window whose totals give each (shop, item) the target rate."""
+    by_shop_day: dict[tuple[str, int], list[tuple[str, int]]] = {}
+    for shop, item, rate in rates:
+        units = round(rate * window)
+        for d in range(window):
+            n = (d + 1) * units // window - d * units // window
+            if n:
+                by_shop_day.setdefault((shop, d), []).append((item, n))
+    sales, lines = [], []
+    for (shop, d), its in sorted(by_shop_day.items()):
+        day = today - timedelta(days=window - d)
+        sale_id = sid("sale", f"{shop}:{d}")
+        total = sum(mrp[i] * n for i, n in its)
+        sales.append(Sale(id=sale_id, distributor_id=DISTRIBUTOR_ID, shop_id=sid("shop", shop), mode="manual",
+                          status="saved", paid_paise=total, total_paise=total, payment_source="simulated_upi",
+                          parser="tiles", checksum_result="match",
+                          client_created_at=datetime.combine(day, time(11, 0), tzinfo=IST),
+                          idempotency_key=sid("sale-key", f"{shop}:{d}"), created_by_user_id=sid("user", shop)))
+        for item, n in its:
+            lines.append(SaleLine(id=sid("sale-line", f"{shop}:{d}:{item}"), distributor_id=DISTRIBUTOR_ID,
+                                  sale_id=sale_id, shop_id=sid("shop", shop), item_id=item, qty=n,
+                                  unit_price_paise=mrp[item]))
+    return sales, lines
+
+
+async def clear_demo(session: AsyncSession) -> None:
+    """Delete the demo distributor's rows, children first. Distributor and route rows stay (updated in place)."""
+    for table in reversed(SQLModel.metadata.sorted_tables):
+        if table.name in ("distributor", "route") or "distributor_id" not in table.c:
+            continue
+        await session.exec(delete(table).where(table.c.distributor_id == DISTRIBUTOR_ID))
+    # The deleted rows may still sit in the session's identity map (e.g. the admin calling reset): drop them,
+    # so the re-inserted rows with the same ids don't clash.
+    for obj in list(session.sync_session.identity_map.values()):
+        if getattr(obj, "__tablename__", None) not in ("distributor", "route"):
+            session.expunge(obj)
+
+
+async def load_demo(session: AsyncSession, today: date | None = None) -> dict[str, int]:
+    """Replace the demo data. The caller commits (and, in the API, holds every route lock)."""
+    dist = await session.get(Distributor, DISTRIBUTOR_ID)
+    if today is None:
+        existing = await session.get(Route, ROUTE_ID)
+        today = route_today(existing) if existing and existing.twin_today else date.today()
+    await clear_demo(session)
+
+    # 28-day selling-rate window: slow movers (a jar of Horlicks a fortnight) need more than 14 days of
+    # history to show a rate, and with whole units this window reproduces the prototype's rates exactly.
+    policy = {"return_window_days": 30, "min_sell_days": 7, "lead_days": 2, "clearance_discount": 0.6,
+              "rate_window_days": 28, "horizon_days": 90}
+    if dist is None:
+        dist = Distributor(id=DISTRIBUTOR_ID, name="Gupta Distributors (synthetic)", city="Patiala")
+    dist.gstin, dist.policy, dist.is_synthetic = None, policy, True
+    dist.doc_seq = {"CN": 101, "INV": 101, "CLR": 101, "CLM": 101}
+    session.add(dist)
+    await session.flush()
+
+    route = await session.get(Route, ROUTE_ID)
+    if route is None:
+        route = Route(id=ROUTE_ID, distributor_id=DISTRIBUTOR_ID, name="Patiala Route 4", depot_lat=DEPOT[0],
+                      depot_lng=DEPOT[1])
+    route.name, route.depot_lat, route.depot_lng = "Patiala Route 4", DEPOT[0], DEPOT[1]
+    route.visit_days, route.twin_today = [2, 4], today  # Tue and Thu
+    session.add(route)
+    await session.flush()
+
+    # Users first (shops reference the café helper).
+    users: dict[str, AppUser] = {}
+    for key, name, phone, role, org in STAFF:
+        users[key] = AppUser(id=sid("user", key), distributor_id=DISTRIBUTOR_ID, phone=phone, name=name,
+                             role=role, helper_org=org, locale="en")
+    for i, key in enumerate(SHOP_ORDER, start=1):
+        _, _, langs, owner = SHOP_INFO[key]
+        users[key] = AppUser(id=sid("user", key), distributor_id=DISTRIBUTOR_ID, phone=owner_phone(i), name=owner,
+                             role=Role.shop_owner, locale=langs[0])
+    session.add_all(users.values())
+    await session.flush()
+
+    shop_specs = [(s.id, s.name, s.x, s.y, s.weekly_budget, s.spent_this_week) for s in demo_data.SHOPS]
+    shop_specs += [(k, n, x, y, b, 0) for k, n, x, y, b in EXTRA_SHOPS]
+    for key, name, x, y, budget, spent in shop_specs:
+        stype, addr, langs, _ = SHOP_INFO[key]
+        lat, lng = latlng_from_km(DEPOT[0], DEPOT[1], x, y)
+        session.add(Shop(id=sid("shop", key), distributor_id=DISTRIBUTOR_ID, route_id=ROUTE_ID, name=name,
+                         shop_type=stype, address=addr, lat=lat, lng=lng, languages=langs,
+                         weekly_budget_paise=budget * 100, spent_this_week_paise=spent * 100,
+                         onboarded_at=datetime.combine(today - timedelta(days=30), time(10, 0), tzinfo=IST),
+                         assisted_by_user_id=users["cafe_helper"].id if key in CAFE_HELPER_SHOPS else None))
+    await session.flush()
+
+    scopes = [UserScope(id=sid("scope", f"{k}:{k}"), distributor_id=DISTRIBUTOR_ID, user_id=users[k].id,
+                        shop_id=sid("shop", k)) for k in SHOP_ORDER]
+    scopes.append(UserScope(id=sid("scope", "driver"), distributor_id=DISTRIBUTOR_ID, user_id=users["driver"].id,
+                            route_id=ROUTE_ID))
+    scopes += [UserScope(id=sid("scope", f"cafe:{k}"), distributor_id=DISTRIBUTOR_ID,
+                         user_id=users["cafe_helper"].id, shop_id=sid("shop", k)) for k in CAFE_HELPER_SHOPS]
+    session.add_all(scopes)
+
+    items = []
+    for it in ITEMS:
+        items.append(CatalogueItem(distributor_id=DISTRIBUTOR_ID, id=it.id, name=it.name, pack=it.pack,
+                                   category=it.category, mrp_paise=it.price * 100, unit_cost_paise=it.unit_cost * 100,
+                                   shelf_life_days=it.shelf_life_days, aliases=list(it.aliases)))
+    for it in EXTRA_ITEMS:
+        items.append(CatalogueItem(distributor_id=DISTRIBUTOR_ID, id=it.id, name=it.name, pack=it.pack,
+                                   category=it.category, mrp_paise=it.mrp_paise, unit_cost_paise=it.unit_cost_paise,
+                                   shelf_life_days=it.shelf_life_days, aliases=list(it.aliases)))
+    for c in items:
+        c.local_names = {"en": [f"{c.name} {c.pack}"], **LOCAL_NAMES[c.id]}
+    session.add_all(items)
+    await session.flush()
+    shelf = {c.id: c.shelf_life_days for c in items}
+    mrp = {c.id: c.mrp_paise for c in items}
+
+    lot_specs = [(lt.id, lt.shop_id, lt.item_id, lt.batch, lt.qty, lt.expiry_day) for lt in demo_data.LOTS]
+    lot_specs += EXTRA_LOTS
+    # Stock last changed when the seed ran (real time, not the pinned demo day), so a stock count made on a
+    # phone from now on applies, and one observed before the reset is flagged.
+    onboarded = utcnow() - timedelta(minutes=5)
+    batches: dict[tuple[str, str], Batch] = {}
+    for key, shop, item, code, qty, offset in lot_specs:
+        if (item, code) not in batches:
+            expiry = today + timedelta(days=offset)
+            batches[(item, code)] = Batch(id=sid("batch", f"{item}:{code}"), distributor_id=DISTRIBUTOR_ID,
+                                          item_id=item, batch_code=code, expiry_on=expiry,
+                                          mfg_on=min(today, expiry - timedelta(days=shelf[item])))
+    session.add_all(batches.values())
+    await session.flush()
+    lots = [Lot(id=sid("lot", key), distributor_id=DISTRIBUTOR_ID, shop_id=sid("shop", shop),
+                batch_id=batches[(item, code)].id, qty=qty, source="opening", stock_changed_at=onboarded)
+            for key, shop, item, code, qty, _ in lot_specs]
+    session.add_all(lots)
+
+    consents = []
+    granted = datetime.combine(today - timedelta(days=30), time(10, 30), tzinfo=IST)
+    for key in SHOP_ORDER:
+        kinds = ["data_use"] + (["microphone", "notification_access"] if key in DEMO_PHONES else [])
+        for kind in kinds:
+            consents.append(Consent(id=sid("consent", f"{key}:{kind}"), distributor_id=DISTRIBUTOR_ID,
+                                    shop_id=sid("shop", key), user_id=users[key].id, kind=kind,
+                                    text_version=TEXT_VERSION[kind], locale=users[key].locale,
+                                    granted_at=granted,
+                                    assisted_by_user_id=users["cafe_helper"].id if key in CAFE_HELPER_SHOPS else None))
+    session.add_all(consents)
+    await session.flush()
+
+    sales, lines = _sale_history(today, policy["rate_window_days"], demo_data.RATES + EXTRA_RATES, mrp)
+    session.add_all(sales)
+    await session.flush()
+    session.add_all(lines)
+    await session.flush()
+    return {"distributors": 1, "routes": 1, "shops": len(shop_specs), "users": len(users),
+            "catalogue_items": len(items), "batches": len(batches), "lots": len(lots), "consents": len(consents),
+            "sales": len(sales), "sale_lines": len(lines)}
+
+
+async def _main(today: date | None) -> None:
+    from app.db import dispose, sessionmaker
+    async with sessionmaker()() as session:
+        counts = await load_demo(session, today)
+        route = (await session.exec(select(Route).where(Route.id == ROUTE_ID))).one()
+        from app.writes import EventDraft, append_events
+        append_events(session, None, route, [EventDraft(type="demo.reset", entity="route", entity_id=str(route.id),
+                                                        audiences=[f"route:{route.id}", f"delivery:{route.id}"])])
+        await session.commit()
+    await dispose()
+    print("Seeded the Patiala demo route (synthetic):", ", ".join(f"{k} {v}" for k, v in counts.items()))
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--today", type=date.fromisoformat, help="pin the demo's today (default: the real date, IST)")
+    args = ap.parse_args()
+    asyncio.run(_main(args.today or datetime.now(IST).date()))
+
+
+__all__ = ["load_demo", "clear_demo", "DISTRIBUTOR_ID", "ROUTE_ID", "sid", "Event"]

@@ -1,0 +1,99 @@
+"""Fixed value sets, shared by the tables (as CHECK constraints) and the API schemas (as enums)."""
+from __future__ import annotations
+
+from enum import StrEnum
+
+
+class Role(StrEnum):
+    shop_owner = "shop_owner"
+    helper = "helper"
+    distributor_admin = "distributor_admin"
+    accountant = "accountant"
+    delivery_partner = "delivery_partner"
+
+
+class Locale(StrEnum):
+    en = "en"
+    hi = "hi"
+    pa = "pa"
+
+
+class ConsentKind(StrEnum):
+    microphone = "microphone"
+    notification_access = "notification_access"
+    data_use = "data_use"
+
+
+class LotSource(StrEnum):
+    opening = "opening"
+    delivery = "delivery"
+    move = "move"
+
+
+class StockCountStatus(StrEnum):
+    applied = "applied"
+    flagged = "flagged"
+
+
+class SaleMode(StrEnum):
+    auto = "auto"
+    manual = "manual"
+
+
+class SaleStatus(StrEnum):
+    saved = "saved"
+    needs_answer = "needs_answer"
+    flagged = "flagged"
+    cash_confirmed = "cash_confirmed"
+    voided = "voided"
+
+
+class PaymentSource(StrEnum):
+    upi = "upi"
+    cash = "cash"
+    simulated_upi = "simulated_upi"
+
+
+class Parser(StrEnum):
+    llm = "llm"
+    rules = "rules"
+    tiles = "tiles"
+
+
+class ChecksumResult(StrEnum):
+    match = "match"
+    ask = "ask"
+    mismatch = "mismatch"
+    cash_confirm = "cash_confirm"
+    empty = "empty"
+
+
+class UpiApp(StrEnum):
+    phonepe = "phonepe"
+    gpay = "gpay"
+    paytm = "paytm"
+    bhim = "bhim"
+    simulated = "simulated"
+
+
+def values(e: type[StrEnum]) -> list[str]:
+    return [m.value for m in e]
+
+
+# Value sets for tables that later prompts fill (agent, delivery, documents).
+CYCLE_STATUS = ["pending", "running", "waiting_answers", "done", "failed"]
+CYCLE_TRIGGER = ["manual", "schedule", "answer"]
+SOLVER = ["cp_sat", "greedy"]
+PROPOSAL_STATUS = ["asking", "resolved"]
+MOVE_MODE = ["take_back", "clearance"]
+MOVE_STATUS = ["proposed", "approved", "picked_up", "delivered", "discrepancy", "cancelled"]
+REQUEST_KIND = ["give", "take"]
+REQUEST_STATUS = ["pending", "accepted", "partial", "declined", "cancelled", "expired"]
+CANCEL_REASON = ["holder_declined", "offer_changed", "superseded", "expired"]
+DOCUMENT_TYPE = ["credit_note", "invoice", "clearance_bill", "brand_claim"]
+DOCUMENT_STATUS = ["draft", "revised", "void", "exported"]
+STOP_ACTION = ["pick_up", "drop"]
+STOP_STATUS = ["pending", "awaiting_owner", "done", "retry", "skipped"]
+DELIVERY_STATUS = ["submitted", "confirmed", "disputed", "superseded"]
+REORDER_STATUS = ["suggested", "edited", "sent", "accepted"]
+IDEMPOTENCY_STATUS = ["in_progress", "completed"]
