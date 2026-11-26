@@ -16,6 +16,21 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-11-26 · p05 voice-clip kit · Parv (Claude Code)
+**Branch / PR:** p05-voice-clips · PR link in the PR list
+**Done:**
+- `docs/field/clip_script.md`: 30 counter orders (12 Hindi, 8 Punjabi, 10 Hindi-English), 1 to 4 items each, Devanagari/Gurmukhi plus a romanised reading line. Only catalogue items and aliases. Two corrections (c04, c16). Four clips name no pack size (c01, c15, c19, c23) so the checksum has to resolve them.
+- `docs/field/clips_truth.csv`: `clip_id,items,total_amount` for prompt 17. Every total was checked by script against `stockbridge/catalogue.py`.
+- `docs/field/recording_protocol.md`: P c01–c10, D c11–c20, A c21–c30; odd ids noisy, even quiet; names like `c01_P_noisy.m4a`; private drive, `SPEECH_CLIPS_DIR` in `.env`.
+- `docs/field/notes_template.md` for chance conversations (one conversation, not a study).
+- `.env.example`: `SPEECH_CLIPS_DIR=`. `.gitignore`: audio formats blocked outside `video/`.
+**Not done / next step:** each of us records 10 clips by 4 Dec and uploads them to the private folder (see the protocol checklist). Someone must create the shared folder and share it with the team.
+**Decisions:** none new. Note for prompt 17: the rule parser gets both correction clips wrong (it adds the first quantity too: c04 gives 3 Good Day, c16 gives an extra Maggi line). That is a real finding to report, not a bug in the truth.
+**Gates:** docs only, no code changed · truth totals and alias matches checked by script · reviewed by agy ✓ / codex ✗ (model refused on ChatGPT account), see `docs/reviews/2026-11-26-p05-clip-script-decision.md`
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-11-26 · p05 drop field interviews · Parv (Claude Code)
 **Branch / PR:** p05-no-field-interviews
 **Done:** Removed field interviews from the plan (no time to visit shops). Prompt 05 is now a voice-clip kit: the three of us record 30 counter orders for the speech eval. Updated MASTER_WORKFLOW (roles, calendar, index, definition of done), CRITERIA E1/E3 notes, PRD (T2 clips, E1/E3/E5 evidence, §7 renamed to open gaps), DEMO_SCRIPT F10 line, prompts 17, 33 and 34.
