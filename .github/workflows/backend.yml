@@ -63,7 +63,7 @@ jobs:
         run: uv run ruff check .
       - name: Migrations apply to an empty database
         run: DATABASE_URL="$TEST_DATABASE_URL" uv run alembic upgrade head
-      - name: Tests (pure core + database: migrations, auth, privacy, tenancy, API)
+      - name: "Tests (pure core and database: migrations, auth, privacy, tenancy, API)"
         run: uv run pytest -q
       - name: Capture eval smoke run (rule parser)
         run: uv run python -m evals.eval_capture
