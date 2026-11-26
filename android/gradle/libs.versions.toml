@@ -1,0 +1,10 @@
+# Versions for the Android build. Prompt 18 adds Compose, Hilt, Ktor and the rest.
+[versions]
+agp = "9.5.3"
+compileSdk = "37"
+targetSdk = "37"
+minSdk = "29"
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
