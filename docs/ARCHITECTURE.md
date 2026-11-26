@@ -98,7 +98,7 @@ Every write that touches stock, the agent or the route belongs to exactly one ro
 
 ## 4. The agent cycle
 
-The prototype's in-memory `RouteAgent` (`stockbridge/agent.py`) becomes rows. The steps and the hard rules stay the same.
+The prototype's in-memory `RouteAgent` (`backend/agent/agent.py`) becomes rows. The steps and the hard rules stay the same.
 
 ```mermaid
 stateDiagram-v2

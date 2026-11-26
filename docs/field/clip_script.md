@@ -22,9 +22,9 @@ Mix: 12 Hindi, 8 Punjabi, 10 Hindi-English. Each speaker has all three, in both 
 - Corrections (c04, c16) are on purpose: say the first quantity, then correct it.
 
 ## What the lines cover
-- Items, prices and spoken names come only from `stockbridge/catalogue.py` (the aliases owners use: "double roti", "tata namak", "maggi chaar wala", "parle chhota", "surf bada").
+- Items, prices and spoken names come only from `backend/app/seed/catalogue.py` (the aliases owners use: "double roti", "tata namak", "maggi chaar wala", "parle chhota", "surf bada").
 - Four clips name an item with no pack size ("maggi", "surf", "good day", "parle"). The amount paid is the only thing that tells the packs apart, which is what the checksum is for. Each of these totals fits only one pack.
-- Totals are the catalogue retail prices times quantity, checked by script against `stockbridge/catalogue.py`.
+- Totals are the catalogue retail prices times quantity, checked by script against `backend/app/seed/catalogue.py`.
 - Left out on purpose: "char maggi" (4 × ₹14 = ₹56, the same as the 4-pack price), because then not even the amount could settle the truth.
 
 ## The orders

@@ -1,7 +1,7 @@
 # DEMO_SCRIPT: 3-minute live demo and 5-minute finale
 
 **Status:** v1, 26 Nov 2026 (prompt 01). Scope and numbers come from `docs/PRD.md`. Criteria ids are from `playbook/CRITERIA.md`; **C-1…C-7** are its section C demo moments.
-Numbers on screen come from the seed (`stockbridge/demo_data.py`) and are labelled **Synthetic** where the UI shows them.
+Numbers on screen come from the seed (`backend/app/seed/demo_data.py`) and are labelled **Synthetic** where the UI shows them.
 
 ## Devices and people
 

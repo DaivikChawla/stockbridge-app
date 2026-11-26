@@ -87,7 +87,7 @@ Every step goes into a trace you can read in the dashboard.
 
 All test data is **synthetic** (see [Data](#data)). The evals are seeded, so they can be re-run.
 
-### Sale capture: 300 noisy counter conversations (`python -m evals.eval_capture`)
+### Sale capture: 300 noisy counter conversations (`uv run python -m evals.eval_capture` in `backend/`)
 
 The test conversations are code-mixed (Hindi, Punjabi and English), with filler words and background
 noise, and 8% of item words have a letter dropped. 224 are paid by UPI and 76 in cash.
@@ -105,7 +105,7 @@ The checksum cuts silently wrong UPI bills from 56 to 1. Cash sales have no amou
 so the owner confirms those. These figures are for the rule parser; run `--llm` with a NIM key to
 measure the LLM parser.
 
-### Agent: 40-shop route, 90 days, 5 seeds (`python -m evals.backtest`)
+### Agent: 40-shop route, 90 days, 5 seeds (`uv run python -m evals.backtest` in `backend/`)
 
 | Mean over 5 seeds | No agent | Stockbridge |
 |---|---|---|
@@ -148,15 +148,21 @@ These are simulation results, not field results.
 
 ## Run it
 
-Needs Python 3.11+.
+Needs [uv](https://docs.astral.sh/uv/); it installs Python 3.12 for you.
 
 ```bash
-git clone <this repo> && cd stockbridge
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+git clone https://github.com/DaivikChawla/stockbridge-app.git && cd stockbridge-app
 cp .env.example .env              # optional: add your NVIDIA NIM key for the LLM parser
-export $(grep -v '^#' .env | xargs)   # or set NVIDIA_API_KEY yourself
-uvicorn server:app --port 8000
+scripts/dev-backend.sh            # loads .env, then runs the backend with auto-reload on port 8000
+```
+
+Or by hand:
+
+```bash
+set -a; [ -f .env ] && . ./.env; set +a   # load .env from the repo root first
+cd backend
+uv sync
+uv run uvicorn app.main:app --port 8000
 ```
 
 Open http://localhost:8000 and try this:
@@ -171,29 +177,45 @@ Open http://localhost:8000 and try this:
    - Watch the agent re-plan, then check the delivery route, draft documents and trace.
 3. **What if** slider: see how much stock expires if demand drops and nothing is moved.
 
-Re-run the evaluation and tests:
+Re-run the evaluation and tests (from `backend/`):
 
 ```bash
-python -m evals.eval_capture          # add --llm to test the NIM parser
-python -m evals.backtest --seeds 5
-pytest -q
+uv run python -m evals.eval_capture   # add --llm to test the NIM parser
+uv run python -m evals.backtest --seeds 5
+uv run ruff check . && uv run pytest -q
 ```
 
 Without an `NVIDIA_API_KEY`, everything still runs on the rule parser.
+
+## Repository layout
+
+| Path | What it is |
+|---|---|
+| `backend/` | Python 3.12 uv project: FastAPI app, agent, planner, twin, capture, speech, evals, tests |
+| `web/` | Next.js distributor dashboard (pnpm). `scripts/dev-web.sh` runs it on port 3000; for now it is the starter page |
+| `android/` | One Gradle project: `app-shop`, `app-delivery`, `core/*`, `feature/*`. Empty modules until prompt 18; built by CI |
+| `design/` | Design tokens, design system notes, screen specs |
+| `video/` | Remotion demo and pitch videos (prompt 33) |
+| `docs/` | PRD, architecture, data model, decisions, research, reviews |
+| `playbook/` | Team workflow and the numbered build prompts |
+| `scripts/` | Dev helpers and second-opinion review scripts |
+
+CI (`.github/workflows/`) runs per folder: backend (ruff, pytest, eval smoke run), web (lint, typecheck, build) and android (lint, unit tests, assembleDebug).
 
 ## Code map
 
 | Path | What it is |
 |---|---|
-| `stockbridge/capture.py` | Speech text → catalogue items (NIM LLM + rule parser) |
-| `stockbridge/checksum.py` | The amount checksum, with one-tap questions |
-| `stockbridge/twin.py` | Route twin: batches, FEFO, selling rates, at-risk, what-if |
-| `stockbridge/planner.py` | OR-Tools CP-SAT plan, greedy fallback |
-| `stockbridge/agent.py` | The agent loop: detect, refuse, plan, ask, remember, re-plan, commit, route |
-| `stockbridge/demo_data.py` | The 8-shop demo route (synthetic) |
-| `server.py`, `ui/index.html` | FastAPI server and the three-screen demo UI |
-| `evals/` | Capture eval and 90-day backtest |
-| `tests/` | pytest suite |
+| `backend/capture/capture.py` | Speech text → catalogue items (NIM LLM + rule parser) |
+| `backend/capture/checksum.py` | The amount checksum, with one-tap questions |
+| `backend/twin/twin.py` | Route twin: batches, FEFO, selling rates, at-risk, what-if |
+| `backend/planner/planner.py` | OR-Tools CP-SAT plan, greedy fallback |
+| `backend/agent/agent.py` | The agent loop: detect, refuse, plan, ask, remember, re-plan, commit, route |
+| `backend/speech/llm.py` | NVIDIA NIM client (OpenAI-compatible) |
+| `backend/app/seed/catalogue.py`, `demo_data.py` | Catalogue and the 8-shop demo route (synthetic) |
+| `backend/app/main.py`, `backend/app/static/index.html` | FastAPI server and the three-screen demo UI |
+| `backend/evals/` | Capture eval and 90-day backtest |
+| `backend/tests/` | pytest suite |
 
 ## Data
 

@@ -47,7 +47,7 @@ Every change should move at least one of these.
 6. Open a PR with a summary, screenshots for UI changes, and test output. Daivik (lead) merges.
 
 ## 3. Repository layout
-Target layout, created by prompt 03. Until then, the Python agent lives at the root (`stockbridge/`, `server.py`, `evals/`, `tests/`, `ui/`).
+Created by prompt 03. Until prompt 12 replaces them, the prototype server and demo UI live at `backend/app/main.py` and `backend/app/static/`, and the seed catalogue at `backend/app/seed/`. `docs/ARCHITECTURE.md` section 11 maps where each prototype file went.
 
 ```
 backend/                 FastAPI app, agent, planner, twin, speech, evals, tests (Python 3.12, uv)

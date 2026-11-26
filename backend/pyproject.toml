@@ -1,0 +1,37 @@
+[project]
+name = "stockbridge-backend"
+version = "0.1.0"
+description = "Stockbridge backend: FastAPI app, route agent, planner, twin, capture and evals"
+readme = "../README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "pydantic>=2.6",
+    "httpx>=0.27",
+    "ortools>=9.10",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+# Flat layout run from backend/: app, agent, planner, twin, capture, speech, evals are top-level packages.
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["."]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+# `l` for a lot or line is used throughout the moved prototype code; renaming is left to prompts 12 and 15.
+ignore = ["E741"]

@@ -120,7 +120,7 @@ The server refuses `/speech/stream` without a live `microphone` consent and `/pa
 ### CatalogueItem `core`
 | Field | Type | Notes |
 |---|---|---|
-| id | text | Stable slug, e.g. `surf_20` (matches `stockbridge/catalogue.py`) |
+| id | text | Stable slug, e.g. `surf_20` (matches `backend/app/seed/catalogue.py`) |
 | distributor_id | uuid | |
 | name, pack | text | "Surf Excel", "₹20 pack" |
 | category | text | |
@@ -443,4 +443,4 @@ Unique on (`actor_user_id`, `endpoint`, `key`).
 | Corrections | `stock_count` (applied), `delivery` (confirmed) |
 
 ## Seed
-`backend/app/seed/` turns `stockbridge/demo_data.py` into rows. Expiry dates are **relative to the reset day** (bread +2 days, Good Day ₹20 +25, Horlicks +41…), so the same story plays on 12 Dec and 27 Dec. Every seeded row is shown with a "Synthetic data" tag.
+`backend/app/seed/` turns the prototype seed (`demo_data.py`) into rows. Expiry dates are **relative to the reset day** (bread +2 days, Good Day ₹20 +25, Horlicks +41…), so the same story plays on 12 Dec and 27 Dec. Every seeded row is shown with a "Synthetic data" tag.

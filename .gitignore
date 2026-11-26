@@ -14,3 +14,19 @@ __pycache__/
 # Remotion demo-video sound files are allowed
 !video/**/*.mp3
 !video/**/*.wav
+
+# Local AI tool files: never committed (only the team's second-opinion skill is shared)
+.agents/
+.claude/skills/*
+!.claude/skills/second-opinion/
+.claude/agents/
+.claude/settings.local.json
+.claude/worktrees/
+.codex/
+skills-lock.json
+.DS_Store
+
+# Tool caches
+node_modules/
+.next/
+.ruff_cache/

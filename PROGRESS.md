@@ -16,6 +16,27 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-11-26 · p03 monorepo, CI, backlog · Parv (Claude Code)
+**Branch / PR:** p03-monorepo · PR link in the PR list
+**Done:**
+- Python prototype moved into `backend/` with `git mv` (history kept), as a uv project on Python 3.12: `app/` (`main.py` server, `static/index.html` demo UI, `seed/` catalogue and demo data), `agent/`, `planner/`, `twin/`, `capture/` (parser + checksum), `speech/llm.py`, `evals/`, `tests/`. Only imports changed; layout follows `docs/ARCHITECTURE.md` §11. `requirements.txt` replaced by `backend/pyproject.toml` + `uv.lock`.
+- Skeletons: `web/` (create-next-app 16, pnpm, placeholder page with strings in `messages/en|hi|pa.json`), `android/` (Gradle 9.9.2 wrapper committed and checksum-verified, AGP 9.5.3, compileSdk 37, minSdk 29; modules `app-shop`, `app-delivery`, `core/{designsystem,model,network,data,testing}`; app names in en/hi/pa), `video/README.md`, `design/README.md`.
+- CI in `.github/workflows/`, each filtered to its folder: backend (ruff, pytest, capture-eval smoke run), web (lint, typecheck, build), android (lint, testDebugUnitTest, assembleDebug).
+- `scripts/dev-backend.sh`, `dev-web.sh`, `gen-api-clients.sh` (stub until prompt 12). `scripts/ask-codex.sh` takes `CODEX_MODEL` (noted in TOOLS_SETUP).
+- `.gitignore`: local AI tool files (`.agents/`, `.claude/skills/*` except `second-opinion`, `.claude/agents/`, `.claude/settings.local.json`, `.claude/worktrees/`, `.codex/`, `skills-lock.json`, `.DS_Store`). The main checkout shows none of them as untracked.
+- README run steps, Repository layout and code map; stale paths fixed in AGENTS §3, TOOLS_SETUP, PRD, DEMO_SCRIPT, DATA_MODEL, ARCHITECTURE §7 and clip_script.
+- GitHub: labels `backend`, `android-shop`, `android-delivery`, `web`, `design`, `research`, `field`, `blocked`; milestones A–F (phases in MASTER_WORKFLOW §5); issues #6–#36 for prompts 04–34. 04 (#6) and 05 (#7) were created closed, linking PRs #1, #3 and #4. No issues for 01–03.
+**Not done / next step:**
+- Android was **not built locally** (no Java or SDK on this Mac). Its sync and build are verified only by the CI `android` job; see the PR checks.
+- Gate gaps until their prompts: web `pnpm test` (prompt 27, issue #29) and Android `spotlessCheck` (prompt 18, issue #20).
+- Path-filtered checks don't report when their folder is untouched. Before making checks required in branch protection, add an always-run summary job.
+- `backend/speech/llm.py` and `.env.example` still name the default NIM model (carried over from the prototype). Prompt 12/14 should move it to env only (AGENTS.md §8).
+**Decisions:** none new for DECISIONS.md. Ruff E741 (`l` names) is ignored so the move stays a pure move; prompts 12 and 15 rewrite those modules.
+**Gates:** backend ruff ✓ · 15 passed ✓ · both evals ✓ (same numbers as README) · demo UI on :8000 ✓ · web lint/typecheck/build ✓ · all of these also passed on a fresh clone · android: CI only, lint + testDebugUnitTest + assembleDebug ✓ (both APKs built, Gradle 9.9.2) · CI green on all three jobs · plan reviewed by codex ✓ / agy ✓ (`docs/reviews/2026-11-26-p03-plan-decision.md`) · diff reviewed by a fresh subagent ✓
+**Blockers / questions for Daivik:** `gh` needed the `workflow` scope to push CI files (`gh auth refresh -s workflow`). Anyone pushing workflow changes needs it too.
+
+---
+
 ## 2026-11-26 · p02 architecture and contract · Parv (Claude Code)
 **Branch / PR:** p02-architecture · PR link in the PR list
 **Done:**
