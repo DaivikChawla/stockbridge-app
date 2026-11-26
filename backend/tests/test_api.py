@@ -12,6 +12,7 @@ from tests.demo_ids import (
     ACCOUNTANT,
     ADMIN,
     BANSAL,
+    BANSAL_OWNER,
     CAFE_HELPER,
     DHILLON,
     DHILLON_OWNER,
@@ -412,3 +413,43 @@ async def test_consent_changes_emit_events(seeded, client, login):
     assert ev.audiences == [f"route:{ROUTE_ID}", f"shop:{SHARMA}"]
     await client.post(f"/v1/consents/{data_use['id']}/revoke", headers=h)  # no change, no event
     assert (await events())[-1].id == ev.id
+
+
+async def test_sales_are_newest_first(seeded, client, login):
+    h = await login(SHARMA_OWNER)
+    seen, cursor = [], None
+    while True:
+        page = (await client.get(f"/v1/sales?shop_id={SHARMA}&limit=7" + (f"&cursor={cursor}" if cursor else ""),
+                                 headers=h)).json()
+        seen += page["items"]
+        if not (cursor := page["next_cursor"]):
+            break
+    times = [s["client_created_at"] for s in seen]
+    assert len(seen) == 28 and times == sorted(times, reverse=True) and len({s["id"] for s in seen}) == 28
+
+
+async def test_null_fields_are_422_not_500(seeded, client, login):
+    h = await login(ADMIN)
+    users = (await client.get("/v1/users", headers=h)).json()
+    bansal = next(u for u in users if u["phone"] == BANSAL_OWNER)
+    for body in ({"role": None}, {"disabled": None}, {"shop_ids": None}):
+        r = await client.patch(f"/v1/users/{bansal['id']}", headers=h, json=body)
+        assert r.status_code == 422, body
+    r = await client.post("/v1/users", headers=h, json={"phone": "+919000000301", "name": "C", "role": "helper",
+                                                        "helper_org": " "})
+    assert r.status_code == 422  # a blank org would quietly make a café helper a counter helper
+
+
+async def test_count_from_a_clock_running_ahead_is_flagged(seeded, client, login):
+    h = await login(SHARMA_OWNER)
+    r = await client.post("/v1/stock-counts", headers=h, json={"lot_id": str(SHARMA_LOT), "counted_qty": 1,
+                                                               "observed_at": _now(hours=3)})
+    assert r.json()["status"] == "flagged"
+
+
+async def test_wrong_codes_are_throttled(seeded, client):
+    phone = "+919000000105"
+    for _ in range(5):
+        assert (await client.post("/v1/auth/otp/verify", json={"phone": phone, "code": "000000"})).status_code == 401
+    r = await client.post("/v1/auth/otp/verify", json={"phone": phone, "code": "123456"})
+    assert r.status_code == 429

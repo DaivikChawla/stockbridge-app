@@ -28,20 +28,25 @@ from app.security import issue_token
 
 router = APIRouter(prefix="/v1", tags=["auth"])
 
-# Small in-process limiter: 5 OTP requests per phone per 10 minutes. One API instance (ADR-010).
+# Small in-process limiter per phone: 5 code requests and 5 wrong codes per 10 minutes. One API instance (ADR-010).
 _WINDOW_S, _MAX = 600, 5
 _sent: dict[str, deque[float]] = defaultdict(deque)
+_failed: dict[str, deque[float]] = defaultdict(deque)
 
 
-def _rate_limit(phone: str) -> None:
+def _rate_limit(phone: str, bucket: dict[str, deque[float]] | None = None, record: bool = True) -> None:
+    bucket = _sent if bucket is None else bucket
     now = time.monotonic()
-    q = _sent[phone]
+    for key in [k for k, q in bucket.items() if not q or now - q[-1] > _WINDOW_S]:
+        del bucket[key]  # drop idle phones so the map can't grow without bound
+    q = bucket[phone]
     while q and now - q[0] > _WINDOW_S:
         q.popleft()
     if len(q) >= _MAX:
         raise ApiError(429, "too_many_requests", "Too many codes asked for", "Wait a few minutes and try again.",
                        headers={"Retry-After": str(int(_WINDOW_S - (now - q[0])) + 1)})
-    q.append(now)
+    if record:
+        q.append(now)
 
 
 @router.post("/auth/otp/request", status_code=status.HTTP_202_ACCEPTED, response_model=OtpRequested,
@@ -78,13 +83,15 @@ async def build_me(session: AsyncSession, user: AppUser, shop_ids: frozenset, ro
 
 
 @router.post("/auth/otp/verify", response_model=SessionOut, operation_id="verify_otp",
-             responses=responses(401, 422, 501))
+             responses=responses(401, 422, 429, 501))
 async def verify_otp(body: OtpVerify, session: AsyncSession = Depends(get_session)) -> SessionOut:
     s = get_settings()
     if not s.demo_mode:
         raise ApiError(501, "otp_provider_missing", "SMS sign-in is not set up", "Only demo mode is available.")
+    _rate_limit(body.phone, _failed, record=False)  # 429 after 5 wrong codes in 10 minutes
     user = (await session.exec(select(AppUser).where(AppUser.phone == body.phone))).first()
     if user is None or user.disabled_at is not None or body.code != s.demo_otp:
+        _failed[body.phone].append(time.monotonic())
         raise unauthorized("otp_invalid", "That code didn't work.")
     bind_tenant(session, user.distributor_id)
     rows = (await session.exec(select(UserScope).where(UserScope.user_id == user.id))).all()

@@ -107,7 +107,7 @@ async def rolling_rates(session: AsyncSession, distributor_id: uuid.UUID, shop_i
     return {(str(shop), item): int(units) / window_days for shop, item, units in rows}
 
 
-async def persist_lots(session: AsyncSession, twin: RouteTwin) -> int:
+async def persist_lots(session: AsyncSession, distributor_id: uuid.UUID, twin: RouteTwin) -> int:
     """Write changed lot quantities back (the caller commits, inside route_write). Returns how many changed.
 
     Only lots that already exist are updated; creating lots at a receiving shop is the delivery flow (prompt 15).
@@ -117,7 +117,8 @@ async def persist_lots(session: AsyncSession, twin: RouteTwin) -> int:
         return 0
     changed = 0
     now = utcnow()
-    for lot in (await session.exec(select(Lot).where(Lot.id.in_(list(by_id))))).all():
+    for lot in (await session.exec(select(Lot).where(Lot.id.in_(list(by_id)), Lot.distributor_id == distributor_id)
+                                   .with_for_update().execution_options(populate_existing=True))).all():
         t = by_id[lot.id]
         if lot.qty != t.qty or lot.reserved_qty != t.reserved_qty:
             if lot.qty != t.qty:

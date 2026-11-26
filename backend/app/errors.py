@@ -29,8 +29,10 @@ class ApiError(Exception):
 
 
 def not_found(what: str = "resource") -> ApiError:
-    # Used for anything outside the caller's tenant or scope too, so ids can't be probed.
-    return ApiError(404, "not_found", f"No such {what}")
+    """Also used for anything outside the caller's tenant or scope. The body is the same whatever `what` is,
+    so a missing id, another shop's id and another distributor's id can't be told apart."""
+    del what  # kept at call sites for readability only
+    return ApiError(404, "not_found", "Not found")
 
 
 def forbidden(detail: str = "Your role can't do this.") -> ApiError:

@@ -125,7 +125,7 @@ These are simulation results, not field results.
 
 ### Tests
 
-`pytest` runs 73 tests. The 56 database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed) need a
+`pytest` runs 80 tests. The 63 database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed) need a
 disposable Postgres in `TEST_DATABASE_URL` and are skipped without one (see [`backend/README.md`](backend/README.md)).
 The pure-core tests cover:
 - the checksum's match, ask, mismatch and cash cases;

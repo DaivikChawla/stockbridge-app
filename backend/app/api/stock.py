@@ -4,9 +4,10 @@ from __future__ import annotations
 import csv
 import io
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, File, Header, Query, Request, UploadFile, status
+from sqlalchemy import tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
@@ -224,7 +225,10 @@ async def import_tally_csv(request: Request, shop_id: uuid.UUID, file: UploadFil
         return replay  # type: ignore[return-value]
     rows, errors = _parse_csv(raw)
 
-    async def mutate(_: Route) -> tuple[ImportResult, list[EventDraft]]:
+    async def mutate(route: Route) -> tuple[ImportResult, list[EventDraft]]:
+        await p.session.refresh(shop)
+        if shop.route_id != route.id:
+            raise ApiError(409, "route_changed", "The shop moved to another route; try again")
         items = {i.id for i in (await p.session.exec(
             select(CatalogueItem).where(CatalogueItem.distributor_id == p.distributor_id))).all()}
         batches = {(b.item_id, b.batch_code): b for b in (await p.session.exec(
@@ -312,12 +316,14 @@ async def create_stock_count(request: Request, body: StockCountCreate,
         return replay  # type: ignore[return-value]
 
     async def mutate(route: Route) -> tuple[StockCountOut, list[EventDraft]]:
-        fresh = (await p.session.exec(select(Lot).where(Lot.id == body.lot_id).with_for_update())).one()
+        fresh = (await p.session.exec(select(Lot).where(Lot.id == body.lot_id).with_for_update()
+                                      .execution_options(populate_existing=True))).one()
         await p.session.refresh(shop)
         if shop.route_id != route.id:
             raise ApiError(409, "route_changed", "The shop moved to another route; try again")
         observed = body.observed_at
-        flagged = observed < fresh.stock_changed_at
+        # Stale (stock changed after the count) or from a clock running ahead: a person decides.
+        flagged = observed < fresh.stock_changed_at or observed > utcnow() + timedelta(minutes=5)
         count = StockCount(distributor_id=p.distributor_id, shop_id=fresh.shop_id, lot_id=fresh.id,
                            counted_qty=body.counted_qty, system_qty=fresh.qty, observed_at=observed,
                            status="flagged" if flagged else "applied", counted_by_user_id=p.id)
@@ -348,8 +354,12 @@ async def list_stock_counts(shop_id: uuid.UUID, limit: int = Query(50, ge=1, le=
     shop = await get_shop(p, shop_id, ADMIN, OWNER, HELPER)
     q = select(StockCount).where(StockCount.shop_id == shop.id, StockCount.distributor_id == p.distributor_id)
     if cursor:
-        q = q.where(StockCount.id < _cursor(cursor))
-    rows = list((await p.session.exec(q.order_by(StockCount.id.desc()).limit(limit + 1))).all())
+        last = await p.session.get(StockCount, _cursor(cursor))
+        if last is None or last.shop_id != shop.id:
+            raise ApiError(422, "cursor_invalid", "Bad cursor")
+        q = q.where(tuple_(StockCount.created_at, StockCount.id) < tuple_(last.created_at, last.id))
+    rows = list((await p.session.exec(q.order_by(StockCount.created_at.desc(), StockCount.id.desc())
+                                      .limit(limit + 1))).all())
     nxt = str(rows[limit - 1].id) if len(rows) > limit else None
     return StockCountPage(items=[_count_out(c) for c in rows[:limit]], next_cursor=nxt)
 

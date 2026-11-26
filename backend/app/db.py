@@ -1,7 +1,7 @@
 """Async engine, sessions and the tenant guard.
 
 The tenant guard: when a request has signed in, its session carries `info["distributor_id"]`, and every
-ORM SELECT in that session gets `distributor_id = :that` added for every tenant table it touches. An
+ORM SELECT, UPDATE and DELETE in that session gets `distributor_id = :that` added for every tenant table it touches. An
 endpoint that forgets its tenant filter still can't read another distributor's rows. Endpoints still
 filter explicitly; this is the second lock. (RLS in Postgres only closes Supabase's Data API; the API
 connects as the table owner. See docs/DECISIONS.md ADR-014.)
@@ -26,7 +26,8 @@ TENANT_KEY = "distributor_id"
 @event.listens_for(Session, "do_orm_execute")
 def _tenant_guard(state) -> None:
     did = state.session.info.get(TENANT_KEY)
-    if did is None or not state.is_select or state.is_column_load or state.is_relationship_load:
+    if did is None or not (state.is_select or state.is_update or state.is_delete) \
+            or state.is_column_load or state.is_relationship_load:
         return
     opts = []
     for mapper in state.all_mappers:

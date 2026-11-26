@@ -55,7 +55,8 @@ def route_locks(request: Request) -> dict[uuid.UUID, asyncio.Lock]:
 
 
 async def no_publish(_: list[Event]) -> None:
-    """Prompt 13 replaces this with the WebSocket hub."""
+    """Prompt 13 replaces this with the WebSocket hub. It is called under the route lock after the commit, so it
+    must only enqueue (in seq order) and never wait on sockets."""
 
 
 def body_hash(*parts: bytes | str) -> str:
@@ -95,9 +96,14 @@ async def route_write(request: Request, p: Principal, route_id: uuid.UUID, mutat
                       idem: Idem | None = None, status_code: int = 200) -> T | JSONResponse:
     session: AsyncSession = p.session
     lock = route_locks(request).setdefault(route_id, asyncio.Lock())
+    # End the read-only transaction from auth and checks, so a request queued on the lock holds no pooled
+    # connection (the free tier has few). Loaded objects stay usable (expire_on_commit=False).
+    if session.in_transaction():
+        await session.commit()
     async with lock:
         try:
-            route = (await session.exec(select(Route).where(Route.id == route_id).with_for_update())).one()
+            route = (await session.exec(select(Route).where(Route.id == route_id).with_for_update()
+                                        .execution_options(populate_existing=True))).one()
             if idem is not None and (replay := await _stored(p, idem)) is not None:
                 await session.rollback()
                 return replay  # a retry that waited on the route lock while the first request finished
@@ -109,6 +115,9 @@ async def route_write(request: Request, p: Principal, route_id: uuid.UUID, mutat
                     body_hash=idem.body_hash, status="completed", response_status=status_code,
                     response_body=jsonable_encoder(result)))
             await session.commit()
+            # Still under the route lock, so routes publish in seq order. Prompt 13's publisher must only
+            # enqueue (no socket I/O here).
+            await request.app.state.publish(events)
         except IntegrityError as exc:
             await session.rollback()
             raise ApiError(409, "conflict", "This change clashes with another one",
@@ -116,7 +125,6 @@ async def route_write(request: Request, p: Principal, route_id: uuid.UUID, mutat
         except BaseException:
             await session.rollback()
             raise
-    await request.app.state.publish(events)
     return result
 
 

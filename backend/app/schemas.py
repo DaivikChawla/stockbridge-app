@@ -163,11 +163,15 @@ class ShopUpdate(BaseModel):
     weekly_budget_paise: Paise | None = None
 
 
+HelperOrg = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)]
+
+
 class UserCreate(BaseModel):
     phone: Phone
     name: Annotated[str, StringConstraints(min_length=1, max_length=80)]
     role: Role
-    helper_org: str | None = None
+    helper_org: HelperOrg | None = Field(None, description="Set for JanAI Café helpers: they never see bills. "
+                                                           "Leave out for a shop's own counter helper.")
     locale: LocaleEnum = LocaleEnum.en
     shop_ids: list[uuid.UUID] = Field(default_factory=list)
     route_ids: list[uuid.UUID] = Field(default_factory=list)
@@ -176,7 +180,7 @@ class UserCreate(BaseModel):
 class UserUpdate(BaseModel):
     name: Annotated[str, StringConstraints(min_length=1, max_length=80)] | None = None
     role: Role | None = None
-    helper_org: str | None = None
+    helper_org: HelperOrg | None = None
     locale: LocaleEnum | None = None
     disabled: bool | None = None
     shop_ids: list[uuid.UUID] | None = Field(None, description="Replaces the user's shop assignments")

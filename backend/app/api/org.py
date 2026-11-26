@@ -170,11 +170,13 @@ async def _set_scopes(p: Principal, user_id: uuid.UUID, shop_ids: list | None, r
     for rid in route_ids or []:
         await get_route(p, rid)
     if shop_ids is not None:
-        await p.session.exec(delete(UserScope).where(UserScope.user_id == user_id, UserScope.shop_id.is_not(None)))
+        await p.session.exec(delete(UserScope).where(UserScope.distributor_id == p.distributor_id,
+                                                   UserScope.user_id == user_id, UserScope.shop_id.is_not(None)))
         for sid in dict.fromkeys(shop_ids):
             p.session.add(UserScope(distributor_id=p.distributor_id, user_id=user_id, shop_id=sid))
     if route_ids is not None:
-        await p.session.exec(delete(UserScope).where(UserScope.user_id == user_id, UserScope.route_id.is_not(None)))
+        await p.session.exec(delete(UserScope).where(UserScope.distributor_id == p.distributor_id,
+                                                   UserScope.user_id == user_id, UserScope.route_id.is_not(None)))
         for rid in dict.fromkeys(route_ids):
             p.session.add(UserScope(distributor_id=p.distributor_id, user_id=user_id, route_id=rid))
 
@@ -215,6 +217,9 @@ async def update_user(user_id: uuid.UUID, body: UserUpdate, p: Principal = Depen
     if user is None or user.distributor_id != p.distributor_id:
         raise not_found("user")
     data = body.model_dump(exclude_unset=True)
+    for k in ("name", "role", "locale", "disabled", "shop_ids", "route_ids"):
+        if k in data and data[k] is None:
+            raise ApiError(422, "validation_error", "Check the request", f"{k} can't be null")
     if user.id == p.id and (data.get("disabled") or data.get("role", ADMIN) != ADMIN):
         raise ApiError(422, "self_lockout", "You can't disable or demote yourself")
     role = Role(data.get("role", user.role))

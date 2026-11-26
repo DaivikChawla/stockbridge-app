@@ -127,6 +127,17 @@
               }
             }
           },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "501": {
             "description": "Not available",
             "content": {
@@ -4242,13 +4253,16 @@
           "helper_org": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 2
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Helper Org"
+            "title": "Helper Org",
+            "description": "Set for JanAI Café helpers: they never see bills. Leave out for a shop's own counter helper."
           },
           "locale": {
             "$ref": "#/components/schemas/Locale",
@@ -4421,7 +4435,9 @@
           "helper_org": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 2
               },
               {
                 "type": "null"

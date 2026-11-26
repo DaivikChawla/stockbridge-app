@@ -9,11 +9,12 @@ from __future__ import annotations
 import uuid
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import tuple_
 from sqlmodel import select
 
 from app.api.stock import _cursor
 from app.authz import Principal, principal, sees_shop
-from app.errors import not_found, responses
+from app.errors import ApiError, not_found, responses
 from app.models.tables import Sale, SaleLine, Shop
 from app.schemas import SaleLineOut, SaleOut, SalePage
 
@@ -47,8 +48,13 @@ async def list_sales(shop_id: uuid.UUID, limit: int = Query(50, ge=1, le=200), c
     shop = await _shop_for_sales(p, shop_id)
     q = select(Sale).where(Sale.shop_id == shop.id, Sale.distributor_id == p.distributor_id)
     if cursor:
-        q = q.where(Sale.id < _cursor(cursor))
-    rows = list((await p.session.exec(q.order_by(Sale.id.desc()).limit(limit + 1))).all())
+        # The cursor is the last sale of the previous page; it must be one of this shop's sales.
+        last = await p.session.get(Sale, _cursor(cursor))
+        if last is None or last.shop_id != shop.id:
+            raise ApiError(422, "cursor_invalid", "Bad cursor")
+        q = q.where(tuple_(Sale.client_created_at, Sale.id) < tuple_(last.client_created_at, last.id))
+    rows = list((await p.session.exec(q.order_by(Sale.client_created_at.desc(), Sale.id.desc())
+                                      .limit(limit + 1))).all())
     nxt = str(rows[limit - 1].id) if len(rows) > limit else None
     return SalePage(items=await _out(p, rows[:limit]), next_cursor=nxt)
 

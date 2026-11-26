@@ -56,7 +56,7 @@ To develop against a local database instead of Supabase, put the same kind of UR
 uv run ruff check . && uv run pytest -q
 ```
 
-Without `TEST_DATABASE_URL` the 17 pure-core tests run and the 56 database tests are skipped. CI runs all 73 on a
+Without `TEST_DATABASE_URL` the 17 pure-core tests run and the 63 database tests are skipped. CI runs all 80 on a
 `postgres:17` service container (Supabase runs 17). Suites:
 
 | File | What it proves |
@@ -79,6 +79,8 @@ Without `TEST_DATABASE_URL` the 17 pure-core tests run and the 56 database tests
 - **Writes that touch stock** go through `app/writes.py:route_write`: per-route lock, `SELECT … FOR UPDATE` on the
   route, the change, outbox `event` rows with the next `route.event_seq`, the idempotent response, one commit.
   Prompt 13 plugs the WebSocket hub into `app.state.publish`.
+- **New tables** in later migrations must also `ENABLE ROW LEVEL SECURITY` and revoke `anon`/`authenticated`, as
+  `0001` does; `test_rls_on_every_table` catches a table that doesn't.
 - **The twin** stays pure (`twin/twin.py`); `twin/store.py` loads it from the database and writes stock back.
 
 ## Simulated Tally/Busy import

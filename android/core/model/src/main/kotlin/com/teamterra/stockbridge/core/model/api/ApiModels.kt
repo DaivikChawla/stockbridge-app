@@ -408,6 +408,9 @@ data class UserCreate(
     @SerialName("phone") val phone: String,
     @SerialName("name") val name: String,
     @SerialName("role") val role: Role,
+    /**
+     * Set for JanAI Café helpers: they never see bills. Leave out for a shop's own counter helper.
+     */
     @SerialName("helper_org") val helperOrg: String? = null,
     @SerialName("locale") val locale: Locale = Locale.EN,
     @SerialName("shop_ids") val shopIds: List<String>? = null,

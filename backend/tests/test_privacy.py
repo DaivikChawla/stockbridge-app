@@ -89,8 +89,8 @@ async def test_paging_tricks_stay_inside_the_shop(seeded, client, login):
     h = await login(BANSAL_OWNER)
     # A cursor from Sharma's sales, or a guessed one, can't pull Sharma's rows into Bansal's list.
     for cursor in (str(SHARMA_SALE), "ffffffff-ffff-7fff-bfff-ffffffffffff", str(uuid.uuid4())):
-        page = (await client.get(f"/v1/sales?shop_id={BANSAL}&cursor={cursor}&limit=200", headers=h)).json()
-        assert {s["shop_id"] for s in page["items"]} <= {str(BANSAL)}
+        r = await client.get(f"/v1/sales?shop_id={BANSAL}&cursor={cursor}&limit=200", headers=h)
+        assert r.status_code == 422 and r.json()["code"] == "cursor_invalid"  # same answer for all three
     assert (await client.get(f"/v1/sales?shop_id={BANSAL}&cursor=nope", headers=h)).status_code == 422
     # Walking every page returns only Bansal's bills.
     seen, cursor = [], None

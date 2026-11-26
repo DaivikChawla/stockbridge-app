@@ -1205,7 +1205,10 @@ export interface components {
             /** Name */
             name: string;
             role: components["schemas"]["Role"];
-            /** Helper Org */
+            /**
+             * Helper Org
+             * @description Set for JanAI Café helpers: they never see bills. Leave out for a shop's own counter helper.
+             */
             helper_org?: string | null;
             /** @default en */
             locale: components["schemas"]["Locale"];
@@ -1391,6 +1394,16 @@ export interface operations {
             };
             /** @description Validation error */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

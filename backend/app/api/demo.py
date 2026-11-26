@@ -41,7 +41,8 @@ async def reset_demo(request: Request, today: date | None = None, p: Principal =
     try:
         try:
             routes = (await p.session.exec(select(Route).where(Route.id.in_(route_ids))
-                                           .order_by(Route.id).with_for_update())).all()
+                                           .order_by(Route.id).with_for_update()
+                                           .execution_options(populate_existing=True))).all()
             counts = await load_demo(p.session, day)
             events = []
             for route in routes:
@@ -51,13 +52,13 @@ async def reset_demo(request: Request, today: date | None = None, p: Principal =
             audit(p.session, p.distributor_id, p.id, "demo.reset", "distributor", p.distributor_id,
                   {"today": day.isoformat(), "simulated": True})
             await p.session.commit()
+            await request.app.state.publish(events)  # before the locks are released: seq order
         except BaseException:
             await p.session.rollback()
             raise
     finally:
         for lock in reversed(locks):
             lock.release()
-    await request.app.state.publish(events)
     return DemoResetOut(today=day, counts=counts)
 
 

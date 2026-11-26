@@ -65,7 +65,8 @@ async def test_persist_lots_writes_back(seeded):
         twin = await load_twin(s, ROUTE_ID)
         sharma = next(k for k, v in twin.shops.items() if v.name == "Sharma General Store")
         twin.record_sale(sharma, "parle_g_10", 3)
-        assert await persist_lots(s, twin) == 1
+        from tests.demo_ids import DISTRIBUTOR_ID
+        assert await persist_lots(s, DISTRIBUTOR_ID, twin) == 1
         await s.commit()
     twin2 = await _twin()
     assert twin2.stock(sharma, "parle_g_10") == 11
