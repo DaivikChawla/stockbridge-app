@@ -3,3 +3,14 @@ __pycache__/
 .venv/
 .env
 .pytest_cache/
+
+# Audio never goes in git (docs/field/recording_protocol.md)
+*.m4a
+*.aac
+*.wav
+*.mp3
+*.ogg
+*.opus
+# Remotion demo-video sound files are allowed
+!video/**/*.mp3
+!video/**/*.wav
