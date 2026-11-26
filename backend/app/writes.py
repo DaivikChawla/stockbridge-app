@@ -2,8 +2,15 @@
 
 `route_write` holds the route's asyncio lock, locks the route row, runs the change, appends outbox events
 with the next `route.event_seq` numbers, stores the idempotent response, and commits, all in one
-transaction. After the commit it hands the events to `app.state.publish` (a no-op until prompt 13 adds
-the WebSocket hub).
+transaction. After the commit it hands the events to `app.state.publish` (the broker in app/realtime/hub.py).
+
+**Every event goes through here** (or the demo reset, which takes every route lock): seq numbers are only
+allocated under the route lock and the route row lock. Writes that emit no event and touch no route use
+`commit_idempotent`.
+
+Idempotency (ARCHITECTURE §7, ADR-015): every write endpoint takes an optional `Idempotency-Key`. Same key and
+body → the stored response (header `Idempotent-Replayed: true`); same key, other body → 422; still running
+→ 409. The record is written in the same transaction as the change, so a change and its record commit together.
 """
 from __future__ import annotations
 
@@ -12,9 +19,9 @@ import hashlib
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Any, TypeVar
+from typing import Annotated, Any, TypeVar
 
-from fastapi import Request
+from fastapi import Header, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
@@ -38,6 +45,11 @@ class EventDraft:
     entity_version: int | None = None
 
 
+IdempotencyKey = Annotated[uuid.UUID | None, Header(
+    alias="Idempotency-Key",
+    description="UUID made when the write is created on the device. A retry with the same key and body gets the "
+                "first response back; the change happens once. Kept 7 days.")]
+
 Mutation = Callable[[Route], Awaitable[tuple[T, list[EventDraft]]]]
 
 
@@ -48,6 +60,9 @@ class Idem:
     endpoint: str
     key: uuid.UUID
     body_hash: str
+    # Plain ids, captured up front: after a rollback the ORM user is expired and can't be read in async code.
+    actor_id: uuid.UUID
+    distributor_id: uuid.UUID
 
 
 def route_locks(request: Request) -> dict[uuid.UUID, asyncio.Lock]:
@@ -55,8 +70,15 @@ def route_locks(request: Request) -> dict[uuid.UUID, asyncio.Lock]:
 
 
 async def no_publish(_: list[Event]) -> None:
-    """Prompt 13 replaces this with the WebSocket hub. It is called under the route lock after the commit, so it
-    must only enqueue (in seq order) and never wait on sockets."""
+    """For tests and scripts without live streams. The real publisher (`LocalBroker.publish`) is called under the
+    route lock after the commit, so it only enqueues (in seq order) and never waits on sockets."""
+
+
+class IdempotentReplay(Exception):
+    """Raised with the stored response of an earlier request with the same key (handled in app/errors.py)."""
+
+    def __init__(self, response: Response) -> None:
+        self.response = response
 
 
 def body_hash(*parts: bytes | str) -> str:
@@ -67,9 +89,9 @@ def body_hash(*parts: bytes | str) -> str:
     return h.hexdigest()
 
 
-async def _stored(p: Principal, idem: Idem) -> JSONResponse | None:
+async def stored_response(p: Principal, idem: Idem) -> Response | None:
     rec = (await p.session.exec(select(IdempotencyRecord).where(
-        IdempotencyRecord.actor_user_id == p.id, IdempotencyRecord.endpoint == idem.endpoint,
+        IdempotencyRecord.actor_user_id == idem.actor_id, IdempotencyRecord.endpoint == idem.endpoint,
         IdempotencyRecord.key == idem.key))).first()
     if rec is None:
         return None
@@ -77,23 +99,68 @@ async def _stored(p: Principal, idem: Idem) -> JSONResponse | None:
         raise ApiError(422, "idempotency_mismatch", "This key was used with a different request")
     if rec.status != "completed" or rec.response_status is None:
         raise ApiError(409, "idempotency_in_progress", "The first request with this key is still running")
-    return JSONResponse(rec.response_body, status_code=rec.response_status, headers={"Idempotent-Replayed": "true"})
+    headers = {"Idempotent-Replayed": "true"}
+    if rec.response_status == 204:
+        return Response(status_code=204, headers=headers)  # type: ignore[return-value]
+    return JSONResponse(rec.response_body, status_code=rec.response_status, headers=headers)
 
 
-async def idempotent_replay(p: Principal, request: Request, key: uuid.UUID | None,
-                            digest: str) -> tuple[Idem | None, JSONResponse | None]:
-    """Same key and body → the stored response. Same key, other body → 422. Still running → 409.
+async def begin_idempotent(p: Principal, request: Request, key: uuid.UUID | None, digest: str) -> Idem | None:
+    """Start an idempotent write. Raises `IdempotentReplay` with the stored response if this key already ran.
 
-    This early check saves work; the authoritative check runs again inside `route_write` after the route row is
-    locked, so two concurrent retries (even on two API instances) can't both run the change."""
+    This early check saves work; the authoritative check runs again inside the transaction (`route_write` after
+    the route row is locked; `commit_idempotent` through the unique key), so two concurrent retries can't both
+    run the change."""
     if key is None:
-        return None, None
-    idem = Idem(endpoint=f"{request.method} {request.url.path}", key=key, body_hash=digest)
-    return idem, await _stored(p, idem)
+        return None
+    idem = Idem(endpoint=f"{request.method} {request.url.path}", key=key, body_hash=digest, actor_id=p.id,
+                distributor_id=p.distributor_id)
+    if (stored := await stored_response(p, idem)) is not None:
+        raise IdempotentReplay(stored)
+    return idem
+
+
+def make_record(idem: Idem, status_code: int, body: Any) -> IdempotencyRecord:
+    return IdempotencyRecord(
+        distributor_id=idem.distributor_id, actor_user_id=idem.actor_id, endpoint=idem.endpoint, key=idem.key,
+        body_hash=idem.body_hash, status="completed", response_status=status_code,
+        response_body=None if status_code == 204 else jsonable_encoder(body))
+
+
+IDEMPOTENCY_UNIQUE = "uq_idempotency_record_actor_user_id_endpoint_key"
+
+
+def _is_idempotency_clash(exc: IntegrityError) -> bool:
+    diag = getattr(exc.orig, "diag", None)
+    return getattr(diag, "constraint_name", None) == IDEMPOTENCY_UNIQUE
+
+
+async def commit_idempotent(p: Principal, idem: Idem | None, body: Any, status_code: int) -> None:
+    """Commit a write that emits no event, with its idempotency record in the same transaction.
+
+    Two concurrent requests with the same key: Postgres makes the second insert wait for the first transaction,
+    then fail on the unique key; the second rolls back its whole change and answers with the stored response.
+    `body` is the response model (what the client got), not an ORM row."""
+    if idem is not None:
+        p.session.add(make_record(idem, status_code, body))
+    try:
+        await p.session.commit()
+    except IntegrityError as exc:
+        await p.session.rollback()
+        if idem is not None and _is_idempotency_clash(exc):
+            stored = await stored_response(p, idem)
+            if stored is not None:
+                raise IdempotentReplay(stored) from None
+        raise
+
+
+def response_status(response: Response | None, default: int) -> int:
+    """The status the client will actually get (an endpoint may change it, e.g. 200 for an existing grant)."""
+    return response.status_code if response is not None and response.status_code else default
 
 
 async def route_write(request: Request, p: Principal, route_id: uuid.UUID, mutate: Mutation[T],
-                      idem: Idem | None = None, status_code: int = 200) -> T | JSONResponse:
+                      idem: Idem | None = None, status_code: int = 200, response: Response | None = None) -> T:
     session: AsyncSession = p.session
     lock = route_locks(request).setdefault(route_id, asyncio.Lock())
     # End the read-only transaction from auth and checks, so a request queued on the lock holds no pooled
@@ -104,19 +171,15 @@ async def route_write(request: Request, p: Principal, route_id: uuid.UUID, mutat
         try:
             route = (await session.exec(select(Route).where(Route.id == route_id).with_for_update()
                                         .execution_options(populate_existing=True))).one()
-            if idem is not None and (replay := await _stored(p, idem)) is not None:
+            if idem is not None and (replay := await stored_response(p, idem)) is not None:
                 await session.rollback()
-                return replay  # a retry that waited on the route lock while the first request finished
+                raise IdempotentReplay(replay)  # a retry that waited on the route lock while the first finished
             result, drafts = await mutate(route)
             events = append_events(session, p, route, drafts)
             if idem is not None:
-                session.add(IdempotencyRecord(
-                    distributor_id=p.distributor_id, actor_user_id=p.id, endpoint=idem.endpoint, key=idem.key,
-                    body_hash=idem.body_hash, status="completed", response_status=status_code,
-                    response_body=jsonable_encoder(result)))
+                session.add(make_record(idem, response_status(response, status_code), result))
             await session.commit()
-            # Still under the route lock, so routes publish in seq order. Prompt 13's publisher must only
-            # enqueue (no socket I/O here).
+            # Still under the route lock, so routes publish in seq order. The broker only enqueues.
             await request.app.state.publish(events)
         except IntegrityError as exc:
             await session.rollback()
@@ -129,8 +192,12 @@ async def route_write(request: Request, p: Principal, route_id: uuid.UUID, mutat
 
 
 def append_events(session: AsyncSession, p: Principal | None, route: Route, drafts: list[EventDraft]) -> list[Event]:
+    from app.realtime.events import EVENT_TYPES
+
     events = []
     for d in drafts:
+        if d.type not in EVENT_TYPES:
+            raise ValueError(f"Unknown event type {d.type!r}: add it to app/realtime/events.py")
         route.event_seq += 1
         ev = Event(distributor_id=route.distributor_id, route_id=route.id, seq=route.event_seq, type=d.type,
                    entity=d.entity, entity_id=d.entity_id, entity_version=d.entity_version, audiences=d.audiences,

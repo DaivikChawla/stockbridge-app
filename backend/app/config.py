@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     demo_otp: str = "123456"
     db_pool_size: int = 5
     db_max_overflow: int = 2
+    # FCM push (prompt 13): path to the Firebase service-account JSON, kept outside the repo. Unset → push off.
+    fcm_credentials_file: str = ""
+    # Retention (ADR-015): idempotency keys 7 days (the outbox can sit offline over a weekend), events 30 days.
+    idempotency_ttl_hours: int = 168
+    event_retention_days: int = 30
 
     @property
     def sqlalchemy_url(self) -> str:

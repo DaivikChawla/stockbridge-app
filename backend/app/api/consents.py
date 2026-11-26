@@ -15,7 +15,7 @@ from app.models.base import utcnow
 from app.models.enums import ConsentKind, Role
 from app.models.tables import AppUser, Consent, Route, UserScope
 from app.schemas import ConsentGrant, ConsentOut, ConsentStatus
-from app.writes import EventDraft, audit, route_write
+from app.writes import EventDraft, IdempotencyKey, audit, begin_idempotent, body_hash, route_write
 
 router = APIRouter(prefix="/v1", tags=["consents"])
 
@@ -68,10 +68,11 @@ def _consent_event(c: Consent, route_id: uuid.UUID) -> EventDraft:
                                                             "description": "Already granted: the live grant"},
                                                        **responses(401, 403, 404, 409, 422)})
 async def grant_consent(request: Request, shop_id: uuid.UUID, body: ConsentGrant, response: Response,
-                        p: Principal = Depends(principal)) -> ConsentOut:
+                        idempotency_key: IdempotencyKey = None, p: Principal = Depends(principal)) -> ConsentOut:
     """The owner agrees. A helper can record it while the owner is present (`assisted_by` is the helper;
     journey h). Granting a kind that is already live returns the live grant (200), so outbox retries are safe."""
     shop = await get_shop(p, shop_id, OWNER, HELPER)
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
     if p.role == OWNER:
         owner_id, assisted = p.id, None
     else:
@@ -95,12 +96,13 @@ async def grant_consent(request: Request, shop_id: uuid.UUID, body: ConsentGrant
         await p.session.flush()
         return consent_out(c), [_consent_event(c, route.id)]
 
-    return await route_write(request, p, shop.route_id, mutate)
+    return await route_write(request, p, shop.route_id, mutate, idem, status.HTTP_201_CREATED, response)
 
 
 @router.post("/consents/{consent_id}/revoke", response_model=ConsentOut, operation_id="revoke_consent",
              responses=responses(401, 403, 404))
-async def revoke_consent(request: Request, consent_id: uuid.UUID, p: Principal = Depends(principal)) -> ConsentOut:
+async def revoke_consent(request: Request, consent_id: uuid.UUID, idempotency_key: IdempotencyKey = None,
+                         p: Principal = Depends(principal)) -> ConsentOut:
     """Only the shop's owner revokes. Revoking twice is harmless."""
     c = await p.session.get(Consent, consent_id)
     if c is None or c.distributor_id != p.distributor_id:
@@ -108,6 +110,7 @@ async def revoke_consent(request: Request, consent_id: uuid.UUID, p: Principal =
     shop = await get_shop(p, c.shop_id, OWNER, HELPER)
     if p.role != OWNER:
         raise forbidden("Only the shop owner can withdraw consent.")
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(""))
 
     async def mutate(route: Route) -> tuple[ConsentOut, list[EventDraft]]:
         await p.session.refresh(c, with_for_update=True)
@@ -118,4 +121,4 @@ async def revoke_consent(request: Request, consent_id: uuid.UUID, p: Principal =
               {"shop_id": c.shop_id, "kind": c.kind})
         return consent_out(c), [_consent_event(c, route.id)]
 
-    return await route_write(request, p, shop.route_id, mutate)
+    return await route_write(request, p, shop.route_id, mutate, idem)

@@ -66,7 +66,7 @@ class AppUser(Tenant, Mutable, table=True):
     role: str
     helper_org: str | None = None  # set for JanAI Café helpers
     locale: str = "en"
-    fcm_token: str | None = None
+    fcm_token: str | None = None  # unused: push tokens live in device_token (one user, many phones)
     disabled_at: datetime | None = Field(default=None, **tz(nullable=True))
 
 
@@ -598,8 +598,29 @@ class IdempotencyRecord(Tenant, table=True):
     created_at: datetime = Field(default_factory=utcnow, **tz(now=True))
 
 
+class DeviceToken(Tenant, table=True):
+    """An FCM registration token for a signed-in app (prompt 13). One phone can be signed in for two shops (the
+    demo's phone 2), so the same token may belong to two users; unique per (user, token)."""
+
+    __tablename__ = "device_token"
+    __table_args__ = (
+        tfk(["distributor_id", "user_id"], "app_user"),
+        sa.UniqueConstraint("user_id", "token"),
+        one_of("app", E.DEVICE_APPS),
+        one_of("platform", E.DEVICE_PLATFORMS),
+        sa.CheckConstraint("length(token) BETWEEN 20 AND 4096", name="token_length"),
+    )
+    id: uuid.UUID = Field(default_factory=new_id, primary_key=True)
+    user_id: uuid.UUID
+    token: str
+    app: str
+    platform: str = "android"
+    created_at: datetime = Field(default_factory=utcnow, **tz(now=True))
+    last_seen_at: datetime = Field(default_factory=utcnow, **tz(now=True))
+
+
 TENANT_MODELS: list[type[SQLModel]] = [
     Route, AppUser, Shop, UserScope, Consent, CatalogueItem, Batch, Lot, StockCount, Sale, SaleLine,
     PaymentEvent, KhataEntry, ReorderSuggestion, AgentCycle, Proposal, Move, Request, Answer, Document,
-    RoutePlan, Stop, Delivery, AuditEvent, Event, IdempotencyRecord,
+    RoutePlan, Stop, Delivery, AuditEvent, Event, IdempotencyRecord, DeviceToken,
 ]

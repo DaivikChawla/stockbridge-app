@@ -92,10 +92,12 @@ async def client():
     import httpx
 
     from app.main import app
-    from app.writes import no_publish
+    from app.realtime.hub import LocalBroker
 
+    broker = LocalBroker()
     app.state.route_locks = {}
-    app.state.publish = no_publish
+    app.state.broker = broker
+    app.state.publish = broker.publish
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
         yield c
 
@@ -107,3 +109,32 @@ def login(client):
         assert r.status_code == 200, r.text
         return {"Authorization": f"Bearer {r.json()['token']}"}
     return _login
+
+
+@pytest.fixture
+async def live(seeded):
+    """The app on a real uvicorn server in the test's loop (port 0), for WebSocket and SSE tests."""
+    import asyncio
+
+    import uvicorn
+
+    from app.main import app
+    from app.realtime.hub import LocalBroker
+    from tests.live import Live
+
+    broker = LocalBroker()
+    app.state.route_locks = {}
+    app.state.broker = broker
+    app.state.publish = broker.publish
+    app.state.heartbeat_s = 0.4
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, lifespan="off", log_level="warning",
+                                           timeout_graceful_shutdown=1))
+    task = asyncio.create_task(server.serve())
+    while not server.started:
+        await asyncio.sleep(0.01)
+    port = server.servers[0].sockets[0].getsockname()[1]
+    async with Live.open(app, broker, port) as lv:
+        yield lv
+    server.should_exit = True
+    await task
+    del app.state.heartbeat_s

@@ -125,7 +125,8 @@ These are simulation results, not field results.
 
 ### Tests
 
-`pytest` runs 80 tests. The 63 database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed) need a
+`pytest` runs 114 tests. The 85 database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
+streams, push, idempotency) need a
 disposable Postgres in `TEST_DATABASE_URL` and are skipped without one (see [`backend/README.md`](backend/README.md)).
 The pure-core tests cover:
 - the checksum's match, ask, mismatch and cash cases;
@@ -173,6 +174,8 @@ uv run uvicorn app.main:app --port 8000
 The API (`/v1/…`, docs at http://localhost:8000/docs) needs Postgres: set up `backend/.env` from
 [`backend/.env.example`](backend/.env.example), then `uv run alembic upgrade head` and
 `uv run python -m app.seed.load` in `backend/`. [`backend/README.md`](backend/README.md) has the details.
+Live updates go out on WebSockets (`/v1/ws/route/{id}`, `/v1/ws/shop/{id}`); `scripts/tail-events.sh --route <id>`
+prints them as they happen.
 The prototype demo page below runs in memory and needs no database.
 
 Open http://localhost:8000 and try this:

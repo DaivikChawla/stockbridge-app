@@ -258,7 +258,7 @@ async def test_stock_count_applies_and_emits_an_event(seeded, client, login):
     lots = (await client.get(f"/v1/shops/{SHARMA}/lots", headers=h)).json()
     assert next(lt for lt in lots if lt["id"] == str(SHARMA_LOT))["qty"] == 7
     evs = await events()
-    assert len(evs) == len(before) + 1 and evs[-1].type == "twin.changed"
+    assert len(evs) == len(before) + 1 and evs[-1].type == "stock.changed"
     assert evs[-1].audiences == [f"route:{ROUTE_ID}", f"shop:{SHARMA}"]
     page = (await client.get(f"/v1/shops/{SHARMA}/stock-counts", headers=h)).json()
     assert [c["id"] for c in page["items"]] == [r.json()["id"]]

@@ -95,3 +95,14 @@ Each entry: context, decision, consequences, status. A change to the stack or th
 - One phone number is one user across all distributors.
 **Consequences.** No per-request `SET` of a tenant variable, so it works through any pooler. A raw SQL string bypasses the guard, so raw SQL is kept to migrations, the seed and health checks. Scale seam: a least-privilege app role plus RLS policies on `current_setting('app.distributor_id')` set per transaction, when there is more than one API instance or third-party SQL access.
 
+
+## ADR-015: Real-time streams: one path per screen, prompt 13's event names, replay from the event table
+**Context.** Prompt 13 asks for `/ws/route/{id}` and `/ws/shop/{id}`, its own event names, resume from the last event id and a 48 h idempotency window. ARCHITECTURE §5 (prompt 02) had one `/v1/ws` with `subscribe`, 12 different names, snapshot-only reconcile and 7 days. Later prompts (14, 15, 25–29) use the prompt's names and paths. Plan review: `docs/reviews/2026-11-27-p13-plan-decision.md`.
+**Decision.**
+- **Paths** `/v1/ws/route/{route_id}` (office → `route:` projection; assigned driver → `delivery:`) and `/v1/ws/shop/{shop_id}` (owner, counter helpers). The architecture's security stays: first-message auth (no token in the URL), scope from `user_scope`, per-audience projection. SSE fallback on the same code (`/v1/routes/{id}/events/stream`).
+- **Event names** from the prompt, plus the states its list misses: `sale.updated`, `request.updated` (cancelled, expired, superseded), `move.updated`, `delivery.updated` (driver's count), and `consent.changed`, `demo.reset`. p12's `twin.changed` becomes `stock.changed`. One registry; an unknown type can't be written, and a type without a projection rule is sent to nobody.
+- **Resume**: the client sends `last_seq`; the server subscribes, reads the head, replays the stream's events from `event`, then goes live, so nothing is missed or doubled. `resync` (refetch REST state) when the gap is ahead of the server, purged, or over 500 events.
+- **Idempotency** on every write endpoint, keys kept **7 days** (covers the prompt's 48 h; a phone may sit offline over a weekend). Events kept 30 days.
+- **Push** through FCM (Firebase Admin SDK) for `request.created`, `route.updated`, `sale.needs_answer`: data-only, ids and a deep link, recipients read at send time. `device_token` table (migration 0002, additive) replaces the unused `app_user.fcm_token`.
+- **Broker** in-process behind a `Broker` interface (ADR-010 still holds).
+**Consequences.** ARCHITECTURE §5 and DATA_MODEL are rewritten to match. The Android and web clients follow §5.4. Push is off until a Firebase project exists (`FCM_CREDENTIALS_FILE`); the apps and the demo do not depend on it (ADR-009). More than one API process needs a shared broker (LISTEN/NOTIFY or Redis); replay already reads Postgres.

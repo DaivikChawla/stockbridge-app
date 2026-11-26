@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Stockbridge API",
-    "description": "REST contract for the Stockbridge shop app, delivery app and distributor dashboard.\n\n**Errors** are RFC 9457 `application/problem+json` with a stable `code`.\n**Auth:** `Authorization: Bearer <jwt>` from `POST /v1/auth/otp/verify`. The token holds only the user, the\ndistributor and the role; which shops or routes a user can reach is read from the server on every request.\nIds outside the caller's tenant or scope return 404.\n**Idempotency:** writes a phone may retry from its outbox accept an `Idempotency-Key` (UUID).\n**Simulated:** the OTP in demo mode, the Tally/Busy import and the demo reset are simulated and say so in\ntheir responses. Seeded data is synthetic (`synthetic: true` on `/v1/me`).\n",
-    "version": "0.12.0"
+    "description": "REST contract for the Stockbridge shop app, delivery app and distributor dashboard.\n\n**Errors** are RFC 9457 `application/problem+json` with a stable `code`.\n**Auth:** `Authorization: Bearer <jwt>` from `POST /v1/auth/otp/verify`. The token holds only the user, the\ndistributor and the role; which shops or routes a user can reach is read from the server on every request.\nIds outside the caller's tenant or scope return 404.\n**Idempotency:** every write accepts an `Idempotency-Key` (UUID); a retry with the same key and body gets the\nfirst response back (`Idempotent-Replayed: true`) and the change happens once. Keys are kept 7 days.\n**Live updates:** WebSocket `/v1/ws/route/{route_id}` (dashboard, delivery app) and `/v1/ws/shop/{shop_id}`\n(shop app). First message `{\"type\":\"auth\",\"token\":\"…\",\"last_seq\":n}`; the server replays what was missed, sends\n`ready` (or `resync`), then live `EventOut` messages and a `ping` every 15 s. SSE fallback with the same stream\nat `/v1/routes/{route_id}/events/stream`. FCM data messages for `request.created`, `route.updated` and\n`sale.needs_answer` (ids and a deep link only).\n**Simulated:** the OTP in demo mode, the Tally/Busy import and the demo reset are simulated and say so in\ntheir responses. Seeded data is synthetic (`synthetic: true` on `/v1/me`).\n",
+    "version": "0.13.0"
   },
   "servers": [
     {
@@ -198,6 +198,11 @@
         ],
         "summary": "Get Distributor",
         "operationId": "get_distributor",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -210,7 +215,6 @@
             }
           },
           "401": {
-            "description": "Not signed in",
             "content": {
               "application/problem+json": {},
               "application/json": {
@@ -218,10 +222,10 @@
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Not signed in"
           },
           "403": {
-            "description": "Role not allowed",
             "content": {
               "application/problem+json": {},
               "application/json": {
@@ -229,14 +233,10 @@
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Role not allowed"
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       },
       "patch": {
         "tags": [
@@ -245,15 +245,41 @@
         "summary": "Update Distributor",
         "description": "Change the twin policy (return window, minimum sell days, clearance discount…).",
         "operationId": "update_distributor",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/DistributorUpdate"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -267,7 +293,6 @@
             }
           },
           "401": {
-            "description": "Not signed in",
             "content": {
               "application/problem+json": {},
               "application/json": {
@@ -275,10 +300,10 @@
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Not signed in"
           },
           "403": {
-            "description": "Role not allowed",
             "content": {
               "application/problem+json": {},
               "application/json": {
@@ -286,10 +311,10 @@
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Role not allowed"
           },
           "422": {
-            "description": "Validation error",
             "content": {
               "application/problem+json": {},
               "application/json": {
@@ -297,14 +322,10 @@
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Validation error"
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/v1/routes": {
@@ -522,6 +543,27 @@
             "HTTPBearer": []
           }
         ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -691,6 +733,25 @@
               "format": "uuid",
               "title": "Shop Id"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
           }
         ],
         "requestBody": {
@@ -768,23 +829,27 @@
         ],
         "summary": "List Users",
         "operationId": "list_users",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/UserDetail"
                   },
-                  "type": "array",
                   "title": "Response List Users"
                 }
               }
             }
           },
           "401": {
-            "description": "Not signed in",
             "content": {
               "application/problem+json": {},
               "application/json": {
@@ -792,10 +857,10 @@
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Not signed in"
           },
           "403": {
-            "description": "Role not allowed",
             "content": {
               "application/problem+json": {},
               "application/json": {
@@ -803,14 +868,10 @@
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Role not allowed"
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       },
       "post": {
         "tags": [
@@ -818,15 +879,41 @@
         ],
         "summary": "Create User",
         "operationId": "create_user",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UserCreate"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -840,7 +927,6 @@
             }
           },
           "401": {
-            "description": "Not signed in",
             "content": {
               "application/problem+json": {},
               "application/json": {
@@ -848,10 +934,10 @@
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Not signed in"
           },
           "403": {
-            "description": "Role not allowed",
             "content": {
               "application/problem+json": {},
               "application/json": {
@@ -859,10 +945,10 @@
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Role not allowed"
           },
           "404": {
-            "description": "Not found (or not yours)",
             "content": {
               "application/problem+json": {},
               "application/json": {
@@ -870,10 +956,10 @@
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Not found (or not yours)"
           },
           "409": {
-            "description": "Conflict",
             "content": {
               "application/problem+json": {},
               "application/json": {
@@ -881,10 +967,10 @@
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Conflict"
           },
           "422": {
-            "description": "Validation error",
             "content": {
               "application/problem+json": {},
               "application/json": {
@@ -892,14 +978,10 @@
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Validation error"
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/v1/users/{user_id}": {
@@ -908,6 +990,7 @@
           "users"
         ],
         "summary": "Update User",
+        "description": "Role, scope or a disabled account take effect at once: the user's live streams end and must reconnect.",
         "operationId": "update_user",
         "security": [
           {
@@ -924,6 +1007,25 @@
               "format": "uuid",
               "title": "User Id"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
           }
         ],
         "requestBody": {
@@ -1077,23 +1179,27 @@
         "summary": "List Catalogue With Costs",
         "description": "Office view: adds the distributor's landed cost per unit.",
         "operationId": "list_catalogue_with_costs",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/CatalogueItemAdmin"
                   },
-                  "type": "array",
                   "title": "Response List Catalogue With Costs"
                 }
               }
             }
           },
           "401": {
-            "description": "Not signed in",
             "content": {
               "application/problem+json": {},
               "application/json": {
@@ -1101,10 +1207,10 @@
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Not signed in"
           },
           "403": {
-            "description": "Role not allowed",
             "content": {
               "application/problem+json": {},
               "application/json": {
@@ -1112,14 +1218,10 @@
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Role not allowed"
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       },
       "post": {
         "tags": [
@@ -1127,15 +1229,41 @@
         ],
         "summary": "Create Catalogue Item",
         "operationId": "create_catalogue_item",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CatalogueItemCreate"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -1149,7 +1277,6 @@
             }
           },
           "401": {
-            "description": "Not signed in",
             "content": {
               "application/problem+json": {},
               "application/json": {
@@ -1157,10 +1284,10 @@
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Not signed in"
           },
           "403": {
-            "description": "Role not allowed",
             "content": {
               "application/problem+json": {},
               "application/json": {
@@ -1168,10 +1295,10 @@
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Role not allowed"
           },
           "409": {
-            "description": "Conflict",
             "content": {
               "application/problem+json": {},
               "application/json": {
@@ -1179,10 +1306,10 @@
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Conflict"
           },
           "422": {
-            "description": "Validation error",
             "content": {
               "application/problem+json": {},
               "application/json": {
@@ -1190,14 +1317,10 @@
                   "$ref": "#/components/schemas/Problem"
                 }
               }
-            }
+            },
+            "description": "Validation error"
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/v1/catalogue/items/{item_id}": {
@@ -1221,6 +1344,25 @@
               "type": "string",
               "title": "Item Id"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
           }
         ],
         "requestBody": {
@@ -1379,6 +1521,27 @@
         "security": [
           {
             "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
           }
         ],
         "requestBody": {
@@ -1571,7 +1734,7 @@
             }
           },
           {
-            "name": "idempotency-key",
+            "name": "Idempotency-Key",
             "in": "header",
             "required": false,
             "schema": {
@@ -1584,8 +1747,10 @@
                   "type": "null"
                 }
               ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
               "title": "Idempotency-Key"
-            }
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
           }
         ],
         "requestBody": {
@@ -1682,7 +1847,7 @@
         ],
         "parameters": [
           {
-            "name": "idempotency-key",
+            "name": "Idempotency-Key",
             "in": "header",
             "required": false,
             "schema": {
@@ -1695,8 +1860,10 @@
                   "type": "null"
                 }
               ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
               "title": "Idempotency-Key"
-            }
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
           }
         ],
         "requestBody": {
@@ -1995,6 +2162,25 @@
               "format": "uuid",
               "title": "Shop Id"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
           }
         ],
         "requestBody": {
@@ -2195,6 +2381,25 @@
               "format": "uuid",
               "title": "Consent Id"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
           }
         ],
         "responses": {
@@ -2424,6 +2629,179 @@
         }
       }
     },
+    "/v1/devices": {
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Register Device",
+        "description": "Register or refresh this phone's FCM token for the signed-in user. Shop owners and helpers use the shop\napp; delivery partners the delivery app. Office roles use the web dashboard (no push).",
+        "operationId": "register_device",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceRegister"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceOut"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Already registered: refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/v1/devices/{device_id}": {
+      "delete": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Delete Device",
+        "description": "Sign-out: stop pushing to this phone. Deleting a device that is gone (or isn't yours) also answers 204, so\nretries are safe and ids can't be probed.",
+        "operationId": "delete_device",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Device Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/demo/reset": {
       "post": {
         "tags": [
@@ -2454,6 +2832,25 @@
               ],
               "title": "Today"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
           }
         ],
         "responses": {
@@ -2527,6 +2924,446 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/routes/{route_id}/events/stream": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Stream Route Events",
+        "description": "SSE fallback for the dashboard: the same stream as `/v1/ws/route/{route_id}`. Send the token in the\n`Authorization` header (a fetch-based SSE client), never in the URL.",
+        "operationId": "stream_route_events",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "route_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Route Id"
+            }
+          },
+          {
+            "name": "after_seq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Resume after this seq",
+              "title": "After Seq"
+            },
+            "description": "Resume after this seq"
+          },
+          {
+            "name": "last-event-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Standard SSE resume header",
+              "title": "Last-Event-Id"
+            },
+            "description": "Standard SSE resume header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-sent events: `id` is the seq; `event` is the type (or ready, resync, ping, error); `data` is an EventOut",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/shops/{shop_id}/events/stream": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Stream Shop Events",
+        "description": "The same stream as `/v1/ws/shop/{shop_id}`, as server-sent events.",
+        "operationId": "stream_shop_events",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          },
+          {
+            "name": "after_seq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Resume after this seq",
+              "title": "After Seq"
+            },
+            "description": "Resume after this seq"
+          },
+          {
+            "name": "last-event-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Standard SSE resume header",
+              "title": "Last-Event-Id"
+            },
+            "description": "Standard SSE resume header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-sent events: `id` is the seq; `event` is the type (or ready, resync, ping, error); `data` is an EventOut",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/routes/{route_id}/events": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "List Route Events",
+        "description": "Events after a cursor, projected for the caller (catch-up and debugging; `scripts/tail-events.sh`).",
+        "operationId": "list_route_events",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "route_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Route Id"
+            }
+          },
+          {
+            "name": "after_seq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "After Seq"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/shops/{shop_id}/events": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "List Shop Events",
+        "description": "A shop's events after a cursor (its owner and counter helpers).",
+        "operationId": "list_shop_events",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          },
+          {
+            "name": "after_seq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "After Seq"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -3133,6 +3970,79 @@
         ],
         "title": "DemoResetOut"
       },
+      "DeviceOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "app": {
+            "type": "string",
+            "enum": [
+              "shop",
+              "delivery"
+            ],
+            "title": "App"
+          },
+          "platform": {
+            "type": "string",
+            "const": "android",
+            "title": "Platform"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Seen At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "app",
+          "platform",
+          "created_at",
+          "last_seen_at"
+        ],
+        "title": "DeviceOut",
+        "description": "The token itself is not echoed back."
+      },
+      "DeviceRegister": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 4096,
+            "minLength": 20,
+            "title": "Token",
+            "description": "FCM registration token"
+          },
+          "app": {
+            "type": "string",
+            "enum": [
+              "shop",
+              "delivery"
+            ],
+            "title": "App"
+          },
+          "platform": {
+            "type": "string",
+            "const": "android",
+            "title": "Platform",
+            "default": "android"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "app"
+        ],
+        "title": "DeviceRegister"
+      },
       "DistributorBrief": {
         "properties": {
           "id": {
@@ -3214,6 +4124,147 @@
           "policy"
         ],
         "title": "DistributorUpdate"
+      },
+      "EventOut": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq",
+            "description": "Route-wide cursor. A stream sees only some events, so gaps are normal."
+          },
+          "type": {
+            "$ref": "#/components/schemas/EventType"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel",
+            "description": "The stream it arrived on: route:{id}, delivery:{id} or shop:{id}"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          },
+          "entity": {
+            "type": "string",
+            "title": "Entity"
+          },
+          "entity_id": {
+            "type": "string",
+            "title": "Entity Id"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "Entity version; ignore an event older than what you hold"
+          },
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id",
+            "description": "Only shown to office roles, or when you are the actor"
+          },
+          "correlation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlation Id"
+          },
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "type",
+          "channel",
+          "occurred_at",
+          "entity",
+          "entity_id",
+          "data"
+        ],
+        "title": "EventOut",
+        "description": "One event as a client receives it, already projected for that client (ARCHITECTURE §5.3)."
+      },
+      "EventPage": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventOut"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "head_seq": {
+            "type": "integer",
+            "title": "Head Seq"
+          },
+          "cursor": {
+            "type": "integer",
+            "title": "Cursor",
+            "description": "Pass as `after_seq` for the next page; equals `head_seq` when you are caught up"
+          },
+          "resync": {
+            "type": "boolean",
+            "title": "Resync",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "events",
+          "head_seq",
+          "cursor"
+        ],
+        "title": "EventPage",
+        "description": "Events after a cursor. `resync` means the gap can't be replayed (too old or too many): fetch the REST\nsnapshots again and continue from `head_seq`."
+      },
+      "EventType": {
+        "type": "string",
+        "enum": [
+          "sale.saved",
+          "sale.needs_answer",
+          "sale.updated",
+          "stock.changed",
+          "twin.updated",
+          "agent.cycle_started",
+          "agent.step",
+          "request.created",
+          "request.answered",
+          "request.updated",
+          "move.committed",
+          "move.updated",
+          "document.drafted",
+          "route.updated",
+          "delivery.updated",
+          "stop.confirmed",
+          "consent.changed",
+          "demo.reset"
+        ],
+        "title": "EventType"
       },
       "HTTPValidationError": {
         "properties": {

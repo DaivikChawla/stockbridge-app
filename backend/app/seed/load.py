@@ -30,6 +30,7 @@ from app.models.tables import (
     Batch,
     CatalogueItem,
     Consent,
+    DeviceToken,
     Distributor,
     Event,
     Lot,
@@ -42,6 +43,7 @@ from app.models.tables import (
 from app.seed import demo_data
 from app.seed.catalogue import ITEMS
 from app.seed.catalogue_extra import EXTRA_ITEMS, LOCAL_NAMES
+from app.writes import EventDraft, append_events
 from twin.store import IST, latlng_from_km, route_today
 
 NS = uuid.UUID("6b9f6a52-4e8f-4f0e-9a43-5d1f2c6c7e01")
@@ -149,6 +151,9 @@ async def load_demo(session: AsyncSession, today: date | None = None) -> dict[st
     if today is None:
         existing = await session.get(Route, ROUTE_ID)
         today = route_today(existing) if existing and existing.twin_today else date.today()
+    # Phones stay registered for push across a reset (the user ids are deterministic): keep their tokens.
+    kept_tokens = [(t.user_id, t.token, t.app, t.platform, t.created_at) for t in (await session.exec(
+        select(DeviceToken).where(DeviceToken.distributor_id == DISTRIBUTOR_ID))).all()]
     await clear_demo(session)
 
     # 28-day selling-rate window: slow movers (a jar of Horlicks a fortnight) need more than 14 days of
@@ -255,10 +260,20 @@ async def load_demo(session: AsyncSession, today: date | None = None) -> dict[st
     session.add_all(sales)
     await session.flush()
     session.add_all(lines)
+    user_ids = {u.id for u in users.values()}
+    session.add_all([DeviceToken(distributor_id=DISTRIBUTOR_ID, user_id=uid, token=tok, app=app, platform=plat,
+                                 created_at=created) for uid, tok, app, plat, created in kept_tokens if uid in user_ids])
     await session.flush()
     return {"distributors": 1, "routes": 1, "shops": len(shop_specs), "users": len(users),
             "catalogue_items": len(items), "batches": len(batches), "lots": len(lots), "consents": len(consents),
             "sales": len(sales), "sale_lines": len(lines)}
+
+
+async def reset_event(session: AsyncSession, route: Route) -> EventDraft:
+    """`demo.reset` reaches the dashboard, the driver and every shop on the route, so all of them drop caches."""
+    shop_ids = (await session.exec(select(Shop.id).where(Shop.route_id == route.id))).all()
+    return EventDraft(type="demo.reset", entity="route", entity_id=str(route.id),
+                      audiences=[f"route:{route.id}", f"delivery:{route.id}", *(f"shop:{s}" for s in shop_ids)])
 
 
 async def _main(today: date | None) -> None:
@@ -266,9 +281,7 @@ async def _main(today: date | None) -> None:
     async with sessionmaker()() as session:
         counts = await load_demo(session, today)
         route = (await session.exec(select(Route).where(Route.id == ROUTE_ID))).one()
-        from app.writes import EventDraft, append_events
-        append_events(session, None, route, [EventDraft(type="demo.reset", entity="route", entity_id=str(route.id),
-                                                        audiences=[f"route:{route.id}", f"delivery:{route.id}"])])
+        append_events(session, None, route, [await reset_event(session, route)])
         await session.commit()
     await dispose()
     print("Seeded the Patiala demo route (synthetic):", ", ".join(f"{k} {v}" for k, v in counts.items()))
