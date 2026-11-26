@@ -12,7 +12,7 @@
 
 ## Paste into Claude Code
 ```text
-Read docs/submission/*, docs/DEMO_SCRIPT.md, docs/research/MARKET.md, docs/field/synthesis.md, backend/evals/results/REPORT.md and playbook/CRITERIA.md.
+Read docs/submission/*, docs/DEMO_SCRIPT.md, docs/research/MARKET.md, backend/evals/results/REPORT.md and playbook/CRITERIA.md.
 Create docs/finale/:
 1. PITCH.md: a 5-minute pitch + live demo script (who says what, and when the demo starts and stops), plus a 2-minute and a 1-minute version.
 2. QA_BANK.md: 40 likely jury questions with crisp answers backed by evidence. Cover tech (why native, accuracy in noisy shops, privacy, what's simulated, cost per shop), business (who pays, why now, competitors, CAC, distributor sales cycle, GST/credit-note correctness), impact (jobs, JanAI fit), and the hard ones ("why won't Udaan do this?", "what if the owner says no to the mic?").
@@ -29,7 +29,7 @@ Update PROGRESS.md, push.
   I'll pitch Stockbridge. Interrupt with hard questions; then score me on technical merit and entrepreneurial potential.
   ```
 - Fix weak answers in `QA_BANK.md`.
-- Pack: the S24 + a backup phone, chargers, a hotspot, a laptop + HDMI/USB-C adapter, printed one-pagers, the letters of intent (printed), the demo reset command written on a card.
+- Pack: the S24 + a backup phone, chargers, a hotspot, a laptop + HDMI/USB-C adapter, printed one-pagers, the demo reset command written on a card.
 
 ## Done when
 - [ ] Three clean timed rehearsals. The Q&A bank has been drilled. Backup plans have been tested once.

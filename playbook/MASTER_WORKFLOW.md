@@ -35,7 +35,7 @@ One prompt equals one focused Claude session, so quality stays high and usage st
 |---|---|---|
 | **Daivik** | Lead: architecture, brand and design system, Shop app, integration, final review and merge of every PR, submission | Claude Pro, whole period |
 | **Amogh** | Screen designs, Delivery app, web dashboard | Claude free plan (Claude Design) until 2 Dec; **free trial week 3–9 Dec** for code |
-| **Parv** | Research, field interviews and letters of intent, backend and agent, speech evals, business model, pitch | **Free trial week 29 Nov–5 Dec** for code |
+| **Parv** | Research, team voice clips, backend and agent, speech evals, business model, pitch (no field interviews: decision 26 Nov) | **Free trial week 29 Nov–5 Dec** for code |
 
 If a trial week has already started or can't start on these dates, move that person's prompts to match. The order inside each track matters more than the dates.
 
@@ -67,10 +67,10 @@ Legend:
 
 | Day | Daivik | Parv | Amogh |
 |---|---|---|---|
-| **Wed 25 Nov** | 00 setup · **01** plan master (start) | 00 setup · **04** research: start Gemini + ChatGPT Deep Research runs *(human)* · **05** field kit | 00 setup · Stitch exploration of shop screens; collect references into `design/references/` *(human)* |
-| **Thu 26** | **01** finish (2nd opinion) · **02** architecture + API contract | **04** fact-check, book first interviews *(human)* | Stitch exploration: delivery app + dashboard *(human)* |
-| **Fri 27** | **03** monorepo restructure + CI + issues | Interviews 1–3 *(human, field)* | Read PRD and journeys; screen inventory *(human)* |
-| **Sat 28** | **06** brand · **07** design system (start) | Interviews 4–6 *(human, field)* | **08** shop screens (Claude Design on free plan + Stitch) |
+| **Wed 25 Nov** | 00 setup · **01** plan master (start) | 00 setup · **04** research: start Gemini + ChatGPT Deep Research runs *(human)* | 00 setup · Stitch exploration of shop screens; collect references into `design/references/` *(human)* |
+| **Thu 26** | **01** finish (2nd opinion) · **02** architecture + API contract | **04** fact-check · **05** voice-clip kit | Stitch exploration: delivery app + dashboard *(human)* |
+| **Fri 27** | **03** monorepo restructure + CI + issues | Team records voice clips (10 each) *(human)* | Read PRD and journeys; screen inventory *(human)* |
+| **Sat 28** | **06** brand · **07** design system (start) | Desk research gaps from PRD §7 *(human, Codex free)* | **08** shop screens (Claude Design on free plan + Stitch) |
 | **Sun 29** | **07** design system (finish, `/design-sync`) | **P** trial starts · **12** backend core | **08** finish · **09** delivery screens |
 | **Mon 30** | **18** Android foundation · upload NLDSL note (due today) | **13** real-time layer | **10** dashboard screens |
 | **Tue 1 Dec** | **11** design critique + Figma hand-off · **18** finish | **14** speech service (day 1) | **10** finish; fix critique items |
@@ -78,10 +78,10 @@ Legend:
 | **Thu 3** | **20** Auto counter mode (day 1) | **15** agent v2 | **A** trial starts · **25** delivery: route + stops |
 | **Fri 4** | **20** Auto mode (day 2) · submit Homingo from the public repo (4–6 Dec window) | **16** Lyzr agent + vernacular messages + voice | **26** delivery: confirm + live re-plan |
 | **Sat 5** | **21** Manual mode + checksum one-tap + bills | **17** evals v2 (last trial day) | **27** dashboard shell + live twin |
-| **Sun 6** | **22** approvals inbox + push + clearance | Record speech clips with shops; interviews 7–10 *(human)* | **28** at-risk, planner, approvals, trace |
-| **Mon 7** | **23** stock, expiry, khata, reorder, weekly report | Business model + unit economics from interviews *(human, Codex free)* | **29** documents, what-if, impact, evals |
+| **Sun 6** | **22** approvals inbox + push + clearance | Re-run evals v2 on the team clips *(no Claude)* | **28** at-risk, planner, approvals, trace |
+| **Mon 7** | **23** stock, expiry, khata, reorder, weekly report | Business model + unit economics from desk research *(human, Codex free)* | **29** documents, what-if, impact, evals |
 | **Tue 8** | **24** shop polish (day 1) | Pitch narrative + video storyboard draft *(human)* | **30** dashboard polish |
-| **Wed 9** | **24** shop polish (day 2) | Interview synthesis + letters of intent → `docs/field/` | **30** finish; delivery polish leftovers (last trial day) |
+| **Wed 9** | **24** shop polish (day 2) | Pitch narrative revision; problem slide from MARKET.md *(human)* | **30** finish; delivery polish leftovers (last trial day) |
 | **Thu 10** | **31** integration + demo seed (day 1) | Device testing, bug list *(human)* | Device testing, bug list *(human)* |
 | **Fri 11** | **31** finish · **32** QA (start) | Failure drills *(human)* | Playwright and visual checks with Codex free *(reviewed by D)* |
 | **Sat 12** | **32** QA · **DEMO FREEZE 11 PM** | Copy for deck and README *(human)* | Record S24 footage (scrcpy) *(human)* |
@@ -106,7 +106,7 @@ The heaviest Claude week is 7–13 Dec. If Daivik hits the weekly limit, use the
 | 02 | Architecture + API contract | D | 01 | T1 |
 | 03 | Monorepo restructure + CI + backlog | D | 02 | T1 |
 | 04 | Market and competitor research | P | 00 | E2–E5 |
-| 05 | Field kit + interviews | P | 01 | E1, E3 |
+| 05 | Voice-clip kit (no interviews) | P | 01 | T2, C1 |
 | 06 | Brand | D | 01 | T3 |
 | 07 | Design system | D | 06 | T1, T3 |
 | 08 | Shop app screens | A | 07 (tokens draft) | T3, C1, C2 |
@@ -171,5 +171,5 @@ The heaviest Claude week is 7–13 Dec. If Daivik hits the weekly limit, use the
 - [ ] Dashboard live on the `.tech` domain; backend on Azure; seeded Patiala demo route.
 - [ ] Demo video (Remotion, ≤ length required) uploaded; deck PDF; README updated with setup, architecture, evals, guardrails, "Simulated" list and AI tools used.
 - [ ] `playbook/CRITERIA.md` self-score: no line at 0, most at 2.
-- [ ] Field evidence in `docs/field/`; every number in the deck has a source or a "synthetic" or "indicative" label.
+- [ ] Team voice clips and truth CSV per `docs/field/`; every number in the deck has a source or a "synthetic" or "indicative" label.
 - [ ] Form submitted on HackCulture, confirmation screenshot saved.

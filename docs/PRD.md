@@ -231,11 +231,11 @@ Strength: **strong** = shown live with evidence; **ok** = shown, thin evidence; 
 | Line | Feature | Demo moment | Evidence | Strength |
 |---|---|---|---|---|
 | **T1** Architecture | Monorepo, generated `openapi.json`, event-driven twin, WebSocket to 3 surfaces, outbox, `docs/ARCHITECTURE.md` | L3 (delivery confirm updates dashboard), F6 (outbox), C-5 | Architecture diagram, deployed URL | strong |
-| **T2** Quality of AI | Sarvam + keyterms → LLM → checksum; CP-SAT; memory and re-plan; eval page | L1, L3, F9 (eval page), C-1, C-2, C-7 | Synthetic: silent-wrong UPI bills 56 → 1 of 224 with the checksum; item F1 0.941 (rule parser); backtest −83% expired stock. **Real:** 20–30 consented clips (see below) | ok → strong once real clips are in |
+| **T2** Quality of AI | Sarvam + keyterms → LLM → checksum; CP-SAT; memory and re-plan; eval page | L1, L3, F9 (eval page), C-1, C-2, C-7 | Synthetic: silent-wrong UPI bills 56 → 1 of 224 with the checksum; item F1 0.941 (rule parser); backtest −83% expired stock. **Real:** 30 team-recorded clips (see below) | ok → strong once real clips are in |
 | **T3** Working prototype | The §0 slice on the S24 + two phones + dashboard | L1–L3 | 5 crash-free rehearsals; 3-min video | strong if §0 gate met |
 | **T4** Innovation | Payment-as-checksum, batch-level route twin, refusal logic, shop-to-shop clearance | L1, L2 (refusal card), C-1, C-3 | Competitor table (MARKET.md §5): no product moves stock between shops | strong |
 
-**T2 real-speech eval (smallest credible version).** 20–30 consented counter clips, recorded during the 27–28 Nov interviews so prompt 17 has them before Parv's trial ends on 5 Dec. Ground truth transcribed by hand. Compare parser alone with parser + checksum. Report item F1, silent-wrong rate and latency, with the sample size stated. No target is set in advance; we report what we measure.
+**T2 real-speech eval (smallest credible version).** 30 clips recorded by the three of us (prompt 05: `docs/field/clip_script.md`), by 4 Dec so prompt 17 has them before Parv's trial ends on 5 Dec. Labelled "team-recorded, not real shop counters". Ground truth transcribed by hand. Compare parser alone with parser + checksum. Report item F1, silent-wrong rate and latency, with the sample size stated. No target is set in advance; we report what we measure.
 
 ### Agentic AI
 
@@ -264,11 +264,11 @@ Strength: **strong** = shown live with evidence; **ok** = shown, thin evidence; 
 
 | Line | Feature or artefact | Demo moment | Evidence | Strength |
 |---|---|---|---|---|
-| **E1** Problem relevance | Interviews in Patiala (prompt 05) | F10, deck | **Release criterion:** 10 kirana + 2 distributor interviews by 9 Dec, with consented quotes, and at least one PRD change logged because of them | **weak** until interviews happen |
+| **E1** Problem relevance | Desk research (MARKET.md); no field interviews (team decision, 26 Nov) | F10, deck | Cited secondary sources only | **weak** (accepted) |
 | **E2** Market | Bottom-up sizing, each shop counted once: ₹702 Cr India, ~₹15 Cr Punjab (ESTIMATE, MARKET.md §8) | deck | Every number cited | ok |
-| **E3** Business model | **Primary:** ₹150 per active shop per month for distributors above ~₹10 Cr turnover (MARKET.md §4 shows it doesn't pay back for small ones). **Alternatives to test:** an outcome-linked fee (a share of stock value moved) and brands as a second payer (ONDC says brands spend ₹200–250 per kirana per month, VERIFIED ONDC claim). All ESTIMATE | F10, C-7 | Interview answers on price (prompt 05) | **weak** until validated |
+| **E3** Business model | **Primary:** ₹150 per active shop per month for distributors above ~₹10 Cr turnover (MARKET.md §4 shows it doesn't pay back for small ones). **Alternatives to test:** an outcome-linked fee (a share of stock value moved) and brands as a second payer (ONDC says brands spend ₹200–250 per kirana per month, VERIFIED ONDC claim). All ESTIMATE | F10, C-7 | Desk research only (MARKET.md §4); not validated with distributors | **weak** (accepted) |
 | **E4** Scalability | The route is the unit; onboarding through JanAI Cafés; per-shop cost table | deck | Per-shop cost: onboarding ₹250 per active shop (ESTIMATE, MARKET.md §9); speech + infra cost per shop **to be measured** in prompts 14 and 17 | ok |
-| **E5** Job creation | Helpers paid ₹100 per onboarded shop + ₹150 if it stays active; ~₹12,750 a month part-time at 3 shops a day (ESTIMATE, MARKET.md §9; benchmark Paytm Service Agent ₹300) | F8, deck | Ask helper rate in interviews | ok |
+| **E5** Job creation | Helpers paid ₹100 per onboarded shop + ₹150 if it stays active; ~₹12,750 a month part-time at 3 shops a day (ESTIMATE, MARKET.md §9; benchmark Paytm Service Agent ₹300) | F8, deck | ESTIMATE only (MARKET.md §9) | ok |
 
 ### CRITERIA section C demo moments
 
@@ -325,7 +325,8 @@ All of these are listed in the README before submission (prompt 33).
 
 ## 7. Open questions
 
-### For the field interviews (prompt 05)
+### Gaps we can't close without field interviews
+No interviews are planned (team decision, 26 Nov). These stay open; answer any from desk research where a source exists, otherwise state them as assumptions in the deck.
 **Kirana owners**
 1. Roughly what share of your sales is UPI and what share is cash?
 2. How do you note sales today, if at all?
@@ -333,7 +334,7 @@ All of these are listed in the README before submission (prompt 33).
 4. Who in the shop would answer an offer from the distributor?
 5. Would you take near-expiry stock from another shop on the route? At what discount?
 6. How many days before expiry do you stop wanting a batch?
-7. May we record 1–2 minutes of counter talk for our speech test? (consent form)
+7. (Dropped: speech clips are team-recorded, see T2 above.)
 
 **Distributors**
 8. What share of purchases do you write off to expiry and damage each year?
@@ -362,3 +363,4 @@ All of these are listed in the README before submission (prompt 33).
 | Date | Change | By |
 |---|---|---|
 | 26 Nov 2026 | v1 from prompt 01, after the Codex and Gemini plan review | Parv's session |
+| 26 Nov 2026 | No field interviews: E1 and E3 rest on desk research; speech clips team-recorded | Parv |

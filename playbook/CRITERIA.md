@@ -46,9 +46,9 @@ The booklet says: "Submissions are judged on two dimensions. The technical dimen
 
 | # | Criterion | What "2 points" looks like | Prompts |
 |---|---|---|---|
-| E1 | **Problem relevance** | 10+ kirana interviews and 2+ distributor interviews in Patiala, with quotes, photos (with consent) and what we changed because of them. Letters of intent if possible | 05 |
+| E1 | **Problem relevance** | 10+ kirana interviews and 2+ distributor interviews in Patiala, with quotes, photos (with consent) and what we changed because of them. Letters of intent if possible. **Our evidence (decision 26 Nov):** no field interviews; desk research in `docs/research/MARKET.md` only, so expect a lower score here | 04 |
 | E2 | **Market** | Bottom-up: kiranas per distributor route × routes × distributors in Punjab, then India. Every number cited | 04 |
-| E3 | **Business model** | Distributor pays ₹150–250 per active shop a month (validated or adjusted in interviews); shops free; unit economics and payback | 04, 05, 33 |
+| E3 | **Business model** | Distributor pays ₹150–250 per active shop a month (ESTIMATE from desk research; not validated with distributors); shops free; unit economics and payback | 04, 33 |
 | E4 | **Scalability** | Route as the unit; cost per shop per month (infra + speech); onboarding through JanAI Cafés | 02, 04, 33 |
 | E5 | **Job creation** | JanAI Café helpers paid per shop for onboarding and weekly stock checks; delivery partners get more stops | 04, 33 |
 
