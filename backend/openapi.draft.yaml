@@ -1,4 +1,9 @@
 # DESIGN DRAFT (prompt 02, 26 Nov 2026). Not the contract.
+# Prompt 12 (27 Nov): backend/openapi.json is now generated and is the contract for the paths it has: auth, /me,
+# distributor, routes, shops, users, catalogue, batches, lots, consents, stock counts, the simulated import, sales (read),
+# demo reset and health. This draft stays as the design for the paths later prompts build (sales writes, payments,
+# snapshot, agent, requests, moves, documents, plan, deliveries, khata, reorder, audit, evals, ws, speech), and is
+# deleted when openapi.json covers them.
 # The contract is backend/openapi.json, generated from FastAPI in prompt 12. When that file exists,
 # this draft is deleted. Clients are generated only from openapi.json (AGENTS.md section 4).
 #

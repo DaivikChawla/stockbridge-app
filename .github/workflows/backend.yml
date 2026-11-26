@@ -2,10 +2,22 @@ name: backend
 
 on:
   pull_request:
-    paths: ["backend/**", ".github/workflows/backend.yml"]
+    paths:
+      - "backend/**"
+      - "scripts/gen-api-clients.sh"
+      - "scripts/gen_kotlin_models.py"
+      - "web/src/lib/api/**"
+      - "android/core/model/**"
+      - ".github/workflows/backend.yml"
   push:
     branches: [main]
-    paths: ["backend/**", ".github/workflows/backend.yml"]
+    paths:
+      - "backend/**"
+      - "scripts/gen-api-clients.sh"
+      - "scripts/gen_kotlin_models.py"
+      - "web/src/lib/api/**"
+      - "android/core/model/**"
+      - ".github/workflows/backend.yml"
   workflow_dispatch:
 
 concurrency:
@@ -23,6 +35,22 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # A disposable Postgres for the migration, tenancy and privacy tests. Tests never touch Supabase.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: stockbridge
+          POSTGRES_PASSWORD: stockbridge
+          POSTGRES_DB: stockbridge_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U stockbridge"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://stockbridge:stockbridge@localhost:5432/stockbridge_test
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.0
@@ -33,7 +61,33 @@ jobs:
         run: uv sync --locked
       - name: Ruff
         run: uv run ruff check .
-      - name: Tests
+      - name: Migrations apply to an empty database
+        run: DATABASE_URL="$TEST_DATABASE_URL" uv run alembic upgrade head
+      - name: Tests (pure core + database: migrations, auth, privacy, tenancy, API)
         run: uv run pytest -q
       - name: Capture eval smoke run (rule parser)
         run: uv run python -m evals.eval_capture
+
+  contract:
+    # openapi.json and the generated web and Android clients must match the FastAPI app.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
+      - name: Generated API files are current
+        run: ../scripts/gen-api-clients.sh --check

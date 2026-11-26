@@ -1,5 +1,7 @@
+// API models generated from backend/openapi.json (scripts/gen-api-clients.sh). Never edit them by hand.
 plugins {
     alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -9,4 +11,8 @@ android {
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
     }
+}
+
+dependencies {
+    api(libs.kotlinx.serialization.json)
 }
