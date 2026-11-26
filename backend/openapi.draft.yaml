@@ -1,0 +1,2098 @@
+# DESIGN DRAFT (prompt 02, 26 Nov 2026). Not the contract.
+# The contract is backend/openapi.json, generated from FastAPI in prompt 12. When that file exists,
+# this draft is deleted. Clients are generated only from openapi.json (AGENTS.md section 4).
+#
+# Conventions: /v1 prefix; plural resource nouns; snake_case fields; {resource}_id path params;
+# money in integer paise (*_paise); UTC timestamps (*_at); IST dates (*_on); UUIDv7 ids.
+# x-scope: core = built first for the PRD section 0 slice; deferred = after the slice is green.
+# Entities are described in docs/DATA_MODEL.md; flows and events in docs/ARCHITECTURE.md.
+openapi: 3.1.0
+info:
+  title: Stockbridge API (design draft)
+  version: 0.1.0-draft
+  description: |
+    REST contract for the shop app, the delivery app and the distributor dashboard, plus the
+    WebSocket messages (see `x-websockets` and the `Ws*` schemas).
+
+    **Errors** are RFC 9457 `application/problem+json` with a stable `code`.
+    **Pagination** is by cursor: `limit` (default 50, max 200) and `cursor`; responses carry `next_cursor` (null at the end).
+    **Idempotency:** every POST that a phone may send from its outbox requires an `Idempotency-Key` (UUID).
+    Same key and body → the stored response. Same key, different body → 422 `idempotency_mismatch`.
+    Still running → 409 `idempotency_in_progress`.
+    **Auth:** `Authorization: Bearer <jwt>` holding `sub`, `distributor_id`, `role`. Scope (which shops or routes)
+    is read from the server's assignments on every request. Ids outside the caller's tenant return 404.
+  license:
+    name: Proprietary (Team Terra)
+servers:
+  - url: https://api.stockbridge.example/v1
+    description: Placeholder; the real host is set in prompt 12
+security:
+  - bearer: []
+tags:
+  - name: auth
+  - name: me
+  - name: consents
+  - name: catalogue
+  - name: shops
+  - name: lots
+  - name: sales
+  - name: payments
+  - name: stock-counts
+  - name: twin
+  - name: agent
+  - name: requests
+  - name: moves
+  - name: documents
+  - name: routes
+  - name: stops
+  - name: deliveries
+  - name: khata
+  - name: reorder
+  - name: audit
+  - name: evals
+  - name: demo
+
+paths:
+  # ---------------- auth ----------------
+  /v1/auth/otp/request:
+    post:
+      tags: [auth]
+      operationId: request_otp
+      summary: Send an OTP to a phone (Simulated in the prototype)
+      x-scope: core
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OtpRequest' }
+      responses:
+        '202':
+          description: OTP "sent". In demo mode the code is fixed and the app shows "Simulated OTP".
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OtpRequested' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /v1/auth/otp/verify:
+    post:
+      tags: [auth]
+      operationId: verify_otp
+      summary: Exchange phone + OTP for a token
+      x-scope: core
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OtpVerify' }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /v1/me:
+    get:
+      tags: [me]
+      operationId: get_me
+      summary: The signed-in user and what they can reach
+      x-scope: core
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/me/devices:
+    post:
+      tags: [me]
+      operationId: register_device
+      summary: Register an FCM token for push
+      x-scope: deferred
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeviceRegistration' }
+      responses:
+        '204': { description: Registered }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  # ---------------- consents ----------------
+  /v1/shops/{shop_id}/consents:
+    parameters:
+      - $ref: '#/components/parameters/ShopId'
+    get:
+      tags: [consents]
+      operationId: list_consents
+      summary: Consent records for a shop
+      x-scope: core
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Consent' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [consents]
+      operationId: grant_consent
+      summary: Record one consent the owner gave on a consent screen
+      x-scope: core
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConsentGrant' }
+      responses:
+        '201':
+          description: Recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Consent' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /v1/consents/{consent_id}/revoke:
+    parameters:
+      - name: consent_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [consents]
+      operationId: revoke_consent
+      summary: Revoke a consent (mic off → Manual only; notifications off → typed amount or cash)
+      x-scope: core
+      responses:
+        '200':
+          description: Revoked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Consent' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------- catalogue ----------------
+  /v1/catalogue:
+    get:
+      tags: [catalogue]
+      operationId: list_catalogue
+      summary: The distributor's catalogue with aliases and local names (also the STT keyterms)
+      x-scope: core
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/CatalogueItem' }
+                  next_cursor: { $ref: '#/components/schemas/NextCursor' }
+
+  /v1/shops/{shop_id}/imports/tally:
+    parameters:
+      - $ref: '#/components/parameters/ShopId'
+    post:
+      tags: [catalogue]
+      operationId: import_tally_file
+      summary: Load catalogue and opening stock from a Tally export (Simulated sample file)
+      x-scope: core
+      x-simulated: true
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, contentMediaType: application/xml }
+      responses:
+        '201':
+          description: Imported
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportResult' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ---------------- shops and lots ----------------
+  /v1/shops:
+    get:
+      tags: [shops]
+      operationId: list_shops
+      summary: Shops the caller can see (admin, accountant all; others their assigned shops)
+      x-scope: core
+      parameters:
+        - name: route_id
+          in: query
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Shop' }
+                  next_cursor: { $ref: '#/components/schemas/NextCursor' }
+
+  /v1/shops/{shop_id}:
+    parameters:
+      - $ref: '#/components/parameters/ShopId'
+    get:
+      tags: [shops]
+      operationId: get_shop
+      summary: One shop
+      x-scope: core
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Shop' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/shops/{shop_id}/inbox:
+    parameters:
+      - $ref: '#/components/parameters/ShopId'
+    get:
+      tags: [shops, requests]
+      operationId: get_shop_inbox
+      summary: Snapshot for the shop app (open requests addressed to this shop, recent bills, deliveries awaiting the owner)
+      description: Contains only this shop's own data. Never another shop's sales or rates.
+      x-scope: core
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShopInbox' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/shops/{shop_id}/lots:
+    parameters:
+      - $ref: '#/components/parameters/ShopId'
+    get:
+      tags: [lots]
+      operationId: list_shop_lots
+      summary: Stock and expiry by batch for one shop (shop app stock list)
+      x-scope: core
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/LotView' }
+                  next_cursor: { $ref: '#/components/schemas/NextCursor' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------- sales ----------------
+  /v1/sales:
+    post:
+      tags: [sales]
+      operationId: create_sale
+      summary: Submit a bill. The server runs the checksum and either saves it or returns one question.
+      x-scope: core
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaleCreate' }
+      responses:
+        '201':
+          description: Created. `status` is saved, cash_confirmed, needs_answer or flagged.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sale' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    get:
+      tags: [sales]
+      operationId: list_sales
+      summary: Bill list. Shop users get their own shop's bills only; admins get per-day item totals via the twin, not this list.
+      x-scope: core
+      parameters:
+        - name: shop_id
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/SaleStatus' }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Sale' }
+                  next_cursor: { $ref: '#/components/schemas/NextCursor' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/sales/{sale_id}:
+    parameters:
+      - $ref: '#/components/parameters/SaleId'
+    get:
+      tags: [sales]
+      operationId: get_sale
+      summary: One bill
+      x-scope: core
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sale' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [sales]
+      operationId: update_sale
+      summary: Edit a cash or flagged bill (lines or void). Bumps version, emits sale.updated.
+      x-scope: core
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaleUpdate' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sale' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /v1/sales/{sale_id}/answer:
+    parameters:
+      - $ref: '#/components/parameters/SaleId'
+    post:
+      tags: [sales]
+      operationId: answer_sale_question
+      summary: The owner's one tap ("Surf ₹10 ya ₹20?") pins a line; the server re-runs the checksum
+      x-scope: core
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaleAnswer' }
+      responses:
+        '200':
+          description: Answer applied; the sale is saved or asks the next question
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sale' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ---------------- payments ----------------
+  /v1/payments:
+    post:
+      tags: [payments]
+      operationId: create_payment_event
+      summary: A parsed UPI notification (amount, app, time, hash). Payer details never sent.
+      description: |
+        Usually sent inside `POST /v1/sales` as `payment`. This endpoint records a payment that arrived
+        with no open bill, so the owner can attach it to a bill or mark it unrelated. `upi_app: simulated`
+        is the demo drawer button and is shown with a "Simulated" tag. Requires a live notification_access consent.
+      x-scope: core
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentEventCreate' }
+      responses:
+        '201':
+          description: Recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentEvent' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ---------------- stock counts ----------------
+  /v1/stock-counts:
+    post:
+      tags: [stock-counts]
+      operationId: create_stock_count
+      summary: Helper's weekly count for one lot. Applied, or flagged if the lot changed after observed_at.
+      x-scope: core
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StockCountCreate' }
+      responses:
+        '201':
+          description: Recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockCount' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ---------------- routes and twin ----------------
+  /v1/routes:
+    get:
+      tags: [routes]
+      operationId: list_routes
+      summary: Routes the caller can see
+      x-scope: core
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Route' }
+
+  /v1/routes/{route_id}/snapshot:
+    parameters:
+      - $ref: '#/components/parameters/RouteId'
+    get:
+      tags: [twin]
+      operationId: get_route_snapshot
+      summary: Dashboard snapshot of the route twin (shops × lots, rates, at-risk, current cycle). Carries as_of_seq.
+      x-scope: core
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RouteSnapshot' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/routes/{route_id}/at-risk:
+    parameters:
+      - $ref: '#/components/parameters/RouteId'
+    get:
+      tags: [twin]
+      operationId: list_at_risk_lots
+      summary: Lots that will not sell before expiry, with their treatment (take back, clearance, claim)
+      x-scope: core
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, value_at_risk_paise]
+                properties:
+                  value_at_risk_paise: { type: integer }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/AtRiskLot' }
+
+  /v1/routes/{route_id}/what-if:
+    parameters:
+      - $ref: '#/components/parameters/RouteId'
+    post:
+      tags: [twin]
+      operationId: run_what_if
+      summary: Expected expiry under a demand change (e.g. −30%). Read-only.
+      x-scope: deferred
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WhatIfRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WhatIfResult' }
+
+  # ---------------- agent ----------------
+  /v1/routes/{route_id}/agent-cycles:
+    parameters:
+      - $ref: '#/components/parameters/RouteId'
+    post:
+      tags: [agent]
+      operationId: start_agent_cycle
+      summary: Run agent. Queues a cycle; progress arrives as agent.* events on route:{route_id}.
+      x-scope: core
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgentCycle' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    get:
+      tags: [agent]
+      operationId: list_agent_cycles
+      summary: Past and current agent cycles on a route
+      x-scope: core
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/AgentCycle' }
+                  next_cursor: { $ref: '#/components/schemas/NextCursor' }
+
+  /v1/agent-cycles/{cycle_id}:
+    parameters:
+      - $ref: '#/components/parameters/CycleId'
+    get:
+      tags: [agent]
+      operationId: get_agent_cycle
+      summary: One cycle with its rounds (proposals), moves, requests and full trace
+      x-scope: core
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgentCycleDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------- requests (owner answers) ----------------
+  /v1/requests/{request_id}/answer:
+    parameters:
+      - name: request_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [requests]
+      operationId: answer_request
+      summary: Approve (accepted_qty = qty), Only N, or Decline (0). Re-validated under the route lock.
+      x-scope: core
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnswerCreate' }
+      responses:
+        '200':
+          description: Answer recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Request' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: request_closed (cancelled, expired, superseded or offer_changed). Body includes the current request.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/RequestClosedProblem' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ---------------- moves ----------------
+  /v1/routes/{route_id}/moves:
+    parameters:
+      - $ref: '#/components/parameters/RouteId'
+    get:
+      tags: [moves]
+      operationId: list_moves
+      summary: Moves on a route, by status
+      x-scope: core
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/MoveStatus' }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Move' }
+                  next_cursor: { $ref: '#/components/schemas/NextCursor' }
+
+  /v1/moves/{move_id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/MoveId'
+    post:
+      tags: [moves]
+      operationId: cancel_move
+      summary: Distributor cancels an approved move; reservation released, drafts voided, route re-versioned
+      x-scope: core
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Move' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/moves/{move_id}/resolve:
+    parameters:
+      - $ref: '#/components/parameters/MoveId'
+    post:
+      tags: [moves]
+      operationId: resolve_move_discrepancy
+      summary: Distributor settles a discrepancy with the final delivered quantity; documents revised
+      x-scope: core
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [delivered_qty]
+              properties:
+                delivered_qty: { type: integer, minimum: 0 }
+                note: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: Resolved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Move' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ---------------- documents ----------------
+  /v1/documents:
+    get:
+      tags: [documents]
+      operationId: list_documents
+      summary: Draft documents. Shop users see only those addressed to their shop.
+      x-scope: core
+      parameters:
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/DocumentType' }
+        - name: shop_id
+          in: query
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Document' }
+                  next_cursor: { $ref: '#/components/schemas/NextCursor' }
+
+  /v1/documents/{document_id}:
+    parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [documents]
+      operationId: get_document
+      summary: One draft document
+      x-scope: core
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Document' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/documents/export:
+    post:
+      tags: [documents]
+      operationId: export_documents
+      summary: Tally export of selected drafts (Simulated file)
+      x-scope: deferred
+      x-simulated: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [document_ids]
+              properties:
+                document_ids:
+                  type: array
+                  items: { type: string, format: uuid }
+      responses:
+        '200':
+          description: A Tally XML file, tagged Simulated
+          content:
+            application/xml:
+              schema: { type: string }
+
+  # ---------------- route plan, stops, deliveries ----------------
+  /v1/routes/{route_id}/plan/today:
+    parameters:
+      - $ref: '#/components/parameters/RouteId'
+    get:
+      tags: [routes]
+      operationId: get_today_route_plan
+      summary: Today's ordered stops. Drivers get items and counts, never prices. Carries as_of_seq.
+      x-scope: core
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoutePlan' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/stops/{stop_id}/deliveries:
+    parameters:
+      - $ref: '#/components/parameters/StopId'
+    post:
+      tags: [stops, deliveries]
+      operationId: submit_delivery_count
+      summary: Driver's count for one move at this stop (pick-up or drop). Waits for the owner's confirm.
+      x-scope: core
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeliveryCreate' }
+      responses:
+        '201':
+          description: Submitted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Delivery' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /v1/stops/{stop_id}/retry:
+    parameters:
+      - $ref: '#/components/parameters/StopId'
+    post:
+      tags: [stops]
+      operationId: mark_stop_retry
+      summary: Owner not there. Stock stays on the van (in transit).
+      x-scope: core
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Marked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Stop' }
+
+  /v1/deliveries/{delivery_id}/confirm:
+    parameters:
+      - $ref: '#/components/parameters/DeliveryId'
+    post:
+      tags: [deliveries]
+      operationId: confirm_delivery
+      summary: Owner confirms the driver's exact count. Only this changes stock.
+      x-scope: core
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [counted_qty]
+              properties:
+                counted_qty:
+                  type: integer
+                  minimum: 0
+                  description: Must equal the delivery's counted_qty the owner was shown
+      responses:
+        '200':
+          description: Confirmed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Delivery' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/deliveries/{delivery_id}/dispute:
+    parameters:
+      - $ref: '#/components/parameters/DeliveryId'
+    post:
+      tags: [deliveries]
+      operationId: dispute_delivery
+      summary: Owner disagrees with the count; the move goes to discrepancy
+      x-scope: core
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                owner_qty: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: Disputed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Delivery' }
+
+  # ---------------- khata, reorder (deferred) ----------------
+  /v1/shops/{shop_id}/khata:
+    parameters:
+      - $ref: '#/components/parameters/ShopId'
+    get:
+      tags: [khata]
+      operationId: list_khata_entries
+      summary: The shop's udhar book. Only that shop's users; never the distributor.
+      x-scope: deferred
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/KhataEntry' }
+                  next_cursor: { $ref: '#/components/schemas/NextCursor' }
+    post:
+      tags: [khata]
+      operationId: create_khata_entry
+      summary: Add an udhar entry
+      x-scope: deferred
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/KhataEntryCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KhataEntry' }
+
+  /v1/shops/{shop_id}/reorder-suggestions:
+    parameters:
+      - $ref: '#/components/parameters/ShopId'
+    get:
+      tags: [reorder]
+      operationId: list_reorder_suggestions
+      summary: Suggested order for the next van day, within the weekly budget
+      x-scope: deferred
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ReorderSuggestion' }
+
+  /v1/reorder-suggestions/{suggestion_id}/send:
+    parameters:
+      - name: suggestion_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [reorder]
+      operationId: send_reorder
+      summary: Owner sends the (trimmed) order to the distributor. Nothing is invoiced before this.
+      x-scope: deferred
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lines]
+              properties:
+                lines:
+                  type: array
+                  items:
+                    type: object
+                    required: [item_id, qty]
+                    properties:
+                      item_id: { type: string }
+                      qty: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: Sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReorderSuggestion' }
+
+  # ---------------- audit, evals, demo ----------------
+  /v1/audit-events:
+    get:
+      tags: [audit]
+      operationId: list_audit_events
+      summary: Who approved, consented, revised or reset what (admin only)
+      x-scope: deferred
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/AuditEvent' }
+                  next_cursor: { $ref: '#/components/schemas/NextCursor' }
+
+  /v1/evals:
+    get:
+      tags: [evals]
+      operationId: get_eval_results
+      summary: Eval page data. Each result carries its label (synthetic, team-recorded clips).
+      x-scope: core
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/EvalResult' }
+
+  /v1/demo/reset:
+    post:
+      tags: [demo]
+      operationId: reset_demo
+      summary: Reset the seed (dates relative to today). Broadcasts demo.reset to every channel. Demo mode only.
+      x-scope: core
+      responses:
+        '200':
+          description: Reset
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [as_of_seq]
+                properties:
+                  as_of_seq: { type: integer }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---------------- WebSockets (documented here; see x-websockets) ----------------
+  /v1/ws:
+    get:
+      tags: [routes]
+      operationId: open_event_socket
+      summary: Live events. Upgrade to WebSocket; messages are WsClientMessage / WsServerMessage.
+      x-scope: core
+      security: []
+      description: First client message must be `auth` (token never in the URL). See `x-websockets.events`.
+      responses:
+        '101': { description: Switching protocols }
+
+  /v1/speech/stream:
+    get:
+      tags: [sales]
+      operationId: open_speech_stream
+      summary: Stream counter audio (16 kHz mono PCM, after on-device VAD). Audio is never stored.
+      x-scope: core
+      security: []
+      description: First message is `SpeechStart` (token, shop_id). Requires a live microphone consent. See `x-websockets.speech`.
+      responses:
+        '101': { description: Switching protocols }
+
+x-websockets:
+  events:
+    path: /v1/ws
+    client_messages: { $ref: '#/components/schemas/WsClientMessage' }
+    server_messages: { $ref: '#/components/schemas/WsServerMessage' }
+    channels:
+      route: 'route:{route_id}: distributor_admin, accountant'
+      delivery: 'delivery:{route_id}: delivery_partner assigned to the route'
+      shop: 'shop:{shop_id}: shop_owner and helpers assigned to the shop'
+    reconcile: |
+      Subscribe, buffer events, fetch the REST snapshot (it returns as_of_seq), drop buffered events with
+      seq <= as_of_seq, apply the rest. Upsert by entity_id; ignore an older version. seq is route-wide and has gaps.
+    ping_seconds: 15
+  speech:
+    path: /v1/speech/stream
+    client_messages: { $ref: '#/components/schemas/SpeechClientMessage' }
+    server_messages: { $ref: '#/components/schemas/SpeechServerMessage' }
+
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    ShopId:
+      name: shop_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    RouteId:
+      name: route_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    SaleId:
+      name: sale_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    CycleId:
+      name: cycle_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    MoveId:
+      name: move_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    StopId:
+      name: stop_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    DeliveryId:
+      name: delivery_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque cursor from a previous response's next_cursor
+      schema: { type: string }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: UUID made on the device when the item was created (outbox)
+      schema: { type: string, format: uuid }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: The entity version the client edited
+      schema: { type: string }
+
+  responses:
+    Unauthorized:
+      description: Missing or expired token (code unauthenticated)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Not allowed for this role or scope (codes forbidden_scope, consent_missing, demo_mode_off)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Not found, or outside the caller's tenant (code not_found)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: |
+        State conflict. Codes: cycle_in_progress, request_closed, idempotency_in_progress,
+        version_conflict, duplicate_payment, move_not_approved, stop_changed.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unprocessable:
+      description: Validation failed. Codes validation_failed, idempotency_mismatch, unknown_item, qty_out_of_range.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TooManyRequests:
+      description: Rate limited (code rate_limited)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    # ---------- shared ----------
+    Problem:
+      type: object
+      description: RFC 9457 problem details
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        code:
+          type: string
+          enum: [unauthenticated, forbidden_scope, consent_missing, demo_mode_off, not_found,
+                 cycle_in_progress, request_closed, idempotency_in_progress, idempotency_mismatch,
+                 version_conflict, duplicate_payment, move_not_approved, stop_changed,
+                 validation_failed, unknown_item, qty_out_of_range, rate_limited]
+        detail: { type: string }
+        instance: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+    RequestClosedProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [request]
+          properties:
+            request: { $ref: '#/components/schemas/Request' }
+    NextCursor:
+      type: [string, 'null']
+    Paise:
+      type: integer
+      description: Amount in paise (₹1 = 100)
+    Role:
+      type: string
+      enum: [shop_owner, helper, distributor_admin, accountant, delivery_partner]
+    Locale:
+      type: string
+      enum: [en, hi, pa]
+    Versioned:
+      type: object
+      required: [id, version, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+        updated_at: { type: string, format: date-time }
+
+    # ---------- auth ----------
+    OtpRequest:
+      type: object
+      required: [phone]
+      properties:
+        phone: { type: string, pattern: '^\+91[6-9][0-9]{9}$' }
+    OtpRequested:
+      type: object
+      required: [simulated]
+      properties:
+        simulated: { type: boolean, description: True in the prototype; the app shows "Simulated OTP" }
+    OtpVerify:
+      type: object
+      required: [phone, otp]
+      properties:
+        phone: { type: string }
+        otp: { type: string, minLength: 4, maxLength: 6 }
+    Session:
+      type: object
+      required: [access_token, expires_at, user]
+      properties:
+        access_token: { type: string }
+        expires_at: { type: string, format: date-time }
+        user: { $ref: '#/components/schemas/Me' }
+    Me:
+      type: object
+      required: [id, name, role, locale, distributor_id, shop_ids, route_ids]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        locale: { $ref: '#/components/schemas/Locale' }
+        distributor_id: { type: string, format: uuid }
+        helper_org: { type: [string, 'null'] }
+        shop_ids:
+          type: array
+          items: { type: string, format: uuid }
+        route_ids:
+          type: array
+          items: { type: string, format: uuid }
+    DeviceRegistration:
+      type: object
+      required: [fcm_token, app]
+      properties:
+        fcm_token: { type: string }
+        app: { type: string, enum: [shop, delivery] }
+
+    # ---------- consent ----------
+    ConsentKind:
+      type: string
+      enum: [microphone, notification_access, data_use]
+    ConsentGrant:
+      type: object
+      required: [kind, text_version, locale, granted_at]
+      properties:
+        kind: { $ref: '#/components/schemas/ConsentKind' }
+        text_version: { type: string, examples: [mic-v1] }
+        locale: { $ref: '#/components/schemas/Locale' }
+        granted_at: { type: string, format: date-time }
+        assisted_by_user_id: { type: [string, 'null'], format: uuid }
+    Consent:
+      allOf:
+        - $ref: '#/components/schemas/ConsentGrant'
+        - type: object
+          required: [id, shop_id, user_id]
+          properties:
+            id: { type: string, format: uuid }
+            shop_id: { type: string, format: uuid }
+            user_id: { type: string, format: uuid }
+            revoked_at: { type: [string, 'null'], format: date-time }
+
+    # ---------- catalogue ----------
+    CatalogueItem:
+      type: object
+      required: [id, name, pack, category, mrp_paise, unit_cost_paise, shelf_life_days, aliases, local_names]
+      properties:
+        id: { type: string, examples: [surf_20] }
+        name: { type: string, examples: [Surf Excel] }
+        pack: { type: string, examples: [₹20 pack] }
+        category: { type: string }
+        mrp_paise: { $ref: '#/components/schemas/Paise' }
+        unit_cost_paise:
+          $ref: '#/components/schemas/Paise'
+        shelf_life_days: { type: integer }
+        aliases:
+          type: array
+          items: { type: string }
+        local_names:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+    ImportResult:
+      type: object
+      required: [simulated, items_created, lots_created]
+      properties:
+        simulated: { type: boolean, const: true }
+        items_created: { type: integer }
+        lots_created: { type: integer }
+
+    # ---------- shops, lots ----------
+    Shop:
+      type: object
+      required: [id, route_id, name, shop_type, lat, lng, languages]
+      properties:
+        id: { type: string, format: uuid }
+        route_id: { type: string, format: uuid }
+        name: { type: string, examples: [Sharma General Store] }
+        shop_type: { type: string }
+        address: { type: string }
+        lat: { type: number }
+        lng: { type: number }
+        languages:
+          type: array
+          items: { $ref: '#/components/schemas/Locale' }
+        weekly_budget_paise:
+          description: Present only for the shop's own users and distributor staff
+          $ref: '#/components/schemas/Paise'
+        spent_this_week_paise:
+          $ref: '#/components/schemas/Paise'
+        onboarded_at: { type: [string, 'null'], format: date-time }
+    LotView:
+      type: object
+      required: [id, shop_id, item_id, batch_code, expiry_on, days_to_expiry, qty, reserved_qty, version]
+      properties:
+        id: { type: string, format: uuid }
+        shop_id: { type: string, format: uuid }
+        item_id: { type: string }
+        batch_code: { type: string, examples: [B2307] }
+        expiry_on: { type: string, format: date }
+        days_to_expiry: { type: integer }
+        qty: { type: integer }
+        reserved_qty: { type: integer }
+        version: { type: integer }
+
+    # ---------- sales ----------
+    SaleStatus:
+      type: string
+      enum: [saved, cash_confirmed, needs_answer, flagged, voided]
+    LineCandidate:
+      type: object
+      required: [qty, candidates]
+      properties:
+        qty: { type: integer, minimum: 1, maximum: 50 }
+        candidates:
+          type: array
+          minItems: 1
+          description: Catalogue ids; more than one means the pack is unclear and the amount decides
+          items: { type: string }
+        heard: { type: string, maxLength: 60, description: 'Matched words only, never the whole utterance' }
+    PaymentEventCreate:
+      type: object
+      required: [shop_id, amount_paise, upi_app, posted_at, notification_hash]
+      properties:
+        shop_id: { type: string, format: uuid }
+        amount_paise: { $ref: '#/components/schemas/Paise' }
+        upi_app: { type: string, enum: [phonepe, gpay, paytm, bhim, simulated] }
+        posted_at: { type: string, format: date-time }
+        notification_hash: { type: string, description: 'SHA-256 of app, amount, time and reference; payer name and VPA are never sent' }
+    PaymentEvent:
+      allOf:
+        - $ref: '#/components/schemas/PaymentEventCreate'
+        - type: object
+          required: [id]
+          properties:
+            id: { type: string, format: uuid }
+            sale_id: { type: [string, 'null'], format: uuid }
+    SaleCreate:
+      type: object
+      required: [shop_id, mode, parser, lines, payment_source, client_created_at]
+      properties:
+        shop_id: { type: string, format: uuid }
+        mode: { type: string, enum: [auto, manual] }
+        parser: { type: string, enum: [llm, rules, tiles] }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/LineCandidate' }
+        payment_source: { type: string, enum: [upi, cash, simulated_upi] }
+        payment:
+          description: Required when payment_source is upi or simulated_upi
+          $ref: '#/components/schemas/PaymentEventCreate'
+        owner_confirmed: { type: boolean, description: Required true for cash }
+        client_created_at: { type: string, format: date-time }
+    SaleLine:
+      type: object
+      required: [item_id, label, qty, unit_price_paise]
+      properties:
+        item_id: { type: string }
+        label: { type: string }
+        qty: { type: integer }
+        unit_price_paise: { $ref: '#/components/schemas/Paise' }
+        heard: { type: string, maxLength: 60 }
+    SaleQuestion:
+      type: object
+      required: [line, qty, options]
+      description: The one tap, e.g. "Surf ₹10 ya ₹20?"
+      properties:
+        line: { type: integer }
+        heard: { type: string }
+        qty: { type: integer }
+        options:
+          type: array
+          items:
+            type: object
+            required: [item_id, label, price_paise]
+            properties:
+              item_id: { type: string }
+              label: { type: string }
+              price_paise: { $ref: '#/components/schemas/Paise' }
+    Sale:
+      allOf:
+        - $ref: '#/components/schemas/Versioned'
+        - type: object
+          required: [shop_id, mode, status, parser, checksum_result, lines, total_paise, payment_source, client_created_at]
+          properties:
+            shop_id: { type: string, format: uuid }
+            mode: { type: string, enum: [auto, manual] }
+            status: { $ref: '#/components/schemas/SaleStatus' }
+            parser: { type: string, enum: [llm, rules, tiles] }
+            checksum_result: { type: string, enum: [match, ask, mismatch, cash_confirm, empty] }
+            note: { type: string, description: 'Plain-language reason, from checksum.reconcile' }
+            question: { oneOf: [{ $ref: '#/components/schemas/SaleQuestion' }, { type: 'null' }] }
+            lines:
+              type: array
+              items: { $ref: '#/components/schemas/SaleLine' }
+            candidate_lines:
+              type: array
+              description: Present while needs_answer or flagged
+              items: { $ref: '#/components/schemas/LineCandidate' }
+            total_paise: { $ref: '#/components/schemas/Paise' }
+            paid_paise: { type: [integer, 'null'] }
+            payment_source: { type: string, enum: [upi, cash, simulated_upi] }
+            simulated: { type: boolean, description: True when closed by the Simulated payment button }
+            client_created_at: { type: string, format: date-time }
+    SaleAnswer:
+      type: object
+      required: [line, item_id]
+      properties:
+        line: { type: integer, minimum: 0 }
+        item_id: { type: string }
+    SaleUpdate:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            type: object
+            required: [item_id, qty]
+            properties:
+              item_id: { type: string }
+              qty: { type: integer, minimum: 1 }
+        void: { type: boolean }
+
+    # ---------- stock counts ----------
+    StockCountCreate:
+      type: object
+      required: [shop_id, lot_id, counted_qty, observed_at]
+      properties:
+        shop_id: { type: string, format: uuid }
+        lot_id: { type: string, format: uuid }
+        counted_qty: { type: integer, minimum: 0 }
+        observed_at: { type: string, format: date-time }
+    StockCount:
+      allOf:
+        - $ref: '#/components/schemas/StockCountCreate'
+        - type: object
+          required: [id, system_qty, status]
+          properties:
+            id: { type: string, format: uuid }
+            system_qty: { type: integer }
+            status: { type: string, enum: [applied, flagged] }
+
+    # ---------- routes, twin ----------
+    Route:
+      type: object
+      required: [id, name, visit_days]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, examples: [Patiala Route 4] }
+        visit_days:
+          type: array
+          items: { type: integer, minimum: 1, maximum: 7 }
+    ShopRate:
+      type: object
+      required: [shop_id, item_id, units_per_day]
+      properties:
+        shop_id: { type: string, format: uuid }
+        item_id: { type: string }
+        units_per_day: { type: number }
+        days_of_cover: { type: [number, 'null'] }
+    AtRiskLot:
+      type: object
+      required: [lot_id, shop_id, item_id, batch_code, qty, unsold, days_to_expiry, value_at_risk_paise, mode]
+      properties:
+        lot_id: { type: string, format: uuid }
+        shop_id: { type: string, format: uuid }
+        item_id: { type: string }
+        batch_code: { type: string }
+        qty: { type: integer }
+        unsold: { type: integer }
+        days_to_expiry: { type: integer }
+        days_of_cover: { type: [number, 'null'] }
+        value_at_risk_paise: { $ref: '#/components/schemas/Paise' }
+        mode:
+          type: string
+          enum: [take_back, clearance, claim, expired]
+          description: claim and expired are refused (brand claim drafted)
+    RouteSnapshot:
+      type: object
+      required: [as_of_seq, route, today, shops, lots, rates, at_risk, synthetic]
+      properties:
+        as_of_seq: { type: integer }
+        route: { $ref: '#/components/schemas/Route' }
+        today: { type: string, format: date }
+        synthetic: { type: boolean, description: True for seeded data; the UI shows a Synthetic data tag }
+        shops:
+          type: array
+          items: { $ref: '#/components/schemas/Shop' }
+        lots:
+          type: array
+          items: { $ref: '#/components/schemas/LotView' }
+        rates:
+          type: array
+          items: { $ref: '#/components/schemas/ShopRate' }
+        at_risk:
+          type: array
+          items: { $ref: '#/components/schemas/AtRiskLot' }
+        current_cycle: { oneOf: [{ $ref: '#/components/schemas/AgentCycle' }, { type: 'null' }] }
+    WhatIfRequest:
+      type: object
+      required: [days, demand_multiplier]
+      properties:
+        days: { type: integer, minimum: 1, maximum: 120 }
+        demand_multiplier: { type: number, minimum: 0.1, maximum: 3 }
+    WhatIfResult:
+      type: object
+      required: [days, demand_multiplier, expired_units, expired_value_paise]
+      properties:
+        days: { type: integer }
+        demand_multiplier: { type: number }
+        expired_units: { type: integer }
+        expired_value_paise: { $ref: '#/components/schemas/Paise' }
+
+    # ---------- agent ----------
+    TraceLine:
+      type: object
+      required: [t, step, msg]
+      properties:
+        t: { type: number, description: Seconds since cycle start }
+        step:
+          type: string
+          enum: [detect, refuse, plan, ask, approve, partial, decline, memory, replan, commit, done, error]
+        msg: { type: string, description: "Plain words, in the viewer's locale" }
+        data: { type: object }
+    AgentCycle:
+      type: object
+      required: [id, route_id, status, trigger, round, value_at_risk_paise, started_at]
+      properties:
+        id: { type: string, format: uuid }
+        route_id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, running, waiting_answers, done, failed] }
+        trigger: { type: string, enum: [manual, schedule, answer] }
+        round: { type: integer }
+        value_at_risk_paise: { $ref: '#/components/schemas/Paise' }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time }
+    Proposal:
+      type: object
+      required: [id, round, solver, solve_ms, status]
+      properties:
+        id: { type: string, format: uuid }
+        round: { type: integer }
+        solver: { type: string, enum: [cp_sat, greedy] }
+        solve_ms: { type: integer }
+        status: { type: string, enum: [asking, resolved] }
+    AgentCycleDetail:
+      allOf:
+        - $ref: '#/components/schemas/AgentCycle'
+        - type: object
+          required: [at_risk, proposals, moves, requests, trace]
+          properties:
+            at_risk:
+              type: array
+              items: { $ref: '#/components/schemas/AtRiskLot' }
+            proposals:
+              type: array
+              items: { $ref: '#/components/schemas/Proposal' }
+            moves:
+              type: array
+              items: { $ref: '#/components/schemas/Move' }
+            requests:
+              type: array
+              items: { $ref: '#/components/schemas/Request' }
+            trace:
+              type: array
+              items: { $ref: '#/components/schemas/TraceLine' }
+
+    # ---------- requests, answers ----------
+    RequestStatus:
+      type: string
+      enum: [pending, accepted, partial, declined, cancelled, expired]
+    Request:
+      allOf:
+        - $ref: '#/components/schemas/Versioned'
+        - type: object
+          required: [proposal_id, lot_id, shop_id, kind, mode, item_id, qty, unit_price_paise, message_key, message_params, message, expires_at, status]
+          properties:
+            proposal_id: { type: string, format: uuid }
+            move_id: { type: [string, 'null'], format: uuid }
+            lot_id: { type: string, format: uuid }
+            shop_id: { type: string, format: uuid, description: The shop being asked }
+            kind: { type: string, enum: [give, take] }
+            mode: { type: string, enum: [take_back, clearance] }
+            item_id: { type: string }
+            batch_code: { type: string }
+            expiry_on: { type: string, format: date }
+            qty: { type: integer }
+            unit_price_paise: { $ref: '#/components/schemas/Paise' }
+            message_key: { type: string, examples: [request.take.take_back] }
+            message_params:
+              type: object
+              description: For take requests, only the asked shop's own selling rate. Never another shop's numbers.
+            message: { type: string, description: Rendered in the viewer's locale }
+            expires_at: { type: string, format: date-time }
+            status: { $ref: '#/components/schemas/RequestStatus' }
+            accepted_qty: { type: [integer, 'null'] }
+            cancel_reason: { type: [string, 'null'], enum: [holder_declined, offer_changed, superseded, expired, null] }
+    AnswerCreate:
+      type: object
+      required: [accepted_qty, answered_at]
+      properties:
+        accepted_qty: { type: integer, minimum: 0, description: '0 = Decline; qty = Approve; otherwise Only N' }
+        answered_at: { type: string, format: date-time }
+
+    # ---------- moves ----------
+    MoveStatus:
+      type: string
+      enum: [proposed, approved, picked_up, delivered, discrepancy, cancelled]
+    Move:
+      allOf:
+        - $ref: '#/components/schemas/Versioned'
+        - type: object
+          required: [proposal_id, lot_id, from_shop_id, to_shop_id, item_id, mode, planned_qty, unit_price_paise, status]
+          properties:
+            proposal_id: { type: string, format: uuid }
+            lot_id: { type: string, format: uuid }
+            from_shop_id: { type: string, format: uuid }
+            to_shop_id: { type: string, format: uuid }
+            item_id: { type: string }
+            batch_code: { type: string }
+            mode: { type: string, enum: [take_back, clearance] }
+            planned_qty: { type: integer }
+            approved_qty: { type: [integer, 'null'] }
+            picked_qty: { type: [integer, 'null'] }
+            delivered_qty: { type: [integer, 'null'] }
+            unit_price_paise: { $ref: '#/components/schemas/Paise' }
+            status: { $ref: '#/components/schemas/MoveStatus' }
+
+    # ---------- documents ----------
+    DocumentType:
+      type: string
+      enum: [credit_note, invoice, clearance_bill, brand_claim]
+    Document:
+      allOf:
+        - $ref: '#/components/schemas/Versioned'
+        - type: object
+          required: [type, number, shop_id, lot_id, lines, amount_paise, status, label]
+          properties:
+            type: { $ref: '#/components/schemas/DocumentType' }
+            number: { type: string, examples: [CN-101] }
+            shop_id: { type: string, format: uuid }
+            counterparty_shop_id: { type: [string, 'null'], format: uuid }
+            move_id: { type: [string, 'null'], format: uuid }
+            lot_id: { type: string, format: uuid }
+            lines:
+              type: array
+              items:
+                type: object
+                required: [item_id, batch_code, qty, unit_paise, amount_paise]
+                properties:
+                  item_id: { type: string }
+                  batch_code: { type: string }
+                  qty: { type: integer }
+                  unit_paise: { $ref: '#/components/schemas/Paise' }
+                  amount_paise: { $ref: '#/components/schemas/Paise' }
+            amount_paise: { $ref: '#/components/schemas/Paise' }
+            status: { type: string, enum: [draft, revised, void, exported] }
+            label: { type: string, const: Draft for the accountant }
+
+    # ---------- route plan, stops, deliveries ----------
+    StopItem:
+      type: object
+      required: [move_id, item_id, label, qty]
+      description: No prices. Drivers never see prices.
+      properties:
+        move_id: { type: string, format: uuid }
+        item_id: { type: string }
+        label: { type: string }
+        qty: { type: integer }
+    Stop:
+      type: object
+      required: [id, seq, shop_id, shop_name, action, items, status]
+      properties:
+        id: { type: string, format: uuid }
+        seq: { type: integer }
+        shop_id: { type: string, format: uuid }
+        shop_name: { type: string }
+        lat: { type: number }
+        lng: { type: number }
+        action: { type: string, enum: [pick_up, drop] }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/StopItem' }
+        status: { type: string, enum: [pending, awaiting_owner, done, retry, skipped] }
+        changed_in_version: { type: [integer, 'null'] }
+    RoutePlan:
+      type: object
+      required: [id, route_id, run_on, version, as_of_seq, stops]
+      properties:
+        id: { type: string, format: uuid }
+        route_id: { type: string, format: uuid }
+        run_on: { type: string, format: date }
+        version: { type: integer }
+        as_of_seq: { type: integer }
+        stops:
+          type: array
+          items: { $ref: '#/components/schemas/Stop' }
+    DeliveryCreate:
+      type: object
+      required: [move_id, kind, counted_qty, route_plan_version, counted_at]
+      properties:
+        move_id: { type: string, format: uuid }
+        kind: { type: string, enum: [pick_up, drop] }
+        counted_qty: { type: integer, minimum: 0 }
+        route_plan_version: { type: integer }
+        counted_at: { type: string, format: date-time }
+    Delivery:
+      allOf:
+        - $ref: '#/components/schemas/Versioned'
+        - type: object
+          required: [stop_id, move_id, kind, expected_qty, counted_qty, route_plan_version, status]
+          properties:
+            stop_id: { type: string, format: uuid }
+            move_id: { type: string, format: uuid }
+            kind: { type: string, enum: [pick_up, drop] }
+            expected_qty: { type: integer }
+            current_expected_qty: { type: integer, description: Differs from expected_qty if the stop changed after the driver's version }
+            counted_qty: { type: integer }
+            route_plan_version: { type: integer }
+            status: { type: string, enum: [submitted, confirmed, disputed, superseded] }
+            confirmed_at: { type: [string, 'null'], format: date-time }
+
+    # ---------- shop inbox ----------
+    ShopInbox:
+      type: object
+      required: [as_of_seq, shop, requests, recent_sales, deliveries_awaiting_owner]
+      properties:
+        as_of_seq: { type: integer }
+        shop: { $ref: '#/components/schemas/Shop' }
+        requests:
+          type: array
+          items: { $ref: '#/components/schemas/Request' }
+        recent_sales:
+          type: array
+          items: { $ref: '#/components/schemas/Sale' }
+        deliveries_awaiting_owner:
+          type: array
+          items: { $ref: '#/components/schemas/Delivery' }
+
+    # ---------- deferred ----------
+    KhataEntryCreate:
+      type: object
+      required: [customer_label, amount_paise, noted_at]
+      properties:
+        customer_label: { type: string, maxLength: 60 }
+        amount_paise: { type: integer, description: Positive = given on credit; negative = paid back }
+        sale_id: { type: [string, 'null'], format: uuid }
+        noted_at: { type: string, format: date-time }
+    KhataEntry:
+      allOf:
+        - $ref: '#/components/schemas/KhataEntryCreate'
+        - type: object
+          required: [id, shop_id]
+          properties:
+            id: { type: string, format: uuid }
+            shop_id: { type: string, format: uuid }
+    ReorderSuggestion:
+      type: object
+      required: [id, shop_id, for_on, lines, budget_left_paise, status]
+      properties:
+        id: { type: string, format: uuid }
+        shop_id: { type: string, format: uuid }
+        for_on: { type: string, format: date }
+        budget_left_paise: { $ref: '#/components/schemas/Paise' }
+        status: { type: string, enum: [suggested, edited, sent, accepted] }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [item_id, suggested_qty]
+            properties:
+              item_id: { type: string }
+              suggested_qty: { type: integer }
+              owner_qty: { type: [integer, 'null'] }
+              reason_key: { type: string }
+    AuditEvent:
+      type: object
+      required: [id, action, entity, entity_id, at]
+      properties:
+        id: { type: string, format: uuid }
+        actor_user_id: { type: [string, 'null'], format: uuid }
+        action: { type: string }
+        entity: { type: string }
+        entity_id: { type: string, format: uuid }
+        at: { type: string, format: date-time }
+        detail: { type: object }
+    EvalResult:
+      type: object
+      required: [name, label, sample_size, metrics, measured_on]
+      properties:
+        name: { type: string, examples: [capture_checksum, backtest_90d, speech_team_clips] }
+        label:
+          type: string
+          enum: [synthetic, team_recorded_clips]
+          description: 'Shown on the eval page. team_recorded_clips: "team-recorded, not real shop counters"'
+        sample_size: { type: integer }
+        metrics:
+          type: object
+          additionalProperties: { type: number }
+        measured_on: { type: string, format: date }
+
+    # ---------- WebSocket: events ----------
+    WsClientMessage:
+      oneOf:
+        - $ref: '#/components/schemas/WsAuth'
+        - $ref: '#/components/schemas/WsSubscribe'
+        - $ref: '#/components/schemas/WsUnsubscribe'
+        - $ref: '#/components/schemas/WsPong'
+      discriminator:
+        propertyName: type
+    WsAuth:
+      type: object
+      required: [type, token]
+      properties:
+        type: { type: string, const: auth }
+        token: { type: string }
+    WsSubscribe:
+      type: object
+      required: [type, channels]
+      properties:
+        type: { type: string, const: subscribe }
+        channels:
+          type: array
+          items: { type: string, pattern: '^(route|delivery|shop):[0-9a-f-]{36}$' }
+    WsUnsubscribe:
+      type: object
+      required: [type, channels]
+      properties:
+        type: { type: string, const: unsubscribe }
+        channels:
+          type: array
+          items: { type: string }
+    WsPong:
+      type: object
+      required: [type]
+      properties:
+        type: { type: string, const: pong }
+    WsServerMessage:
+      oneOf:
+        - $ref: '#/components/schemas/WsEvent'
+        - $ref: '#/components/schemas/WsSubscribed'
+        - $ref: '#/components/schemas/WsError'
+        - $ref: '#/components/schemas/WsPing'
+    WsSubscribed:
+      type: object
+      required: [type, channels]
+      properties:
+        type: { type: string, const: subscribed }
+        channels:
+          type: array
+          items: { type: string }
+    WsError:
+      type: object
+      required: [type, code]
+      properties:
+        type: { type: string, const: error }
+        code: { type: string, enum: [unauthenticated, forbidden_scope, bad_message] }
+        channel: { type: string }
+    WsPing:
+      type: object
+      required: [type]
+      properties:
+        type: { type: string, const: ping }
+    EventType:
+      type: string
+      enum: [sale.saved, sale.updated, twin.changed, agent.cycle_updated, agent.trace_appended,
+             request.created, request.updated, move.updated, document.drafted,
+             route_plan.updated, delivery.updated, demo.reset]
+    WsEvent:
+      type: object
+      description: |
+        One event, already projected for the receiving channel (ARCHITECTURE.md section 5.3).
+        The data schema depends on type: sale.* → Sale; twin.changed → TwinChanged; agent.cycle_updated → AgentCycle;
+        agent.trace_appended → TraceLine; request.* → Request; move.updated → Move; document.drafted → Document;
+        route_plan.updated → RoutePlanUpdated; delivery.updated → Delivery; demo.reset → {}.
+      required: [type, channel, seq, occurred_at, entity, entity_id, version, correlation_id, data]
+      properties:
+        type: { $ref: '#/components/schemas/EventType' }
+        channel: { type: string, examples: ['shop:0193b1c2-7d4e-7a10-9a2b-5c1d2e3f4a5b'] }
+        seq: { type: integer, description: Route-wide cursor; gaps are normal on a filtered channel }
+        occurred_at: { type: string, format: date-time }
+        entity: { type: string }
+        entity_id: { type: string }
+        version: { type: integer }
+        actor_id: { type: [string, 'null'], format: uuid }
+        correlation_id: { type: string, format: uuid }
+        data:
+          oneOf:
+            - $ref: '#/components/schemas/Sale'
+            - $ref: '#/components/schemas/TwinChanged'
+            - $ref: '#/components/schemas/AgentCycle'
+            - $ref: '#/components/schemas/TraceLine'
+            - $ref: '#/components/schemas/Request'
+            - $ref: '#/components/schemas/Move'
+            - $ref: '#/components/schemas/Document'
+            - $ref: '#/components/schemas/RoutePlanUpdated'
+            - $ref: '#/components/schemas/Delivery'
+            - type: object
+              maxProperties: 0
+    TwinChanged:
+      type: object
+      required: [shop_id, lots, rates]
+      properties:
+        shop_id: { type: string, format: uuid }
+        lots:
+          type: array
+          items: { $ref: '#/components/schemas/LotView' }
+        rates:
+          type: array
+          items: { $ref: '#/components/schemas/ShopRate' }
+        value_at_risk_paise:
+          description: Route total; only on route channels
+          $ref: '#/components/schemas/Paise'
+    RoutePlanUpdated:
+      allOf:
+        - $ref: '#/components/schemas/RoutePlan'
+        - type: object
+          required: [changed_stop_ids]
+          properties:
+            changed_stop_ids:
+              type: array
+              items: { type: string, format: uuid }
+
+    # ---------- WebSocket: speech ----------
+    SpeechClientMessage:
+      oneOf:
+        - $ref: '#/components/schemas/SpeechStart'
+        - $ref: '#/components/schemas/SpeechAudio'
+        - $ref: '#/components/schemas/SpeechStop'
+    SpeechStart:
+      type: object
+      required: [type, token, shop_id, locale_hint]
+      properties:
+        type: { type: string, const: start }
+        token: { type: string }
+        shop_id: { type: string, format: uuid }
+        locale_hint: { type: string, enum: [hi, pa, en] }
+    SpeechAudio:
+      type: object
+      description: Binary frames carry 16 kHz mono 16-bit PCM. This JSON form exists only for tests.
+      required: [type, pcm_base64]
+      properties:
+        type: { type: string, const: audio }
+        pcm_base64: { type: string }
+    SpeechStop:
+      type: object
+      required: [type]
+      properties:
+        type: { type: string, const: stop }
+    SpeechServerMessage:
+      oneOf:
+        - $ref: '#/components/schemas/TranscriptPartial'
+        - $ref: '#/components/schemas/TranscriptFinal'
+        - $ref: '#/components/schemas/ItemsParsed'
+        - $ref: '#/components/schemas/SpeechError'
+    TranscriptPartial:
+      type: object
+      required: [type, utterance_id, text]
+      properties:
+        type: { type: string, const: transcript.partial }
+        utterance_id: { type: string }
+        text: { type: string, description: Not stored }
+    TranscriptFinal:
+      type: object
+      required: [type, utterance_id, text]
+      properties:
+        type: { type: string, const: transcript.final }
+        utterance_id: { type: string }
+        text: { type: string, description: Not stored }
+    ItemsParsed:
+      type: object
+      required: [type, utterance_id, parser, lines]
+      properties:
+        type: { type: string, const: items.parsed }
+        utterance_id: { type: string }
+        parser: { type: string, enum: [llm, rules] }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/LineCandidate' }
+    SpeechError:
+      type: object
+      required: [type, code]
+      properties:
+        type: { type: string, const: error }
+        code: { type: string, enum: [consent_missing, stt_unavailable, unauthenticated], description: 'stt_unavailable → the app shows "Switch to Manual"' }

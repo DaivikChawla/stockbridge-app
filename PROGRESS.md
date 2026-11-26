@@ -16,6 +16,23 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-11-26 · p02 architecture and contract · Parv (Claude Code)
+**Branch / PR:** p02-architecture · PR link in the PR list
+**Done:**
+- `docs/ARCHITECTURE.md`: system diagram, components, per-route concurrency, agent cycle states, real-time design (3 channels, 12 event types, per-audience projection table, snapshot + `as_of_seq` reconcile), move lifecycle, outbox + idempotency, privacy table and consent, simulated OTP auth, request/event flow for every PRD journey a–j, code migration map, hosting and indicative cost per shop, 1,000-route scaling, on-stage failure modes.
+- `docs/DATA_MODEL.md`: all 23 entities from the prompt plus RoutePlan, Event, IdempotencyRecord and user_scope; twin inputs marked; `core` vs `deferred` tags; ER diagram; seed dates relative to the reset day.
+- `backend/openapi.draft.yaml`: OpenAPI 3.1 design draft (REST, errors, cursor pagination, idempotency, WebSocket and speech-stream messages). Redocly lint: 0 errors, 48 style warnings. Design input only; prompt 12 generates `openapi.json` and deletes it.
+- `docs/DECISIONS.md`: ADR-001 to 013, including the 26 Nov no-interviews decision (013).
+- Plan reviewed by Codex and Gemini; reconciliation in `docs/reviews/2026-11-26-p02-plan-decision.md`.
+**Not done / next step:** prompt 03 (monorepo, CI, backlog) builds from these docs. Prompt 12 builds `core` entities first; it must change the current agent's commit step (approval reserves stock; see ADR-012).
+**Decisions:** ADR-010 to 013 are new. Approval reserves stock and only confirmed counts move it; one API process with an event outbox and a per-route lock; speech proxied through the API with no audio or transcript stored; drivers get their own `delivery:` channel with no prices.
+**Gates:** docs only, no code changed · backend tests ✓ (15 passed) · OpenAPI lint ✓ · mermaid render ✓ · reviewed by codex ✓ / agy ✓
+**Blockers / questions for Daivik:**
+- Cost per shop is indicative: about ₹80 a month for speech at 40 bills a day. Prompt 14 should confirm Sarvam's price; on-device STT may need to move up if it holds.
+- `scripts/ask-codex.sh` still fails with the configured default model; pass `-m` until the script takes a model option.
+
+---
+
 ## 2026-11-26 · p05 voice-clip kit · Parv (Claude Code)
 **Branch / PR:** p05-voice-clips · PR link in the PR list
 **Done:**
