@@ -110,7 +110,7 @@ The root cause is data. Shops don't record item-level sales because typing is sl
 
 ## 3. User journeys
 
-Shops, items and numbers come from the seed (`stockbridge/demo_data.py`) so the PRD matches the demo. Prices are the catalogue MRPs (`stockbridge/catalogue.py`).
+Shops, items and numbers come from the seed (`backend/app/seed/demo_data.py`) so the PRD matches the demo. Prices are the catalogue MRPs (`backend/app/seed/catalogue.py`).
 Columns: **Actor · Screen · System event · If it fails**.
 
 ### a. Sale in Auto mode (MUST)

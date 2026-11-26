@@ -99,6 +99,8 @@ The heaviest Claude week is 7–13 Dec. If Daivik hits the weekly limit, use the
 
 ## 5. Prompt index and dependencies
 
+Phases (GitHub milestones): **A** plan and research 00–05 · **B** design 06–11 · **C** backend and agent 12–17 · **D** Android apps 18–26 · **E** web dashboard 27–30 · **F** integration and submission 31–34. One issue per prompt.
+
 | # | Prompt | Owner | Depends on | Criteria |
 |---|---|---|---|---|
 | 00 | Setup | all | none | none |

@@ -86,7 +86,7 @@ Then, inside Claude Code, paste once:
 /plugin install mobile-mcp@mobile-mcp
 ```
 
-Already in the repo: `.claude/skills/second-opinion/` (Codex + Gemini reviews).
+Already in the repo: `.claude/skills/second-opinion/` (Codex + Gemini reviews). If Codex rejects its default model on your account, pick one per call: `CODEX_MODEL=<model> scripts/ask-codex.sh <slug> "<question>"` (passed to `codex exec -m`).
 
 ## 5. Design tools
 
@@ -102,4 +102,4 @@ Already in the repo: `.claude/skills/second-opinion/` (Codex + Gemini reviews).
 - [ ] `scripts/ask-codex.sh test "Say hello and name the repo"` prints an answer.
 - [ ] `scripts/ask-gemini.sh test "Say hello and name the repo"` prints an answer.
 - [ ] `android devices` (or `adb devices`) shows the S24 with USB debugging on.
-- [ ] The current agent runs: `pip install -r requirements.txt && uvicorn server:app` → http://localhost:8000.
+- [ ] The current agent runs: `cd backend && uv sync && uv run uvicorn app.main:app --port 8000` → http://localhost:8000.

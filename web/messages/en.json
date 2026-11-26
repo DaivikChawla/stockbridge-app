@@ -1,0 +1,10 @@
+{
+  "meta": {
+    "title": "Stockbridge",
+    "description": "Distributor dashboard: route twin, at-risk stock and the agent's plans"
+  },
+  "home": {
+    "title": "Stockbridge",
+    "body": "The distributor dashboard is being built. The demo runs from the backend for now."
+  }
+}
