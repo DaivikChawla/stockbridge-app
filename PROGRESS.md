@@ -32,7 +32,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - Path-filtered checks don't report when their folder is untouched. Before making checks required in branch protection, add an always-run summary job.
 - `backend/speech/llm.py` and `.env.example` still name the default NIM model (carried over from the prototype). Prompt 12/14 should move it to env only (AGENTS.md §8).
 **Decisions:** none new for DECISIONS.md. Ruff E741 (`l` names) is ignored so the move stays a pure move; prompts 12 and 15 rewrite those modules.
-**Gates:** backend ruff ✓ · 15 passed ✓ · both evals ✓ (same numbers as README) · demo UI on :8000 ✓ · web lint/typecheck/build ✓ · all of these also passed on a fresh clone · android: CI only · plan reviewed by codex ✓ / agy ✓ (`docs/reviews/2026-11-26-p03-plan-decision.md`) · diff reviewed by a fresh subagent ✓
+**Gates:** backend ruff ✓ · 15 passed ✓ · both evals ✓ (same numbers as README) · demo UI on :8000 ✓ · web lint/typecheck/build ✓ · all of these also passed on a fresh clone · android: CI only, lint + testDebugUnitTest + assembleDebug ✓ (both APKs built, Gradle 9.9.2) · CI green on all three jobs · plan reviewed by codex ✓ / agy ✓ (`docs/reviews/2026-11-26-p03-plan-decision.md`) · diff reviewed by a fresh subagent ✓
 **Blockers / questions for Daivik:** `gh` needed the `workflow` scope to push CI files (`gh auth refresh -s workflow`). Anyone pushing workflow changes needs it too.
 
 ---
