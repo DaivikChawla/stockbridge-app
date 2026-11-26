@@ -38,7 +38,7 @@ jobs:
     # A disposable Postgres for the migration, tenancy and privacy tests. Tests never touch Supabase.
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17  # same major as Supabase
         env:
           POSTGRES_USER: stockbridge
           POSTGRES_PASSWORD: stockbridge

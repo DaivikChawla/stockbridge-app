@@ -57,7 +57,7 @@ uv run ruff check . && uv run pytest -q
 ```
 
 Without `TEST_DATABASE_URL` the 17 pure-core tests run and the 56 database tests are skipped. CI runs all 73 on a
-`postgres:16` service container. Suites:
+`postgres:17` service container (Supabase runs 17). Suites:
 
 | File | What it proves |
 |---|---|
