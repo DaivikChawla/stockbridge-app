@@ -16,6 +16,16 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-11-26 · p05 drop field interviews · Parv (Claude Code)
+**Branch / PR:** p05-no-field-interviews
+**Done:** Removed field interviews from the plan (no time to visit shops). Prompt 05 is now a voice-clip kit: the three of us record 30 counter orders for the speech eval. Updated MASTER_WORKFLOW (roles, calendar, index, definition of done), CRITERIA E1/E3 notes, PRD (T2 clips, E1/E3/E5 evidence, §7 renamed to open gaps), DEMO_SCRIPT F10 line, prompts 17, 33 and 34.
+**Not done / next step:** run the new prompt 05 to write `docs/field/clip_script.md` and `clips_truth.csv`; record 10 clips each by 4 Dec.
+**Decisions:** no field interviews. E1 and E3 rest on desk research (`docs/research/MARKET.md`) and are expected to score lower; speech results are labelled "team-recorded, not real shop counters". Add to `docs/DECISIONS.md` in prompt 02.
+**Gates:** docs only, no code changed.
+**Blockers / questions for Daivik:** none; Parv is leading week one.
+
+---
+
 ## 2026-11-26 · p01 plan master · Parv (Claude Code, Parv's session)
 **Branch / PR:** p01-plan-master · PR link in the PR list
 **Done:**
