@@ -17,6 +17,7 @@ Each entry: context, decision, consequences, status. A change to the stack or th
 | 011 | Speech proxied through the API; audio and transcripts never stored | Accepted | 2026-11-26 |
 | 012 | Approval reserves stock; only confirmed counts move it | Accepted | 2026-11-26 |
 | 013 | No field interviews; E1/E3 on desk research; team-recorded speech clips | Accepted | 2026-11-26 |
+| 014 | Async SQLAlchemy; tenant isolation by composite keys and a query guard; RLS only closes Supabase's Data API | Proposed | 2026-11-27 |
 
 ---
 
@@ -84,3 +85,13 @@ Each entry: context, decision, consequences, status. A change to the stack or th
 **Context.** The team has no time to visit shops in the prototype window (decision of 26 Nov; `PROGRESS.md`, prompt 05 rewritten). The PRD planned 10 kirana and 2 distributor interviews for problem relevance (E1) and business model (E3), and counter clips for the speech eval.
 **Decision.** No field interviews. E1 and E3 rest on desk research (`docs/research/MARKET.md`) and are expected to score lower; we say so rather than overstate. The speech eval uses 30 clips recorded by the three of us from a script (prompt 05: `docs/field/clip_script.md`, `clips_truth.csv`), labelled "team-recorded, not real shop counters" everywhere they appear.
 **Consequences.** PRD §7 keeps the interview questions as open gaps and deck assumptions. Pricing stays an ESTIMATE. The eval page and `EvalResult.label` carry the `team_recorded_clips` label. If a field visit becomes possible later, a new ADR supersedes this one.
+
+## ADR-014: Async SQLAlchemy; tenant isolation by composite keys and a query guard; RLS only closes Supabase's Data API
+**Context.** Prompt 12 builds the database layer. ADR-010 needs `async` handlers (a per-route `asyncio.Lock`, then sockets). Supabase serves the `public` schema over its Data API to anyone with the anon key. The plan review (`docs/reviews/2026-11-27-p12-plan-decision.md`) asked how a forgotten tenant filter is contained when the API connects as the table owner, which bypasses RLS.
+**Decision.**
+- SQLModel on async SQLAlchemy 2 with psycopg 3, through Supabase's **session pooler** (IPv4; supports prepared statements and Alembic).
+- Tenant isolation in three layers: composite foreign keys that include `distributor_id` (the schema rejects cross-tenant rows); a session-level guard that adds `distributor_id = :caller` to every ORM query in a signed-in request (`app/db.py`); explicit filters and scope checks in every endpoint, with 404 outside the scope.
+- RLS is turned on for every table with no policies, and `anon`/`authenticated` lose their privileges. That shuts the Data API; it is not the tenant boundary.
+- One phone number is one user across all distributors.
+**Consequences.** No per-request `SET` of a tenant variable, so it works through any pooler. A raw SQL string bypasses the guard, so raw SQL is kept to migrations, the seed and health checks. Scale seam: a least-privilege app role plus RLS policies on `current_setting('app.distributor_id')` set per transaction, when there is more than one API instance or third-party SQL access.
+

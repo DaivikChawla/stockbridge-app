@@ -125,7 +125,9 @@ These are simulation results, not field results.
 
 ### Tests
 
-`pytest` runs 15 tests:
+`pytest` runs 73 tests. The 56 database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed) need a
+disposable Postgres in `TEST_DATABASE_URL` and are skipped without one (see [`backend/README.md`](backend/README.md)).
+The pure-core tests cover:
 - the checksum's match, ask, mismatch and cash cases;
 - multi-word items;
 - budget and capacity limits;
@@ -135,6 +137,9 @@ These are simulation results, not field results.
 - never asking a giver twice;
 - documents and route;
 - conservation of stock.
+
+The privacy suite signs in as Bansal Kirana and tries to read Sharma General Store's sales and stock every way it can
+(direct ids, guessed ids, paging cursors, writes); every attempt must return 404.
 
 ## Guardrails
 
@@ -164,6 +169,11 @@ cd backend
 uv sync
 uv run uvicorn app.main:app --port 8000
 ```
+
+The API (`/v1/…`, docs at http://localhost:8000/docs) needs Postgres: set up `backend/.env` from
+[`backend/.env.example`](backend/.env.example), then `uv run alembic upgrade head` and
+`uv run python -m app.seed.load` in `backend/`. [`backend/README.md`](backend/README.md) has the details.
+The prototype demo page below runs in memory and needs no database.
 
 Open http://localhost:8000 and try this:
 
@@ -200,7 +210,7 @@ Without an `NVIDIA_API_KEY`, everything still runs on the rule parser.
 | `playbook/` | Team workflow and the numbered build prompts |
 | `scripts/` | Dev helpers and second-opinion review scripts |
 
-CI (`.github/workflows/`) runs per folder: backend (ruff, pytest, eval smoke run), web (lint, typecheck, build) and android (lint, unit tests, assembleDebug).
+CI (`.github/workflows/`) runs per folder: backend (ruff, migrations and pytest on a Postgres service container, eval smoke run, and a check that `openapi.json` and the generated clients are current), web (lint, typecheck, build) and android (lint, unit tests, assembleDebug).
 
 ## Code map
 
@@ -212,8 +222,15 @@ CI (`.github/workflows/`) runs per folder: backend (ruff, pytest, eval smoke run
 | `backend/planner/planner.py` | OR-Tools CP-SAT plan, greedy fallback |
 | `backend/agent/agent.py` | The agent loop: detect, refuse, plan, ask, remember, re-plan, commit, route |
 | `backend/speech/llm.py` | NVIDIA NIM client (OpenAI-compatible) |
-| `backend/app/seed/catalogue.py`, `demo_data.py` | Catalogue and the 8-shop demo route (synthetic) |
-| `backend/app/main.py`, `backend/app/static/index.html` | FastAPI server and the three-screen demo UI |
+| `backend/app/main.py`, `backend/app/api/` | FastAPI app and the `/v1` REST endpoints |
+| `backend/app/models/`, `backend/migrations/` | SQLModel tables for every entity in `docs/DATA_MODEL.md`, Alembic migrations |
+| `backend/app/authz.py`, `backend/app/db.py` | Sign-in, role and scope checks; the tenant guard on every query |
+| `backend/app/writes.py` | The single write path: per-route lock, outbox events, idempotent retries |
+| `backend/twin/store.py` | Loads the twin from the database and writes stock back |
+| `backend/app/seed/load.py` | The Patiala demo route seed: 10 shops, 44 SKUs (synthetic) |
+| `backend/openapi.json` | The API contract, generated (`scripts/gen-api-clients.sh`) |
+| `backend/app/seed/catalogue.py`, `demo_data.py` | The evals' fixed catalogue and the prototype's 8-shop route (synthetic) |
+| `backend/app/legacy.py`, `backend/app/static/index.html` | The prototype's in-memory three-screen demo page |
 | `backend/evals/` | Capture eval and 90-day backtest |
 | `backend/tests/` | pytest suite |
 
@@ -223,11 +240,15 @@ All data in this repo is **synthetic**, made up for the demo and tests:
 - shop names, the route, stock, batches and selling rates;
 - the counter conversations.
 
-Product names and pack prices are common Indian MRPs, used only as realistic labels. No real shop's data is used.
+Product names and pack prices are common Indian MRPs, used only as realistic labels; MRPs are indicative. No real shop's data is used.
+In the database the demo distributor is marked synthetic (`synthetic: true` on `/v1/me`), and the apps show a "Synthetic data" tag.
+
+**Simulated:** the OTP in demo mode ("Simulated OTP"), the Tally/Busy file import ("Simulated import"), seeded sales
+(`simulated_upi`) and the demo reset.
 
 ## AI tools used
 
-- **Llama 3.3 70B Instruct on NVIDIA NIM** (free developer API): turns counter speech into catalogue items at runtime. Set `STOCKBRIDGE_MODEL` to use another NIM model.
+- **Llama 3.3 70B Instruct on NVIDIA NIM** (free developer API): turns counter speech into catalogue items at runtime. The model is set with `STOCKBRIDGE_MODEL` in `.env`.
 - **Google OR-Tools CP-SAT**: optimisation solver for the stock-movement plan (not generative AI).
 - **Browser Web Speech API**: speech to text in the demo.
 - **Claude Code** (AI coding assistant): used to help write code, tests and docs. The team reviewed and ran everything.
