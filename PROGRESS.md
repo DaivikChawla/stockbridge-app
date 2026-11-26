@@ -16,6 +16,15 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-11-26 · repo move · Claude (lead session)
+**Done:** Development moved to this private repo (`DaivikChawla/stockbridge-app`), with full history. Repo links in the playbook point here now.
+The public `DaivikChawla/stockbridge` is the frozen Homingo submission (tag `homingo-v1`); the playbook files were removed from it.
+**Next step:** add Parv (ParvIsGood) and Amogh as collaborators here; everyone runs prompt 00; Daivik runs prompt 01.
+**Decisions:** GAVS work stays private until submission (prompt 33 decides public vs clean copy).
+**Gates:** backend tests ✓ (15 passed).
+
+---
+
 ## 2026-11-25 · playbook · Claude (lead session)
 **Done:**
 - Added the build playbook: `playbook/` (master workflow, criteria, tools setup, budget, prompts 00–34).

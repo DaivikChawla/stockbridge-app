@@ -5,7 +5,7 @@
 **Depends on:** 02 (merged).
 **Criteria moved:** T1.
 
-**Keep the Homingo submission working.** Homingo judges open this repo 4–6 Dec, so the README run steps must still work after the move.
+**Note:** the Homingo submission lives in the separate public repo `DaivikChawla/stockbridge` and is not touched here. Still keep this repo's README run steps working after the move, so any teammate can run it.
 
 ## Paste into Claude Code
 ```text
@@ -23,7 +23,7 @@ Restructure the repo into the target monorepo without breaking what works:
    - video/: leave a README placeholder that says Remotion is set up in prompt 33.
    - design/: add a README that explains what goes there.
 3. Update README.md.
-   - Keep everything Homingo needs: problem, how it works, results, guardrails, AI tools, team.
+   - Keep the problem, how it works, results, guardrails, AI tools and team sections.
    - Fix the "Run it" commands for backend/.
    - Add a short "Repository layout" section.
 4. Add CI in .github/workflows/:
@@ -48,4 +48,4 @@ After approval, do it on branch p03-monorepo and verify every point above, pasti
 - [ ] On a fresh clone: backend tests pass, evals run, the demo UI loads, web builds, and Android syncs.
 - [ ] CI is green on the PR.
 - [ ] Issues 04–34 exist with labels and milestones.
-- [ ] README run steps work for Homingo.
+- [ ] README run steps work on a fresh clone.

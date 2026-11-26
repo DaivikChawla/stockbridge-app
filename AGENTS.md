@@ -22,6 +22,11 @@ Tech4Bharat GAVS Hackathon 2026, problem statement **5.1** "Kiranas tie up cash 
 ### The agent
 Its steps: detect at-risk lots → refuse what would expire on the next shelf (draft a brand claim instead) → plan moves (OR-Tools CP-SAT) → ask both owners → remember answers → re-plan → commit (credit note + invoice, or clearance bill) → hand the route to delivery.
 
+### Repositories
+- **`DaivikChawla/stockbridge-app` (private): this repo.** All prototype-round development happens here.
+- **`DaivikChawla/stockbridge` (public):** the frozen Homingo Hack Days submission. Never push there unless Daivik asks for a specific Homingo fix.
+- Before the GAVS submission, decide whether to make this repo public or publish a clean public copy (prompt 33).
+
 **Judging** (see `playbook/CRITERIA.md`):
 - Technical: architecture, quality of AI, working prototype, innovation.
 - Entrepreneurial: problem relevance, market, business model, scalability, job creation.

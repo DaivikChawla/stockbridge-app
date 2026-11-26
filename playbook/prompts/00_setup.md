@@ -9,7 +9,7 @@
 1. Work through `playbook/TOOLS_SETUP.md` sections 1–5.
 2. Clone the repo, then run the setup script:
    ```bash
-   git clone https://github.com/DaivikChawla/stockbridge && cd stockbridge
+   git clone https://github.com/DaivikChawla/stockbridge-app && cd stockbridge-app
    ```
    ```bash
    bash scripts/setup-tools.sh

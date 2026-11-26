@@ -76,7 +76,7 @@ Legend:
 | **Tue 1 Dec** | **11** design critique + Figma hand-off · **18** finish | **14** speech service (day 1) | **10** finish; fix critique items |
 | **Wed 2** | **19** shop onboarding + consent + language | **14** speech service (day 2) | Write per-screen specs in `design/specs/` *(human)* |
 | **Thu 3** | **20** Auto counter mode (day 1) | **15** agent v2 | **A** trial starts · **25** delivery: route + stops |
-| **Fri 4** | **20** Auto mode (day 2) · submit Homingo (4–6 Dec window) | **16** Lyzr agent + vernacular messages + voice | **26** delivery: confirm + live re-plan |
+| **Fri 4** | **20** Auto mode (day 2) · submit Homingo from the public repo (4–6 Dec window) | **16** Lyzr agent + vernacular messages + voice | **26** delivery: confirm + live re-plan |
 | **Sat 5** | **21** Manual mode + checksum one-tap + bills | **17** evals v2 (last trial day) | **27** dashboard shell + live twin |
 | **Sun 6** | **22** approvals inbox + push + clearance | Record speech clips with shops; interviews 7–10 *(human)* | **28** at-risk, planner, approvals, trace |
 | **Mon 7** | **23** stock, expiry, khata, reorder, weekly report | Business model + unit economics from interviews *(human, Codex free)* | **29** documents, what-if, impact, evals |

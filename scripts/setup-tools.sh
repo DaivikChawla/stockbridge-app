@@ -61,6 +61,6 @@ EOF
 step "7. Second-opinion CLIs (sign in once, interactively)"
 echo "    codex            # choose 'Sign in with ChatGPT' (Plus)"
 echo "    agy              # sign in with the Google AI Pro account"
-echo "    export GITHUB_PAT=...   # fine-grained token, repo access to DaivikChawla/stockbridge only"
+echo "    export GITHUB_PAT=...   # fine-grained token, repo access to DaivikChawla/stockbridge-app only"
 
 printf '\nDone. Re-run any time to update skills.\n'
