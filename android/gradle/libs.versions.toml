@@ -4,7 +4,14 @@ agp = "9.5.3"
 compileSdk = "37"
 targetSdk = "37"
 minSdk = "29"
+# Kotlin comes with AGP 9 (built-in Kotlin, KGP 2.2.10 for AGP 9.5.3); the serialization compiler plugin must match it.
+kotlin = "2.2.10"
+kotlinxSerialization = "1.9.0"
+
+[libraries]
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

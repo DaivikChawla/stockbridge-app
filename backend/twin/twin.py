@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from app.seed.catalogue import BY_ID
+from app.seed.catalogue import BY_ID, Item
 
 
 def _cover(v: float) -> float | None:
@@ -40,6 +40,11 @@ class Lot:
     batch: str
     qty: int
     expiry_day: int  # days from "today" (day 0)
+    reserved_qty: int = 0  # approved to leave on a move, not yet picked up
+
+    @property
+    def free_qty(self) -> int:
+        return max(0, self.qty - self.reserved_qty)
 
     def days_to_expiry(self, today: int) -> int:
         return self.expiry_day - today
@@ -65,6 +70,7 @@ class RouteTwin:
     today: int = 0
     policy: Policy = field(default_factory=Policy)
     events: list[dict] = field(default_factory=list)
+    items: dict[str, Item] = field(default_factory=lambda: dict(BY_ID))  # the distributor's catalogue
     _lot_seq: int = 0
 
     # ---------- reads ----------
@@ -109,10 +115,11 @@ class RouteTwin:
             dte = lot.days_to_expiry(self.today)
             if dte > self.policy.horizon_days:
                 continue  # too far out to act on; selling rates will change before then
-            unsold = self.unsold_before_expiry(lot)
+            # Reserved units are already leaving on an approved move, so they are not at risk here.
+            unsold = min(self.unsold_before_expiry(lot), lot.free_qty)
             if unsold <= 0:
                 continue
-            it = BY_ID[lot.item_id]
+            it = self.items[lot.item_id]
             if dte <= 0:
                 mode = "expired"
             elif dte - self.policy.lead_days < self.policy.min_sell_days:
@@ -169,7 +176,7 @@ class RouteTwin:
                 continue
             unsold = self.unsold_before_expiry(lot, demand_multiplier)
             expired_units += unsold
-            expired_value += unsold * BY_ID[lot.item_id].unit_cost
+            expired_value += unsold * self.items[lot.item_id].unit_cost
         return {"days": days, "demand_multiplier": demand_multiplier,
                 "expired_units": expired_units, "expired_value": expired_value}
 

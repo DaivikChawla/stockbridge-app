@@ -18,7 +18,6 @@ import math
 import time
 from dataclasses import dataclass, field
 
-from app.seed.catalogue import BY_ID
 from planner.planner import Move, plan
 from twin.twin import RouteTwin
 
@@ -75,7 +74,7 @@ class RouteAgent:
         self.log("detect", f"{len(risk)} lots will not sell before expiry, ₹{total:,} at risk.")
         for r in risk:
             if r["mode"] in ("claim", "expired") and not any(d["lot_id"] == r["lot_id"] for d in self.documents if d["type"] == "brand_claim"):
-                it = BY_ID[r["item_id"]]
+                it = self.twin.items[r["item_id"]]
                 self.log("refuse", f"Won't move {it.label} at {self.shop(r['shop_id'])}: {r['days_to_expiry']} days left, "
                          f"it would expire on the next shelf too. Drafting a brand claim instead.", lot_id=r["lot_id"])
                 self._doc("brand_claim", r["shop_id"], r["item_id"], r["batch"], r["unsold"], it.unit_cost, lot_id=r["lot_id"])
@@ -123,7 +122,7 @@ class RouteAgent:
         return req
 
     def _message(self, kind: str, shop_id: str, m: Move, qty: int) -> str:
-        it = BY_ID[m.item_id]
+        it = self.twin.items[m.item_id]
         exp = day_str(self.twin.today + m.days_to_expiry)
         if kind == "give":
             if m.mode == "take_back":
@@ -149,7 +148,7 @@ class RouteAgent:
         req.accepted_qty = accept_qty
         req.status = "accepted" if accept_qty == req.qty else ("declined" if accept_qty == 0 else "partial")
         who = self.shop(req.shop_id)
-        it = BY_ID[req.item_id]
+        it = self.twin.items[req.item_id]
         if req.kind == "give":
             if req.status == "declined":
                 self.locked_lots.add(req.lot_id)
@@ -207,7 +206,7 @@ class RouteAgent:
                  "qty": qty, "mode": m.mode, "unit_price": m.unit_price, "round": self.round}
             self.committed.append(c)
             take._done = True  # type: ignore[attr-defined]
-            it = BY_ID[m.item_id]
+            it = self.twin.items[m.item_id]
             if m.mode == "take_back":
                 self._doc("credit_note", m.from_shop, m.item_id, m.batch, qty, it.unit_cost)
                 self._doc("invoice", m.to_shop, m.item_id, m.batch, qty, m.unit_price)
@@ -221,7 +220,7 @@ class RouteAgent:
         prefix = {"credit_note": "CN", "invoice": "INV", "clearance_bill": "CLR", "brand_claim": "CLM"}[kind]
         n = sum(1 for d in self.documents if d["type"] == kind) + 101
         self.documents.append({"type": kind, "no": f"{prefix}-{n}", "shop_id": shop_id, "shop": self.shop(shop_id),
-                               "item": BY_ID[item_id].label, "batch": batch, "qty": qty, "unit": unit,
+                               "item": self.twin.items[item_id].label, "batch": batch, "qty": qty, "unit": unit,
                                "amount": qty * unit, "status": "DRAFT: accountant to post", **extra})
 
     def route(self) -> list[dict]:
@@ -241,7 +240,7 @@ class RouteAgent:
                 for c in group[sid]:
                     qty[c["item_id"]] = qty.get(c["item_id"], 0) + c["qty"]
                 stops.append({"stop": len(stops) + 1, "shop_id": sid, "shop": self.shop(sid), "action": kind,
-                              "items": [f"{q} × {BY_ID[i].label}" for i, q in qty.items()]})
+                              "items": [f"{q} × {self.twin.items[i].label}" for i, q in qty.items()]})
         return stops
 
     def shop(self, sid: str) -> str:

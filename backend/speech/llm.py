@@ -13,17 +13,17 @@ import re
 import httpx
 
 NIM_URL = os.environ.get("NIM_BASE_URL", "https://integrate.api.nvidia.com/v1") + "/chat/completions"
-DEFAULT_MODEL = os.environ.get("STOCKBRIDGE_MODEL", "meta/llama-3.3-70b-instruct")
+DEFAULT_MODEL = os.environ.get("STOCKBRIDGE_MODEL", "")  # the model name lives in .env only (see .env.example)
 
 
 def available() -> bool:
-    return bool(os.environ.get("NVIDIA_API_KEY"))
+    return bool(os.environ.get("NVIDIA_API_KEY") and DEFAULT_MODEL)
 
 
 def chat_json(system: str, user: str, *, timeout: float = 12.0, model: str | None = None) -> dict | None:
     """Ask the model for a JSON object. Returns the parsed dict, or None on any failure."""
     key = os.environ.get("NVIDIA_API_KEY")
-    if not key:
+    if not key or not (model or DEFAULT_MODEL):
         return None
     body = {
         "model": model or DEFAULT_MODEL,

@@ -1,0 +1,109 @@
+"""Test setup.
+
+Pure-core tests run anywhere. Database tests need TEST_DATABASE_URL pointing at a disposable Postgres
+(local Homebrew/Docker Postgres, or the CI service container). They are skipped without it, and they
+refuse to run against Supabase: the suite truncates every table.
+"""
+from __future__ import annotations
+
+import os
+from datetime import date
+
+import pytest
+
+TEST_URL = os.environ.get("TEST_DATABASE_URL", "")
+if "supabase" in TEST_URL:
+    raise RuntimeError("TEST_DATABASE_URL points at Supabase. Use a disposable local or CI Postgres.")
+
+# Settings for the app under test. Never fall through to backend/.env (it may hold the Supabase URL).
+os.environ["DATABASE_URL"] = TEST_URL or "postgresql://tests-without-a-database.invalid/none"
+os.environ["JWT_SECRET"] = "test-secret-" + "x" * 40
+os.environ["DEMO_MODE"] = "true"
+
+DEMO_TODAY = date(2026, 12, 12)
+
+
+def pytest_collection_modifyitems(config, items):
+    if TEST_URL:
+        return
+    skip = pytest.mark.skip(reason="set TEST_DATABASE_URL to a disposable Postgres to run database tests")
+    for item in items:
+        if "db" in item.keywords:
+            item.add_marker(skip)
+
+
+@pytest.fixture(scope="session")
+def migrated():
+    """Bring the test database to the latest schema once per run."""
+    from alembic import command
+    from sqlalchemy import create_engine, text
+
+    from app.config import async_url
+
+    eng = create_engine(async_url(TEST_URL))
+    with eng.begin() as conn:
+        conn.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public"))
+    eng.dispose()
+    command.upgrade(alembic_config(), "head")
+    return True
+
+
+def alembic_config():
+    from pathlib import Path
+
+    from alembic.config import Config
+
+    cfg = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    cfg.set_main_option("sqlalchemy.url", TEST_URL)
+    return cfg
+
+
+async def truncate_all() -> None:
+    from sqlalchemy import text
+    from sqlmodel import SQLModel
+
+    from app.db import sessionmaker
+
+    names = ", ".join(f'"{t.name}"' for t in SQLModel.metadata.sorted_tables)
+    async with sessionmaker()() as s:
+        await s.exec(text(f"TRUNCATE {names} CASCADE"))
+        await s.commit()
+
+
+@pytest.fixture
+async def db(migrated):
+    await truncate_all()
+    yield
+
+
+@pytest.fixture
+async def seeded(db):
+    from app.db import sessionmaker
+    from app.seed.load import load_demo
+
+    async with sessionmaker()() as s:
+        counts = await load_demo(s, DEMO_TODAY)
+        await s.commit()
+    return counts
+
+
+@pytest.fixture
+async def client():
+    import httpx
+
+    from app.main import app
+    from app.writes import no_publish
+
+    app.state.route_locks = {}
+    app.state.publish = no_publish
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+        yield c
+
+
+@pytest.fixture
+def login(client):
+    async def _login(phone: str) -> dict[str, str]:
+        r = await client.post("/v1/auth/otp/verify", json={"phone": phone, "code": "123456"})
+        assert r.status_code == 200, r.text
+        return {"Authorization": f"Bearer {r.json()['token']}"}
+    return _login

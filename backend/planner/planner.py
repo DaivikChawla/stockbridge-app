@@ -10,7 +10,6 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from app.seed.catalogue import BY_ID
 from twin.twin import RouteTwin
 
 try:
@@ -41,7 +40,7 @@ def _dist(twin: RouteTwin, a: str, b: str) -> float:
 
 
 def unit_price(twin: RouteTwin, item_id: str, mode: str) -> int:
-    it = BY_ID[item_id]
+    it = twin.items[item_id]
     if mode == "clearance":
         return max(1, int(round(it.unit_cost * twin.policy.clearance_discount)))
     return it.unit_cost
@@ -109,7 +108,7 @@ def _solve(twin: RouteTwin, movable: list[dict], pairs: list[tuple[int, str, int
     uses = [m.NewBoolVar(f"u{k}") for k in range(len(pairs))]
     for k, (_, _, cap) in enumerate(pairs):
         m.Add(xs[k] <= cap * uses[k])
-    value = sum(xs[k] * BY_ID[movable[li]["item_id"]].unit_cost * 10 for k, (li, _, _) in enumerate(pairs))
+    value = sum(xs[k] * twin.items[movable[li]["item_id"]].unit_cost * 10 for k, (li, _, _) in enumerate(pairs))
     trip = sum(uses[k] * int(20 + 10 * _dist(twin, movable[li]["shop_id"], sid)) for k, (li, sid, _) in enumerate(pairs))
     # Prefer the shop that sells it faster: the stock is gone sooner and safer.
     speed = sum(xs[k] * int(100 * twin.rate(sid, movable[li]["item_id"])) for k, (li, sid, _) in enumerate(pairs))
@@ -127,7 +126,7 @@ def _greedy(twin: RouteTwin, movable: list[dict], pairs: list[tuple[int, str, in
     left = {li: r["unsold"] for li, r in enumerate(movable)}
     budget = {sid: s.budget_left for sid, s in twin.shops.items()}
     taken: dict[tuple[str, str], int] = {}
-    order = sorted(range(len(pairs)), key=lambda k: (-BY_ID[movable[pairs[k][0]]["item_id"]].unit_cost,
+    order = sorted(range(len(pairs)), key=lambda k: (-twin.items[movable[pairs[k][0]]["item_id"]].unit_cost,
                                                      _dist(twin, movable[pairs[k][0]]["shop_id"], pairs[k][1])))
     x = [0] * len(pairs)
     for k in order:

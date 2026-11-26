@@ -1,0 +1,71 @@
+"""Demo reset and health."""
+from __future__ import annotations
+
+import asyncio
+from datetime import date, datetime
+
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy import text
+from sqlmodel import select
+from sqlmodel.ext.asyncio.session import AsyncSession
+
+from app.authz import ADMIN, Principal, principal
+from app.config import get_settings
+from app.db import get_session
+from app.errors import not_found, responses
+from app.models.tables import Route
+from app.schemas import DemoResetOut, Health
+from app.seed.load import DISTRIBUTOR_ID, load_demo
+from app.writes import EventDraft, append_events, audit, route_locks
+from twin.store import IST
+
+router = APIRouter(prefix="/v1")
+
+
+@router.post("/demo/reset", response_model=DemoResetOut, tags=["demo"], operation_id="reset_demo",
+             responses=responses(401, 403, 404))
+async def reset_demo(request: Request, today: date | None = None, p: Principal = Depends(principal)) -> DemoResetOut:
+    """**Simulated** demo data: reload the Patiala route. Only in demo mode, only the demo distributor's admin.
+
+    Every route of the distributor is locked (in id order) for the one transaction, and each gets a
+    `demo.reset` event so clients drop their caches and re-fetch.
+    """
+    if not get_settings().demo_mode or p.distributor_id != DISTRIBUTOR_ID:
+        raise not_found("endpoint")
+    p.require(ADMIN)
+    day = today or datetime.now(IST).date()
+    route_ids = sorted((await p.session.exec(select(Route.id).where(Route.distributor_id == p.distributor_id))).all())
+    locks = [route_locks(request).setdefault(r, asyncio.Lock()) for r in route_ids]
+    for lock in locks:
+        await lock.acquire()
+    try:
+        try:
+            routes = (await p.session.exec(select(Route).where(Route.id.in_(route_ids))
+                                           .order_by(Route.id).with_for_update()
+                                           .execution_options(populate_existing=True))).all()
+            counts = await load_demo(p.session, day)
+            events = []
+            for route in routes:
+                events += append_events(p.session, p, route, [EventDraft(
+                    type="demo.reset", entity="route", entity_id=str(route.id),
+                    audiences=[f"route:{route.id}", f"delivery:{route.id}"])])
+            audit(p.session, p.distributor_id, p.id, "demo.reset", "distributor", p.distributor_id,
+                  {"today": day.isoformat(), "simulated": True})
+            await p.session.commit()
+            await request.app.state.publish(events)  # before the locks are released: seq order
+        except BaseException:
+            await p.session.rollback()
+            raise
+    finally:
+        for lock in reversed(locks):
+            lock.release()
+    return DemoResetOut(today=day, counts=counts)
+
+
+@router.get("/healthz", response_model=Health, tags=["health"], operation_id="health")
+async def health(session: AsyncSession = Depends(get_session)) -> Health:
+    try:
+        await session.exec(text("SELECT 1"))
+        return Health(status="ok", database=True)
+    except Exception:  # noqa: BLE001  health must answer even when the database doesn't
+        return Health(status="ok", database=False)

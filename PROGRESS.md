@@ -16,6 +16,49 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-11-27 · p12 backend core · Parv (Claude Code)
+**Branch / PR:** p12-backend-core · PR link in the PR list
+**Done:**
+- **Database.** SQLModel tables for every entity in `docs/DATA_MODEL.md` (28 tables with `alembic_version`) and one Alembic migration (`backend/migrations/versions/0001_core_schema.py`). Tenant safety is in the schema:
+  - `distributor_id` is on every tenant table, with composite foreign keys;
+  - same-shop keys tie sale lines, stock counts and moves to their lot;
+  - RLS is on for every table, and `anon`/`authenticated` are revoked, which closes Supabase's Data API.
+
+  **Applied to Supabase** (`jyudogpfxynfzfxnwflk`, session pooler) and checked through the Supabase MCP: head `0001`, 28 tables, all RLS, 0 anon grants.
+- **Auth.** Simulated phone + OTP (demo mode, fixed code, "Simulated OTP"), JWT with `sub`/`distributor_id`/`role` for 12 h. Role, disabled status and scope are read from the database on every request (`backend/app/authz.py`). A tenant guard adds the distributor filter to every ORM query in a signed-in request (`backend/app/db.py`). Outside the tenant or scope → 404.
+- **Endpoints** (`/v1`, problem+json errors):
+  - me; distributor; routes; shops; users with scope;
+  - catalogue (shop view without cost; office view with cost; aliases; en/hi/pa local names); batches; lots;
+  - consents (grant, revoke, history; status-only view for the distributor); stock counts (applied or flagged);
+  - simulated Tally/Busy CSV import (all or nothing; never rewrites a known batch's expiry);
+  - sales (read; bills only for the shop's own owner and counter helpers);
+  - demo reset; health.
+
+  Stock writes go through `backend/app/writes.py:route_write`: per-route lock, route row lock, outbox `event` rows with `route.event_seq`, and idempotent replays (`Idempotency-Key`).
+- **Seed.** `uv run python -m app.seed.load` (also `POST /v1/demo/reset`) loads the Patiala route: 1 distributor, 10 shops (8 prototype + Dhillon, Goyal), 44 real SKUs with indicative MRPs, aliases and hi/pa names, 24 lots dated from the reset day, consents, users for every role (`backend/README.md`), and synthetic sales history. All of it is marked synthetic. **Loaded on Supabase.**
+- **Twin on the database.** `backend/twin/store.py` loads the twin (rolling-window rates from sale lines, lat/lng → km, expiry → day offsets) and writes lots back. `twin.py` stays pure and gained an item map and `reserved_qty`. The DB twin gives the same at-risk lots, agent requests and **₹5,018** as the prototype (tested; also checked on Supabase).
+- **Contract and clients.** `backend/openapi.json` (25 paths) is generated; `scripts/gen-api-clients.sh` writes `web/src/lib/api/schema.d.ts` (openapi-typescript 7.13.0) and `android/core/model/.../api/ApiModels.kt` (`scripts/gen_kotlin_models.py`, no Java needed). `core:model` now applies the kotlinx-serialization plugin (Kotlin 2.2.10, the version AGP 9.5.3 bundles) with serialization-json 1.9.0.
+- **CI.** The backend job runs on a Postgres 17 service container, the same major version as Supabase (migrations + 80 tests). A new `contract` job fails if `openapi.json` or the generated clients are stale.
+- **Docs.** `backend/README.md` (setup, local Postgres via Homebrew/Docker/Supabase CLI, seeded users, CSV format), README, DATA_MODEL "As built", ADR-014 (Proposed).
+- The NIM model name is now env only (`STOCKBRIDGE_MODEL`, no default in code; p03 follow-up).
+
+**Not done / next step:**
+- **Prompt 13 must settle a conflict first.** `playbook/prompts/13_realtime_layer.md` asks for `/ws/route/{id}` and `/ws/shop/{id}`, different event names and a 48 h idempotency TTL. `docs/ARCHITECTURE.md` §5 and DATA_MODEL say one `/v1/ws` with first-message auth, 12 event types and 7 days. The recommendation is to keep the architecture. p12 leaves `event.type` free text, so either works. Snapshots with `as_of_seq` (`/routes/{id}/snapshot`, `/plan/today`, `/shops/{id}/inbox`) are p13's: `event_seq` and `event` already exist. Plug the hub into `app.state.publish`: it is called under the route lock after commit, so it must only enqueue. Socket handlers must open their own short DB sessions. Shop updates don't emit events yet.
+- `openapi.draft.yaml` stays as the design for the paths later prompts build; delete it when `openapi.json` covers them.
+- The capture evals still use the 18-item in-code catalogue (their published numbers stay valid). Prompt 14 decides when capture reads the 44-item DB catalogue.
+- The Android `core:model` build with the serialization plugin is verified only by the CI `android` job (no JDK on this Mac).
+- The demo's "today" is pinned to the reset day (`route.twin_today`). Run `POST /v1/demo/reset` (or the seed) on the demo morning so expiry dates match DEMO_SCRIPT.
+
+**Decisions:**
+- ADR-014 (Proposed, needs Daivik): async SQLAlchemy; tenant isolation by composite keys plus a query guard; RLS only closes the Data API.
+- The demo distributor's selling-rate window is 28 days, not 14. With whole units it reproduces the prototype's rates exactly, and slow movers need it.
+- Phone numbers are unique across distributors.
+
+**Gates:** backend ruff ✓ · 80 passed (17 pure + 63 on local Postgres 16; CI on Postgres 17) ✓ · both evals ✓ (same numbers) · web lint/typecheck ✓ with the generated types · contract check ✓ · CI green on PR #38: backend test ✓, contract ✓, web build ✓, android build ✓ (core:model compiles with kotlinx-serialization) · plan reviewed by codex ✓ / agy ✓ (`docs/reviews/2026-11-27-p12-plan-decision.md`) · PR diff reviewed by codex ✓ / agy ✓ / fresh subagent ✓ (`docs/reviews/2026-11-27-p12-pr-decision.md`), fixes applied
+**Blockers / questions for Daivik:** approve or amend ADR-014. Seeded phone numbers are `+91 90000 00xxx` placeholders; OTPs are simulated and never sent.
+
+---
+
 ## 2026-11-26 · p03 monorepo, CI, backlog · Parv (Claude Code)
 **Branch / PR:** p03-monorepo · PR link in the PR list
 **Done:**

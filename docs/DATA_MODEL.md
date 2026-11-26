@@ -1,6 +1,6 @@
 # DATA_MODEL: entities, fields and relations
 
-**Status:** v1, 26 Nov 2026 (prompt 02). Read with `docs/ARCHITECTURE.md` and `backend/openapi.draft.yaml`.
+**Status:** v1, 26 Nov 2026 (prompt 02); built in prompt 12 (27 Nov) with the changes listed in "As built" at the end. Read with `docs/ARCHITECTURE.md` and `backend/openapi.draft.yaml`.
 **Scope tags:** `core` = built first in prompt 12 because the PRD §0 slice needs it. `deferred` = designed now, built only after the slice is green (PRD §2 SHOULD/COULD).
 **Twin marker:** a field marked **T** is read by the route twin (`backend/twin/`) to compute stock, selling rates, days of cover and at-risk lots.
 
@@ -441,6 +441,20 @@ Unique on (`actor_user_id`, `endpoint`, `key`).
 | Geography | `shop.lat/lng`, `route.depot_lat/lng` |
 | Rules | `distributor.policy` |
 | Corrections | `stock_count` (applied), `delivery` (confirmed) |
+
+## As built (prompt 12)
+The schema is `backend/app/models/tables.py` and the migration `backend/migrations/versions/0001_core_schema.py`.
+Differences from the tables above, from the plan review (`docs/reviews/2026-11-27-p12-plan-decision.md`):
+- **Tenant keys everywhere.** Every tenant table has `distributor_id`, including `lot`, `sale_line`, `consent`, `user_scope`, `event` and `idempotency_record`. Parents expose `UNIQUE (distributor_id, id)` and children use composite foreign keys, so no row can point across tenants. `catalogue_item`'s key is `(distributor_id, id)`: two distributors can both have `surf_20`.
+- **Same-shop rules in the schema.** `sale_line` carries `shop_id`, with keys to its sale and its lot at that shop; `stock_count` and a `move`'s source lot are keyed the same way.
+- **`user` is `app_user`** (`user` is reserved in Postgres). `phone` is unique across all distributors, so OTP login is never ambiguous. `disabled_at` added; role and status are read from here on every request.
+- **`user_scope`** holds exactly one of `shop_id` / `route_id` (CHECK), with partial unique indexes per shape.
+- **`lot`**: one row per (shop, batch), `UNIQUE (distributor_id, shop_id, batch_id)`; imports and deliveries top it up. `stock_changed_at` moves only with `qty`, so a stock count is flagged only when stock really changed after it was observed.
+- **`consent`**: at most one live grant per (shop, kind) (partial unique index).
+- **`distributor.is_synthetic`** marks seeded data; the API exposes it as `synthetic`.
+- **Types.** Enums are `text` with CHECK constraints (cheaper to extend than Postgres ENUMs); `event.type` is free text until prompt 13 settles the list. `agent_cycle.trace` is a `jsonb` array. Lists (`aliases`, `languages`, `audiences`) are `text[]`.
+- **`idempotency_record.endpoint`** is the method plus the concrete path (it includes the shop id).
+- **Seed policy:** the demo distributor uses `rate_window_days` 28, not 14. Slow movers need the longer window to show a rate, and with whole units it reproduces the prototype's rates exactly (₹5,018 at risk).
 
 ## Seed
 `backend/app/seed/` turns the prototype seed (`demo_data.py`) into rows. Expiry dates are **relative to the reset day** (bread +2 days, Good Day ₹20 +25, Horlicks +41…), so the same story plays on 12 Dec and 27 Dec. Every seeded row is shown with a "Synthetic data" tag.
