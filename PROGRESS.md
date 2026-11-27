@@ -16,6 +16,30 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-11-27 · p14 speech and capture service · Parv (Claude Code)
+**Branch / PR:** p14-speech · PR link in the PR list
+**Done:**
+- **Two speech paths, one flow.** On-device text: `POST /v1/counter/{shop_id}/heard`. Sarvam: `WS /v1/ws/speech/{shop_id}` streams 16 kHz PCM to Sarvam's realtime socket (`saaras:v4`, codemix, ≤ 50 keyterms from the shop's best sellers, cached per day) and returns partials, finals and parsed items. **Audio is never stored** (forwarded in memory; transcripts not logged; lines keep matched words only, digit runs scrubbed). Client: `speech/sarvam.py`.
+- **Parsing.** Capture now works on the distributor's DB catalogue (`capture/catalogue.py`, paise) with local names in Devanagari/Gurmukhi, Hindi/Punjabi number words, and cancellations ("nahi, rehne do"). LLM parse uses constrained JSON (`response_format` json_schema, ids as an enum), guardrails (unknown ids dropped, qty 1–50), 2 s timeout, rules behind it. The capture eval still runs and its numbers are unchanged (it keeps the 18-item seed catalogue).
+- **Model choice.** The old `.env.example` default isn't on our key. Measured candidates on 5 real parse calls: the chosen default (in `app/config.py` and `.env.example`) had p50 0.95 s and 5/5 correct; numbers in the PR. `STOCKBRIDGE_MODEL` added to the main checkout's `backend/.env`.
+- **Auto mode matching** (ADR-016, migration **0003, additive**: `counter_session`, `counter_line`). A payment (`POST /v1/payments/notification`) takes unconsumed lines of the last 120 s: fits → saved (FEFO stock, `sale.saved` + `stock.changed`); two packs → `needs_answer` (one question, FCM); fits only by leaving lines out (TV, next customer) → `needs_answer` confirm, never saved alone; nothing fits → flagged, lines kept. Payment before words waits 30 s. Duplicate notification → the first result. Cash in Auto mode: `POST /v1/counter/{id}/close`. One tap: `POST /v1/sales/{id}/answer`. Manual mode: `POST /v1/sales` (tiles or text).
+- **UPI parser** `capture/upi.py`: PhonePe, Google Pay, Paytm, BHIM credits in English and Hindi; debits, requests, refunds, cashback ignored. **Fixtures are synthetic.**
+- **Fallbacks** (Sarvam → device text, LLM → rules, nothing heard → Manual prompt) each write an `agent.step` event. **Latency**: `timings_ms` on every response and a `capture.latency` log line.
+- **Live check** with a synthetic Hindi clip (macOS TTS) through real Sarvam and the real LLM: saved ₹50 bill, ~1.7 s after the final transcript (`docs/reviews/2026-11-27-p14-live-check.md`).
+- Tests: 174 (58 new) pass on local Postgres 16. A fresh reviewer found 11 issues in the diff; all fixed (`docs/reviews/2026-11-27-p14-pr-decision.md`).
+
+**Not done / next step:**
+- **Real-clip check pending**: record the team clips (`docs/field/clip_script.md`) and stream one through the socket (prompt 17 runs the speech eval).
+- Apply migration 0003 to Supabase after merge (`uv run alembic upgrade head` with the session pooler URL), then `POST /v1/demo/reset` so the seed's new local names (नमक) load.
+- Real UPI notification samples are needed to replace the synthetic fixtures (prompt 20).
+- `PATCH /v1/sales/{id}` (owner fixes a flagged bill) is not built yet.
+
+**Decisions:** ADR-016 (new, needs Daivik). Raw notification text is accepted only in demo mode (§8.2: the phone drops the payer).
+**Gates:** backend ruff ✓ · 174 passed on local Postgres 16 ✓ · eval runs ✓ · contract + clients regenerated ✓ · web lint/typecheck/build ✓ · android: CI · plan reviewed by a fresh subagent ✓ (codex out of usage, agy empty) · diff reviewed by a fresh subagent ✓, 11 findings fixed · CI: see the PR
+**Blockers / questions for Daivik:** approve ADR-016.
+
+---
+
 ## 2026-11-27 · p13 real-time layer · Parv (Claude Code)
 **Branch / PR:** p13-realtime · PR link in the PR list
 **Done:**

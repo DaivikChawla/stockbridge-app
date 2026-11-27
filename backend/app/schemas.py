@@ -358,9 +358,11 @@ class HeardOut(BaseModel):
 
 
 class CounterClose(BaseModel):
-    """Auto mode, cash: turn the open lines into a cash bill. The owner has seen the total and confirms."""
+    """Auto mode, cash: turn the lines the owner saw into a cash bill. The owner has seen the total and confirms."""
 
     owner_confirmed: bool
+    line_ids: list[uuid.UUID] = Field(min_length=1, max_length=30, description="The lines shown (GET /counter)")
+    total_paise: int = Field(ge=0, description="The cash total shown (GET /counter cash_total_paise)")
 
 
 class PaymentIn(BaseModel):
@@ -404,6 +406,7 @@ class ManualSaleIn(BaseModel):
     paid_paise: int | None = Field(None, gt=0, le=10_000_000)
     payment_source: Literal["upi", "cash", "simulated_upi"]
     owner_confirmed: bool = False
+    payment_id: uuid.UUID | None = Field(None, description="A `waiting` payment this bill is for")
     notification_hash: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{16,128}$")] | None = None
     upi_app: Literal["phonepe", "gpay", "paytm", "bhim", "simulated"] | None = None
     client_created_at: AwareDatetime | None = None

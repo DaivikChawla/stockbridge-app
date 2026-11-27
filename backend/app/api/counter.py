@@ -54,7 +54,7 @@ async def counter_out(p: Principal, shop: Shop) -> CounterOut:
     s = p.session
     cs = (await s.exec(select(CounterSession).where(CounterSession.shop_id == shop.id,
                                                     CounterSession.status == "open"))).first()
-    rows = await cf.pool(s, shop.id, utcnow()) if cs is not None else []
+    rows = await cf.pool(s, shop.id, utcnow(), lock=False)
     cash = None
     if rows:
         cat = await cf.load_catalogue(s, p.distributor_id)
@@ -81,6 +81,7 @@ async def add_heard(conn: HTTPConnection, p: Principal, shop: Shop, text: str, u
     t0 = time.perf_counter()
     await cf.require_consent(p.session, shop.id, "microphone")
     cat = await cf.load_catalogue(p.session, p.distributor_id)
+    await p.session.commit()  # hold no pooled connection while the LLM thinks
     parsed = await cf.parse_text(text, cat)
 
     async def mutate(route: Route) -> tuple[HeardOut, list[EventDraft]]:
@@ -134,7 +135,8 @@ async def post_heard(request: Request, shop_id: uuid.UUID, body: HeardIn, idempo
              operation_id="close_counter_cash", responses=responses(401, 403, 404, 409, 422))
 async def close_cash(request: Request, shop_id: uuid.UUID, body: CounterClose, idempotency_key: IdempotencyKey = None,
                      p: Principal = Depends(principal)) -> SaleOut:
-    """Auto mode, cash: the open lines become a cash bill once the owner has seen the total and confirms."""
+    """Auto mode, cash: the lines the owner saw (`line_ids`, from `GET /counter`) become a cash bill at the total
+    they saw. A line taken or added meanwhile, or another total → 409, and the phone shows the counter again."""
     shop = await counter_shop(p, shop_id)
     if not body.owner_confirmed:
         raise ApiError(422, "owner_confirmation_required", "A cash bill needs the owner's confirmation")
@@ -143,10 +145,15 @@ async def close_cash(request: Request, shop_id: uuid.UUID, body: CounterClose, i
 
     async def mutate(route: Route) -> tuple[SaleOut, list[EventDraft]]:
         s = p.session
-        rows = await cf.pool(s, shop.id, utcnow())
-        if not rows:
-            raise ApiError(409, "nothing_heard", "No items are waiting at the counter")
+        want = list(dict.fromkeys(body.line_ids))
+        rows = list((await s.exec(select(CounterLine).where(CounterLine.shop_id == shop.id,
+                                                            CounterLine.id.in_(want))  # type: ignore[attr-defined]
+                                  .order_by(CounterLine.heard_at, CounterLine.position).with_for_update())).all())
+        if len(rows) != len(want) or any(r.sale_id is not None for r in rows):
+            raise ApiError(409, "counter_changed", "These lines changed; show the counter again")
         res = checksum.reconcile(cf.as_lines(rows), None, catalogue=cat)
+        if res.status == "cash_confirm" and res.heard_total != body.total_paise:
+            raise ApiError(409, "total_changed", "The total changed; show the counter again")
         sale = cf.new_sale(p, shop, mode="auto", parser=rows[-1].parser, paid=None, source="cash",
                            key=idempotency_key or uuid.uuid4())
         events = await cf.write_bill(s, route, sale, res, cf.as_lines(rows))
@@ -179,7 +186,7 @@ async def payment_notification(request: Request, body: PaymentIn, idempotency_ke
         amount, app_name, ref = got.amount_paise, got.upi_app, got.ref
     if amount is None or app_name is None:
         raise ApiError(422, "payment_unreadable", "Send amount_paise and upi_app, or the notification text")
-    digest = body.notification_hash or cf.notification_hash(app_name, amount, ref, body.text or body.posted_at.isoformat())
+    digest = body.notification_hash or cf.notification_hash(app_name, amount, ref, body.posted_at)
     idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
     cat = await cf.load_catalogue(p.session, p.distributor_id)
 
@@ -224,7 +231,8 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
                              p: Principal = Depends(principal)) -> SaleOut:
     """Manual mode: the owner says the items (`text`) or taps tiles (`items`), plus the amount. Same checksum:
     match → saved, ask → needs_answer, mismatch → flagged. Cash (`paid_paise` null) needs `owner_confirmed`.
-    With `notification_hash`, the UPI notification for this payment is tied to this bill (no second bill)."""
+    With `payment_id` (from a `waiting` payment) or `notification_hash`, that payment is tied to this bill, so it
+    never gets a second, Auto mode bill; the amounts must agree."""
     shop = await counter_shop(p, body.shop_id)
     if (body.text is None) == (body.items is None):
         raise ApiError(422, "items_or_text", "Send either text or items")
@@ -240,6 +248,7 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
             raise ApiError(422, "unknown_item", "Not in this shop's catalogue", ", ".join(unknown))
         lines, parser = [Line(i.qty, [i.item_id], "") for i in body.items], "tiles"
     else:
+        await p.session.commit()  # hold no pooled connection while the LLM thinks
         parsed = await cf.parse_text(body.text or "", cat)
         lines, parser = parsed.lines, parsed.parser
     idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
@@ -248,16 +257,21 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
     async def mutate(route: Route) -> tuple[SaleOut, list[EventDraft]]:
         s = p.session
         pay = None
-        if body.notification_hash:
-            pay = (await s.exec(select(PaymentEvent).where(PaymentEvent.shop_id == shop.id,
-                                                           PaymentEvent.notification_hash == body.notification_hash)
-                                .with_for_update())).first()
+        if body.payment_id or body.notification_hash:
+            q = select(PaymentEvent).where(PaymentEvent.shop_id == shop.id)
+            q = q.where(PaymentEvent.id == body.payment_id) if body.payment_id else \
+                q.where(PaymentEvent.notification_hash == body.notification_hash)
+            pay = (await s.exec(q.with_for_update())).first()
+            if body.payment_id and pay is None:
+                raise not_found("payment")
             if pay is not None and pay.sale_id is not None:
                 raise ApiError(409, "payment_used", "This payment is already on a bill")
+            if pay is not None and pay.amount_paise != body.paid_paise:
+                raise ApiError(422, "payment_amount_differs", "paid_paise is not this payment's amount")
         sale = cf.new_sale(p, shop, mode="manual", parser=parser, paid=body.paid_paise, source=body.payment_source,
                            key=idempotency_key or uuid.uuid4(), created=body.client_created_at)
         events = await cf.write_bill(s, route, sale, res, lines)
-        if body.notification_hash and body.paid_paise is not None:
+        if (pay is not None or body.notification_hash) and body.paid_paise is not None:
             if pay is None:
                 pay = PaymentEvent(distributor_id=p.distributor_id, shop_id=shop.id, amount_paise=body.paid_paise,
                                    upi_app=body.upi_app or ("simulated" if body.payment_source == "simulated_upi"
@@ -302,9 +316,6 @@ async def answer_sale(request: Request, sale_id: uuid.UUID, body: SaleAnswer, id
             else:
                 res = checksum.Result("mismatch", bill=[], heard_total=0, paid=paid,
                                       note="The owner said this is not the bill.")
-                for r in (await s.exec(select(CounterLine).where(CounterLine.sale_id == fresh.id))).all():
-                    r.sale_id = None
-                    s.add(r)
         else:
             line, item = body.line, body.item_id
             if line is None or item is None or line >= len(lines) or item not in lines[line].candidates:
@@ -313,6 +324,15 @@ async def answer_sale(request: Request, sale_id: uuid.UUID, body: SaleAnswer, id
             lines = checksum.apply_answer(lines, line, item)
             res = checksum.reconcile(lines, paid, catalogue=cat)
         events = await cf.write_bill(s, route, fresh, res, lines, update=True)
+        if fresh.status == "flagged":
+            # A flagged bill takes no lines: give them back for the next payment. A "no" is remembered, so the
+            # late-words retry never asks the same question again.
+            for r in (await s.exec(select(CounterLine).where(CounterLine.sale_id == fresh.id))).all():
+                r.sale_id = None
+                s.add(r)
+            if q.get("kind") == "confirm" and body.confirm is False:
+                fresh.question = {"owner_rejected": True}
+                s.add(fresh)
         # The bill was only "waiting" until now: listeners get its first sale.saved (journey c).
         for e in events:
             if e.type == "sale.updated":

@@ -142,6 +142,12 @@ def test_whole_set_that_fits_is_a_plain_match():
     assert res.status == "match" and res.used is None
 
 
+def test_too_many_pack_choices_is_never_a_match():
+    lines = [Line(1, ["parle_g_10", "parle_g_50"], "parle")] * 8  # 256 choices
+    assert checksum.reconcile(lines, 8000, catalogue=CAT).status == "match"
+    assert checksum.reconcile(lines, 8000, max_combos=100, catalogue=CAT).status == "ask"
+
+
 def test_two_ways_to_leave_lines_out_is_flagged():
     lines = [Line(1, ["lays_10"], "lays"), Line(1, ["kurkure_10"], "kurkure"), Line(1, ["tata_salt_1kg"], "namak")]
     assert checksum.reconcile_pool(lines, 1000, catalogue=CAT).status == "mismatch"

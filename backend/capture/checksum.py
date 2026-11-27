@@ -50,7 +50,11 @@ def reconcile(lines: list[Line], paid: int | None, max_combos: int = 5000, catal
     if not lines:
         return Result("empty", paid=paid, note="No items heard. Ask the owner to say them (Manual mode).")
 
+    size = 1
+    for ln in lines:
+        size *= len(ln.candidates)
     combos = list(itertools.islice(itertools.product(*[ln.candidates for ln in lines]), max_combos))
+    complete = size <= max_combos  # else a single fit among the first combos proves nothing
 
     if paid is None:  # cash sale: no amount to check against
         if len(combos) == 1:
@@ -61,6 +65,9 @@ def reconcile(lines: list[Line], paid: int | None, max_combos: int = 5000, catal
 
     fits = [c for c in combos if _total(lines, c, cat) == paid]
     distinct = sorted(set(fits))
+    if len(distinct) == 1 and not complete:
+        return Result("ask", question=_question(lines, combos, cat), paid=paid,
+                      note="Too many pack choices to be sure. One tap narrows it.")
     if len(distinct) == 1:
         c = distinct[0]
         return Result("match", bill=_bill(lines, c, cat), heard_total=paid, paid=paid,
@@ -101,7 +108,9 @@ def reconcile_pool(lines: list[Line], paid: int, catalogue: Catalogue = SEED) ->
                     break
             if budget <= 0 or len(found) > 1:
                 break
-        if len(found) == 1:
+        if budget <= 0:
+            return full  # the search was cut short: a single fit might not be the only one
+        if len(found) == 1 and budget > 0:
             idx, c = found.pop()
             sub = [lines[i] for i in idx]
             left = [i for i in range(len(lines)) if i not in idx]

@@ -436,7 +436,8 @@ export interface paths {
          * Create Manual Sale
          * @description Manual mode: the owner says the items (`text`) or taps tiles (`items`), plus the amount. Same checksum:
          *     match → saved, ask → needs_answer, mismatch → flagged. Cash (`paid_paise` null) needs `owner_confirmed`.
-         *     With `notification_hash`, the UPI notification for this payment is tied to this bill (no second bill).
+         *     With `payment_id` (from a `waiting` payment) or `notification_hash`, that payment is tied to this bill, so it
+         *     never gets a second, Auto mode bill; the amounts must agree.
          */
         post: operations["create_sale"];
         delete?: never;
@@ -514,7 +515,8 @@ export interface paths {
         put?: never;
         /**
          * Close Cash
-         * @description Auto mode, cash: the open lines become a cash bill once the owner has seen the total and confirms.
+         * @description Auto mode, cash: the lines the owner saw (`line_ids`, from `GET /counter`) become a cash bill at the total
+         *     they saw. A line taken or added meanwhile, or another total → 409, and the phone shows the counter again.
          */
         post: operations["close_counter_cash"];
         delete?: never;
@@ -931,11 +933,21 @@ export interface components {
         };
         /**
          * CounterClose
-         * @description Auto mode, cash: turn the open lines into a cash bill. The owner has seen the total and confirms.
+         * @description Auto mode, cash: turn the lines the owner saw into a cash bill. The owner has seen the total and confirms.
          */
         CounterClose: {
             /** Owner Confirmed */
             owner_confirmed: boolean;
+            /**
+             * Line Ids
+             * @description The lines shown (GET /counter)
+             */
+            line_ids: string[];
+            /**
+             * Total Paise
+             * @description The cash total shown (GET /counter cash_total_paise)
+             */
+            total_paise: number;
         };
         /** CounterLineOut */
         CounterLineOut: {
@@ -1313,6 +1325,11 @@ export interface components {
              * @default false
              */
             owner_confirmed: boolean;
+            /**
+             * Payment Id
+             * @description A `waiting` payment this bill is for
+             */
+            payment_id?: string | null;
             /** Notification Hash */
             notification_hash?: string | null;
             /** Upi App */

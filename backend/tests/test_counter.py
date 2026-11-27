@@ -126,6 +126,11 @@ async def test_saying_no_to_the_confirm_flags_and_releases_the_lines(client, log
     r = await client.post(f"/v1/sales/{body['sale']['id']}/answer", headers=h, json={"confirm": False})
     assert r.json()["status"] == "flagged"
     assert len((await client.get(f"/v1/counter/{SHARMA}", headers=h)).json()["lines"]) == 3
+    # The next words within 30 s don't bring the rejected question back.
+    out = await heard(client, h, "ek kurkure")
+    assert out["sale"] is None
+    async with sessionmaker()() as s:
+        assert (await s.get(Sale, uuid.UUID(body["sale"]["id"]))).status == "flagged"
 
 
 async def test_payment_before_the_words_waits_then_closes(client, login, seeded):
@@ -186,11 +191,18 @@ async def test_cash_in_auto_mode_needs_the_owner(client, login, seeded):
     h = await login(SHARMA_OWNER)
     out = await heard(client, h, "ek tata namak do lays")
     assert out["counter"]["cash_total_paise"] == 4800
-    r = await client.post(f"/v1/counter/{SHARMA}/close", headers=h, json={"owner_confirmed": False})
+    seen = {"line_ids": [ln["id"] for ln in out["counter"]["lines"]], "total_paise": 4800}
+    r = await client.post(f"/v1/counter/{SHARMA}/close", headers=h, json={"owner_confirmed": False, **seen})
     assert r.status_code == 422
-    r = await client.post(f"/v1/counter/{SHARMA}/close", headers=h, json={"owner_confirmed": True})
+    r = await client.post(f"/v1/counter/{SHARMA}/close", headers=h,
+                          json={"owner_confirmed": True, **seen, "total_paise": 9999})
+    assert r.status_code == 409 and r.json()["code"] == "total_changed"
+    await heard(client, h, "ek dettol")  # the next customer, after the owner looked: not on this bill
+    r = await client.post(f"/v1/counter/{SHARMA}/close", headers=h, json={"owner_confirmed": True, **seen})
     assert r.status_code == 201 and r.json()["status"] == "cash_confirmed" and r.json()["payment_source"] == "cash"
-    assert (await client.post(f"/v1/counter/{SHARMA}/close", headers=h, json={"owner_confirmed": True})).status_code == 409
+    assert {ln["item_id"] for ln in r.json()["lines"]} == {"tata_salt_1kg", "lays_10"}
+    again = await client.post(f"/v1/counter/{SHARMA}/close", headers=h, json={"owner_confirmed": True, **seen})
+    assert again.status_code == 409 and again.json()["code"] == "counter_changed"
 
 
 async def test_manual_mode_tiles_text_and_cash(client, login, seeded):
@@ -222,6 +234,22 @@ async def test_manual_bill_with_its_notification_is_not_billed_twice(client, log
     assert r.status_code == 201
     again = (await pay(client, h, 2800, hash_="manual-hash-000001")).json()
     assert again["sale"]["id"] == r.json()["id"]
+
+
+async def test_manual_bill_for_a_waiting_payment_by_id(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    waiting = (await pay(client, h, 2800)).json()
+    assert waiting["status"] == "waiting"
+    base = {"shop_id": str(SHARMA), "items": [{"item_id": "tata_salt_1kg", "qty": 1}], "payment_source": "upi",
+            "payment_id": waiting["payment_id"]}
+    r = await client.post("/v1/sales", headers=h, json={**base, "paid_paise": 5000})
+    assert r.status_code == 422 and r.json()["code"] == "payment_amount_differs"
+    r = await client.post("/v1/sales", headers=h, json={**base, "paid_paise": 2800})
+    assert r.status_code == 201 and r.json()["status"] == "saved"
+    out = await heard(client, h, "ek tata namak")  # late words: the payment has its bill, no second one
+    assert out["sale"] is None
+    async with sessionmaker()() as s:
+        assert len((await s.exec(select(Sale).where(Sale.paid_paise == 2800))).all()) == 1
 
 
 async def test_consent_and_roles(client, login, seeded):
@@ -365,6 +393,28 @@ async def test_sarvam_failure_falls_back_to_device_text_and_traces_it(live, monk
     async with sessionmaker()() as s:
         ev = (await s.exec(select(Event).where(Event.type == "agent.step", Event.seq > start))).first()
         assert ev is not None and (ev.payload["stage"], ev.payload["to"]) == ("stt", "device")
+
+
+async def test_revoking_consent_stops_the_audio(live, monkeypatch):
+    from app.api import speech
+    from app.config import get_settings
+    from app.models.tables import Consent
+
+    monkeypatch.setattr(get_settings(), "sarvam_api_key", "test-key")
+    monkeypatch.setattr(speech, "stream_factory", FakeSarvam)
+    monkeypatch.setattr(speech, "RECHECK_S", 0.0)
+    ws = await _socket(live, SHARMA_OWNER)
+    await _until(ws, "ready")
+    async with sessionmaker()() as s:
+        await s.exec(update(Consent).where(Consent.shop_id == SHARMA, Consent.kind == "microphone")
+                     .values(revoked_at=datetime.now(UTC)))
+        await s.commit()
+    from websockets.exceptions import ConnectionClosed
+    with pytest.raises(ConnectionClosed) as e:
+        for _ in range(20):
+            await ws.send(b"\x00" * 3200)
+            await asyncio.wait_for(ws.recv(), 2)
+    assert e.value.rcvd.code == 4403
 
 
 async def test_speech_socket_without_a_key_uses_the_device_path(live):

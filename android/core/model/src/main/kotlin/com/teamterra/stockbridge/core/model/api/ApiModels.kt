@@ -121,11 +121,19 @@ data class ConsentStatus(
 )
 
 /**
- * Auto mode, cash: turn the open lines into a cash bill. The owner has seen the total and confirms.
+ * Auto mode, cash: turn the lines the owner saw into a cash bill. The owner has seen the total and confirms.
  */
 @Serializable
 data class CounterClose(
     @SerialName("owner_confirmed") val ownerConfirmed: Boolean,
+    /**
+     * The lines shown (GET /counter)
+     */
+    @SerialName("line_ids") val lineIds: List<String>,
+    /**
+     * The cash total shown (GET /counter cash_total_paise)
+     */
+    @SerialName("total_paise") val totalPaise: Int,
 )
 
 @Serializable
@@ -368,6 +376,10 @@ data class ManualSaleIn(
     @SerialName("paid_paise") val paidPaise: Int? = null,
     @SerialName("payment_source") val paymentSource: String,
     @SerialName("owner_confirmed") val ownerConfirmed: Boolean = false,
+    /**
+     * A `waiting` payment this bill is for
+     */
+    @SerialName("payment_id") val paymentId: String? = null,
     @SerialName("notification_hash") val notificationHash: String? = null,
     @SerialName("upi_app") val upiApp: String? = null,
     @SerialName("client_created_at") val clientCreatedAt: String? = null,

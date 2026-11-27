@@ -2563,7 +2563,7 @@
           "counter"
         ],
         "summary": "Create Manual Sale",
-        "description": "Manual mode: the owner says the items (`text`) or taps tiles (`items`), plus the amount. Same checksum:\nmatch → saved, ask → needs_answer, mismatch → flagged. Cash (`paid_paise` null) needs `owner_confirmed`.\nWith `notification_hash`, the UPI notification for this payment is tied to this bill (no second bill).",
+        "description": "Manual mode: the owner says the items (`text`) or taps tiles (`items`), plus the amount. Same checksum:\nmatch → saved, ask → needs_answer, mismatch → flagged. Cash (`paid_paise` null) needs `owner_confirmed`.\nWith `payment_id` (from a `waiting` payment) or `notification_hash`, that payment is tied to this bill, so it\nnever gets a second, Auto mode bill; the amounts must agree.",
         "operationId": "create_sale",
         "security": [
           {
@@ -2951,7 +2951,7 @@
           "counter"
         ],
         "summary": "Close Cash",
-        "description": "Auto mode, cash: the open lines become a cash bill once the owner has seen the total and confirms.",
+        "description": "Auto mode, cash: the lines the owner saw (`line_ids`, from `GET /counter`) become a cash bill at the total\nthey saw. A line taken or added meanwhile, or another total → 409, and the phone shows the counter again.",
         "operationId": "close_counter_cash",
         "security": [
           {
@@ -4641,14 +4641,33 @@
           "owner_confirmed": {
             "type": "boolean",
             "title": "Owner Confirmed"
+          },
+          "line_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Line Ids",
+            "description": "The lines shown (GET /counter)"
+          },
+          "total_paise": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Paise",
+            "description": "The cash total shown (GET /counter cash_total_paise)"
           }
         },
         "type": "object",
         "required": [
-          "owner_confirmed"
+          "owner_confirmed",
+          "line_ids",
+          "total_paise"
         ],
         "title": "CounterClose",
-        "description": "Auto mode, cash: turn the open lines into a cash bill. The owner has seen the total and confirms."
+        "description": "Auto mode, cash: turn the lines the owner saw into a cash bill. The owner has seen the total and confirms."
       },
       "CounterLineOut": {
         "properties": {
@@ -5436,6 +5455,19 @@
             "type": "boolean",
             "title": "Owner Confirmed",
             "default": false
+          },
+          "payment_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Id",
+            "description": "A `waiting` payment this bill is for"
           },
           "notification_hash": {
             "anyOf": [

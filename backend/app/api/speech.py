@@ -41,6 +41,7 @@ from speech.sarvam import SarvamError, SarvamStream
 router = APIRouter(tags=["speech"])
 
 CLOSE = {401: 4401, 403: 4403, 404: 4404}
+RECHECK_S = 10.0  # while audio flows, consent and access are re-checked this often
 # Tests replace this with a fake that speaks Sarvam's protocol.
 stream_factory: Any = SarvamStream
 
@@ -101,6 +102,21 @@ async def ws_speech(ws: WebSocket, shop_id: uuid.UUID) -> None:
             if e.problem.status in (401, 403, 404):
                 await ws.close(CLOSE[e.problem.status], e.problem.code)
                 return False
+        except (WebSocketDisconnect, RuntimeError):
+            return False
+        except Exception:
+            # A server-side failure (database) is not a speech failure: report it, keep Sarvam.
+            await send({"type": "error", "code": "server_error", "utterance_id": utterance_id})
+        return True
+
+    async def still_allowed() -> bool:
+        """Consent and access, re-checked while audio flows (not only on finals), so a revoke stops it."""
+        try:
+            await _check(token, shop_id)
+        except ApiError as e:
+            with contextlib.suppress(Exception):
+                await ws.close(CLOSE.get(e.problem.status, 4403), e.problem.code)
+            return False
         return True
 
     settings = get_settings()
@@ -108,6 +124,7 @@ async def ws_speech(ws: WebSocket, shop_id: uuid.UUID) -> None:
     opened: SarvamStream | None = None
     reader: asyncio.Task[None] | None = None
     last_audio = [0.0]
+    checked = time.monotonic()
     if settings.sarvam_api_key:
         try:
             stream = opened = await stream_factory(settings.sarvam_api_key, settings.sarvam_ws_url,
@@ -147,6 +164,10 @@ async def ws_speech(ws: WebSocket, shop_id: uuid.UUID) -> None:
             if msg["type"] == "websocket.disconnect":
                 break
             if msg.get("bytes") is not None:
+                if time.monotonic() - checked > RECHECK_S:
+                    checked = time.monotonic()
+                    if not await still_allowed():
+                        return
                 if stream is not None:
                     last_audio[0] = time.perf_counter()
                     try:

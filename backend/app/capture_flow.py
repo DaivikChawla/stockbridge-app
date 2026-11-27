@@ -92,9 +92,10 @@ async def parse_text(text: str, cat: Catalogue) -> Parsed:
     return Parsed(lines, parser, "rules" if want_llm and parser == "rules" else None, ms)
 
 
-def notification_hash(app: str, amount_paise: int, ref: str | None, text: str) -> str:
-    """When the phone sends none: the UPI reference if the text has one, else the text itself."""
-    return hashlib.sha256(f"{app}|{amount_paise}|{ref or text}".encode()).hexdigest()[:40]
+def notification_hash(app: str, amount_paise: int, ref: str | None, posted_at: datetime) -> str:
+    """When the phone sends none: app, amount, the phone's time and the UPI reference if there is one. Never the
+    text, so the hash can't be traced back to a payer, and two equal payments a moment apart stay two."""
+    return hashlib.sha256(f"{app}|{amount_paise}|{posted_at.isoformat()}|{ref or ''}".encode()).hexdigest()[:40]
 
 
 # ---------------------------------------------------------------- events
@@ -130,7 +131,9 @@ def _sale_payload(sale: Sale, bill: list[dict]) -> dict:
         qty[b["item_id"]] = qty.get(b["item_id"], 0) + b["qty"]
     return {"sale_id": sale.id, "shop_id": sale.shop_id, "day": sale.client_created_at.date().isoformat(),
             "status": sale.status, "total_paise": sale.total_paise, "paid_paise": sale.paid_paise,
-            "item_qty": [{"item_id": k, "qty": v} for k, v in qty.items()],
+            # Flagged bills are a guess for the owner to fix: no item totals for the dashboard until they do.
+            "item_qty": [{"item_id": k, "qty": v} for k, v in qty.items()] if sale.status in ("saved", "cash_confirmed")
+            else [],
             "question": sale.question if sale.status == "needs_answer" else None}
 
 
@@ -254,13 +257,14 @@ async def open_session(session: AsyncSession, shop: Shop, now: datetime) -> Coun
     return new
 
 
-async def pool(session: AsyncSession, shop_id: uuid.UUID, at: datetime) -> list[CounterLine]:
-    """Lines not on a bill yet, heard in [at − POOL_BEFORE, at + LATE_WINDOW], the newest MAX_POOL, oldest first."""
-    rows = (await session.exec(select(CounterLine).where(
+async def pool(session: AsyncSession, shop_id: uuid.UUID, at: datetime, *, lock: bool = True) -> list[CounterLine]:
+    """Lines not on a bill yet, heard in [at − POOL_BEFORE, at + LATE_WINDOW], the newest MAX_POOL, oldest first.
+    Writers lock them (they run under the route lock); reads don't."""
+    q = (select(CounterLine).where(
         CounterLine.shop_id == shop_id, col(CounterLine.sale_id).is_(None),
         CounterLine.heard_at >= at - POOL_BEFORE, CounterLine.heard_at <= at + LATE_WINDOW)
-        .order_by(col(CounterLine.heard_at).desc(), col(CounterLine.position).desc()).limit(MAX_POOL)
-        .with_for_update())).all()
+        .order_by(col(CounterLine.heard_at).desc(), col(CounterLine.position).desc()).limit(MAX_POOL))
+    rows = (await session.exec(q.with_for_update() if lock else q)).all()
     return list(reversed(rows))
 
 
@@ -322,7 +326,8 @@ async def retry_waiting_payments(p: Principal, shop: Shop, route: Route, cat: Ca
                                .order_by(PaymentEvent.created_at))).all()
     for pay in pays:
         sale = await session.get(Sale, pay.sale_id) if pay.sale_id else None
-        if sale is not None and not (sale.status == "flagged" and sale.mode == "auto"):
+        if sale is not None and not (sale.status == "flagged" and sale.mode == "auto"
+                                     and not (sale.question or {}).get("owner_rejected")):
             continue
         got = await fit(session, pay, cat)
         if got is None or got[1].status not in ("match", "ask"):
