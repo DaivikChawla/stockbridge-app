@@ -72,7 +72,8 @@ Dotted lines are SHOULD items or fallbacks. Everything inside the API box runs i
 | Sarvam | external | Speech to text with catalogue keyterms | MUST path for Auto mode |
 | NVIDIA NIM | external | LLM parse constrained to catalogue ids; 12 s timeout | Falls back to the rule parser silently |
 | FCM | external | Wake a closed app for a new offer or route change | SHOULD; WebSocket covers the open app |
-| Lyzr | external | Owner-facing message wording only | SHOULD; never decides moves |
+| Lyzr | external | Answers an owner's questions about one request (`POST /v1/requests/{id}/ask`), grounded on that request only | SHOULD; off until `LYZR_API_KEY` is set, then NIM, then a template (§8.4); never decides moves |
+| Sarvam Bulbul | external | Reads requests and bill outcomes aloud in the owner's language | Cached per message; never user audio (§8.4) |
 | Tally | simulated | Sample file import (catalogue + opening stock), document export | "Simulated" tag in the UI |
 
 ## 3. Concurrency: the route is the unit
@@ -270,6 +271,13 @@ Enforcement: tenant filter (`distributor_id`) on every query, then the role scop
 - Three kinds, each a separate screen with a plain "why": `microphone`, `notification_access`, `data_use`. Each grant is a row with the text version, language, time and the helper present (journey h).
 - Refusing the mic → Manual mode only. Refusing notifications → amount typed or cash. Refusing data use → the shop's sales stay on its own phone and are not used for the twin (it cannot receive offers).
 - The server refuses `/v1/ws/speech/{shop_id}` (close 4403) and `/v1/counter/{shop_id}/heard` without a live `microphone` consent, and `/v1/payments/notification` without `notification_access` (`403 consent_missing`). The socket re-checks consent on every final transcript.
+
+### 8.4 Owner messages, questions and voice (prompt 16, ADR-018)
+
+- **Text.** Every message the agent sends or speaks comes from `backend/messaging/templates.json` (en, hi, pa), filled from the request's stored `message_params` through the key's allow-list. A `take` key lists only the receiver's own numbers (qty, item, expiry, van day, its own weekly sales, prices), never the giver's name, batch, stock or sales; a test renders it with poisoned params. Hindi and Punjabi are marked "needs native review", all wording "needs brand review".
+- **Questions.** `POST /v1/requests/{id}/ask` (the shop's owner and counter helpers, and the admin): **Lyzr → NIM → template**. The prompt holds that one request and a fixed policy, the owner's question wrapped as data, and earlier questions (never earlier answers). Each answer is checked: no number outside the grounding (Devanagari and Gurmukhi digits included), no other shop's name (names are loaded only by the check), at most 600 characters. The trace line (`explain`) and the audit row say who answered and why the others were skipped; the question text is not stored. No DB transaction is open during the model call; the trace line is written under the route lock.
+- **Voice.** `GET /v1/requests/{id}/audio`, `GET /v1/sales/{id}/audio` (bills: owner and counter helpers only). Sarvam Bulbul, cached on disk per (model, speaker, locale, text): audio of our own messages, never anything a user said. One live call per message, even under repeated taps; 503 `tts_unavailable` → the app hides Listen.
+- **WhatsApp fallback (Simulated).** The agent's reminder sweep and the "prefers WhatsApp" memory send the owner's message, in the owner's language, through `MessageSender`. The simulated sender logs key, locale and length (never the text or a phone number); the audit row keeps the text and `"label": "Simulated WhatsApp"`.
 
 ## 9. Auth and tenancy
 

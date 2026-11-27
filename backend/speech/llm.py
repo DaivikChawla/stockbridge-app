@@ -60,3 +60,22 @@ def chat_json(system: str, user: str, *, timeout: float = 12.0, model: str | Non
     except json.JSONDecodeError:
         return None
     return data if isinstance(data, dict) else None
+
+
+def chat_text(system: str, user: str, *, timeout: float = 8.0, max_tokens: int = 220) -> str | None:
+    """Ask the model for a short plain-text answer (the owner messaging fallback). None on any failure."""
+    key, model, url = _cfg()
+    if not key or not model:
+        return None
+    body = {"model": model, "temperature": 0.2, "max_tokens": max_tokens,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+    try:
+        with httpx.Client(transport=transport, timeout=timeout) as client:
+            r = client.post(url, json=body, headers={"Authorization": f"Bearer {key}"})
+        r.raise_for_status()
+        text = r.json()["choices"][0]["message"]["content"] or ""
+    except Exception:
+        return None
+    # Some models think aloud in <think> tags before answering; the owner only gets the answer.
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+    return text or None
