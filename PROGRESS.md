@@ -26,7 +26,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - **Documents:** PDF drafts (`docs_gen/`, `fpdf2`) with HSN, taxable value, CGST/SGST and place of supply; a bill of supply when the selling shop has no GSTIN; a draft disclaimer; GSTINs never invented.
 - **Reorder** (`agent/reorder.py`): within the weekly budget, take-back before fresh; the owner edits and sends; the office lists sent orders. **Khata** (`agent/khata.py`): ledger plus voice lines ("Sharma ji 120 udhaar"), never shown to the distributor.
 - **Planner:** 40 shops × 200 lots went from 2.06 s to 1.26 s on the dev Mac (benchmark test, < 2 s).
-- Tests: 203 pass on local Postgres 16 (37 new: A1–A6 scenarios, documents, reorder, khata, rules, benchmark). Contract and clients regenerated.
+- Tests: 203 pass on local Postgres 16 (29 new: A1–A6 scenarios, documents, reorder, khata, rules, benchmark). Contract and clients regenerated.
 
 **Not done / next step:**
 - **Apply migration 0004 to Supabase after merge** (`cd backend && uv run alembic upgrade head`, session pooler URL). The seed does not need re-running.
