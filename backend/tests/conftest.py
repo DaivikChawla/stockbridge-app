@@ -19,6 +19,9 @@ if "supabase" in TEST_URL:
 os.environ["DATABASE_URL"] = TEST_URL or "postgresql://tests-without-a-database.invalid/none"
 os.environ["JWT_SECRET"] = "test-secret-" + "x" * 40
 os.environ["DEMO_MODE"] = "true"
+# No live LLM or speech calls from tests: tests that need them install fakes (httpx.MockTransport, a local socket).
+os.environ["NVIDIA_API_KEY"] = ""
+os.environ["SARVAM_API_KEY"] = ""
 
 DEMO_TODAY = date(2026, 12, 12)
 

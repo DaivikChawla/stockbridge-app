@@ -38,6 +38,7 @@ async def _out(p: Principal, sales: list[Sale]) -> list[SaleOut]:
     return [SaleOut(id=s.id, shop_id=s.shop_id, mode=s.mode, status=s.status, paid_paise=s.paid_paise,
                     total_paise=s.total_paise, payment_source=s.payment_source, parser=s.parser,
                     checksum_result=s.checksum_result, client_created_at=s.client_created_at,
+                    question=s.question if s.status == "needs_answer" else None,
                     lines=[SaleLineOut.model_validate(ln) for ln in lines[s.id]]) for s in sales]
 
 

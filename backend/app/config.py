@@ -34,6 +34,14 @@ class Settings(BaseSettings):
     # Retention (ADR-015): idempotency keys 7 days (the outbox can sit offline over a weekend), events 30 days.
     idempotency_ttl_hours: int = 168
     event_retention_days: int = 30
+    # Capture (prompt 14). No key → the rule parser and the on-device speech path only.
+    nvidia_api_key: str = ""
+    nim_base_url: str = "https://integrate.api.nvidia.com/v1"
+    # Chosen for the 3 s sale-to-bill budget: the fastest listed model that kept constrained JSON correct.
+    stockbridge_model: str = "nvidia/nemotron-3.5-bolt-e4b"
+    llm_timeout_s: float = 2.0
+    sarvam_api_key: str = ""
+    sarvam_ws_url: str = "wss://api.sarvam.ai/speech-to-text-realtime/ws"
 
     @property
     def sqlalchemy_url(self) -> str:

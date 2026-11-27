@@ -308,11 +308,116 @@ class SaleOut(Out):
     checksum_result: str
     client_created_at: Utc
     lines: list[SaleLineOut]
+    question: dict | None = Field(None, description="When status is needs_answer: the one question to ask. "
+                                  "`kind: pack` → pick one of `options` for `line`; `kind: confirm` → yes/no on "
+                                  "`bill` (the items that add up), with `left_out` shown")
 
 
 class SalePage(BaseModel):
     items: list[SaleOut]
     next_cursor: str | None
+
+
+# ---------------------------------------------------------------- counter capture (prompt 14)
+
+UtteranceId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.:-]{1,64}$")]
+
+
+class HeardIn(BaseModel):
+    """Text from the phone's on-device speech recognizer (the free path). Audio never leaves the phone here."""
+
+    text: Annotated[str, StringConstraints(min_length=1, max_length=500)]
+    utterance_id: UtteranceId = Field(description="Made on the phone per final result; a re-send is ignored")
+    locale: LocaleEnum | None = None
+
+
+class CounterLineOut(Out):
+    id: uuid.UUID
+    qty: int
+    candidates: list[str]
+    heard: str | None
+    parser: str
+    heard_at: Utc
+    sale_id: uuid.UUID | None
+
+
+class CounterOut(BaseModel):
+    session_id: uuid.UUID | None
+    status: str | None
+    lines: list[CounterLineOut] = Field(description="Heard lines not yet on a bill, oldest first")
+    cash_total_paise: int | None = Field(None, description="What a cash bill of these lines would come to, when "
+                                         "every line has one pack; else null (ask first)")
+
+
+class HeardOut(BaseModel):
+    counter: CounterOut
+    parser: str
+    fallback: str | None = Field(None, description="`rules` when the LLM was slow or down")
+    sale: SaleOut | None = Field(None, description="A bill this line completed (a payment that came first)")
+    timings_ms: dict[str, int]
+
+
+class CounterClose(BaseModel):
+    """Auto mode, cash: turn the lines the owner saw into a cash bill. The owner has seen the total and confirms."""
+
+    owner_confirmed: bool
+    line_ids: list[uuid.UUID] = Field(min_length=1, max_length=30, description="The lines shown (GET /counter)")
+    total_paise: int = Field(ge=0, description="The cash total shown (GET /counter cash_total_paise)")
+
+
+class PaymentIn(BaseModel):
+    """A UPI 'money received' notification, from the shop app's listener (or the demo's Simulated payment)."""
+
+    shop_id: uuid.UUID
+    amount_paise: int | None = Field(None, gt=0, le=10_000_000)
+    upi_app: Literal["phonepe", "gpay", "paytm", "bhim", "simulated"] | None = None
+    text: Annotated[str, StringConstraints(max_length=500)] | None = Field(
+        None, description="Demo mode only: raw notification text, parsed here and not stored. In production the "
+        "phone parses it and drops the payer's name first")
+    title: Annotated[str, StringConstraints(max_length=200)] = ""
+    package: Annotated[str, StringConstraints(max_length=100)] | None = None
+    posted_at: AwareDatetime = Field(description="The notification's time on the phone (stored; matching uses "
+                                     "the server's clock)")
+    notification_hash: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{16,128}$")] | None = None
+
+
+class PaymentOut(BaseModel):
+    status: Literal["saved", "needs_answer", "flagged", "waiting", "ignored"]
+    payment_id: uuid.UUID | None
+    amount_paise: int | None
+    upi_app: str | None
+    sale: SaleOut | None
+    prompt_manual: bool = Field(False, description="Nothing was heard for this payment: show Manual mode")
+    simulated: bool = False
+    timings_ms: dict[str, int] = Field(default_factory=dict)
+
+
+class ManualItem(BaseModel):
+    item_id: str
+    qty: int = Field(ge=1, le=50)
+
+
+class ManualSaleIn(BaseModel):
+    """Manual mode: the owner says or taps the items. Same checksum as Auto mode."""
+
+    shop_id: uuid.UUID
+    text: Annotated[str, StringConstraints(min_length=1, max_length=500)] | None = None
+    items: list[ManualItem] | None = Field(None, max_length=30)
+    paid_paise: int | None = Field(None, gt=0, le=10_000_000)
+    payment_source: Literal["upi", "cash", "simulated_upi"]
+    owner_confirmed: bool = False
+    payment_id: uuid.UUID | None = Field(None, description="A `waiting` payment this bill is for")
+    notification_hash: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{16,128}$")] | None = None
+    upi_app: Literal["phonepe", "gpay", "paytm", "bhim", "simulated"] | None = None
+    client_created_at: AwareDatetime | None = None
+
+
+class SaleAnswer(BaseModel):
+    """The owner's one tap: a pack for `line` (kind pack), or yes/no (kind confirm)."""
+
+    line: int | None = Field(None, ge=0)
+    item_id: str | None = None
+    confirm: bool | None = None
 
 
 # ---------------------------------------------------------------- consents and stock counts

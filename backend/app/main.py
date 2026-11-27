@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app import errors, legacy
-from app.api import auth, consents, demo, devices, org, sales, stock
+from app.api import auth, consents, counter, demo, devices, org, sales, speech, stock
 from app.config import get_settings
 from app.db import dispose
 from app.realtime import housekeeping, routes
@@ -33,6 +33,9 @@ first response back (`Idempotent-Replayed: true`) and the change happens once. K
 `ready` (or `resync`), then live `EventOut` messages and a `ping` every 15 s. SSE fallback with the same stream
 at `/v1/routes/{route_id}/events/stream`. FCM data messages for `request.created`, `route.updated` and
 `sale.needs_answer` (ids and a deep link only).
+**Counter capture:** Auto mode streams 16 kHz PCM to `WS /v1/ws/speech/{shop_id}` (Sarvam, audio never stored)
+or posts on-device text to `/v1/counter/{shop_id}/heard`; a UPI notification (`/v1/payments/notification`) closes
+the bill when the items add up to the amount. Manual mode: `POST /v1/sales`. One tap: `/v1/sales/{id}/answer`.
 **Simulated:** the OTP in demo mode, the Tally/Busy import and the demo reset are simulated and say so in
 their responses. Seeded data is synthetic (`synthetic: true` on `/v1/me`).
 """
@@ -59,10 +62,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Stockbridge API", version="0.13.0", description=DESCRIPTION, lifespan=lifespan,
+    app = FastAPI(title="Stockbridge API", version="0.14.0", description=DESCRIPTION, lifespan=lifespan,
                   servers=[{"url": "/", "description": "This server"}])
     errors.install(app)
-    for module in (auth, org, stock, consents, sales, devices, demo, routes):
+    for module in (auth, org, stock, consents, sales, counter, speech, devices, demo, routes):
         app.include_router(module.router)
     app.include_router(legacy.router)
     return app
