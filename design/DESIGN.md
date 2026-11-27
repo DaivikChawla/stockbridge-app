@@ -70,6 +70,7 @@ Read roles from `MaterialTheme.colorScheme`, extras from `StockbridgeTheme.color
 - `screens/system-web-kitchen-sink-{light,dark}.png`: dashboard route twin at 1440 px.
 - Rebuild with `design/system/render.sh` (headless Chrome). Figma copy: `FIGMA.md`.
 - Inventory of every component: `COMPONENTS.md`.
+- **Shop app screens (prompt 08):** `screens/shop/DESIGN.md`, overview `screens/shop/index.html`, strings per screen `screens/shop/STRINGS.md`. Static HTML mock-ups rendered to PNG, because Claude Design was not available.
 
 ## 7. Tools
 Claude Design (`/design`, `/design-sync`) was not available as commands in this session, so the system is files plus a generator script; standalone Claude Design also closes on 14 Dec 2026. If the team later keeps a Claude Design project, `/design-sync` can push `tokens.json` and the sheet to it.
