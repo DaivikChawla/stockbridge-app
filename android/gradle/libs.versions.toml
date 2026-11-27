@@ -1,4 +1,4 @@
-# Versions for the Android build. Prompt 18 adds Compose, Hilt, Ktor and the rest.
+# Versions for the Android build. Prompt 07 adds Compose for core/designsystem; prompt 18 adds Hilt, Ktor and the rest.
 [versions]
 agp = "9.5.3"
 compileSdk = "37"
@@ -7,11 +7,22 @@ minSdk = "29"
 # Kotlin comes with AGP 9 (built-in Kotlin, KGP 2.2.10 for AGP 9.5.3); the serialization compiler plugin must match it.
 kotlin = "2.2.10"
 kotlinxSerialization = "1.9.0"
+# Compose BOM 2026.11.01 resolves material3 1.5.0; material3 is pinned too so a BOM bump cannot move it.
+composeBom = "2026.11.01"
+material3 = "1.5.0"
 
 [libraries]
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+
+androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
+androidx-compose-material3 = { module = "androidx.compose.material3:material3", version.ref = "material3" }
+androidx-compose-ui = { module = "androidx.compose.ui:ui" }
+androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
+androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+# The Compose compiler ships with Kotlin, so it uses the same version.
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
