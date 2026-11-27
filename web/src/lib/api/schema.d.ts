@@ -189,7 +189,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update User */
+        /**
+         * Update User
+         * @description Role, scope or a disabled account take effect at once: the user's live streams end and must reconnect.
+         */
         patch: operations["update_user"];
         trace?: never;
     };
@@ -453,6 +456,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register Device
+         * @description Register or refresh this phone's FCM token for the signed-in user. Shop owners and helpers use the shop
+         *     app; delivery partners the delivery app. Office roles use the web dashboard (no push).
+         */
+        post: operations["register_device"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/devices/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Device
+         * @description Sign-out: stop pushing to this phone. Deleting a device that is gone (or isn't yours) also answers 204, so
+         *     retries are safe and ids can't be probed.
+         */
+        delete: operations["delete_device"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/demo/reset": {
         parameters: {
             query?: never;
@@ -485,6 +530,87 @@ export interface paths {
         };
         /** Health */
         get: operations["health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/routes/{route_id}/events/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream Route Events
+         * @description SSE fallback for the dashboard: the same stream as `/v1/ws/route/{route_id}`. Send the token in the
+         *     `Authorization` header (a fetch-based SSE client), never in the URL.
+         */
+        get: operations["stream_route_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shops/{shop_id}/events/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream Shop Events
+         * @description The same stream as `/v1/ws/shop/{shop_id}`, as server-sent events.
+         */
+        get: operations["stream_shop_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/routes/{route_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Route Events
+         * @description Events after a cursor, projected for the caller (catch-up and debugging; `scripts/tail-events.sh`).
+         */
+        get: operations["list_route_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shops/{shop_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Shop Events
+         * @description A shop's events after a cursor (its owner and counter helpers).
+         */
+        get: operations["list_shop_events"];
         put?: never;
         post?: never;
         delete?: never;
@@ -709,6 +835,56 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /**
+         * DeviceOut
+         * @description The token itself is not echoed back.
+         */
+        DeviceOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * App
+             * @enum {string}
+             */
+            app: "shop" | "delivery";
+            /**
+             * Platform
+             * @constant
+             */
+            platform: "android";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+        };
+        /** DeviceRegister */
+        DeviceRegister: {
+            /**
+             * Token
+             * @description FCM registration token
+             */
+            token: string;
+            /**
+             * App
+             * @enum {string}
+             */
+            app: "shop" | "delivery";
+            /**
+             * Platform
+             * @default android
+             * @constant
+             */
+            platform: "android";
+        };
         /** DistributorBrief */
         DistributorBrief: {
             /**
@@ -745,6 +921,74 @@ export interface components {
         DistributorUpdate: {
             policy: components["schemas"]["Policy"];
         };
+        /**
+         * EventOut
+         * @description One event as a client receives it, already projected for that client (ARCHITECTURE §5.3).
+         */
+        EventOut: {
+            /**
+             * Seq
+             * @description Route-wide cursor. A stream sees only some events, so gaps are normal.
+             */
+            seq: number;
+            type: components["schemas"]["EventType"];
+            /**
+             * Channel
+             * @description The stream it arrived on: route:{id}, delivery:{id} or shop:{id}
+             */
+            channel: string;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Entity */
+            entity: string;
+            /** Entity Id */
+            entity_id: string;
+            /**
+             * Version
+             * @description Entity version; ignore an event older than what you hold
+             */
+            version?: number | null;
+            /**
+             * Actor Id
+             * @description Only shown to office roles, or when you are the actor
+             */
+            actor_id?: string | null;
+            /** Correlation Id */
+            correlation_id?: string | null;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * EventPage
+         * @description Events after a cursor. `resync` means the gap can't be replayed (too old or too many): fetch the REST
+         *     snapshots again and continue from `head_seq`.
+         */
+        EventPage: {
+            /** Events */
+            events: components["schemas"]["EventOut"][];
+            /** Head Seq */
+            head_seq: number;
+            /**
+             * Cursor
+             * @description Pass as `after_seq` for the next page; equals `head_seq` when you are caught up
+             */
+            cursor: number;
+            /**
+             * Resync
+             * @default false
+             */
+            resync: boolean;
+        };
+        /**
+         * EventType
+         * @enum {string}
+         */
+        EventType: "sale.saved" | "sale.needs_answer" | "sale.updated" | "stock.changed" | "twin.updated" | "agent.cycle_started" | "agent.step" | "request.created" | "request.answered" | "request.updated" | "move.committed" | "move.updated" | "document.drafted" | "route.updated" | "delivery.updated" | "stop.confirmed" | "consent.changed" | "demo.reset";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1497,7 +1741,10 @@ export interface operations {
     update_distributor: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1693,7 +1940,10 @@ export interface operations {
     create_shop: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1818,7 +2068,10 @@ export interface operations {
     update_shop: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
             path: {
                 shop_id: string;
             };
@@ -1924,7 +2177,10 @@ export interface operations {
     create_user: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1998,7 +2254,10 @@ export interface operations {
     update_user: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
             path: {
                 user_id: string;
             };
@@ -2155,7 +2414,10 @@ export interface operations {
     create_catalogue_item: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2219,7 +2481,10 @@ export interface operations {
     update_catalogue_item: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
             path: {
                 item_id: string;
             };
@@ -2336,7 +2601,10 @@ export interface operations {
     create_batch: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2472,7 +2740,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "idempotency-key"?: string | null;
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
             };
             path: {
                 shop_id: string;
@@ -2550,7 +2819,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "idempotency-key"?: string | null;
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -2751,7 +3021,10 @@ export interface operations {
     grant_consent: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
             path: {
                 shop_id: string;
             };
@@ -2897,7 +3170,10 @@ export interface operations {
     revoke_consent: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
             path: {
                 consent_id: string;
             };
@@ -3060,12 +3336,123 @@ export interface operations {
             };
         };
     };
+    register_device: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceRegister"];
+            };
+        };
+        responses: {
+            /** @description Already registered: refreshed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceOut"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_device: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reset_demo: {
         parameters: {
             query?: {
                 today?: string | null;
             };
-            header?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3137,6 +3524,270 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    stream_route_events: {
+        parameters: {
+            query?: {
+                /** @description Resume after this seq */
+                after_seq?: number | null;
+            };
+            header?: {
+                /** @description Standard SSE resume header */
+                "last-event-id"?: string | null;
+            };
+            path: {
+                route_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-sent events: `id` is the seq; `event` is the type (or ready, resync, ping, error); `data` is an EventOut */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stream_shop_events: {
+        parameters: {
+            query?: {
+                /** @description Resume after this seq */
+                after_seq?: number | null;
+                /** @description The route_id your cursor came from (from `ready`/`ping`) */
+                cursor_route_id?: string | null;
+            };
+            header?: {
+                /** @description Standard SSE resume header */
+                "last-event-id"?: string | null;
+            };
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-sent events: `id` is the seq; `event` is the type (or ready, resync, ping, error); `data` is an EventOut */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_route_events: {
+        parameters: {
+            query?: {
+                after_seq?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                route_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventPage"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_shop_events: {
+        parameters: {
+            query?: {
+                after_seq?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventPage"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

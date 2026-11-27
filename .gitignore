@@ -2,6 +2,9 @@ __pycache__/
 *.pyc
 .venv/
 .env
+# Firebase service-account keys (FCM push) live outside the repo; this catches a misplaced one.
+*firebase-adminsdk*.json
+*service-account*.json
 .pytest_cache/
 
 # Audio never goes in git (docs/field/recording_protocol.md)

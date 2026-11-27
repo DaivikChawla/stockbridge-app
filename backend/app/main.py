@@ -5,16 +5,20 @@ The contract is generated from this app into backend/openapi.json (scripts/gen-a
 """
 from __future__ import annotations
 
+import asyncio
+import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
 from app import errors, legacy
-from app.api import auth, consents, demo, org, sales, stock
+from app.api import auth, consents, demo, devices, org, sales, stock
 from app.config import get_settings
 from app.db import dispose
-from app.writes import no_publish
+from app.realtime import housekeeping, routes
+from app.realtime.hub import LocalBroker
+from app.realtime.push import PushDispatcher, build_sender
 
 DESCRIPTION = """REST contract for the Stockbridge shop app, delivery app and distributor dashboard.
 
@@ -22,7 +26,13 @@ DESCRIPTION = """REST contract for the Stockbridge shop app, delivery app and di
 **Auth:** `Authorization: Bearer <jwt>` from `POST /v1/auth/otp/verify`. The token holds only the user, the
 distributor and the role; which shops or routes a user can reach is read from the server on every request.
 Ids outside the caller's tenant or scope return 404.
-**Idempotency:** writes a phone may retry from its outbox accept an `Idempotency-Key` (UUID).
+**Idempotency:** every write accepts an `Idempotency-Key` (UUID); a retry with the same key and body gets the
+first response back (`Idempotent-Replayed: true`) and the change happens once. Keys are kept 7 days.
+**Live updates:** WebSocket `/v1/ws/route/{route_id}` (dashboard, delivery app) and `/v1/ws/shop/{shop_id}`
+(shop app). First message `{"type":"auth","token":"…","last_seq":n}`; the server replays what was missed, sends
+`ready` (or `resync`), then live `EventOut` messages and a `ping` every 15 s. SSE fallback with the same stream
+at `/v1/routes/{route_id}/events/stream`. FCM data messages for `request.created`, `route.updated` and
+`sale.needs_answer` (ids and a deep link only).
 **Simulated:** the OTP in demo mode, the Tally/Busy import and the demo reset are simulated and say so in
 their responses. Seeded data is synthetic (`synthetic: true` on `/v1/me`).
 """
@@ -30,18 +40,29 @@ their responses. Seeded data is synthetic (`synthetic: true` on `/v1/me`).
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    get_settings().check()
+    settings = get_settings()
+    settings.check()
+    broker = LocalBroker()
     app.state.route_locks = {}
-    app.state.publish = no_publish
+    app.state.broker = broker
+    app.state.publish = broker.publish
+    dispatcher = PushDispatcher(broker, build_sender(settings.fcm_credentials_file))
+    tasks = [asyncio.create_task(dispatcher.run()), asyncio.create_task(housekeeping.run())]
     yield
+    dispatcher.close()
+    for t in tasks:
+        t.cancel()
+    for t in tasks:
+        with contextlib.suppress(asyncio.CancelledError):
+            await t
     await dispose()
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Stockbridge API", version="0.12.0", description=DESCRIPTION, lifespan=lifespan,
+    app = FastAPI(title="Stockbridge API", version="0.13.0", description=DESCRIPTION, lifespan=lifespan,
                   servers=[{"url": "/", "description": "This server"}])
     errors.install(app)
-    for module in (auth, org, stock, consents, sales, demo):
+    for module in (auth, org, stock, consents, sales, devices, demo, routes):
         app.include_router(module.router)
     app.include_router(legacy.router)
     return app

@@ -15,8 +15,18 @@ from app.db import get_session
 from app.errors import not_found, responses
 from app.models.tables import Route
 from app.schemas import DemoResetOut, Health
-from app.seed.load import DISTRIBUTOR_ID, load_demo
-from app.writes import EventDraft, append_events, audit, route_locks
+from app.seed.load import DISTRIBUTOR_ID, load_demo, reset_event
+from app.writes import (
+    IdempotencyKey,
+    IdempotentReplay,
+    append_events,
+    audit,
+    begin_idempotent,
+    body_hash,
+    make_record,
+    route_locks,
+    stored_response,
+)
 from twin.store import IST
 
 router = APIRouter(prefix="/v1")
@@ -24,7 +34,8 @@ router = APIRouter(prefix="/v1")
 
 @router.post("/demo/reset", response_model=DemoResetOut, tags=["demo"], operation_id="reset_demo",
              responses=responses(401, 403, 404))
-async def reset_demo(request: Request, today: date | None = None, p: Principal = Depends(principal)) -> DemoResetOut:
+async def reset_demo(request: Request, today: date | None = None, idempotency_key: IdempotencyKey = None,
+                     p: Principal = Depends(principal)) -> DemoResetOut:
     """**Simulated** demo data: reload the Patiala route. Only in demo mode, only the demo distributor's admin.
 
     Every route of the distributor is locked (in id order) for the one transaction, and each gets a
@@ -33,6 +44,7 @@ async def reset_demo(request: Request, today: date | None = None, p: Principal =
     if not get_settings().demo_mode or p.distributor_id != DISTRIBUTOR_ID:
         raise not_found("endpoint")
     p.require(ADMIN)
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(str(today)))
     day = today or datetime.now(IST).date()
     route_ids = sorted((await p.session.exec(select(Route.id).where(Route.distributor_id == p.distributor_id))).all())
     locks = [route_locks(request).setdefault(r, asyncio.Lock()) for r in route_ids]
@@ -43,14 +55,17 @@ async def reset_demo(request: Request, today: date | None = None, p: Principal =
             routes = (await p.session.exec(select(Route).where(Route.id.in_(route_ids))
                                            .order_by(Route.id).with_for_update()
                                            .execution_options(populate_existing=True))).all()
+            if idem is not None and (stored := await stored_response(p, idem)) is not None:
+                raise IdempotentReplay(stored)  # a retry that waited for the first reset
             counts = await load_demo(p.session, day)
             events = []
             for route in routes:
-                events += append_events(p.session, p, route, [EventDraft(
-                    type="demo.reset", entity="route", entity_id=str(route.id),
-                    audiences=[f"route:{route.id}", f"delivery:{route.id}"])])
+                events += append_events(p.session, p, route, [await reset_event(p.session, route)])
             audit(p.session, p.distributor_id, p.id, "demo.reset", "distributor", p.distributor_id,
                   {"today": day.isoformat(), "simulated": True})
+            out = DemoResetOut(today=day, counts=counts)
+            if idem is not None:
+                p.session.add(make_record(idem, 200, out))
             await p.session.commit()
             await request.app.state.publish(events)  # before the locks are released: seq order
         except BaseException:
@@ -59,7 +74,7 @@ async def reset_demo(request: Request, today: date | None = None, p: Principal =
     finally:
         for lock in reversed(locks):
             lock.release()
-    return DemoResetOut(today=day, counts=counts)
+    return out
 
 
 @router.get("/healthz", response_model=Health, tags=["health"], operation_id="health")

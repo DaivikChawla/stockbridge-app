@@ -56,7 +56,7 @@ To develop against a local database instead of Supabase, put the same kind of UR
 uv run ruff check . && uv run pytest -q
 ```
 
-Without `TEST_DATABASE_URL` the 17 pure-core tests run and the 63 database tests are skipped. CI runs all 80 on a
+Without `TEST_DATABASE_URL` the 30 pure tests run and the 86 database tests are skipped. CI runs all 116 on a
 `postgres:17` service container (Supabase runs 17). Suites:
 
 | File | What it proves |
@@ -67,6 +67,10 @@ Without `TEST_DATABASE_URL` the 17 pure-core tests run and the 63 database tests
 | `test_tenancy.py` | a second distributor with the same slugs sees nothing of the first; the tenant guard filters an unfiltered query |
 | `test_api.py` | every endpoint, the import, idempotent retries, stock counts applied or flagged, outbox events, demo reset |
 | `test_seed_twin.py` | the seed, and the twin loaded from the database tells the prototype's story (₹5,018 at risk) |
+| `test_realtime.py` | a real server: who may open which stream; Bansal never gets Sharma's events, live or replayed; resume without gaps; `resync`; seq order under concurrent writes; eviction on scope change; SSE |
+| `test_projection.py` | each audience's slice of every event type; drivers get allow-listed fields only; unknown types send nothing |
+| `test_push.py` | device registration; a push reaches only the addressed shop's phones; data-only, ids and a deep link |
+| `test_idempotency.py` | every write takes `Idempotency-Key`; retries and concurrent duplicates happen once; purge |
 
 ## How the pieces fit
 
@@ -78,10 +82,39 @@ Without `TEST_DATABASE_URL` the 17 pure-core tests run and the 63 database tests
   `anon`/`authenticated`, so Supabase's Data API exposes nothing. The API connects as the table owner.
 - **Writes that touch stock** go through `app/writes.py:route_write`: per-route lock, `SELECT … FOR UPDATE` on the
   route, the change, outbox `event` rows with the next `route.event_seq`, the idempotent response, one commit.
-  Prompt 13 plugs the WebSocket hub into `app.state.publish`.
+  After the commit, still under the lock, `app.state.publish` hands the events to the broker (live streams).
 - **New tables** in later migrations must also `ENABLE ROW LEVEL SECURITY` and revoke `anon`/`authenticated`, as
   `0001` does; `test_rls_on_every_table` catches a table that doesn't.
 - **The twin** stays pure (`twin/twin.py`); `twin/store.py` loads it from the database and writes stock back.
+
+## Live updates (prompt 13)
+
+Protocol and rules: `docs/ARCHITECTURE.md` §5 and ADR-015. Code: `app/realtime/`.
+
+- **WebSocket** `/v1/ws/route/{route_id}` (dashboard; delivery app for the assigned driver) and
+  `/v1/ws/shop/{shop_id}` (shop app). First message
+  `{"type":"auth","token":"<jwt>","last_seq":<n or null>,"route_id":<the route_id from the last ready/ping>}`.
+  You get the missed events, then `ready` (or `resync`: refetch), then live events and a `ping` every 15 s.
+- **SSE** `/v1/routes/{route_id}/events/stream` (and `/v1/shops/{shop_id}/events/stream`) with the token in the
+  `Authorization` header; resume with `Last-Event-ID`. **JSON** `/v1/routes/{route_id}/events?after_seq=`.
+- **Watch events live** (demo and debugging), with the API running in demo mode:
+
+  ```bash
+  ../scripts/tail-events.sh --route 4a8f2310-56d1-525c-8600-0ec388a0bad6            # as the demo admin
+  ../scripts/tail-events.sh --shop <shop_id> --phone <owner phone> --after 0     # a shop, from the start
+  ```
+
+- **Idempotency.** Every write takes `Idempotency-Key` (UUID). Same key and body → the first response again
+  (`Idempotent-Replayed: true`); other body → 422; still running → 409. Kept 7 days; events 30 days.
+- **FCM push** (`request.created`, `route.updated`, `sale.needs_answer`), data-only: ids and a deep link, never
+  prices or sales. Off until a Firebase project exists. To turn it on:
+  1. Firebase console → Project settings → Service accounts → Generate new private key. Save the JSON **outside the
+     repo** (e.g. `~/.config/stockbridge/firebase-adminsdk.json`).
+  2. `FCM_CREDENTIALS_FILE=<that path>` in `backend/.env`, restart the API.
+  3. The apps register with `POST /v1/devices {"token", "app": "shop"|"delivery"}` after sign-in and
+     `DELETE /v1/devices/{id}` on sign-out.
+
+  Without it the log says `push skipped (FCM not configured)` and nothing else changes.
 
 ## Simulated Tally/Busy import
 

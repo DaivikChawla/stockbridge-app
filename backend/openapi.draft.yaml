@@ -4,6 +4,9 @@
 # demo reset and health. This draft stays as the design for the paths later prompts build (sales writes, payments,
 # snapshot, agent, requests, moves, documents, plan, deliveries, khata, reorder, audit, evals, ws, speech), and is
 # deleted when openapi.json covers them.
+# Prompt 13 (27 Nov): live streams, events and devices are in openapi.json now and differ from this draft
+# (/v1/ws/route/{id} and /v1/ws/shop/{id}, POST /v1/devices, new event names; ADR-015). Ignore /v1/ws,
+# /v1/me/devices and the EventType enum below.
 # The contract is backend/openapi.json, generated from FastAPI in prompt 12. When that file exists,
 # this draft is deleted. Clients are generated only from openapi.json (AGENTS.md section 4).
 #

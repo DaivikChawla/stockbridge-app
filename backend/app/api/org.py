@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
@@ -26,7 +26,7 @@ from app.schemas import (
     UserDetail,
     UserUpdate,
 )
-from app.writes import audit
+from app.writes import IdempotencyKey, audit, begin_idempotent, body_hash, commit_idempotent, replay_after_clash
 
 router = APIRouter(prefix="/v1")
 
@@ -50,17 +50,20 @@ async def get_distributor(p: Principal = Depends(principal)) -> DistributorOut:
 
 @router.patch("/distributor", response_model=DistributorOut, tags=["distributor"],
               operation_id="update_distributor", responses=responses(401, 403, 422))
-async def update_distributor(body: DistributorUpdate, p: Principal = Depends(principal)) -> DistributorOut:
+async def update_distributor(request: Request, body: DistributorUpdate, idempotency_key: IdempotencyKey = None,
+                             p: Principal = Depends(principal)) -> DistributorOut:
     """Change the twin policy (return window, minimum sell days, clearance discount…)."""
     p.require(ADMIN)
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
     d = await p.session.get(Distributor, p.distributor_id)
     assert d is not None
     d.policy = body.policy.model_dump()
     d.version += 1
     d.updated_at = utcnow()
     audit(p.session, d.id, p.id, "distributor.policy_changed", "distributor", d.id, d.policy)
-    await p.session.commit()
-    return distributor_out(d)
+    out = distributor_out(d)
+    await commit_idempotent(p, idem, out, status.HTTP_200_OK)
+    return out
 
 
 # ---------------------------------------------------------------- routes
@@ -118,28 +121,36 @@ async def read_shop(shop_id: uuid.UUID, p: Principal = Depends(principal)) -> Sh
 
 @router.post("/shops", response_model=ShopOut, status_code=status.HTTP_201_CREATED, tags=["shops"],
              operation_id="create_shop", responses=responses(401, 403, 404, 422))
-async def create_shop(body: ShopCreate, p: Principal = Depends(principal)) -> ShopOut:
+async def create_shop(request: Request, body: ShopCreate, idempotency_key: IdempotencyKey = None,
+                      p: Principal = Depends(principal)) -> ShopOut:
     p.require(ADMIN)
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
     await get_route(p, body.route_id)
     shop = Shop(distributor_id=p.distributor_id, **body.model_dump())
     p.session.add(shop)
     audit(p.session, p.distributor_id, p.id, "shop.created", "shop", shop.id, {"name": shop.name})
-    await p.session.commit()
-    return shop_out(shop)
+    await p.session.flush()
+    out = shop_out(shop)
+    await commit_idempotent(p, idem, out, status.HTTP_201_CREATED)
+    return out
 
 
 @router.patch("/shops/{shop_id}", response_model=ShopOut, tags=["shops"], operation_id="update_shop",
               responses=responses(401, 403, 404, 422))
-async def update_shop(shop_id: uuid.UUID, body: ShopUpdate, p: Principal = Depends(principal)) -> ShopOut:
+async def update_shop(request: Request, shop_id: uuid.UUID, body: ShopUpdate, idempotency_key: IdempotencyKey = None,
+                      p: Principal = Depends(principal)) -> ShopOut:
     shop = await get_shop(p, shop_id, ADMIN)
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json(exclude_unset=True)))
     for k, v in body.model_dump(exclude_unset=True).items():
         if v is None:
             raise ApiError(422, "validation_error", "Check the request", f"{k} can't be null")
         setattr(shop, k, v)
     shop.version += 1
     shop.updated_at = utcnow()
-    await p.session.commit()
-    return shop_out(shop)
+    await p.session.flush()
+    out = shop_out(shop)
+    await commit_idempotent(p, idem, out, status.HTTP_200_OK)
+    return out
 
 
 # ---------------------------------------------------------------- users
@@ -192,8 +203,10 @@ async def list_users(p: Principal = Depends(principal)) -> list[UserDetail]:
 
 @router.post("/users", response_model=UserDetail, status_code=status.HTTP_201_CREATED, tags=["users"],
              operation_id="create_user", responses=responses(401, 403, 404, 409, 422))
-async def create_user(body: UserCreate, p: Principal = Depends(principal)) -> UserDetail:
+async def create_user(request: Request, body: UserCreate, idempotency_key: IdempotencyKey = None,
+                      p: Principal = Depends(principal)) -> UserDetail:
     p.require(ADMIN)
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
     _check_scope_shape(body.role, body.shop_ids, body.route_ids)
     user = AppUser(distributor_id=p.distributor_id, phone=body.phone, name=body.name, role=body.role,
                    helper_org=body.helper_org, locale=body.locale)
@@ -202,17 +215,23 @@ async def create_user(body: UserCreate, p: Principal = Depends(principal)) -> Us
         await p.session.flush()
     except IntegrityError:
         await p.session.rollback()
+        await replay_after_clash(p, idem)
         raise ApiError(409, "phone_taken", "This phone number already has an account") from None
     await _set_scopes(p, user.id, body.shop_ids, body.route_ids)
     audit(p.session, p.distributor_id, p.id, "user.created", "app_user", user.id, {"role": body.role})
-    await p.session.commit()
-    return await _detail(p, user)
+    await p.session.flush()
+    out = await _detail(p, user)
+    await commit_idempotent(p, idem, out, status.HTTP_201_CREATED)
+    return out
 
 
 @router.patch("/users/{user_id}", response_model=UserDetail, tags=["users"], operation_id="update_user",
               responses=responses(401, 403, 404, 422))
-async def update_user(user_id: uuid.UUID, body: UserUpdate, p: Principal = Depends(principal)) -> UserDetail:
+async def update_user(request: Request, user_id: uuid.UUID, body: UserUpdate, idempotency_key: IdempotencyKey = None,
+                      p: Principal = Depends(principal)) -> UserDetail:
+    """Role, scope or a disabled account take effect at once: the user's live streams end and must reconnect."""
     p.require(ADMIN)
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json(exclude_unset=True)))
     user = await p.session.get(AppUser, user_id)
     if user is None or user.distributor_id != p.distributor_id:
         raise not_found("user")
@@ -237,5 +256,8 @@ async def update_user(user_id: uuid.UUID, body: UserUpdate, p: Principal = Depen
     user.updated_at = utcnow()
     audit(p.session, p.distributor_id, p.id, "user.updated", "app_user", user.id,
           {k: v for k, v in data.items() if k != "name"})
-    await p.session.commit()
-    return await _detail(p, user)
+    await p.session.flush()
+    out = await _detail(p, user)
+    await commit_idempotent(p, idem, out, status.HTTP_200_OK)
+    request.app.state.broker.evict(user_id=user.id)
+    return out

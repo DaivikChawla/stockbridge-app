@@ -73,13 +73,19 @@ async def principal(creds: HTTPAuthorizationCredentials | None = Depends(bearer)
                     session: AsyncSession = Depends(get_session)) -> Principal:
     if creds is None or creds.scheme.lower() != "bearer":
         raise unauthorized()
+    return await load_principal(session, creds.credentials)
+
+
+async def load_principal(session: AsyncSession, token: str) -> Principal:
+    """Check a token against the database and bind the session to the user's tenant. Used by REST (above) and
+    by the live streams, which open their own short sessions (app/realtime/stream.py)."""
     try:
-        claims = read_token(creds.credentials)
+        claims = read_token(token)
         user_id = uuid.UUID(claims["sub"])
         distributor_id = uuid.UUID(claims["distributor_id"])
-    except (jwt.PyJWTError, ValueError, KeyError):
+    except (jwt.PyJWTError, ValueError, KeyError, TypeError):
         raise unauthorized("token_invalid") from None
-    user = await session.get(AppUser, user_id)
+    user = await session.get(AppUser, user_id, populate_existing=True)
     # Role and tenant come from the database, so a demotion or a disabled account takes effect at once.
     if (user is None or user.disabled_at is not None or user.distributor_id != distributor_id
             or user.role != claims.get("role")):

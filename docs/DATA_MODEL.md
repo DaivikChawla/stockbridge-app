@@ -96,7 +96,6 @@ The unit of scale: one van, 25–40 shops, its own lock, plan, events and channe
 | role | enum | `shop_owner`, `helper`, `distributor_admin`, `accountant`, `delivery_partner` |
 | helper_org | text null | "JanAI Café, Rajpura Road" for café helpers |
 | locale | text | `en`, `hi`, `pa` |
-| fcm_token | text null | `deferred` (FCM is SHOULD) |
 
 **Assignment** (`user_scope`, `core`): `user_id`, `shop_id null`, `route_id null`. Owners and shop helpers get a `shop_id`; drivers get a `route_id`; café helpers get one row per assigned shop. Scope is always read from here, never from the token.
 
@@ -409,14 +408,14 @@ The transactional outbox and live-update log. Written in the same transaction as
 | id | uuid | |
 | route_id | uuid | |
 | seq | bigint | From `route.event_seq` |
-| type | text | One of the 12 types in ARCHITECTURE §5.2 |
+| type | text | One of the types in ARCHITECTURE §5.2 (`EventType` in `app/realtime/events.py`; checked on write) |
 | entity, entity_id, entity_version | text, uuid, int | |
 | audiences | text[] | Channels it goes to (`route:…`, `delivery:…`, `shop:…`) |
 | payload | jsonb | Full canonical entity; projected per audience when sent |
 | actor_user_id, correlation_id | uuid | |
 | occurred_at | timestamptz | |
 
-Kept 30 days in the prototype.
+Kept 30 days in the prototype (hourly purge). A client whose cursor is older gets `resync`.
 
 ### IdempotencyRecord `core` (supporting)
 | Field | Type | Notes |
@@ -427,9 +426,23 @@ Kept 30 days in the prototype.
 | body_hash | text | |
 | status | enum | `in_progress`, `completed` |
 | response_status, response_body | int, jsonb | |
-| created_at | timestamptz | Purged after 7 days |
+| created_at | timestamptz | Purged after 7 days, hourly (ADR-015) |
 
 Unique on (`actor_user_id`, `endpoint`, `key`).
+
+### DeviceToken `core` (supporting, prompt 13)
+An FCM registration token for a signed-in app. Replaces `app_user.fcm_token`, which stays in the schema unused (a user can have several phones).
+
+| Field | Type | Notes |
+|---|---|---|
+| id | uuid | |
+| distributor_id, user_id | uuid | Composite key to `app_user` |
+| token | text | 20 to 4096 chars. Never returned by the API or logged |
+| app | enum | `shop`, `delivery` |
+| platform | enum | `android` |
+| created_at, last_seen_at | timestamptz | `last_seen_at` moves on every re-registration |
+
+Unique on (`user_id`, `token`): the demo's phone 2 is signed in for two shops, so one token can belong to two users. Kept across a demo reset. Deleted when FCM reports it unregistered.
 
 ## What feeds the twin (summary)
 | Twin input | From |
@@ -452,9 +465,12 @@ Differences from the tables above, from the plan review (`docs/reviews/2026-11-2
 - **`lot`**: one row per (shop, batch), `UNIQUE (distributor_id, shop_id, batch_id)`; imports and deliveries top it up. `stock_changed_at` moves only with `qty`, so a stock count is flagged only when stock really changed after it was observed.
 - **`consent`**: at most one live grant per (shop, kind) (partial unique index).
 - **`distributor.is_synthetic`** marks seeded data; the API exposes it as `synthetic`.
-- **Types.** Enums are `text` with CHECK constraints (cheaper to extend than Postgres ENUMs); `event.type` is free text until prompt 13 settles the list. `agent_cycle.trace` is a `jsonb` array. Lists (`aliases`, `languages`, `audiences`) are `text[]`.
+- **Types.** Enums are `text` with CHECK constraints (cheaper to extend than Postgres ENUMs); `event.type` is text checked against the registry in code (ADR-015). `agent_cycle.trace` is a `jsonb` array. Lists (`aliases`, `languages`, `audiences`) are `text[]`.
 - **`idempotency_record.endpoint`** is the method plus the concrete path (it includes the shop id).
 - **Seed policy:** the demo distributor uses `rate_window_days` 28, not 14. Slow movers need the longer window to show a rate, and with whole units it reproduces the prototype's rates exactly (₹5,018 at risk).
 
 ## Seed
 `backend/app/seed/` turns the prototype seed (`demo_data.py`) into rows. Expiry dates are **relative to the reset day** (bread +2 days, Good Day ₹20 +25, Horlicks +41…), so the same story plays on 12 Dec and 27 Dec. Every seeded row is shown with a "Synthetic data" tag.
+
+## As built (prompt 13)
+Migration `backend/migrations/versions/0002_device_tokens.py`: adds `device_token` (RLS on, Data API grants revoked like 0001). Additive only: `app_user.fcm_token` stays, unused. `event.type` is checked against `EventType` on write; p12's `twin.changed` rows are now written as `stock.changed`. ADR-015.

@@ -1,0 +1,114 @@
+"""Per-audience projection, without a database (ARCHITECTURE §5.3, §8.1). Fail closed everywhere."""
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime
+
+import pytest
+
+from app.realtime.events import EVENT_TYPES, EventType
+from app.realtime.projection import RULES, Audience, Viewer, pick, project
+from app.writes import EventDraft, append_events
+
+ROUTE = uuid.uuid4()
+SHOP_A, SHOP_B = uuid.uuid4(), uuid.uuid4()
+ME = uuid.uuid4()
+
+
+def rec(type_: str, payload: dict, audiences: list[str] | None = None, actor: uuid.UUID | None = None) -> dict:
+    return {"seq": 7, "route_id": ROUTE, "distributor_id": uuid.uuid4(), "type": type_, "entity": "x",
+            "entity_id": "1", "version": 2, "payload": payload, "actor_id": actor, "correlation_id": None,
+            "occurred_at": datetime(2026, 12, 12, tzinfo=UTC),
+            "audiences": tuple(audiences or [f"route:{ROUTE}", f"delivery:{ROUTE}", f"shop:{SHOP_A}", f"shop:{SHOP_B}"])}
+
+
+ADMIN = Viewer(Audience.admin, f"route:{ROUTE}", ME, ROUTE)
+ACCOUNTANT = Viewer(Audience.accountant, f"route:{ROUTE}", ME, ROUTE)
+DRIVER = Viewer(Audience.driver, f"delivery:{ROUTE}", ME, ROUTE)
+SHOP = Viewer(Audience.shop, f"shop:{SHOP_A}", ME, ROUTE, SHOP_A)
+
+
+def test_every_type_has_a_rule_and_unknown_types_send_nothing():
+    assert {t for t, _ in RULES} == EVENT_TYPES
+    assert project(rec("sale.deleted", {"shop_id": str(SHOP_A)}), ADMIN) is None
+
+
+def test_writing_an_unknown_type_fails():
+    class R:
+        id, distributor_id, event_seq = ROUTE, uuid.uuid4(), 0
+
+    class S:
+        def add(self, _):
+            pass
+
+    with pytest.raises(ValueError):
+        append_events(S(), None, R(), [EventDraft("twin.changed", "lot", "1", [f"route:{ROUTE}"])])
+
+
+def test_channel_and_route_must_match():
+    r = rec(EventType.stock_changed, {"shop_id": str(SHOP_A)}, [f"route:{ROUTE}"])
+    assert project(r, SHOP) is None                                     # not addressed to the shop channel
+    other_route = Viewer(Audience.admin, f"route:{ROUTE}", ME, uuid.uuid4())
+    assert project(rec(EventType.stock_changed, {"shop_id": str(SHOP_A)}), other_route) is None
+
+
+def test_shop_rules_need_a_matching_shop_id():
+    assert project(rec(EventType.request_created, {"shop_id": str(SHOP_B)}), SHOP) is None
+    assert project(rec(EventType.request_created, {}), SHOP) is None     # missing shop_id: nothing
+    ok = project(rec(EventType.request_created, {"shop_id": str(SHOP_A), "office": {"rate_b": 3},
+                                                 "by_shop": {str(SHOP_A): {"mine": 1}, str(SHOP_B): {"theirs": 2}}}),
+                 SHOP)
+    assert ok["data"] == {"shop_id": str(SHOP_A), "mine": 1}
+    move = {"from_shop_id": str(SHOP_B), "to_shop_id": str(SHOP_A), "qty": 3}
+    assert project(rec(EventType.move_committed, move), SHOP)["data"] == move
+
+
+def test_actor_is_hidden_from_shops_and_drivers():
+    other = uuid.uuid4()
+    r = rec(EventType.stock_changed, {"shop_id": str(SHOP_A)}, actor=other)
+    assert project(r, SHOP)["actor_id"] is None
+    assert project(r, ADMIN)["actor_id"] == str(other)
+    assert project(rec(EventType.stock_changed, {"shop_id": str(SHOP_A)}, actor=ME), SHOP)["actor_id"] == str(ME)
+
+
+def test_driver_gets_allow_listed_fields_only():
+    payload = {"shop_id": str(SHOP_A), "status": "submitted", "counted_qty": 9, "amount_paise": 2000,
+               "items": [{"item_id": "horlicks_500", "qty": 9, "mrp_paise": 28500, "value": {"paise": 1}}],
+               "office": {"x": 1}}
+    d = project(rec(EventType.delivery_updated, payload), DRIVER)["data"]
+    assert d == {"shop_id": str(SHOP_A), "status": "submitted", "counted_qty": 9,
+                 "items": [{"item_id": "horlicks_500", "qty": 9}]}
+    for t in (EventType.sale_saved, EventType.stock_changed, EventType.request_created, EventType.twin_updated,
+              EventType.move_committed, EventType.agent_step, EventType.consent_changed):
+        assert project(rec(t, {"shop_id": str(SHOP_A)}), DRIVER) is None
+
+
+def test_sse_resume_prefers_last_event_id():
+    from app.realtime.routes import _resume_from
+
+    assert _resume_from(0, "42") == 42 and _resume_from(5, None) == 5 and _resume_from(None, "x") is None
+
+
+def test_pick_drops_objects_in_scalar_slots():
+    assert pick({"qty": {"paise": 5}, "name": "x"}, {"qty": True, "name": True}) == {"qty": None, "name": "x"}
+    assert pick({"items": "oops"}, {"items": {"qty": True}}) == {"items": None}
+
+
+def test_accountant_gets_no_sales_rates_or_requests():
+    for t in (EventType.sale_saved, EventType.sale_needs_answer, EventType.request_created, EventType.consent_changed,
+              EventType.twin_updated):
+        assert project(rec(t, {"shop_id": str(SHOP_A)}), ACCOUNTANT) is None
+    m = project(rec(EventType.move_committed, {"qty": 3, "receiver_rate": 0.4, "sales_7d": 2, "by_shop": {},
+                                               "velocity": 1.5, "days_of_cover": 4}), ACCOUNTANT)
+    assert m["data"] == {"qty": 3}                                  # allow-list: unknown fields never pass
+    step = project(rec(EventType.agent_step, {"step": "plan", "msg": "Sharma sells 0.2/day", "data": {"r": 1}}),
+                   ACCOUNTANT)
+    assert step["data"] == {"step": "plan"}                         # no trace text: it quotes rates
+
+
+def test_twin_reaches_a_shop_only_as_its_own_slice():
+    payload = {"at_risk_paise": 501800, "by_shop": {str(SHOP_A): {"rates": {"surf_20": 1.2}},
+                                                     str(SHOP_B): {"rates": {"surf_20": 3.0}}}}
+    assert project(rec(EventType.twin_updated, payload), SHOP)["data"] == {"shop_id": str(SHOP_A),
+                                                                          "rates": {"surf_20": 1.2}}
+    assert project(rec(EventType.twin_updated, {"by_shop": {str(SHOP_B): {}}}), SHOP) is None

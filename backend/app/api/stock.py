@@ -6,7 +6,7 @@ import io
 import uuid
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, File, Header, Query, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile, status
 from sqlalchemy import tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
@@ -30,7 +30,16 @@ from app.schemas import (
     StockCountOut,
     StockCountPage,
 )
-from app.writes import EventDraft, audit, body_hash, idempotent_replay, route_write
+from app.writes import (
+    EventDraft,
+    IdempotencyKey,
+    audit,
+    begin_idempotent,
+    body_hash,
+    commit_idempotent,
+    replay_after_clash,
+    route_write,
+)
 
 router = APIRouter(prefix="/v1")
 
@@ -66,23 +75,30 @@ async def _item(p: Principal, item_id: str) -> CatalogueItem:
 
 @router.post("/catalogue/items", response_model=CatalogueItemAdmin, status_code=status.HTTP_201_CREATED,
              tags=["catalogue"], operation_id="create_catalogue_item", responses=responses(401, 403, 409, 422))
-async def create_catalogue_item(body: CatalogueItemCreate, p: Principal = Depends(principal)) -> CatalogueItem:
+async def create_catalogue_item(request: Request, body: CatalogueItemCreate, idempotency_key: IdempotencyKey = None,
+                                p: Principal = Depends(principal)) -> CatalogueItemAdmin:
     p.require(ADMIN)
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
     item = CatalogueItem(distributor_id=p.distributor_id, **body.model_dump(mode="json"))
     p.session.add(item)
     try:
-        await p.session.commit()
+        await p.session.flush()
     except IntegrityError:
         await p.session.rollback()
+        await replay_after_clash(p, idem)
         raise ApiError(409, "item_exists", "An item with this id already exists") from None
-    return item
+    out = CatalogueItemAdmin.model_validate(item)
+    await commit_idempotent(p, idem, out, status.HTTP_201_CREATED)
+    return out
 
 
 @router.patch("/catalogue/items/{item_id}", response_model=CatalogueItemAdmin, tags=["catalogue"],
               operation_id="update_catalogue_item", responses=responses(401, 403, 404, 422))
-async def update_catalogue_item(item_id: str, body: CatalogueItemUpdate,
-                                p: Principal = Depends(principal)) -> CatalogueItem:
+async def update_catalogue_item(request: Request, item_id: str, body: CatalogueItemUpdate,
+                                idempotency_key: IdempotencyKey = None,
+                                p: Principal = Depends(principal)) -> CatalogueItemAdmin:
     p.require(ADMIN)
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json(exclude_unset=True)))
     item = await _item(p, item_id)
     for k, v in body.model_dump(exclude_unset=True, mode="json").items():
         if v is None:
@@ -90,8 +106,10 @@ async def update_catalogue_item(item_id: str, body: CatalogueItemUpdate,
         setattr(item, k, v)
     item.version += 1
     item.updated_at = utcnow()
-    await p.session.commit()
-    return item
+    await p.session.flush()
+    out = CatalogueItemAdmin.model_validate(item)
+    await commit_idempotent(p, idem, out, status.HTTP_200_OK)
+    return out
 
 
 # ---------------------------------------------------------------- batches
@@ -109,19 +127,24 @@ async def list_batches(item_id: str | None = None, p: Principal = Depends(princi
 
 @router.post("/batches", response_model=BatchOut, status_code=status.HTTP_201_CREATED, tags=["batches"],
              operation_id="create_batch", responses=responses(401, 403, 404, 409, 422))
-async def create_batch(body: BatchCreate, p: Principal = Depends(principal)) -> Batch:
+async def create_batch(request: Request, body: BatchCreate, idempotency_key: IdempotencyKey = None,
+                       p: Principal = Depends(principal)) -> BatchOut:
     p.require(ADMIN)
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
     await _item(p, body.item_id)
     if body.mfg_on and body.mfg_on > body.expiry_on:
         raise ApiError(422, "validation_error", "Check the request", "mfg_on is after expiry_on")
     batch = Batch(distributor_id=p.distributor_id, **body.model_dump())
     p.session.add(batch)
     try:
-        await p.session.commit()
+        await p.session.flush()
     except IntegrityError:
         await p.session.rollback()
+        await replay_after_clash(p, idem)
         raise ApiError(409, "batch_exists", "This batch code already exists for the item") from None
-    return batch
+    out = BatchOut.model_validate(batch)
+    await commit_idempotent(p, idem, out, status.HTTP_201_CREATED)
+    return out
 
 
 # ---------------------------------------------------------------- lots
@@ -206,7 +229,7 @@ def _parse_csv(raw: bytes) -> tuple[list[dict], list[ImportRowError]]:
 @router.post("/shops/{shop_id}/imports/tally", response_model=ImportResult, status_code=status.HTTP_201_CREATED,
              tags=["catalogue"], operation_id="import_tally_csv", responses=responses(401, 403, 404, 409, 422))
 async def import_tally_csv(request: Request, shop_id: uuid.UUID, file: UploadFile = File(...),
-                           idempotency_key: uuid.UUID | None = Header(None),
+                           idempotency_key: IdempotencyKey = None,
                            p: Principal = Depends(principal)) -> ImportResult:
     """**Simulated** Tally/Busy export: load opening stock for a shop from a CSV.
 
@@ -220,9 +243,7 @@ async def import_tally_csv(request: Request, shop_id: uuid.UUID, file: UploadFil
     raw = await file.read(IMPORT_MAX_BYTES + 1)
     if len(raw) > IMPORT_MAX_BYTES:
         raise ApiError(422, "file_too_large", "The file is too large", f"At most {IMPORT_MAX_BYTES // 1024} KB")
-    idem, replay = await idempotent_replay(p, request, idempotency_key, body_hash(raw))
-    if replay is not None:
-        return replay  # type: ignore[return-value]
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(raw))
     rows, errors = _parse_csv(raw)
 
     async def mutate(route: Route) -> tuple[ImportResult, list[EventDraft]]:
@@ -285,7 +306,7 @@ async def import_tally_csv(request: Request, shop_id: uuid.UUID, file: UploadFil
         audit(p.session, p.distributor_id, p.id, "import.simulated_tally", "shop", shop.id,
               {"rows": res.rows, "simulated": True})
         lot_ids = sorted({str(lot.id) for lot in changed})
-        ev = EventDraft(type="twin.changed", entity="shop", entity_id=str(shop.id),
+        ev = EventDraft(type="stock.changed", entity="shop", entity_id=str(shop.id),
                         audiences=[f"route:{shop.route_id}", f"shop:{shop.id}"],
                         payload={"shop_id": shop.id, "lot_ids": lot_ids, "reason": "simulated_import"})
         return res, [ev]
@@ -303,7 +324,7 @@ def _count_out(c: StockCount) -> StockCountOut:
 @router.post("/stock-counts", response_model=StockCountOut, status_code=status.HTTP_201_CREATED,
              tags=["stock-counts"], operation_id="create_stock_count", responses=responses(401, 403, 404, 409, 422))
 async def create_stock_count(request: Request, body: StockCountCreate,
-                             idempotency_key: uuid.UUID | None = Header(None),
+                             idempotency_key: IdempotencyKey = None,
                              p: Principal = Depends(principal)) -> StockCountOut:
     """The helper's weekly check. Applied (the lot is set to the count) unless the lot's stock changed after
     `observed_at`, in which case it's recorded as `flagged` and a person decides."""
@@ -311,9 +332,7 @@ async def create_stock_count(request: Request, body: StockCountCreate,
     if lot is None or lot.distributor_id != p.distributor_id:
         raise not_found("lot")
     shop = await get_shop(p, lot.shop_id, OWNER, HELPER)
-    idem, replay = await idempotent_replay(p, request, idempotency_key, body_hash(body.model_dump_json()))
-    if replay is not None:
-        return replay  # type: ignore[return-value]
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
 
     async def mutate(route: Route) -> tuple[StockCountOut, list[EventDraft]]:
         fresh = (await p.session.exec(select(Lot).where(Lot.id == body.lot_id).with_for_update()
@@ -336,7 +355,7 @@ async def create_stock_count(request: Request, body: StockCountCreate,
                 fresh.qty = body.counted_qty
                 fresh.version += 1
                 fresh.stock_changed_at = fresh.updated_at = utcnow()
-                events.append(EventDraft(type="twin.changed", entity="lot", entity_id=str(fresh.id),
+                events.append(EventDraft(type="stock.changed", entity="lot", entity_id=str(fresh.id),
                                          entity_version=fresh.version,
                                          audiences=[f"route:{route.id}", f"shop:{fresh.shop_id}"],
                                          payload={"shop_id": fresh.shop_id, "lot_ids": [fresh.id],

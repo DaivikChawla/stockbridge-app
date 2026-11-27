@@ -19,7 +19,7 @@ flowchart LR
 
   subgraph API["API service: FastAPI, one process on Azure App Service (Central India)"]
     REST["REST /v1"]
-    HUB["WebSocket hub /v1/ws<br/>channels route:, delivery:, shop:"]
+    HUB["WebSocket hub /v1/ws/route, /v1/ws/shop<br/>projections route:, delivery:, shop:"]
     SPX["Speech proxy /v1/speech/stream<br/>audio in memory only"]
     WRK["Agent worker loop<br/>claims agent_cycle jobs"]
     CORE["Pure core<br/>twin, planner (CP-SAT), checksum, parsers"]
@@ -127,61 +127,80 @@ Requests that pass `expires_at` become `expired`; the dashboard lists them as "n
 
 ## 5. Real-time
 
-### 5.1 Channels
-One socket per client at `GET /v1/ws`. The first client message is `{"type":"auth","token":…}`; the token is never in the URL. Then `subscribe` to channels. The server checks each subscribe against `user_scope` in the database.
+Built in prompt 13 (ADR-015). Code: `backend/app/realtime/`.
 
-| Channel | Who may subscribe | What it carries |
-|---|---|---|
-| `route:{route_id}` | distributor_admin, accountant of that distributor | Twin, cycles, trace, requests and answers (all shops), moves, documents, route plan, deliveries |
-| `delivery:{route_id}` | delivery_partner assigned to that route | Route plan and stops (no prices), delivery records, demo reset |
-| `shop:{shop_id}` | shop_owner and helpers assigned to that shop | Its own sales, its own lots, requests addressed to it, deliveries at its stop, its documents |
+### 5.1 Streams
+One stream per screen, chosen by the path. The token is never in the URL: the first client message is `{"type":"auth","token":…,"last_seq":n|null,"route_id":…|null}`, within 10 s (`route_id` is the route the cursor came from, as `ready` and `ping` report it).
 
-### 5.2 Event types (12)
-Envelope (every event):
+| Stream | Who may open it | Projection | Carries |
+|---|---|---|---|
+| `GET /v1/ws/route/{route_id}` | distributor_admin, accountant of that distributor | `route:{id}` (admin, or accountant without sales, requests, rates) | Stock, twin, agent steps, requests and answers (all shops), moves, documents, route plan, deliveries |
+| same path | delivery_partner assigned to that route | `delivery:{id}` | Route plan and stops (items and counts, no prices), delivery records, demo reset |
+| `GET /v1/ws/shop/{shop_id}` | the shop's owner and counter helpers (not JanAI Café helpers) | `shop:{id}` | Its own sales, its own lots, requests addressed to it, moves where it gives or takes, its stop, its documents |
+
+Scope comes from `user_scope` in the database when the stream opens, again on every heartbeat, and at once when an admin changes a user (the broker evicts the stream; the client reconnects and is authorised again). A shop moved to another route (no API for it yet) is caught at the next heartbeat and closed with 4001. Close codes: 4400 bad first message, 4401 sign in again, 4403 role can't use this stream, 4404 not found or not yours, 4408 no auth in time, 4001 access changed (reconnect), 1013 too slow (reconnect and resume).
+
+**SSE fallback** for the dashboard: `GET /v1/routes/{route_id}/events/stream` (and `/v1/shops/{shop_id}/events/stream`), the same events and rules, `Authorization` header (a fetch-based SSE client), resume with `Last-Event-ID` or `?after_seq=`. **JSON catch-up:** `GET /v1/routes/{route_id}/events?after_seq=` (and the shop equivalent). `scripts/tail-events.sh` prints a stream live.
+
+### 5.2 Event types
+Envelope (`EventOut` in `openapi.json`):
 
 ```json
-{ "type": "request.updated", "channel": "shop:…", "seq": 1842,
+{ "type": "request.answered", "channel": "shop:…", "seq": 1842,
   "occurred_at": "2026-12-12T10:41:07Z", "entity": "request", "entity_id": "…",
-  "version": 3, "actor_id": "…", "correlation_id": "…", "data": { } }
+  "version": 3, "actor_id": null, "correlation_id": "…", "data": { } }
 ```
 
-| Type | When | `data` |
+`actor_id` is shown to office roles, and to a shop or driver only when they are the actor. The registry is `EventType` in `app/realtime/events.py`; writing an unknown type fails.
+
+| Type | When | `data` (canonical; §5.3 says who sees what) |
 |---|---|---|
-| `sale.saved` | A bill saves (UPI match, one-tap answer, cash confirm) | Sale with lines |
+| `sale.saved` | A bill saves (UPI match, one-tap answer, cash confirm) | Sale with lines, plus `day` and `item_qty` |
+| `sale.needs_answer` | The checksum needs the owner's one tap | Sale with the question |
 | `sale.updated` | A cash bill is edited or voided, or a flagged bill is fixed | Sale with lines |
-| `twin.changed` | Lots, reserved units or rates change for a shop | Changed lots and rates for that shop |
-| `agent.cycle_updated` | Cycle status, round or at-risk totals change | Cycle summary |
-| `agent.trace_appended` | Each trace line | `{step, msg, data}` |
+| `stock.changed` | Lot quantities or reservations change (import, count, move) | `shop_id`, `lot_ids`, `reason` |
+| `twin.updated` | Selling rates or at-risk lots recomputed | Summary + `by_shop` |
+| `agent.cycle_started` | A cycle or a re-plan round starts | Cycle summary |
+| `agent.step` | Each trace line: `detect`, `refuse`, `plan`, `ask`, `answer`, `replan`, `commit` | `{step, msg, data}` |
 | `request.created` | The agent asks an owner | Request with message key and params |
-| `request.updated` | Answered, cancelled, expired | Request (+ answer) |
-| `move.updated` | A move changes status or quantity | Move |
+| `request.answered` | The owner answered | Request + answer |
+| `request.updated` | Cancelled, expired or superseded ("This offer changed") | Request |
+| `move.committed` | Both owners agreed: units reserved, drafts written | Move |
+| `move.updated` | Picked up, delivered, discrepancy, cancelled | Move |
 | `document.drafted` | A draft is created, revised or voided | Document |
-| `route_plan.updated` | New route plan version | Full stop list + `changed_stop_ids` |
-| `delivery.updated` | Driver submits a count; owner confirms or disputes | Delivery |
+| `route.updated` | New route plan version | Full stop list + `changed_stop_ids` |
+| `delivery.updated` | The driver submits a count | Delivery |
+| `stop.confirmed` | The owner confirms or disputes the count | Delivery |
+| `consent.changed` | A consent is granted or withdrawn | Status only |
 | `demo.reset` | Seed reset (demo drawer / dashboard) | `{}`; clients drop caches and re-fetch |
 
-### 5.3 What each audience receives
-Events are stored once in canonical form and **projected per audience** when sent. A cell says what that channel gets.
+FCM push (ADR-009) for `request.created`, `route.updated` and `sale.needs_answer`: data-only messages with ids and a deep link (`stockbridge://shop/{shop_id}/requests/{id}`, `…/sales/{id}`, `…/route`, `stockbridge://delivery/route/{route_id}`), never prices, items, names or sales. Recipients are read from the database at send time.
 
-| Event | `route:` (admin, accountant) | `delivery:` (driver) | `shop:{id}` (owner, helper) |
-|---|---|---|---|
-| `sale.saved` / `sale.updated` | Shop id, item totals per day (no bill lines, no payer) | never | Full sale, **only for its own shop** |
-| `twin.changed` | All shops | never | Own lots and own rates only |
-| `agent.cycle_updated` | yes | never | never |
-| `agent.trace_appended` | yes | never | never |
-| `request.created` / `.updated` | yes | never | **Only requests addressed to this shop** |
-| `move.updated` | yes | never | Moves where this shop gives or takes, without the other shop's rates |
-| `document.drafted` | yes | never | Documents addressed to this shop |
-| `route_plan.updated` | yes | Stops with items and counts, **no prices** | Only its own stop (time window, items) |
-| `delivery.updated` | yes | yes (its route) | Deliveries at its own stop (for the confirm tap) |
-| `demo.reset` | yes | yes | yes |
+### 5.3 What each audience receives
+Events are stored once in canonical form and **projected per audience** when sent (`app/realtime/projection.py`). A rule is needed for every (type, audience); without one nothing is sent. Payload conventions: `shop_id` names the shop an event is about; `office` holds office-only detail; `by_shop` holds per-shop detail (a shop gets only its own entry).
+
+| Event | `route:` admin | `route:` accountant | `delivery:` driver | `shop:{id}` owner, helper |
+|---|---|---|---|---|
+| `sale.saved` / `sale.updated` | Shop id, day, status, item totals (no bill lines, amounts or payer) | never | never | Full sale, **only for its own shop** |
+| `sale.needs_answer` | never | never | never | Its own only |
+| `stock.changed` | yes | yes | never | Its own lots |
+| `twin.updated` | yes | never | never | Its own slice of `by_shop` |
+| `agent.cycle_started` / `agent.step` | yes | yes, without rates | never | never |
+| `request.*` | yes | never | never | **Only requests addressed to this shop** |
+| `move.committed` / `move.updated` | yes | yes, without rates | never | Moves where this shop gives or takes, without `office` |
+| `document.drafted` | yes | yes | never | Documents addressed to this shop |
+| `route.updated` | yes | yes, without rates | **Allow-listed** stop fields: items and counts, places and times, no prices | Only its own stop (or `stop: null` when it was removed) |
+| `delivery.updated` / `stop.confirmed` | yes | yes | Allow-listed fields (its route) | Deliveries at its own stop (for the confirm tap) |
+| `consent.changed` | yes (status) | never | never | Its own |
+| `demo.reset` | yes | yes | yes | yes |
 
 ### 5.4 How clients reconcile
-- `seq` is a route-wide cursor. A channel sees only some events, so gaps are normal.
-- **On connect and every reconnect** (including app resume): authenticate, subscribe, **buffer** incoming events, fetch the REST snapshot (`GET /v1/routes/{id}/snapshot`, `GET /v1/routes/{id}/plan/today`, `GET /v1/shops/{id}/inbox`). Each snapshot returns `as_of_seq`. Drop buffered events with `seq ≤ as_of_seq`, apply the rest.
-- Apply = upsert by `entity_id`, ignoring an event whose `version` is older than what the client holds.
-- Server ping every 15 s; a client that misses two pings reconnects.
-- No server-side replay in the prototype: snapshots are a few KB for 8 shops. Replay from the `event` table is a scale seam (§13).
+- `seq` is a route-wide cursor. A stream sees only some events, so gaps are normal. Keep the last `seq` received and its `route_id` (events carry `seq`; `ready`, `resync` and `ping` carry `head_seq` and `route_id`). A cursor from another route (the shop moved) always gets `resync`, and an event from another route never moves the cursor.
+- **Reconnect** (including app resume): send `last_seq`. The server subscribes first, reads `head_seq`, replays the stream's events in `last_seq < seq <= head_seq` from the `event` table, sends `ready{head_seq}`, then live events above `head_seq`. Nothing is missed and nothing arrives twice.
+- **First connect, or `resync`**: no replay (`resync` when `last_seq` is ahead of the server, older than the oldest kept event, or more than 500 events behind). Buffer live events, fetch REST state (it is at least `head_seq`), then apply the buffer. Apply = upsert by `entity_id`, ignoring an event whose `version` is older than what the client holds; `stock.changed` names lots to refetch. Snapshot endpoints added by later prompts (plan, inbox) return `as_of_seq` read in their transaction.
+- Server `ping` every 15 s; the client may `ping` and gets `pong`. A client that misses two pings reconnects.
+- Events are kept 30 days; idempotency keys 7 days (hourly purge, `app/realtime/housekeeping.py`). A demo reset deletes the demo distributor's events and keys: an outbox write from before a reset runs again on the fresh data (accepted for the demo).
+- The broker is in-process (`LocalBroker`) behind a `Broker` interface; a broker over Postgres `LISTEN/NOTIFY` or Redis can replace live fan-out for more than one API process, since replay already reads Postgres (§13).
 
 ## 6. A move from plan to shelf
 
@@ -239,7 +258,7 @@ The server is the source of truth and every screen is live. Room on Android hold
 | Audio | Never stored anywhere | | | | |
 | Raw transcripts | Never stored anywhere | | | | |
 
-Enforcement: tenant filter (`distributor_id`) on every query, then the role scope from `user_scope`, in one repository layer, **plus** the per-audience projection for events (§5.3). Prompt 12 adds a pytest privacy suite that logs in as Bansal and tries REST (`/sales?shop_id=sharma`, guessed UUIDs, cursors, snapshots) and WebSocket (`subscribe shop:sharma`, every event type) and asserts nothing about Sharma's sales or rates comes back.
+Enforcement: tenant filter (`distributor_id`) on every query, then the role scope from `user_scope`, in one repository layer, **plus** the per-audience projection for events (§5.3). Prompt 12 adds a pytest privacy suite that logs in as Bansal and tries REST (`/sales?shop_id=sharma`, guessed UUIDs, cursors, snapshots) and asserts nothing about Sharma's sales or rates comes back; prompt 13 adds the same for streams (`/v1/ws/shop/{sharma}` → 4404, and none of Sharma's events reach Bansal's stream, live or replayed).
 
 ### 8.2 Audio, transcripts, notifications
 - **Audio** is captured only while the foreground mic service runs (visible indicator) and only after VAD detects speech. Frames go from memory to Sarvam through the proxy and are dropped. Nothing is written to disk, the database or logs.
@@ -255,7 +274,7 @@ Enforcement: tenant filter (`distributor_id`) on every query, then the role scop
 ## 9. Auth and tenancy
 
 - **Phone + OTP, simulated** for the demo: `POST /v1/auth/otp/request`, `POST /v1/auth/otp/verify`. The OTP is fixed in demo mode and the screen says "Simulated OTP".
-- The token (JWT, 12 h) holds only `sub`, `distributor_id` and `role`. Which shops or routes a user can reach is read from `user_scope` on every request and every subscribe, so a reassignment takes effect at once.
+- The token (JWT, 12 h) holds only `sub`, `distributor_id` and `role`. Which shops or routes a user can reach is read from `user_scope` on every request and when a stream opens; an admin's change ends the user's streams at once (§5.1).
 - Roles: `shop_owner`, `helper` (a shop's counter helper, or a JanAI Café helper with `helper_org`, limited to onboarding and stock counts for assigned shops), `distributor_admin`, `accountant`, `delivery_partner`.
 - Multi-tenant by distributor: every tenant table has `distributor_id`; cross-tenant ids return `404`, not `403`, so ids can't be probed.
 - **Demo shop picker** on phone 2 keeps two signed-in sessions (Bansal, School Road), tagged "Demo".
@@ -285,7 +304,7 @@ sequenceDiagram
   API->>API: checksum.reconcile → match
   API->>DB: sale + lines + payment_event + lot FEFO + event rows
   API-->>S: 201 sale (saved)
-  API-->>D: ⇒ sale.saved, twin.changed [route:, shop:sharma]
+  API-->>D: ⇒ sale.saved, stock.changed [route:, shop:sharma]
 ```
 Failures: STT error → "Switch to Manual". NIM down → rule parser, silently. No network → Manual + outbox (journey i).
 
@@ -293,7 +312,7 @@ Failures: STT error → "Switch to Manual". NIM down → rule parser, silently. 
 | Step | Call | Event |
 |---|---|---|
 | Helper taps Maggi ×2, Lay's ×1; phone totals ₹38 | — | — |
-| UPI ₹38 parsed | `POST /v1/sales {mode: manual, parser: tiles, paid 3800}` | `sale.saved`, `twin.changed` [route:, shop:] |
+| UPI ₹38 parsed | `POST /v1/sales {mode: manual, parser: tiles, paid 3800}` | `sale.saved`, `stock.changed` [route:, shop:] |
 | Mismatch | server returns `status: flagged` | `sale.saved` with flagged status; owner edits → `PATCH /v1/sales/{id}` → `sale.updated` |
 
 ### c. Ambiguous bill, one tap (MUST)
@@ -310,15 +329,15 @@ sequenceDiagram
   S->>API: POST /v1/sales/{id}/answer {line: 0, item_id: surf_20} + Idempotency-Key
   API->>API: apply_answer + reconcile → match (Surf ₹20 + Good Day ₹10)
   API-->>S: 200 sale (saved)
-  API-->>D: ⇒ sale.saved, twin.changed [route:, shop:sharma]
+  API-->>D: ⇒ sale.saved, stock.changed [route:, shop:sharma]
 ```
 A sale in `needs_answer` does not touch the twin.
 
 ### d. Cash sale (MUST)
 | Step | Call | Event |
 |---|---|---|
-| Parsed Tata Salt 1 kg; no UPI within the window; owner taps **Cash ₹28** and confirms | `POST /v1/sales {payment_source: cash, paid: null, owner_confirmed: true}` | `sale.saved` (status `cash_confirmed`), `twin.changed` |
-| Owner later fixes a line | `PATCH /v1/sales/{id}` | `sale.updated`, `twin.changed` |
+| Parsed Tata Salt 1 kg; no UPI within the window; owner taps **Cash ₹28** and confirms | `POST /v1/sales {payment_source: cash, paid: null, owner_confirmed: true}` | `sale.saved` (status `cash_confirmed`), `stock.changed` |
+| Owner later fixes a line | `PATCH /v1/sales/{id}` | `sale.updated`, `stock.changed` |
 
 ### e. Agent cycle: detect, refuse, plan, ask, partial, decline, re-plan, commit (MUST)
 
@@ -332,9 +351,9 @@ sequenceDiagram
   participant SR as School Road (phone 2, Demo picker)
   participant V as Delivery app
   D->>API: POST /v1/routes/{id}/agent-cycles
-  API-->>D: 202 cycle (pending) ⇒ agent.cycle_updated [route:]
+  API-->>D: 202 cycle (pending) ⇒ agent.cycle_started [route:]
   W->>W: claim job, detect (5 lots, ₹5,018), refuse bread (brand claim)
-  W-->>D: ⇒ agent.trace_appended (detect, refuse), document.drafted (CLM) [route:]
+  W-->>D: ⇒ agent.step (detect, refuse), document.drafted (CLM) [route:]
   W->>W: plan round 1 (CP-SAT, outside the lock), re-check lot versions, write
   W-->>SH: ⇒ request.created give 9 Horlicks [shop:sharma]
   W-->>B: ⇒ request.created take 7 Horlicks, quotes only Bansal's rate [shop:bansal]
@@ -343,14 +362,14 @@ sequenceDiagram
   B->>API: POST /v1/requests/{take}/answer {accepted_qty: 3}
   SR->>API: POST /v1/requests/{take}/answer {accepted_qty: 2}
   API->>API: lot L1 resolved: 3 to Bansal, 2 to School Road → moves approved, 5 reserved, drafts
-  API-->>D: ⇒ request.updated, move.updated, document.drafted (CN, INV ×2), route_plan.updated v1
+  API-->>D: ⇒ request.answered, move.committed, document.drafted (CN, INV ×2), route.updated v1
   API->>W: re-plan job (Bansal was partial)
   W->>W: round 2: 4 left, School Road can sell 4 more, Sharma already agreed → memory, not asked
-  W-->>D: ⇒ agent.trace_appended (replan, memory)
+  W-->>D: ⇒ agent.step (replan, memory)
   W-->>SR: ⇒ request.created take 4 Horlicks [shop:school]
   SR->>API: POST /v1/requests/{take2}/answer {accepted_qty: 4}
-  API-->>D: ⇒ move.updated (approved), document.drafted, route_plan.updated v2
-  API-->>V: ⇒ route_plan.updated v2 [delivery:] (Sharma pick-up 9, School Road drop 6)
+  API-->>D: ⇒ move.committed, document.drafted, route.updated v2
+  API-->>V: ⇒ route.updated v2 [delivery:] (Sharma pick-up 9, School Road drop 6)
 ```
 Same shape for Bournvita (Arora declines → `decline` remembered → round 2 asks Kaur) and Dettol. A holder's decline cancels that lot's `take` requests (`request.updated`, reason `holder_declined`).
 
@@ -358,7 +377,7 @@ Same shape for Bournvita (Arora declines → `decline` remembered → round 2 as
 | Step | Call | Event |
 |---|---|---|
 | Agent offers Sharma's 13 × Good Day ₹20 (past the return window) at ₹10 each | worker | `request.created` (give, mode clearance) [shop:sharma]; `take` at the clearance price to Bansal and Arora [their shops] |
-| All approve | `POST /v1/requests/{id}/answer` ×3 | `move.updated` (approved), `document.drafted` (clearance bill), `route_plan.updated` |
+| All approve | `POST /v1/requests/{id}/answer` ×3 | `move.committed`, `document.drafted` (clearance bill), `route.updated` |
 
 ### g. Delivery day with a live re-plan (MUST)
 
@@ -368,16 +387,16 @@ sequenceDiagram
   participant API
   participant SH as Sharma (S24)
   participant D as Dashboard
-  V->>API: WS subscribe delivery:route4, GET /v1/routes/{id}/plan/today (as_of_seq)
+  V->>API: WS /v1/ws/route/{id} (delivery: projection), GET /v1/routes/{id}/plan/today (as_of_seq)
   Note over V: School Road approves 4 more (journey e) while the van is out
-  API-->>V: ⇒ route_plan.updated v2, changed_stop_ids [Sharma, School Road]
+  API-->>V: ⇒ route.updated v2, changed_stop_ids [Sharma, School Road]
   Note over V: List re-orders in place, changed stops highlighted
   V->>API: POST /v1/stops/{sharma}/deliveries {move, kind: pick_up, counted 9, plan v2}
   API-->>SH: ⇒ delivery.updated (submitted) [shop:sharma] "Driver counted 9 Horlicks. Confirm?"
   SH->>API: POST /v1/deliveries/{id}/confirm
   API->>API: move picked_up, L1 qty −9, reserved −9
-  API-->>D: ⇒ delivery.updated, move.updated, twin.changed [route:]
-  API-->>V: ⇒ delivery.updated (confirmed) [delivery:]
+  API-->>D: ⇒ stop.confirmed, move.updated, stock.changed [route:]
+  API-->>V: ⇒ stop.confirmed [delivery:]
 ```
 Count differs → `discrepancy`, flagged on the dashboard. Owner not there → stop `retry`, stock stays in transit. Driver offline → outbox; on reconnect the snapshot shows the latest plan.
 
@@ -386,9 +405,9 @@ Count differs → `discrepancy`, flagged on the dashboard. Owner not there → s
 |---|---|---|
 | Helper signs in (Simulated OTP), picks the assigned shop | `POST /v1/auth/otp/verify` | — |
 | Owner grants mic, notification access, data use | `POST /v1/shops/{id}/consents` ×3 (`assisted_by` = helper) | audit rows only |
-| **Load catalogue** (Simulated Tally file) | `POST /v1/shops/{id}/imports/tally` | `twin.changed` [route:, shop:] |
+| **Load catalogue** (Simulated Tally file) | `POST /v1/shops/{id}/imports/tally` | `stock.changed` [route:, shop:] |
 | First sale | journey a or b | `sale.saved`; shop `onboarded_at` set |
-| Weekly **stock check** | `POST /v1/stock-counts {lot, counted, observed_at}` | `twin.changed` (applied) or flagged on the dashboard |
+| Weekly **stock check** | `POST /v1/stock-counts {lot, counted, observed_at}` | `stock.changed` (applied) or flagged on the dashboard |
 
 ### i. Network drop and recovery (MUST)
 
@@ -400,10 +419,10 @@ sequenceDiagram
   participant D as Dashboard
   Note over S: Airplane mode on: "Offline" banner, Auto disabled
   S->>R: Manual sale, Cash ₹28 → "Waiting to send" (key K1)
-  Note over S: Airplane mode off: socket reconnects, snapshot fetched
+  Note over S: Airplane mode off: socket reconnects with last_seq, missed events replayed
   R->>API: POST /v1/sales + Idempotency-Key K1
   API-->>R: 201 → "Sent"
-  API-->>D: ⇒ sale.saved, twin.changed [route:]
+  API-->>D: ⇒ sale.saved, stock.changed [route:]
   R->>API: retry of K1 (lost response)
   API-->>R: 201 stored response, no second sale
 ```
@@ -472,9 +491,9 @@ At 25–40 shops a route, 1,000 routes is about 30,000 shops.
 |---|---|---|
 | API instances | 1 | N behind a load balancer |
 | Route lock | `asyncio.Lock` | `pg_advisory_xact_lock(route_id)` inside the write transaction |
-| Fan-out | In-process hub | Postgres `LISTEN/NOTIFY` per instance, then Azure Web PubSub when sockets outgrow the instances |
+| Fan-out | In-process broker (`LocalBroker`) | Postgres `LISTEN/NOTIFY` per instance, then Azure Web PubSub when sockets outgrow the instances |
 | Agent work | Polling loop in the API | Separate worker pool, same `agent_cycle` job rows (`FOR UPDATE SKIP LOCKED`), one route per job |
-| Missed events | Snapshot on reconnect | Snapshot + replay from `event` by `seq` |
+| Missed events | Replay from `event` by `seq` on reconnect (up to 500), else snapshot | Same; partition `event` by month |
 | `event` table | Kept 30 days | Partitioned by month, pruned |
 | Database | Supabase free | Supabase Pro or Azure Postgres Flexible; read replica for dashboards |
 | Phones in the background | WebSocket while open | FCM push for offers and route changes |
@@ -489,6 +508,6 @@ At 25–40 shops a route, 1,000 routes is about 30,000 shops.
 | Sarvam slow or down | "Switch to Manual" banner | Shop app |
 | NIM slow or down | Nothing: rule parser takes over; trace says so | `capture.parse` |
 | CP-SAT unavailable | Greedy plan; trace says so | `planner.plan` |
-| Socket drops | Reconnect + snapshot; state catches up | All clients |
+| Socket drops | Reconnect with `last_seq`; missed events replayed (or `resync` + snapshot) | All clients |
 | API restarts mid-cycle | Worker reclaims the cycle after its lease | `agent_cycle` |
 | Messy state between rehearsals | `POST /v1/demo/reset` ⇒ `demo.reset` clears all clients | Seed |
