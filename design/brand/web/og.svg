@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+<style>@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&amp;family=Inter:wght@400;500&amp;family=Noto+Sans+Devanagari:wght@500&amp;family=Noto+Sans+Gurmukhi:wght@500&amp;display=swap');</style>
+<rect width="1200" height="630" fill="#F6F0E4"/>
+<g transform="translate(96 120) scale(2.5)"><path d="M11 38V23a13 13 0 0 1 26 0v15" fill="none" stroke="#1F3A75" stroke-width="6"/><rect x="19" y="28" width="10" height="10" fill="#9C2A1F"/><rect x="5" y="38" width="38" height="5" fill="#1F3A75"/></g>
+<text x="250" y="222" font-family="Fraunces, Georgia, serif" font-weight="600" font-size="96" fill="#1F3A75" letter-spacing="-1">Stockbridge</text>
+<text x="100" y="360" font-family="Inter, sans-serif" font-weight="500" font-size="44" fill="#1E1A16">Stock that won't sell in one shop</text>
+<text x="100" y="418" font-family="Inter, sans-serif" font-weight="500" font-size="44" fill="#1E1A16">sells at the next shop on the route.</text>
+<text x="100" y="520" font-family="'Noto Sans Devanagari', sans-serif" font-weight="500" font-size="30" fill="#4E463C">एक दुकान का रुका माल, अगली दुकान पर बिके।</text>
+<text x="100" y="568" font-family="'Noto Sans Gurmukhi', sans-serif" font-weight="500" font-size="30" fill="#4E463C">ਇੱਕ ਦੁਕਾਨ ਦਾ ਰੁਕਿਆ ਮਾਲ, ਅਗਲੀ ਦੁਕਾਨ 'ਤੇ ਵਿਕੇ।</text>
+</svg>

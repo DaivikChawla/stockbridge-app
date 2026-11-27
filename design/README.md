@@ -4,6 +4,7 @@ The source of truth for how Stockbridge looks. Prompts 06 (brand), 07 (design sy
 
 | Path | What goes there |
 |---|---|
+| `brand/` | Brand (prompt 06): `BRAND.md` (directions, logo, colour, type, voice and tone, motion), palettes, logo, app icons, favicon, OG image |
 | `tokens.json` | Design tokens: colour, type, shape, spacing, motion. The only source; never edit the generated copies |
 | `DESIGN.md` | The design system in words: principles, components, do and don't |
 | `references/` | Reference screenshots collected during exploration |
