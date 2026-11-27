@@ -16,6 +16,27 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-11-27 · p06 brand · Parv (Claude Code)
+**Branch / PR:** p06-brand · PR link in the PR list
+**Done:**
+- **Three brand directions** in `design/brand/` (Claude Design `/design` was not available in this session, so they are files: Markdown, JSON, SVG, HTML previews rendered to PNG): **Bahi** (paper, ink blue, bahi-khata red), **Dhoop** (white, black, signboard green; sunlight first), **Tijori** (steel and brass). Each has a moodboard, light and dark palette with roles, a Latin + Devanagari + Gurmukhi type pairing, an icon style and the Shop home with a pending approval in en/hi/pa (`previews/direction-*.png`).
+- **Chosen: Bahi** (approval waived by Parv). Why: it says "ledger", it is local without being a costume, the team liked this palette in the deck, ink blue is a safe colour for one-tap approvals, and contrast holds. Reasons and trade-offs in `BRAND.md` §2. Switch with one line: `"chosen"` in `design/brand/directions.json`, then `python3 design/brand/tools/build.py`.
+- Logo mark, wordmark and lockup (`logo/`), Android adaptive icons for Shop and Delivery as SVG and vector drawables with monochrome layers (`app-icons/`), favicon and OG image (`web/`).
+- `BRAND.md`: colour roles, type rules (14 sp minimum in hi/pa, Latin digits, serif for Latin only), icons, **voice and tone** (principles, words to use and avoid, 12 example strings in en/hi/pa, notes for re-toning the prompt 16 templates), **motion** (what moves and why; M3 Expressive spring tokens mapped to Motion web springs), and the slop check.
+- `CONTRAST.md` (generated): 174 pairs across all three directions, light and dark, **0 AA failures**.
+
+**Not done / next step:**
+- **Native review** of the Hindi and Punjabi in `BRAND.md` §8 and the previews (same reviewer as the prompt 16 templates).
+- Test the paper surface in direct sun on the S24 and a cheap phone before prompt 07 freezes tokens.
+- Prompt 07: `design/tokens.json` from `directions.json` (`bahi`), confirm the spring values against `MotionTokens`, outline the wordmark, copy the icon layers into the app modules.
+- Apply the §8 re-toning to `backend/messaging/templates.json` and clear the `brand` review flags.
+
+**Decisions:** brand direction Bahi (no stack change, no ADR needed).
+**Gates:** no app code changed (design files only) · contrast script 0 failures · vector drawables pass `xmllint` · reviewed: codex ✗ (out of usage), agy ✗ (no output), fresh subagent ✓, 9 points accepted (`docs/reviews/2026-11-27-p06-brand-decision.md`) · CI: see the PR
+**Blockers / questions for Daivik:** none. Parv can switch direction with a one-line request.
+
+---
+
 ## 2026-11-27 · p16 owner messaging, vernacular messages, voice replies · Parv (Claude Code)
 **Branch / PR:** p16-messaging · PR link in the PR list
 **Done:**

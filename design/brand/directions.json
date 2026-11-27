@@ -1,0 +1,99 @@
+{
+  "_about": "Three brand directions from prompt 06. 'chosen' names the live one; to switch, change 'chosen' and run: python3 design/brand/tools/build.py. Prompt 07 turns the chosen palette into design/tokens.json.",
+  "chosen": "bahi",
+  "directions": {
+    "bahi": {
+      "name": "Bahi",
+      "tagline": "A good ledger: paper, ink and the red cloth of the bahi-khata.",
+      "fonts": {
+        "display_latin": "Fraunces",
+        "text_latin": "Inter",
+        "devanagari": "Noto Sans Devanagari",
+        "gurmukhi": "Noto Sans Gurmukhi",
+        "google_css": "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Gurmukhi:wght@400;600;700&display=swap"
+      },
+      "icons": "Material Symbols Rounded, weight 500, outlined at rest, filled when selected",
+      "shape": "Cards 16 dp, buttons fully rounded, chips 8 dp",
+      "light": {
+        "surface": "#F6F0E4", "surfaceContainer": "#ECE3D2", "onSurface": "#1E1A16", "onSurfaceVariant": "#4E463C", "outline": "#7A7062",
+        "primary": "#1F3A75", "onPrimary": "#FFFFFF", "primaryContainer": "#D9E0F2", "onPrimaryContainer": "#0E1F45",
+        "brand": "#9C2A1F", "onBrand": "#FFFFFF",
+        "success": "#1E6B3A", "onSuccess": "#FFFFFF", "successContainer": "#D3EBD8", "onSuccessContainer": "#0B3A1C",
+        "warning": "#875100", "onWarning": "#FFFFFF", "warningContainer": "#F8E1B5", "onWarningContainer": "#4A2C00",
+        "danger": "#B3261E", "onDanger": "#FFFFFF", "dangerContainer": "#F9DAD6", "onDangerContainer": "#5C0E09",
+        "info": "#1F5F6B", "onInfo": "#FFFFFF", "infoContainer": "#D2E8EC", "onInfoContainer": "#0B353C"
+      },
+      "dark": {
+        "surface": "#17140F", "surfaceContainer": "#241F19", "onSurface": "#EFE7DA", "onSurfaceVariant": "#C9BEAE", "outline": "#978C7D",
+        "primary": "#AFC2F2", "onPrimary": "#0E1F45", "primaryContainer": "#2B4482", "onPrimaryContainer": "#DCE4FA",
+        "brand": "#E8907F", "onBrand": "#3D0A04",
+        "success": "#8FD3A2", "onSuccess": "#06341A", "successContainer": "#1D4A2B", "onSuccessContainer": "#C9F0D4",
+        "warning": "#F2C063", "onWarning": "#3E2600", "warningContainer": "#5C3B00", "onWarningContainer": "#FBE3B6",
+        "danger": "#F2A69E", "onDanger": "#5C0E09", "dangerContainer": "#7F1A13", "onDangerContainer": "#FDDAD5",
+        "info": "#8ED0DC", "onInfo": "#04333A", "infoContainer": "#1A4A52", "onInfoContainer": "#CDEFF4"
+      }
+    },
+    "dhoop": {
+      "name": "Dhoop",
+      "tagline": "Built for the midday sun on a counter: white, black and signboard green.",
+      "fonts": {
+        "display_latin": "Anek Latin",
+        "text_latin": "Anek Latin",
+        "devanagari": "Anek Devanagari",
+        "gurmukhi": "Anek Gurmukhi",
+        "google_css": "https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;600;800&family=Anek+Devanagari:wght@400;600;800&family=Anek+Gurmukhi:wght@400;600;800&display=swap"
+      },
+      "icons": "Material Symbols Sharp, weight 600, always filled",
+      "shape": "Cards 8 dp, buttons 12 dp, chips 4 dp",
+      "light": {
+        "surface": "#FFFFFF", "surfaceContainer": "#EFF2F0", "onSurface": "#0B0F0D", "onSurfaceVariant": "#39413D", "outline": "#5F6863",
+        "primary": "#00664A", "onPrimary": "#FFFFFF", "primaryContainer": "#BDEBD6", "onPrimaryContainer": "#002417",
+        "brand": "#00664A", "onBrand": "#FFFFFF",
+        "success": "#2E6B1F", "onSuccess": "#FFFFFF", "successContainer": "#D4EDC8", "onSuccessContainer": "#0E2A06",
+        "warning": "#7A5600", "onWarning": "#FFFFFF", "warningContainer": "#FFD23F", "onWarningContainer": "#2A1F00",
+        "danger": "#C1271B", "onDanger": "#FFFFFF", "dangerContainer": "#FFD9D4", "onDangerContainer": "#410400",
+        "info": "#0B57A4", "onInfo": "#FFFFFF", "infoContainer": "#D3E4FF", "onInfoContainer": "#001C3B"
+      },
+      "dark": {
+        "surface": "#0E1110", "surfaceContainer": "#1A1F1D", "onSurface": "#F2F5F3", "onSurfaceVariant": "#C2CAC5", "outline": "#8C958F",
+        "primary": "#6EDBB0", "onPrimary": "#003826", "primaryContainer": "#005138", "onPrimaryContainer": "#BDEBD6",
+        "brand": "#6EDBB0", "onBrand": "#003826",
+        "success": "#A6D98F", "onSuccess": "#123A06", "successContainer": "#22501A", "onSuccessContainer": "#D4EDC8",
+        "warning": "#FFD23F", "onWarning": "#2A1F00", "warningContainer": "#5A4000", "onWarningContainer": "#FFE9A6",
+        "danger": "#FFB4A9", "onDanger": "#690100", "dangerContainer": "#93000A", "onDangerContainer": "#FFDAD4",
+        "info": "#A3C9FF", "onInfo": "#00315F", "infoContainer": "#004786", "onInfoContainer": "#D3E4FF"
+      }
+    },
+    "tijori": {
+      "name": "Tijori",
+      "tagline": "The steel cash safe and its brass handle: cool, exact, quiet.",
+      "fonts": {
+        "display_latin": "Noto Sans",
+        "text_latin": "Noto Sans",
+        "devanagari": "Noto Sans Devanagari",
+        "gurmukhi": "Noto Sans Gurmukhi",
+        "google_css": "https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Gurmukhi:wght@400;600;700&display=swap"
+      },
+      "icons": "Material Symbols Outlined, weight 400, outlined everywhere",
+      "shape": "Cards 12 dp, buttons 12 dp, chips 8 dp",
+      "light": {
+        "surface": "#F2F4F5", "surfaceContainer": "#E2E7EA", "onSurface": "#141A1D", "onSurfaceVariant": "#3F4A50", "outline": "#6A757B",
+        "primary": "#2F4550", "onPrimary": "#FFFFFF", "primaryContainer": "#CFDDE4", "onPrimaryContainer": "#0D1F27",
+        "brand": "#8A5E12", "onBrand": "#FFFFFF",
+        "success": "#2C6E49", "onSuccess": "#FFFFFF", "successContainer": "#CDEBD9", "onSuccessContainer": "#0A2E1A",
+        "warning": "#8C5A00", "onWarning": "#FFFFFF", "warningContainer": "#F6E0B8", "onWarningContainer": "#3A2400",
+        "danger": "#B42318", "onDanger": "#FFFFFF", "dangerContainer": "#FADBD7", "onDangerContainer": "#4F0A05",
+        "info": "#1D5D8A", "onInfo": "#FFFFFF", "infoContainer": "#D4E6F4", "onInfoContainer": "#062A44"
+      },
+      "dark": {
+        "surface": "#111518", "surfaceContainer": "#1C2226", "onSurface": "#E6EBED", "onSurfaceVariant": "#BCC6CB", "outline": "#869095",
+        "primary": "#A9C3CF", "onPrimary": "#0D1F27", "primaryContainer": "#34505D", "onPrimaryContainer": "#D5E4EB",
+        "brand": "#E2B566", "onBrand": "#3A2400",
+        "success": "#92D3AC", "onSuccess": "#073A1D", "successContainer": "#1F4D33", "onSuccessContainer": "#CDEBD9",
+        "warning": "#F0C26A", "onWarning": "#3A2400", "warningContainer": "#5A3E00", "onWarningContainer": "#F6E0B8",
+        "danger": "#F4A9A0", "onDanger": "#5A0D06", "dangerContainer": "#80190F", "onDangerContainer": "#FADBD7",
+        "info": "#9FCBEE", "onInfo": "#062A44", "infoContainer": "#1A4A6E", "onInfoContainer": "#D4E6F4"
+      }
+    }
+  }
+}
