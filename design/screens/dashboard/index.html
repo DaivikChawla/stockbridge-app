@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distributor dashboard screens</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600&display=swap">
+<style>
+  @import url("../../../web/src/styles/tokens.css");
+  body { margin: 0; background: var(--sb-surface); color: var(--sb-on-surface); font-family: var(--sb-font-sans); font-size: 16px; line-height: 1.5; }
+  main { max-width: 1280px; margin: 0 auto; padding: 32px 16px 64px; display: grid; gap: 32px; }
+  h1 { font-size: 32px; line-height: 40px; margin: 0; font-weight: 600; }
+  h2 { font-size: 20px; line-height: 28px; margin: 0 0 8px; font-weight: 600; }
+  p { margin: 0; color: var(--sb-on-surface-variant); max-width: 72ch; }
+  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  button { font: inherit; font-weight: 600; min-height: 48px; padding: 0 20px; border-radius: 9999px; border: 1px solid var(--sb-outline); background: transparent; color: var(--sb-primary); cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--sb-primary); color: var(--sb-on-primary); border-color: var(--sb-primary); }
+  nav { display: flex; gap: 4px 16px; flex-wrap: wrap; font-size: 15px; }
+  nav a { color: var(--sb-primary); min-height: 48px; display: inline-flex; align-items: center; }
+  section { display: grid; gap: 8px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  .phones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; align-items: start; }
+  img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--sb-outline-variant); background: var(--sb-surface-container-high); }
+  a img { display: block; }
+  @media (max-width: 760px) { .pair, .phones { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header style="display:grid;gap:8px">
+    <h1>Stockbridge distributor dashboard: screens</h1>
+    <p>Prompt 10. Web, light and dark, Bahi brand, tokens from prompt 07, the same visual language as the shop and delivery apps. Each screen is a full page at 1440 px, with 1280 px and 390 px versions. Click any image for the full-size PNG. The route, shops and numbers are the seed's synthetic Route 4 (Patiala). Hindi and Punjabi need native review.</p>
+  </header>
+  <div class="bar" role="group" aria-label="Theme"><button id="light" aria-pressed="true">Light</button><button id="dark" aria-pressed="false">Dark</button></div>
+  <nav id="toc" aria-label="Screens"></nav>
+  <div id="screens" style="display:grid;gap:48px"></div>
+</main>
+<script>
+  const screens = [
+    ["overview", "01 Overview: route map, KPIs, refusal card, needs you"],
+    ["twin", "02 Route twin: shops by lots, batch and expiry; shop drawer"],
+    ["lots", "03 At-risk lots: treatment, why, value"],
+    ["agent", "04 Agent run, live: round 2 re-plan"],
+    ["agent-done", "04 Agent run, done: School Road says yes, route changes live"],
+    ["approvals", "05 Approvals: who was asked, answers, WhatsApp fallback"],
+    ["documents", "06 Documents: drafts for the accountant, Tally export"],
+    ["delivery", "07 Delivery: today's route, live van, stop status"],
+    ["whatif", "08 What-if: demand, delay, shop closed"],
+    ["impact", "09 Impact and evals: every number with its source"],
+    ["settings", "10 Settings: policy, consent records, who can sign in"],
+    ["states", "States and motion: empty, loading, error, fallback, choreography"],
+  ];
+  let mode = "light";
+  try { mode = localStorage.getItem("sb-dash-mode") || "light"; } catch (e) {}
+  const img = (f, alt) => `<a href="${f}"><img loading="lazy" src="${f}" alt="${alt}"></a>`;
+  function draw() {
+    document.getElementById("toc").innerHTML = screens.map(([id, t]) => `<a href="#${id}">${t.split(":")[0]}</a>`).join("") + `<a href="#small">390 px and languages</a>`;
+    document.getElementById("screens").innerHTML = screens.map(([id, t]) =>
+      `<section id="${id}"><h2>${t}</h2>${img(`${id}-${mode}.png`, `${t}, 1440 px, ${mode}`)}<details><summary>1280 px</summary>${img(`${id}-1280-light.png`, `${t}, 1280 px`)}</details></section>`).join("") +
+      `<section id="small"><h2>390 px glance views, 200% zoom and languages</h2><div class="phones">${img(`overview-390-${mode}.png`, "Overview at 390 px")}${img(`agent-390-${mode}.png`, "Agent run at 390 px")}${img("zoom200-light.png", "Overview at 200% zoom")}</div>
+      <div class="pair">${img("lang-hi-light.png", "Overview in Hindi")}${img("lang-pa-light.png", "Agent run in Punjabi")}</div></section>`;
+    for (const m of ["light", "dark"]) document.getElementById(m).setAttribute("aria-pressed", String(m === mode));
+    document.documentElement.className = mode;
+  }
+  for (const m of ["light", "dark"]) document.getElementById(m).onclick = () => { mode = m; try { localStorage.setItem("sb-dash-mode", m); } catch (e) {} draw(); };
+  draw();
+</script>
+</body>
+</html>

@@ -16,6 +16,27 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-11-27 · p10 distributor dashboard screens · Parv (Claude Code)
+**Branch / PR:** p10-dashboard-screens · PR link in the PR list
+**Done:**
+- **All 10 prompt screens plus a States and motion page** in `design/screens/dashboard/`, as full web pages: every page at **1440 px light and dark** and **1280 px**; Overview and Agent run at **390 px** light and dark; Overview at **200 % zoom**; Overview in Hindi and Agent run in Punjabi (43 PNGs, about 3 MB). Overview `design/screens/dashboard/index.html`.
+- Screens: Overview (refusal card, ruled KPI strip, drawn route map by risk, Needs you, trace), Route twin (shops × lots by batch and expiry, selling rate, live sale line, shop drawer with a 14-day chart), At-risk lots (take back / clearance / refused / too far out, why, value, total ₹5,018), **Agent run** live and done (plan as a flow, two approval gates per move, trace detect → refuse → plan → ask → remember → re-plan → commit → route), Approvals (WhatsApp fallback, Simulated), Documents (9 drafts, CN-0412 preview, Tally export Simulated), Delivery (5 → 9 and 2 → 6 live change, owner-confirmed stops, live map), What-if, Impact and evals (numbers from `backend/evals/results/*.json` with their files; real speech and latency "Pending, no claim made"), Settings (policy from `twin.Policy`, consent records, who can sign in).
+- Same family as the phone apps: built on `design/system/sheet.css` and the generated tokens; one story with the shop and delivery boards (PRD journeys e, f, g). Responsive CSS: sidebar 1440, rail 1280, glance 390.
+- **Copy in en, hi and pa for every string** (434) in `src/strings.js`; `STRINGS.md` generated; `src/check.mjs` blocks missing languages, unknown keys, raw hex and em dashes before each render.
+- `design/screens/dashboard/DESIGN.md` (story, layout rules, per-screen notes, motion table with reduced-motion fallbacks); linked from `design/DESIGN.md` §6.
+
+**Not done / next step:**
+- **Native review of Hindi and Punjabi** (`design/screens/dashboard/STRINGS.md`).
+- Prompt 19 builds these pages: what-if needs an endpoint that reruns the planner, Remind needs a reminder endpoint (both are contract changes through `docs/DECISIONS.md`). Use shadcn Button/Link (the mock-ups use spans) and Tailwind type/spacing tokens.
+- Dark-mode surface steps are close together (also seen in prompt 08): a design-system pass on tokens.
+- Headless Chrome lays out at 500 px minimum; `render.sh` renders 390 px views through a 390 px iframe. The shop/delivery boards are not affected (phone frames are drawn inside wide pages).
+
+**Decisions:** none new (no stack or contract change). Output folder `design/screens/dashboard/` per the lead's brief (the prompt file says `web/`).
+**Gates:** design files only, no app code · `check.mjs` ✓ (434 strings ×3, no raw hex, no em dashes) · plan: codex ✓ / agy ✓ after piping context (`docs/reviews/2026-11-27-p10-plan-decision.md`) · design critique: fresh reviewer (12) + codex (8) + design hook (1): 15 fixed, 7 kept with reasons (`docs/reviews/2026-11-27-p10-design-decision.md`) · CI: see the PR
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-11-27 · p09 delivery app screens · Parv (Claude Code)
 **Branch / PR:** p09-delivery-screens · PR link in the PR list
 **Done:**
