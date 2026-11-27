@@ -1,3 +1,11 @@
 @import "tailwindcss";
+/* Design tokens, generated from design/tokens.json by scripts/gen-tokens.mjs. */
+@import "../styles/tokens.css";
 
-/* Design tokens arrive from design/tokens.json in prompt 07 (web/src/styles/tokens.css). */
+@layer base {
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+}

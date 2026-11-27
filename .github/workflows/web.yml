@@ -2,10 +2,10 @@ name: web
 
 on:
   pull_request:
-    paths: ["web/**", ".github/workflows/web.yml"]
+    paths: ["web/**", "design/tokens.json", "scripts/gen-tokens.mjs", ".github/workflows/web.yml"]
   push:
     branches: [main]
-    paths: ["web/**", ".github/workflows/web.yml"]
+    paths: ["web/**", "design/tokens.json", "scripts/gen-tokens.mjs", ".github/workflows/web.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -39,6 +39,9 @@ jobs:
           path: web/.next/cache
           key: nextjs-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}-${{ hashFiles('web/src/**') }}
           restore-keys: nextjs-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}-
+      # Generated tokens (web and Android) must match design/tokens.json.
+      - run: node scripts/gen-tokens.mjs --check
+        working-directory: .
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck

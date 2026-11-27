@@ -108,6 +108,17 @@ Rules:
 
 ## 6. Type
 
+> **Amended in prompt 07 (27 Nov 2026).** The UI no longer uses Inter or Fraunces. Text and headings in all three languages use **Noto Sans + Noto Sans Devanagari + Noto Sans Gurmukhi**, headings at SemiBold. Fraunces stays only in the wordmark (outlined to paths) and in deck and video titles. Colours and the ledger idea are unchanged. Why:
+> 1. **Code-mixed lines.** Owners' text mixes scripts in one line ("9 हॉर्लिक्स 500 ग्राम", "Surf Excel ₹10 वाला"). Noto's Latin, Devanagari and Gurmukhi were drawn as one system with matched weight and vertical metrics, so a Latin product name or price inside a Hindi line keeps the same weight and size. Inter next to Noto Devanagari does not: Inter's tall x-height and tighter spacing make the Latin part look bolder and bigger.
+> 2. **One heading style in every language.** With a Latin serif and an Indic sans, the same screen changed character when the owner switched language. Sans headings everywhere keep en, hi and pa consistent.
+> 3. **Low-end phones.** Two fewer font families to bundle, and a missing glyph falls back to the system's Noto, which is the same design.
+> 4. **Overused faces.** The repo's design checker flags Inter and Fraunces as the default "tasteful AI" pair. Noto is plain, but it is a safe, legible choice for slow readers on any phone.
+>
+> Noto Sans has tabular figures for money. Alternatives considered: Mukta / Mukta Mahee (Ek Type; good Hindi and Punjabi, but two separate families and tabular figures not confirmed) and Anek (the Dhoop direction's face; one family for all three scripts, but too condensed and signboard-like for long owner messages). Tokens: `design/tokens.json` `type`.
+>
+> The table and rules below are the prompt 06 original; where they name Fraunces or Inter for the UI, read Noto Sans SemiBold and Noto Sans.
+
+
 | Use | Latin | Devanagari (hi) | Gurmukhi (pa) |
 |---|---|---|---|
 | Display: shop name, big headings, the deck | Fraunces SemiBold | Noto Sans Devanagari SemiBold | Noto Sans Gurmukhi SemiBold |
@@ -252,6 +263,6 @@ Haptics (Android): `CONFIRM` on approve and on a saved bill, `REJECT` on a faile
 - Check the paper surface in direct sun on a real S24 and a cheap phone before prompt 07 freezes the tokens; if it washes out, raise `surface` towards white (Dhoop's rule).
 - **Native review** of every Hindi and Punjabi string in §8 and in the previews (Parv to arrange, same reviewer as the prompt 16 templates).
 - **Blocker for any shipped use of the wordmark:** outline it (Fraunces text → paths). As `<img>` or in an OG renderer the font `@import` does not load and it falls back to Georgia. `web/og.png` is already rendered with Fraunces.
-- Prompt 07: write `design/tokens.json` from `directions.json` (`bahi`), confirm the spring values, set the type scale, add chart colours, generate the Android and web tokens.
+- ~~Prompt 07: tokens, springs, type scale, chart colours~~ Done in prompt 07 (`design/tokens.json`, `design/DESIGN.md`). UI type changed to Noto (§6).
 - Prompt 07 or 18: copy the adaptive icon layers into the app modules.
 - Apply the §8 re-toning to `backend/messaging/templates.json` and clear the `brand` review flags.
