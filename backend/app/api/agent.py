@@ -127,7 +127,12 @@ async def get_cycle(cycle_id: uuid.UUID, p: Principal = Depends(principal)) -> A
                             at_risk=cycle.at_risk if full else [], trace=cycle.trace if full else [],
                             proposals=[ProposalOut.model_validate(x) for x in props],
                             moves=[MoveOut.model_validate(m) for m in sorted(moves, key=lambda m: m.id)],
-                            requests=[RequestOut.model_validate(r) for r in reqs])
+                            requests=[_for_viewer(p, RequestOut.model_validate(r)) for r in reqs])
+
+
+def _for_viewer(p: Principal, r: RequestOut) -> RequestOut:
+    """The accountant never sees selling rates: drop the owner's message parameters (they quote them)."""
+    return r if p.role != ACCOUNTANT else r.model_copy(update={"message_params": {}})
 
 
 @router.post("/routes/{route_id}/agent/tick", response_model=TickOut, operation_id="agent_tick",
@@ -173,6 +178,8 @@ async def shop_requests(shop_id: uuid.UUID, status_: str | None = Query("pending
                         p: Principal = Depends(principal)) -> RequestPage:
     """The shop's inbox: what the agent is asking it. Only this shop's own requests and numbers."""
     shop = await shop_for_own_data(p, shop_id)
+    if p.role == ACCOUNTANT:
+        raise not_found("shop")  # requests quote the shop's selling rate
     q = select(AskRow).where(AskRow.shop_id == shop.id)
     if status_:
         q = q.where(AskRow.status == status_)
@@ -203,9 +210,10 @@ async def answer(request_id: uuid.UUID, body: AnswerCreate, request: Request, id
             raise ApiError(409, "request_closed", "This offer changed", f"status {fresh.status}"
                            + (f" ({fresh.cancel_reason})" if fresh.cancel_reason else ""))
         now = utcnow()
+        # A device clock (or an old outbox item) can't stretch the shop's learned answer time.
+        tapped = min(max(body.answered_at or now, fresh.created_at), now)
         ctx = Ctx(session=p.session, route=route, now=now, actor=p.id)
-        await service.apply_answer(ctx, fresh, body.accepted_qty, p.user, body.answered_at or now, idempotency_key,
-                                   body.channel)
+        await service.apply_answer(ctx, fresh, body.accepted_qty, p.user, tapped, idempotency_key, body.channel)
         await p.session.flush()
         return RequestOut.model_validate(fresh), ctx.drafts
 

@@ -141,6 +141,10 @@ async def test_a5_recovers_from_partial_expiry_and_restart(seeded, client, login
     assert "accepted only" in text and "Re-planning round 2" in text
     if later:
         assert "already agreed to give" in text
+    # Every approval, including round 2's that reused the holder's earlier yes, names both owners.
+    async with sessionmaker()() as s:
+        approvals = (await s.exec(select(AuditEvent).where(AuditEvent.action == "move.approved"))).all()
+    assert approvals and all(len(a.detail["approved_by"]) == 2 for a in approvals)
 
 
 async def test_a5_unanswered_requests_expire_and_replan(seeded, client, login):
@@ -231,6 +235,8 @@ async def test_a6_nothing_commits_without_both_yeses(seeded, client, login):
     assert (await client.post(f"/v1/routes/{ROUTE_ID}/agent-cycles", headers=acc)).status_code == 403
     detail = (await client.get(f"/v1/agent-cycles/{cid}", headers=acc)).json()
     assert detail["trace"] == [] and detail["moves"]
+    assert all(r["message_params"] == {} for r in detail["requests"])  # they quote selling rates
+    assert (await client.get(f"/v1/shops/{BANSAL}/requests", headers=acc)).status_code == 404
     assert (await client.get(f"/v1/agent-cycles/{cid}", headers=oh)).status_code == 404
 
 

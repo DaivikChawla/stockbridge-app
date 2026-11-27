@@ -16,6 +16,31 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-11-27 · p15 agent v2 · Parv (Claude Code)
+**Branch / PR:** p15-agent-v2 · #41
+**Done:**
+- **The agent runs on rows** (`backend/app/agent/`, ADR-017). A worker in the API process claims `agent_cycle` rows with a 60 s lease. Each step is one transaction under the route lock; CP-SAT runs off the event loop and outside the lock. A crashed step is reclaimed after a restart (tested). Every trace line is stored on the cycle and emitted as `agent.step` (office only). The seeded route plays the DEMO_SCRIPT story: ₹5,018 at risk → bread refused (brand claim) → Bansal "only 3" → Arora says no → round 2 asks Kaur, holders not re-asked → 6 moves, ₹3,959.
+- **Memory** (`shop_memory`, migration **0004, additive**): declines and caps for 14 days, usual answer time, preferred channel. Used in planning, shown in the trace, and forgettable by the owner or the admin.
+- **Recovery:** reminder (4 h, or sooner in a short window), WhatsApp fallback (8 h, **Simulated**), expiry → re-plan, re-ask a receiver cut short, at most 4 rounds, `POST /v1/stops/{id}/fail` (next visit day, or cancel and re-plan).
+- **Approvals:** both owners' yes before anything commits; conditional reservation and budget updates; accountant-only export (**Simulated** Tally); `GET /v1/audit-events`.
+- **Documents:** PDF drafts (`docs_gen/`, `fpdf2`) with HSN, taxable value, CGST/SGST and place of supply; a bill of supply when the selling shop has no GSTIN; a draft disclaimer; GSTINs never invented.
+- **Reorder** (`agent/reorder.py`): within the weekly budget, take-back before fresh; the owner edits and sends; the office lists sent orders. **Khata** (`agent/khata.py`): ledger plus voice lines ("Sharma ji 120 udhaar"), never shown to the distributor.
+- **Planner:** 40 shops × 200 lots went from 2.06 s to 1.26 s on the dev Mac (benchmark test, < 2 s).
+- Tests: 203 pass on local Postgres 16 (37 new: A1–A6 scenarios, documents, reorder, khata, rules, benchmark). Contract and clients regenerated.
+
+**Not done / next step:**
+- **Apply migration 0004 to Supabase after merge** (`cd backend && uv run alembic upgrade head`, session pooler URL). The seed does not need re-running.
+- **Parv: check the GST fields with our CA parent before the demo**: `backend/docs_gen/gst.py` (HSN and rate per category, marked indicative), the credit-note wording, and the bill of supply for kirana-to-kirana clearance.
+- Prompts 25/26: build route plans from `approved` + `picked_up` moves, and handle a failed drop with the stock on the van (`docs/reviews/2026-11-27-p15-pr-decision.md`, deferred #4).
+- Clients render `request.*` message keys (`request.give.take_back`, `request.take.clearance`…) with their params in en/hi/pa; the trace text is English for the dashboard.
+- Follow-ups: weekly reset of `spent_this_week`; cross-cycle memory of a holder's "no"; turn take-back lines of a sent reorder into agent requests.
+
+**Decisions:** ADR-017 (new, needs Daivik). `fpdf2` added (pure Python library, not a stack change). No LLM in money decisions.
+**Gates:** backend ruff ✓ · 203 passed on local Postgres 16 ✓ · contract + clients regenerated ✓ · web lint/typecheck/build ✓ · android: CI · plan reviewed by a fresh subagent ✓ (codex out of usage, agy no output) · diff reviewed by a fresh subagent ✓, 15 findings: 12 fixed, rest deferred with reasons (`docs/reviews/2026-11-27-p15-pr-decision.md`) · CI: see PR #41
+**Blockers / questions for Daivik:** approve ADR-017.
+
+---
+
 ## 2026-11-27 · p14 speech and capture service · Parv (Claude Code)
 **Branch / PR:** p14-speech · PR link in the PR list
 **Done:**

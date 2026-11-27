@@ -50,18 +50,23 @@ async def system_write(state: Any, route_id: uuid.UUID, now: datetime, mutate: C
     return result
 
 
-async def claim(now: datetime) -> list[tuple[uuid.UUID, uuid.UUID]]:
-    """Claim runnable cycles: pending ones, and running ones whose lease ran out (a crashed worker)."""
+async def claim(route_id: uuid.UUID | None = None) -> list[tuple[uuid.UUID, uuid.UUID]]:
+    """Claim runnable cycles: pending ones, and running ones whose lease ran out (a crashed worker). Leases use
+    the real clock, so a simulated `now` in demo mode never strands a claim in the future."""
+    real = utcnow()
     async with sessionmaker()() as s:
-        rows = list((await s.exec(select(AgentCycle).where(
+        q = select(AgentCycle).where(
             (AgentCycle.status == "pending")
             | ((AgentCycle.status == "running") & (col(AgentCycle.lease_until).is_(None)
-                                                    | (col(AgentCycle.lease_until) < now))))
+                                                    | (col(AgentCycle.lease_until) < real))))
+        if route_id is not None:
+            q = q.where(AgentCycle.route_id == route_id)
+        rows = list((await s.exec(q
             .order_by(AgentCycle.created_at).with_for_update(skip_locked=True).limit(10))).all())
         for c in rows:
-            c.status, c.lease_until = "running", now + LEASE
+            c.status, c.lease_until = "running", real + LEASE
             if c.started_at is None:
-                c.started_at = now
+                c.started_at = real
             s.add(c)
         out = [(c.id, c.route_id) for c in rows]
         await s.commit()
@@ -69,21 +74,26 @@ async def claim(now: datetime) -> list[tuple[uuid.UUID, uuid.UUID]]:
 
 
 async def run_cycle_step(state: Any, cycle_id: uuid.UUID, route_id: uuid.UUID, now: datetime) -> None:
-    # Solve outside the lock on a snapshot.
-    async with sessionmaker()() as s:
-        route = await s.get(Route, route_id)
-        cycle = await s.get(AgentCycle, cycle_id)
-        assert route is not None and cycle is not None
-        seq0 = route.event_seq
-        pi = await service.plan_input(s, route, cycle, now)
-        pre = (pi, *service.solve(pi))
+    pre: Any = None
+    seq0 = -1
+    try:
+        # Solve outside the lock on a snapshot, and off the event loop (CP-SAT releases the GIL).
+        async with sessionmaker()() as s:
+            route = await s.get(Route, route_id)
+            cycle = await s.get(AgentCycle, cycle_id)
+            assert route is not None and cycle is not None
+            seq0 = route.event_seq
+            pi = await service.plan_input(s, route, cycle, now)
+            pre = (pi, *await asyncio.to_thread(service.solve, pi))
+    except Exception:  # plan again under the lock; if that fails too, the cycle is marked failed below
+        log.exception("agent cycle %s: snapshot plan failed", cycle_id)
 
     async def write(ctx: Ctx) -> None:
         cycle = (await ctx.session.exec(select(AgentCycle).where(AgentCycle.id == cycle_id).with_for_update()
                                         .execution_options(populate_existing=True))).one()
         if cycle.status != "running":
             return  # someone else finished it
-        unchanged = ctx.route.event_seq == seq0
+        unchanged = pre is not None and ctx.route.event_seq == seq0
         await service.run_round(ctx, cycle, pre if unchanged else None)
 
     try:
@@ -114,9 +124,12 @@ async def run_once(state: Any, now: datetime | None = None, route_id: uuid.UUID 
     done = 0
     for rid in await routes_with_pending(now):
         if route_id is None or rid == route_id:
-            done += await system_write(state, rid, now, service.sweep)
+            try:  # one bad route never blocks the others, or the planning below
+                done += await system_write(state, rid, now, service.sweep)
+            except Exception:
+                log.exception("agent sweep failed on route %s", rid)
     for _ in range(service.MAX_ROUNDS + 2):  # a re-plan can queue the next round straight away
-        claimed = [(c, r) for c, r in await claim(now) if route_id is None or r == route_id]
+        claimed = await claim(route_id)
         if not claimed:
             break
         for cid, rid in claimed:

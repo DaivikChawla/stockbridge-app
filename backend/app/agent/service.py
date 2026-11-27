@@ -13,6 +13,7 @@ Hard rules, checked here in code (never left to a model):
 """
 from __future__ import annotations
 
+import asyncio
 import math
 import time
 import uuid
@@ -74,6 +75,13 @@ class Ctx:
     drafts: list[EventDraft] = field(default_factory=list)
     _shops: dict[uuid.UUID, Shop] | None = None
     _dist: Distributor | None = None
+    _twin: RouteTwin | None = None
+
+    async def twin(self) -> RouteTwin:
+        """The route twin as read once in this step. Used for the catalogue and selling rates only."""
+        if self._twin is None:
+            self._twin = await load_twin(self.session, self.route.id)
+        return self._twin
 
     @property
     def today(self) -> date:
@@ -318,7 +326,7 @@ async def run_round(ctx: Ctx, cycle: AgentCycle, pre: tuple[PlanInput, list[Plan
     s = ctx.session
     if pre is None:
         pi = await plan_input(s, ctx.route, cycle, ctx.now)
-        moves, ms, solver = solve(pi)
+        moves, ms, solver = await asyncio.to_thread(solve, pi)
     else:
         pi, moves, ms, solver = pre
     rnd, twin = pi.rnd, pi.twin
@@ -478,6 +486,9 @@ async def draft(ctx: Ctx, kind: str, shop_id: uuid.UUID, lot_id: uuid.UUID, move
     ctx.session.add(doc)
     await ctx.session.flush()
     ctx.event("document.drafted", "document", doc.id, doc_payload(doc), shops=(shop_id,), version=doc.version)
+    if counterparty:  # the buyer of a clearance sale is the bill's recipient: it hears about it too
+        ctx.event("document.drafted", "document", doc.id, {**doc_payload(doc), "shop_id": str(counterparty)},
+                  shops=(counterparty,), version=doc.version, office=False)
     return doc
 
 
@@ -495,6 +506,12 @@ async def void_docs(ctx: Ctx, move_id: uuid.UUID) -> list[str]:
         ctx.session.add(doc)
         ctx.event("document.drafted", "document", doc.id, doc_payload(doc), shops=(doc.shop_id,), version=doc.version)
         out.append(doc.number)
+    for doc in (await ctx.session.exec(select(Document).where(Document.move_id == move_id,
+                                                              Document.status == "exported"))).all():
+        # Already exported (simulated Tally): the accountant must post a reversal; never changed silently.
+        audit(ctx.session, doc.distributor_id, None, "document.reversal_needed", "document", doc.id,
+              {"number": doc.number, "reason": "move cancelled"})
+        out.append(f"{doc.number} (exported: reversal needed)")
     return out
 
 
@@ -538,7 +555,10 @@ async def apply_answer(ctx: Ctx, req: Request, accepted: int, user: AppUser | No
     else:
         until = ctx.now + timedelta(days=DECLINE_MEMORY_DAYS)
         on = day_label(answered_at.astimezone(IST).date())
-        if req.status == "declined":
+        if req.status == "declined" and req.message_params.get("reduced"):
+            ctx.step(cycle, "decline", f"{who} does not want the smaller amount of {label}.", rnd,
+                     request_id=str(req.id))
+        elif req.status == "declined":
             await remember(ctx, req.shop_id, "decline", item_for(req), {"on": on}, f"said no to {label} on {on}", until,
                            req.id)
             ctx.step(cycle, "decline", f"{who} said no to {label}. Remembered: won't offer it to them for "
@@ -568,7 +588,7 @@ async def learn_answer_habits(ctx: Ctx, req: Request, channel: str) -> None:
     if mins is not None:
         await remember(ctx, req.shop_id, "answer_time", None, {"minutes": round(mins, 1)},
                        f"usually answers in {round(mins)} min", None, req.id)
-    if channel == "whatsapp" or req.whatsapp_at is not None:
+    if channel == "whatsapp":
         await remember(ctx, req.shop_id, "channel", None, {"channel": "whatsapp"}, "answers on WhatsApp", None, req.id)
 
 
@@ -587,6 +607,12 @@ async def resolve_lot(ctx: Ctx, cycle: AgentCycle, prop: Proposal, lot_id: uuid.
         for t in takes:
             if t.status == "pending":
                 await cancel_request(ctx, t, "holder_declined")
+    if give.status == "pending" and takes and all(t.status in ("declined", "expired", "cancelled") for t in takes):
+        # Every receiver said no: withdraw the question to the holder rather than leave it hanging.
+        await cancel_request(ctx, give, "offer_changed")
+        ctx.step(cycle, "decline", f"No shop wants this {give.message_params.get('item', 'stock')} now. Withdrew the "
+                                   f"question to {await ctx.shop_name(give.shop_id)}.", prop.round,
+                 request_id=str(give.id))
     if any(r.status == "pending" for r in [give, *takes]):
         return
     moves = {m.id: m for m in (await s.exec(select(Move).where(Move.proposal_id == prop.id, Move.lot_id == lot_id)
@@ -609,7 +635,7 @@ async def resolve_lot(ctx: Ctx, cycle: AgentCycle, prop: Proposal, lot_id: uuid.
         s.add(t)
         ctx.event("request.updated", "request", t.id, request_payload(t, "superseded"), shops=(t.shop_id,),
                   version=t.version)
-        params = {**t.message_params, "qty": alloc[str(t.move_id)]}
+        params = {**t.message_params, "qty": alloc[str(t.move_id)], "reduced": True}
         again = Request(distributor_id=t.distributor_id, proposal_id=prop.id, move_id=t.move_id, lot_id=t.lot_id,
                         shop_id=t.shop_id, kind="take", qty=alloc[str(t.move_id)], unit_price_paise=t.unit_price_paise,
                         message_key=t.message_key, message_params=params, lot_version=t.lot_version,
@@ -643,7 +669,7 @@ async def receiver_rates(s: AsyncSession, ctx: Ctx, shop_ids: set[uuid.UUID], mo
                          ) -> dict[uuid.UUID, float]:
     if not shop_ids or not moves:
         return {}
-    twin = await load_twin(s, ctx.route.id)
+    twin = await ctx.twin()
     item = next(iter(moves.values())).item_id
     return {sid: twin.rate(str(sid), item) for sid in shop_ids}
 
@@ -683,7 +709,7 @@ async def approve_move(ctx: Ctx, cycle: AgentCycle, m: Move, q: int, give: Reque
     m.status, m.approved_qty, m.version, m.updated_at = "approved", q, m.version + 1, ctx.now
     s.add(m)
     batch = (await s.exec(select(Batch.batch_code).join(Lot, Lot.batch_id == Batch.id).where(Lot.id == m.lot_id))).one()
-    twin_items = (await load_twin(s, ctx.route.id)).items
+    twin_items = (await ctx.twin()).items
     it = twin_items[m.item_id]
     if m.mode == "take_back":
         cn = await draft(ctx, "credit_note", m.from_shop_id, m.lot_id, m.id, None,
@@ -695,8 +721,14 @@ async def approve_move(ctx: Ctx, cycle: AgentCycle, m: Move, q: int, give: Reque
         clr = await draft(ctx, "clearance_bill", m.from_shop_id, m.lot_id, m.id, m.to_shop_id,
                           [line(m.item_id, it.label, batch, q, m.unit_price_paise // 100)])
         docs, kinds = [clr], "clearance bill"
-    answers = (await s.exec(select(Answer.user_id).join(Request, Request.id == Answer.request_id).where(
-        (Request.id == give.id) | ((Request.move_id == m.id) & (Request.kind == "take"))))).all()
+    # Who said yes: the receiver for this move, and the holder (this round, or an earlier round of the cycle
+    # when the agent reused that yes instead of asking again).
+    cycle_props = select(Proposal.id).where(Proposal.cycle_id == cycle.id)
+    answers = sorted({str(u) for u in (await s.exec(select(Answer.user_id).join(Request, Request.id == Answer.request_id)
+                                                    .where(((Request.move_id == m.id) & (Request.kind == "take"))
+                                                           | ((Request.kind == "give") & (Request.lot_id == m.lot_id)
+                                                              & col(Request.proposal_id).in_(cycle_props)
+                                                              & (Answer.accepted_qty > 0))))).all()})
     audit(s, m.distributor_id, None, "move.approved", "move", m.id,
           {"qty": q, "from_shop_id": m.from_shop_id, "to_shop_id": m.to_shop_id, "approved_by": list(answers),
            "documents": [d.number for d in docs]})
@@ -776,7 +808,8 @@ async def sweep(ctx: Ctx) -> int:
             await apply_answer(ctx, r, 0, None, ctx.now, None)
             n += 1
             continue
-        if r.reminded_at is None and age >= reminder_after(mem, r.shop_id):
+        window = r.expires_at - r.created_at  # an evening ask still gets a reminder before it expires
+        if r.reminded_at is None and age >= min(reminder_after(mem, r.shop_id), window / 2):
             r.reminded_at = ctx.now
             s.add(r)
             ctx.step(cycle, "remind", f"No answer yet from {who} about {r.qty} × {label}. Sent a reminder in the "
@@ -784,7 +817,7 @@ async def sweep(ctx: Ctx) -> int:
             ctx.event("request.updated", "request", r.id, request_payload(r, "reminder"), shops=(r.shop_id,),
                       version=r.version)
             n += 1
-        elif r.whatsapp_at is None and age >= timedelta(hours=WHATSAPP_AFTER_HOURS):
+        elif r.whatsapp_at is None and age >= min(timedelta(hours=WHATSAPP_AFTER_HOURS), window * 3 / 4):
             r.whatsapp_at = ctx.now
             s.add(r)
             ctx.step(cycle, "fallback", f"Still no answer from {who}. Sent the question on WhatsApp (Simulated: no "

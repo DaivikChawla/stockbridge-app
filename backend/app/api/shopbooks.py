@@ -121,6 +121,10 @@ async def send_reorder(suggestion_id: uuid.UUID, body: ReorderSend, request: Req
                                   .with_for_update().execution_options(populate_existing=True))).one()
     if fresh.status not in ("suggested", "edited"):
         raise ApiError(409, "already_sent", "This order was already sent")
+    route = await p.session.get(Route, shop.route_id)
+    if route is not None and fresh.for_on <= route_today(route):
+        raise ApiError(409, "suggestion_stale", "This suggestion is for a van day that has passed",
+                       "Ask for a new suggestion.")
     wanted = {ln.item_id: ln.qty for ln in body.lines}
     by_item: dict[str, list[dict]] = {}
     for ln in fresh.lines:
