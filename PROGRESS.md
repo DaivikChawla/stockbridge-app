@@ -16,6 +16,25 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-11-27 · p08 shop app screens · Parv (Claude Code)
+**Branch / PR:** p08-shop-screens · PR link in the PR list
+**Done:**
+- **17 boards, light and dark (34 PNGs, 8 MB total, each under 0.5 MB)** in `design/screens/shop/`, covering all 12 prompt screens: onboarding (language read out loud, mic, payment-alert and data consent, JanAI Café helper setup, catalogue from a bill photo tagged Simulated, mic refused → Manual), Home, Counter Auto (listening, live items, UPI arriving, saved), the one-tap question / doesn't add up / mic and alert failures, Manual (tiles, say items, keypad), Bills (list, detail, cash confirm), Requests (return, clearance, refused move, detail with what you get and why, Only some, approved, receiving shop), Stock (list, lot detail, helper stock check), Khata, Reorder within budget (Bansal), Weekly report, Settings (withdraw consent, demo tools), Network lost and back, plus a States board and English and Punjabi versions of Home, the one-tap question and Requests. Each board has motion notes (enter, select, success) and state rules. Overview: `design/screens/shop/index.html`.
+- **Copy single-sourced** in `design/screens/shop/src/strings.js` (317 strings, en/hi, pa for the shared strings and the 3 variant screens); `STRINGS.md` is generated per screen. Prompt 18 turns it into Android resources.
+- `design/screens/shop/DESIGN.md`: a section per screen (layout, components, states, strings), plus how the screens were made. Linked from `design/DESIGN.md` §6.
+- Google Stitch was skipped (no access), and Claude Design was not available. The screens are HTML mock-ups at 412 × 915 dp built only from the generated tokens, rendered with `design/screens/shop/render.sh`.
+
+**Not done / next step:**
+- **Native review of Hindi and Punjabi** (`design/screens/shop/STRINGS.md`). Punjabi is still missing for the screens outside the 3 variants (shown as "–"); add it in prompt 18.
+- Prompt 18: build these screens in Compose with `StockbridgeTheme`. Check 200 % font scale on the S24 (the mock-ups are at 100 %).
+- Dark-mode status containers are quite saturated on large cards (mismatch, home error). Consider re-tuning the tokens in a design-system pass.
+
+**Decisions:** none new (no stack or contract change). Horlicks expiry follows the PRD (17 Jan).
+**Gates:** design files only, no app code · no raw hex or em dashes in the mock-ups · plan: codex ✗ / agy ✗ (empty answers), checked by hand (`docs/reviews/2026-11-27-p08-plan-decision.md`) · design critique by a fresh reviewer: 15 points, 13 fixed, 2 kept with reasons (`docs/reviews/2026-11-27-p08-design-decision.md`) · CI: see the PR
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-11-27 · p07 design system · Parv (Claude Code)
 **Branch / PR:** p07-design-system · PR link in the PR list
 **Done:**
