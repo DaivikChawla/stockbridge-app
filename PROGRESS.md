@@ -22,7 +22,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - **`design/tokens.json`**, the single source, direction Bahi: every M3 colour role for light and dark (surface containers, inverse and fixed roles), extended brand/success/warning/info with containers, 6 chart colours; M3 type scale with emphasized weights, a shop override (body 16) and an Indic override (min 14, line height 1.5×, 1.3× for headings, no tracking); shape scale incl. the Expressive steps and a selection morph; spacing; elevation; expressive and standard springs (equal to material3 1.5.0 `MotionTokens`), web durations and easing.
 - **`node scripts/gen-tokens.mjs`** (no dependencies) writes the Android theme (`android/core/designsystem/.../theme/`: `Color.kt`, `Type.kt`, `Shape.kt`, `Spacing.kt`, `Motion.kt`, `Theme.kt` with `MaterialExpressiveTheme`) and the web tokens (`web/src/styles/tokens.css`: CSS variables, Tailwind v4 theme, shadcn variables; `web/src/styles/motion.ts`). `--check` runs in the web CI job; generation stops if any listed colour pair fails AA.
 - **Fonts:** UI type is now Noto Sans + Noto Sans Devanagari + Noto Sans Gurmukhi in every language, headings SemiBold; Inter dropped, Fraunces kept for the wordmark and deck only. Reasons in `design/brand/BRAND.md` §6 (amended). Web loads them with `next/font`.
-- Compose added to `core/designsystem` only (BOM 2026.11.01, material3 1.5.0 pinned, Compose compiler plugin 2.2.10). `@Preview` kitchen sink: light, dark, Hindi, Punjabi, 200 % font.
+- Compose added to `core/designsystem` only (BOM 2026.11.01, material3 1.5.0 pinned, Compose compiler plugin 2.2.10). Compose 1.13 needs compileSdk **37.1**, so every module now sets `compileSdkMinor = 1` (version catalog). `@Preview` kitchen sink: light, dark, Hindi, Punjabi, 200 % font.
 - `design/COMPONENTS.md` (every component in the prompt: purpose, states, Android API, web primitive, motion), `design/DESIGN.md`, component sheet and kitchen sinks (`design/system/`, rendered to `design/screens/system-*.png`, light and dark), Figma file **Stockbridge – Hand-off** (`design/FIGMA.md`).
 
 **Not done / next step:**
@@ -33,7 +33,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - Figma holds images only (View seat). Turn tokens into Figma variables if an editor seat appears.
 
 **Decisions:** UI fonts changed to the Noto family (BRAND §6; no stack change). Compose in `core/designsystem` is in the fixed stack.
-**Gates:** tokens generator + AA check ✓ · web lint/typecheck/build ✓ · android: CI only · backend untouched · plan: agy no answer, codex out of usage, checked against material3 1.5.0 sources · diff reviewed by a fresh subagent: no compile errors, 10 points all fixed (`docs/reviews/2026-11-27-p07-pr-decision.md`) · CI: see the PR
+**Gates:** tokens generator + AA check ✓ · web lint/typecheck/build ✓ · android: CI ✓ (first run failed on compileSdk 37.0, fixed) · backend CI ✓ · plan: agy no answer, codex out of usage, checked against material3 1.5.0 sources · diff reviewed by a fresh subagent: no compile errors, 10 points all fixed (`docs/reviews/2026-11-27-p07-pr-decision.md`) · CI: see the PR
 **Blockers / questions for Daivik:** none.
 
 ## 2026-11-27 · p06 brand · Parv (Claude Code)
