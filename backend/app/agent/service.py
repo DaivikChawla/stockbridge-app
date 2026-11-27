@@ -1,0 +1,928 @@
+"""The agent cycle on database rows (ARCHITECTURE §4, prompt 15).
+
+Every function here runs inside one route write (the route's asyncio lock and its row lock, one transaction),
+through `Ctx`. A crash rolls the whole step back; the cycle row keeps its status and lease, so the worker picks
+it up again after a restart. Each trace line is stored on the cycle and emitted as an `agent.step` event in
+the same transaction (outbox), written in plain English for the dashboard.
+
+Hard rules, checked here in code (never left to a model):
+- a move is approved only when the holder and the receiver both said yes;
+- units are reserved and budgets spent only at approval, each by a conditional update (a race → `offer_changed`);
+- a receiver's message carries only its own numbers;
+- documents are drafts; only an accountant approves their (simulated) export.
+"""
+from __future__ import annotations
+
+import math
+import time
+import uuid
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import func, update
+from sqlmodel import col, select
+from sqlmodel.ext.asyncio.session import AsyncSession
+
+from agent.rules import (
+    DECLINE_MEMORY_DAYS,
+    MAX_ROUNDS,
+    REMINDER_HOURS,
+    WHATSAPP_AFTER_HOURS,
+    Take,
+    allocate,
+    ask_text,
+    day_label,
+    next_visit,
+)
+from app.models.tables import (
+    AgentCycle,
+    Answer,
+    AppUser,
+    Batch,
+    Distributor,
+    Document,
+    Lot,
+    Move,
+    Proposal,
+    Request,
+    Route,
+    RoutePlan,
+    Shop,
+    ShopMemory,
+    Stop,
+    UserScope,
+)
+from app.writes import EventDraft, audit
+from planner.planner import Move as PlannedMove
+from planner.planner import cp_model, plan
+from twin.store import IST, ist_midnight, km_from_depot, load_twin, route_today
+from twin.twin import Lot as TwinLot
+from twin.twin import RouteTwin
+
+FINAL = ("accepted", "partial", "declined", "cancelled", "expired")
+LIVE_MOVES = ("approved", "picked_up", "delivered")
+DOC_PREFIX = {"credit_note": "CN", "invoice": "INV", "clearance_bill": "CLR", "brand_claim": "CLM"}
+
+
+@dataclass
+class Ctx:
+    session: AsyncSession
+    route: Route
+    now: datetime
+    actor: uuid.UUID | None = None  # None = the agent
+    drafts: list[EventDraft] = field(default_factory=list)
+    _shops: dict[uuid.UUID, Shop] | None = None
+    _dist: Distributor | None = None
+
+    @property
+    def today(self) -> date:
+        return route_today(self.route)
+
+    @property
+    def route_ch(self) -> str:
+        return f"route:{self.route.id}"
+
+    def event(self, type_: str, entity: str, entity_id: Any, payload: dict, *, shops: tuple = (),
+              version: int | None = None, office: bool = True) -> None:
+        aud = ([self.route_ch] if office else []) + [f"shop:{s}" for s in shops if s]
+        self.drafts.append(EventDraft(type=type_, entity=entity, entity_id=str(entity_id), audiences=aud,
+                                      payload=payload, entity_version=version))
+
+    def step(self, cycle: AgentCycle, step: str, msg: str, rnd: int | None = None, **data: Any) -> None:
+        line = {"at": self.now.isoformat(), "step": step, "msg": msg, "round": rnd, "data": data}
+        cycle.trace = [*cycle.trace, line]  # a new list, so the JSONB column is written
+        self.session.add(cycle)
+        # agent.step goes to the office only: trace lines quote shops' selling rates (projection: never shops).
+        self.event("agent.step", "agent_cycle", cycle.id, {"cycle_id": str(cycle.id), "round": rnd, "step": step,
+                                                           "msg": msg, "data": data})
+
+    async def shops(self) -> dict[uuid.UUID, Shop]:
+        if self._shops is None:
+            rows = (await self.session.exec(select(Shop).where(Shop.route_id == self.route.id))).all()
+            self._shops = {s.id: s for s in rows}
+        return self._shops
+
+    async def shop_name(self, shop_id: uuid.UUID) -> str:
+        s = (await self.shops()).get(shop_id)
+        return s.name if s else "a shop"
+
+    async def dist(self) -> Distributor:
+        if self._dist is None:
+            self._dist = (await self.session.exec(select(Distributor).where(
+                Distributor.id == self.route.distributor_id).with_for_update())).one()
+        return self._dist
+
+
+def _uuid(s: str) -> uuid.UUID:
+    return uuid.UUID(s)
+
+
+def plural(n: int, word: str) -> str:
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
+def _is_virtual(lot_id: str) -> bool:
+    return lot_id.startswith("in:")
+
+
+# ---------------------------------------------------------------- twin with stock on its way
+
+
+async def load_route_twin(session: AsyncSession, route: Route) -> RouteTwin:
+    """The route twin plus stock already approved to arrive at each receiver (a virtual lot per live move), so
+    the planner never offers a shop more than it can sell including what is on its way."""
+    twin = await load_twin(session, route.id)
+    today = route_today(route)
+    rows = (await session.exec(select(Move, Batch).join(Lot, (Lot.id == Move.lot_id)).join(
+        Batch, Batch.id == Lot.batch_id).where(Move.distributor_id == route.distributor_id,
+                                               col(Move.status).in_(("approved", "picked_up")),
+                                               col(Move.to_shop_id).in_([_uuid(s) for s in twin.shops] or [uuid.uuid4()])
+                                               ))).all()
+    for m, b in rows:
+        twin.lots.append(TwinLot(id=f"in:{m.id}", shop_id=str(m.to_shop_id), item_id=m.item_id, batch=b.batch_code,
+                                 qty=m.approved_qty, expiry_day=(b.expiry_on - today).days))
+    return twin
+
+
+def real_risk(twin: RouteTwin) -> list[dict]:
+    return [r for r in twin.at_risk() if not _is_virtual(r["lot_id"])]
+
+
+# ---------------------------------------------------------------- memory
+
+
+async def active_memory(session: AsyncSession, shop_ids: list[uuid.UUID], now: datetime) -> list[ShopMemory]:
+    if not shop_ids:
+        return []
+    return list((await session.exec(select(ShopMemory).where(
+        col(ShopMemory.shop_id).in_(shop_ids),
+        (col(ShopMemory.expires_at).is_(None)) | (col(ShopMemory.expires_at) > now)))).all())
+
+
+async def remember(ctx: Ctx, shop_id: uuid.UUID, kind: str, item_id: str | None, value: dict, note: str,
+                   expires_at: datetime | None, source: uuid.UUID | None) -> ShopMemory:
+    s = ctx.session
+    row = (await s.exec(select(ShopMemory).where(ShopMemory.shop_id == shop_id, ShopMemory.kind == kind,
+                                                 func.coalesce(ShopMemory.item_id, "") == (item_id or ""))
+                        .with_for_update())).first()
+    if row is None:
+        row = ShopMemory(distributor_id=ctx.route.distributor_id, shop_id=shop_id, kind=kind, item_id=item_id,
+                         value=value, note=note, expires_at=expires_at, source_request_id=source)
+    else:
+        row.value, row.note, row.expires_at, row.source_request_id = value, note, expires_at, source
+        row.version += 1
+        row.updated_at = ctx.now
+    s.add(row)
+    return row
+
+
+async def answer_minutes(session: AsyncSession, shop_id: uuid.UUID) -> float | None:
+    """Median minutes from ask to answer over the shop's last 10 answers."""
+    rows = (await session.exec(select(Request.created_at, Answer.answered_at).join(
+        Answer, Answer.request_id == Request.id).where(Request.shop_id == shop_id)
+        .order_by(col(Answer.answered_at).desc()).limit(10))).all()
+    mins = sorted(max(0.0, (a - c).total_seconds() / 60) for c, a in rows)
+    if not mins:
+        return None
+    mid = len(mins) // 2
+    return mins[mid] if len(mins) % 2 else (mins[mid - 1] + mins[mid]) / 2
+
+
+def reminder_after(mem: list[ShopMemory], shop_id: uuid.UUID) -> timedelta:
+    """Remind after REMINDER_HOURS, or twice the shop's usual answer time if it is a slow answerer."""
+    usual = next((m.value.get("minutes") for m in mem if m.shop_id == shop_id and m.kind == "answer_time"), None)
+    hours = max(REMINDER_HOURS, 2 * (usual or 0) / 60)
+    return timedelta(hours=hours)
+
+
+def prefers_whatsapp(mem: list[ShopMemory], shop_id: uuid.UUID) -> bool:
+    return any(m.shop_id == shop_id and m.kind == "channel" and m.value.get("channel") == "whatsapp" for m in mem)
+
+
+# ---------------------------------------------------------------- start and plan
+
+
+async def open_cycle(session: AsyncSession, route_id: uuid.UUID) -> AgentCycle | None:
+    return (await session.exec(select(AgentCycle).where(
+        AgentCycle.route_id == route_id, col(AgentCycle.status).not_in(("done", "failed"))))).first()
+
+
+def new_cycle(ctx: Ctx, trigger: str) -> AgentCycle:
+    cycle = AgentCycle(distributor_id=ctx.route.distributor_id, route_id=ctx.route.id, status="pending",
+                       trigger=trigger, started_at=ctx.now)
+    ctx.session.add(cycle)
+    ctx.event("agent.cycle_started", "agent_cycle", cycle.id, {"cycle_id": str(cycle.id), "round": 0,
+                                                               "status": "pending", "trigger": trigger})
+    return cycle
+
+
+async def cycle_requests(session: AsyncSession, cycle_id: uuid.UUID) -> list[tuple[Request, Proposal]]:
+    return list((await session.exec(select(Request, Proposal).join(Proposal, Proposal.id == Request.proposal_id)
+                                    .where(Proposal.cycle_id == cycle_id).order_by(Proposal.round, Request.id))).all())
+
+
+async def cycle_moves(session: AsyncSession, cycle_id: uuid.UUID) -> list[Move]:
+    return list((await session.exec(select(Move).join(Proposal, Proposal.id == Move.proposal_id)
+                                    .where(Proposal.cycle_id == cycle_id))).all())
+
+
+@dataclass
+class PlanInput:
+    rnd: int
+    twin: RouteTwin
+    risk: list[dict]
+    lots: list[dict]
+    excluded: set[tuple[str, str]]
+    caps: dict[tuple[str, str], int]
+    agreed_left: dict[str, int]
+    memory_lines: list[tuple[str, dict]]
+
+
+async def plan_input(session: AsyncSession, route: Route, cycle: AgentCycle, now: datetime) -> PlanInput:
+    """Everything the planner needs, read from rows: the twin, this cycle's answers and long-term memory."""
+    rnd = (await session.exec(select(func.count()).select_from(Proposal).where(Proposal.cycle_id == cycle.id))).one() + 1
+    twin = await load_route_twin(session, route)
+    risk = real_risk(twin)
+    reqs = await cycle_requests(session, cycle.id)
+    answers = {a.request_id: a for a in (await session.exec(select(Answer).where(
+        col(Answer.request_id).in_([r.id for r, _ in reqs] or [uuid.uuid4()])))).all()}
+
+    excluded: set[tuple[str, str]] = set()
+    caps: dict[tuple[str, str], int] = {}
+    locked: set[str] = set()
+    agreed: dict[str, int] = {}
+    for r, _ in reqs:
+        key = (str(r.shop_id), item_of(twin, r.lot_id))
+        if r.kind == "take" and r.status in ("declined", "expired"):
+            excluded.add(key)
+        elif r.kind == "take" and r.status == "partial":
+            caps[key] = 0  # took what it wanted this cycle; don't offer it more now
+        elif r.kind == "give" and r.status in ("declined", "expired"):
+            locked.add(str(r.lot_id))
+        if r.kind == "give" and r.id in answers and r.status in ("accepted", "partial"):
+            agreed[str(r.lot_id)] = agreed.get(str(r.lot_id), 0) + answers[r.id].accepted_qty
+    used: dict[str, int] = {}
+    for m in await cycle_moves(session, cycle.id):
+        if m.status in LIVE_MOVES:
+            used[str(m.lot_id)] = used.get(str(m.lot_id), 0) + m.approved_qty
+    agreed_left = {lot: n - used.get(lot, 0) for lot, n in agreed.items()}
+
+    memory_lines: list[tuple[str, dict]] = []
+    names = {sid: s.name for sid, s in twin.shops.items()}
+    movable_items = {r["item_id"] for r in risk if r["mode"] in ("take_back", "clearance")}
+    for mrow in await active_memory(session, [_uuid(s) for s in twin.shops], now):
+        sid, item = str(mrow.shop_id), mrow.item_id
+        if mrow.kind == "decline" and item:
+            excluded.add((sid, item))
+            if item in movable_items:
+                until = mrow.expires_at.astimezone(IST).date() if mrow.expires_at else None
+                memory_lines.append((f"Remembered: {names.get(sid, 'a shop')} {mrow.note}. Not offering it to them"
+                                     + (f" until {day_label(until)}." if until else "."),
+                                     {"shop_id": sid, "item_id": item, "kind": "decline", "memory_id": str(mrow.id)}))
+        elif mrow.kind == "cap" and item:
+            n = int(mrow.value.get("qty", 0))
+            caps[(sid, item)] = min(caps.get((sid, item), n), n)
+            if item in movable_items:
+                memory_lines.append((f"Remembered: {names.get(sid, 'a shop')} {mrow.note}. Offering at most {n}.",
+                                     {"shop_id": sid, "item_id": item, "kind": "cap", "memory_id": str(mrow.id)}))
+
+    lots = []
+    for r in risk:
+        if r["mode"] not in ("take_back", "clearance") or r["lot_id"] in locked:
+            continue
+        if r["lot_id"] in agreed_left:
+            left = agreed_left[r["lot_id"]]
+            if left <= 0:
+                continue  # the holder's yes is used up; asking again would be a new ask, not this cycle's
+            r = {**r, "unsold": min(r["unsold"], left)}
+        lots.append(r)
+    return PlanInput(rnd, twin, risk, lots, excluded, caps, agreed_left, memory_lines)
+
+
+def item_of(twin: RouteTwin, lot_id: uuid.UUID) -> str:
+    lot = next((lt for lt in twin.lots if lt.id == str(lot_id)), None)
+    return lot.item_id if lot else ""
+
+
+def solve(pi: PlanInput) -> tuple[list[PlannedMove], int, str]:
+    t = time.perf_counter()
+    moves, _ = plan(pi.twin, excluded=pi.excluded, caps=pi.caps, lots=pi.lots)
+    return moves, int((time.perf_counter() - t) * 1000), "cp_sat" if cp_model else "greedy"
+
+
+async def run_round(ctx: Ctx, cycle: AgentCycle, pre: tuple[PlanInput, list[PlannedMove], int, str] | None = None
+                    ) -> None:
+    """One planning round: detect and refuse on round 1, then plan, write moves and ask. `pre` is a plan solved
+    outside the lock; the caller only passes it when nothing on the route changed since it was read."""
+    s = ctx.session
+    if pre is None:
+        pi = await plan_input(s, ctx.route, cycle, ctx.now)
+        moves, ms, solver = solve(pi)
+    else:
+        pi, moves, ms, solver = pre
+    rnd, twin = pi.rnd, pi.twin
+    cycle.status, cycle.lease_until = "running", None
+    if rnd == 1:
+        await detect_and_refuse(ctx, cycle, twin, pi.risk)
+        for msg, data in pi.memory_lines:
+            ctx.step(cycle, "memory", msg, rnd, **data)
+    else:
+        ctx.step(cycle, "replan", f"Re-planning round {rnd} around the answers. Owners who already agreed are not "
+                                  "asked again.", rnd)
+    if rnd > MAX_ROUNDS:
+        await finish(ctx, cycle, f"Stopped after {MAX_ROUNDS} rounds. Anything still unplaced waits for next week.")
+        return
+    if not moves:
+        ctx.step(cycle, "plan", f"Round {rnd}: nothing more can be moved safely ({ms} ms).", rnd, solve_ms=ms)
+        await finish(ctx, cycle)
+        return
+
+    prop = Proposal(distributor_id=ctx.route.distributor_id, cycle_id=cycle.id, round=rnd, solver=solver,
+                    solve_ms=ms, status="asking")
+    s.add(prop)
+    await s.flush()
+    van = next_visit(ctx.route.visit_days, ctx.today, twin.policy.lead_days)
+    expires = ist_midnight(van)
+    ctx.step(cycle, "plan", f"Round {rnd}: {len(moves)} moves planned in {ms} ms ({'OR-Tools CP-SAT' if solver == 'cp_sat' else 'greedy'}"
+                            "), inside each shop's weekly budget and selling speed, none expiring on the next shelf.",
+             rnd, solve_ms=ms, solver=solver, moves=[m.to_dict() for m in moves])
+
+    lot_rows = {lt.id: lt for lt in (await s.exec(select(Lot).where(
+        col(Lot.id).in_([_uuid(m.lot_id) for m in moves])))).all()}
+    mem = await active_memory(s, list({_uuid(m.to_shop) for m in moves} | {_uuid(m.from_shop) for m in moves}), ctx.now)
+    by_lot: dict[str, list[tuple[PlannedMove, Move]]] = {}
+    for m in moves:
+        row = Move(distributor_id=ctx.route.distributor_id, proposal_id=prop.id, lot_id=_uuid(m.lot_id),
+                   from_shop_id=_uuid(m.from_shop), to_shop_id=_uuid(m.to_shop), item_id=m.item_id, mode=m.mode,
+                   planned_qty=m.qty, unit_price_paise=m.unit_price * 100, status="proposed", run_on=van)
+        s.add(row)
+        by_lot.setdefault(m.lot_id, []).append((m, row))
+    await s.flush()
+
+    for lot_id, group in by_lot.items():
+        m0 = group[0][0]
+        total = sum(m.qty for m, _ in group)
+        it = twin.items[m0.item_id]
+        expiry = ctx.today + timedelta(days=m0.days_to_expiry)
+        lot = lot_rows[_uuid(lot_id)]
+        text, params = ask_text("give", m0.mode, total, it.label, m0.batch, expiry, it.unit_cost, m0.unit_price,
+                                twin.rate(m0.from_shop, m0.item_id) * 7, van)
+        params["item_id"] = m0.item_id
+        give = Request(distributor_id=ctx.route.distributor_id, proposal_id=prop.id, lot_id=lot.id,
+                       shop_id=lot.shop_id, kind="give", qty=total, unit_price_paise=m0.unit_price * 100,
+                       message_key=f"request.give.{m0.mode}", message_params=params, lot_version=lot.version,
+                       expires_at=expires, status="pending")
+        holder = await ctx.shop_name(lot.shop_id)
+        if pi.agreed_left.get(lot_id, 0) >= total:
+            give.status = "accepted"
+            ctx.step(cycle, "memory", f"{holder} already agreed to give this {it.label}; not asking again.", rnd,
+                     lot_id=lot_id)
+            s.add(give)
+        else:
+            s.add(give)
+            await ask(ctx, cycle, give, holder, text, mem, rnd)
+        for m, row in group:
+            ttext, tparams = ask_text("take", m.mode, m.qty, it.label, m.batch, expiry, it.unit_cost, m.unit_price,
+                                      twin.rate(m.to_shop, m.item_id) * 7, van)
+            tparams["item_id"] = m.item_id
+            take = Request(distributor_id=ctx.route.distributor_id, proposal_id=prop.id, move_id=row.id,
+                           lot_id=lot.id, shop_id=row.to_shop_id, kind="take", qty=m.qty,
+                           unit_price_paise=m.unit_price * 100, message_key=f"request.take.{m.mode}",
+                           message_params=tparams, lot_version=lot.version, expires_at=expires, status="pending")
+            s.add(take)
+            await ask(ctx, cycle, take, await ctx.shop_name(row.to_shop_id), ttext, mem, rnd)
+    cycle.status = "waiting_answers"
+    s.add(cycle)
+
+
+async def ask(ctx: Ctx, cycle: AgentCycle, r: Request, shop: str, text: str, mem: list[ShopMemory], rnd: int) -> None:
+    await ctx.session.flush()
+    ctx.step(cycle, "ask", f"Asked {shop} in the app: {text}", rnd, request_id=str(r.id), shop_id=str(r.shop_id),
+             kind=r.kind)
+    ctx.event("request.created", "request", r.id, request_payload(r), shops=(r.shop_id,), version=r.version)
+    if prefers_whatsapp(mem, r.shop_id):
+        r.whatsapp_at = ctx.now
+        ctx.step(cycle, "fallback", f"{shop} usually answers on WhatsApp: sent the same question there too "
+                                    "(Simulated: no message leaves the server).", rnd, request_id=str(r.id))
+        audit(ctx.session, ctx.route.distributor_id, None, "message.whatsapp_simulated", "request", r.id,
+              {"shop_id": r.shop_id, "reason": "preferred_channel"})
+
+
+def request_payload(r: Request, reason: str | None = None) -> dict:
+    out = {"request_id": str(r.id), "shop_id": str(r.shop_id), "kind": r.kind, "qty": r.qty, "status": r.status,
+           "unit_price_paise": r.unit_price_paise, "message_key": r.message_key, "message_params": r.message_params,
+           "expires_at": r.expires_at.isoformat(), "lot_id": str(r.lot_id),
+           "move_id": str(r.move_id) if r.move_id else None, "cancel_reason": r.cancel_reason}
+    if reason:
+        out["reason"] = reason
+    return out
+
+
+async def detect_and_refuse(ctx: Ctx, cycle: AgentCycle, twin: RouteTwin, risk: list[dict]) -> None:
+    total = sum(r["value_at_risk"] for r in risk)
+    cycle.at_risk = risk
+    cycle.value_at_risk_paise = total * 100
+    shops = len({r["shop_id"] for r in risk})
+    ctx.step(cycle, "detect", f"{len(risk)} lots in {shops} shops will not sell before expiry: ₹{total:,} at risk.", 1,
+             value_at_risk_paise=total * 100, lot_ids=[r["lot_id"] for r in risk])
+    for r in risk:
+        if r["mode"] not in ("claim", "expired"):
+            continue
+        it = twin.items[r["item_id"]]
+        name = await ctx.shop_name(_uuid(r["shop_id"]))
+        days = r["days_to_expiry"]
+        why = "it has expired" if days <= 0 else f"{days} days left, it would expire on the next shelf too"
+        existing = (await ctx.session.exec(select(Document).where(
+            Document.lot_id == _uuid(r["lot_id"]), Document.type == "brand_claim",
+            col(Document.status).not_in(("void",))))).first()
+        if existing:
+            ctx.step(cycle, "refuse", f"Won't move {it.label} at {name}: {why}. Brand claim {existing.number} is "
+                                      "already drafted.", 1, lot_id=r["lot_id"], document_id=str(existing.id))
+            continue
+        doc = await draft(ctx, "brand_claim", _uuid(r["shop_id"]), _uuid(r["lot_id"]), None, None,
+                          [line(r["item_id"], it.label, r["batch"], r["unsold"], it.unit_cost)])
+        ctx.step(cycle, "refuse", f"Won't move {it.label} at {name}: {why}. Drafted brand claim {doc.number} "
+                                  f"(₹{r['unsold'] * it.unit_cost:,}) for the accountant instead.", 1,
+                 lot_id=r["lot_id"], document_id=str(doc.id))
+
+
+async def finish(ctx: Ctx, cycle: AgentCycle, why: str | None = None) -> None:
+    moves = [m for m in await cycle_moves(ctx.session, cycle.id) if m.status in LIVE_MOVES]
+    saved = sum(m.approved_qty * m.unit_price_paise for m in moves) // 100
+    msg = why or "All owners answered. Plan complete."
+    ctx.step(cycle, "done", f"{msg} {len(moves)} moves approved, ₹{saved:,} of stock moving to shops that will "
+                            "sell it.", None, approved_moves=len(moves))
+    cycle.status, cycle.finished_at, cycle.lease_until = "done", ctx.now, None
+    ctx.session.add(cycle)
+
+
+# ---------------------------------------------------------------- documents
+
+
+def line(item_id: str, name: str, batch: str, qty: int, unit_rupees: int) -> dict:
+    return {"item_id": item_id, "name": name, "batch_code": batch, "qty": qty, "unit_price_paise": unit_rupees * 100,
+            "amount_paise": qty * unit_rupees * 100}
+
+
+async def draft(ctx: Ctx, kind: str, shop_id: uuid.UUID, lot_id: uuid.UUID, move_id: uuid.UUID | None,
+                counterparty: uuid.UUID | None, lines: list[dict]) -> Document:
+    dist = await ctx.dist()
+    prefix = DOC_PREFIX[kind]
+    n = int(dist.doc_seq.get(prefix, 101))
+    dist.doc_seq = {**dist.doc_seq, prefix: n + 1}
+    ctx.session.add(dist)
+    doc = Document(distributor_id=dist.id, type=kind, number=f"{prefix}-{n}", shop_id=shop_id,
+                   counterparty_shop_id=counterparty, move_id=move_id, lot_id=lot_id, lines=lines,
+                   amount_paise=sum(ln["amount_paise"] for ln in lines), status="draft")
+    ctx.session.add(doc)
+    await ctx.session.flush()
+    ctx.event("document.drafted", "document", doc.id, doc_payload(doc), shops=(shop_id,), version=doc.version)
+    return doc
+
+
+def doc_payload(doc: Document) -> dict:
+    return {"document_id": str(doc.id), "kind": doc.type, "number": doc.number, "status": doc.status,
+            "shop_id": str(doc.shop_id), "counterparty_shop_id": str(doc.counterparty_shop_id) if doc.counterparty_shop_id else None,
+            "move_id": str(doc.move_id) if doc.move_id else None, "total_paise": doc.amount_paise, "lines": doc.lines}
+
+
+async def void_docs(ctx: Ctx, move_id: uuid.UUID) -> list[str]:
+    out = []
+    for doc in (await ctx.session.exec(select(Document).where(Document.move_id == move_id,
+                                                               Document.status == "draft"))).all():
+        doc.status, doc.version, doc.updated_at = "void", doc.version + 1, ctx.now
+        ctx.session.add(doc)
+        ctx.event("document.drafted", "document", doc.id, doc_payload(doc), shops=(doc.shop_id,), version=doc.version)
+        out.append(doc.number)
+    return out
+
+
+# ---------------------------------------------------------------- answers and lot resolution
+
+
+async def apply_answer(ctx: Ctx, req: Request, accepted: int, user: AppUser | None, answered_at: datetime,
+                       idem_key: uuid.UUID | None, channel: str = "app") -> AgentCycle:
+    """An owner answered (or the request expired: user None). Resolves the lot when all its requests are final,
+    then re-plans or finishes the cycle when the whole round is final."""
+    s = ctx.session
+    prop = await s.get(Proposal, req.proposal_id)
+    assert prop is not None
+    cycle = (await s.exec(select(AgentCycle).where(AgentCycle.id == prop.cycle_id).with_for_update())).one()
+    rnd = prop.round
+    accepted = max(0, min(int(accepted), req.qty))
+    who = await ctx.shop_name(req.shop_id)
+    label = req.message_params.get("item", "the item")
+    if user is None:
+        req.status, req.cancel_reason = "expired", "expired"
+    else:
+        req.status = "accepted" if accepted == req.qty else ("declined" if accepted == 0 else "partial")
+        s.add(Answer(distributor_id=req.distributor_id, request_id=req.id, user_id=user.id, accepted_qty=accepted,
+                     answered_at=answered_at, idempotency_key=idem_key or uuid.uuid4(), channel=channel))
+        audit(s, req.distributor_id, user.id, f"request.{req.status}", "request", req.id,
+              {"kind": req.kind, "qty": req.qty, "accepted_qty": accepted, "shop_id": req.shop_id, "channel": channel})
+    req.version += 1
+    req.updated_at = ctx.now
+    s.add(req)
+    ctx.event("request.answered", "request", req.id, request_payload(req), shops=(req.shop_id,), version=req.version)
+
+    if user is None:
+        ctx.step(cycle, "expire", f"No answer from {who} about {req.qty} × {label} by the deadline. Treating it as "
+                                  "a no and planning around it.", rnd, request_id=str(req.id))
+    elif req.kind == "give":
+        if req.status == "declined":
+            ctx.step(cycle, "decline", f"{who} wants to keep the {label}. Cancelling its offers to other shops.",
+                     rnd, request_id=str(req.id))
+        else:
+            ctx.step(cycle, "approve", f"{who} agreed to give {accepted} × {label}.", rnd, request_id=str(req.id))
+    else:
+        until = ctx.now + timedelta(days=DECLINE_MEMORY_DAYS)
+        on = day_label(answered_at.astimezone(IST).date())
+        if req.status == "declined":
+            await remember(ctx, req.shop_id, "decline", item_for(req), {"on": on}, f"said no to {label} on {on}", until,
+                           req.id)
+            ctx.step(cycle, "decline", f"{who} said no to {label}. Remembered: won't offer it to them for "
+                                       f"{DECLINE_MEMORY_DAYS} days.", rnd, request_id=str(req.id))
+        elif req.status == "partial":
+            await remember(ctx, req.shop_id, "cap", item_for(req), {"qty": accepted, "on": on},
+                           f"took only {accepted} × {label} on {on}", until, req.id)
+            ctx.step(cycle, "partial", f"{who} accepted only {accepted} of {req.qty} × {label}. Remembered: offer "
+                                       f"them at most {accepted} next time.", rnd, request_id=str(req.id))
+        else:
+            ctx.step(cycle, "approve", f"{who} accepted {accepted} × {label}.", rnd, request_id=str(req.id))
+    if user is not None:
+        await learn_answer_habits(ctx, req, channel)
+
+    await resolve_lot(ctx, cycle, prop, req.lot_id)
+    await close_round_if_final(ctx, cycle, prop)
+    return cycle
+
+
+def item_for(req: Request) -> str | None:
+    return req.message_params.get("item_id")
+
+
+async def learn_answer_habits(ctx: Ctx, req: Request, channel: str) -> None:
+    await ctx.session.flush()
+    mins = await answer_minutes(ctx.session, req.shop_id)
+    if mins is not None:
+        await remember(ctx, req.shop_id, "answer_time", None, {"minutes": round(mins, 1)},
+                       f"usually answers in {round(mins)} min", None, req.id)
+    if channel == "whatsapp" or req.whatsapp_at is not None:
+        await remember(ctx, req.shop_id, "channel", None, {"channel": "whatsapp"}, "answers on WhatsApp", None, req.id)
+
+
+async def resolve_lot(ctx: Ctx, cycle: AgentCycle, prop: Proposal, lot_id: uuid.UUID) -> None:
+    """When every request for this lot in this round is final: share the holder's yes among the receivers who
+    said yes, and approve those moves. A receiver who would get less than it accepted is asked again for the
+    smaller number (never a silent cut)."""
+    s = ctx.session
+    reqs = list((await s.exec(select(Request).where(Request.proposal_id == prop.id, Request.lot_id == lot_id)
+                              .with_for_update())).all())
+    give = next((r for r in reqs if r.kind == "give"), None)
+    takes = [r for r in reqs if r.kind == "take" and r.cancel_reason != "superseded"]
+    if give is None:
+        return
+    if give.status in ("declined", "expired"):
+        for t in takes:
+            if t.status == "pending":
+                await cancel_request(ctx, t, "holder_declined")
+    if any(r.status == "pending" for r in [give, *takes]):
+        return
+    moves = {m.id: m for m in (await s.exec(select(Move).where(Move.proposal_id == prop.id, Move.lot_id == lot_id)
+                                            .with_for_update())).all()}
+    if all(m.status != "proposed" for m in moves.values()):
+        return  # already resolved
+    supply = give.qty if give.status == "accepted" else (
+        (await s.exec(select(Answer.accepted_qty).where(Answer.request_id == give.id))).first() or 0)
+    if give.status in ("declined", "expired", "cancelled"):
+        supply = 0
+    yes = [t for t in takes if t.status in ("accepted", "partial")]
+    twin_rates = await receiver_rates(s, ctx, {t.shop_id for t in yes}, moves)
+    accepted = {t.id: (t.qty if t.status == "accepted" else await answered_qty(s, t)) for t in yes}
+    alloc = allocate(supply, [Take(str(t.id), str(t.move_id), accepted[t.id], twin_rates.get(t.shop_id, 0.0))
+                              for t in yes])
+    # A receiver cut short is asked again for the smaller number; the lot waits for that answer.
+    short = [t for t in yes if 0 < alloc[str(t.move_id)] < accepted[t.id]]
+    for t in short:
+        t.status, t.cancel_reason, t.version, t.updated_at = "cancelled", "superseded", t.version + 1, ctx.now
+        s.add(t)
+        ctx.event("request.updated", "request", t.id, request_payload(t, "superseded"), shops=(t.shop_id,),
+                  version=t.version)
+        params = {**t.message_params, "qty": alloc[str(t.move_id)]}
+        again = Request(distributor_id=t.distributor_id, proposal_id=prop.id, move_id=t.move_id, lot_id=t.lot_id,
+                        shop_id=t.shop_id, kind="take", qty=alloc[str(t.move_id)], unit_price_paise=t.unit_price_paise,
+                        message_key=t.message_key, message_params=params, lot_version=t.lot_version,
+                        expires_at=t.expires_at, status="pending")
+        s.add(again)
+        await ask(ctx, cycle, again, await ctx.shop_name(t.shop_id),
+                  f"The giving shop can spare only {again.qty} × {params.get('item')}. Still want {again.qty}?",
+                  await active_memory(s, [t.shop_id], ctx.now), prop.round)
+    if short:
+        return
+
+    approved_any = False
+    for mid, m in moves.items():
+        if m.status != "proposed":
+            continue
+        q = alloc.get(str(mid), 0)
+        if q <= 0:
+            await cancel_move(ctx, cycle, m, "offer_changed" if supply else "holder_declined", prop.round, quiet=True)
+            continue
+        if await approve_move(ctx, cycle, m, q, give, prop.round):
+            approved_any = True
+    if approved_any:
+        await rebuild_route_plans(ctx, cycle, {m.run_on for m in moves.values() if m.run_on})
+
+
+async def answered_qty(s: AsyncSession, r: Request) -> int:
+    return (await s.exec(select(Answer.accepted_qty).where(Answer.request_id == r.id))).first() or 0
+
+
+async def receiver_rates(s: AsyncSession, ctx: Ctx, shop_ids: set[uuid.UUID], moves: dict[uuid.UUID, Move]
+                         ) -> dict[uuid.UUID, float]:
+    if not shop_ids or not moves:
+        return {}
+    twin = await load_twin(s, ctx.route.id)
+    item = next(iter(moves.values())).item_id
+    return {sid: twin.rate(str(sid), item) for sid in shop_ids}
+
+
+async def cancel_request(ctx: Ctx, r: Request, reason: str) -> None:
+    r.status, r.cancel_reason, r.version, r.updated_at = "cancelled", reason, r.version + 1, ctx.now
+    ctx.session.add(r)
+    ctx.event("request.updated", "request", r.id, request_payload(r, reason), shops=(r.shop_id,), version=r.version)
+
+
+def move_payload(m: Move, reason: str | None = None, docs: list[str] | None = None) -> dict:
+    return {"move_id": str(m.id), "status": m.status, "from_shop_id": str(m.from_shop_id),
+            "to_shop_id": str(m.to_shop_id), "item_id": m.item_id, "lot_id": str(m.lot_id), "qty": m.planned_qty,
+            "approved_qty": m.approved_qty, "delivered_qty": m.delivered_qty, "document_ids": docs or [],
+            "reason": reason, "run_on": m.run_on.isoformat() if m.run_on else None}
+
+
+async def approve_move(ctx: Ctx, cycle: AgentCycle, m: Move, q: int, give: Request, rnd: int) -> bool:
+    """Both owners said yes: reserve the units and spend the receiver's budget, each by a conditional update."""
+    s = ctx.session
+    cost = q * m.unit_price_paise
+    async with s.begin_nested() as sp:
+        lot_ok = (await s.exec(update(Lot).where(Lot.id == m.lot_id, Lot.qty - Lot.reserved_qty >= q).values(
+            reserved_qty=Lot.reserved_qty + q, version=Lot.version + 1, updated_at=ctx.now))).rowcount
+        budget_ok = (await s.exec(update(Shop).where(
+            Shop.id == m.to_shop_id, Shop.spent_this_week_paise + cost <= Shop.weekly_budget_paise).values(
+            spent_this_week_paise=Shop.spent_this_week_paise + cost, version=Shop.version + 1,
+            updated_at=ctx.now))).rowcount
+        if not (lot_ok and budget_ok):
+            await sp.rollback()
+    if not (lot_ok and budget_ok):
+        why = "the stock was sold meanwhile" if not lot_ok else "it would go over their weekly budget now"
+        await cancel_move(ctx, cycle, m, "offer_changed", rnd, quiet=True)
+        ctx.step(cycle, "replan", f"Could not commit {q} × {m.item_id} to {await ctx.shop_name(m.to_shop_id)}: {why}. "
+                                  "The planner will try again.", rnd, move_id=str(m.id))
+        return False
+    m.status, m.approved_qty, m.version, m.updated_at = "approved", q, m.version + 1, ctx.now
+    s.add(m)
+    batch = (await s.exec(select(Batch.batch_code).join(Lot, Lot.batch_id == Batch.id).where(Lot.id == m.lot_id))).one()
+    twin_items = (await load_twin(s, ctx.route.id)).items
+    it = twin_items[m.item_id]
+    if m.mode == "take_back":
+        cn = await draft(ctx, "credit_note", m.from_shop_id, m.lot_id, m.id, None,
+                         [line(m.item_id, it.label, batch, q, it.unit_cost)])
+        inv = await draft(ctx, "invoice", m.to_shop_id, m.lot_id, m.id, None,
+                          [line(m.item_id, it.label, batch, q, m.unit_price_paise // 100)])
+        docs, kinds = [cn, inv], "credit note + fresh invoice"
+    else:
+        clr = await draft(ctx, "clearance_bill", m.from_shop_id, m.lot_id, m.id, m.to_shop_id,
+                          [line(m.item_id, it.label, batch, q, m.unit_price_paise // 100)])
+        docs, kinds = [clr], "clearance bill"
+    answers = (await s.exec(select(Answer.user_id).join(Request, Request.id == Answer.request_id).where(
+        (Request.id == give.id) | ((Request.move_id == m.id) & (Request.kind == "take"))))).all()
+    audit(s, m.distributor_id, None, "move.approved", "move", m.id,
+          {"qty": q, "from_shop_id": m.from_shop_id, "to_shop_id": m.to_shop_id, "approved_by": list(answers),
+           "documents": [d.number for d in docs]})
+    van = f"{m.run_on.strftime('%A')} {day_label(m.run_on)}" if m.run_on else "the next van"
+    ctx.step(cycle, "commit", f"{q} × {it.label}: {await ctx.shop_name(m.from_shop_id)} → "
+                              f"{await ctx.shop_name(m.to_shop_id)}. Both owners said yes; {kinds} drafted for the "
+                              f"accountant ({', '.join(d.number for d in docs)}). On {van}'s route.", rnd,
+             move_id=str(m.id), documents=[str(d.id) for d in docs])
+    ctx.event("move.committed", "move", m.id, move_payload(m, None, [str(d.id) for d in docs]),
+              shops=(m.from_shop_id, m.to_shop_id), version=m.version)
+    ctx.event("stock.changed", "lot", m.lot_id, {"shop_id": str(m.from_shop_id), "lot_ids": [str(m.lot_id)],
+                                                 "reason": "reserved"}, shops=(m.from_shop_id,))
+    return True
+
+
+async def cancel_move(ctx: Ctx, cycle: AgentCycle | None, m: Move, reason: str, rnd: int | None,
+                      quiet: bool = False) -> list[str]:
+    """Cancel a move. An approved one releases its reservation and budget and voids its drafts."""
+    s = ctx.session
+    voided: list[str] = []
+    if m.status == "approved":
+        await s.exec(update(Lot).where(Lot.id == m.lot_id).values(
+            reserved_qty=func.greatest(0, Lot.reserved_qty - m.approved_qty), version=Lot.version + 1,
+            updated_at=ctx.now))
+        await s.exec(update(Shop).where(Shop.id == m.to_shop_id).values(
+            spent_this_week_paise=func.greatest(0, Shop.spent_this_week_paise - m.approved_qty * m.unit_price_paise),
+            version=Shop.version + 1, updated_at=ctx.now))
+        voided = await void_docs(ctx, m.id)
+        ctx.event("stock.changed", "lot", m.lot_id, {"shop_id": str(m.from_shop_id), "lot_ids": [str(m.lot_id)],
+                                                     "reason": "released"}, shops=(m.from_shop_id,))
+    m.status, m.version, m.updated_at = "cancelled", m.version + 1, ctx.now
+    s.add(m)
+    ctx.event("move.updated", "move", m.id, move_payload(m, reason), shops=(m.from_shop_id, m.to_shop_id),
+              version=m.version)
+    return voided
+
+
+async def close_round_if_final(ctx: Ctx, cycle: AgentCycle, prop: Proposal) -> None:
+    s = ctx.session
+    await s.flush()
+    reqs = list((await s.exec(select(Request).where(Request.proposal_id == prop.id))).all())
+    if any(r.status == "pending" for r in reqs):
+        return
+    prop.status = "resolved"
+    s.add(prop)
+    moves = list((await s.exec(select(Move).where(Move.proposal_id == prop.id))).all())
+    replan = any((r.kind == "take" and r.status in ("declined", "partial", "expired"))
+                 or (r.kind == "give" and r.status in ("partial", "declined", "expired")) for r in reqs) \
+        or any(m.status == "cancelled" for m in moves)
+    if replan and cycle.status == "waiting_answers":
+        cycle.status, cycle.trigger, cycle.lease_until = "pending", "answer", None  # the worker plans round n+1
+        s.add(cycle)
+    elif cycle.status == "waiting_answers":
+        await finish(ctx, cycle)
+
+
+# ---------------------------------------------------------------- reminders, WhatsApp fallback, expiry
+
+
+async def sweep(ctx: Ctx) -> int:
+    """Reminders, then the (simulated) WhatsApp fallback, then expiry, for pending requests on this route.
+    Each is stamped on the request in the same transaction, so a restart never sends one twice."""
+    s = ctx.session
+    rows = list((await s.exec(select(Request, Proposal, AgentCycle).join(Proposal, Proposal.id == Request.proposal_id)
+                              .join(AgentCycle, AgentCycle.id == Proposal.cycle_id)
+                              .where(AgentCycle.route_id == ctx.route.id, Request.status == "pending")
+                              .order_by(Request.id).with_for_update(of=Request))).all())
+    mem = await active_memory(s, list({r.shop_id for r, _, _ in rows}), ctx.now)
+    n = 0
+    for r, prop, cycle in rows:
+        if r.status != "pending":
+            continue  # resolved by an earlier expiry in this sweep
+        who = await ctx.shop_name(r.shop_id)
+        age = ctx.now - r.created_at
+        label = r.message_params.get("item", "the item")
+        if ctx.now >= r.expires_at:
+            await apply_answer(ctx, r, 0, None, ctx.now, None)
+            n += 1
+            continue
+        if r.reminded_at is None and age >= reminder_after(mem, r.shop_id):
+            r.reminded_at = ctx.now
+            s.add(r)
+            ctx.step(cycle, "remind", f"No answer yet from {who} about {r.qty} × {label}. Sent a reminder in the "
+                                      "app.", prop.round, request_id=str(r.id))
+            ctx.event("request.updated", "request", r.id, request_payload(r, "reminder"), shops=(r.shop_id,),
+                      version=r.version)
+            n += 1
+        elif r.whatsapp_at is None and age >= timedelta(hours=WHATSAPP_AFTER_HOURS):
+            r.whatsapp_at = ctx.now
+            s.add(r)
+            ctx.step(cycle, "fallback", f"Still no answer from {who}. Sent the question on WhatsApp (Simulated: no "
+                                        "message leaves the server).", prop.round, request_id=str(r.id))
+            audit(s, r.distributor_id, None, "message.whatsapp_simulated", "request", r.id,
+                  {"shop_id": r.shop_id, "reason": "no_answer"})
+            n += 1
+    return n
+
+
+# ---------------------------------------------------------------- route plan and a failed stop
+
+
+async def driver_for(s: AsyncSession, route_id: uuid.UUID) -> uuid.UUID | None:
+    return (await s.exec(select(AppUser.id).join(UserScope, UserScope.user_id == AppUser.id).where(
+        UserScope.route_id == route_id, AppUser.role == "delivery_partner",
+        col(AppUser.disabled_at).is_(None)).order_by(AppUser.id))).first()
+
+
+async def rebuild_route_plans(ctx: Ctx, cycle: AgentCycle | None, days: set[date]) -> None:
+    """A new route plan version for each van day: pick-ups first, then drops, nearest next from the depot."""
+    s = ctx.session
+    driver = await driver_for(s, ctx.route.id)
+    shops = await ctx.shops()
+    for day in sorted(d for d in days if d):
+        moves = list((await s.exec(select(Move).where(Move.distributor_id == ctx.route.distributor_id,
+                                                      Move.run_on == day, Move.status == "approved",
+                                                      col(Move.from_shop_id).in_(list(shops)))
+                                   .order_by(Move.id))).all())
+        prev = (await s.exec(select(RoutePlan).where(RoutePlan.route_id == ctx.route.id, RoutePlan.run_on == day)
+                             .order_by(col(RoutePlan.version).desc()))).first()
+        if driver is None:
+            if cycle is not None:
+                ctx.step(cycle, "route", "No delivery partner is assigned to this route, so no route plan was made.")
+            return
+        version = (prev.version + 1) if prev else 1
+        rp = RoutePlan(distributor_id=ctx.route.distributor_id, route_id=ctx.route.id, run_on=day, version=version,
+                       driver_user_id=driver)
+        s.add(rp)
+        await s.flush()
+        pick: dict[uuid.UUID, list[Move]] = {}
+        drop: dict[uuid.UUID, list[Move]] = {}
+        for m in moves:
+            pick.setdefault(m.from_shop_id, []).append(m)
+            drop.setdefault(m.to_shop_id, []).append(m)
+        names = await item_names(s, ctx.route.distributor_id, {m.item_id for m in moves})
+        stops_out, pos, seq = [], (0.0, 0.0), 0
+        old_shops = set()
+        if prev:
+            old_shops = {st.shop_id for st in (await s.exec(select(Stop).where(Stop.route_plan_id == prev.id))).all()}
+        for action, group in (("pick_up", pick), ("drop", drop)):
+            left = set(group)
+            while left:
+                def dist_to(sid: uuid.UUID) -> float:
+                    x, y = km_from_depot(ctx.route.depot_lat, ctx.route.depot_lng, shops[sid].lat, shops[sid].lng)
+                    return math.hypot(x - pos[0], y - pos[1])
+                sid = min(left, key=lambda k: (dist_to(k), str(k)))
+                left.remove(sid)
+                pos = km_from_depot(ctx.route.depot_lat, ctx.route.depot_lng, shops[sid].lat, shops[sid].lng)
+                seq += 1
+                items = [{"move_id": str(m.id), "item_id": m.item_id, "name": names.get(m.item_id, m.item_id),
+                          "qty": m.approved_qty, "lot_id": str(m.lot_id), "kind": action} for m in group[sid]]
+                st = Stop(distributor_id=ctx.route.distributor_id, route_plan_id=rp.id, seq=seq, shop_id=sid,
+                          action=action, items=items, status="pending", changed_in_version=version)
+                s.add(st)
+                await s.flush()
+                sh = shops[sid]
+                stops_out.append({"stop_id": str(st.id), "shop_id": str(sid), "shop_name": sh.name,
+                                  "address": sh.address, "lat": sh.lat, "lng": sh.lng, "order": seq,
+                                  "status": "pending", "items": items})
+        removed = [str(x) for x in old_shops - {uuid.UUID(st["shop_id"]) for st in stops_out}]
+        payload = {"plan_id": str(rp.id), "version": version, "date": day.isoformat(), "stops": stops_out,
+                   "changed_stop_ids": [st["stop_id"] for st in stops_out], "removed_shop_ids": removed}
+        aud_shops = tuple({uuid.UUID(st["shop_id"]) for st in stops_out} | {uuid.UUID(x) for x in removed})
+        ctx.drafts.append(EventDraft(type="route.updated", entity="route_plan", entity_id=str(rp.id),
+                                     audiences=[ctx.route_ch, f"delivery:{ctx.route.id}"] +
+                                     [f"shop:{x}" for x in aud_shops], payload=payload, entity_version=version))
+        if cycle is not None:
+            ctx.step(cycle, "route", f"Route for {day.strftime('%A')} {day_label(day)} updated (version {version}): "
+                                     f"{plural(len(pick), 'pick-up')}, then {plural(len(drop), 'drop')}. Sent to the delivery app.",
+                     None, plan_id=str(rp.id), version=version)
+
+
+async def item_names(s: AsyncSession, distributor_id: uuid.UUID, ids: set[str]) -> dict[str, str]:
+    from app.models.tables import CatalogueItem
+    if not ids:
+        return {}
+    rows = (await s.exec(select(CatalogueItem).where(CatalogueItem.distributor_id == distributor_id,
+                                                     col(CatalogueItem.id).in_(list(ids))))).all()
+    return {c.id: f"{c.name} {c.pack}" for c in rows}
+
+
+async def fail_stop(ctx: Ctx, stop: Stop, reason: str) -> dict:
+    """The van could not finish a stop (shop closed). Its moves go to the next van day if the stock still sells in
+    time at the receiver; otherwise the move is cancelled (reservation released, drafts voided) and the lot goes
+    back to the planner. Both owners hear about it."""
+    s = ctx.session
+    rp = await s.get(RoutePlan, stop.route_plan_id)
+    assert rp is not None
+    stop.status, stop.fail_reason, stop.version, stop.updated_at = "retry", reason, stop.version + 1, ctx.now
+    s.add(stop)
+    dist = await ctx.dist()
+    min_sell = int((dist.policy or {}).get("min_sell_days", 7))
+    move_ids = [uuid.UUID(i["move_id"]) for i in stop.items]
+    moves = list((await s.exec(select(Move).where(col(Move.id).in_(move_ids), Move.status == "approved")
+                               .with_for_update())).all())
+    new_day = next_visit(ctx.route.visit_days, rp.run_on)
+    cycle = await open_cycle(s, ctx.route.id)
+    log_cycle = cycle or (await s.exec(select(AgentCycle).where(AgentCycle.route_id == ctx.route.id)
+                                       .order_by(col(AgentCycle.created_at).desc()))).first()
+    shop = await ctx.shop_name(stop.shop_id)
+    why = {"shop_closed": "the shop was closed", "owner_absent": "the owner was not there"}.get(reason, "of a problem")
+    moved, cancelled = [], []
+    for m in moves:
+        expiry = (await s.exec(select(Batch.expiry_on).join(Lot, Lot.batch_id == Batch.id)
+                               .where(Lot.id == m.lot_id))).one()
+        if (expiry - new_day).days < min_sell:
+            await cancel_move(ctx, log_cycle, m, "expires_before_next_visit", None)
+            cancelled.append(m)
+        else:
+            m.run_on, m.version, m.updated_at = new_day, m.version + 1, ctx.now
+            s.add(m)
+            ctx.event("move.updated", "move", m.id, move_payload(m, "rescheduled"),
+                      shops=(m.from_shop_id, m.to_shop_id), version=m.version)
+            moved.append(m)
+    audit(s, ctx.route.distributor_id, ctx.actor, "stop.failed", "stop", stop.id,
+          {"reason": reason, "rescheduled": [str(m.id) for m in moved], "cancelled": [str(m.id) for m in cancelled],
+           "next_visit_on": new_day})
+    if log_cycle is not None:
+        ctx.step(log_cycle, "recover", f"The van couldn't finish the stop at {shop} because {why}. "
+                                       f"{plural(len(moved), 'move')} go on {new_day.strftime('%A')} {day_label(new_day)}'s van "
+                                       f"instead; {len(cancelled)} would expire before then, so they are cancelled "
+                                       "and their drafts voided. Both owners were told.", None,
+                 stop_id=str(stop.id), rescheduled=len(moved), cancelled=len(cancelled))
+    if cancelled and cycle is None:
+        c = new_cycle(ctx, "recovery")
+        await s.flush()
+        ctx.step(c, "recover", "Planning again for stock freed by the failed stop.", None)
+    await rebuild_route_plans(ctx, log_cycle, {rp.run_on, new_day})
+    return {"rescheduled": [str(m.id) for m in moved], "cancelled": [str(m.id) for m in cancelled],
+            "next_visit_on": new_day}

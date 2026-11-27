@@ -126,6 +126,18 @@ Protocol and rules: `docs/ARCHITECTURE.md` §5 and ADR-015. Code: `app/realtime/
 - **Latency:** every response has `timings_ms`, and the log has one `capture.latency` line per stage set (no words or amounts). Live check: `docs/reviews/2026-11-27-p14-live-check.md`.
 - **UPI parser** (server copy, for tests): `capture/upi.py`; fixtures in `tests/test_capture_parse.py` are synthetic until real samples are collected.
 
+## The agent (prompt 15)
+
+- **Run it:** `POST /v1/routes/{route_id}/agent-cycles` (admin) queues a cycle; the worker in the API process claims it within 2 s. Progress arrives as `agent.step` events on the route stream; `GET /v1/agent-cycles/{id}` has the rounds, moves, requests and the trace. For a demo, `POST /v1/routes/{route_id}/agent/tick` runs the worker at once (with `{"now": …}` in demo mode to jump the clock for reminders and expiry).
+- **Owners:** `GET /v1/shops/{shop_id}/requests` is the inbox; `POST /v1/requests/{id}/answer {accepted_qty}` (0 = no, all = yes, between = "only N"). Only the shop's owner answers.
+- **Memory:** `GET /v1/shops/{shop_id}/memory`, `DELETE /v1/shop-memory/{id}` (the owner or the admin).
+- **Recovery:** reminders after 4 h, a WhatsApp fallback after 8 h (**Simulated**: nothing leaves the server), expiry at the start of the van day; `POST /v1/stops/{stop_id}/fail {reason}` from the delivery app.
+- **Route plan:** `GET /v1/routes/{route_id}/plan`. **Audit log:** `GET /v1/audit-events`.
+- **Documents:** `GET /v1/documents`, `GET /v1/documents/{id}/pdf` (draft PDF with GST fields), `POST /v1/documents/{id}/approve-export` (accountant only; **Simulated** Tally export). GST values are indicative: `docs_gen/gst.py`.
+- **Reorder:** `POST /v1/shops/{shop_id}/reorder-suggestions`, `POST /v1/reorder-suggestions/{id}/send {lines}`; the office reads `GET /v1/routes/{route_id}/reorders`.
+- **Khata:** `GET/POST /v1/shops/{shop_id}/khata`, `POST /v1/shops/{shop_id}/khata/heard {text}` ("Sharma ji 120 udhaar"). Never visible to the distributor.
+- Rules: `app/agent/service.py` (rows), `agent/rules.py`, `agent/reorder.py`, `agent/khata.py` (pure). ADR-017.
+
 ## Simulated Tally/Busy import
 
 `POST /v1/shops/{shop_id}/imports/tally` with a CSV file (`multipart/form-data`, field `file`, UTF-8, at most 500 rows

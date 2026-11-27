@@ -247,7 +247,9 @@ Product names and pack prices are common Indian MRPs, used only as realistic lab
 In the database the demo distributor is marked synthetic (`synthetic: true` on `/v1/me`), and the apps show a "Synthetic data" tag.
 
 **Simulated:** the OTP in demo mode ("Simulated OTP"), the Tally/Busy file import ("Simulated import"), seeded sales
-(`simulated_upi`) and the demo reset.
+(`simulated_upi`), the demo reset, the agent's WhatsApp fallback ("Simulated: no message leaves the server") and the
+accountant's Tally export of document drafts ("Simulated Tally export"). GST fields on the drafts are indicative until
+the team's CA checks them.
 
 ## AI tools used
 

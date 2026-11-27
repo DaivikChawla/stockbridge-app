@@ -87,23 +87,31 @@ def plan(twin: RouteTwin, excluded: set[tuple[str, str]] | None = None,
     return moves, refusals
 
 
+# Wall-clock budget for CP-SAT. The whole plan() call must stay under 2 s for 40 shops × 200 lots
+# (tests/test_planner_benchmark.py); the rest is building the model. A FEASIBLE answer at the limit is used.
+SOLVE_LIMIT_S = 1.2
+
+
 def _solve(twin: RouteTwin, movable: list[dict], pairs: list[tuple[int, str, int]]) -> list[int]:
     m = cp_model.CpModel()
     xs = [m.NewIntVar(0, cap, f"x{k}") for k, (_, _, cap) in enumerate(pairs)]
+    by_lot: dict[int, list[int]] = {}
+    by_shop_item: dict[tuple[str, str], list[int]] = {}
+    by_shop: dict[str, list[int]] = {}
+    price = [unit_price(twin, movable[li]["item_id"], movable[li]["mode"]) for li, _, _ in pairs]
+    for k, (li, sid, _) in enumerate(pairs):
+        by_lot.setdefault(li, []).append(k)
+        by_shop.setdefault(sid, []).append(k)
+        by_shop_item.setdefault((sid, movable[li]["item_id"]), []).append(k)
     # A lot cannot give more than its unsold units.
-    for li, r in enumerate(movable):
-        m.Add(sum(xs[k] for k, p in enumerate(pairs) if p[0] == li) <= r["unsold"])
-    # A receiver cannot take more of an item than it can sell, or spend beyond its weekly budget.
-    for sid, shop in twin.shops.items():
-        ks = [k for k, p in enumerate(pairs) if p[1] == sid]
-        if not ks:
-            continue
-        m.Add(sum(xs[k] * unit_price(twin, movable[pairs[k][0]]["item_id"], movable[pairs[k][0]]["mode"]) for k in ks)
-              <= shop.budget_left)
-        for item in {movable[pairs[k][0]]["item_id"] for k in ks}:
-            kk = [k for k in ks if movable[pairs[k][0]]["item_id"] == item]
-            sell_days = min(movable[pairs[k][0]]["days_to_expiry"] for k in kk) - twin.policy.lead_days
-            m.Add(sum(xs[k] for k in kk) <= twin.extra_capacity(sid, item, sell_days))
+    for li, ks in by_lot.items():
+        m.Add(sum(xs[k] for k in ks) <= movable[li]["unsold"])
+    # A receiver cannot spend beyond its weekly budget, or take more of an item than it can sell.
+    for sid, ks in by_shop.items():
+        m.Add(sum(xs[k] * price[k] for k in ks) <= twin.shops[sid].budget_left)
+    for (sid, item), kk in by_shop_item.items():
+        sell_days = min(movable[pairs[k][0]]["days_to_expiry"] for k in kk) - twin.policy.lead_days
+        m.Add(sum(xs[k] for k in kk) <= twin.extra_capacity(sid, item, sell_days))
     # Maximise value saved; prefer nearby shops; small penalty per receiver keeps trips few.
     uses = [m.NewBoolVar(f"u{k}") for k in range(len(pairs))]
     for k, (_, _, cap) in enumerate(pairs):
@@ -113,9 +121,13 @@ def _solve(twin: RouteTwin, movable: list[dict], pairs: list[tuple[int, str, int
     # Prefer the shop that sells it faster: the stock is gone sooner and safer.
     speed = sum(xs[k] * int(100 * twin.rate(sid, movable[li]["item_id"])) for k, (li, sid, _) in enumerate(pairs))
     m.Maximize(value + speed - trip)
+    # Start from the greedy plan, so a time-limited solve is never worse than greedy.
+    for k, q in enumerate(_greedy(twin, movable, pairs)):
+        m.AddHint(xs[k], q)
+        m.AddHint(uses[k], 1 if q > 0 else 0)
     solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = 2.0
-    solver.parameters.num_workers = 4
+    solver.parameters.max_time_in_seconds = SOLVE_LIMIT_S
+    solver.parameters.num_workers = 8
     status = solver.Solve(m)
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return _greedy(twin, movable, pairs)

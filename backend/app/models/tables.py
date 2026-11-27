@@ -92,6 +92,7 @@ class Shop(Tenant, Mutable, table=True):
     spent_this_week_paise: int = 0
     onboarded_at: datetime | None = Field(default=None, **tz(nullable=True))
     assisted_by_user_id: uuid.UUID | None = None
+    gstin: str | None = None  # most kiranas are unregistered: their clearance bill is a bill of supply
 
 
 class UserScope(Tenant, Stamped, table=True):
@@ -348,6 +349,8 @@ class KhataEntry(Tenant, Stamped, table=True):
         tfk(["distributor_id", "shop_id"], "shop"),
         tfk(["distributor_id", "shop_id", "sale_id"], "sale", ["distributor_id", "shop_id", "id"]),
         sa.Index(None, "shop_id", "noted_at"),
+        tfk(["distributor_id", "created_by_user_id"], "app_user"),
+        one_of("source", E.KHATA_SOURCE),
     )
     id: uuid.UUID = Field(default_factory=new_id, primary_key=True)
     shop_id: uuid.UUID
@@ -355,6 +358,8 @@ class KhataEntry(Tenant, Stamped, table=True):
     amount_paise: int  # positive = given on credit, negative = paid back
     sale_id: uuid.UUID | None = None
     noted_at: datetime = Field(**tz())
+    source: str = Field(default="tap", sa_column_kwargs={"server_default": "tap"})
+    created_by_user_id: uuid.UUID | None = None
 
 
 class ReorderSuggestion(Tenant, Mutable, table=True):
@@ -447,6 +452,7 @@ class Move(Tenant, Mutable, table=True):
     delivered_qty: int | None = None
     unit_price_paise: int
     status: str
+    run_on: date | None = None  # the van day this move rides on; moves to the next visit day if a stop fails
 
 
 class Request(Tenant, Mutable, table=True):
@@ -477,6 +483,8 @@ class Request(Tenant, Mutable, table=True):
     expires_at: datetime = Field(**tz())
     status: str
     cancel_reason: str | None = None
+    reminded_at: datetime | None = Field(default=None, **tz(nullable=True))
+    whatsapp_at: datetime | None = Field(default=None, **tz(nullable=True))  # simulated fallback sent
 
 
 class Answer(Tenant, Stamped, table=True):
@@ -485,6 +493,7 @@ class Answer(Tenant, Stamped, table=True):
         tfk(["distributor_id", "user_id"], "app_user"),
         sa.UniqueConstraint("request_id"),
         sa.CheckConstraint("accepted_qty >= 0", name="accepted_nonneg"),
+        one_of("channel", E.ANSWER_CHANNEL),
     )
     id: uuid.UUID = Field(default_factory=new_id, primary_key=True)
     request_id: uuid.UUID
@@ -492,6 +501,7 @@ class Answer(Tenant, Stamped, table=True):
     accepted_qty: int
     answered_at: datetime = Field(**tz())
     idempotency_key: uuid.UUID
+    channel: str = Field(default="app", sa_column_kwargs={"server_default": "app"})
 
 
 class Document(Tenant, Mutable, table=True):
@@ -507,6 +517,7 @@ class Document(Tenant, Mutable, table=True):
         sa.Index(None, "move_id"),
         one_of("type", E.DOCUMENT_TYPE),
         one_of("status", E.DOCUMENT_STATUS),
+        tfk(["distributor_id", "approved_by_user_id"], "app_user"),
         sa.CheckConstraint("amount_paise >= 0", name="amount_nonneg"),
     )
     id: uuid.UUID = Field(default_factory=new_id, primary_key=True)
@@ -520,6 +531,30 @@ class Document(Tenant, Mutable, table=True):
     amount_paise: int
     status: str
     label: str = "Draft for the accountant"
+    approved_by_user_id: uuid.UUID | None = None  # the accountant who approved the (simulated) export
+    approved_at: datetime | None = Field(default=None, **tz(nullable=True))
+
+
+class ShopMemory(Tenant, Mutable, table=True):
+    """What the agent remembers about one shop across cycles (prompt 15): declines and caps with an expiry, typical
+    answer time, preferred contact channel. Only the agent, the office and that shop's own users read it."""
+
+    __tablename__ = "shop_memory"
+    __table_args__ = (
+        tfk(["distributor_id", "shop_id"], "shop"),
+        tfk(["distributor_id", "source_request_id"], "request"),
+        sa.Index(None, "shop_id", "kind"),
+        sa.Index("uq_shop_memory_kind_item", "shop_id", "kind", sa.text("coalesce(item_id, '')"), unique=True),
+        one_of("kind", E.MEMORY_KIND),
+    )
+    id: uuid.UUID = Field(default_factory=new_id, primary_key=True)
+    shop_id: uuid.UUID
+    kind: str
+    item_id: str | None = None
+    value: dict[str, Any] = Field(default_factory=dict, **jsonb(server_default="{}"))
+    note: str  # plain English for the trace, e.g. "said no to Bournvita 500 g on 3 Dec"
+    expires_at: datetime | None = Field(default=None, **tz(nullable=True))
+    source_request_id: uuid.UUID | None = None
 
 
 # ---------------------------------------------------------------- delivery
@@ -548,6 +583,7 @@ class Stop(Tenant, Mutable, table=True):
         sa.Index(None, "route_plan_id", "seq"),
         one_of("action", E.STOP_ACTION),
         one_of("status", E.STOP_STATUS),
+        one_of("fail_reason", E.STOP_FAIL_REASON, nullable=True),
     )
     id: uuid.UUID = Field(default_factory=new_id, primary_key=True)
     route_plan_id: uuid.UUID
@@ -557,6 +593,7 @@ class Stop(Tenant, Mutable, table=True):
     items: list[dict[str, Any]] = Field(default_factory=list, **jsonb(server_default="[]"))  # no prices
     status: str
     changed_in_version: int | None = None
+    fail_reason: str | None = None
 
 
 class Delivery(Tenant, Mutable, table=True):
@@ -668,5 +705,5 @@ class DeviceToken(Tenant, table=True):
 TENANT_MODELS: list[type[SQLModel]] = [
     Route, AppUser, Shop, UserScope, Consent, CatalogueItem, Batch, Lot, StockCount, Sale, SaleLine,
     PaymentEvent, CounterSession, CounterLine, KhataEntry, ReorderSuggestion, AgentCycle, Proposal, Move, Request, Answer, Document,
-    RoutePlan, Stop, Delivery, AuditEvent, Event, IdempotencyRecord, DeviceToken,
+    RoutePlan, Stop, Delivery, ShopMemory, AuditEvent, Event, IdempotencyRecord, DeviceToken,
 ]

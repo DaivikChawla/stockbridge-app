@@ -1,0 +1,79 @@
+"""Parse a spoken khata (udhaar book) line: "Sharma ji 120 udhaar" → (Sharma ji, +₹120).
+
+Rule-based, no model: the owner says a name, an amount and whether it was given on credit or paid back. In
+English, Hinglish, Hindi or Punjabi script. Returns None when the name or the amount is missing, so the app
+asks again instead of guessing.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from capture.capture import NUMBER_WORDS
+
+TENS = {"bees": 20, "tees": 30, "chalis": 40, "pachas": 50, "pachaas": 50, "saath": 60, "sattar": 70,
+        "assi": 80, "nabbe": 90, "बीस": 20, "तीस": 30, "चालीस": 40, "पचास": 50, "साठ": 60, "सत्तर": 70, "अस्सी": 80,
+        "नब्बे": 90, "ਵੀਹ": 20, "ਤੀਹ": 30, "ਚਾਲੀ": 40, "ਪੰਜਾਹ": 50}
+HUNDRED = {"sau", "so", "सौ", "ਸੌ", "hundred"}
+THOUSAND = {"hazaar", "hazar", "हज़ार", "हजार", "ਹਜ਼ਾਰ", "thousand"}
+FRACTION = {"dedh": 1.5, "डेढ़": 1.5, "ਡੇਢ": 1.5, "dhai": 2.5, "ढाई": 2.5, "ਢਾਈ": 2.5}
+PAID = {"diye", "diya", "de", "jama", "wapas", "lautaye", "paid", "returned", "दिए", "दिये", "जमा", "वापस",
+        "लौटाए", "ਦਿੱਤੇ", "ਜਮ੍ਹਾ", "ਵਾਪਸ"}
+CREDIT = {"udhaar", "udhar", "udhaari", "baaki", "baki", "likh", "likho", "credit", "उधार", "बाकी", "लिखो", "ਉਧਾਰ",
+          "ਬਾਕੀ"}
+FILLER = {"ne", "ka", "ki", "ke", "ko", "rupaye", "rupees", "rs", "rs.", "₹", "rupay", "रुपये", "रुपए", "ਰੁਪਏ",
+          "mein", "में", "do", "दो", "hai", "है"}
+
+
+@dataclass(frozen=True)
+class KhataLine:
+    customer_label: str
+    amount_rupees: int  # positive = given on credit, negative = paid back
+
+
+def _amount(tokens: list[str]) -> tuple[int | None, set[int]]:
+    """The amount and the token positions it used. Digits win; else number words with sau/hazaar."""
+    for i, t in enumerate(tokens):
+        m = re.fullmatch(r"₹?(\d{1,6})", t)
+        if m:
+            return int(m.group(1)), {i}
+    total, cur, used = 0.0, 0.0, set()
+    for i, t in enumerate(tokens):
+        if t in FRACTION:
+            cur += FRACTION[t]
+        elif t in TENS:
+            cur += TENS[t]
+        elif t in NUMBER_WORDS and t not in ("do",):  # "do" is also "give"; handled below
+            cur += NUMBER_WORDS[t]
+        elif t == "do" and i + 1 < len(tokens) and tokens[i + 1] in HUNDRED | THOUSAND:
+            cur += 2
+        elif t in HUNDRED:
+            total += (cur or 1) * 100
+            cur = 0
+        elif t in THOUSAND:
+            total += (cur or 1) * 1000
+            cur = 0
+        else:
+            continue
+        used.add(i)
+    total += cur
+    return (int(total), used) if used and total > 0 else (None, set())
+
+
+def parse(text: str) -> KhataLine | None:
+    tokens = [t for t in re.split(r"[\s,]+", text.strip().lower()) if t]
+    amount, used = _amount(tokens)
+    if amount is None:
+        return None
+    paid = any(t in PAID for t in tokens) and not any(t in CREDIT for t in tokens)
+    name_tokens = []
+    for i, t in enumerate(tokens):
+        if i in used:
+            break
+        if t in FILLER or t in PAID or t in CREDIT:
+            continue
+        name_tokens.append(t)
+    if not name_tokens:
+        return None
+    label = " ".join(w if not w.isascii() else w.capitalize() if w != "ji" else "ji" for w in name_tokens)
+    return KhataLine(label[:60], -amount if paid else amount)

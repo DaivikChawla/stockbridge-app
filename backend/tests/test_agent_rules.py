@@ -1,0 +1,72 @@
+"""Pure rules: lot allocation, the next van day, khata parsing, reorder within budget, GST maths."""
+from __future__ import annotations
+
+from datetime import date
+
+import pytest
+
+from agent import khata, reorder
+from agent.rules import Take, allocate, ask_text, next_visit
+from app.seed import demo_data
+from docs_gen.gst import tax_line
+
+
+def test_allocation_never_exceeds_either_yes():
+    takes = [Take("r1", "m1", 7, 0.5), Take("r2", "m2", 2, 0.3), Take("r3", "m3", 4, 0.9)]
+    for supply in range(0, 15):
+        a = allocate(supply, takes)
+        assert sum(a.values()) <= supply
+        for t in takes:
+            assert 0 <= a[t.move_id] <= t.accepted
+    assert allocate(5, takes) == {"m3": 4, "m1": 1, "m2": 0}  # fastest seller first
+
+
+def test_next_visit_uses_route_days():
+    sat = date(2026, 12, 12)
+    assert next_visit([2, 4], sat) == date(2026, 12, 15)  # Tue
+    assert next_visit([2, 4], date(2026, 12, 15)) == date(2026, 12, 17)  # Thu
+    assert next_visit([], sat, 2) == date(2026, 12, 14)
+
+
+def test_take_message_quotes_only_the_receivers_own_rate():
+    text, params = ask_text("take", "take_back", 6, "Horlicks 500 g", "B2307", date(2027, 1, 22), 240, 240, 3.0,
+                            date(2026, 12, 15))
+    assert "You sell about 3 a week" in text and "Sharma" not in text
+    assert params["weekly_sales"] == 3 and "credit_paise" not in params
+
+
+@pytest.mark.parametrize(("said", "label", "rupees"), [
+    ("Sharma ji 120 udhaar", "Sharma ji", 120),
+    ("Sharma ji ne 50 diye", "Sharma ji", -50),
+    ("Gupta aunty do sau udhaar likho", "Gupta Aunty", 200),
+    ("Raju dedh sau", "Raju", 150),
+    ("शर्मा जी 80 उधार", "शर्मा जी", 80),
+    ("Pinky ne pachas wapas kiye", "Pinky", -50),
+])
+def test_khata_parses_spoken_lines(said, label, rupees):
+    line = khata.parse(said)
+    assert line is not None and line.customer_label == label and line.amount_rupees == rupees
+
+
+@pytest.mark.parametrize("said", ["udhaar", "120 udhaar", "Sharma ji udhaar"])
+def test_khata_asks_again_when_name_or_amount_is_missing(said):
+    assert khata.parse(said) is None
+
+
+def test_reorder_stays_inside_the_budget_and_prefers_take_back():
+    twin = demo_data.build()
+    for budget in (0, 300, 1500, 6000):
+        lines = reorder.suggest(twin, "school", budget, 3)
+        assert sum(ln.amount for ln in lines) <= budget
+    lines = reorder.suggest(twin, "school", 6000, 3)
+    horlicks = [ln for ln in lines if ln.item_id == "horlicks_500"]
+    if horlicks:
+        assert horlicks[0].source == "take_back"  # Sharma's surplus Horlicks before fresh stock
+    assert all(ln.reason for ln in lines)
+
+
+def test_gst_backs_out_the_taxable_value():
+    t = tax_line("biscuits", 10500)
+    assert (t.hsn, t.rate, t.taxable_paise, t.cgst_paise + t.sgst_paise) == ("1905", 5.0, 10000, 500)
+    assert tax_line("bakery", 4000).cgst_paise == 0
+    assert tax_line("staples", 1000).hsn == "per item"

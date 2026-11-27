@@ -13,7 +13,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app import errors, legacy
-from app.api import auth, consents, counter, demo, devices, org, sales, speech, stock
+from app.agent import worker as agent_worker
+from app.api import agent, auth, consents, counter, demo, devices, documents, org, sales, shopbooks, speech, stock
 from app.config import get_settings
 from app.db import dispose
 from app.realtime import housekeeping, routes
@@ -50,7 +51,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.broker = broker
     app.state.publish = broker.publish
     dispatcher = PushDispatcher(broker, build_sender(settings.fcm_credentials_file))
-    tasks = [asyncio.create_task(dispatcher.run()), asyncio.create_task(housekeeping.run())]
+    tasks = [asyncio.create_task(dispatcher.run()), asyncio.create_task(housekeeping.run()),
+             asyncio.create_task(agent_worker.run(app.state))]
     yield
     dispatcher.close()
     for t in tasks:
@@ -62,10 +64,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Stockbridge API", version="0.14.0", description=DESCRIPTION, lifespan=lifespan,
+    app = FastAPI(title="Stockbridge API", version="0.15.0", description=DESCRIPTION, lifespan=lifespan,
                   servers=[{"url": "/", "description": "This server"}])
     errors.install(app)
-    for module in (auth, org, stock, consents, sales, counter, speech, devices, demo, routes):
+    for module in (auth, org, stock, consents, sales, counter, speech, devices, agent, documents, shopbooks, demo, routes):
         app.include_router(module.router)
     app.include_router(legacy.router)
     return app

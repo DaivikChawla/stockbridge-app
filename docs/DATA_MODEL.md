@@ -474,3 +474,15 @@ Differences from the tables above, from the plan review (`docs/reviews/2026-11-2
 
 ## As built (prompt 13)
 Migration `backend/migrations/versions/0002_device_tokens.py`: adds `device_token` (RLS on, Data API grants revoked like 0001). Additive only: `app_user.fcm_token` stays, unused. `event.type` is checked against `EventType` on write; p12's `twin.changed` rows are now written as `stock.changed`. ADR-015.
+
+## As built (prompt 15)
+Migration `backend/migrations/versions/0004_agent_v2_memory_recovery_approvals.py`, additive (ADR-017):
+- **`shop_memory`** (new): `shop_id`, `kind` (`decline`, `cap`, `answer_time`, `channel`), `item_id` null, `value` jsonb, `note` (plain English for the trace), `expires_at` null, `source_request_id`. Unique per (shop, kind, item). RLS on, Data API grants revoked.
+- **`request.reminded_at`, `request.whatsapp_at`**: stamped in the same transaction as the reminder or the simulated WhatsApp, so a restart never sends one twice.
+- **`answer.channel`** (`app`, `whatsapp`).
+- **`move.run_on`**: the van day the move rides on; moves to the next visit day when a stop fails.
+- **`stop.fail_reason`** (`shop_closed`, `owner_absent`, `other`).
+- **`document.approved_by_user_id`, `document.approved_at`**: the accountant who approved the simulated export.
+- **`khata_entry.source`** (`voice`, `tap`), **`khata_entry.created_by_user_id`**.
+- **`shop.gstin`** null: most kiranas are unregistered, so their clearance bill is a bill of supply.
+- **`agent_cycle.trigger`** also allows `recovery` (a failed stop freed stock).

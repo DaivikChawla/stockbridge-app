@@ -1,0 +1,270 @@
+"""API shapes for the agent, documents, reorder and khata (prompt 15). Money is paise; times UTC; dates IST."""
+from __future__ import annotations
+
+import uuid
+from datetime import date
+from typing import Any, Literal
+
+from pydantic import AwareDatetime, BaseModel, Field
+
+from app.schemas import Out, Utc
+
+
+class TraceLine(BaseModel):
+    at: str
+    step: str = Field(description="detect, refuse, memory, plan, ask, approve, partial, decline, expire, remind, "
+                                  "fallback, replan, commit, route, recover, done")
+    msg: str = Field(description="Plain English for the dashboard")
+    round: int | None = None
+    data: dict[str, Any] = {}
+
+
+class AgentCycleOut(Out):
+    id: uuid.UUID
+    route_id: uuid.UUID
+    status: str
+    trigger: str
+    value_at_risk_paise: int
+    started_at: Utc | None = None
+    finished_at: Utc | None = None
+    created_at: Utc
+
+
+class ProposalOut(Out):
+    id: uuid.UUID
+    round: int
+    solver: str
+    solve_ms: int
+    status: str
+
+
+class MoveOut(Out):
+    id: uuid.UUID
+    proposal_id: uuid.UUID
+    lot_id: uuid.UUID
+    from_shop_id: uuid.UUID
+    to_shop_id: uuid.UUID
+    item_id: str
+    mode: str
+    planned_qty: int
+    approved_qty: int
+    unit_price_paise: int
+    status: str
+    run_on: date | None = None
+    version: int
+
+
+class RequestOut(Out):
+    """What one owner is asked. `message_params` hold only the asked shop's own numbers."""
+
+    id: uuid.UUID
+    proposal_id: uuid.UUID
+    move_id: uuid.UUID | None = None
+    lot_id: uuid.UUID
+    shop_id: uuid.UUID
+    kind: Literal["give", "take"]
+    qty: int
+    unit_price_paise: int
+    message_key: str
+    message_params: dict[str, Any]
+    status: str
+    cancel_reason: str | None = None
+    expires_at: Utc
+    created_at: Utc
+    version: int
+
+
+class AgentCycleDetail(AgentCycleOut):
+    """The accountant gets rounds, moves and requests, but no trace or at-risk list (they quote selling rates)."""
+
+    at_risk: list[dict[str, Any]]
+    trace: list[TraceLine]
+    proposals: list[ProposalOut]
+    moves: list[MoveOut]
+    requests: list[RequestOut]
+
+
+class CyclePage(BaseModel):
+    items: list[AgentCycleOut]
+
+
+class MovePage(BaseModel):
+    items: list[MoveOut]
+
+
+class RequestPage(BaseModel):
+    items: list[RequestOut]
+
+
+class AnswerCreate(BaseModel):
+    accepted_qty: int = Field(ge=0, description="0 = Decline, qty = Approve, anything between = Only N")
+    answered_at: AwareDatetime | None = Field(None, description="When the owner tapped, on the device (outbox)")
+    channel: Literal["app", "whatsapp"] = Field("app", description="whatsapp = answered after the simulated "
+                                                                   "WhatsApp fallback")
+
+
+class TickIn(BaseModel):
+    now: AwareDatetime | None = Field(None, description="Demo mode only: pretend it is this time (reminders, expiry)")
+
+
+class TickOut(BaseModel):
+    steps: int
+    simulated_clock: bool
+
+
+class ShopMemoryOut(Out):
+    id: uuid.UUID
+    shop_id: uuid.UUID
+    kind: Literal["decline", "cap", "answer_time", "channel"]
+    item_id: str | None = None
+    value: dict[str, Any]
+    note: str
+    expires_at: Utc | None = None
+    created_at: Utc
+
+
+class ShopMemoryPage(BaseModel):
+    items: list[ShopMemoryOut]
+
+
+class StopFail(BaseModel):
+    reason: Literal["shop_closed", "owner_absent", "other"]
+
+
+class StopFailOut(BaseModel):
+    stop_id: uuid.UUID
+    status: str
+    rescheduled_move_ids: list[uuid.UUID]
+    cancelled_move_ids: list[uuid.UUID]
+    next_visit_on: date
+
+
+class StopOut(Out):
+    id: uuid.UUID
+    seq: int
+    shop_id: uuid.UUID
+    action: str
+    items: list[dict[str, Any]]
+    status: str
+    fail_reason: str | None = None
+
+
+class RoutePlanOut(BaseModel):
+    id: uuid.UUID
+    route_id: uuid.UUID
+    run_on: date
+    version: int
+    driver_user_id: uuid.UUID
+    stops: list[StopOut]
+
+
+class AuditEventOut(Out):
+    id: uuid.UUID
+    actor_user_id: uuid.UUID | None = Field(None, description="null = the agent or the system")
+    action: str
+    entity: str
+    entity_id: str
+    at: Utc
+    detail: dict[str, Any]
+
+
+class AuditPage(BaseModel):
+    items: list[AuditEventOut]
+
+
+# ---------------------------------------------------------------- documents
+
+
+class DocumentOut(Out):
+    id: uuid.UUID
+    type: Literal["credit_note", "invoice", "clearance_bill", "brand_claim"]
+    number: str
+    shop_id: uuid.UUID
+    counterparty_shop_id: uuid.UUID | None = None
+    move_id: uuid.UUID | None = None
+    lot_id: uuid.UUID
+    lines: list[dict[str, Any]]
+    amount_paise: int
+    status: Literal["draft", "revised", "void", "exported"]
+    label: str
+    approved_by_user_id: uuid.UUID | None = None
+    approved_at: Utc | None = None
+    created_at: Utc
+
+
+class DocumentPage(BaseModel):
+    items: list[DocumentOut]
+
+
+# ---------------------------------------------------------------- reorder
+
+
+class ReorderLine(BaseModel):
+    item_id: str
+    name: str
+    qty: int = Field(ge=0)
+    unit_price_paise: int
+    amount_paise: int
+    source: Literal["take_back", "fresh"] = Field(description="take_back = stock another shop on the route is "
+                                                              "returning; fresh = new stock from the distributor")
+    lot_id: uuid.UUID | None = None
+    days_of_cover: float | None = None
+    reason: str
+
+
+class ReorderOut(Out):
+    id: uuid.UUID
+    shop_id: uuid.UUID
+    for_on: date
+    lines: list[ReorderLine]
+    budget_left_paise: int
+    total_paise: int
+    status: Literal["suggested", "edited", "sent", "accepted"]
+    created_at: Utc
+
+
+class ReorderPage(BaseModel):
+    items: list[ReorderOut]
+
+
+class ReorderSendLine(BaseModel):
+    item_id: str
+    qty: int = Field(ge=0, le=500)
+
+
+class ReorderSend(BaseModel):
+    lines: list[ReorderSendLine] = Field(max_length=200)
+
+
+# ---------------------------------------------------------------- khata
+
+
+class KhataCreate(BaseModel):
+    customer_label: str = Field(min_length=1, max_length=60)
+    amount_paise: int = Field(description="Positive = given on credit (udhaar), negative = paid back")
+    noted_at: AwareDatetime | None = None
+
+
+class KhataHeard(BaseModel):
+    text: str = Field(min_length=1, max_length=300, description="e.g. 'Sharma ji 120 udhaar'")
+    noted_at: AwareDatetime | None = None
+
+
+class KhataEntryOut(Out):
+    id: uuid.UUID
+    shop_id: uuid.UUID
+    customer_label: str
+    amount_paise: int
+    source: Literal["voice", "tap"]
+    noted_at: Utc
+
+
+class KhataBalance(BaseModel):
+    customer_label: str
+    balance_paise: int
+
+
+class KhataBook(BaseModel):
+    entries: list[KhataEntryOut]
+    balances: list[KhataBalance]
+    total_due_paise: int
