@@ -78,6 +78,7 @@ function rmap({ h = 250, done = [], cur = 0, changed = [], removed = [], van = n
     if (removed.includes(i)) return;
     const cls = done.includes(i) ? "done" : i === cur ? "cur" : changed.includes(i) ? "changed" : "";
     const r = i === cur ? 19 : 16;
+    if (i === cur && changed.includes(i)) svg += `<circle class="ring" cx="${sx(s.at[0])}" cy="${sy(s.at[1])}" r="${r + 5}"/>`;
     svg += `<g class="pin ${cls}"><circle cx="${sx(s.at[0])}" cy="${sy(s.at[1])}" r="${r}"/><text x="${sx(s.at[0])}" y="${sy(s.at[1]) + 1}">${done.includes(i) ? "✓" : i + 1}</text></g>`;
   });
   if (van) svg += `<g class="van"><circle cx="${sx(van[0])}" cy="${sy(van[1])}" r="9"/></g>`;
@@ -129,11 +130,12 @@ const stopHead = (i) => {
   const s = STOPS[i];
   return { back: true, title: t("shop." + s.id), sub: `${t("common.stop_n", { n: i + 1, of: 6 })} · ${t("common." + s.kind)}`, actions: iconbtn("call") };
 };
-const countCard = ([k, n, b], { value = n, batch = "ok", planned = true, mini = false } = {}) => `<div class="count ${mini ? "mini" : ""}">
+const countCard = ([k, n, b], { value = n, batch = "ok", planned = true, mini = false, counted = true } = {}) => `<div class="count ${mini ? "mini" : ""}">
   <div class="between"><span class="n">${t("item." + k)}</span>${planned ? `<span class="s muted">${t("stop.planned", { n })}</span>` : ""}</div>
   <div class="stepper big"><span class="sbtn">${ic("remove")}</span><span class="v">${value}</span><span class="sbtn">${ic("add")}</span></div>
   ${batch === "ask" ? `<div class="batchq"><p class="p">${t("stop.batch_q", { b })}</p><div class="btns two">${btn("tonal", t("stop.batch_same"), "check")}${btn("outlined", t("stop.batch_diff"))}</div></div>`
     : batch === "ok" ? `<div class="row s">${tag("ok", "check_circle", t("stop.batch_ok"))}<span class="muted">${t("item.batch", { b })}</span></div>` : ""}
+  <span class="counted"><span class="check ${counted ? "on" : ""}">${counted ? ic("check") : ""}</span>${t("stop.counted")}</span>
 </div>`;
 
 // ---------- boards ----------
@@ -197,7 +199,7 @@ function todayMain() {
     title: t("today.title"), sub: `${t("common.date")} · ${t("common.route_name")}`, actions: more(), time: "9:05",
     body: `${todaySummary()}
       <div class="between"><h2 class="sect">${t("today.order")}</h2>${iconbtn("volume_up", "tonal")}</div>
-      ${stopList(order.slice(0, 3))}
+      ${stopList([...order.slice(0, 2), `<div class="stop"><span class="seq">${ic("more_horiz")}</span><span class="nm">${t("route.more_stops", { n: 4 })}</span><span class="end">${ic("chevron_right")}</span></div>`])}
       <div class="grow"></div>
       <p class="s muted" style="margin:0">${t("today.live_note")}</p>
       ${btn("filled xl", t("today.start"), "play_arrow", "full")}`,
@@ -237,16 +239,17 @@ B["stop-pickup"] = {
         <div class="lines">${STOPS[0].items("after").map((x) => iline(x)).join("")}</div>
         ${papers(STOPS[0])}
         <div class="grow"></div>
-        ${btn("text", t("stop.report"), "report", "full")}
+        ${btn("outlined lg", t("stop.report"), "report", "full")}
         ${btn("filled xl", t("stop.start_count"), "checklist", "full")}`,
     })],
     ["Count and batch", () => phone({
       ...stopHead(0), time: "9:27",
       body: `<h2 class="h-sm">${t("stop.count_title")}</h2>
-        ${countCard(["horlicks", 9, "B2307"], { batch: "ask" })}
+        ${countCard(["horlicks", 9, "B2307"], { batch: "ask", counted: false })}
         ${countCard(["goodday", 13, "G0418"], { batch: "ok", mini: true })}
         <div class="grow"></div>
-        ${btn("filled xl", t("stop.send_count"), "send", "full")}`,
+        <p class="s muted" style="margin:0;text-align:center">${t("stop.count_first")}</p>
+        ${btn("off xl", t("stop.send_count"), "send", "full")}`,
     })],
     ["Waiting for the owner", () => phone({
       ...stopHead(0), time: "9:31",
@@ -283,7 +286,7 @@ B["stop-drop"] = {
         ${countCard(["horlicks", 3, "B2307"], { batch: "none" })}
         ${countCard(["goodday", 8, "G0418"], { batch: "none" })}
         <div class="grow"></div>
-        ${btn("text", t("stop.report"), "report", "full")}
+        ${btn("outlined lg", t("stop.report"), "report", "full")}
         ${btn("filled xl", t("stop.send_count"), "send", "full")}`,
     })],
     ["Confirm with a code", () => phone({
@@ -318,7 +321,7 @@ B["replan"] = {
   lede: "Bansal Kirana accepted only 3 Horlicks; School Road Store approved 4 more. The planner re-plans in under a second and the driver's list changes in place, with the reason in one line and old numbers struck through. Journey g, steps 2 and 3.",
   frames: [
     ["Before (9:12)", () => routeScreen({ v: "before", done: [], cur: 0, time: "9:12" })],
-    ["Change arrives (9:14)", () => routeScreen({ v: "after", done: [], cur: 0, changed: [3], mapH: 170, time: "9:14",
+    ["Change arrives (9:14)", () => routeScreen({ v: "after", done: [], cur: 0, changed: [0, 3], mapH: 170, time: "9:14",
       banner: `<div class="rbanner">${ic("sync")}<b>${t("replan.banner_title")}</b><p>${t("replan.banner_body")}</p><div class="act">${btn("tonal", t("replan.got_it"))}${iconbtn("volume_up")}</div></div>` })],
     ["What changed", () => phone({
       back: true, title: t("replan.banner_title"), sub: t("replan.at"), time: "9:15",
@@ -333,7 +336,7 @@ B["replan"] = {
         ${btn("outlined lg", t("replan.listen"), "volume_up", "full")}
         ${btn("filled xl", t("replan.got_it"), "", "full")}`,
     })],
-    ["A stop removed", () => routeScreen({ v: "removed", done: [], cur: 0, removed: [5], mapH: 170, time: "9:16",
+    ["Variant: a refusal before pick-up", () => routeScreen({ v: "removed", done: [], cur: 0, removed: [5], mapH: 170, time: "9:16",
       banner: `<div class="rbanner">${ic("sync")}<b>${t("replan.banner_title")}</b><p>${t("replan.removed_body")} ${t("replan.removed_line")}</p><div class="act">${btn("tonal", t("replan.got_it"))}${iconbtn("volume_up")}</div></div>` })],
   ],
   motion: [
@@ -362,16 +365,17 @@ B["exceptions"] = {
       overlay: `<div class="overlay"><div class="sheet"><span class="handle"></span>
         <h2 class="h-md">${t("ex.sheet_title")}</h2>
         <div class="choices">
-          <div class="choice on"><span class="lead">${ic("storefront")}</span><b>${t("ex.closed")}</b><small>${t("ex.closed_sub")}</small></div>
+          <div class="choice"><span class="lead">${ic("storefront")}</span><b>${t("ex.closed")}</b><small>${t("ex.closed_sub")}</small></div>
           <div class="choice"><span class="lead">${ic("person_off")}</span><b>${t("ex.absent")}</b><small>${t("ex.absent_sub")}</small></div>
           <div class="choice"><span class="lead">${ic("rule")}</span><b>${t("ex.mismatch")}</b><small>${t("ex.mismatch_sub")}</small></div>
           <div class="choice"><span class="lead">${ic("do_not_disturb_on")}</span><b>${t("ex.refuse")}</b><small>${t("ex.refuse_sub")}</small></div>
         </div>
+        ${btn("text", t("ex.cancel"), "", "full")}
       </div><div class="gesture" style="background:var(--sb-surface-container-low)"></div></div>`,
     })],
     ["Shop closed", () => phone({
       ...stopHead(2), time: "9:59",
-      body: `<div class="wait"><span class="handoff err">${ic("storefront")}</span><h2 class="h-md">${t("ex.closed_title")}</h2><p class="p">${t("ex.closed_body")}</p></div>
+      body: `<div class="wait"><span class="handoff">${ic("storefront")}</span><h2 class="h-md">${t("ex.closed_title")}</h2><p class="p">${t("ex.closed_body")}</p></div>
         <div class="col">
           <div class="lang on" style="min-height:64px"><span class="radio on"></span><b style="font-size:17px;line-height:25px">${t("ex.closed_choice_a")}</b><span></span></div>
           <div class="lang" style="min-height:64px"><span class="radio"></span><b style="font-size:17px;line-height:25px">${t("ex.closed_choice_b")}</b><span></span></div>
@@ -395,8 +399,9 @@ B["exceptions"] = {
         <div class="col">
           ${[["r_no_space", 1], ["r_changed_mind", 0], ["r_quality", 0], ["r_other", 0]].map(([k, on]) => `<div class="lang ${on ? "on" : ""}" style="min-height:56px"><span class="radio ${on ? "on" : ""}"></span><b style="font-size:17px;line-height:25px">${t("ex." + k)}</b><span></span></div>`).join("")}
         </div>
-        <p class="s muted" style="margin:0">${t("ex.refuse_keep")}</p>`,
-      overlay: `<div class="snack">${ic("check_circle")}<span>${t("ex.sent_title")}. ${t("common.sent_to")}</span></div>`,
+        <p class="s muted" style="margin:0">${t("ex.refuse_keep")}</p>
+        <div class="grow"></div>${btn("filled xl", t("ex.to_dayend"), "arrow_forward", "full")}`,
+      overlay: `<div class="snack" style="bottom:112px">${ic("check_circle")}<span>${t("ex.sent_title")}. ${t("common.sent_to")}</span></div>`,
     })],
   ],
   notes: {
@@ -417,7 +422,7 @@ B["dayend"] = {
         <div class="sum">
           <div class="t">${ic("north")}<span class="v">41</span><span class="l">${t("dayend.picked")}</span></div>
           <div class="t">${ic("south")}<span class="v">36</span><span class="l">${t("dayend.dropped")}</span></div>
-          <div class="t wide">${ic("description")}<span class="col tight"><b style="font-size:17px">${t("dayend.papers_given")}</b><span class="l">6 / 7</span></span></div>
+          <div class="t wide">${ic("description")}<span class="col tight"><b style="font-size:17px">${t("dayend.papers_given")}</b><span class="l">6 / 7 · ${t("dayend.paper_missing")}</span></span></div>
         </div>
         <h2 class="sect">${t("dayend.back_godown")}</h2>
         <div class="seg">${`<div class="li has-lead"><span class="lead">${ic("undo")}</span><span class="name">${t("dayend.back_line")}</span></div>`}</div>
@@ -468,7 +473,7 @@ B["offline"] = {
       title: t("route.title"), sub: t("route.progress", { done: 3, of: 6 }), actions: more(), time: "10:12",
       body: `<div class="rbanner">${ic("sync")}<b>${t("net.plan_arrived")}</b><p>${t("net.plan_arrived_body")}</p><div class="act">${btn("tonal", t("replan.got_it"))}</div></div>
         ${stopList([stopRow(3, { v: "after", state: "changed", tagHtml: tag("plain", "sync", t("replan.changed_tag")) }), stopRow(4, { v: "after" }), stopRow(5, { v: "after" })])}
-        <div class="seg"><div class="li has-lead"><span class="lead">${ic("error")}</span><span class="name">${t("net.failed")}</span><span class="end">${btn("text", t("net.send_again"))}</span><span class="sub">${t("net.failed_line")}</span></div></div>`,
+        <div class="seg"><div class="li has-lead err"><span class="lead">${ic("error")}</span><span class="name">${t("net.failed")}</span><span class="end">${btn("tonal", t("net.send_again"))}</span><span class="sub">${t("net.failed_line")}</span></div></div>`,
     })],
   ],
   notes: {

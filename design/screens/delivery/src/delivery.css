@@ -31,6 +31,7 @@
 .rmap .pin text { fill: var(--sb-primary); font: 700 15px var(--sb-font-sans); text-anchor: middle; dominant-baseline: central; font-feature-settings: var(--sb-font-numeric); }
 .rmap .pin.cur circle { fill: var(--sb-primary); }
 .rmap .pin.cur text { fill: var(--sb-on-primary); }
+.rmap .ring { fill: none; stroke: var(--sb-tertiary); stroke-width: 3; }
 .rmap .pin.done circle { fill: var(--sb-success-container); stroke: var(--sb-success); }
 .rmap .pin.done text { fill: var(--sb-on-success-container); }
 .rmap .pin.changed circle { stroke-width: 4; stroke: var(--sb-tertiary); }
@@ -38,7 +39,7 @@
 .rmap .depot rect { fill: var(--sb-on-surface); }
 .rmap .van circle { fill: var(--sb-surface-container-lowest); stroke: var(--sb-on-surface); stroke-width: 2; }
 .rmap .maptools { position: absolute; right: 10px; top: 10px; display: grid; gap: 6px; }
-.rmap .maptools .iconbtn { background: var(--sb-surface-container-lowest); color: var(--sb-on-surface); width: 44px; height: 44px; box-shadow: 0 1px 3px color-mix(in srgb, var(--sb-shadow) 20%, transparent); }
+.rmap .maptools .iconbtn { background: var(--sb-surface-container-lowest); color: var(--sb-on-surface); width: 48px; height: 48px; box-shadow: 0 1px 3px color-mix(in srgb, var(--sb-shadow) 20%, transparent); }
 .rmap .attrib { position: absolute; left: 10px; bottom: 6px; font-size: 11px; color: var(--sb-on-surface-variant); }
 
 /* Stop rows */
@@ -49,7 +50,7 @@
 .stops > .stop:only-child { border-radius: 16px; }
 .stop .seq { grid-row: span 2; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-weight: 700; font-size: 17px; background: var(--sb-surface-container-highest); color: var(--sb-on-surface); font-feature-settings: var(--sb-font-numeric); }
 .stop .nm { font-weight: 600; font-size: 17px; line-height: 25px; }
-.stop .what { font-size: 15px; line-height: 22px; color: var(--sb-on-surface-variant); grid-column: 2; }
+.stop .what { font-size: 16px; line-height: 23px; color: var(--sb-on-surface); grid-column: 2; }
 .stop .end { grid-row: span 2; display: grid; justify-items: end; gap: 4px; }
 .stop.done { background: var(--sb-surface-container-low); }
 .stop.done .seq { background: var(--sb-success-container); color: var(--sb-on-success-container); }
@@ -66,7 +67,7 @@
 .stop.cur .acts { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .stop.cur .acts .btn { width: 100%; }
 .stop.cur .meta2 { grid-column: 2; display: flex; gap: 8px; align-items: center; font-size: 15px; font-feature-settings: var(--sb-font-numeric); }
-.was { text-decoration: line-through; opacity: 0.75; font-weight: 400; }
+.was { text-decoration: line-through; text-decoration-thickness: 2px; font-weight: 500; margin-right: 6px; opacity: 0.8; }
 .kind { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; }
 .kind .icon { font-size: 18px; }
 
@@ -104,8 +105,8 @@
 
 /* Waiting for the owner */
 .wait { display: grid; justify-items: center; text-align: center; gap: 12px; padding: 20px 12px; }
-.handoff { width: 112px; height: 112px; border-radius: 36px; background: var(--sb-secondary-container); color: var(--sb-on-secondary-container); display: grid; place-items: center; }
-.handoff .icon { font-size: 56px; }
+.handoff { width: 80px; height: 80px; border-radius: 28px; background: var(--sb-secondary-container); color: var(--sb-on-secondary-container); display: grid; place-items: center; }
+.handoff .icon { font-size: 40px; }
 .handoff.ok { background: var(--sb-success-container); color: var(--sb-on-success-container); border-radius: 9999px; }
 .handoff.err { background: var(--sb-error-container); color: var(--sb-on-error-container); }
 
@@ -152,6 +153,11 @@
 .sync.ok { background: var(--sb-success-container); color: var(--sb-on-success-container); }
 .sync.pending { background: var(--sb-info-container); color: var(--sb-on-info-container); }
 .sync b { font-size: 17px; }
+.li.err { background: var(--sb-error-container); color: var(--sb-on-error-container); }
+.li.err .sub { color: inherit; }
+.li.err .lead { background: var(--sb-error); color: var(--sb-on-error); }
+.counted { display: flex; align-items: center; gap: 10px; min-height: 48px; font-weight: 600; font-size: 16px; }
+.btn.off { background: var(--sb-surface-container-highest); color: var(--sb-on-surface-variant); }
 .sync span.s { grid-column: 2; }
 
 /* Indic line heights */

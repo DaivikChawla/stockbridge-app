@@ -28,7 +28,7 @@
 | 5 | Bansal Kirana | Drop | Horlicks × 3, Good Day × 8 | Invoice INV-2293 |
 | 6 | Arora Kirana | Drop | Good Day × 5 | Invoice INV-2294 |
 
-Moves follow PRD journey e step 3 and f (Horlicks 9 → Bansal + School Road, Dettol 19 Verma → Sethi, Good Day 13 → 8 Bansal + 5 Arora). Journey g's re-plan: Bansal took only 3, School Road said yes to 4 more. About 18 km and the minutes per leg come from the seed's km grid (synthetic). The board's "stop removed" variant has Arora saying no before the visit; Day end has Arora saying no at the shop, so 5 Good Day go back to the godown.
+Moves follow PRD journey e step 3 and f (Horlicks 9 → Bansal + School Road, Dettol 19 Verma → Sethi, Good Day 13 → 8 Bansal + 5 Arora). Journey g's re-plan: Bansal took only 3, School Road said yes to 4 more. About 18 km and the minutes per leg come from the seed's km grid (synthetic). The board's variant frame has Arora saying no before the pick-up; Day end has Arora saying no at the shop, so 5 Good Day go back to the godown.
 
 ## App structure
 - **No navigation bar.** The app is one flow: Today → Route → Stop → back to Route; Day end, Settings and language are in the overflow menu. Fewer targets for one hand.
@@ -47,7 +47,7 @@ From `design/COMPONENTS.md`: top app bar (small, with back and call), cards on `
 ## Screens
 
 ### 01 Today (`today`)
-- **Layout:** route name and date; stops card (6 stops, 2 pick-ups, 4 drops, about 18 km); tiles for units to pick up (37) and drop (37), papers to hand over (7); the first three stops in order with Listen; "the route can change during the day"; **Start route**.
+- **Layout:** route name and date; stops card (6 stops, 2 pick-ups, 4 drops, about 18 km); tiles for units to pick up (37) and drop (37), papers to hand over (7); the first two stops in order with Listen and "4 more stops · see all"; "the route can change during the day"; **Start route**.
 - **First run:** location consent: why, only between Start route and Finish day, shops see only the arrival time, turn off any time; refusal still works (the office sees each stop when it is done).
 - **States:** loading (skeletons + loading indicator), no route today (next route date, call the office), couldn't load (route saved on the phone at 8:52, can start offline; PRD g step 1).
 
@@ -57,13 +57,13 @@ From `design/COMPONENTS.md`: top app bar (small, with back and call), cards on `
 - **States:** done (tick, low surface), retry later (warning), changed (tertiary), removed (struck through).
 
 ### 03 Stop (`stop-pickup`, `stop-drop`)
-- **Pick-up (Sharma):** arrived (what to take, papers, Report a problem, Start counting) → count (large stepper per item, "Is the batch on the pack B2307?" Yes, same / Different) → **Send count to owner** → waiting ("Ask them to tap Confirm"; the shop app shows "Driver counted 9 Horlicks. Confirm?"; Change count; code fallback) → owner confirmed (success card, tick the papers, Next stop).
+- **Pick-up (Sharma):** arrived (what to take, papers, Report a problem, Start counting) → count (large stepper per item prefilled with the plan, "Is the batch on the pack B2307?" Yes, same / Different, a "Counted" tick per line; Send stays off until every line is ticked) → **Send count to owner** → waiting ("Ask them to tap Confirm"; the shop app shows "Driver counted 9 Horlicks. Confirm?"; Change count; code fallback) → owner confirmed (success card, tick the papers, Next stop).
 - **Drop (Bansal):** count what you give (no batch question: the pick-up checked it) → code sheet when the owner's phone is not there (needs a backend endpoint) → delivered.
 - Only the owner's tap moves stock (ARCHITECTURE §6). Changed lines show the old number struck through.
 - **States:** waiting more than 3 minutes → Call and Owner is not there; different batch → flagged for the office.
 
 ### 04 Live change (`replan`)
-- **Layout:** before; the change arriving (tertiary banner "Route changed: Bansal Kirana took only 3 Horlicks. School Road Store said yes to 4 more.", Got it, Listen; changed rows tinted with old → new); what changed (per stop, approved by both owners, time); a stop removed (Arora, Sharma's Good Day 13 → 8).
+- **Layout:** before; the change arriving (tertiary banner "Route changed: School Road Store said yes to 4 more Horlicks, the ones Bansal Kirana didn't take.", Got it, Listen; changed rows tinted with old → new); what changed (per stop, approved by both owners, time); a variant where Arora refuses before the pick-up (Arora removed, Sharma's Good Day 13 → 8).
 - **Motion strip:** 0 ms one haptic + banner pushes in (spatial default 0.8 / 380); +80 ms changed rows cross-fade to tertiary, rows are shared elements keyed by stop id and slide to new places; +160 ms old count struck, new count rolls (effects fast, no bounce); +200 ms map pins ring, a removed pin shrinks and the line re-joins (spatial slow); Got it collapses the banner, the tint stays until the stop is done; reduced motion → 150 ms cross-fade.
 - Only committed changes reach the driver, so there is no "waiting for approval" state. The current stop never moves while the driver is at it.
 
@@ -92,4 +92,5 @@ Tokens only (the mock-up CSS uses `--sb-*` variables; no raw hex). One filled bu
 - **Refusal reason:** sent as `other` with text; a dedicated `owner_refused` reason in `StopFail` would make the dashboard clearer (small contract change, same process).
 - **Batch scanning** is drawn as a yes/no check; a barcode scanner would add ML Kit, a stack change, so it is not drawn.
 - Native review of Hindi and Punjabi (`STRINGS.md`); Punjabi for the screens outside the three variants, in prompt 18.
+- Report a problem from the Route card (closed shop before arriving): add as an overflow item on the current-stop card in prompt 18.
 - Check 200 % font scale and sunlight legibility on the S24 in prompt 18 (the mock-ups are at 100 %).

@@ -16,6 +16,25 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-11-27 · p09 delivery app screens · Parv (Claude Code)
+**Branch / PR:** p09-delivery-screens · PR link in the PR list
+**Done:**
+- **10 boards, light and dark (20 PNGs, each under 0.5 MB)** in `design/screens/delivery/`, covering all 7 prompt screens: Today (route summary, location consent, loading, no route, saved route when offline), Route (drawn route map with numbered stops, current stop expanded, Google Maps hand-off), Stop pick-up at Sharma (count, batch check, owner confirms on their phone, papers) and drop at Bansal (count, code fallback, delivered), Live change (journey g re-plan: Bansal only 3, School Road +4, Sharma 5 → 9, with a timed motion strip for the re-order; a stop removed), Exceptions (shop closed, owner away, count mismatch, owner says no; each sends a report), Day end (summary, what goes back to the godown, sync), Offline (queued count, waiting to send, back online, change after reconnect, couldn't send), plus English and Punjabi versions of Today, Route and Count. Overview: `design/screens/delivery/index.html`.
+- Same product family as the shop app: `src/delivery.css` imports the shop mock-up CSS and adds only the route pieces and outdoor sizes. Copy single-sourced in `src/strings.js` (198 strings); `STRINGS.md` generated. `design/screens/delivery/DESIGN.md` has a section per screen; linked from `design/DESIGN.md` §6.
+- The driver never sees prices or other shops' sales; papers are marked "Draft for the accountant".
+
+**Not done / next step:**
+- **Native review of Hindi and Punjabi** (`design/screens/delivery/STRINGS.md`); Punjabi for screens outside the 3 variants in prompt 18.
+- Two small contract questions for later prompts (DESIGN.md Open): an endpoint for confirm-by-code when the owner's phone is away, and an `owner_refused` reason in `StopFail`. Neither is drawn as working until it exists.
+- Prompt 18/20s: build these in Compose; check 200 % font scale and sunlight on the S24.
+- agy (Antigravity CLI) fails headless because a "command" tool permission is auto-denied; it needs an allow-rule in its settings.
+
+**Decisions:** none new (no stack or contract change). Batch scanning not drawn (would add ML Kit).
+**Gates:** design files only, no app code · no raw hex or em dashes in the mock-ups · plan: codex ✓ (9 points, 6 accepted) / agy ✗ (`docs/reviews/2026-11-27-p09-plan-decision.md`) · design critique by a fresh reviewer: 12 points, 10 fixed, 2 partly, kept parts with reasons (`docs/reviews/2026-11-27-p09-design-decision.md`) · CI: see the PR
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-11-27 · p08 shop app screens · Parv (Claude Code)
 **Branch / PR:** p08-shop-screens · PR link in the PR list
 **Done:**

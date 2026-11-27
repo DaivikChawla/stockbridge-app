@@ -73,8 +73,8 @@ Generated from `src/strings.js` by `node design/screens/delivery/src/strings-md.
 | `today_title` | Today's route | आज का रूट | ਅੱਜ ਦਾ ਰੂਟ |
 | `today_stops` | {n} stops | {n} स्टॉप | {n} ਸਟਾਪ |
 | `today_stops_sub` | {p} pick-ups, {d} drops · about {km} km | {p} उठाने, {d} देने · लगभग {km} किमी | {p} ਚੁੱਕਣੇ, {d} ਦੇਣੇ · ਲਗਭਗ {km} ਕਿਮੀ |
-| `today_to_pickup` | To pick up | उठाना है | ਚੁੱਕਣਾ ਹੈ |
-| `today_to_drop` | To drop | देना है | ਦੇਣਾ ਹੈ |
+| `today_to_pickup` | Units to pick up | पीस उठाने हैं | ਪੀਸ ਚੁੱਕਣੇ ਹਨ |
+| `today_to_drop` | Units to drop | पीस देने हैं | ਪੀਸ ਦੇਣੇ ਹਨ |
 | `today_papers` | Papers | कागज़ | ਕਾਗਜ਼ |
 | `today_papers_sub` | {n} to hand over | {n} देने हैं | {n} ਦੇਣੇ ਹਨ |
 | `today_order` | In order | इसी क्रम में | ਇਸੇ ਕ੍ਰਮ ਵਿੱਚ |
@@ -109,6 +109,7 @@ Generated from `src/strings.js` by `node design/screens/delivery/src/strings-md.
 | `route_day_end` | Finish the day | दिन खत्म करें | ਦਿਨ ਖ਼ਤਮ ਕਰੋ |
 | `route_retry_note` | Owner not there. Come back after stop 6. | मालिक नहीं थे। स्टॉप 6 के बाद फिर आएँ। | – |
 | `route_done_collapsed` | {n} stops done | {n} स्टॉप हो गए | {n} ਸਟਾਪ ਹੋ ਗਏ |
+| `route_more_stops` | {n} more stops · see all | {n} और स्टॉप · सब देखें | {n} ਹੋਰ ਸਟਾਪ · ਸਭ ਵੇਖੋ |
 | `route_on_van` | On the van: {n} units | गाड़ी में: {n} पीस | ਗੱਡੀ ਵਿੱਚ: {n} ਪੀਸ |
 
 ## 03 Stop (pick-up and drop)
@@ -121,6 +122,8 @@ Generated from `src/strings.js` by `node design/screens/delivery/src/strings-md.
 | `stop_count_title` | Count what you take | गिनकर उठाएँ | ਗਿਣ ਕੇ ਚੁੱਕੋ |
 | `stop_count_drop_title` | Count what you give | गिनकर दें | ਗਿਣ ਕੇ ਦਿਓ |
 | `stop_planned` | Planned {n} | तय {n} | ਤੈਅ {n} |
+| `stop_counted` | Counted | गिन लिया | ਗਿਣ ਲਿਆ |
+| `stop_count_first` | Tick each line after counting | हर लाइन गिनकर टिक करें | ਹਰ ਲਾਈਨ ਗਿਣ ਕੇ ਟਿਕ ਕਰੋ |
 | `stop_batch_q` | Is the batch on the pack {b}? | पैक पर बैच {b} है? | ਪੈਕ ਉੱਤੇ ਬੈਚ {b} ਹੈ? |
 | `stop_batch_same` | Yes, same | हाँ, वही | ਹਾਂ, ਉਹੀ |
 | `stop_batch_diff` | Different | अलग है | ਵੱਖਰਾ ਹੈ |
@@ -155,7 +158,7 @@ Generated from `src/strings.js` by `node design/screens/delivery/src/strings-md.
 | Key | English | Hindi | Punjabi |
 |---|---|---|---|
 | `replan_banner_title` | Route changed | रूट बदला | – |
-| `replan_banner_body` | Bansal Kirana took only 3 Horlicks. School Road Store said yes to 4 more. | बंसल किराना ने सिर्फ़ 3 हॉर्लिक्स लिए। स्कूल रोड स्टोर ने 4 और के लिए हाँ कहा। | – |
+| `replan_banner_body` | School Road Store said yes to 4 more Horlicks, the ones Bansal Kirana didn't take. | स्कूल रोड स्टोर ने 4 और हॉर्लिक्स के लिए हाँ कहा, जो बंसल किराना ने नहीं लिए। | – |
 | `replan_what` | What changed for you | आपके लिए क्या बदला | – |
 | `replan_sharma_line` | Pick up 9 Horlicks, not 5 | 5 नहीं, 9 हॉर्लिक्स उठाएँ | – |
 | `replan_school_line` | Drop 6 Horlicks, not 2 | 2 नहीं, 6 हॉर्लिक्स दें | – |
@@ -203,6 +206,8 @@ Generated from `src/strings.js` by `node design/screens/delivery/src/strings-md.
 | `ex_r_quality` | Doesn't like the packs | पैक पसंद नहीं | – |
 | `ex_r_other` | Something else | कुछ और | – |
 | `ex_refuse_keep` | The 5 Good Day stay on the van and go back to the godown. | 5 गुड डे गाड़ी में रहेंगे और गोदाम वापस जाएँगे। | – |
+| `ex_to_dayend` | Go to day end | दिन का हिसाब देखें | – |
+| `ex_cancel` | Cancel | रद्द करें | – |
 | `ex_sent_title` | Report sent | रिपोर्ट भेज दी | – |
 | `ex_sent_body` | Gupta Distributors sees it on the dashboard now. Go on to the next stop. | गुप्ता डिस्ट्रीब्यूटर्स को डैशबोर्ड पर अभी दिख रहा है। अगले स्टॉप पर जाएँ। | – |
 
@@ -216,6 +221,7 @@ Generated from `src/strings.js` by `node design/screens/delivery/src/strings-md.
 | `dayend_picked` | Picked up | उठाया | – |
 | `dayend_dropped` | Dropped | दिया | – |
 | `dayend_papers_given` | Papers given | कागज़ दिए | – |
+| `dayend_paper_missing` | INV-2294 not given · Arora Kirana | INV-2294 नहीं दिया · अरोड़ा किराना | – |
 | `dayend_back_godown` | Bring back to the godown | गोदाम वापस लाएँ | – |
 | `dayend_back_line` | 5 Good Day ₹20 pack · Arora Kirana said no | 5 गुड डे ₹20 पैक · अरोड़ा किराना ने मना किया | – |
 | `dayend_sync_ok` | Everything is sent | सब भेज दिया | – |
