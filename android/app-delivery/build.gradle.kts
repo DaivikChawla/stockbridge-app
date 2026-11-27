@@ -5,6 +5,7 @@ plugins {
 android {
     namespace = "com.teamterra.stockbridge.delivery"
     compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdkMinor = libs.versions.compileSdkMinor.get().toInt()
 
     defaultConfig {
         applicationId = "com.teamterra.stockbridge.delivery"
