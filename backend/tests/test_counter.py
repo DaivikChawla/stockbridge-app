@@ -1,0 +1,383 @@
+"""Counter flow on Postgres (prompt 14): heard lines, UPI payments, the checksum's three outcomes, the one tap,
+Manual mode, fallbacks in the event stream, and the speech socket (with a fake Sarvam)."""
+from __future__ import annotations
+
+import asyncio
+import json
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import httpx
+import pytest
+from sqlalchemy import update
+from sqlmodel import select
+
+from app.db import sessionmaker
+from app.models.tables import CounterLine, Event, Lot, PaymentEvent, Sale, SaleLine
+from tests.demo_ids import BANSAL, BANSAL_OWNER, CAFE_HELPER, DHILLON, DHILLON_OWNER, SHARMA, SHARMA_LOT, SHARMA_OWNER
+
+pytestmark = pytest.mark.db
+
+
+def now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+async def heard(client, h, text: str, shop=SHARMA, uid: str | None = None):
+    r = await client.post(f"/v1/counter/{shop}/heard", headers=h,
+                          json={"text": text, "utterance_id": uid or uuid.uuid4().hex})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def pay(client, h, paise: int, shop=SHARMA, hash_: str | None = None, **extra):
+    body = {"shop_id": str(shop), "amount_paise": paise, "upi_app": "phonepe", "posted_at": now(),
+            "notification_hash": hash_ or uuid.uuid4().hex, **extra}
+    return await client.post("/v1/payments/notification", headers=h, json=body)
+
+
+async def event_types(after: int = 0) -> list[str]:
+    async with sessionmaker()() as s:
+        return [e.type for e in (await s.exec(select(Event).where(Event.seq > after).order_by(Event.seq))).all()]
+
+
+async def head() -> int:
+    async with sessionmaker()() as s:
+        last = (await s.exec(select(Event.seq).order_by(Event.seq.desc()))).first()
+        return last or 0
+
+
+async def lot_qty(lot_id) -> int:
+    async with sessionmaker()() as s:
+        return (await s.get(Lot, lot_id, populate_existing=True)).qty
+
+
+async def test_auto_mode_heard_then_paid_saves_the_bill_and_takes_stock(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    before, start = await lot_qty(SHARMA_LOT), await head()
+    out = await heard(client, h, "bhaiya ek horlicks aur do lays dena")
+    assert len(out["counter"]["lines"]) == 2 and out["parser"] == "rules"
+    assert set(out["timings_ms"]) >= {"parse_ms", "save_ms", "total_ms"}
+    r = await pay(client, h, 25000 + 2 * 1000)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["status"] == "saved" and body["sale"]["total_paise"] == 27000
+    assert {"checksum_ms", "save_ms", "total_ms"} <= set(body["timings_ms"])
+    assert await lot_qty(SHARMA_LOT) == before - 1  # FEFO took the Horlicks from Sharma's lot
+    types = await event_types(start)
+    assert "sale.saved" in types and "stock.changed" in types
+    counter = (await client.get(f"/v1/counter/{SHARMA}", headers=h)).json()
+    assert counter["lines"] == []  # the payment took both lines
+
+
+async def test_two_packs_fit_asks_one_question_then_saves(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "ek good day ek surf de do")
+    start = await head()
+    body = (await pay(client, h, 3000)).json()
+    assert body["status"] == "needs_answer"
+    q = body["sale"]["question"]
+    assert q["kind"] == "pack" and len(q["options"]) == 2
+    assert await event_types(start) == ["sale.needs_answer"]
+    sale_id = body["sale"]["id"]
+    pick = q["options"][1]["item_id"]
+    r = await client.post(f"/v1/sales/{sale_id}/answer", headers=h, json={"line": q["line"], "item_id": pick})
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "saved" and sum(ln["qty"] * ln["unit_price_paise"] for ln in r.json()["lines"]) == 3000
+    assert "sale.saved" in await event_types(start)
+    again = await client.post(f"/v1/sales/{sale_id}/answer", headers=h, json={"line": 0, "item_id": pick})
+    assert again.status_code == 409
+
+
+async def test_nothing_fits_is_flagged_and_stock_is_untouched(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    before = await lot_qty(SHARMA_LOT)
+    await heard(client, h, "ek horlicks")
+    body = (await pay(client, h, 9900)).json()
+    assert body["status"] == "flagged" and body["sale"]["checksum_result"] == "mismatch"
+    assert await lot_qty(SHARMA_LOT) == before
+    # A flagged bill takes no lines: they wait for the right payment.
+    assert len((await client.get(f"/v1/counter/{SHARMA}", headers=h)).json()["lines"]) == 1
+    assert (await pay(client, h, 25000)).json()["status"] == "saved"
+
+
+async def test_tv_noise_line_is_left_out_only_after_the_owner_confirms(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "teen parle g")
+    await heard(client, h, "ek dettol")  # the TV
+    await heard(client, h, "ek surf")
+    body = (await pay(client, h, 5000)).json()
+    assert body["status"] == "needs_answer"
+    q = body["sale"]["question"]
+    assert q["kind"] == "confirm" and q["left_out"][0]["heard"] == "dettol"
+    left = (await client.get(f"/v1/counter/{SHARMA}", headers=h)).json()["lines"]
+    assert [ln["candidates"] for ln in left] == [["dettol_75"]]  # stays for the next customer
+    r = await client.post(f"/v1/sales/{body['sale']['id']}/answer", headers=h, json={"confirm": True})
+    assert r.status_code == 200 and r.json()["status"] == "saved"
+    assert {ln["item_id"] for ln in r.json()["lines"]} == {"parle_g_10", "surf_20"}
+
+
+async def test_saying_no_to_the_confirm_flags_and_releases_the_lines(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "teen parle g")
+    await heard(client, h, "ek dettol")
+    await heard(client, h, "ek surf")
+    body = (await pay(client, h, 5000)).json()
+    r = await client.post(f"/v1/sales/{body['sale']['id']}/answer", headers=h, json={"confirm": False})
+    assert r.json()["status"] == "flagged"
+    assert len((await client.get(f"/v1/counter/{SHARMA}", headers=h)).json()["lines"]) == 3
+
+
+async def test_payment_before_the_words_waits_then_closes(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    start = await head()
+    body = (await pay(client, h, 2800)).json()
+    assert body["status"] == "waiting" and body["prompt_manual"] is True and body["sale"] is None
+    out = await heard(client, h, "ek tata namak")
+    assert out["sale"]["status"] == "saved" and out["counter"]["lines"] == []
+    types = await event_types(start)
+    assert types[0] == "agent.step" and "sale.saved" in types
+    async with sessionmaker()() as s:
+        ev = (await s.exec(select(Event).where(Event.type == "agent.step", Event.seq > start))).first()
+        assert ev.payload["step"] == "fallback" and ev.payload["reason"] == "nothing_heard"
+
+
+async def test_old_lines_are_not_on_a_new_payment(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "ek tata namak")
+    async with sessionmaker()() as s:
+        await s.exec(update(CounterLine).values(heard_at=datetime.now(UTC) - timedelta(minutes=5)))
+        await s.commit()
+    assert (await pay(client, h, 2800)).json()["status"] == "waiting"
+
+
+async def test_duplicate_notification_gives_the_first_result(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "ek tata namak")
+    a = (await pay(client, h, 2800, hash_="dup-notification-0001")).json()
+    b = (await pay(client, h, 2800, hash_="dup-notification-0001")).json()
+    assert a["payment_id"] == b["payment_id"] and a["sale"]["id"] == b["sale"]["id"]
+    async with sessionmaker()() as s:
+        assert len((await s.exec(select(Sale).where(Sale.mode == "auto"))).all()) == 1
+
+
+async def test_raw_notification_text_is_parsed_and_debits_are_ignored(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "ek tata namak")
+    base = {"shop_id": str(SHARMA), "posted_at": now(), "package": "com.google.android.apps.nbu.paisa.user"}
+    r = await client.post("/v1/payments/notification", headers=h, json={**base, "text": "You paid ₹28 to Rahul"})
+    assert r.json()["status"] == "ignored"
+    r = await client.post("/v1/payments/notification", headers=h,
+                          json={**base, "text": "Rahul K paid you ₹28.00 UPI Ref No 432112345678"})
+    assert r.json()["status"] == "saved" and r.json()["upi_app"] == "gpay"
+    async with sessionmaker()() as s:
+        p = (await s.exec(select(PaymentEvent))).one()
+        assert "Rahul" not in p.notification_hash
+
+
+async def test_the_same_utterance_twice_is_one_line(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "do lays", uid="utt-1")
+    out = await heard(client, h, "do lays", uid="utt-1")
+    assert len(out["counter"]["lines"]) == 1 and out["counter"]["lines"][0]["qty"] == 2
+
+
+async def test_cash_in_auto_mode_needs_the_owner(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    out = await heard(client, h, "ek tata namak do lays")
+    assert out["counter"]["cash_total_paise"] == 4800
+    r = await client.post(f"/v1/counter/{SHARMA}/close", headers=h, json={"owner_confirmed": False})
+    assert r.status_code == 422
+    r = await client.post(f"/v1/counter/{SHARMA}/close", headers=h, json={"owner_confirmed": True})
+    assert r.status_code == 201 and r.json()["status"] == "cash_confirmed" and r.json()["payment_source"] == "cash"
+    assert (await client.post(f"/v1/counter/{SHARMA}/close", headers=h, json={"owner_confirmed": True})).status_code == 409
+
+
+async def test_manual_mode_tiles_text_and_cash(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    r = await client.post("/v1/sales", headers=h, json={
+        "shop_id": str(SHARMA), "items": [{"item_id": "maggi_14", "qty": 2}, {"item_id": "lays_10", "qty": 1}],
+        "paid_paise": 3800, "payment_source": "upi"})
+    assert r.status_code == 201 and r.json()["status"] == "saved" and r.json()["parser"] == "tiles"
+    r = await client.post("/v1/sales", headers=h, json={
+        "shop_id": str(SHARMA), "items": [{"item_id": "maggi_14", "qty": 2}], "paid_paise": 5000,
+        "payment_source": "upi"})
+    assert r.json()["status"] == "flagged"
+    r = await client.post("/v1/sales", headers=h, json={
+        "shop_id": str(SHARMA), "text": "ek tata namak", "payment_source": "cash"})
+    assert r.status_code == 422
+    r = await client.post("/v1/sales", headers=h, json={
+        "shop_id": str(SHARMA), "text": "ek tata namak", "payment_source": "cash", "owner_confirmed": True})
+    assert r.json()["status"] == "cash_confirmed" and r.json()["total_paise"] == 2800
+    r = await client.post("/v1/sales", headers=h, json={
+        "shop_id": str(SHARMA), "items": [{"item_id": "iphone", "qty": 1}], "paid_paise": 100, "payment_source": "upi"})
+    assert r.status_code == 422
+
+
+async def test_manual_bill_with_its_notification_is_not_billed_twice(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    r = await client.post("/v1/sales", headers=h, json={
+        "shop_id": str(SHARMA), "items": [{"item_id": "tata_salt_1kg", "qty": 1}], "paid_paise": 2800,
+        "payment_source": "upi", "notification_hash": "manual-hash-000001", "upi_app": "paytm"})
+    assert r.status_code == 201
+    again = (await pay(client, h, 2800, hash_="manual-hash-000001")).json()
+    assert again["sale"]["id"] == r.json()["id"]
+
+
+async def test_consent_and_roles(client, login, seeded):
+    # Dhillon has no microphone or notification consent in the seed.
+    h = await login(DHILLON_OWNER)
+    r = await client.post(f"/v1/counter/{DHILLON}/heard", headers=h, json={"text": "ek lays", "utterance_id": "u1"})
+    assert r.status_code == 403 and r.json()["code"] == "consent_missing"
+    assert (await pay(client, h, 1000, shop=DHILLON)).json()["code"] == "consent_missing"
+    # Another shop's owner can't see Sharma's counter; the café helper never sees bills.
+    hb = await login(BANSAL_OWNER)
+    assert (await client.get(f"/v1/counter/{SHARMA}", headers=hb)).status_code == 404
+    hc = await login(CAFE_HELPER)
+    assert (await client.get(f"/v1/counter/{DHILLON}", headers=hc)).status_code == 403
+    assert (await client.get(f"/v1/counter/{BANSAL}", headers=hb)).status_code == 200
+
+
+async def test_llm_down_falls_back_to_rules_and_says_so_in_the_trace(client, login, seeded, monkeypatch):
+    from speech import llm
+
+    def boom(request):
+        raise httpx.ConnectError("down")
+    monkeypatch.setattr(llm, "transport", httpx.MockTransport(boom))
+    monkeypatch.setattr(llm, "_cfg", lambda: ("k", "m", "http://nim.test/v1/chat/completions"))
+    h = await login(SHARMA_OWNER)
+    start = await head()
+    out = await heard(client, h, "ek tata namak")
+    assert out["parser"] == "rules" and out["fallback"] == "rules"
+    async with sessionmaker()() as s:
+        ev = (await s.exec(select(Event).where(Event.type == "agent.step", Event.seq > start))).one()
+        assert (ev.payload["stage"], ev.payload["from"], ev.payload["to"]) == ("parse", "llm", "rules")
+        assert ev.audiences == [f"route:{ev.route_id}"]
+
+
+async def test_sale_lines_keep_only_matched_words(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "bhaiya mera number 9876543210 hai, ek tata namak")
+    await pay(client, h, 2800)
+    async with sessionmaker()() as s:
+        for ln in (await s.exec(select(SaleLine).where(SaleLine.item_id == "tata_salt_1kg",
+                                                       SaleLine.heard.is_not(None)))).all():
+            assert "9876" not in ln.heard and "bhaiya" not in ln.heard
+
+
+# ---------------------------------------------------------------- the speech socket
+
+
+class FakeSarvam:
+    """Speaks the part of Sarvam's protocol the proxy uses. `script`: what to yield per audio frame."""
+
+    instances: list[FakeSarvam] = []
+
+    def __init__(self, key, url, *, language="hi", keyterms=None, fail_on_open=False, fail_after=None):
+        self.keyterms, self.language, self.frames = keyterms or [], language, 0
+        self.fail_on_open, self.fail_after = fail_on_open, fail_after
+        self.q: asyncio.Queue = asyncio.Queue()
+        FakeSarvam.instances.append(self)
+
+    async def __aenter__(self):
+        from speech.sarvam import SarvamError
+        if self.fail_on_open:
+            raise SarvamError("connect_failed")
+        return self
+
+    async def __aexit__(self, *a):
+        pass
+
+    async def send(self, pcm: bytes):
+        self.frames += 1
+        if self.fail_after is not None and self.frames > self.fail_after:
+            await self.q.put("fail")
+            return
+        await self.q.put(("partial", "भैया तीन"))
+        await self.q.put(("final", "भैया तीन parle g एक surf देना"))
+
+    async def flush(self):
+        pass
+
+    def __aiter__(self):
+        return self._it()
+
+    async def _it(self):
+        from speech.sarvam import SarvamError, Transcript
+        while True:
+            item = await self.q.get()
+            if item == "fail":
+                raise SarvamError("internal")
+            yield Transcript(item[0] == "final", item[1])
+
+
+async def _socket(live, phone, shop=SHARMA):
+    ws = await live.raw(f"/v1/ws/speech/{shop}", {"type": "auth", "token": await live.token(phone), "locale": "hi"})
+    return ws
+
+
+async def _until(ws, kind, timeout=5):
+    while True:
+        msg = json.loads(await asyncio.wait_for(ws.recv(), timeout))
+        if msg["type"] == kind:
+            return msg
+
+
+async def test_speech_socket_streams_to_sarvam_and_a_payment_saves_the_bill(live, monkeypatch):
+    from app.api import speech
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "sarvam_api_key", "test-key")
+    monkeypatch.setattr(speech, "stream_factory", FakeSarvam)
+    FakeSarvam.instances.clear()
+    ws = await _socket(live, SHARMA_OWNER)
+    assert (await _until(ws, "ready"))["stt"] == "sarvam"
+    assert "Parle-G" in FakeSarvam.instances[0].keyterms and len(FakeSarvam.instances[0].keyterms) <= 50
+    await ws.send(b"\x00\x01" * 1600)  # 100 ms of PCM
+    assert (await _until(ws, "transcript.partial"))["text"]
+    final = await _until(ws, "transcript.final")
+    parsed = await _until(ws, "items.parsed")
+    assert final["utterance_id"].startswith("sv-")
+    assert len(parsed["counter"]["lines"]) == 2 and "stt_final_ms" in parsed["timings_ms"]
+    await ws.close()
+    r = await live.http.post("/v1/payments/notification", headers=await live.h(SHARMA_OWNER), json={
+        "shop_id": str(SHARMA), "amount_paise": 5000, "upi_app": "phonepe", "posted_at": now(),
+        "notification_hash": uuid.uuid4().hex})
+    assert r.json()["status"] == "saved"
+
+
+async def test_sarvam_failure_falls_back_to_device_text_and_traces_it(live, monkeypatch):
+    from app.api import speech
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "sarvam_api_key", "test-key")
+    monkeypatch.setattr(speech, "stream_factory", lambda *a, **k: FakeSarvam(*a, **k, fail_after=0))
+    start = await head()
+    ws = await _socket(live, SHARMA_OWNER)
+    assert (await _until(ws, "ready"))["stt"] == "sarvam"
+    await ws.send(b"\x00" * 3200)
+    fb = await _until(ws, "fallback")
+    assert fb["to"] == "device"
+    await ws.send(json.dumps({"type": "text", "text": "ek tata namak", "utterance_id": "dev-1"}))
+    assert len((await _until(ws, "items.parsed"))["counter"]["lines"]) == 1
+    await ws.close()
+    await asyncio.sleep(0.2)
+    async with sessionmaker()() as s:
+        ev = (await s.exec(select(Event).where(Event.type == "agent.step", Event.seq > start))).first()
+        assert ev is not None and (ev.payload["stage"], ev.payload["to"]) == ("stt", "device")
+
+
+async def test_speech_socket_without_a_key_uses_the_device_path(live):
+    ws = await _socket(live, SHARMA_OWNER)
+    assert (await _until(ws, "ready"))["stt"] == "device"
+    await ws.close()
+
+
+async def test_speech_socket_refuses_without_consent_or_token(live):
+    from websockets.exceptions import ConnectionClosed
+
+    for ws, code in [(await _socket(live, DHILLON_OWNER, DHILLON), 4403),
+                     (await live.raw(f"/v1/ws/speech/{SHARMA}", {"type": "auth", "token": "nope"}), 4401)]:
+        with pytest.raises(ConnectionClosed) as e:
+            await asyncio.wait_for(ws.recv(), 5)
+        assert e.value.rcvd.code == code

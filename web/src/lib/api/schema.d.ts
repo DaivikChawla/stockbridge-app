@@ -432,7 +432,13 @@ export interface paths {
          */
         get: operations["list_sales"];
         put?: never;
-        post?: never;
+        /**
+         * Create Manual Sale
+         * @description Manual mode: the owner says the items (`text`) or taps tiles (`items`), plus the amount. Same checksum:
+         *     match → saved, ask → needs_answer, mismatch → flagged. Cash (`paid_paise` null) needs `owner_confirmed`.
+         *     With `notification_hash`, the UPI notification for this payment is tied to this bill (no second bill).
+         */
+        post: operations["create_sale"];
         delete?: never;
         options?: never;
         head?: never;
@@ -450,6 +456,112 @@ export interface paths {
         get: operations["get_sale"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/counter/{shop_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Counter
+         * @description The open counter session: heard lines not yet on a bill, and the cash total if every pack is known.
+         */
+        get: operations["get_counter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/counter/{shop_id}/heard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Heard
+         * @description Auto mode, device path: a final result from the phone's on-device speech recognizer. Free; the default.
+         *     Parsed against this shop's catalogue; if a payment is waiting for these words, its bill closes now.
+         */
+        post: operations["add_heard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/counter/{shop_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Cash
+         * @description Auto mode, cash: the open lines become a cash bill once the owner has seen the total and confirms.
+         */
+        post: operations["close_counter_cash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/payments/notification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Payment Notification
+         * @description A UPI 'received' notification closes the bill (Auto mode). The amount is the checksum: match → saved;
+         *     two packs fit → needs_answer with one question; nothing fits → flagged. Nothing heard yet → `waiting` (words
+         *     that arrive in the next 30 s still close it) and `prompt_manual`. The same notification twice → the first
+         *     result. Debits, requests and offers → `ignored`. Raw `text` (demo mode only) is parsed here, never stored.
+         */
+        post: operations["post_payment_notification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales/{sale_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Sale
+         * @description The owner's one tap on a `needs_answer` bill. `kind: pack` → `{line, item_id}`; the checksum runs again
+         *     (saved, another question, or flagged). `kind: confirm` → `{confirm: true}` saves the bill shown;
+         *     `false` flags it and puts its heard lines back for the next payment.
+         */
+        post: operations["answer_sale"];
         delete?: never;
         options?: never;
         head?: never;
@@ -817,6 +929,54 @@ export interface components {
             /** Since */
             since: string | null;
         };
+        /**
+         * CounterClose
+         * @description Auto mode, cash: turn the open lines into a cash bill. The owner has seen the total and confirms.
+         */
+        CounterClose: {
+            /** Owner Confirmed */
+            owner_confirmed: boolean;
+        };
+        /** CounterLineOut */
+        CounterLineOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Qty */
+            qty: number;
+            /** Candidates */
+            candidates: string[];
+            /** Heard */
+            heard: string | null;
+            /** Parser */
+            parser: string;
+            /**
+             * Heard At
+             * Format: date-time
+             */
+            heard_at: string;
+            /** Sale Id */
+            sale_id: string | null;
+        };
+        /** CounterOut */
+        CounterOut: {
+            /** Session Id */
+            session_id: string | null;
+            /** Status */
+            status: string | null;
+            /**
+             * Lines
+             * @description Heard lines not yet on a bill, oldest first
+             */
+            lines: components["schemas"]["CounterLineOut"][];
+            /**
+             * Cash Total Paise
+             * @description What a cash bill of these lines would come to, when every line has one pack; else null (ask first)
+             */
+            cash_total_paise?: number | null;
+        };
         /** DemoResetOut */
         DemoResetOut: {
             /**
@@ -1004,6 +1164,37 @@ export interface components {
             /** Database */
             database: boolean;
         };
+        /**
+         * HeardIn
+         * @description Text from the phone's on-device speech recognizer (the free path). Audio never leaves the phone here.
+         */
+        HeardIn: {
+            /** Text */
+            text: string;
+            /**
+             * Utterance Id
+             * @description Made on the phone per final result; a re-send is ignored
+             */
+            utterance_id: string;
+            locale?: components["schemas"]["Locale"] | null;
+        };
+        /** HeardOut */
+        HeardOut: {
+            counter: components["schemas"]["CounterOut"];
+            /** Parser */
+            parser: string;
+            /**
+             * Fallback
+             * @description `rules` when the LLM was slow or down
+             */
+            fallback?: string | null;
+            /** @description A bill this line completed (a payment that came first) */
+            sale?: components["schemas"]["SaleOut"] | null;
+            /** Timings Ms */
+            timings_ms: {
+                [key: string]: number;
+            };
+        };
         /** ImportResult */
         ImportResult: {
             /**
@@ -1089,6 +1280,46 @@ export interface components {
              */
             stock_changed_at: string;
         };
+        /** ManualItem */
+        ManualItem: {
+            /** Item Id */
+            item_id: string;
+            /** Qty */
+            qty: number;
+        };
+        /**
+         * ManualSaleIn
+         * @description Manual mode: the owner says or taps the items. Same checksum as Auto mode.
+         */
+        ManualSaleIn: {
+            /**
+             * Shop Id
+             * Format: uuid
+             */
+            shop_id: string;
+            /** Text */
+            text?: string | null;
+            /** Items */
+            items?: components["schemas"]["ManualItem"][] | null;
+            /** Paid Paise */
+            paid_paise?: number | null;
+            /**
+             * Payment Source
+             * @enum {string}
+             */
+            payment_source: "upi" | "cash" | "simulated_upi";
+            /**
+             * Owner Confirmed
+             * @default false
+             */
+            owner_confirmed: boolean;
+            /** Notification Hash */
+            notification_hash?: string | null;
+            /** Upi App */
+            upi_app?: ("phonepe" | "gpay" | "paytm" | "bhim" | "simulated") | null;
+            /** Client Created At */
+            client_created_at?: string | null;
+        };
         /** Me */
         Me: {
             user: components["schemas"]["UserOut"];
@@ -1122,6 +1353,71 @@ export interface components {
             phone: string;
             /** Code */
             code: string;
+        };
+        /**
+         * PaymentIn
+         * @description A UPI 'money received' notification, from the shop app's listener (or the demo's Simulated payment).
+         */
+        PaymentIn: {
+            /**
+             * Shop Id
+             * Format: uuid
+             */
+            shop_id: string;
+            /** Amount Paise */
+            amount_paise?: number | null;
+            /** Upi App */
+            upi_app?: ("phonepe" | "gpay" | "paytm" | "bhim" | "simulated") | null;
+            /**
+             * Text
+             * @description Demo mode only: raw notification text, parsed here and not stored. In production the phone parses it and drops the payer's name first
+             */
+            text?: string | null;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Package */
+            package?: string | null;
+            /**
+             * Posted At
+             * Format: date-time
+             * @description The notification's time on the phone (stored; matching uses the server's clock)
+             */
+            posted_at: string;
+            /** Notification Hash */
+            notification_hash?: string | null;
+        };
+        /** PaymentOut */
+        PaymentOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "saved" | "needs_answer" | "flagged" | "waiting" | "ignored";
+            /** Payment Id */
+            payment_id: string | null;
+            /** Amount Paise */
+            amount_paise: number | null;
+            /** Upi App */
+            upi_app: string | null;
+            sale: components["schemas"]["SaleOut"] | null;
+            /**
+             * Prompt Manual
+             * @description Nothing was heard for this payment: show Manual mode
+             * @default false
+             */
+            prompt_manual: boolean;
+            /**
+             * Simulated
+             * @default false
+             */
+            simulated: boolean;
+            /** Timings Ms */
+            timings_ms?: {
+                [key: string]: number;
+            };
         };
         /**
          * Policy
@@ -1215,6 +1511,18 @@ export interface components {
              */
             twin_today?: string | null;
         };
+        /**
+         * SaleAnswer
+         * @description The owner's one tap: a pack for `line` (kind pack), or yes/no (kind confirm).
+         */
+        SaleAnswer: {
+            /** Line */
+            line?: number | null;
+            /** Item Id */
+            item_id?: string | null;
+            /** Confirm */
+            confirm?: boolean | null;
+        };
         /** SaleLineOut */
         SaleLineOut: {
             /** Item Id */
@@ -1259,6 +1567,13 @@ export interface components {
             client_created_at: string;
             /** Lines */
             lines: components["schemas"]["SaleLineOut"][];
+            /**
+             * Question
+             * @description When status is needs_answer: the one question to ask. `kind: pack` → pick one of `options` for `line`; `kind: confirm` → yes/no on `bill` (the items that add up), with `left_out` shown
+             */
+            question?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** SalePage */
         SalePage: {
@@ -3285,6 +3600,83 @@ export interface operations {
             };
         };
     };
+    create_sale: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualSaleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_sale: {
         parameters: {
             query?: never;
@@ -3332,6 +3724,381 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_counter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_heard: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HeardIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeardOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    close_counter_cash: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CounterClose"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_payment_notification: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    answer_sale: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                sale_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaleAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };

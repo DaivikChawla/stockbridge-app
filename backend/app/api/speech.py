@@ -1,0 +1,183 @@
+"""Speech proxy for Auto mode: `WS /v1/ws/speech/{shop_id}` (ARCHITECTURE §2, §8.3, §10 a).
+
+Protocol:
+1. Client: `{"type": "auth", "token": "…", "locale": "hi" | "pa" | "en"}` as the first message (within 10 s).
+   The server checks the user (the shop's owner or counter helper) and a live `microphone` consent.
+   Refusals close with 4401 (token), 4403 (role or consent), 4404 (shop).
+2. Server: `{"type": "ready", "stt": "sarvam" | "device"}`. `device` means: send on-device text instead.
+3. Client: binary frames of 16 kHz, 16-bit mono PCM (after on-device VAD), or
+   `{"type": "text", "text": "…", "utterance_id": "…"}` (the on-device path on the same socket), or
+   `{"type": "flush"}` / `{"type": "end"}`.
+4. Server: `transcript.partial {text}`, `transcript.final {text, utterance_id}`, `items.parsed {counter, sale,
+   parser, timings_ms}`, `fallback {to: "device", reason}`, `error {code}`.
+
+If Sarvam can't be reached or fails mid-stream, the socket stays open, sends `fallback`, and an `agent.step`
+event records the recovery on the dashboard trace. Text messages keep working.
+
+**Audio is never stored**: frames go from this socket to Sarvam in memory and are dropped. Nothing writes audio
+to disk, the database or logs; transcripts are not logged.
+"""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import time
+import uuid
+from typing import Any
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
+from app import capture_flow as cf
+from app.api.counter import add_heard, counter_shop
+from app.authz import load_principal
+from app.config import get_settings
+from app.db import sessionmaker
+from app.errors import ApiError
+from app.models.base import utcnow
+from speech import keyterms
+from speech.sarvam import SarvamError, SarvamStream
+
+router = APIRouter(tags=["speech"])
+
+CLOSE = {401: 4401, 403: 4403, 404: 4404}
+# Tests replace this with a fake that speaks Sarvam's protocol.
+stream_factory: Any = SarvamStream
+
+
+async def _check(token: str, shop_id: uuid.UUID) -> tuple[uuid.UUID, uuid.UUID, list[str]]:
+    """User, consent and keyterms in a short session of its own (sockets never hold a pooled connection)."""
+    async with sessionmaker()() as session:
+        p = await load_principal(session, token)
+        shop = await counter_shop(p, shop_id)
+        await cf.require_consent(session, shop.id, "microphone")
+        terms = await keyterms.for_shop(session, p.distributor_id, shop.id, utcnow().date())
+        return p.distributor_id, shop.id, terms
+
+
+async def _heard(ws: WebSocket, token: str, shop_id: uuid.UUID, text: str, utterance_id: str,
+                 stt_ms: int | None) -> dict[str, Any]:
+    async with sessionmaker()() as session:
+        p = await load_principal(session, token)  # role, scope and consent re-checked on every final
+        shop = await counter_shop(p, shop_id)
+        out = await add_heard(ws, p, shop, text, utterance_id, stt_ms=stt_ms)
+        return {"type": "items.parsed", **out.model_dump(mode="json")}
+
+
+@router.websocket("/v1/ws/speech/{shop_id}")
+async def ws_speech(ws: WebSocket, shop_id: uuid.UUID) -> None:
+    await ws.accept()
+    try:
+        first = json.loads(await asyncio.wait_for(ws.receive_text(), 10))
+        token = str(first["token"]) if first.get("type") == "auth" else ""
+        locale = str(first.get("locale") or "hi")
+        distributor_id, shop_id, terms = await _check(token, shop_id)
+    except ApiError as e:
+        await ws.close(CLOSE.get(e.problem.status, 4400), e.problem.code)
+        return
+    except (TimeoutError, KeyError, ValueError, TypeError, WebSocketDisconnect):
+        with contextlib.suppress(Exception):
+            await ws.close(4401, "auth_required")
+        return
+
+    send_lock = asyncio.Lock()
+
+    async def send(msg: dict[str, Any]) -> None:
+        async with send_lock:
+            await ws.send_text(json.dumps(msg, ensure_ascii=False))
+
+    async def fallback(reason: str) -> None:
+        await send({"type": "fallback", "to": "device", "reason": reason})
+        with contextlib.suppress(Exception):
+            await cf.emit_steps(ws.app, distributor_id, shop_id,
+                                lambda route: [cf.step_event(route, shop_id, "stt", "sarvam", "device", reason)])
+
+    async def on_final(text: str, utterance_id: str, stt_ms: int | None) -> bool:
+        try:
+            await send({"type": "transcript.final", "text": text, "utterance_id": utterance_id})
+            await send(await _heard(ws, token, shop_id, text, utterance_id, stt_ms))
+        except ApiError as e:
+            await send({"type": "error", "code": e.problem.code})
+            if e.problem.status in (401, 403, 404):
+                await ws.close(CLOSE[e.problem.status], e.problem.code)
+                return False
+        return True
+
+    settings = get_settings()
+    stream: SarvamStream | None = None  # the live stream; None once it has failed (then: device path)
+    opened: SarvamStream | None = None
+    reader: asyncio.Task[None] | None = None
+    last_audio = [0.0]
+    if settings.sarvam_api_key:
+        try:
+            stream = opened = await stream_factory(settings.sarvam_api_key, settings.sarvam_ws_url,
+                                                   language=locale, keyterms=terms).__aenter__()
+        except SarvamError as e:
+            stream = None
+            await send({"type": "ready", "stt": "device"})
+            await fallback(e.code)
+        else:
+            await send({"type": "ready", "stt": "sarvam"})
+
+            async def read() -> None:
+                nonlocal stream
+                try:
+                    async for t in stream:  # type: ignore[union-attr]
+                        if not t.final:
+                            await send({"type": "transcript.partial", "text": t.text})
+                        elif t.text.strip():
+                            stt_ms = int((time.perf_counter() - last_audio[0]) * 1000) if last_audio[0] else None
+                            if not await on_final(t.text, f"sv-{uuid.uuid4().hex[:20]}", stt_ms):
+                                return
+                    raise SarvamError("closed")
+                except SarvamError as e:
+                    stream = None
+                    await fallback(e.code)
+                except Exception:
+                    stream = None
+                    await fallback("stream_error")
+
+            reader = asyncio.create_task(read())
+    else:
+        await send({"type": "ready", "stt": "device"})
+
+    try:
+        while True:
+            msg = await ws.receive()
+            if msg["type"] == "websocket.disconnect":
+                break
+            if msg.get("bytes") is not None:
+                if stream is not None:
+                    last_audio[0] = time.perf_counter()
+                    try:
+                        await stream.send(msg["bytes"])  # forwarded and dropped: never kept
+                    except Exception:
+                        stream = None  # the reader reports the failure
+                continue
+            try:
+                data = json.loads(msg.get("text") or "")
+            except json.JSONDecodeError:
+                continue
+            kind = data.get("type")
+            if kind == "text" and str(data.get("text") or "").strip():
+                uid = str(data.get("utterance_id") or f"dv-{uuid.uuid4().hex[:20]}")[:64]
+                if not await on_final(str(data["text"])[:500], uid, None):
+                    return
+            elif kind == "flush" and stream is not None:
+                with contextlib.suppress(Exception):
+                    await stream.flush()
+            elif kind == "end":
+                break
+    except WebSocketDisconnect:
+        pass
+    finally:
+        if reader is not None:
+            reader.cancel()
+            with contextlib.suppress(BaseException):
+                await reader
+        if opened is not None:
+            with contextlib.suppress(Exception):
+                await opened.__aexit__(None, None, None)
+        with contextlib.suppress(Exception):
+            await ws.close()
+

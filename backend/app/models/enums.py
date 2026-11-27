@@ -68,6 +68,12 @@ class ChecksumResult(StrEnum):
     empty = "empty"
 
 
+class CounterStatus(StrEnum):
+    open = "open"
+    closed = "closed"
+    expired = "expired"
+
+
 class UpiApp(StrEnum):
     phonepe = "phonepe"
     gpay = "gpay"

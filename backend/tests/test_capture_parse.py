@@ -1,0 +1,201 @@
+"""Pure capture tests (no database, no network): parsing in three scripts, cancellations, guardrails, the
+constrained LLM call (with a fake HTTP transport), optional lines in the checksum, keyterms, UPI notifications."""
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+
+import httpx
+import pytest
+
+from app.seed.catalogue import ITEMS
+from app.seed.catalogue_extra import EXTRA_ITEMS, LOCAL_NAMES
+from capture import capture, checksum, upi
+from capture.capture import Line
+from capture.catalogue import from_rows, tokens
+from speech import keyterms, llm
+
+
+def db_catalogue():
+    """The demo distributor's 44 items as the API sees them (paise, local names), without a database."""
+    rows = [SimpleNamespace(id=it.id, name=it.name, pack=it.pack, mrp_paise=it.price * 100, aliases=list(it.aliases),
+                            local_names={"en": [f"{it.name} {it.pack}"], **LOCAL_NAMES[it.id]}, active=True)
+            for it in ITEMS]
+    rows += [SimpleNamespace(id=it.id, name=it.name, pack=it.pack, mrp_paise=it.mrp_paise, aliases=list(it.aliases),
+                             local_names={"en": [f"{it.name} {it.pack}"], **LOCAL_NAMES[it.id]}, active=True)
+             for it in EXTRA_ITEMS]
+    return from_rows(rows)
+
+
+CAT = db_catalogue()
+
+
+def got(lines):
+    return {tuple(ln.candidates): ln.qty for ln in lines}
+
+
+# ---------------------------------------------------------------- parsing
+
+
+def test_tokens_keep_devanagari_and_gurmukhi_words_whole():
+    assert tokens("भैया, दो सर्फ़ एक्सेल देना।") == ["भैया", "दो", "सर्फ", "एक्सेल", "देना"]
+    assert tokens("ਛੋਟਾ ਸਰਫ਼") == ["ਛੋਟਾ", "ਸਰਫ"]
+
+
+def test_codemix_transcript_with_devanagari_numbers():
+    # What Sarvam's codemix mode writes: Hindi in Devanagari, brand names in Latin script.
+    lines = capture.rule_parse("भैया तीन parle g और एक tata namak देना", CAT)
+    assert got(lines) == {("parle_g_10", "parle_g_50"): 3, ("tata_salt_1kg",): 1}
+
+
+def test_local_names_map_namak_and_double_roti():
+    assert got(capture.rule_parse("ek namak do double roti", CAT)) == {("tata_salt_1kg",): 1, ("bread_400",): 2}
+    assert got(capture.rule_parse("दो नमक", CAT)) == {("tata_salt_1kg",): 2}
+
+
+def test_punjabi_numbers():
+    assert got(capture.rule_parse("ਦੋ maggi te ਇੱਕ colgate", CAT))[("colgate_100",)] == 1
+
+
+def test_cancel_takes_back_the_last_item():
+    lines = capture.rule_parse("do maggi ek lays, nahi rehne do, ek kurkure", CAT)
+    assert ("lays_10",) not in got(lines)
+    assert got(lines)[("kurkure_10",)] == 1
+
+
+def test_quantity_is_capped_and_heard_drops_digit_runs():
+    lines = capture.rule_parse("99 lays", CAT)
+    assert lines[0].qty <= 50
+    assert capture.clean_heard("lays 9876543210 wala") == "lays  wala"
+
+
+def test_seed_catalogue_unchanged_for_the_evals():
+    res = checksum.reconcile(capture.rule_parse("bhaiya teen parle g ek surf dena"), 50)
+    assert res.status == "match" and "₹" not in res.note
+
+
+# ---------------------------------------------------------------- LLM (fake transport, never the live API)
+
+
+@pytest.fixture
+def fake_llm(monkeypatch):
+    calls = []
+
+    def install(reply: dict | str | Exception):
+        def handler(request: httpx.Request) -> httpx.Response:
+            calls.append(json.loads(request.content))
+            if isinstance(reply, Exception):
+                raise reply
+            content = reply if isinstance(reply, str) else json.dumps(reply)
+            return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+        monkeypatch.setattr(llm, "transport", httpx.MockTransport(handler))
+        monkeypatch.setattr(llm, "_cfg", lambda: ("test-key", "test-model", "http://nim.test/v1/chat/completions"))
+        return calls
+    return install
+
+
+def test_llm_request_is_constrained_to_the_catalogue(fake_llm):
+    calls = fake_llm({"lines": [{"op": "add", "qty": 2, "candidates": ["maggi_14", "maggi_56"], "heard": "maggi"}]})
+    lines, parser = capture.parse("do maggi", catalogue=CAT)
+    assert parser == "llm" and got(lines) == {("maggi_14", "maggi_56"): 2}
+    schema = calls[0]["response_format"]["json_schema"]["schema"]
+    enum = schema["properties"]["lines"]["items"]["properties"]["candidates"]["items"]["enum"]
+    assert set(enum) == set(CAT.ids)
+
+
+def test_llm_guardrails_drop_unknown_items_bad_qty_and_removed_lines(fake_llm):
+    fake_llm({"lines": [
+        {"op": "add", "qty": 1, "candidates": ["iphone_15"], "heard": "phone"},
+        {"op": "add", "qty": 500, "candidates": ["lays_10"], "heard": "lays"},
+        {"op": "add", "qty": 1, "candidates": ["kurkure_10"], "heard": "kurkure"},
+        {"op": "add", "qty": 1, "candidates": ["colgate_100"], "heard": "colgate"},
+        {"op": "remove", "qty": 1, "candidates": ["kurkure_10"], "heard": "kurkure"},
+    ]})
+    lines, parser = capture.parse("…", catalogue=CAT)
+    assert parser == "llm" and got(lines) == {("colgate_100",): 1}
+
+
+@pytest.mark.parametrize("reply", [httpx.ReadTimeout("slow"), "not json", {"lines": "x"}])
+def test_llm_failure_falls_back_to_rules(fake_llm, reply):
+    fake_llm(reply)
+    lines, parser = capture.parse("ek namak", catalogue=CAT)
+    assert parser == "rules" and got(lines) == {("tata_salt_1kg",): 1}
+
+
+# ---------------------------------------------------------------- optional lines (noisy counter)
+
+
+def test_extra_line_from_the_tv_becomes_a_confirm_question():
+    # Customer: 3 Parle-G small + Surf ₹20 = ₹50. The TV advert adds Dettol.
+    lines = [Line(3, ["parle_g_10", "parle_g_50"], "parle g"), Line(1, ["dettol_75"], "dettol"),
+             Line(1, ["surf_10", "surf_20"], "surf")]
+    res = checksum.reconcile_pool(lines, 5000, catalogue=CAT)
+    assert res.status == "ask" and res.question["kind"] == "confirm"
+    assert res.used == [0, 2]
+    assert {b["item_id"] for b in res.bill} == {"parle_g_10", "surf_20"}
+    assert res.question["left_out"] == [{"heard": "dettol", "qty": 1}]
+
+
+def test_whole_set_that_fits_is_a_plain_match():
+    lines = [Line(3, ["parle_g_10", "parle_g_50"], "parle g"), Line(1, ["surf_10", "surf_20"], "surf")]
+    res = checksum.reconcile_pool(lines, 5000, catalogue=CAT)
+    assert res.status == "match" and res.used is None
+
+
+def test_two_ways_to_leave_lines_out_is_flagged():
+    lines = [Line(1, ["lays_10"], "lays"), Line(1, ["kurkure_10"], "kurkure"), Line(1, ["tata_salt_1kg"], "namak")]
+    assert checksum.reconcile_pool(lines, 1000, catalogue=CAT).status == "mismatch"
+
+
+# ---------------------------------------------------------------- keyterms
+
+
+def test_keyterms_best_sellers_first_round_robin_and_limits():
+    items = [("a", ["Amul Butter", "makhan"]), ("b", ["Parle-G", "parle", "x" * 70]), ("c", ["parle-g", "Lays"])]
+    terms = keyterms.build(items)
+    assert terms[:2] == ["Amul Butter", "Parle-G"]  # first names first; "parle-g" is a duplicate
+    assert "x" * 70 not in terms and len(terms) <= 50
+    many = [(str(i), [f"item {i}", f"alias {i}"]) for i in range(80)]
+    assert len(keyterms.build(many)) == 50 and keyterms.build(many)[-1] == "item 49"
+
+
+# ---------------------------------------------------------------- UPI notifications
+# Synthetic fixtures: written from the public formats of each app; no real customer notification is used.
+# Replace with real samples when the team collects them (prompt 20).
+
+CREDITS = [
+    ("com.phonepe.app", "Received ₹50", "₹50 received from RAHUL K", 5000, "phonepe"),
+    ("com.phonepe.app.business", "", "आपको ₹120 प्राप्त हुए", 12000, "phonepe"),
+    ("com.google.android.apps.nbu.paisa.user", "Rahul K paid you ₹38.00", "UPI Ref No 432112345678", 3800, "gpay"),
+    ("com.google.android.apps.nbu.paisa.user", "", "Rahul K ने आपको ₹1,250 भेजे", 125000, "gpay"),
+    ("net.one97.paytm", "", "Received ₹28 from Rahul in your Paytm account", 2800, "paytm"),
+    ("com.paytm.business", "Paytm for Business", "₹45 प्राप्त हुए", 4500, "paytm"),
+    ("in.org.npci.upiapp", "", "You have received Rs. 56.00 from rahul@okaxis. Ref: 432198765432", 5600, "bhim"),
+    (None, "BHIM", "Rs 10 credited to your account", 1000, "bhim"),
+]
+NOT_CREDITS = [
+    ("com.phonepe.app", "", "Paid ₹50 to Sharma General Store"),
+    ("com.google.android.apps.nbu.paisa.user", "", "You paid ₹38 to Rahul"),
+    ("com.google.android.apps.nbu.paisa.user", "", "Rahul requested ₹200 from you"),
+    ("net.one97.paytm", "", "Cashback of ₹10 received"),
+    ("net.one97.paytm", "", "Refund of ₹45 received"),
+    ("com.phonepe.app", "", "₹50 का भुगतान किया गया"),
+    ("in.org.npci.upiapp", "", "Rs 56 debited from your account"),
+    ("com.whatsapp", "", "Received ₹50 lol"),
+]
+
+
+@pytest.mark.parametrize(("package", "title", "text", "paise", "app"), CREDITS)
+def test_upi_credits(package, title, text, paise, app):
+    got_ = upi.parse(text, package, title)
+    assert got_ is not None and (got_.amount_paise, got_.upi_app) == (paise, app)
+
+
+@pytest.mark.parametrize(("package", "title", "text"), NOT_CREDITS)
+def test_upi_non_credits_never_close_a_bill(package, title, text):
+    assert upi.parse(text, package, title) is None
+
+
+def test_upi_reference_is_read():
+    assert upi.parse("Rahul K paid you ₹38.00 UPI Ref No 432112345678",
+                     "com.google.android.apps.nbu.paisa.user").ref == "432112345678"

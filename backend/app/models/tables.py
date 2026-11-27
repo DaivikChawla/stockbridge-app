@@ -294,6 +294,52 @@ class PaymentEvent(Tenant, Stamped, table=True):
     sale_id: uuid.UUID | None = None
 
 
+class CounterSession(Tenant, Mutable, table=True):
+    """Auto mode at one shop's counter (prompt 14): a grouping of heard lines. At most one open per shop.
+    Never holds audio or transcripts; its lines keep only the matched words."""
+
+    __tablename__ = "counter_session"
+    __table_args__ = (
+        sa.UniqueConstraint("distributor_id", "shop_id", "id"),
+        tfk(["distributor_id", "shop_id"], "shop"),
+        one_of("status", E.values(E.CounterStatus)),
+        sa.Index("uq_counter_session_open", "shop_id", unique=True, postgresql_where=sa.text("status = 'open'")),
+    )
+    id: uuid.UUID = Field(default_factory=new_id, primary_key=True)
+    shop_id: uuid.UUID
+    status: str = "open"
+    opened_at: datetime = Field(default_factory=utcnow, **tz())
+    last_heard_at: datetime = Field(default_factory=utcnow, **tz())
+    closed_at: datetime | None = Field(default=None, **tz(nullable=True))
+
+
+class CounterLine(Tenant, Stamped, table=True):
+    """One heard item (qty + candidate packs). A payment consumes lines; `sale_id` says which bill took it.
+    `heard_at` is the server's clock, so payments and lines are compared on one clock."""
+
+    __tablename__ = "counter_line"
+    __table_args__ = (
+        tfk(["distributor_id", "shop_id", "session_id"], "counter_session", ["distributor_id", "shop_id", "id"]),
+        tfk(["distributor_id", "shop_id", "sale_id"], "sale", ["distributor_id", "shop_id", "id"]),
+        sa.Index(None, "shop_id", "heard_at"),
+        sa.UniqueConstraint("shop_id", "utterance_id", "position"),
+        one_of("parser", E.values(E.Parser)),
+        sa.CheckConstraint("qty BETWEEN 1 AND 50", name="qty_range"),
+        sa.CheckConstraint("cardinality(candidates) >= 1", name="has_candidates"),
+    )
+    id: uuid.UUID = Field(default_factory=new_id, primary_key=True)
+    shop_id: uuid.UUID
+    session_id: uuid.UUID
+    utterance_id: str = Field(max_length=64)
+    position: int = 0  # index of the line within its utterance
+    qty: int
+    candidates: list[str] = Field(default_factory=list, **text_array())
+    heard: str | None = Field(default=None, max_length=60)  # matched words only, never the utterance
+    parser: str
+    heard_at: datetime = Field(default_factory=utcnow, **tz())
+    sale_id: uuid.UUID | None = None
+
+
 class KhataEntry(Tenant, Stamped, table=True):
     """Deferred (PRD COULD). Visible only to the shop's own users."""
 
@@ -621,6 +667,6 @@ class DeviceToken(Tenant, table=True):
 
 TENANT_MODELS: list[type[SQLModel]] = [
     Route, AppUser, Shop, UserScope, Consent, CatalogueItem, Batch, Lot, StockCount, Sale, SaleLine,
-    PaymentEvent, KhataEntry, ReorderSuggestion, AgentCycle, Proposal, Move, Request, Answer, Document,
+    PaymentEvent, CounterSession, CounterLine, KhataEntry, ReorderSuggestion, AgentCycle, Proposal, Move, Request, Answer, Document,
     RoutePlan, Stop, Delivery, AuditEvent, Event, IdempotencyRecord, DeviceToken,
 ]

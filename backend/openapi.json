@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Stockbridge API",
-    "description": "REST contract for the Stockbridge shop app, delivery app and distributor dashboard.\n\n**Errors** are RFC 9457 `application/problem+json` with a stable `code`.\n**Auth:** `Authorization: Bearer <jwt>` from `POST /v1/auth/otp/verify`. The token holds only the user, the\ndistributor and the role; which shops or routes a user can reach is read from the server on every request.\nIds outside the caller's tenant or scope return 404.\n**Idempotency:** every write accepts an `Idempotency-Key` (UUID); a retry with the same key and body gets the\nfirst response back (`Idempotent-Replayed: true`) and the change happens once. Keys are kept 7 days.\n**Live updates:** WebSocket `/v1/ws/route/{route_id}` (dashboard, delivery app) and `/v1/ws/shop/{shop_id}`\n(shop app). First message `{\"type\":\"auth\",\"token\":\"…\",\"last_seq\":n}`; the server replays what was missed, sends\n`ready` (or `resync`), then live `EventOut` messages and a `ping` every 15 s. SSE fallback with the same stream\nat `/v1/routes/{route_id}/events/stream`. FCM data messages for `request.created`, `route.updated` and\n`sale.needs_answer` (ids and a deep link only).\n**Simulated:** the OTP in demo mode, the Tally/Busy import and the demo reset are simulated and say so in\ntheir responses. Seeded data is synthetic (`synthetic: true` on `/v1/me`).\n",
-    "version": "0.13.0"
+    "description": "REST contract for the Stockbridge shop app, delivery app and distributor dashboard.\n\n**Errors** are RFC 9457 `application/problem+json` with a stable `code`.\n**Auth:** `Authorization: Bearer <jwt>` from `POST /v1/auth/otp/verify`. The token holds only the user, the\ndistributor and the role; which shops or routes a user can reach is read from the server on every request.\nIds outside the caller's tenant or scope return 404.\n**Idempotency:** every write accepts an `Idempotency-Key` (UUID); a retry with the same key and body gets the\nfirst response back (`Idempotent-Replayed: true`) and the change happens once. Keys are kept 7 days.\n**Live updates:** WebSocket `/v1/ws/route/{route_id}` (dashboard, delivery app) and `/v1/ws/shop/{shop_id}`\n(shop app). First message `{\"type\":\"auth\",\"token\":\"…\",\"last_seq\":n}`; the server replays what was missed, sends\n`ready` (or `resync`), then live `EventOut` messages and a `ping` every 15 s. SSE fallback with the same stream\nat `/v1/routes/{route_id}/events/stream`. FCM data messages for `request.created`, `route.updated` and\n`sale.needs_answer` (ids and a deep link only).\n**Counter capture:** Auto mode streams 16 kHz PCM to `WS /v1/ws/speech/{shop_id}` (Sarvam, audio never stored)\nor posts on-device text to `/v1/counter/{shop_id}/heard`; a UPI notification (`/v1/payments/notification`) closes\nthe bill when the items add up to the amount. Manual mode: `POST /v1/sales`. One tap: `/v1/sales/{id}/answer`.\n**Simulated:** the OTP in demo mode, the Tally/Busy import and the demo reset are simulated and say so in\ntheir responses. Seeded data is synthetic (`synthetic: true` on `/v1/me`).\n",
+    "version": "0.14.0"
   },
   "servers": [
     {
@@ -2557,6 +2557,117 @@
             "description": "Validation error"
           }
         }
+      },
+      "post": {
+        "tags": [
+          "counter"
+        ],
+        "summary": "Create Manual Sale",
+        "description": "Manual mode: the owner says the items (`text`) or taps tiles (`items`), plus the amount. Same checksum:\nmatch → saved, ask → needs_answer, mismatch → flagged. Cash (`paid_paise` null) needs `owner_confirmed`.\nWith `notification_hash`, the UPI notification for this payment is tied to this bill (no second bill).",
+        "operationId": "create_sale",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualSaleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaleOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        }
       }
     },
     "/v1/sales/{sale_id}": {
@@ -2625,6 +2736,570 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/v1/counter/{shop_id}": {
+      "get": {
+        "tags": [
+          "counter"
+        ],
+        "summary": "Get Counter",
+        "description": "The open counter session: heard lines not yet on a bill, and the cash total if every pack is known.",
+        "operationId": "get_counter",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/counter/{shop_id}/heard": {
+      "post": {
+        "tags": [
+          "counter"
+        ],
+        "summary": "Post Heard",
+        "description": "Auto mode, device path: a final result from the phone's on-device speech recognizer. Free; the default.\nParsed against this shop's catalogue; if a payment is waiting for these words, its bill closes now.",
+        "operationId": "add_heard",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HeardIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeardOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/v1/counter/{shop_id}/close": {
+      "post": {
+        "tags": [
+          "counter"
+        ],
+        "summary": "Close Cash",
+        "description": "Auto mode, cash: the open lines become a cash bill once the owner has seen the total and confirms.",
+        "operationId": "close_counter_cash",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CounterClose"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaleOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/v1/payments/notification": {
+      "post": {
+        "tags": [
+          "counter"
+        ],
+        "summary": "Payment Notification",
+        "description": "A UPI 'received' notification closes the bill (Auto mode). The amount is the checksum: match → saved;\ntwo packs fit → needs_answer with one question; nothing fits → flagged. Nothing heard yet → `waiting` (words\nthat arrive in the next 30 s still close it) and `prompt_manual`. The same notification twice → the first\nresult. Debits, requests and offers → `ignored`. Raw `text` (demo mode only) is parsed here, never stored.",
+        "operationId": "post_payment_notification",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/v1/sales/{sale_id}/answer": {
+      "post": {
+        "tags": [
+          "counter"
+        ],
+        "summary": "Answer Sale",
+        "description": "The owner's one tap on a `needs_answer` bill. `kind: pack` → `{line, item_id}`; the checksum runs again\n(saved, another question, or flagged). `kind: confirm` → `{confirm: true}` saves the bill shown;\n`false` flags it and puts its heard lines back for the next payment.",
+        "operationId": "answer_sale",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sale_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Sale Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaleAnswer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaleOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
           }
         }
       }
@@ -3961,6 +4636,137 @@
         "title": "ConsentStatus",
         "description": "What the distributor sees: whether each kind is live. No text, language or people."
       },
+      "CounterClose": {
+        "properties": {
+          "owner_confirmed": {
+            "type": "boolean",
+            "title": "Owner Confirmed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "owner_confirmed"
+        ],
+        "title": "CounterClose",
+        "description": "Auto mode, cash: turn the open lines into a cash bill. The owner has seen the total and confirms."
+      },
+      "CounterLineOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "qty": {
+            "type": "integer",
+            "title": "Qty"
+          },
+          "candidates": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Candidates"
+          },
+          "heard": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heard"
+          },
+          "parser": {
+            "type": "string",
+            "title": "Parser"
+          },
+          "heard_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Heard At"
+          },
+          "sale_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sale Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "qty",
+          "candidates",
+          "heard",
+          "parser",
+          "heard_at",
+          "sale_id"
+        ],
+        "title": "CounterLineOut"
+      },
+      "CounterOut": {
+        "properties": {
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/CounterLineOut"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "Heard lines not yet on a bill, oldest first"
+          },
+          "cash_total_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cash Total Paise",
+            "description": "What a cash bill of these lines would come to, when every line has one pack; else null (ask first)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "status",
+          "lines"
+        ],
+        "title": "CounterOut"
+      },
       "DemoResetOut": {
         "properties": {
           "simulated": {
@@ -4317,6 +5123,87 @@
         ],
         "title": "Health"
       },
+      "HeardIn": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "utterance_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+            "title": "Utterance Id",
+            "description": "Made on the phone per final result; a re-send is ignored"
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Locale"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "utterance_id"
+        ],
+        "title": "HeardIn",
+        "description": "Text from the phone's on-device speech recognizer (the free path). Audio never leaves the phone here."
+      },
+      "HeardOut": {
+        "properties": {
+          "counter": {
+            "$ref": "#/components/schemas/CounterOut"
+          },
+          "parser": {
+            "type": "string",
+            "title": "Parser"
+          },
+          "fallback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback",
+            "description": "`rules` when the LLM was slow or down"
+          },
+          "sale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SaleOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A bill this line completed (a payment that came first)"
+          },
+          "timings_ms": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Timings Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "counter",
+          "parser",
+          "timings_ms"
+        ],
+        "title": "HeardOut"
+      },
       "ImportResult": {
         "properties": {
           "simulated": {
@@ -4468,6 +5355,139 @@
         ],
         "title": "LotView"
       },
+      "ManualItem": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "qty": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Qty"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "qty"
+        ],
+        "title": "ManualItem"
+      },
+      "ManualSaleIn": {
+        "properties": {
+          "shop_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Shop Id"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ManualItem"
+                },
+                "type": "array",
+                "maxItems": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          },
+          "paid_paise": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Paise"
+          },
+          "payment_source": {
+            "type": "string",
+            "enum": [
+              "upi",
+              "cash",
+              "simulated_upi"
+            ],
+            "title": "Payment Source"
+          },
+          "owner_confirmed": {
+            "type": "boolean",
+            "title": "Owner Confirmed",
+            "default": false
+          },
+          "notification_hash": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{16,128}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notification Hash"
+          },
+          "upi_app": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "phonepe",
+                  "gpay",
+                  "paytm",
+                  "bhim",
+                  "simulated"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upi App"
+          },
+          "client_created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shop_id",
+          "payment_source"
+        ],
+        "title": "ManualSaleIn",
+        "description": "Manual mode: the owner says or taps the items. Same checksum as Auto mode."
+      },
       "Me": {
         "properties": {
           "user": {
@@ -4559,6 +5579,188 @@
           "code"
         ],
         "title": "OtpVerify"
+      },
+      "PaymentIn": {
+        "properties": {
+          "shop_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Shop Id"
+          },
+          "amount_paise": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Paise"
+          },
+          "upi_app": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "phonepe",
+                  "gpay",
+                  "paytm",
+                  "bhim",
+                  "simulated"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upi App"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text",
+            "description": "Demo mode only: raw notification text, parsed here and not stored. In production the phone parses it and drops the payer's name first"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Title",
+            "default": ""
+          },
+          "package": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package"
+          },
+          "posted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Posted At",
+            "description": "The notification's time on the phone (stored; matching uses the server's clock)"
+          },
+          "notification_hash": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{16,128}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notification Hash"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shop_id",
+          "posted_at"
+        ],
+        "title": "PaymentIn",
+        "description": "A UPI 'money received' notification, from the shop app's listener (or the demo's Simulated payment)."
+      },
+      "PaymentOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "saved",
+              "needs_answer",
+              "flagged",
+              "waiting",
+              "ignored"
+            ],
+            "title": "Status"
+          },
+          "payment_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Id"
+          },
+          "amount_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Paise"
+          },
+          "upi_app": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upi App"
+          },
+          "sale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SaleOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prompt_manual": {
+            "type": "boolean",
+            "title": "Prompt Manual",
+            "description": "Nothing was heard for this payment: show Manual mode",
+            "default": false
+          },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated",
+            "default": false
+          },
+          "timings_ms": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Timings Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "payment_id",
+          "amount_paise",
+          "upi_app",
+          "sale"
+        ],
+        "title": "PaymentOut"
       },
       "Policy": {
         "properties": {
@@ -4744,6 +5946,47 @@
         ],
         "title": "RouteOut"
       },
+      "SaleAnswer": {
+        "properties": {
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "confirm": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirm"
+          }
+        },
+        "type": "object",
+        "title": "SaleAnswer",
+        "description": "The owner's one tap: a pack for `line` (kind pack), or yes/no (kind confirm)."
+      },
       "SaleLineOut": {
         "properties": {
           "item_id": {
@@ -4837,6 +6080,19 @@
             },
             "type": "array",
             "title": "Lines"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question",
+            "description": "When status is needs_answer: the one question to ask. `kind: pack` → pick one of `options` for `line`; `kind: confirm` → yes/no on `bill` (the items that add up), with `left_out` shown"
           }
         },
         "type": "object",

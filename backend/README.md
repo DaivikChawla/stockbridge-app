@@ -116,6 +116,16 @@ Protocol and rules: `docs/ARCHITECTURE.md` §5 and ADR-015. Code: `app/realtime/
 
   Without it the log says `push skipped (FCM not configured)` and nothing else changes.
 
+## Counter capture (prompt 14)
+
+- **Auto mode, device text (free, the default):** the phone posts each on-device `SpeechRecognizer` final to `POST /v1/counter/{shop_id}/heard {text, utterance_id}`.
+- **Auto mode, Sarvam:** the phone streams 16 kHz 16-bit mono PCM to `WS /v1/ws/speech/{shop_id}` (first message `{"type":"auth","token","locale"}`). The server streams to Sarvam `saaras:v4` (codemix, ≤ 50 catalogue keyterms) and sends back `transcript.partial`, `transcript.final`, `items.parsed`, or `fallback` (use device text). Needs `SARVAM_API_KEY`. **Audio is never stored**: frames are forwarded in memory and dropped; transcripts are not logged; lines keep only the matched words.
+- **The bill:** the UPI listener posts `POST /v1/payments/notification {shop_id, amount_paise, upi_app, posted_at, notification_hash}`. The amount is the checksum over the lines heard in the last 120 s: `saved`, `needs_answer` (answer at `POST /v1/sales/{id}/answer`), `flagged`, or `waiting` (nothing heard; show Manual mode). Rules: `app/capture_flow.py`, ADR-016.
+- **Manual mode:** `POST /v1/sales {shop_id, items | text, paid_paise, payment_source}`; cash needs `owner_confirmed`.
+- **Parsing:** NIM with constrained JSON when `NVIDIA_API_KEY` is set (2 s timeout), else the rule parser. Every fallback writes an `agent.step` event.
+- **Latency:** every response has `timings_ms`, and the log has one `capture.latency` line per stage set (no words or amounts). Live check: `docs/reviews/2026-11-27-p14-live-check.md`.
+- **UPI parser** (server copy, for tests): `capture/upi.py`; fixtures in `tests/test_capture_parse.py` are synthetic until real samples are collected.
+
 ## Simulated Tally/Busy import
 
 `POST /v1/shops/{shop_id}/imports/tally` with a CSV file (`multipart/form-data`, field `file`, UTF-8, at most 500 rows

@@ -20,7 +20,7 @@ flowchart LR
   subgraph API["API service: FastAPI, one process on Azure App Service (Central India)"]
     REST["REST /v1"]
     HUB["WebSocket hub /v1/ws/route, /v1/ws/shop<br/>projections route:, delivery:, shop:"]
-    SPX["Speech proxy /v1/speech/stream<br/>audio in memory only"]
+    SPX["Speech proxy /v1/ws/speech/{shop_id}<br/>audio in memory only"]
     WRK["Agent worker loop<br/>claims agent_cycle jobs"]
     CORE["Pure core<br/>twin, planner (CP-SAT), checksum, parsers"]
   end
@@ -269,7 +269,7 @@ Enforcement: tenant filter (`distributor_id`) on every query, then the role scop
 ### 8.3 Consent
 - Three kinds, each a separate screen with a plain "why": `microphone`, `notification_access`, `data_use`. Each grant is a row with the text version, language, time and the helper present (journey h).
 - Refusing the mic → Manual mode only. Refusing notifications → amount typed or cash. Refusing data use → the shop's sales stay on its own phone and are not used for the twin (it cannot receive offers).
-- The server refuses `/v1/speech/stream` without a live `microphone` consent and `/v1/payments` without `notification_access` (`403 consent_missing`).
+- The server refuses `/v1/ws/speech/{shop_id}` (close 4403) and `/v1/counter/{shop_id}/heard` without a live `microphone` consent, and `/v1/payments/notification` without `notification_access` (`403 consent_missing`). The socket re-checks consent on every final transcript.
 
 ## 9. Auth and tenancy
 
@@ -293,20 +293,21 @@ sequenceDiagram
   participant SV as Sarvam
   participant DB as Postgres
   participant D as Dashboard
-  S->>API: WS /v1/speech/stream (consent checked)
+  S->>API: WS /v1/ws/speech/{shop_id} (consent checked)
   C->>S: "bhaiya teen parle g ek surf dena"
   S->>API: PCM frames (after VAD)
   API->>SV: stream with catalogue keyterms
   SV-->>API: partial / final transcript
   API-->>S: transcript.partial, transcript.final, items.parsed (chips)
-  Note over S: UPI notification ₹50 parsed on the phone, waits up to 1.5 s for transcript.final
-  S->>API: POST /v1/sales {lines, paid 5000 paise, payment hash} + Idempotency-Key
-  API->>API: checksum.reconcile → match
+  API->>DB: counter_line rows (matched words only)
+  Note over S: UPI notification ₹50 parsed on the phone (payer dropped)
+  S->>API: POST /v1/payments/notification {amount 5000, app, posted_at, hash} + Idempotency-Key
+  API->>API: unconsumed lines of the last 120 s → checksum.reconcile_pool → match
   API->>DB: sale + lines + payment_event + lot FEFO + event rows
   API-->>S: 201 sale (saved)
   API-->>D: ⇒ sale.saved, stock.changed [route:, shop:sharma]
 ```
-Failures: STT error → "Switch to Manual". NIM down → rule parser, silently. No network → Manual + outbox (journey i).
+Failures: Sarvam error → socket sends `fallback`, the phone uses on-device text; NIM slow or down → rule parser; payment with nothing heard → `waiting` + Manual prompt (words in the next 30 s still close it). Each writes an `agent.step` fallback event. No network → Manual + outbox (journey i). As built in prompt 14: ADR-016.
 
 ### b. Sale in Manual mode (MUST)
 | Step | Call | Event |
