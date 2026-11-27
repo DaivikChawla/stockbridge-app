@@ -42,6 +42,15 @@ class Settings(BaseSettings):
     llm_timeout_s: float = 2.0
     sarvam_api_key: str = ""
     sarvam_ws_url: str = "wss://api.sarvam.ai/speech-to-text-realtime/ws"
+    # Owner messaging (prompt 16). Lyzr answers owners' questions when both are set; else the NIM model.
+    lyzr_api_key: str = ""
+    lyzr_agent_id: str = ""
+    lyzr_base_url: str = "https://agent-prod.studio.lyzr.ai/v3"
+    # Voice replies: Sarvam Bulbul text to speech. Audio of our own messages is cached here (never user audio).
+    sarvam_tts_url: str = "https://api.sarvam.ai/text-to-speech"
+    sarvam_tts_model: str = "bulbul:v3"
+    sarvam_tts_speaker: str = "shubh"
+    tts_cache_dir: str = str(BACKEND / ".cache" / "tts")
 
     @property
     def sqlalchemy_url(self) -> str:

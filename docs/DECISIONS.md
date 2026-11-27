@@ -18,6 +18,7 @@ Each entry: context, decision, consequences, status. A change to the stack or th
 | 012 | Approval reserves stock; only confirmed counts move it | Accepted | 2026-11-26 |
 | 013 | No field interviews; E1/E3 on desk research; team-recorded speech clips | Accepted | 2026-11-26 |
 | 014 | Async SQLAlchemy; tenant isolation by composite keys and a query guard; RLS only closes Supabase's Data API | Proposed | 2026-11-27 |
+| 018 | Owner messages: server templates in en/hi/pa, Lyzr → NIM → template for questions, cached Bulbul voice | Proposed | 2026-11-27 |
 
 ---
 
@@ -129,3 +130,15 @@ Each entry: context, decision, consequences, status. A change to the stack or th
 - **No model in money decisions.** Detection, refusal and planning are rules and CP-SAT; the LLM stays in counter capture (prompt 14). Owner messages are a message key plus the asked shop's own numbers.
 - **PDF drafts with `fpdf2`** (pure Python, no system libraries; a library, not a stack change). GST fields come from one indicative table (`backend/docs_gen/gst.py`) that the CA must check.
 **Consequences.** One API process is assumed (the asyncio lock; the row lock also guards). `spent_this_week` has no weekly reset yet. Pick-up and drop confirmation stay with prompts 25 and 26.
+
+## ADR-018: Owner messages: server templates, Lyzr → NIM → template, cached Bulbul voice
+**Status.** Proposed (needs Daivik). Prompt 16.
+**Context.** The agent's requests reach owners as a message key plus the asked shop's own numbers (ADR-017). Prompt 16 adds the text in three languages, a spoken version, a WhatsApp fallback and an agent that answers owners' questions, using Lyzr when credits arrive (ADR-007). There is no Lyzr key and no brand voice guide yet, and Sarvam credits are limited.
+**Decision.**
+- **Templates on the server** (`backend/messaging/templates.json`) are the source of truth for every text the agent *sends or speaks* (the request, reminders, closed offers, answers, bill outcomes, the WhatsApp text). Each key lists its params; filling is one regex pass over `{name}` with cleaned values. Apps keep their own string resources for UI chrome and may show the server text (`GET /v1/requests/{id}/message`). Hindi and Punjabi are marked "needs native review", all wording "needs brand review".
+- **Privacy rule in the template:** a receiver's keys list no field about the giving shop; a test renders them with poisoned params.
+- **Questions** (`POST /v1/requests/{id}/ask`): Lyzr if `LYZR_API_KEY` and `LYZR_AGENT_ID` are set, else the NIM model with the same prompt, else a template answer. Grounding is that one request's allow-listed params and a fixed policy. Each model answer is checked (no number outside the grounding, no other shop's name, length); a failed check passes to the next. The trace and audit log record who answered and why the others were skipped, never the question text. Earlier *questions* may be sent as context; earlier answers are not, so they can't be forged.
+- **Voice:** Sarvam Bulbul (`bulbul:v3`), cached on disk per (model, speaker, locale, text), one call per message even under concurrent taps; 503 `tts_unavailable` when off.
+- **WhatsApp:** a `MessageSender` seam with a simulated sender (logs key, locale and length; the audit row keeps the text). The real WhatsApp Business Platform sender must send after commit.
+**Consequences.** The live Lyzr path is untested until a key exists (mocked tests only). The TTS cache is per process disk; with more than one instance, move it to object storage. No migration.
+

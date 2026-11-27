@@ -247,13 +247,15 @@ Product names and pack prices are common Indian MRPs, used only as realistic lab
 In the database the demo distributor is marked synthetic (`synthetic: true` on `/v1/me`), and the apps show a "Synthetic data" tag.
 
 **Simulated:** the OTP in demo mode ("Simulated OTP"), the Tally/Busy file import ("Simulated import"), seeded sales
-(`simulated_upi`), the demo reset, the agent's WhatsApp fallback ("Simulated: no message leaves the server") and the
+(`simulated_upi`), the demo reset, the agent's WhatsApp fallback ("Simulated: no message leaves the server"; the would-be message is in the audit log as "Simulated WhatsApp") and the
 accountant's Tally export of document drafts ("Simulated Tally export"). GST fields on the drafts are indicative until
 the team's CA checks them.
 
 ## AI tools used
 
 - **Llama 3.3 70B Instruct on NVIDIA NIM** (free developer API): turns counter speech into catalogue items at runtime. The model is set with `STOCKBRIDGE_MODEL` in `.env`.
+- **Lyzr agent** (when `LYZR_API_KEY` is set; not yet run live): answers an owner's questions about one request. Without it the NIM model answers with the same prompt and checks, and without that a template does. The trace says which.
+- **Sarvam Bulbul** (text to speech): reads requests and bill outcomes aloud in English, Hindi or Punjabi; audio cached per message.
 - **Google OR-Tools CP-SAT**: optimisation solver for the stock-movement plan (not generative AI).
 - **Browser Web Speech API**: speech to text in the demo.
 - **Claude Code** (AI coding assistant): used to help write code, tests and docs. The team reviewed and ran everything.

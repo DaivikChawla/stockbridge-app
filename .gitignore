@@ -33,3 +33,6 @@ skills-lock.json
 node_modules/
 .next/
 .ruff_cache/
+
+# Cached voice replies (our own message audio, regenerated on demand)
+backend/.cache/

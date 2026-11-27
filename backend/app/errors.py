@@ -75,4 +75,4 @@ def responses(*codes: int) -> dict[int | str, dict[str, Any]]:
 
 
 _TEXT = {400: "Bad request", 401: "Not signed in", 403: "Role not allowed", 404: "Not found (or not yours)",
-         409: "Conflict", 422: "Validation error", 429: "Too many requests", 501: "Not available"}
+         409: "Conflict", 422: "Validation error", 429: "Too many requests", 501: "Not available", 503: "Temporarily unavailable"}

@@ -41,6 +41,7 @@ from app.models.tables import (
     Answer,
     AppUser,
     Batch,
+    CatalogueItem,
     Distributor,
     Document,
     Lot,
@@ -413,8 +414,27 @@ async def ask(ctx: Ctx, cycle: AgentCycle, r: Request, shop: str, text: str, mem
         r.whatsapp_at = ctx.now
         ctx.step(cycle, "fallback", f"{shop} usually answers on WhatsApp: sent the same question there too "
                                     "(Simulated: no message leaves the server).", rnd, request_id=str(r.id))
-        audit(ctx.session, ctx.route.distributor_id, None, "message.whatsapp_simulated", "request", r.id,
-              {"shop_id": r.shop_id, "reason": "preferred_channel"})
+        await send_whatsapp(ctx, r, "preferred_channel")
+
+
+async def send_whatsapp(ctx: Ctx, r: Request, reason: str) -> None:
+    """The WhatsApp fallback (**Simulated**): the same message, rendered in the owner's language, through the
+    sender seam. The audit row keeps the text (admin only); the log line never does."""
+    from messaging import templates as T
+    from messaging.whatsapp import OutboundMessage, sender
+
+    s = ctx.session
+    locale = (await s.exec(select(AppUser.locale).join(UserScope, UserScope.user_id == AppUser.id).where(
+        UserScope.shop_id == r.shop_id, AppUser.role == "shop_owner", col(AppUser.disabled_at).is_(None))
+        .order_by(AppUser.id))).first() or "en"
+    item = await s.get(CatalogueItem, (r.distributor_id, r.message_params.get("item_id", "")))
+    text = T.render(r.message_key, locale, r.message_params,
+                    item_names=T.local_item_names(item.local_names) if item else None).text
+    res = sender().send(OutboundMessage(shop_id=r.shop_id, request_id=r.id, key=r.message_key, locale=locale,
+                                        text=text, reason=reason))
+    audit(s, ctx.route.distributor_id, None, "message.whatsapp_simulated", "request", r.id,
+          {"shop_id": r.shop_id, "reason": reason, "key": r.message_key, "locale": locale, "text": text,
+           "simulated": res.simulated, "label": res.label})
 
 
 def request_payload(r: Request, reason: str | None = None) -> dict:
@@ -822,8 +842,7 @@ async def sweep(ctx: Ctx) -> int:
             s.add(r)
             ctx.step(cycle, "fallback", f"Still no answer from {who}. Sent the question on WhatsApp (Simulated: no "
                                         "message leaves the server).", prop.round, request_id=str(r.id))
-            audit(s, r.distributor_id, None, "message.whatsapp_simulated", "request", r.id,
-                  {"shop_id": r.shop_id, "reason": "no_answer"})
+            await send_whatsapp(ctx, r, "no_answer")
             n += 1
     return n
 

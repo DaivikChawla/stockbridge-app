@@ -1,0 +1,175 @@
+"""Owner message endpoints (prompt 16): access, the trace line saying who answered, voice replies with a fake
+Bulbul, and the simulated WhatsApp fallback in the owner's language. No network: models and TTS are faked."""
+from __future__ import annotations
+
+import base64
+import json
+from datetime import timedelta
+
+import httpx
+import pytest
+from sqlmodel import select
+
+from app.db import sessionmaker
+from app.models.base import utcnow
+from app.models.tables import AuditEvent
+from messaging import lyzr
+from speech import llm, tts
+from tests import agent_helpers as h
+from tests.demo_ids import (
+    ACCOUNTANT,
+    ADMIN,
+    BANSAL_OWNER,
+    CAFE_HELPER,
+    DRIVER,
+    SHARMA,
+    SHARMA_OWNER,
+    SHARMA_SALE,
+)
+
+pytestmark = pytest.mark.db
+
+
+async def first_take(client, login):
+    cid = await h.start(client, login)
+    reqs = await h.pending(cid)
+    return cid, next(r for r in reqs if r.kind == "take"), reqs
+
+
+async def test_message_is_rendered_for_the_asked_shop_only(seeded, client, login):
+    cid, take, _ = await first_take(client, login)
+    owner = await login(await h.owner_phone_of(take.shop_id))
+    for loc in ("en", "hi", "pa"):
+        r = await client.get(f"/v1/requests/{take.id}/message?locale={loc}", headers=owner)
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["locale"] == loc and body["key"] == take.message_key and "{" not in body["text"]
+        assert body["needs_brand_review"] and body["needs_native_review"] == (loc != "en")
+        assert body["tts_available"] is False
+        assert "Sharma" not in body["text"]  # a receiver never sees the giver
+    assert (await client.get(f"/v1/requests/{take.id}/message?locale=xx", headers=owner)).status_code == 422
+    assert (await client.get(f"/v1/requests/{take.id}/message", headers=await login(ADMIN))).status_code == 200
+    other = SHARMA_OWNER if take.shop_id != SHARMA else BANSAL_OWNER
+    for phone in (ACCOUNTANT, DRIVER, CAFE_HELPER, other):
+        r = await client.get(f"/v1/requests/{take.id}/message", headers=await login(phone))
+        assert r.status_code == 404, phone
+
+
+@pytest.fixture
+def no_models():
+    yield
+    lyzr.transport = llm.transport = tts.transport = None
+
+
+async def test_ask_falls_back_to_template_and_logs_who_answered(seeded, client, login, no_models):
+    cid, take, _ = await first_take(client, login)
+    owner = await login(await h.owner_phone_of(take.shop_id))
+    r = await client.post(f"/v1/requests/{take.id}/ask", headers=owner,
+                          json={"question": "kyun lena chahiye?", "locale": "hi"})
+    assert r.status_code == 200, r.text
+    assert r.json()["answered_by"] == "template" and r.json()["locale"] == "hi"
+    assert "हफ़्ते" in r.json()["answer"]
+    line = (await h.cycle(cid)).trace[-1]
+    assert line["step"] == "explain" and line["data"]["answered_by"] == "template"
+    assert {s["by"] for s in line["data"]["skipped"]} == {"lyzr", "nim"}
+    assert "kyun" not in json.dumps(line)  # the question text is not stored
+    async with sessionmaker()() as s:
+        a = (await s.exec(select(AuditEvent).where(AuditEvent.action == "message.explained"))).one()
+    assert a.detail["answered_by"] == "template"
+    # Only the asked shop's people (and the admin) may ask.
+    r = await client.post(f"/v1/requests/{take.id}/ask", headers=await login(DRIVER), json={"question": "?"})
+    assert r.status_code == 404
+
+
+async def test_ask_uses_nim_with_only_this_requests_data(seeded, client, login, monkeypatch, no_models):
+    from app.config import get_settings
+
+    cid, take, reqs = await first_take(client, login)
+    monkeypatch.setattr(get_settings(), "nvidia_api_key", "nim-test")
+    sent = []
+
+    def handler(req):
+        sent.append(req.content.decode())
+        return httpx.Response(200, json={"choices": [{"message": {"content": "<think>x</think>It is your choice."}}]})
+
+    llm.transport = httpx.MockTransport(handler)
+    owner = await login(await h.owner_phone_of(take.shop_id))
+    r = await client.post(f"/v1/requests/{take.id}/ask", headers=owner, json={"question": "why?", "locale": "en"})
+    assert r.json() == {"answer": "It is your choice.", "answered_by": "nim", "locale": "en", "simulated": False}
+    async with sessionmaker()() as s:
+        from app.models.tables import Shop
+        names = [n for n in (await s.exec(select(Shop.name).where(Shop.id != take.shop_id))).all()]
+    for n in names:
+        assert n not in sent[0], n  # no other shop's name in the prompt
+    assert (await h.cycle(cid)).trace[-1]["data"]["answered_by"] == "nim"
+
+
+async def test_ask_uses_lyzr_when_configured(seeded, client, login, monkeypatch, no_models):
+    from app.config import get_settings
+
+    _, take, _ = await first_take(client, login)
+    monkeypatch.setattr(get_settings(), "lyzr_api_key", "lk")
+    monkeypatch.setattr(get_settings(), "lyzr_agent_id", "ag")
+    lyzr.transport = httpx.MockTransport(lambda req: httpx.Response(200, json={"response": "Aapki marzi hai."}))
+    owner = await login(await h.owner_phone_of(take.shop_id))
+    r = await client.post(f"/v1/requests/{take.id}/ask", headers=owner, json={"question": "kyun?"})
+    assert r.json()["answered_by"] == "lyzr"
+
+
+async def test_listen_audio_is_cached_and_follows_bill_rules(seeded, client, login, monkeypatch, tmp_path,
+                                                             no_models):
+    from app.config import get_settings
+
+    owner = await login(SHARMA_OWNER)
+    assert (await client.get(f"/v1/sales/{SHARMA_SALE}/audio", headers=owner)).status_code == 503
+    monkeypatch.setattr(get_settings(), "sarvam_api_key", "sk")
+    monkeypatch.setattr(get_settings(), "tts_cache_dir", str(tmp_path))
+    calls = []
+    import io
+    import wave
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(22050)
+        w.writeframes(b"\x00" * 200)
+
+    def handler(req):
+        calls.append(json.loads(req.content))
+        return httpx.Response(200, json={"audios": [base64.b64encode(buf.getvalue()).decode()]})
+
+    tts.transport = httpx.MockTransport(handler)
+    r1 = await client.get(f"/v1/sales/{SHARMA_SALE}/audio?locale=pa", headers=owner)
+    r2 = await client.get(f"/v1/sales/{SHARMA_SALE}/audio?locale=pa", headers=owner)
+    assert r1.status_code == 200 and r1.headers["content-type"] == "audio/wav"
+    assert (r1.headers["x-audio-cache"], r2.headers["x-audio-cache"]) == ("miss", "hit") and len(calls) == 1
+    assert calls[0]["language_code"] == "pa-IN" and "ਬਿੱਲ" in calls[0]["text"]
+    msg = (await client.get(f"/v1/sales/{SHARMA_SALE}/message?locale=pa", headers=owner)).json()
+    assert msg["text"] == calls[0]["text"] and msg["tts_available"] is True
+    # The distributor never hears a shop's bill.
+    assert (await client.get(f"/v1/sales/{SHARMA_SALE}/audio", headers=await login(ADMIN))).status_code == 404
+    _, take, _ = await first_take(client, login)
+    r = await client.get(f"/v1/requests/{take.id}/audio?locale=hi",
+                         headers=await login(await h.owner_phone_of(take.shop_id)))
+    assert r.status_code == 200 and calls[-1]["language_code"] == "hi-IN"
+
+
+async def test_whatsapp_fallback_sends_the_owners_message_simulated(seeded, client, login):
+    from messaging.whatsapp import sender
+
+    cid = await h.start(client, login)
+    before = len(sender().sent)
+    now = utcnow()
+    await h.run(now + timedelta(hours=5))
+    await h.run(now + timedelta(hours=9))
+    async with sessionmaker()() as s:
+        rows = (await s.exec(select(AuditEvent).where(AuditEvent.action == "message.whatsapp_simulated"))).all()
+    assert rows
+    for a in rows:
+        assert a.detail["simulated"] is True and a.detail["label"] == "Simulated WhatsApp"
+        assert a.detail["locale"] in ("en", "hi", "pa") and "{" not in a.detail["text"]
+        if a.detail["key"].startswith("request.take."):
+            assert "Sharma" not in a.detail["text"]
+    assert len(sender().sent) - before == len(rows)
+    assert all(m.text for m in list(sender().sent)[before:])
+    assert cid

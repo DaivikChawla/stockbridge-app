@@ -17,7 +17,8 @@ from app.db import sessionmaker
 from app.models.tables import AppUser, Batch, CatalogueItem, Consent, DeviceToken, Event, IdempotencyRecord, Shop
 from tests.demo_ids import ADMIN, BANSAL, BANSAL_OWNER, ROUTE_ID, SHARMA, SHARMA_LOT, SHARMA_OWNER
 
-NO_KEY = {("post", "/v1/auth/otp/request"), ("post", "/v1/auth/otp/verify")}  # signed-out: no actor to key on
+NO_KEY = {("post", "/v1/auth/otp/request"), ("post", "/v1/auth/otp/verify"),  # signed-out: no actor to key on
+          ("post", "/v1/requests/{request_id}/ask")}  # a question changes no data: asking again asks again
 
 
 def test_every_write_endpoint_takes_the_key():

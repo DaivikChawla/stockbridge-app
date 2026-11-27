@@ -14,7 +14,21 @@ from fastapi import FastAPI
 
 from app import errors, legacy
 from app.agent import worker as agent_worker
-from app.api import agent, auth, consents, counter, demo, devices, documents, org, sales, shopbooks, speech, stock
+from app.api import (
+    agent,
+    auth,
+    consents,
+    counter,
+    demo,
+    devices,
+    documents,
+    messages,
+    org,
+    sales,
+    shopbooks,
+    speech,
+    stock,
+)
 from app.config import get_settings
 from app.db import dispose
 from app.realtime import housekeeping, routes
@@ -64,10 +78,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Stockbridge API", version="0.15.0", description=DESCRIPTION, lifespan=lifespan,
+    app = FastAPI(title="Stockbridge API", version="0.16.0", description=DESCRIPTION, lifespan=lifespan,
                   servers=[{"url": "/", "description": "This server"}])
     errors.install(app)
-    for module in (auth, org, stock, consents, sales, counter, speech, devices, agent, documents, shopbooks, demo, routes):
+    for module in (auth, org, stock, consents, sales, counter, speech, devices, agent, messages, documents, shopbooks,
+                   demo, routes):
         app.include_router(module.router)
     app.include_router(legacy.router)
     return app
