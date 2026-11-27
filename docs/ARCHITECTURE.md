@@ -130,7 +130,7 @@ Requests that pass `expires_at` become `expired`; the dashboard lists them as "n
 Built in prompt 13 (ADR-015). Code: `backend/app/realtime/`.
 
 ### 5.1 Streams
-One stream per screen, chosen by the path. The token is never in the URL: the first client message is `{"type":"auth","token":…,"last_seq":n|null}`, within 10 s.
+One stream per screen, chosen by the path. The token is never in the URL: the first client message is `{"type":"auth","token":…,"last_seq":n|null,"route_id":…|null}`, within 10 s (`route_id` is the route the cursor came from, as `ready` and `ping` report it).
 
 | Stream | Who may open it | Projection | Carries |
 |---|---|---|---|
@@ -138,7 +138,7 @@ One stream per screen, chosen by the path. The token is never in the URL: the fi
 | same path | delivery_partner assigned to that route | `delivery:{id}` | Route plan and stops (items and counts, no prices), delivery records, demo reset |
 | `GET /v1/ws/shop/{shop_id}` | the shop's owner and counter helpers (not JanAI Café helpers) | `shop:{id}` | Its own sales, its own lots, requests addressed to it, moves where it gives or takes, its stop, its documents |
 
-Scope comes from `user_scope` in the database when the stream opens, again on every heartbeat, and at once when an admin changes a user or moves a shop to another route (the broker evicts the stream; the client reconnects and is authorised again). Close codes: 4400 bad first message, 4401 sign in again, 4403 role can't use this stream, 4404 not found or not yours, 4408 no auth in time, 4001 access changed (reconnect), 1013 too slow (reconnect and resume).
+Scope comes from `user_scope` in the database when the stream opens, again on every heartbeat, and at once when an admin changes a user (the broker evicts the stream; the client reconnects and is authorised again). A shop moved to another route (no API for it yet) is caught at the next heartbeat and closed with 4001. Close codes: 4400 bad first message, 4401 sign in again, 4403 role can't use this stream, 4404 not found or not yours, 4408 no auth in time, 4001 access changed (reconnect), 1013 too slow (reconnect and resume).
 
 **SSE fallback** for the dashboard: `GET /v1/routes/{route_id}/events/stream` (and `/v1/shops/{shop_id}/events/stream`), the same events and rules, `Authorization` header (a fetch-based SSE client), resume with `Last-Event-ID` or `?after_seq=`. **JSON catch-up:** `GET /v1/routes/{route_id}/events?after_seq=` (and the shop equivalent). `scripts/tail-events.sh` prints a stream live.
 
@@ -195,11 +195,11 @@ Events are stored once in canonical form and **projected per audience** when sen
 | `demo.reset` | yes | yes | yes | yes |
 
 ### 5.4 How clients reconcile
-- `seq` is a route-wide cursor. A stream sees only some events, so gaps are normal. Keep the last `seq` received (events, `ready`, `resync` and `ping` all carry one).
+- `seq` is a route-wide cursor. A stream sees only some events, so gaps are normal. Keep the last `seq` received and its `route_id` (events carry `seq`; `ready`, `resync` and `ping` carry `head_seq` and `route_id`). A cursor from another route (the shop moved) always gets `resync`, and an event from another route never moves the cursor.
 - **Reconnect** (including app resume): send `last_seq`. The server subscribes first, reads `head_seq`, replays the stream's events in `last_seq < seq <= head_seq` from the `event` table, sends `ready{head_seq}`, then live events above `head_seq`. Nothing is missed and nothing arrives twice.
 - **First connect, or `resync`**: no replay (`resync` when `last_seq` is ahead of the server, older than the oldest kept event, or more than 500 events behind). Buffer live events, fetch REST state (it is at least `head_seq`), then apply the buffer. Apply = upsert by `entity_id`, ignoring an event whose `version` is older than what the client holds; `stock.changed` names lots to refetch. Snapshot endpoints added by later prompts (plan, inbox) return `as_of_seq` read in their transaction.
 - Server `ping` every 15 s; the client may `ping` and gets `pong`. A client that misses two pings reconnects.
-- Events are kept 30 days; idempotency keys 7 days (hourly purge, `app/realtime/housekeeping.py`).
+- Events are kept 30 days; idempotency keys 7 days (hourly purge, `app/realtime/housekeeping.py`). A demo reset deletes the demo distributor's events and keys: an outbox write from before a reset runs again on the fresh data (accepted for the demo).
 - The broker is in-process (`LocalBroker`) behind a `Broker` interface; a broker over Postgres `LISTEN/NOTIFY` or Redis can replace live fan-out for more than one API process, since replay already reads Postgres (§13).
 
 ## 6. A move from plan to shelf

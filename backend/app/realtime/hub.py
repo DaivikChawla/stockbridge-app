@@ -25,9 +25,10 @@ class Subscription:
     """A live stream's inbox: events for its channels, in publish order (= seq order per route)."""
 
     def __init__(self, broker: LocalBroker, channels: frozenset[str] | None, maxsize: int,
-                 user_id: uuid.UUID | None, shop_id: uuid.UUID | None) -> None:
+                 user_id: uuid.UUID | None, shop_id: uuid.UUID | None, types: frozenset[str] | None = None) -> None:
         self._broker = broker
-        self.channels = channels  # None = every event (the push dispatcher)
+        self.channels = channels  # None = every channel (the push dispatcher)
+        self.types = types  # None = every type
         self.user_id = user_id
         self.shop_id = shop_id
         self.queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize)
@@ -36,7 +37,7 @@ class Subscription:
         self.reason = ""
 
     def offer(self, rec: dict[str, Any]) -> None:
-        if self.closed.is_set():
+        if self.closed.is_set() or (self.types is not None and rec["type"] not in self.types):
             return  # nothing after a gap: the client resumes from its cursor instead
         try:
             self.queue.put_nowait(rec)
@@ -73,8 +74,9 @@ class Subscription:
 
 class Broker(Protocol):
     async def publish(self, events: Iterable[Any]) -> None: ...
-    def subscribe(self, channels: Iterable[str] | None, *, maxsize: int = QUEUE_MAX, user_id: uuid.UUID | None = None,
-                  shop_id: uuid.UUID | None = None) -> Subscription: ...
+    def subscribe(self, channels: Iterable[str] | None, *, maxsize: int | None = None,
+                  user_id: uuid.UUID | None = None, shop_id: uuid.UUID | None = None,
+                  types: Iterable[str] | None = None) -> Subscription: ...
     def evict(self, *, user_id: uuid.UUID | None = None, shop_id: uuid.UUID | None = None) -> int: ...
 
 
@@ -98,9 +100,12 @@ class LocalBroker:
             for tap in tuple(self._taps):
                 tap.offer(rec)
 
-    def subscribe(self, channels: Iterable[str] | None, *, maxsize: int = QUEUE_MAX, user_id: uuid.UUID | None = None,
-                  shop_id: uuid.UUID | None = None) -> Subscription:
-        sub = Subscription(self, None if channels is None else frozenset(channels), maxsize, user_id, shop_id)
+    def subscribe(self, channels: Iterable[str] | None, *, maxsize: int | None = None,
+                  user_id: uuid.UUID | None = None, shop_id: uuid.UUID | None = None,
+                  types: Iterable[str] | None = None) -> Subscription:
+        sub = Subscription(self, None if channels is None else frozenset(channels),
+                           QUEUE_MAX if maxsize is None else maxsize, user_id, shop_id,
+                           None if types is None else frozenset(types))
         if sub.channels is None:
             self._taps.add(sub)
         else:

@@ -3600,6 +3600,8 @@ export interface operations {
             query?: {
                 /** @description Resume after this seq */
                 after_seq?: number | null;
+                /** @description The route_id your cursor came from (from `ready`/`ping`) */
+                cursor_route_id?: string | null;
             };
             header?: {
                 /** @description Standard SSE resume header */

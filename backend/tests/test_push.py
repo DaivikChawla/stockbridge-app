@@ -23,6 +23,7 @@ from tests.demo_ids import (
     BANSAL,
     BANSAL_OWNER,
     CAFE_HELPER,
+    DHILLON,
     DRIVER,
     ROUTE_ID,
     SHARMA,
@@ -98,6 +99,7 @@ async def test_push_reaches_only_the_addressed_shop(seeded, client, login):
     sender = FakeSender(dead={tok("sharma")})
     dispatcher = PushDispatcher(broker, sender)
     from app.main import app
+    saved_publish = app.state.publish
     app.state.publish = broker.publish
     lv = Live(app, broker, 0, client)
     run = asyncio.create_task(dispatcher.run())
@@ -130,7 +132,8 @@ async def test_push_reaches_only_the_addressed_shop(seeded, client, login):
         async with sessionmaker()() as s:
             assert tok("sharma") not in {t.token for t in (await s.exec(select(DeviceToken))).all()}
 
-        # A disabled owner gets nothing.
+        # A disabled owner and a JanAI Café helper (Dhillon is one of its shops) get nothing. The driver's push
+        # after them is the marker: the dispatcher works in order, so once it arrives the others were handled.
         sender.sent.clear()
         async with sessionmaker()() as s:
             owner = (await s.exec(select(AppUser).where(AppUser.phone == BANSAL_OWNER))).one()
@@ -138,20 +141,27 @@ async def test_push_reaches_only_the_addressed_shop(seeded, client, login):
             await s.commit()
         await lv.emit([EventDraft(EventType.sale_needs_answer, "sale", "s1", [route, f"shop:{BANSAL}"],
                                   {"shop_id": str(BANSAL)})])
-        await asyncio.sleep(0.3)
-        assert sender.sent == []
+        await lv.emit([EventDraft(EventType.request_created, "request", "r2", [route, f"shop:{DHILLON}"],
+                                  {"shop_id": str(DHILLON)})])
+        await lv.emit([EventDraft(EventType.route_updated, "route_plan", "p", [route, delivery], plan, 3)])
+        await _settle(sender, 1)
+        assert [p.token for p in sender.sent] == [tok("driver")]
     finally:
         dispatcher.close()
         run.cancel()
+        app.state.publish = saved_publish
 
 
 @pytest.mark.db
 async def test_tokens_survive_a_demo_reset(seeded, client, login):
     await _register(client, login)
+    async with sessionmaker()() as s:
+        before = {t.id for t in (await s.exec(select(DeviceToken))).all()}
     r = await client.post("/v1/demo/reset?today=2026-12-12", headers=await login(ADMIN))
     assert r.status_code == 200
     async with sessionmaker()() as s:
-        assert len((await s.exec(select(DeviceToken))).all()) == 4
+        after = {t.id for t in (await s.exec(select(DeviceToken))).all()}
+    assert len(before) == 4 and after == before   # same ids, so DELETE /v1/devices/{id} still signs a phone out
     assert (await client.post("/v1/devices", headers=await login(ACCOUNTANT),
                               json={"token": tok("acc"), "app": "shop"})).status_code == 403
 

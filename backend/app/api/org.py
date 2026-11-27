@@ -26,7 +26,7 @@ from app.schemas import (
     UserDetail,
     UserUpdate,
 )
-from app.writes import IdempotencyKey, audit, begin_idempotent, body_hash, commit_idempotent
+from app.writes import IdempotencyKey, audit, begin_idempotent, body_hash, commit_idempotent, replay_after_clash
 
 router = APIRouter(prefix="/v1")
 
@@ -141,7 +141,6 @@ async def update_shop(request: Request, shop_id: uuid.UUID, body: ShopUpdate, id
                       p: Principal = Depends(principal)) -> ShopOut:
     shop = await get_shop(p, shop_id, ADMIN)
     idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json(exclude_unset=True)))
-    old_route = shop.route_id
     for k, v in body.model_dump(exclude_unset=True).items():
         if v is None:
             raise ApiError(422, "validation_error", "Check the request", f"{k} can't be null")
@@ -151,8 +150,6 @@ async def update_shop(request: Request, shop_id: uuid.UUID, body: ShopUpdate, id
     await p.session.flush()
     out = shop_out(shop)
     await commit_idempotent(p, idem, out, status.HTTP_200_OK)
-    if shop.route_id != old_route:
-        request.app.state.broker.evict(shop_id=shop.id)  # its live streams were on the old route: reconnect
     return out
 
 
@@ -218,6 +215,7 @@ async def create_user(request: Request, body: UserCreate, idempotency_key: Idemp
         await p.session.flush()
     except IntegrityError:
         await p.session.rollback()
+        await replay_after_clash(p, idem)
         raise ApiError(409, "phone_taken", "This phone number already has an account") from None
     await _set_scopes(p, user.id, body.shop_ids, body.route_ids)
     audit(p.session, p.distributor_id, p.id, "user.created", "app_user", user.id, {"role": body.role})

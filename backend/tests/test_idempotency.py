@@ -203,3 +203,17 @@ async def test_clash_inside_the_transaction_returns_the_stored_response(seeded, 
     assert a.status_code == b.status_code == 201 and a.json() == b.json()
     assert b.headers["idempotent-replayed"] == "true"
     assert await _count(Shop, Shop.name == "Race Store") == 1
+
+    # A create with a natural key: the loser hits the item's own unique key first, and still gets the replay.
+    from app.api import stock
+
+    monkeypatch.setattr(stock, "begin_idempotent", no_early_check)
+    h = {**await login(ADMIN), "Idempotency-Key": str(uuid.uuid4())}
+    item = {"id": "race_item_1", "name": "Race item", "pack": "1 pc", "category": "misc", "mrp_paise": 100,
+            "unit_cost_paise": 80, "shelf_life_days": 30}
+    a = await client.post("/v1/catalogue/items", headers=h, json=item)
+    b = await client.post("/v1/catalogue/items", headers=h, json=item)
+    assert a.status_code == b.status_code == 201 and a.json() == b.json()
+    assert b.headers["idempotent-replayed"] == "true"
+    # Without a key, a duplicate is still a 409.
+    assert (await client.post("/v1/catalogue/items", headers=await login(ADMIN), json=item)).status_code == 409

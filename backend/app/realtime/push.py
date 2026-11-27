@@ -32,6 +32,7 @@ from app.realtime.projection import Audience, Viewer, project
 log = logging.getLogger("stockbridge.push")
 
 FCM_BATCH = 500  # send_each's limit
+QUEUE = 10_000
 PUSH_TTL = timedelta(hours=1)
 
 
@@ -190,17 +191,26 @@ def pushes_for(rec: dict[str, Any], targets: list[tuple[Viewer, list[DeviceToken
 class PushDispatcher:
     def __init__(self, broker: Broker, sender: PushSender) -> None:
         self.sender = sender
-        self.sub = broker.subscribe(None, maxsize=10_000)
+        self.broker = broker
+        self.sub = self._subscribe()
+        self._closing = False
+
+    def _subscribe(self) -> Any:
+        return self.broker.subscribe(None, maxsize=QUEUE, types=PUSH_TYPES)
 
     async def run(self) -> None:
         while True:
             rec = await self.sub.next()
-            if rec is None or rec == "idle":
-                if rec is None:
-                    log.warning("push dispatcher stopped: %s", self.sub.reason)
+            if rec is None:
+                if self._closing:
                     return
+                # Overflow (FCM slow during a burst): pushes in the gap are lost (they are hints; the sockets and
+                # replay still carry the events). Start listening again rather than stopping for good.
+                log.warning("push queue %s; pushes were dropped, listening again", self.sub.reason)
+                self.sub.close()
+                self.sub = self._subscribe()
                 continue
-            if rec["type"] not in PUSH_TYPES:
+            if rec == "idle":
                 continue
             try:
                 await self.dispatch(rec)
@@ -219,4 +229,5 @@ class PushDispatcher:
         return len(pushes)
 
     def close(self) -> None:
+        self._closing = True
         self.sub.close()

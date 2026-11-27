@@ -14,7 +14,7 @@ from sqlalchemy import delete, update
 from sqlmodel import select
 
 from app.db import sessionmaker
-from app.models.tables import AppUser, Event, UserScope
+from app.models.tables import AppUser, Event, Shop, UserScope
 from app.realtime import routes, stream
 from app.writes import EventDraft
 from tests.demo_ids import (
@@ -98,7 +98,7 @@ async def test_stream_access_rules(live, monkeypatch):
     # The allowed ones open.
     for path, phone in ((ROUTE, ADMIN), (ROUTE, ACCOUNTANT), (ROUTE, DRIVER), (SHOP_SHARMA, SHARMA_OWNER)):
         s = await live.ws(path, phone)
-        assert s.first == {"type": "ready", "head_seq": 0} and s.before == []
+        assert s.first == {"type": "ready", "head_seq": 0, "route_id": str(ROUTE_ID)} and s.before == []
         await s.close()
 
 
@@ -115,7 +115,8 @@ async def test_a_shop_only_gets_its_own_events(live):
     got = await sharma.next()
     assert got["type"] == "stock.changed" and got["data"]["shop_id"] == str(SHARMA)
     assert got["channel"] == f"shop:{SHARMA}"
-    assert (await office.next())["seq"] == got["seq"]
+    seen = await office.next()
+    assert seen["seq"] == got["seq"] and seen["actor_id"] is not None   # the office sees who acted
     assert await bansal.quiet() == []      # Sharma's stock never reaches Bansal
     assert await driver.quiet() == []      # nor the driver
 
@@ -234,7 +235,7 @@ async def test_resync_when_the_gap_cannot_be_replayed(live, monkeypatch):
         await live.count(SHARMA_OWNER, SHARMA_LOT, qty)
     head = (await db_events(f"route:{ROUTE_ID}"))[-1].seq
     ahead = await live.ws(ROUTE, ADMIN, last_seq=head + 50)        # from another database or before a reset
-    assert ahead.first == {"type": "resync", "head_seq": head} and ahead.before == []
+    assert ahead.first == {"type": "resync", "head_seq": head, "route_id": str(ROUTE_ID)} and ahead.before == []
     monkeypatch.setattr(stream, "REPLAY_MAX", 2)
     big = await live.ws(ROUTE, ADMIN, last_seq=0)                  # too many to replay
     assert big.first["type"] == "resync"
@@ -313,12 +314,56 @@ async def test_heartbeat_backstop_catches_changes_made_outside_the_api(live):
     assert await d.closed_with(2.0) == 4401
 
 
-async def test_slow_consumer_is_closed_and_can_resume(live):
+async def test_slow_consumer_is_closed_and_can_resume(live, monkeypatch):
+    from app.realtime import hub
 
+    monkeypatch.setattr(hub, "QUEUE_MAX", 2)
     s = await live.ws(ROUTE, ADMIN)
-    sub = next(iter(live.broker._by_channel[f"route:{ROUTE_ID}"]))
-    sub.end("overflow")
-    assert await s.closed_with(2.0) == 1013
+    # One publish of 4 events enqueues them all before the stream can read any: the queue overflows.
+    drafts = [EventDraft("stock.changed", "lot", f"l{i}", [f"route:{ROUTE_ID}"], {"shop_id": str(SHARMA)})
+              for i in range(4)]
+    evs = await live.emit(drafts)
+    got = []
+    try:
+        async with asyncio.timeout(3):
+            while True:
+                got.append(await s.next())
+    except Exception:  # noqa: BLE001
+        pass
+    assert s.ws.close_code == 1013
+    last = got[-1]["seq"] if got else 0
+    monkeypatch.setattr(hub, "QUEUE_MAX", 1000)
+    again = await live.ws(ROUTE, ADMIN, last_seq=last, route_id=ROUTE_ID)  # resume: the rest, replayed
+    assert [e["seq"] for e in again.before] == [e.seq for e in evs if e.seq > last]
+    await again.close()
+
+
+async def test_a_shop_that_moves_route_resyncs_and_ignores_the_old_route(live):
+    from app.models.tables import Route
+
+    other = uuid.uuid4()
+    async with sessionmaker()() as ses:
+        old = await ses.get(Route, ROUTE_ID)
+        ses.add(Route(id=other, distributor_id=old.distributor_id, name="Patiala Route 5", depot_lat=30.34,
+                      depot_lng=76.38))
+        await ses.commit()
+    await live.count(BANSAL_OWNER, BANSAL_LOT, 4)
+    s = await live.ws(SHOP_BANSAL, BANSAL_OWNER)
+    last = s.first["head_seq"]
+    async with sessionmaker()() as ses:                          # the API can't move a shop yet; the DB can
+        await ses.exec(update(Shop).where(Shop.id == BANSAL).values(route_id=other))
+        await ses.commit()
+    assert await s.closed_with(2.0) == 4001                      # the heartbeat sees the stream is on the old route
+    moved = await live.ws(SHOP_BANSAL, BANSAL_OWNER, last_seq=last, route_id=ROUTE_ID)
+    assert moved.first == {"type": "resync", "head_seq": 0, "route_id": str(other)}   # old cursor can't be used
+    # An event still in flight on the old route for this shop: never delivered, and it doesn't move the cursor.
+    await live.emit([EventDraft("stock.changed", "lot", "x", [f"route:{ROUTE_ID}", f"shop:{BANSAL}"],
+                                {"shop_id": str(BANSAL)})])
+    [ev] = await live.emit([EventDraft("stock.changed", "lot", "y", [f"route:{other}", f"shop:{BANSAL}"],
+                                       {"shop_id": str(BANSAL)})], route_id=other)
+    got = await moved.next()
+    assert got["seq"] == ev.seq == 1 and got["entity_id"] == "y"
+    await moved.close()
 
 
 # ---------------------------------------------------------------- SSE

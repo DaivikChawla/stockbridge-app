@@ -80,6 +80,7 @@ class StreamControl(BaseModel):
 
     type: Literal["ready", "resync", "ping", "pong", "error"]
     head_seq: int | None = None
+    route_id: uuid.UUID | None = Field(None, description="The route the cursor belongs to; send it back with last_seq")
     code: str | None = None
 
 

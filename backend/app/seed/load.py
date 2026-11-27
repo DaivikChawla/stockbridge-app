@@ -152,7 +152,7 @@ async def load_demo(session: AsyncSession, today: date | None = None) -> dict[st
         existing = await session.get(Route, ROUTE_ID)
         today = route_today(existing) if existing and existing.twin_today else date.today()
     # Phones stay registered for push across a reset (the user ids are deterministic): keep their tokens.
-    kept_tokens = [(t.user_id, t.token, t.app, t.platform, t.created_at) for t in (await session.exec(
+    kept_tokens = [(t.id, t.user_id, t.token, t.app, t.platform, t.created_at, t.last_seen_at) for t in (await session.exec(
         select(DeviceToken).where(DeviceToken.distributor_id == DISTRIBUTOR_ID))).all()]
     await clear_demo(session)
 
@@ -261,8 +261,9 @@ async def load_demo(session: AsyncSession, today: date | None = None) -> dict[st
     await session.flush()
     session.add_all(lines)
     user_ids = {u.id for u in users.values()}
-    session.add_all([DeviceToken(distributor_id=DISTRIBUTOR_ID, user_id=uid, token=tok, app=app, platform=plat,
-                                 created_at=created) for uid, tok, app, plat, created in kept_tokens if uid in user_ids])
+    session.add_all([DeviceToken(id=tid, distributor_id=DISTRIBUTOR_ID, user_id=uid, token=tok, app=app,
+                                 platform=plat, created_at=created, last_seen_at=seen)
+                     for tid, uid, tok, app, plat, created, seen in kept_tokens if uid in user_ids])
     await session.flush()
     return {"distributors": 1, "routes": 1, "shops": len(shop_specs), "users": len(users),
             "catalogue_items": len(items), "batches": len(batches), "lots": len(lots), "consents": len(consents),

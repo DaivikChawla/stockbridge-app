@@ -1,8 +1,9 @@
 """Live streams: WebSocket, SSE fallback and a JSON catch-up page (ARCHITECTURE §5, ADR-015).
 
 WebSocket protocol (`/v1/ws/route/{route_id}`, `/v1/ws/shop/{shop_id}`):
-1. Client, within 10 s: `{"type": "auth", "token": "<jwt>", "last_seq": <int or null>}`. The token is never in
-   the URL.
+1. Client, within 10 s: `{"type": "auth", "token": "<jwt>", "last_seq": <int or null>, "route_id": <uuid or
+   null>}`. `route_id` is the one the cursor came from (from `ready`/`ping`); a shop can move to another route,
+   and a cursor from another route gets `resync`. The token is never in the URL.
 2. Server: the missed events (if `last_seq` was given and the gap can be replayed), then
    `{"type": "ready", "head_seq": n}`, or `{"type": "resync", "head_seq": n}` when it can't (fetch the REST
    state again). Then live events, each an `EventOut`.
@@ -16,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import logging
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -34,6 +36,7 @@ from app.realtime.projection import Viewer, project
 from app.realtime.stream import HEARTBEAT_S, StreamDenied, StreamKey, authorize, backlog, page, viewer_for
 
 router = APIRouter(prefix="/v1", tags=["events"])
+log = logging.getLogger("stockbridge.streams")
 
 AUTH_TIMEOUT_S = 10.0
 
@@ -73,7 +76,7 @@ async def ws_shop(ws: WebSocket, shop_id: uuid.UUID) -> None:
     await serve_socket(ws, StreamKey("shop", shop_id))
 
 
-def _first_message(raw: str) -> tuple[str, int | None] | None:
+def _first_message(raw: str) -> tuple[str, int | None, uuid.UUID | None] | None:
     try:
         msg = json.loads(raw)
     except ValueError:
@@ -83,7 +86,47 @@ def _first_message(raw: str) -> tuple[str, int | None] | None:
     last = msg.get("last_seq")
     if last is not None and (not isinstance(last, int) or isinstance(last, bool) or last < 0):
         return None
-    return msg["token"], last
+    route = msg.get("route_id")
+    try:
+        route_id = uuid.UUID(route) if route is not None else None
+    except (TypeError, ValueError, AttributeError):
+        return None
+    return msg["token"], last, route_id
+
+
+def _control(kind: str, head_seq: int, viewer: Viewer) -> dict[str, Any]:
+    return {"type": kind, "head_seq": head_seq, "route_id": str(viewer.route_id)}
+
+
+async def _live(sub: Subscription, viewer: Viewer, live: _Live, token: str, key: StreamKey,
+                heartbeat: float) -> AsyncIterator[dict[str, Any]]:
+    """Live events in seq order, plus a ping and an access re-check every `heartbeat` seconds. Shared by the
+    socket and SSE. Ends (with `live.reason` set) when the subscription ends or access changes."""
+    next_beat = time.monotonic() + heartbeat
+    while True:
+        rec = await sub.next(timeout=max(0.0, next_beat - time.monotonic()))
+        if rec is None:
+            live.reason = sub.reason or "closed"
+            return
+        # Another route's numbering (a shop that moved while an event was in flight) must never move the cursor.
+        if rec != "idle" and rec["route_id"] == viewer.route_id and rec["seq"] > live.cursor:
+            live.cursor = rec["seq"]
+            if (ev := project(rec, viewer)) is not None:
+                yield ev
+        if time.monotonic() >= next_beat:
+            try:
+                again = await authorize(token, key)
+            except StreamDenied as e:
+                live.reason = str(e.close_code)
+                return
+            except Exception:  # noqa: BLE001  a database hiccup: keep the stream, check again next beat
+                log.warning("stream access re-check failed; retrying at the next heartbeat", exc_info=True)
+                again = viewer
+            if again != viewer:
+                live.reason = "access_changed"
+                return
+            yield _control("ping", live.cursor, viewer)
+            next_beat = time.monotonic() + heartbeat
 
 
 async def serve_socket(ws: WebSocket, key: StreamKey) -> None:
@@ -99,7 +142,7 @@ async def serve_socket(ws: WebSocket, key: StreamKey) -> None:
     if first is None:
         await _close(ws, 4400, "auth_expected")
         return
-    token, last_seq = first
+    token, last_seq, cursor_route = first
     try:
         viewer = await authorize(token, key)
     except StreamDenied as e:
@@ -111,16 +154,23 @@ async def serve_socket(ws: WebSocket, key: StreamKey) -> None:
 
     async def send(msg: dict[str, Any]) -> None:
         async with send_lock:
-            await ws.send_json(msg)
+            try:
+                await ws.send_json(msg)
+            except RuntimeError:  # the socket closed under us (Starlette refuses a send after close)
+                raise WebSocketDisconnect(1006) from None
 
     try:
-        bl = await backlog(viewer, last_seq)
+        bl = await backlog(viewer, last_seq, cursor_route)
         for ev in bl.events:
             await send(ev)
         live = _Live(cursor=bl.head_seq)
-        await send({"type": "resync" if bl.resync else "ready", "head_seq": bl.head_seq})
-        tasks = [asyncio.create_task(_pump(sub, viewer, live, send, token, key, _heartbeat(ws.app))),
-                 asyncio.create_task(_listen(ws, send))]
+        await send(_control("resync" if bl.resync else "ready", bl.head_seq, viewer))
+
+        async def pump() -> None:
+            async for msg in _live(sub, viewer, live, token, key, _heartbeat(ws.app)):
+                await send(msg)
+
+        tasks = [asyncio.create_task(pump()), asyncio.create_task(_listen(ws, send))]
         done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         for t in pending:
             t.cancel()
@@ -128,54 +178,29 @@ async def serve_socket(ws: WebSocket, key: StreamKey) -> None:
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await t
         for t in done:
-            if (exc := t.exception()) is not None and not isinstance(exc, WebSocketDisconnect | RuntimeError):
+            if (exc := t.exception()) is not None:
                 raise exc
         if live.reason:
             code = {"overflow": 1013, "access_changed": 4001}.get(live.reason)
             if code is None:
                 code = int(live.reason) if live.reason.isdigit() else 4001
             await _close(ws, code, live.reason)
-    except (WebSocketDisconnect, RuntimeError):
+    except WebSocketDisconnect:
         pass  # the client went away
     finally:
         sub.close()
 
 
-async def _pump(sub: Subscription, viewer: Viewer, live: _Live, send: Any, token: str, key: StreamKey,
-                heartbeat: float) -> None:
-    """Live events in seq order, plus a ping and an access re-check every `heartbeat` seconds."""
-    next_beat = time.monotonic() + heartbeat
-    while True:
-        rec = await sub.next(timeout=max(0.0, next_beat - time.monotonic()))
-        if rec is None:
-            live.reason = sub.reason
-            return
-        if rec != "idle":
-            if rec["seq"] <= live.cursor:
-                continue  # already in the replay or the client's snapshot
-            live.cursor = rec["seq"]
-            if (ev := project(rec, viewer)) is not None:
-                await send(ev)
-        if time.monotonic() >= next_beat:
-            try:
-                again = await authorize(token, key)
-            except StreamDenied as e:
-                live.reason = str(e.close_code)
-                return
-            if again != viewer:
-                live.reason = "access_changed"
-                return
-            await send({"type": "ping", "head_seq": live.cursor})
-            next_beat = time.monotonic() + heartbeat
-
-
 async def _listen(ws: WebSocket, send: Any) -> None:
-    """Client messages: `ping` gets `pong`; anything else is ignored. Returns when the client disconnects."""
+    """Client messages: `ping` gets `pong`; anything else (including binary frames) is ignored. Raises
+    WebSocketDisconnect when the client goes away."""
     while True:
-        raw = await ws.receive_text()
-        with contextlib.suppress(ValueError):
-            msg = json.loads(raw)
-            if isinstance(msg, dict) and msg.get("type") == "ping":
+        msg = await ws.receive()
+        if msg["type"] == "websocket.disconnect":
+            raise WebSocketDisconnect(msg.get("code", 1000))
+        with contextlib.suppress(ValueError, TypeError):
+            data = json.loads(msg.get("text") or "")
+            if isinstance(data, dict) and data.get("type") == "ping":
                 await send({"type": "pong"})
 
 
@@ -193,14 +218,14 @@ def _sse(event: str, data: dict[str, Any], seq: int | None = None) -> str:
 
 
 def _resume_from(after_seq: int | None, last_event_id: str | None) -> int | None:
-    if after_seq is not None:
-        return after_seq
+    """`Last-Event-ID` wins: an SSE client reconnects to the same URL (with its first `after_seq`) and sends it."""
     if last_event_id and last_event_id.strip().isdigit():
         return int(last_event_id.strip())
-    return None
+    return after_seq
 
 
 async def _sse_stream(request: Request, key: StreamKey, after_seq: int | None, last_event_id: str | None,
+                      cursor_route: uuid.UUID | None,
                       creds: HTTPAuthorizationCredentials | None) -> StreamingResponse:
     # No request-scoped DB session here: a stream must not hold a pooled connection while it is open.
     if creds is None or creds.scheme.lower() != "bearer":
@@ -217,34 +242,19 @@ async def _sse_stream(request: Request, key: StreamKey, after_seq: int | None, l
     async def body() -> AsyncIterator[str]:
         sub = broker.subscribe([viewer.channel], user_id=viewer.user_id, shop_id=viewer.shop_id)
         try:
-            bl = await backlog(viewer, start)
+            bl = await backlog(viewer, start, cursor_route)
             yield "retry: 3000\n\n"
             for ev in bl.events:
                 yield _sse(ev["type"], ev, ev["seq"])
             live = _Live(cursor=bl.head_seq)
             kind = "resync" if bl.resync else "ready"
-            yield _sse(kind, {"type": kind, "head_seq": bl.head_seq}, bl.head_seq)
-            next_beat = time.monotonic() + heartbeat
-            while True:
-                rec = await sub.next(timeout=max(0.0, next_beat - time.monotonic()))
-                if rec is None:
-                    yield _sse("error", {"type": "error", "code": sub.reason or "closed"})
-                    return
-                if rec != "idle" and rec["seq"] > live.cursor:
-                    live.cursor = rec["seq"]
-                    if (ev := project(rec, viewer)) is not None:
-                        yield _sse(ev["type"], ev, ev["seq"])
-                if time.monotonic() >= next_beat:
-                    try:
-                        again = await authorize(token, key)
-                    except StreamDenied as e:
-                        yield _sse("error", {"type": "error", "code": e.code})
-                        return
-                    if again != viewer:
-                        yield _sse("error", {"type": "error", "code": "access_changed"})
-                        return
-                    yield _sse("ping", {"type": "ping", "head_seq": live.cursor}, live.cursor)
-                    next_beat = time.monotonic() + heartbeat
+            yield _sse(kind, _control(kind, bl.head_seq, viewer), bl.head_seq)
+            async for msg in _live(sub, viewer, live, token, key, heartbeat):
+                if msg["type"] == "ping":
+                    yield _sse("ping", msg, live.cursor)
+                else:
+                    yield _sse(msg["type"], msg, msg["seq"])
+            yield _sse("error", {"type": "error", "code": live.reason})
         finally:
             sub.close()
 
@@ -266,7 +276,7 @@ async def stream_route_events(request: Request, route_id: uuid.UUID,
                               creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -> StreamingResponse:
     """SSE fallback for the dashboard: the same stream as `/v1/ws/route/{route_id}`. Send the token in the
     `Authorization` header (a fetch-based SSE client), never in the URL."""
-    return await _sse_stream(request, StreamKey("route", route_id), after_seq, last_event_id, creds)
+    return await _sse_stream(request, StreamKey("route", route_id), after_seq, last_event_id, route_id, creds)
 
 
 @router.get("/shops/{shop_id}/events/stream", operation_id="stream_shop_events", response_class=StreamingResponse,
@@ -274,9 +284,11 @@ async def stream_route_events(request: Request, route_id: uuid.UUID,
 async def stream_shop_events(request: Request, shop_id: uuid.UUID,
                              after_seq: int | None = Query(None, ge=0, description="Resume after this seq"),
                              last_event_id: str | None = Header(None, description="Standard SSE resume header"),
+                             cursor_route_id: uuid.UUID | None = Query(
+                                 None, description="The route_id your cursor came from (from `ready`/`ping`)"),
                              creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -> StreamingResponse:
     """The same stream as `/v1/ws/shop/{shop_id}`, as server-sent events."""
-    return await _sse_stream(request, StreamKey("shop", shop_id), after_seq, last_event_id, creds)
+    return await _sse_stream(request, StreamKey("shop", shop_id), after_seq, last_event_id, cursor_route_id, creds)
 
 
 # ---------------------------------------------------------------- JSON catch-up

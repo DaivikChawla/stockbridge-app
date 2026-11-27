@@ -154,6 +154,13 @@ async def commit_idempotent(p: Principal, idem: Idem | None, body: Any, status_c
         raise
 
 
+async def replay_after_clash(p: Principal, idem: Idem | None) -> None:
+    """After a unique-key clash on a create (and its rollback): if the clash was our own retry, whose first
+    request committed meanwhile, answer with its stored response instead of a 409."""
+    if idem is not None and (stored := await stored_response(p, idem)) is not None:
+        raise IdempotentReplay(stored)
+
+
 def response_status(response: Response | None, default: int) -> int:
     """The status the client will actually get (an endpoint may change it, e.g. 200 for an existing grant)."""
     return response.status_code if response is not None and response.status_code else default

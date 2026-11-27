@@ -82,8 +82,9 @@ class Live:
             await ws.send(first if isinstance(first, str) else json.dumps(first))
         return ws
 
-    async def ws(self, path: str, phone: str, last_seq: int | None = None) -> Sock:
-        ws = await self.raw(path, {"type": "auth", "token": await self.token(phone), "last_seq": last_seq})
+    async def ws(self, path: str, phone: str, last_seq: int | None = None, route_id: Any = None) -> Sock:
+        ws = await self.raw(path, {"type": "auth", "token": await self.token(phone), "last_seq": last_seq,
+                                   "route_id": str(route_id) if route_id else None})
         before = []
         while True:
             msg = json.loads(await asyncio.wait_for(ws.recv(), 5))
@@ -99,7 +100,7 @@ class Live:
         return await self.http.post("/v1/stock-counts", headers=headers, json={
             "lot_id": str(lot_id), "counted_qty": qty, "observed_at": datetime.now(UTC).isoformat()})
 
-    async def emit(self, drafts: list[Any]) -> list[Any]:
+    async def emit(self, drafts: list[Any], route_id: Any = None) -> list[Any]:
         """Write synthetic events through the real outbox path (route row lock, seq, commit, publish)."""
         from sqlmodel import select
 
@@ -108,9 +109,10 @@ class Live:
         from app.writes import append_events
         from tests.demo_ids import ROUTE_ID
 
-        async with self.app.state.route_locks.setdefault(ROUTE_ID, asyncio.Lock()):
+        rid = route_id or ROUTE_ID
+        async with self.app.state.route_locks.setdefault(rid, asyncio.Lock()):
             async with sessionmaker()() as s:
-                route = (await s.exec(select(Route).where(Route.id == ROUTE_ID).with_for_update())).one()
+                route = (await s.exec(select(Route).where(Route.id == rid).with_for_update())).one()
                 evs = append_events(s, None, route, drafts)
                 await s.commit()
                 await self.app.state.publish(evs)

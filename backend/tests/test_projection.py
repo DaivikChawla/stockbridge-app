@@ -83,6 +83,12 @@ def test_driver_gets_allow_listed_fields_only():
         assert project(rec(t, {"shop_id": str(SHOP_A)}), DRIVER) is None
 
 
+def test_sse_resume_prefers_last_event_id():
+    from app.realtime.routes import _resume_from
+
+    assert _resume_from(0, "42") == 42 and _resume_from(5, None) == 5 and _resume_from(None, "x") is None
+
+
 def test_pick_drops_objects_in_scalar_slots():
     assert pick({"qty": {"paise": 5}, "name": "x"}, {"qty": True, "name": True}) == {"qty": None, "name": "x"}
     assert pick({"items": "oops"}, {"items": {"qty": True}}) == {"items": None}
@@ -92,9 +98,12 @@ def test_accountant_gets_no_sales_rates_or_requests():
     for t in (EventType.sale_saved, EventType.sale_needs_answer, EventType.request_created, EventType.consent_changed,
               EventType.twin_updated):
         assert project(rec(t, {"shop_id": str(SHOP_A)}), ACCOUNTANT) is None
-    m = project(rec(EventType.move_committed, {"qty": 3, "receiver_rate": 0.4, "sales_7d": 2, "by_shop": {}}),
-                ACCOUNTANT)
-    assert m["data"] == {"qty": 3}
+    m = project(rec(EventType.move_committed, {"qty": 3, "receiver_rate": 0.4, "sales_7d": 2, "by_shop": {},
+                                               "velocity": 1.5, "days_of_cover": 4}), ACCOUNTANT)
+    assert m["data"] == {"qty": 3}                                  # allow-list: unknown fields never pass
+    step = project(rec(EventType.agent_step, {"step": "plan", "msg": "Sharma sells 0.2/day", "data": {"r": 1}}),
+                   ACCOUNTANT)
+    assert step["data"] == {"step": "plan"}                         # no trace text: it quotes rates
 
 
 def test_twin_reaches_a_shop_only_as_its_own_slice():

@@ -13,7 +13,7 @@ from app.authz import ADMIN, HELPER, OWNER, Principal, get_shop, principal
 from app.errors import ApiError, forbidden, not_found, responses
 from app.models.base import utcnow
 from app.models.enums import ConsentKind, Role
-from app.models.tables import AppUser, Consent, Route, UserScope
+from app.models.tables import AppUser, Consent, Route, Shop, UserScope
 from app.schemas import ConsentGrant, ConsentOut, ConsentStatus
 from app.writes import EventDraft, IdempotencyKey, audit, begin_idempotent, body_hash, route_write
 
@@ -55,6 +55,14 @@ async def _owner_of(p: Principal, shop_id: uuid.UUID) -> AppUser | None:
         .order_by(AppUser.created_at))).first()
 
 
+async def _same_route(p: Principal, shop: Shop, route: Route) -> None:
+    """The shop may have moved route while this request waited for the lock: its event must not land on the old
+    route's stream (event seqs are per route)."""
+    await p.session.refresh(shop)
+    if shop.route_id != route.id:
+        raise ApiError(409, "route_changed", "The shop moved to another route; try again")
+
+
 def _consent_event(c: Consent, route_id: uuid.UUID) -> EventDraft:
     """Consent changes reach the dashboard and the twin (data_use decides whether a shop is in it).
     The payload carries status only, never the text or who was present."""
@@ -82,6 +90,7 @@ async def grant_consent(request: Request, shop_id: uuid.UUID, body: ConsentGrant
         owner_id, assisted = owner.id, p.id
 
     async def mutate(route: Route) -> tuple[ConsentOut, list[EventDraft]]:
+        await _same_route(p, shop, route)
         live = (await p.session.exec(select(Consent).where(
             Consent.shop_id == shop.id, Consent.kind == body.kind, Consent.revoked_at.is_(None)))).first()
         if live is not None:
@@ -113,6 +122,7 @@ async def revoke_consent(request: Request, consent_id: uuid.UUID, idempotency_ke
     idem = await begin_idempotent(p, request, idempotency_key, body_hash(""))
 
     async def mutate(route: Route) -> tuple[ConsentOut, list[EventDraft]]:
+        await _same_route(p, shop, route)
         await p.session.refresh(c, with_for_update=True)
         if c.revoked_at is not None:
             return consent_out(c), []

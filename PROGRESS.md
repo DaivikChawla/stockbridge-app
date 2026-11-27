@@ -16,6 +16,30 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-11-27 · p13 real-time layer · Parv (Claude Code)
+**Branch / PR:** p13-realtime · PR link in the PR list
+**Done:**
+- **Settled the prompt-vs-architecture conflict** (ADR-015): the prompt's paths and event names, the architecture's security (first-message auth, scope from the database, per-audience projection), replay from the `event` table plus `resync`, idempotency keys kept 7 days. ARCHITECTURE §5 rewritten; DATA_MODEL, READMEs updated.
+- **Events** (`backend/app/realtime/`): `EventType` registry (prompt 13's 13 names + `sale.updated`, `request.updated`, `move.updated`, `delivery.updated`, `consent.changed`, `demo.reset`); an unknown type can't be written. p12's `twin.changed` is now `stock.changed`. Projection per audience (admin, accountant, driver, shop) is allow-list and fail-closed: drivers get allow-listed fields only, the dashboard gets sale item totals only, a shop only events about itself. In-process `LocalBroker` behind a `Broker` interface; `publish` only enqueues.
+- **WebSocket** `/v1/ws/route/{id}` (office → `route:`, assigned driver → `delivery:`) and `/v1/ws/shop/{id}` (owner, counter helpers). `{"type":"auth","token","last_seq","route_id"}` first; replay → `ready`/`resync` → live; ping every 15 s with a scope re-check; an admin's change to a user evicts their streams at once; a cursor or event from another route can't move a shop's cursor. **SSE** fallback and a JSON catch-up page on the same code. `scripts/tail-events.sh` prints a stream live.
+- **FCM**: `POST /v1/devices`, `DELETE /v1/devices/{id}`, `device_token` table (migration **0002, additive**; applied to Supabase and checked through the MCP: head 0002, 29 tables all RLS, no anon grants). Data-only pushes (ids + deep link) for `request.created`, `route.updated`, `sale.needs_answer`; recipients read at send time. Off until `FCM_CREDENTIALS_FILE` is set.
+- **Idempotency-Key on every write endpoint** (a test walks the contract). Non-route writes store the record in the same transaction; a concurrent duplicate rolls back and returns the stored response. Hourly purge: keys 7 days, events 30 days.
+- **Tests**: 116 (30 pure + 86 on Postgres): role filtering live and replayed, resume without gaps, `resync` cases, a shop moving route, seq order under 20 concurrent writes, a real queue overflow and resume, eviction, heartbeat backstop, SSE resume, projection per type, push recipients (café helpers and disabled users excluded), idempotent retries of all 14 write endpoints and concurrent duplicates (including creates with a natural key).
+- Checked by hand on a local server: dashboard and Sharma's app got `stock.changed`, Bansal's app got nothing, `tail-events.sh` printed it.
+
+**Not done / next step:**
+- **No Firebase project yet**, so "a phone receives the push" is proven only with a fake sender. To finish: create the Firebase project, put the service-account JSON outside the repo, set `FCM_CREDENTIALS_FILE`, and register a token from the shop app (prompt 18) — steps in `backend/README.md`, "Live updates".
+- Snapshot endpoints with `as_of_seq` (plan, inbox) belong to the prompts that build those entities (rule in ARCHITECTURE §5.4).
+- Clients (prompts 18, 25, 27) follow ARCHITECTURE §5.4: keep the last `seq`, reconnect with it, handle `resync`.
+- More than one API process needs a shared broker (LISTEN/NOTIFY or Redis); replay already reads Postgres.
+- `app_user.fcm_token` is unused; drop it in a later migration once nothing on `main` reads it.
+
+**Decisions:** ADR-015 (new, needs Daivik). Keys 7 days rather than 48 h. Migration 0002 kept additive so `main` keeps working on the shared database before merge.
+**Gates:** backend ruff ✓ · 116 passed on local Postgres 16 ✓ · web lint/typecheck/build ✓ with the regenerated types · contract regenerated ✓ · plan reviewed by codex ✓ / agy ✗ (empty answers; `docs/reviews/2026-11-27-p13-plan-decision.md`) · PR diff reviewed by a fresh subagent ✓, codex ✗ (usage limit), agy ✗ (empty); 8 findings and 5 test gaps fixed (`docs/reviews/2026-11-27-p13-pr-decision.md`) · CI: see the PR
+**Blockers / questions for Daivik:** approve ADR-015. Someone needs to create the Firebase project for push. Codex is out of usage until 26 Dec on this account, and `agy -p` returns empty answers in plan mode: second opinions need another route until then.
+
+---
+
 ## 2026-11-27 · p12 backend core · Parv (Claude Code)
 **Branch / PR:** p12-backend-core · PR link in the PR list
 **Done:**

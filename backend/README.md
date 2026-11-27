@@ -56,7 +56,7 @@ To develop against a local database instead of Supabase, put the same kind of UR
 uv run ruff check . && uv run pytest -q
 ```
 
-Without `TEST_DATABASE_URL` the 29 pure tests run and the 85 database tests are skipped. CI runs all 114 on a
+Without `TEST_DATABASE_URL` the 30 pure tests run and the 86 database tests are skipped. CI runs all 116 on a
 `postgres:17` service container (Supabase runs 17). Suites:
 
 | File | What it proves |
@@ -92,7 +92,8 @@ Without `TEST_DATABASE_URL` the 29 pure tests run and the 85 database tests are 
 Protocol and rules: `docs/ARCHITECTURE.md` §5 and ADR-015. Code: `app/realtime/`.
 
 - **WebSocket** `/v1/ws/route/{route_id}` (dashboard; delivery app for the assigned driver) and
-  `/v1/ws/shop/{shop_id}` (shop app). First message `{"type":"auth","token":"<jwt>","last_seq":<n or null>}`.
+  `/v1/ws/shop/{shop_id}` (shop app). First message
+  `{"type":"auth","token":"<jwt>","last_seq":<n or null>,"route_id":<the route_id from the last ready/ping>}`.
   You get the missed events, then `ready` (or `resync`: refetch), then live events and a `ping` every 15 s.
 - **SSE** `/v1/routes/{route_id}/events/stream` (and `/v1/shops/{shop_id}/events/stream`) with the token in the
   `Authorization` header; resume with `Last-Event-ID`. **JSON** `/v1/routes/{route_id}/events?after_seq=`.

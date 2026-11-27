@@ -3090,6 +3090,25 @@
             "description": "Resume after this seq"
           },
           {
+            "name": "cursor_route_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The route_id your cursor came from (from `ready`/`ping`)",
+              "title": "Cursor Route Id"
+            },
+            "description": "The route_id your cursor came from (from `ready`/`ping`)"
+          },
+          {
             "name": "last-event-id",
             "in": "header",
             "required": false,

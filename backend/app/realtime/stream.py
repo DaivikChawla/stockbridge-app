@@ -80,15 +80,6 @@ async def authorize(token: str, key: StreamKey) -> Viewer:
         return await viewer_for(p, key)
 
 
-async def still_allowed(token: str, key: StreamKey, viewer: Viewer) -> bool:
-    """Heartbeat backstop: same user, same audience, same route. A shop that moved route ends its stream."""
-    try:
-        again = await authorize(token, key)
-    except StreamDenied:
-        return False
-    return again == viewer
-
-
 @dataclass
 class Backlog:
     head_seq: int
@@ -96,10 +87,13 @@ class Backlog:
     resync: bool
 
 
-async def backlog(viewer: Viewer, last_seq: int | None) -> Backlog:
-    """The head cursor and, if the client has a cursor, what it missed. Call after subscribing."""
+async def backlog(viewer: Viewer, last_seq: int | None, cursor_route: uuid.UUID | None = None) -> Backlog:
+    """The head cursor and, if the client has a cursor, what it missed. Call after subscribing.
+    A cursor from another route (the shop moved) can't be compared with this route's seqs: resync."""
     async with sessionmaker()() as session:
         head = (await session.exec(select(Route.event_seq).where(Route.id == viewer.route_id))).one()
+        if last_seq is not None and cursor_route is not None and cursor_route != viewer.route_id:
+            return Backlog(head, [], resync=True)
         if last_seq is None or last_seq == head:
             return Backlog(head, [], resync=False)
         oldest = (await session.exec(select(func.min(Event.seq)).where(Event.route_id == viewer.route_id))).one()

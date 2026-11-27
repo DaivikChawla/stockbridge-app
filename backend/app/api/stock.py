@@ -30,7 +30,16 @@ from app.schemas import (
     StockCountOut,
     StockCountPage,
 )
-from app.writes import EventDraft, IdempotencyKey, audit, begin_idempotent, body_hash, commit_idempotent, route_write
+from app.writes import (
+    EventDraft,
+    IdempotencyKey,
+    audit,
+    begin_idempotent,
+    body_hash,
+    commit_idempotent,
+    replay_after_clash,
+    route_write,
+)
 
 router = APIRouter(prefix="/v1")
 
@@ -76,6 +85,7 @@ async def create_catalogue_item(request: Request, body: CatalogueItemCreate, ide
         await p.session.flush()
     except IntegrityError:
         await p.session.rollback()
+        await replay_after_clash(p, idem)
         raise ApiError(409, "item_exists", "An item with this id already exists") from None
     out = CatalogueItemAdmin.model_validate(item)
     await commit_idempotent(p, idem, out, status.HTTP_201_CREATED)
@@ -130,6 +140,7 @@ async def create_batch(request: Request, body: BatchCreate, idempotency_key: Ide
         await p.session.flush()
     except IntegrityError:
         await p.session.rollback()
+        await replay_after_clash(p, idem)
         raise ApiError(409, "batch_exists", "This batch code already exists for the item") from None
     out = BatchOut.model_validate(batch)
     await commit_idempotent(p, idem, out, status.HTTP_201_CREATED)
