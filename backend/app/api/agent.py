@@ -1,0 +1,333 @@
+"""The agent: run a cycle, owners' answers, memory, recovery, the route plan and the audit log (prompt 15).
+
+Who sees what (ARCHITECTURE §8.1): the office reads cycles and moves; the accountant without the trace (it quotes
+selling rates). A shop reads only its own requests and memory, and only its owner answers. Every answer and
+approval is in the audit log.
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import date
+
+from fastapi import APIRouter, Depends, Query, Request, Response, status
+from sqlmodel import col, select
+
+from app.agent import service, worker
+from app.agent.service import Ctx
+from app.authz import ACCOUNTANT, ADMIN, DRIVER, OFFICE, OWNER, Principal, get_route, principal, sees_shop
+from app.config import get_settings
+from app.errors import ApiError, forbidden, not_found, responses
+from app.models.base import utcnow
+from app.models.tables import (
+    AgentCycle,
+    AuditEvent,
+    Move,
+    Proposal,
+    Route,
+    RoutePlan,
+    Shop,
+    ShopMemory,
+    Stop,
+)
+from app.models.tables import (
+    Request as AskRow,
+)
+from app.schemas_agent import (
+    AgentCycleDetail,
+    AgentCycleOut,
+    AnswerCreate,
+    AuditEventOut,
+    AuditPage,
+    CyclePage,
+    MoveOut,
+    MovePage,
+    ProposalOut,
+    RequestOut,
+    RequestPage,
+    RoutePlanOut,
+    ShopMemoryOut,
+    ShopMemoryPage,
+    StopFail,
+    StopFailOut,
+    StopOut,
+    TickIn,
+    TickOut,
+)
+from app.writes import EventDraft, IdempotencyKey, audit, begin_idempotent, body_hash, commit_idempotent, route_write
+
+router = APIRouter(prefix="/v1", tags=["agent"])
+
+
+async def shop_for_own_data(p: Principal, shop_id: uuid.UUID) -> Shop:
+    """The office, or the shop's own owner and counter helpers. Anyone else: 404."""
+    shop = await p.session.get(Shop, shop_id)
+    if shop is None or shop.distributor_id != p.distributor_id:
+        raise not_found("shop")
+    if p.role in OFFICE or (p.reads_bill_lines and sees_shop(p, shop)):
+        return shop
+    raise not_found("shop")
+
+
+async def _office_route(p: Principal, route_id: uuid.UUID) -> Route:
+    route = await get_route(p, route_id)
+    if p.role not in OFFICE:
+        raise not_found("route")
+    return route
+
+
+# ---------------------------------------------------------------- cycles
+
+
+@router.post("/routes/{route_id}/agent-cycles", response_model=AgentCycleOut, status_code=status.HTTP_202_ACCEPTED,
+             operation_id="start_agent_cycle", responses=responses(401, 403, 404, 409))
+async def start_cycle(route_id: uuid.UUID, request: Request, idempotency_key: IdempotencyKey = None,
+                      p: Principal = Depends(principal)) -> AgentCycleOut:
+    """Run agent. Queues a cycle; progress arrives as `agent.*` events on `route:{route_id}`. 409
+    `cycle_in_progress` while another cycle on the route is not finished."""
+    await _office_route(p, route_id)
+    p.require(ADMIN)
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(str(route_id)))
+
+    async def mutate(route: Route) -> tuple[AgentCycleOut, list[EventDraft]]:
+        if await service.open_cycle(p.session, route.id) is not None:
+            raise ApiError(409, "cycle_in_progress", "The agent is already working on this route")
+        ctx = Ctx(session=p.session, route=route, now=utcnow(), actor=p.id)
+        cycle = service.new_cycle(ctx, "manual")
+        await p.session.flush()
+        audit(p.session, p.distributor_id, p.id, "agent.cycle_started", "agent_cycle", cycle.id, {"route_id": route.id})
+        return AgentCycleOut.model_validate(cycle), ctx.drafts
+
+    out = await route_write(request, p, route_id, mutate, idem, status_code=202)
+    worker.wake(request.app.state)
+    return out
+
+
+@router.get("/routes/{route_id}/agent-cycles", response_model=CyclePage, operation_id="list_agent_cycles",
+            responses=responses(401, 404))
+async def list_cycles(route_id: uuid.UUID, limit: int = Query(20, ge=1, le=100),
+                      p: Principal = Depends(principal)) -> CyclePage:
+    await _office_route(p, route_id)
+    rows = (await p.session.exec(select(AgentCycle).where(AgentCycle.route_id == route_id)
+                                 .order_by(col(AgentCycle.created_at).desc()).limit(limit))).all()
+    return CyclePage(items=[AgentCycleOut.model_validate(c) for c in rows])
+
+
+@router.get("/agent-cycles/{cycle_id}", response_model=AgentCycleDetail, operation_id="get_agent_cycle",
+            responses=responses(401, 404))
+async def get_cycle(cycle_id: uuid.UUID, p: Principal = Depends(principal)) -> AgentCycleDetail:
+    """One cycle with its rounds, moves, requests and the full trace (the accountant: no trace, no at-risk list)."""
+    cycle = await p.session.get(AgentCycle, cycle_id)
+    if cycle is None or cycle.distributor_id != p.distributor_id or p.role not in OFFICE:
+        raise not_found("cycle")
+    props = (await p.session.exec(select(Proposal).where(Proposal.cycle_id == cycle.id).order_by(Proposal.round))).all()
+    moves = await service.cycle_moves(p.session, cycle.id)
+    reqs = [r for r, _ in await service.cycle_requests(p.session, cycle.id)]
+    full = p.role == ADMIN
+    return AgentCycleDetail(**AgentCycleOut.model_validate(cycle).model_dump(),
+                            at_risk=cycle.at_risk if full else [], trace=cycle.trace if full else [],
+                            proposals=[ProposalOut.model_validate(x) for x in props],
+                            moves=[MoveOut.model_validate(m) for m in sorted(moves, key=lambda m: m.id)],
+                            requests=[_for_viewer(p, RequestOut.model_validate(r)) for r in reqs])
+
+
+def _for_viewer(p: Principal, r: RequestOut) -> RequestOut:
+    """The accountant never sees selling rates: drop the owner's message parameters (they quote them)."""
+    return r if p.role != ACCOUNTANT else r.model_copy(update={"message_params": {}})
+
+
+@router.post("/routes/{route_id}/agent/tick", response_model=TickOut, operation_id="agent_tick",
+             responses=responses(401, 403, 404))
+async def tick(route_id: uuid.UUID, body: TickIn, request: Request, idempotency_key: IdempotencyKey = None,
+               p: Principal = Depends(principal)) -> TickOut:
+    """Run the agent worker once on this route now: reminders, the WhatsApp fallback (Simulated), expiries and any
+    queued round. The worker also does this by itself every few seconds. `now` is honoured only in demo mode."""
+    await _office_route(p, route_id)
+    p.require(ADMIN)
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
+    simulated = body.now is not None and get_settings().demo_mode
+    if body.now is not None and not simulated:
+        raise forbidden("A simulated clock works only in demo mode.")
+    await p.session.commit()
+    steps = await worker.run_once(request.app.state, body.now if simulated else None, route_id)
+    if simulated:
+        audit(p.session, p.distributor_id, p.id, "agent.simulated_clock", "route", route_id, {"now": body.now})
+    out = TickOut(steps=steps, simulated_clock=simulated)
+    await commit_idempotent(p, idem, out, 200)
+    return out
+
+
+@router.get("/routes/{route_id}/moves", response_model=MovePage, operation_id="list_moves",
+            responses=responses(401, 404))
+async def list_moves(route_id: uuid.UUID, status_: str | None = Query(None, alias="status"),
+                     p: Principal = Depends(principal)) -> MovePage:
+    await _office_route(p, route_id)
+    shop_ids = list((await p.session.exec(select(Shop.id).where(Shop.route_id == route_id))).all())
+    q = select(Move).where(col(Move.from_shop_id).in_(shop_ids or [uuid.uuid4()]))
+    if status_:
+        q = q.where(Move.status == status_)
+    rows = (await p.session.exec(q.order_by(Move.id).limit(500))).all()
+    return MovePage(items=[MoveOut.model_validate(m) for m in rows])
+
+
+# ---------------------------------------------------------------- requests and answers
+
+
+@router.get("/shops/{shop_id}/requests", response_model=RequestPage, operation_id="list_shop_requests",
+            responses=responses(401, 404))
+async def shop_requests(shop_id: uuid.UUID, status_: str | None = Query("pending", alias="status"),
+                        p: Principal = Depends(principal)) -> RequestPage:
+    """The shop's inbox: what the agent is asking it. Only this shop's own requests and numbers."""
+    shop = await shop_for_own_data(p, shop_id)
+    if p.role == ACCOUNTANT:
+        raise not_found("shop")  # requests quote the shop's selling rate
+    q = select(AskRow).where(AskRow.shop_id == shop.id)
+    if status_:
+        q = q.where(AskRow.status == status_)
+    rows = (await p.session.exec(q.order_by(col(AskRow.created_at).desc()).limit(100))).all()
+    return RequestPage(items=[RequestOut.model_validate(r) for r in rows])
+
+
+@router.post("/requests/{request_id}/answer", response_model=RequestOut, operation_id="answer_request",
+             tags=["requests"], responses=responses(401, 403, 404, 409, 422))
+async def answer(request_id: uuid.UUID, body: AnswerCreate, request: Request, idempotency_key: IdempotencyKey = None,
+                 p: Principal = Depends(principal)) -> RequestOut:
+    """Approve (accepted_qty = qty), Only N, or Decline (0). Only the asked shop's owner answers. 409
+    `request_closed` when the request was cancelled, expired or superseded meanwhile."""
+    req = await p.session.get(AskRow, request_id)
+    if req is None or req.distributor_id != p.distributor_id:
+        raise not_found("request")
+    shop = await shop_for_own_data(p, req.shop_id)
+    if p.role != OWNER:
+        raise forbidden("Only the shop's owner approves an offer.")
+    if body.accepted_qty > req.qty:
+        raise ApiError(422, "validation_error", "Check the request", f"accepted_qty is at most {req.qty}")
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
+
+    async def mutate(route: Route) -> tuple[RequestOut, list[EventDraft]]:
+        fresh = (await p.session.exec(select(AskRow).where(AskRow.id == request_id).with_for_update()
+                                      .execution_options(populate_existing=True))).one()
+        if fresh.status != "pending":
+            raise ApiError(409, "request_closed", "This offer changed", f"status {fresh.status}"
+                           + (f" ({fresh.cancel_reason})" if fresh.cancel_reason else ""))
+        now = utcnow()
+        # A device clock (or an old outbox item) can't stretch the shop's learned answer time.
+        tapped = min(max(body.answered_at or now, fresh.created_at), now)
+        ctx = Ctx(session=p.session, route=route, now=now, actor=p.id)
+        await service.apply_answer(ctx, fresh, body.accepted_qty, p.user, tapped, idempotency_key, body.channel)
+        await p.session.flush()
+        return RequestOut.model_validate(fresh), ctx.drafts
+
+    out = await route_write(request, p, shop.route_id, mutate, idem)
+    worker.wake(request.app.state)
+    return out
+
+
+# ---------------------------------------------------------------- memory
+
+
+@router.get("/shops/{shop_id}/memory", response_model=ShopMemoryPage, operation_id="list_shop_memory",
+            responses=responses(401, 404))
+async def shop_memory(shop_id: uuid.UUID, p: Principal = Depends(principal)) -> ShopMemoryPage:
+    """What the agent remembers about this shop: declines and caps (with expiry), usual answer time, channel."""
+    shop = await shop_for_own_data(p, shop_id)
+    if p.role == ACCOUNTANT:
+        raise not_found("shop")
+    rows = await service.active_memory(p.session, [shop.id], utcnow())
+    return ShopMemoryPage(items=[ShopMemoryOut.model_validate(m) for m in sorted(rows, key=lambda m: m.created_at)])
+
+
+@router.delete("/shop-memory/{memory_id}", status_code=status.HTTP_204_NO_CONTENT, operation_id="forget_shop_memory",
+               responses=responses(401, 403, 404))
+async def forget(memory_id: uuid.UUID, request: Request, idempotency_key: IdempotencyKey = None,
+                 p: Principal = Depends(principal)) -> Response:
+    """Forget one memory (a mis-tapped "no", say). The admin or the shop's own owner."""
+    row = await p.session.get(ShopMemory, memory_id)
+    if row is None or row.distributor_id != p.distributor_id:
+        raise not_found("memory")
+    await shop_for_own_data(p, row.shop_id)
+    if p.role not in (ADMIN, OWNER):
+        raise forbidden()
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(str(memory_id)))
+    audit(p.session, p.distributor_id, p.id, "memory.forgotten", "shop_memory", row.id,
+          {"shop_id": row.shop_id, "kind": row.kind, "item_id": row.item_id, "note": row.note})
+    await p.session.delete(row)
+    await commit_idempotent(p, idem, None, 204)
+    return Response(status_code=204)
+
+
+# ---------------------------------------------------------------- route plan and a failed stop
+
+
+@router.get("/routes/{route_id}/plan", response_model=RoutePlanOut, operation_id="get_route_plan",
+            responses=responses(401, 404))
+async def route_plan(route_id: uuid.UUID, run_on: date | None = None,
+                     p: Principal = Depends(principal)) -> RoutePlanOut:
+    """The latest route plan version for a van day (default: the next day with a plan)."""
+    route = await get_route(p, route_id)
+    q = select(RoutePlan).where(RoutePlan.route_id == route.id)
+    if run_on:
+        q = q.where(RoutePlan.run_on == run_on)
+    else:
+        from twin.store import route_today
+        q = q.where(RoutePlan.run_on >= route_today(route))
+    rp = (await p.session.exec(q.order_by(RoutePlan.run_on, col(RoutePlan.version).desc()))).first()
+    if rp is None:
+        raise not_found("plan")
+    stops = (await p.session.exec(select(Stop).where(Stop.route_plan_id == rp.id).order_by(Stop.seq))).all()
+    return RoutePlanOut(id=rp.id, route_id=rp.route_id, run_on=rp.run_on, version=rp.version,
+                        driver_user_id=rp.driver_user_id, stops=[StopOut.model_validate(s) for s in stops])
+
+
+@router.post("/stops/{stop_id}/fail", response_model=StopFailOut, operation_id="fail_stop", tags=["delivery"],
+             responses=responses(401, 403, 404, 409))
+async def fail_stop(stop_id: uuid.UUID, body: StopFail, request: Request, idempotency_key: IdempotencyKey = None,
+                    p: Principal = Depends(principal)) -> StopFailOut:
+    """The van could not finish this stop (shop closed). The agent moves its moves to the next van day, or
+    cancels the ones that would expire first and plans that stock again."""
+    stop = await p.session.get(Stop, stop_id)
+    if stop is None or stop.distributor_id != p.distributor_id:
+        raise not_found("stop")
+    rp = await p.session.get(RoutePlan, stop.route_plan_id)
+    assert rp is not None
+    await get_route(p, rp.route_id)
+    if p.role not in (ADMIN, DRIVER):
+        raise forbidden()
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
+
+    async def mutate(route: Route) -> tuple[StopFailOut, list[EventDraft]]:
+        fresh = (await p.session.exec(select(Stop).where(Stop.id == stop_id).with_for_update()
+                                      .execution_options(populate_existing=True))).one()
+        if fresh.status != "pending":
+            raise ApiError(409, "stop_closed", "This stop is already closed", f"status {fresh.status}")
+        latest = (await p.session.exec(select(RoutePlan.version).where(
+            RoutePlan.route_id == route.id, RoutePlan.run_on == rp.run_on).order_by(col(RoutePlan.version).desc()))).first()
+        if latest != rp.version:
+            raise ApiError(409, "plan_changed", "The route changed; refresh it", f"latest version {latest}")
+        ctx = Ctx(session=p.session, route=route, now=utcnow(), actor=p.id)
+        res = await service.fail_stop(ctx, fresh, body.reason)
+        return StopFailOut(stop_id=fresh.id, status=fresh.status,
+                           rescheduled_move_ids=[uuid.UUID(x) for x in res["rescheduled"]],
+                           cancelled_move_ids=[uuid.UUID(x) for x in res["cancelled"]],
+                           next_visit_on=res["next_visit_on"]), ctx.drafts
+
+    out = await route_write(request, p, rp.route_id, mutate, idem)
+    worker.wake(request.app.state)
+    return out
+
+
+# ---------------------------------------------------------------- audit
+
+
+@router.get("/audit-events", response_model=AuditPage, operation_id="list_audit_events", tags=["audit"],
+            responses=responses(401, 403))
+async def audit_events(entity: str | None = None, action: str | None = None, limit: int = Query(100, ge=1, le=500),
+                       p: Principal = Depends(principal)) -> AuditPage:
+    """Who approved, answered, exported, forgot or reported what, and when. Admin and accountant."""
+    p.require(ADMIN, ACCOUNTANT)
+    q = select(AuditEvent).where(AuditEvent.distributor_id == p.distributor_id)
+    if entity:
+        q = q.where(AuditEvent.entity == entity)
+    if action:
+        q = q.where(AuditEvent.action == action)
+    rows = (await p.session.exec(q.order_by(col(AuditEvent.at).desc(), col(AuditEvent.id).desc()).limit(limit))).all()
+    return AuditPage(items=[AuditEventOut.model_validate(a) for a in rows])
