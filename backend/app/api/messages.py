@@ -14,7 +14,7 @@ import asyncio
 import time
 import uuid
 from collections import deque
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
@@ -23,7 +23,7 @@ from sqlmodel import select
 
 from app.agent.service import Ctx
 from app.api.agent import shop_for_own_data
-from app.authz import ACCOUNTANT, Principal, principal, sees_shop
+from app.authz import ACCOUNTANT, ADMIN, Principal, principal, sees_shop
 from app.errors import ApiError, not_found, responses
 from app.models.base import utcnow
 from app.models.enums import Locale
@@ -37,6 +37,7 @@ from speech import llm, tts
 router = APIRouter(prefix="/v1", tags=["messages"])
 
 ASK_PER_MIN = 10
+MAX_EXPLAIN_LINES = 50  # per cycle; later questions go to the audit log only
 TTS_MISSES_PER_MIN = 6
 _ask_log: dict[uuid.UUID, deque[float]] = {}
 _tts_log: dict[uuid.UUID, deque[float]] = {}
@@ -45,6 +46,8 @@ WHO = {"lyzr": "Lyzr", "nim": "the NIM model", "template": "a template (no model
 
 def _limit(book: dict[uuid.UUID, deque[float]], user: uuid.UUID, per_min: int) -> None:
     now = time.monotonic()
+    for u in [u for u, d in book.items() if not d or now - d[-1] > 60]:
+        del book[u]  # forget users idle for a minute (per process: one API process, ADR-010)
     q = book.setdefault(user, deque())
     while q and now - q[0] > 60:
         q.popleft()
@@ -64,9 +67,10 @@ class MessageOut(BaseModel):
 
 
 class AskIn(BaseModel):
-    question: str = Field(min_length=1, max_length=explain.MAX_QUESTION)
+    question: str = Field(min_length=1, max_length=explain.MAX_QUESTION, pattern=r"\S")
     locale: Locale | None = Field(None, description="Reply language; default the caller's own")
-    history: list[str] = Field(default_factory=list, max_length=explain.MAX_HISTORY,
+    history: list[Annotated[str, Field(max_length=explain.MAX_QUESTION)]] = Field(
+        default_factory=list, max_length=explain.MAX_HISTORY,
                                description="The owner's earlier questions about this request (answers are not sent "
                                            "back, so they can't be forged)")
 
@@ -135,8 +139,8 @@ def _out(r: T.Rendered) -> MessageOut:
 async def _audio(p: Principal, r: T.Rendered) -> Response:
     if not tts.available():
         raise ApiError(503, "tts_unavailable", "Voice reply is unavailable", "not_configured")
-    path = tts.cache_path(tts.cache_key(*_tts_id(), r.locale, r.text))
-    if not path.exists():
+    path = tts.cache_path(tts.cache_key(*_tts_id(), r.locale, r.text[:tts.MAX_CHARS]))
+    if not await asyncio.to_thread(path.exists):
         _limit(_tts_log, p.id, TTS_MISSES_PER_MIN)  # only live calls count: replays from cache are free
     if p.session.in_transaction():
         await p.session.commit()  # no pooled connection held while Sarvam works
@@ -228,17 +232,22 @@ async def ask(request_id: uuid.UUID, body: AskIn, request: Request, p: Principal
 
     async def mutate(route) -> tuple[AskOut, list[EventDraft]]:
         prop = await p.session.get(Proposal, req.proposal_id)
+        assert prop is not None
         cycle = (await p.session.exec(select(AgentCycle).where(AgentCycle.id == prop.cycle_id).with_for_update()
                                       .execution_options(populate_existing=True))).one()
         ctx = Ctx(session=p.session, route=route, now=utcnow(), actor=p.id)
         skipped = "; ".join(f"{WHO[w].split(' (')[0]}: {why.replace('_', ' ')}" for w, why in ans.tried)
-        ctx.step(cycle, "explain", f"{shop.name} asked about {req.qty} × {req.message_params.get('item', 'an item')}."
-                                   f" Answered by {WHO[ans.answered_by]}" + (f" ({skipped})." if skipped else "."),
-                 prop.round, request_id=str(req.id), answered_by=ans.answered_by,
-                 skipped=[{"by": w, "reason": why} for w, why in ans.tried], locale=ans.locale)
+        who = shop.name if p.role != ADMIN else f"The office (for {shop.name})"
+        # A busy shop can't grow the trace without end: past the cap, the audit row alone records the question.
+        if sum(1 for t in cycle.trace if t.get("step") == "explain") < MAX_EXPLAIN_LINES:
+            item = req.message_params.get("item", "an item")
+            ctx.step(cycle, "explain", f"{who} asked about {req.qty} × {item}. Answered by {WHO[ans.answered_by]}"
+                     + (f" ({skipped})." if skipped else "."), prop.round, request_id=str(req.id),
+                     answered_by=ans.answered_by, skipped=[{"by": w, "reason": why} for w, why in ans.tried],
+                     locale=ans.locale)
         audit(p.session, p.distributor_id, p.id, "message.explained", "request", req.id,
-              {"shop_id": shop.id, "answered_by": ans.answered_by, "skipped": [list(t) for t in ans.tried],
-               "locale": ans.locale})
+              {"shop_id": shop.id, "asked_by_role": p.role.value, "answered_by": ans.answered_by,
+               "skipped": [list(t) for t in ans.tried], "locale": ans.locale})
         return AskOut(answer=ans.text, answered_by=ans.answered_by, locale=Locale(ans.locale)), ctx.drafts
 
     return await route_write(request, p, shop.route_id, mutate)

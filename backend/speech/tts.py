@@ -106,17 +106,21 @@ def _write_atomic(path: Path, data: bytes) -> None:
 async def speak(text: str, locale: str) -> tuple[bytes, bool]:
     """(wav bytes, from_cache). One live call per distinct message, even under concurrent taps."""
     s = _settings()
+    text = text[:MAX_CHARS]  # the key hashes exactly what is spoken
     key = cache_key(s.sarvam_tts_model, s.sarvam_tts_speaker, locale, text)
     path = cache_path(key)
-    if path.exists():
-        return path.read_bytes(), True
+    if await asyncio.to_thread(path.exists):
+        return await asyncio.to_thread(path.read_bytes), True
     if not s.sarvam_api_key:
         raise TtsUnavailable("not_configured")
     lock = _locks.setdefault(key, asyncio.Lock())
-    async with lock:
-        if path.exists():
-            return path.read_bytes(), True
-        audio = await asyncio.to_thread(synthesize, text, locale)
-        _write_atomic(path, audio)
-    _locks.pop(key, None)
+    try:
+        async with lock:
+            if await asyncio.to_thread(path.exists):
+                return await asyncio.to_thread(path.read_bytes), True
+            audio = await asyncio.to_thread(synthesize, text, locale)
+            await asyncio.to_thread(_write_atomic, path, audio)
+    finally:
+        if not lock.locked():
+            _locks.pop(key, None)
     return audio, False

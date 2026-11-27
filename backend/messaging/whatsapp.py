@@ -7,7 +7,7 @@ the transaction commits (queue the message, send from a background task), becaus
 transaction is safe.
 
 The log line holds the key, locale and length only. The text can quote the shop's own selling rate, so it is
-kept in the audit row (admin only), never in logs. No phone number is logged.
+kept in the audit row (the accountant's view of the audit log drops it), never in logs. No phone number is logged.
 """
 from __future__ import annotations
 

@@ -14,6 +14,7 @@ Hard rules, checked here in code (never left to a model):
 from __future__ import annotations
 
 import asyncio
+import logging
 import math
 import time
 import uuid
@@ -62,6 +63,7 @@ from twin.store import IST, ist_midnight, km_from_depot, load_twin, route_today
 from twin.twin import Lot as TwinLot
 from twin.twin import RouteTwin
 
+log = logging.getLogger("stockbridge.agent")
 FINAL = ("accepted", "partial", "declined", "cancelled", "expired")
 LIVE_MOVES = ("approved", "picked_up", "delivered")
 DOC_PREFIX = {"credit_note": "CN", "invoice": "INV", "clearance_bill": "CLR", "brand_claim": "CLM"}
@@ -419,7 +421,7 @@ async def ask(ctx: Ctx, cycle: AgentCycle, r: Request, shop: str, text: str, mem
 
 async def send_whatsapp(ctx: Ctx, r: Request, reason: str) -> None:
     """The WhatsApp fallback (**Simulated**): the same message, rendered in the owner's language, through the
-    sender seam. The audit row keeps the text (admin only); the log line never does."""
+    sender seam. The audit row keeps the text (the accountant's view drops it); the log line never does."""
     from messaging import templates as T
     from messaging.whatsapp import OutboundMessage, sender
 
@@ -428,10 +430,17 @@ async def send_whatsapp(ctx: Ctx, r: Request, reason: str) -> None:
         UserScope.shop_id == r.shop_id, AppUser.role == "shop_owner", col(AppUser.disabled_at).is_(None))
         .order_by(AppUser.id))).first() or "en"
     item = await s.get(CatalogueItem, (r.distributor_id, r.message_params.get("item_id", "")))
-    text = T.render(r.message_key, locale, r.message_params,
-                    item_names=T.local_item_names(item.local_names) if item else None).text
-    res = sender().send(OutboundMessage(shop_id=r.shop_id, request_id=r.id, key=r.message_key, locale=locale,
-                                        text=text, reason=reason))
+    try:
+        rendered = T.render(r.message_key, locale, r.message_params,
+                            item_names=T.local_item_names(item.local_names) if item else None)
+        text, locale = rendered.text, rendered.locale
+        res = sender().send(OutboundMessage(shop_id=r.shop_id, request_id=r.id, key=r.message_key, locale=locale,
+                                            text=text, reason=reason))
+    except Exception as exc:  # one bad row must never roll back the whole sweep
+        log.warning("whatsapp.failed request=%s key=%s error=%s", r.id, r.message_key, type(exc).__name__)
+        audit(s, ctx.route.distributor_id, None, "message.whatsapp_failed", "request", r.id,
+              {"shop_id": r.shop_id, "reason": reason, "key": r.message_key, "error": type(exc).__name__})
+        return
     audit(s, ctx.route.distributor_id, None, "message.whatsapp_simulated", "request", r.id,
           {"shop_id": r.shop_id, "reason": reason, "key": r.message_key, "locale": locale, "text": text,
            "simulated": res.simulated, "label": res.label})

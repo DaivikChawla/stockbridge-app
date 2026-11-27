@@ -330,4 +330,8 @@ async def audit_events(entity: str | None = None, action: str | None = None, lim
     if action:
         q = q.where(AuditEvent.action == action)
     rows = (await p.session.exec(q.order_by(col(AuditEvent.at).desc(), col(AuditEvent.id).desc()).limit(limit))).all()
-    return AuditPage(items=[AuditEventOut.model_validate(a) for a in rows])
+    out = [AuditEventOut.model_validate(a) for a in rows]
+    if p.role == ACCOUNTANT:  # a message text can quote a shop's selling rate: the accountant never sees those
+        out = [a.model_copy(update={"detail": {k: v for k, v in a.detail.items() if k != "text"}})
+               if "text" in a.detail else a for a in out]
+    return AuditPage(items=out)

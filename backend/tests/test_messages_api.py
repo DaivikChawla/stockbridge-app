@@ -173,3 +173,62 @@ async def test_whatsapp_fallback_sends_the_owners_message_simulated(seeded, clie
     assert len(sender().sent) - before == len(rows)
     assert all(m.text for m in list(sender().sent)[before:])
     assert cid
+
+
+async def test_only_the_shops_people_ask_or_listen(seeded, client, login, no_models):
+    _, take, _ = await first_take(client, login)
+    other = SHARMA_OWNER if take.shop_id != SHARMA else BANSAL_OWNER
+    for phone in (ACCOUNTANT, DRIVER, CAFE_HELPER, other):
+        h_ = await login(phone)
+        assert (await client.post(f"/v1/requests/{take.id}/ask", headers=h_, json={"question": "kyun?"})
+                ).status_code == 404, phone
+        assert (await client.get(f"/v1/requests/{take.id}/audio", headers=h_)).status_code == 404, phone
+    # The admin may ask (dashboard), and the trace says it was the office, not the shop.
+    r = await client.post(f"/v1/requests/{take.id}/ask", headers=await login(ADMIN), json={"question": "why?"})
+    assert r.status_code == 200
+    owner = await login(await h.owner_phone_of(take.shop_id))
+    assert (await client.post(f"/v1/requests/{take.id}/ask", headers=owner, json={"question": "   "})
+            ).status_code == 422
+
+
+async def test_ask_is_rate_limited_per_user(seeded, client, login, no_models):
+    from app.api import messages
+
+    messages._ask_log.clear()
+    _, take, _ = await first_take(client, login)
+    owner = await login(await h.owner_phone_of(take.shop_id))
+    codes = [(await client.post(f"/v1/requests/{take.id}/ask", headers=owner, json={"question": "kab?"})).status_code
+             for _ in range(messages.ASK_PER_MIN + 1)]
+    assert codes[:-1] == [200] * messages.ASK_PER_MIN and codes[-1] == 429
+    messages._ask_log.clear()
+
+
+async def test_accountant_never_reads_message_text_in_the_audit_log(seeded, client, login):
+    await h.start(client, login)
+    now = utcnow()
+    await h.run(now + timedelta(hours=5))
+    await h.run(now + timedelta(hours=9))
+    q = "/v1/audit-events?action=message.whatsapp_simulated"
+    admin = (await client.get(q, headers=await login(ADMIN))).json()["items"]
+    acct = (await client.get(q, headers=await login(ACCOUNTANT))).json()["items"]
+    assert admin and all("text" in a["detail"] for a in admin)
+    assert acct and all("text" not in a["detail"] and a["detail"]["key"] for a in acct)
+
+
+async def test_a_bad_row_never_stops_the_sweep(seeded, client, login):
+    from app.models.tables import Request
+
+    cid = await h.start(client, login)
+    reqs = await h.pending(cid)
+    async with sessionmaker()() as s:
+        bad = await s.get(Request, reqs[0].id)
+        bad.message_params = {"item_id": "x"}  # a listed param is missing: rendering fails
+        s.add(bad)
+        await s.commit()
+    now = utcnow()
+    await h.run(now + timedelta(hours=5))
+    await h.run(now + timedelta(hours=9))
+    async with sessionmaker()() as s:
+        sent = (await s.exec(select(AuditEvent).where(AuditEvent.action == "message.whatsapp_simulated"))).all()
+        failed = (await s.exec(select(AuditEvent).where(AuditEvent.action == "message.whatsapp_failed"))).all()
+    assert len(failed) == 1 and len(sent) == len(reqs) - 1

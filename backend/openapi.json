@@ -6948,6 +6948,7 @@
             "type": "string",
             "maxLength": 300,
             "minLength": 1,
+            "pattern": "\\S",
             "title": "Question"
           },
           "locale": {
@@ -6963,7 +6964,8 @@
           },
           "history": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 300
             },
             "type": "array",
             "maxItems": 4,

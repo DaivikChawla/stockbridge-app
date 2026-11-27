@@ -318,3 +318,17 @@ def test_multi_chunk_audio_is_joined():
     joined = tts._join_wavs([wav(100), wav(200)])
     with wave.open(io.BytesIO(joined)) as w:
         assert w.getnframes() == 300
+
+
+def test_other_shop_check_works_on_indic_names():
+    f = facts()
+    others = ["बंसल जनरल स्टोर", "ਅਰੋੜਾ ਕਰਿਆਨਾ"]
+    assert explain.check("बंसल इसे जल्दी बेचता है।", f, "hi", others) == "other_shop"
+    assert explain.check("ਅਰੋੜਾ ਲੈ ਲਵੇਗਾ।", f, "pa", others) == "other_shop"
+    assert explain.check("पास की एक दुकान इसे बेच सकती है।", f, "hi", others) == "ok"
+
+
+def test_template_answer_for_a_closed_offer_says_it_is_closed():
+    f = facts()
+    f.status = "expired"
+    assert explain.template_answer(f, "en", "kyun?").startswith("The offer for 6 pcs of Horlicks 500g has closed.")

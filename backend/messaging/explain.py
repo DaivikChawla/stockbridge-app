@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -131,10 +132,15 @@ def numbers(text: str) -> set[str]:
     return {n.lstrip("0") or "0" for n in re.findall(r"\d+", t)}
 
 
+def words(text: str) -> list[str]:
+    """Split on spaces and punctuation only: `\\w` would cut Devanagari and Gurmukhi words at vowel signs."""
+    return [w for w in re.split(r"[\s.,;:!?()\[\]\"'/|।॥-]+", unicodedata.normalize("NFC", text.lower())) if w]
+
+
 def name_tokens(names: list[str]) -> set[str]:
     out = set()
     for n in names:
-        for w in re.findall(r"\w+", n.lower()):
+        for w in words(n):
             if len(w) >= 4 and w not in GENERIC:
                 out.add(w)
     return out
@@ -151,8 +157,7 @@ def check(answer: str | None, f: OfferFacts, locale: str, other_shop_names: list
     extra = numbers(answer) - allowed
     if extra:
         return "invented_number"
-    words = set(re.findall(r"\w+", answer.lower()))
-    if words & (name_tokens(other_shop_names) - name_tokens([own_shop_name])):
+    if set(words(answer)) & (name_tokens(other_shop_names) - name_tokens([own_shop_name])):
         return "other_shop"
     return "ok"
 
@@ -168,6 +173,10 @@ def intent(question: str) -> str:
 def template_answer(f: OfferFacts, locale: str, question: str) -> str:
     want = intent(question)
     p, names = f.params, f.item_names
+    if f.status != "pending":  # the offer is closed: say so, never explain it as if still open
+        closed = {"declined": "request.declined", "expired": "request.expired"}.get(f.status, "request.changed")
+        return (T.render(closed, locale, {"qty": f.qty, "item": p.get("item", "")}, item_names=names).text + " "
+                + T.render("explain.unknown", locale, {}).text)
     if want == "money":
         key = "explain.money.credit" if (f.kind, f.mode) == ("give", "take_back") else "explain.money.bill"
     elif want == "why":

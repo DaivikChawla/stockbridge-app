@@ -16,6 +16,27 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-11-27 · p16 owner messaging, vernacular messages, voice replies · Parv (Claude Code)
+**Branch / PR:** p16-messaging · PR link in the PR list
+**Done:**
+- **Templates** (`backend/messaging/templates.json`, `templates.py`): 22 keys in en/hi/pa: the four agent asks, reminder, changed, expired, answered, declined, bill outcomes (`sale.saved`, `cash_confirmed`, `needs_answer`, `flagged`, `voided`) and the template answers for questions. Each key lists its params; filling is one regex pass over `{name}` with cleaned values (no braces, control, bidi or zero-width characters; grapheme-safe cut). Rupees with Indian grouping, dates and weekdays per language, catalogue local names for items. **Privacy rule:** receiver keys list only the receiver's own numbers; a test renders them with poisoned params (giver's name, sales, stock). **Every Hindi and Punjabi string is marked "needs native review", and all wording "needs brand review"** (no `BRAND.md` yet).
+- **Owner messaging agent** (`messaging/explain.py`, `POST /v1/requests/{id}/ask`): Lyzr if `LYZR_API_KEY` + `LYZR_AGENT_ID`, else the NIM model with the same prompt, else a template. Grounded on that one request and a fixed policy; earlier questions only (answers never sent back); output checks (no number outside the grounding, Devanagari/Gurmukhi digits included; no other shop's name; length). The trace (`explain` step) and the audit log say who answered and why the others were skipped; the question text is not stored. 10 questions a minute per user. **The live Lyzr path is untested** (no key): mocked tests only.
+- **Voice** (`speech/tts.py`): `GET /v1/requests/{id}/audio`, `GET /v1/sales/{id}/audio` (and `/message` for both) via Sarvam Bulbul `bulbul:v3`, cached on disk per (model, speaker, locale, text), one live call per message under concurrent taps, 503 `tts_unavailable` when off. Live check: 3 calls (en, hi, pa) for one take-back ask, 3.1 to 4.8 s each, valid WAV of 12 to 14 s. One NIM explain call each in Hindi and Punjabi, under 1 s.
+- **WhatsApp fallback** (`messaging/whatsapp.py`): `MessageSender` seam; the agent's two fallback points now render the owner's message in the owner's language and send it through the **simulated** sender (logs key, locale, length; audit row keeps the text and "Simulated WhatsApp").
+- ADR-018 (Proposed); ARCHITECTURE §8.4 and the components table; README and backend README; `.env.example` (`LYZR_API_KEY`, `LYZR_AGENT_ID`, optional TTS settings). Contract and clients regenerated. No migration.
+
+**Not done / next step:**
+- **Parv: get a native speaker to check the Hindi and Punjabi in `backend/messaging/templates.json`**, then clear the `review` flags per language. Brand review once prompt 06 writes `BRAND.md`.
+- **When Lyzr credits arrive:** create the agent in Lyzr Agent Studio, set `LYZR_API_KEY` and `LYZR_AGENT_ID`, ask one question through `/v1/requests/{id}/ask` and check the trace says Lyzr.
+- The apps (prompts 18, 25) add the Listen button (hide it when `tts_available` is false) and the "Ask" box on a request card.
+- The TTS cache is per-process disk: move it to object storage before running more than one instance.
+
+**Decisions:** ADR-018 (new, needs Daivik).
+**Gates:** backend ruff ✓ · 245 passed on local Postgres 16 ✓ (42 new) · eval runs ✓ · contract + clients regenerated ✓ · web lint/typecheck/build ✓ · android: CI · plan reviewed by agy ✓ and a fresh subagent ✓ (codex out of usage until 26 Dec; `docs/reviews/2026-11-27-p16-plan-decision.md`) · diff reviewed by agy ✓ and a fresh subagent ✓, 18 points: 11 fixed, 6 rejected with reasons (`docs/reviews/2026-11-27-p16-pr-decision.md`) · CI: see the PR
+**Blockers / questions for Daivik:** approve ADR-018. Native review of hi/pa templates.
+
+---
+
 ## 2026-11-27 · p15 agent v2 · Parv (Claude Code)
 **Branch / PR:** p15-agent-v2 · #41
 **Done:**
