@@ -11,9 +11,11 @@ Reports:
 - the same bills WITHOUT the checksum (always take the parser's first candidate pack), as a baseline
 
 Parsers: "rules" (deterministic) or "llm" (the NIM model constrained to catalogue ids, `STOCKBRIDGE_MODEL`).
-LLM answers are cached on disk (`evals/cache.py`), so only the first run calls the API. The eval uses a 12 s
-timeout so it measures the parser, and reports how many answers took longer than the production timeout
-(`LLM_TIMEOUT_S`, 2 s), where the app would have used the rule parser instead.
+LLM answers are cached on disk (`evals/cache.py`), so only the first run calls the API. An answer that took longer
+than the production timeout (`LLM_TIMEOUT_S`, 2 s) counts as no answer and the rule parser is used, as in the app.
+
+Scope: the 18-item seed catalogue and `checksum.reconcile` (one utterance per sale), kept so the numbers stay
+comparable across prompts. `eval_speech.py` uses the full 44-item catalogue and the production `reconcile_pool`.
 
 Leakage, stated plainly: the sentences are built from the same aliases both parsers are given, so this measures
 parsing plus the checksum on in-vocabulary words, not speech recognition. `eval_speech.py` measures recognition.
@@ -23,6 +25,7 @@ Usage: python -m evals.eval_capture [--n 300] [--seed 7] [--llm]
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import random
 from collections import Counter
@@ -68,17 +71,31 @@ def bill_counter(bill: list[dict]) -> Counter:
     return Counter({b["item_id"]: b["qty"] for b in bill})
 
 
+# The last model call's latency as first measured (ms), and whether it missed the production deadline.
+LAST: dict = {"ms": None, "late": False}
+
+
 @contextmanager
 def cached_llm(store: Store, timings: list[float]) -> Iterator[None]:
-    """Route the parser's model calls through the disk cache and record each call's latency."""
+    """Route the parser's model calls through the disk cache and record each call's latency.
+
+    Production semantics: an answer that took longer than `LLM_TIMEOUT_S` (2 s) when it was first fetched counts
+    as no answer, so the parser falls back to rules, as the app would. The eval itself waits up to 12 s for the
+    answer so it can say how many were late.
+    """
     real = llm.chat_json
     model = get_settings().stockbridge_model
+    deadline_ms = get_settings().llm_timeout_s * 1000
 
     def chat_json(system: str, user: str, **kw):  # noqa: ANN202
         k = key("chat_json", model, system, user, kw.get("schema"))
         v, ms, _ = store.fetch(k, lambda: real(system, user, **kw))
+        LAST["ms"], LAST["late"] = ms, False
         if v is not None:
             timings.append(ms)
+            if ms > deadline_ms:
+                LAST["late"] = True
+                return None
         return v
 
     llm.chat_json = chat_json  # type: ignore[assignment]
@@ -101,6 +118,7 @@ def run(n: int, seed: int, use_llm: bool) -> dict:
         out["llm_latency_ms_p95"] = percentile(timings, 95)
         out["llm_over_production_timeout"] = sum(1 for t in timings if t > limit_ms)
         out["llm_live_calls_this_run"] = store.misses
+        out["measured_at"] = dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat()
         return out
     return _run(n, seed, False)
 
@@ -127,7 +145,9 @@ def _run(n: int, seed: int, use_llm: bool) -> dict:
         # Simulate the owner: answer each question with the true pack, at most 3 taps.
         while res.status == "ask" and res.question and res.question["options"] and taps < 3:
             opts = [o["item_id"] for o in res.question["options"]]
-            pick = next((o for o in opts if o in t), opts[0])
+            pick = next((o for o in opts if o in t), None)
+            if pick is None:  # the owner sees none of the options is right: they fix the bill by hand
+                break
             lines = checksum.apply_answer(lines, res.question["line"], pick)
             res = checksum.reconcile(lines, paid)
             taps += 1
@@ -143,6 +163,7 @@ def _run(n: int, seed: int, use_llm: bool) -> dict:
             stats["cash_confirm_correct" if correct else "cash_confirm_wrong"] += 1
         else:
             stats["flagged_" + res.status] += 1
+            stats["cash_flagged" if paid is None else "upi_flagged"] += 1
         if res.status in ("match", "cash_confirm"):
             for k in set(final) | set(t):
                 tp += min(final[k], t[k])
@@ -160,7 +181,8 @@ def _run(n: int, seed: int, use_llm: bool) -> dict:
         "auto_saved_correct": stats["auto_correct"], "saved_after_one_tap": stats["one_tap_correct"],
         "saved_silently_wrong": stats["silent_wrong"],
         "saved_wrong_after_tap": stats["tap_wrong"],
-        "flagged_for_owner": stats["flagged_mismatch"] + stats["flagged_ask"] + stats["flagged_empty"],
+        "flagged_for_owner": stats["upi_flagged"],
+        "cash_nothing_heard": stats["cash_flagged"],
         "cash_confirmed_correct": stats["cash_confirm_correct"], "cash_confirmed_wrong": stats["cash_confirm_wrong"],
         "item_precision": round(prec, 3), "item_recall": round(rec, 3),
         "item_f1": round(2 * prec * rec / (prec + rec), 3) if prec + rec else 0,

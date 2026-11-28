@@ -15,7 +15,8 @@ World:
 
 Two policies on the same seeded world:
 - baseline: no movement between shops; stock that expires is written off.
-- stockbridge: every route day the agent runs one cycle with the database agent's rules (app/agent/service.py):
+- stockbridge: every route day the agent runs one cycle. The in-memory agent (agent/agent.py) is run with the
+  database agent's memory and expiry rules re-implemented here (app/agent/service.py is not called):
   - a fresh cycle each route day, at most MAX_ROUNDS re-plans, the same CP-SAT planner;
   - long-term memory carried between cycles: a receiver that says no is not offered that item for
     DECLINE_MEMORY_DAYS; one that takes only some is offered at most that many for the same days;
@@ -177,7 +178,7 @@ def run(seed: int, use_agent: bool) -> dict:
             lost = want - sold
             out["lost_units"] += lost
             out["lost_value"] += lost * BY_ID[k[1]].price
-            out["stockout_days"] += lost > 0
+            out["stockout_days"] += int(lost > 0)
             history[k].append(sold)
             h = history[k][-WARMUP:]
             twin.rates[k] = sum(h) / len(h)

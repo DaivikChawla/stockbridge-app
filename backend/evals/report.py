@@ -70,7 +70,9 @@ def collect(out: Path, only_speech: bool, use_llm: bool, offline: bool) -> dict:
             res["capture_llm"] = eval_capture.run(300, 7, True)
             _save(out, "capture_llm.json", res["capture_llm"])
         else:
-            res["capture_llm"] = _load(out / "capture_llm.json") or _load(RESULTS / "capture_llm.json")
+            # --no-llm: no LLM column. No key: keep the last committed column, marked as such.
+            res["capture_llm"] = None if not use_llm else (_load(out / "capture_llm.json")
+                                                          or _load(RESULTS / "capture_llm.json"))
             if res["capture_llm"]:
                 res["capture_llm"]["kept_from_last_run"] = True
         print("backtest, 5 seeds ...", flush=True)
@@ -121,11 +123,12 @@ def capture_section(rules: dict, llm_res: dict | None) -> list[str]:
         ("UPI bills saved automatically, correct", "auto_saved_correct", f"/ {upi}"),
         ("UPI bills saved **wrong without warning**", "saved_silently_wrong", f"/ {upi}"),
         ("UPI bills wrong after an owner tap", "saved_wrong_after_tap", f"/ {upi}"),
-        ("Sales flagged for the owner (amount didn't add up, or nothing heard)", "flagged_for_owner", ""),
+        ("UPI bills flagged for the owner (amount didn't add up, or nothing heard)", "flagged_for_owner",
+         f"/ {upi}"),
         ("Same UPI bills **without** the checksum (parser's first guess): wrong", "baseline_no_checksum_wrong_bills_upi",
          f"/ {upi}"),
         ("Item precision", "item_precision", ""), ("Item recall", "item_recall", ""), ("Item F1", "item_f1", ""),
-        ("Cash sales confirmed by the owner: correct / wrong", None, ""),
+        ("Cash sales confirmed by the owner: correct / wrong / nothing heard", None, ""),
     ]
     out = [f"### Sale capture: {rules['n']} synthetic counter conversations ({SYN})", "",
            f"Seed {rules['seed']}: {upi} paid by UPI, {rules['cash_sales']} in cash. Code-mixed Hindi, Punjabi and English, "
@@ -136,7 +139,8 @@ def capture_section(rules: dict, llm_res: dict | None) -> list[str]:
         cells = []
         for r in [rules] + ([llm_res] if llm_res else []):
             if k is None:
-                cells.append(f"{r['cash_confirmed_correct']} / {r['cash_confirmed_wrong']}")
+                cells.append(f"{r['cash_confirmed_correct']} / {r['cash_confirmed_wrong']} / "
+                             f"{r.get('cash_nothing_heard', 0)}")
             else:
                 cells.append(f"{_n(r.get(k))} {suffix}".strip())
         out.append(f"| {label} | " + " | ".join(cells) + " |")
@@ -145,14 +149,15 @@ def capture_section(rules: dict, llm_res: dict | None) -> list[str]:
                 f"{llm_res.get('llm_answers')} answers; latency p50 {_ms(llm_res.get('llm_latency_ms_p50'))}, "
                 f"p95 {_ms(llm_res.get('llm_latency_ms_p95'))} (measured on the first, uncached run). "
                 f"{llm_res.get('llm_over_production_timeout')} answers took longer than the app's "
-                f"{get_settings().llm_timeout_s:g} s timeout, where the app would have used the rule parser; "
+                f"{get_settings().llm_timeout_s:g} s timeout; as in the app, those sales used the rule parser. "
                 f"Fallbacks to the rule parser in the eval itself: {llm_res.get('parser_fallbacks_to_rules')}.", "",
                 "What it shows: the LLM parser often drops the quantity (\"do bournvita\" comes back as 1), so "
                 "the amount doesn't add up and the sale is flagged rather than saved wrong. The checksum keeps silent "
-                "errors at the same level for both parsers. In the app the rule parser runs when the model is off "
-                "or slow."]
+                "errors at the same level for both parsers. Cash sales have no amount to check, so a dropped quantity "
+                "there reaches the owner's confirm screen as a wrong bill; the owner must catch it."]
         if llm_res.get("kept_from_last_run"):
-            out += ["", "_LLM column kept from the last run with a key (no NVIDIA_API_KEY this run)._"]
+            out += ["", f"_LLM column kept from the last run with a key ({llm_res.get('measured_at', 'date unknown')}); "
+                    "no NVIDIA_API_KEY this run._"]
     else:
         out += ["", "LLM parser: not run (no NVIDIA_API_KEY). No numbers claimed."]
     return out
@@ -211,7 +216,7 @@ def speech_section(sp: dict) -> list[str]:
             ("Bills saved **wrong without warning** (with checksum)", "saved_silently_wrong_with_checksum"),
             ("Bills that would be wrong **without** the checksum", "wrong_without_checksum"),
             ("Flagged for the owner", "flagged_for_owner"),
-            ("Taps per sale", "taps_per_sale"),
+            ("Taps per saved sale", "taps_per_saved_sale"),
             ("Latency, end of speech to transcript, p50 / p95", "stt"),
             ("Latency, parse, p50 / p95", "parse"),
             ("Latency, total, p50 / p95", "total")]
@@ -244,10 +249,11 @@ def backtest_section(bt: dict) -> list[str]:
     return [
         f"### Agent backtest: {bt['shops']}-shop route, {bt['days']} days, {bt['seeds']} seeds ({SYN})", "",
         "Simulated shops, demand (with a demand shift on day 30), restocks in whole cases and owner answers. The agent "
-        "runs one cycle per weekly route day with the same CP-SAT planner and the database agent's rules (14-day "
-        "memory of a no or an \"only some\", at most 4 rounds, unanswered requests expire as a no). Baseline and agent "
-        "see the same demand and restock draws. It runs on the in-memory twin, not through the database; "
-        "`tests/test_agent_cycle.py` checks the database agent itself.", "",
+        "runs one cycle per weekly route day with the same CP-SAT planner. It is the in-memory agent with the "
+        "database agent's memory and expiry rules re-implemented in the backtest (14-day memory of a no or an "
+        "\"only some\", at most 4 rounds, unanswered requests expire as a no); the database service itself is not "
+        "called (`tests/test_agent_cycle.py` checks it on Postgres). Baseline and agent see the same demand and "
+        "restock draws.", "",
         "| Mean over seeds (range) | No agent | Stockbridge |", "|---|---|---|",
         f"| Stock expired on shelves (₹ at cost) | {b['expired_value']:,} ({rng('baseline', 'expired_value')}) | "
         f"**{a['expired_value']:,}** ({rng('stockbridge', 'expired_value')}), {c['expired_value_pct']:+.1f}% |",
@@ -256,7 +262,7 @@ def backtest_section(bt: dict) -> list[str]:
         f"| Sales lost to stock-outs (₹ at retail) | {b['lost_value']:,} ({rng('baseline', 'lost_value')}) | "
         f"{a['lost_value']:,} ({rng('stockbridge', 'lost_value')}), {c['lost_sales_value_pct']:+.1f}% |",
         f"| Moves committed (units) | 0 | {a['moves']:,} ({a['moved_units']:,}) |",
-        f"| Owner requests | 0 | {a['owner_requests']:,} ({a['owner_requests_per_shop_per_week']} per shop per week) |",
+        f"| Owner requests | 0 | {a['owner_requests']:,} ({a['owner_requests_per_shop_per_week']} per shop per calendar week) |",
         f"| Requests that expired unanswered | 0 | {a['unanswered']:,} |",
         f"| Memory rows written (a no or \"only some\") | 0 | {a['memory_rows']:,} |",
         f"| Brand claims drafted (too late to move) | 0 | {a['claims']:,} |",
@@ -294,22 +300,30 @@ def dashboard_json(res: dict, meta: dict) -> dict:
     sections = []
     sp = res["speech"]
     if sp["status"] == "measured":
-        a = sp["systems"].get("sarvam_keyterms+rules", {}).get("all", {})
-        b = sp["systems"].get("sarvam_no_keyterms+rules", {}).get("all", {})
         src, n = "measured_team_clips", sp["clips"]
-        sections.append({"id": "speech", "status": "measured", "label": sp["label"], "metrics": [
-            _m("speech_item_f1_keyterms", "Item F1, Sarvam with keyterms", a.get("item_f1"), "ratio", src, n),
-            _m("speech_item_f1_no_keyterms", "Item F1, Sarvam without keyterms", b.get("item_f1"), "ratio", src, n),
-            _m("speech_item_word_error_keyterms", "Item-word error rate, with keyterms", a.get("item_word_error_rate"),
-               "ratio", src, n),
-            _m("speech_silent_wrong", "Bills saved wrong without warning", a.get("saved_silently_wrong_with_checksum"),
-               "bills", src, n),
-            _m("speech_wrong_without_checksum", "Bills wrong without the checksum", a.get("wrong_without_checksum"),
-               "bills", src, n),
-            _m("speech_taps_per_sale", "Taps per sale", a.get("taps_per_sale"), "taps", src, n),
-            _m("speech_latency_p50", "End of speech to bill, p50", a.get("total_latency_ms_p50"), "ms", src, n),
-            _m("speech_latency_p95", "End of speech to bill, p95", a.get("total_latency_ms_p95"), "ms", src, n),
-        ]})
+        metrics = []
+        for name, sysres in sp["systems"].items():  # every system and parser that was measured
+            a = sysres["all"]
+            slug = name.replace("+", "_")
+            metrics += [
+                _m(f"{slug}_item_f1", f"Item F1, {name}", a.get("item_f1"), "ratio", src, n, system=name),
+                _m(f"{slug}_item_word_error", f"Item-word error rate, {name}", a.get("item_word_error_rate"), "ratio",
+                   src, n, system=name),
+                _m(f"{slug}_silent_wrong", f"Bills saved wrong without warning, {name}",
+                   a.get("saved_silently_wrong_with_checksum"), "bills", src, n, system=name),
+                _m(f"{slug}_wrong_without_checksum", f"Bills wrong without the checksum, {name}",
+                   a.get("wrong_without_checksum"), "bills", src, n, system=name),
+                _m(f"{slug}_taps_per_saved_sale", f"Taps per saved sale, {name}", a.get("taps_per_saved_sale"), "taps",
+                   src, n, system=name),
+                _m(f"{slug}_latency_p50", f"End of speech to bill p50, {name}", a.get("total_latency_ms_p50"), "ms",
+                   src, a.get("stt_completed"), system=name),
+                _m(f"{slug}_latency_p95", f"End of speech to bill p95, {name}", a.get("total_latency_ms_p95"), "ms",
+                   src, a.get("stt_completed"), system=name),
+            ]
+            for cond, c in sysres["by_condition"].items():
+                metrics.append(_m(f"{slug}_item_f1_{cond}", f"Item F1, {name}, {cond}", c.get("item_f1"), "ratio",
+                                  src, c.get("clips"), system=name, condition=cond))
+        sections.append({"id": "speech", "status": "measured", "label": sp["label"], "metrics": metrics})
     else:
         sections.append({"id": "speech", "status": "pending", "label": sp["note"], "metrics": []})
     st = res["script_text"]
@@ -341,7 +355,8 @@ def dashboard_json(res: dict, meta: dict) -> dict:
                cl.get("llm_answers")),
         ]
     sections.append({"id": "capture", "status": "measured", "label": f"{cr['n']} synthetic counter conversations",
-                     "metrics": cap})
+                     "llm_kept_from_last_run": bool(cl and cl.get("kept_from_last_run")),
+                     "llm_measured_at": cl.get("measured_at") if cl else None, "metrics": cap})
     bt = res["backtest"]["summary"]
     sb, ag = bt["baseline"], bt["stockbridge"]
     lab = "synthetic 40-shop route, 90 days, 5 seeds"
@@ -355,7 +370,7 @@ def dashboard_json(res: dict, meta: dict) -> dict:
         _m("lost_sales_change", "Change in sales lost to stock-outs", bt["change"]["lost_sales_value_pct"],
            "percent", "synthetic", 5),
         _m("units_moved", "Units moved between shops", ag["moved_units"], "units", "synthetic", 5),
-        _m("owner_requests_per_shop_week", "Owner requests per shop per week",
+        _m("owner_requests_per_shop_week", "Owner requests per shop per calendar week",
            ag["owner_requests_per_shop_per_week"], "requests", "synthetic", 5),
     ]})
     return {**meta, "sources": {"synthetic": SYN, "team_script_text": "team-written script text, no speech",

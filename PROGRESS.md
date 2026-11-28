@@ -16,6 +16,27 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-11-28 · p17 evals v2 · Parv (Claude Code)
+**Branch / PR:** p17-evals · PR link in the PR list
+**Done:**
+- **One command:** `uv run python -m evals.report` (from `backend/`) writes `backend/evals/results/REPORT.md` and `evals.json` (for the dashboard's Impact and Evals page, prompt 29); every metric carries `source` (synthetic, team_script_text, measured_team_clips) and `n`. How-to: `backend/evals/README.md`.
+- **Real-speech eval** `backend/evals/eval_speech.py`: clips from `SPEECH_CLIPS_DIR` + `docs/field/clips_truth.csv` + the script; on-device text (optional `device_text.csv`), Sarvam with keyterms, without keyterms (2 calls per clip, cached); item-word error rate, parser-only and end-to-end F1, silent wrong with/without checksum, taps per saved sale, latency p50/p95; quiet/noisy and language splits. Tested on a generated-tone fixture with a fake transcriber. **No clips yet: REPORT says "real-clip results pending: no team clips recorded yet".**
+- **Parser ceiling on the 30 script lines (team-written text):** rules 18/30 saved correct, LLM 23/30, **0 saved wrong** for both. The catalogue's Devanagari/Gurmukhi names miss word orders the script uses; not tuned to the script (leakage).
+- **Synthetic capture (300 conversations):** LLM column added. Rules: 203/224 UPI auto-correct, 1 silently wrong, 53 wrong without checksum, F1 0.941. LLM: 135/224, 1 silently wrong, 106 without checksum, F1 0.77 (drops quantities); p50 1.07 s.
+- **Backtest (synthetic, 40 shops, 90 days, 5 seeds):** fresh cycle per route day, 14-day decline/cap memory, unanswered requests expire, common random numbers. Expired stock ₹3,247 → ₹116 (−96%), stock-out days −8%, lost sales −5%, 0.48 owner requests per shop per week.
+- CI runs the report as a smoke test (`--no-llm --offline`, temp folder). README Results rewritten from REPORT.md.
+
+**Not done / next step:**
+- **Parv, after recording (by 4 Dec):** set `SPEECH_CLIPS_DIR` in `backend/.env`, run `uv run python -m evals.report --only speech` (60 Sarvam calls, ~5–10 min), commit `backend/evals/results/`, update the README Results speech section.
+- Backtest through the database agent service (deferred; see `docs/reviews/2026-11-28-p17-decision.md`).
+- Capture: the LLM parser drops quantities; rule parser needs more local-name word orders from field notes (not from the clip script).
+
+**Decisions:** none new (no stack or contract change; `SPEECH_CLIPS_DIR` setting added).
+**Gates:** backend ruff ✓ · pytest 126 passed, 132 skipped locally (Postgres) · plan: codex ✓ / agy ✗ (empty) · PR: codex ✓ / agy ✓ (`docs/reviews/2026-11-28-p17-decision.md`) · CI: see the PR
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-11-27 · p10 distributor dashboard screens · Parv (Claude Code)
 **Branch / PR:** p10-dashboard-screens · PR link in the PR list
 **Done:**

@@ -17,7 +17,8 @@ in the catalogue and the lines were written from its names. It is not open-vocab
 
 Metrics, per system and parser, and split by quiet/noisy and by language:
 - item-word error rate: the reference words that belong to item names (any token of a catalogue name), aligned
-  to the transcript by edit distance; (substitutions + deletions) / item words. Words are compared by a
+  to the transcript by edit distance; (substitutions + deletions) / item words. Recall-side: extra words the
+  recogniser adds are not counted here (they show up in the parser's precision). Words are compared by a
   script-independent consonant skeleton, because codemix writes Hindi in Devanagari and English in Latin.
   Scored against the Say line, the words the speaker was asked to read (never the best of two references).
 - item precision / recall / F1 (micro, item and quantity), twice: parser only (each line's first candidate pack,
@@ -25,7 +26,7 @@ Metrics, per system and parser, and split by quiet/noisy and by language:
   counts all its items as missed);
 - bills saved silently wrong, with the checksum (paid = the truth total; a simulated owner answers each question
   correctly) and without it (the parser's first candidate pack, no amount check);
-- taps per sale (questions the owner answered);
+- taps per saved sale (questions the owner answered, over the bills that were saved);
 - latency p50/p95: end of speech (the last loud 20 ms frame of the audio, streamed at real-time pace) to the final
   transcript, the parse, and the sum. Measured on the networked run and stored with the cached transcript;
   a cached re-run reuses those first measurements, it never times the cache.
@@ -65,7 +66,7 @@ from app.seed.catalogue_extra import EXTRA_ITEMS, LOCAL_NAMES
 from capture import capture, checksum
 from capture.catalogue import Catalogue, from_rows, tokens
 from evals.cache import Store, key, percentile
-from evals.eval_capture import cached_llm
+from evals.eval_capture import LAST, cached_llm
 from speech import keyterms as kt
 from speech.sarvam import SarvamError, SarvamStream
 
@@ -265,17 +266,19 @@ def speech_end_s(pcm: bytes, frame_ms: int = 20) -> float:
     return (last + 1) * frame_ms / 1000
 
 
-# A transcriber: (pcm, keyterms or None, language) -> (text, ms from end of speech to the final transcript)
-Transcriber = Callable[[bytes, list[str] | None, str], tuple[str, float]]
+# A transcriber: (pcm, keyterms or None, language) -> (text, ms from end of speech to the final transcript, or None
+# when no final transcript came back)
+Transcriber = Callable[[bytes, list[str] | None, str], tuple[str, float | None]]
 
 
 def sarvam_transcriber(api_key: str, url: str) -> Transcriber:
-    def run(pcm: bytes, terms: list[str] | None, language: str) -> tuple[str, float]:
+    def run(pcm: bytes, terms: list[str] | None, language: str) -> tuple[str, float | None]:
         return asyncio.run(_sarvam(api_key, url, pcm, terms, language))
     return run
 
 
-async def _sarvam(api_key: str, url: str, pcm: bytes, terms: list[str] | None, language: str) -> tuple[str, float]:
+async def _sarvam(api_key: str, url: str, pcm: bytes, terms: list[str] | None, language: str
+                  ) -> tuple[str, float | None]:
     chunk = RATE * 2 // 10  # 100 ms
     finals: list[str] = []
     last_final = 0.0
@@ -294,15 +297,18 @@ async def _sarvam(api_key: str, url: str, pcm: bytes, terms: list[str] | None, l
             await asyncio.sleep(max(0.0, start + (i + chunk) / (RATE * 2) - time.perf_counter()))
         sent = time.perf_counter()
         await s.flush()
+        # Wait until finals stop: 1.5 s quiet after one arrived since the flush, 3 s if none, 10 s at most.
         while time.perf_counter() - sent < 10:
-            if task.done() or (last_final > sent) or (time.perf_counter() - max(sent, last_final) > 3):
+            idle = time.perf_counter() - max(sent, last_final)
+            if task.done() or (last_final > sent and idle > 1.5) or idle > 3:
                 break
             await asyncio.sleep(0.05)
         task.cancel()
         if task.done() and not task.cancelled() and task.exception():
             raise task.exception()  # type: ignore[misc]
     speech_end = start + speech_end_s(pcm)
-    return " ".join(finals), max(0.0, (last_final - speech_end) * 1000) if finals else 0.0
+    # A final before the energy-based end of speech (noise after the voice) is reported as 0 ms.
+    return " ".join(finals), (max(0.0, (last_final - speech_end) * 1000) if finals else None)
 
 
 # ---------- scoring ----------
@@ -324,7 +330,10 @@ def settle(lines: list, paid: int, truth: Counter, cat: Catalogue) -> tuple[str,
         opts = [o["item_id"] for o in q["options"]]
         if not opts:
             break
-        lines = checksum.apply_answer(lines, q["line"], next((o for o in opts if o in truth), opts[0]))
+        pick = next((o for o in opts if o in truth), None)
+        if pick is None:  # none of the options is right: the owner fixes the bill by hand
+            return "flagged", Counter(), taps
+        lines = checksum.apply_answer(lines, q["line"], pick)
         res = checksum.reconcile_pool(lines, paid, catalogue=cat)
     if res.status == "match":
         return ("auto" if taps == 0 else "after_taps"), Counter({b["item_id"]: b["qty"] for b in res.bill}), taps
@@ -362,8 +371,12 @@ def score_clip(clip: Clip, line: ScriptLine, truth: tuple[Counter, int], text: s
     hyp = text or ""
     e, n = item_word_errors(line.say, hyp, keys)
     t = time.perf_counter()
+    LAST["ms"], LAST["late"] = None, False
     lines, used = capture.parse(hyp, use_llm=parser == "llm", catalogue=cat) if hyp else ([], parser)
     parse_ms = (time.perf_counter() - t) * 1000
+    if parser == "llm" and LAST["ms"] is not None:  # the model call as first measured, never the cache lookup
+        deadline = get_settings().llm_timeout_s * 1000
+        parse_ms = max(parse_ms, deadline if LAST["late"] else LAST["ms"])
     first: Counter = Counter()
     for ln in lines:
         first[ln.candidates[0]] += ln.qty
@@ -394,6 +407,7 @@ def aggregate(rows: list[Score]) -> dict:
     stt = [x.stt_ms for x in rows if x.stt_ms is not None]
     parse = [x.parse_ms for x in rows]
     total = [x.stt_ms + x.parse_ms for x in rows if x.stt_ms is not None]
+    saved = [x for x in rows if x.outcome != "flagged"]
     return {
         "clips": n,
         "no_transcript": sum(1 for x in rows if not x.transcribed),
@@ -407,7 +421,8 @@ def aggregate(rows: list[Score]) -> dict:
         "flagged_for_owner": sum(1 for x in rows if x.outcome == "flagged"),
         "wrong_without_checksum": sum(1 for x in rows if x.wrong_without_checksum),
         "empty_parse": sum(1 for x in rows if x.transcribed and x.parser_tp + x.parser_fp == 0),
-        "taps_per_sale": round(sum(x.taps for x in rows) / n, 2) if n else None,
+        "taps_per_saved_sale": (round(sum(x.taps for x in saved) / len(saved), 2) if saved else None),
+        "stt_completed": len(stt),
         "stt_latency_ms_p50": percentile(stt, 50), "stt_latency_ms_p95": percentile(stt, 95),
         "parse_latency_ms_p50": percentile(parse, 50), "parse_latency_ms_p95": percentile(parse, 95),
         "total_latency_ms_p50": percentile(total, 50), "total_latency_ms_p95": percentile(total, 95),
@@ -475,7 +490,8 @@ def run(folder: Path | None, transcriber: Transcriber | None, *, use_llm: bool =
         audio_sha = hashlib.sha256(c.path.read_bytes()).hexdigest()
         lang = LANG_CODE.get(line.language, "hi")
         for system, with_terms in (("sarvam_keyterms", True), ("sarvam_no_keyterms", False)):
-            k = key("sarvam", "saaras:v4", "codemix", lang, terms if with_terms else None, audio_sha)
+            k = key("sarvam", get_settings().sarvam_ws_url, "saaras:v4", "codemix", "vad", RATE, lang,
+                    terms if with_terms else None, audio_sha)
             hit = store.get(k)
             if hit is not None:
                 texts[system] = (hit["v"]["text"], hit["v"]["ms"])
@@ -488,8 +504,11 @@ def run(folder: Path | None, transcriber: Transcriber | None, *, use_llm: bool =
                 pcm = pcm if pcm is not None else decoder(c.path)
                 live_calls += 1
                 text, ms = transcriber(pcm, terms if with_terms else None, lang)
-                store.put(k, {"text": text, "ms": round(ms, 1)}, ms)
-                texts[system] = (text, ms)
+                if text.strip():  # an empty answer may be a silent failure: not cached, retried next run
+                    store.put(k, {"text": text, "ms": None if ms is None else round(ms, 1)}, ms or 0.0)
+                else:
+                    errors.append(f"{c.clip_id} {system}: empty transcript")
+                texts[system] = (text, ms if text.strip() else None)
             except (SarvamError, OSError, RuntimeError, subprocess.CalledProcessError) as e:
                 texts[system] = (None, None)
                 errors.append(f"{c.clip_id} {system}: {type(e).__name__} {getattr(e, 'code', '')}".strip())

@@ -98,9 +98,9 @@ Every number says where it came from. **None of it is from real shops.**
 
 | | Rule parser | LLM parser |
 |---|---|---|
-| Bills saved correct | 18 / 30 | 24 / 30 |
+| Bills saved correct | 18 / 30 | 23 / 30 |
 | Bills saved **wrong without warning** | **0 / 30** | **0 / 30** |
-| Flagged for the owner | 12 / 30 | 6 / 30 |
+| Flagged for the owner | 12 / 30 | 7 / 30 |
 
 The catalogue was not tuned to these lines. The rule parser misses Devanagari and Gurmukhi names in word orders the
 catalogue doesn't list; the LLM parser handles those but misses half the Hindi-English lines. Either way, the checksum
@@ -114,19 +114,23 @@ recognition.
 
 | | Rule parser + checksum | LLM parser + checksum |
 |---|---|---|
-| UPI bills saved automatically, correct | **203 / 224** | 134 / 224 |
+| UPI bills saved automatically, correct | **203 / 224** | 135 / 224 |
+| UPI bills flagged for the owner | 20 / 224 | 83 / 224 |
 | UPI bills saved **wrong without warning** | **1 / 224** | **1 / 224** |
 | Same UPI bills **without** the checksum (first guess): wrong | 53 / 224 | 106 / 224 |
-| Item precision / recall / F1 | 0.996 / 0.891 / 0.941 | 0.986 / 0.626 / 0.766 |
+| Item precision / recall / F1 | 0.996 / 0.891 / 0.941 | 0.987 / 0.632 / 0.77 |
 | Cash sales confirmed by the owner: correct / wrong | 64 / 10 | 46 / 30 |
 
 The checksum cuts silently wrong UPI bills from 53 to 1 (rules) and 106 to 1 (LLM). The LLM parser often drops the
-quantity, so more sales are flagged; its parse takes about 1.1 s (p50) and 1.5 s (p95).
+quantity, so more sales are flagged (and more cash bills reach the owner's confirm screen wrong); its parse takes
+about 1.1 s (p50) and 1.5 s (p95), and answers over the app's 2 s timeout fall back to the rule parser, as in the app.
 
 ### Agent backtest: 40-shop route, 90 days, 5 seeds (synthetic simulation)
 
-The agent runs one cycle per weekly route day with the CP-SAT planner and the database agent's rules (14-day memory
-of a no or an "only some", unanswered requests expire as a no). Baseline and agent see the same demand and restocks.
+The agent runs one cycle per weekly route day with the CP-SAT planner. The backtest re-implements the database
+agent's memory and expiry rules (14-day memory of a no or an "only some", unanswered requests expire as a no) around
+the in-memory agent; the database service itself is tested on Postgres. Baseline and agent see the same demand and
+restocks.
 
 | Mean over 5 seeds (range) | No agent | Stockbridge |
 |---|---|---|
@@ -134,7 +138,7 @@ of a no or an "only some", unanswered requests expire as a no). Baseline and age
 | Stock-outs (shop-item-days with unmet demand) | 129 | 119 (−8%) |
 | Sales lost to stock-outs (₹ at retail) | 13,374 | 12,761 (−5%) |
 | Units moved between shops | 0 | 503 |
-| Owner requests | 0 | 249 (0.48 per shop per week; 12 expired unanswered) |
+| Owner requests | 0 | 249 (0.48 per shop per calendar week; 12 expired unanswered) |
 | Brand claims drafted (too late to move) | 0 | 3 |
 
 Simulated owners: holders agree 90%, say no 5%, don't answer 5%; receivers accept 70%, take half 15%, say no 10%,

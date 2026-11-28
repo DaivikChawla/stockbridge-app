@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-11-28T07:38:16+00:00",
-  "git_sha": "6b35543",
+  "generated_at": "2026-11-28T07:44:32+00:00",
+  "git_sha": "27abfbf",
   "sources": {
     "synthetic": "synthetic simulation",
     "team_script_text": "team-written script text, no speech",
@@ -37,7 +37,7 @@
         {
           "key": "script_saved_correct_llm",
           "label": "Script lines saved correct (LLM parser)",
-          "value": 24,
+          "value": 23,
           "unit": "bills",
           "source": "team_script_text",
           "n": 30
@@ -48,6 +48,8 @@
       "id": "capture",
       "status": "measured",
       "label": "300 synthetic counter conversations",
+      "llm_kept_from_last_run": false,
+      "llm_measured_at": "2026-11-28T07:44:26+00:00",
       "metrics": [
         {
           "key": "capture_silent_wrong_rules",
@@ -92,7 +94,7 @@
         {
           "key": "capture_item_f1_llm",
           "label": "Item F1, LLM parser",
-          "value": 0.766,
+          "value": 0.77,
           "unit": "ratio",
           "source": "synthetic",
           "n": 300
@@ -162,7 +164,7 @@
         },
         {
           "key": "owner_requests_per_shop_week",
-          "label": "Owner requests per shop per week",
+          "label": "Owner requests per shop per calendar week",
           "value": 0.48,
           "unit": "requests",
           "source": "synthetic",
