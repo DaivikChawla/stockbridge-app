@@ -1,158 +1,234 @@
 {
   "seeds": 5,
+  "shops": 40,
+  "days": 90,
+  "source": "synthetic",
   "summary": {
     "baseline": {
-      "expired_units": 171,
-      "expired_value": 3294,
-      "lost_units": 428,
-      "lost_value": 12611,
-      "sold_units": 38612,
+      "expired_units": 151,
+      "expired_value": 3247,
+      "lost_units": 438,
+      "lost_value": 13374,
+      "stockout_days": 129,
+      "sold_units": 38640,
       "moved_units": 0,
       "moves": 0,
       "owner_requests": 0,
-      "claims": 0
+      "unanswered": 0,
+      "memory_rows": 0,
+      "claims": 0,
+      "range": {
+        "expired_value": [
+          2168,
+          5246
+        ],
+        "lost_value": [
+          9347,
+          17354
+        ],
+        "stockout_days": [
+          115,
+          147
+        ]
+      }
     },
     "stockbridge": {
-      "expired_units": 28,
-      "expired_value": 562,
-      "lost_units": 419,
-      "lost_value": 11823,
-      "sold_units": 38602,
-      "moved_units": 428,
-      "moves": 94,
-      "owner_requests": 188,
-      "claims": 7
+      "expired_units": 9,
+      "expired_value": 116,
+      "lost_units": 425,
+      "lost_value": 12761,
+      "stockout_days": 119,
+      "sold_units": 38653,
+      "moved_units": 503,
+      "moves": 117,
+      "owner_requests": 249,
+      "unanswered": 12,
+      "memory_rows": 36,
+      "claims": 3,
+      "range": {
+        "expired_value": [
+          24,
+          240
+        ],
+        "lost_value": [
+          8787,
+          16299
+        ],
+        "stockout_days": [
+          99,
+          133
+        ]
+      },
+      "owner_requests_per_shop_per_week": 0.48
     },
     "change": {
-      "expired_value_pct": -82.9,
-      "lost_sales_value_pct": -6.2
+      "expired_value_pct": -96.4,
+      "lost_sales_value_pct": -4.6,
+      "stockout_days_pct": -7.8,
+      "expired_value_pct_per_seed": [
+        -98.9,
+        -93.7,
+        -98.5,
+        -97.4,
+        -92.0
+      ]
     },
-    "note": "SYNTHETIC data: 40 simulated shops, 90 simulated days, simulated owner answers."
+    "note": "SYNTHETIC data: 40 simulated shops, 90 simulated days, simulated owner answers. Stock-out days = shop-item-days with demand the shelf could not meet."
   },
   "runs": [
     {
       "seed": 1,
       "baseline": {
-        "expired_units": 175,
-        "expired_value": 2225,
-        "lost_units": 396,
-        "lost_value": 15502,
-        "sold_units": 36843,
+        "expired_units": 159,
+        "expired_value": 2168,
+        "lost_units": 402,
+        "lost_value": 17354,
+        "stockout_days": 126,
+        "sold_units": 37090,
         "moved_units": 0,
         "moves": 0,
         "claims": 0,
-        "owner_requests": 0
+        "owner_requests": 0,
+        "unanswered": 0,
+        "memory_rows": 0
       },
       "stockbridge": {
-        "expired_units": 8,
-        "expired_value": 73,
-        "lost_units": 398,
-        "lost_value": 15792,
-        "sold_units": 36832,
-        "moved_units": 452,
-        "moves": 89,
-        "claims": 4,
-        "owner_requests": 185
+        "expired_units": 3,
+        "expired_value": 24,
+        "lost_units": 396,
+        "lost_value": 16299,
+        "stockout_days": 120,
+        "sold_units": 37096,
+        "moved_units": 506,
+        "moves": 123,
+        "claims": 1,
+        "owner_requests": 259,
+        "unanswered": 12,
+        "memory_rows": 34
       }
     },
     {
       "seed": 2,
       "baseline": {
-        "expired_units": 161,
-        "expired_value": 3158,
-        "lost_units": 520,
-        "lost_value": 14055,
-        "sold_units": 36479,
+        "expired_units": 143,
+        "expired_value": 2401,
+        "lost_units": 531,
+        "lost_value": 13262,
+        "stockout_days": 147,
+        "sold_units": 36407,
         "moved_units": 0,
         "moves": 0,
         "claims": 0,
-        "owner_requests": 0
+        "owner_requests": 0,
+        "unanswered": 0,
+        "memory_rows": 0
       },
       "stockbridge": {
-        "expired_units": 41,
-        "expired_value": 850,
-        "lost_units": 500,
-        "lost_value": 13263,
-        "sold_units": 36497,
-        "moved_units": 452,
-        "moves": 108,
-        "claims": 11,
-        "owner_requests": 217
+        "expired_units": 19,
+        "expired_value": 152,
+        "lost_units": 509,
+        "lost_value": 13052,
+        "stockout_days": 133,
+        "sold_units": 36429,
+        "moved_units": 595,
+        "moves": 157,
+        "claims": 6,
+        "owner_requests": 334,
+        "unanswered": 15,
+        "memory_rows": 60
       }
     },
     {
       "seed": 3,
       "baseline": {
-        "expired_units": 231,
-        "expired_value": 5060,
-        "lost_units": 507,
-        "lost_value": 13324,
-        "sold_units": 39850,
+        "expired_units": 209,
+        "expired_value": 5246,
+        "lost_units": 494,
+        "lost_value": 14397,
+        "stockout_days": 136,
+        "sold_units": 39796,
         "moved_units": 0,
         "moves": 0,
         "claims": 0,
-        "owner_requests": 0
+        "owner_requests": 0,
+        "unanswered": 0,
+        "memory_rows": 0
       },
       "stockbridge": {
-        "expired_units": 36,
-        "expired_value": 1086,
-        "lost_units": 500,
-        "lost_value": 13231,
-        "sold_units": 39908,
-        "moved_units": 676,
-        "moves": 122,
-        "claims": 8,
-        "owner_requests": 238
+        "expired_units": 4,
+        "expired_value": 77,
+        "lost_units": 477,
+        "lost_value": 13592,
+        "stockout_days": 124,
+        "sold_units": 39813,
+        "moved_units": 625,
+        "moves": 126,
+        "claims": 4,
+        "owner_requests": 259,
+        "unanswered": 7,
+        "memory_rows": 46
       }
     },
     {
       "seed": 4,
       "baseline": {
-        "expired_units": 129,
-        "expired_value": 2739,
-        "lost_units": 338,
-        "lost_value": 10719,
-        "sold_units": 39468,
+        "expired_units": 122,
+        "expired_value": 3408,
+        "lost_units": 368,
+        "lost_value": 12512,
+        "stockout_days": 120,
+        "sold_units": 39537,
         "moved_units": 0,
         "moves": 0,
         "claims": 0,
-        "owner_requests": 0
+        "owner_requests": 0,
+        "unanswered": 0,
+        "memory_rows": 0
       },
       "stockbridge": {
-        "expired_units": 42,
-        "expired_value": 623,
-        "lost_units": 337,
-        "lost_value": 8657,
-        "sold_units": 39334,
-        "moved_units": 219,
-        "moves": 62,
-        "claims": 6,
-        "owner_requests": 125
+        "expired_units": 11,
+        "expired_value": 88,
+        "lost_units": 365,
+        "lost_value": 12076,
+        "stockout_days": 121,
+        "sold_units": 39540,
+        "moved_units": 414,
+        "moves": 91,
+        "claims": 2,
+        "owner_requests": 202,
+        "unanswered": 12,
+        "memory_rows": 23
       }
     },
     {
       "seed": 5,
       "baseline": {
-        "expired_units": 159,
-        "expired_value": 3287,
-        "lost_units": 380,
-        "lost_value": 9456,
-        "sold_units": 40420,
+        "expired_units": 122,
+        "expired_value": 3013,
+        "lost_units": 397,
+        "lost_value": 9347,
+        "stockout_days": 115,
+        "sold_units": 40369,
         "moved_units": 0,
         "moves": 0,
         "claims": 0,
-        "owner_requests": 0
+        "owner_requests": 0,
+        "unanswered": 0,
+        "memory_rows": 0
       },
       "stockbridge": {
-        "expired_units": 14,
-        "expired_value": 180,
-        "lost_units": 360,
-        "lost_value": 8171,
-        "sold_units": 40438,
-        "moved_units": 340,
-        "moves": 88,
+        "expired_units": 7,
+        "expired_value": 240,
+        "lost_units": 377,
+        "lost_value": 8787,
+        "stockout_days": 99,
+        "sold_units": 40389,
+        "moved_units": 377,
+        "moves": 90,
         "claims": 4,
-        "owner_requests": 177
+        "owner_requests": 190,
+        "unanswered": 12,
+        "memory_rows": 16
       }
     }
   ]

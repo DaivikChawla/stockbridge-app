@@ -7,13 +7,16 @@
   "auto_saved_correct": 203,
   "saved_after_one_tap": 0,
   "saved_silently_wrong": 1,
-  "flagged_for_owner": 22,
+  "saved_wrong_after_tap": 0,
+  "flagged_for_owner": 20,
+  "cash_nothing_heard": 2,
   "cash_confirmed_correct": 64,
   "cash_confirmed_wrong": 10,
   "item_precision": 0.996,
   "item_recall": 0.891,
   "item_f1": 0.941,
-  "baseline_no_checksum_wrong_bills_upi": 56,
+  "baseline_no_checksum_wrong_bills_upi": 53,
+  "parser_fallbacks_to_rules": 0,
   "examples": [
     {
       "heard": "ek surf aur ek colgate paste",

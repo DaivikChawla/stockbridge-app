@@ -1,0 +1,176 @@
+{
+  "generated_at": "2026-11-28T07:44:32+00:00",
+  "git_sha": "27abfbf",
+  "sources": {
+    "synthetic": "synthetic simulation",
+    "team_script_text": "team-written script text, no speech",
+    "measured_team_clips": "measured on N team-recorded clips (not real shop counters)"
+  },
+  "sections": [
+    {
+      "id": "speech",
+      "status": "pending",
+      "label": "real-clip results pending: no team clips recorded yet",
+      "metrics": []
+    },
+    {
+      "id": "script_text",
+      "status": "measured",
+      "label": "parser on the 30 team-written clip lines, text only (a perfect transcript; no speech, not real shop counters)",
+      "metrics": [
+        {
+          "key": "script_saved_correct",
+          "label": "Script lines saved correct (rule parser)",
+          "value": 18,
+          "unit": "bills",
+          "source": "team_script_text",
+          "n": 30
+        },
+        {
+          "key": "script_silent_wrong",
+          "label": "Script lines saved wrong without warning (rule parser)",
+          "value": 0,
+          "unit": "bills",
+          "source": "team_script_text",
+          "n": 30
+        },
+        {
+          "key": "script_saved_correct_llm",
+          "label": "Script lines saved correct (LLM parser)",
+          "value": 23,
+          "unit": "bills",
+          "source": "team_script_text",
+          "n": 30
+        }
+      ]
+    },
+    {
+      "id": "capture",
+      "status": "measured",
+      "label": "300 synthetic counter conversations",
+      "llm_kept_from_last_run": false,
+      "llm_measured_at": "2026-11-28T07:44:26+00:00",
+      "metrics": [
+        {
+          "key": "capture_silent_wrong_rules",
+          "label": "UPI bills saved wrong without warning, rule parser + checksum",
+          "value": 1,
+          "unit": "bills",
+          "source": "synthetic",
+          "n": 224
+        },
+        {
+          "key": "capture_wrong_no_checksum_rules",
+          "label": "UPI bills wrong without the checksum, rule parser",
+          "value": 53,
+          "unit": "bills",
+          "source": "synthetic",
+          "n": 224
+        },
+        {
+          "key": "capture_item_f1_rules",
+          "label": "Item F1, rule parser",
+          "value": 0.941,
+          "unit": "ratio",
+          "source": "synthetic",
+          "n": 300
+        },
+        {
+          "key": "capture_silent_wrong_llm",
+          "label": "UPI bills saved wrong without warning, LLM parser + checksum",
+          "value": 1,
+          "unit": "bills",
+          "source": "synthetic",
+          "n": 224
+        },
+        {
+          "key": "capture_wrong_no_checksum_llm",
+          "label": "UPI bills wrong without the checksum, LLM parser",
+          "value": 106,
+          "unit": "bills",
+          "source": "synthetic",
+          "n": 224
+        },
+        {
+          "key": "capture_item_f1_llm",
+          "label": "Item F1, LLM parser",
+          "value": 0.77,
+          "unit": "ratio",
+          "source": "synthetic",
+          "n": 300
+        },
+        {
+          "key": "capture_llm_latency_p50",
+          "label": "LLM parse latency, p50",
+          "value": 1068.4,
+          "unit": "ms",
+          "source": "synthetic",
+          "n": 300
+        }
+      ]
+    },
+    {
+      "id": "backtest",
+      "status": "measured",
+      "label": "synthetic 40-shop route, 90 days, 5 seeds",
+      "metrics": [
+        {
+          "key": "expired_value_baseline",
+          "label": "Expired stock, no agent",
+          "value": 3247,
+          "unit": "INR",
+          "source": "synthetic",
+          "n": 5
+        },
+        {
+          "key": "expired_value_agent",
+          "label": "Expired stock, Stockbridge",
+          "value": 116,
+          "unit": "INR",
+          "source": "synthetic",
+          "n": 5
+        },
+        {
+          "key": "expired_value_change",
+          "label": "Change in expired stock",
+          "value": -96.4,
+          "unit": "percent",
+          "source": "synthetic",
+          "n": 5
+        },
+        {
+          "key": "stockout_days_change",
+          "label": "Change in stock-out days",
+          "value": -7.8,
+          "unit": "percent",
+          "source": "synthetic",
+          "n": 5
+        },
+        {
+          "key": "lost_sales_change",
+          "label": "Change in sales lost to stock-outs",
+          "value": -4.6,
+          "unit": "percent",
+          "source": "synthetic",
+          "n": 5
+        },
+        {
+          "key": "units_moved",
+          "label": "Units moved between shops",
+          "value": 503,
+          "unit": "units",
+          "source": "synthetic",
+          "n": 5
+        },
+        {
+          "key": "owner_requests_per_shop_week",
+          "label": "Owner requests per shop per calendar week",
+          "value": 0.48,
+          "unit": "requests",
+          "source": "synthetic",
+          "n": 5
+        }
+      ]
+    }
+  ]
+}

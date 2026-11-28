@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     sarvam_tts_model: str = "bulbul:v3"
     sarvam_tts_speaker: str = "shubh"
     tts_cache_dir: str = str(BACKEND / ".cache" / "tts")
+    # Speech eval (prompt 17): local folder of the team-recorded clips (docs/field/recording_protocol.md).
+    speech_clips_dir: str = ""
 
     @property
     def sqlalchemy_url(self) -> str:
