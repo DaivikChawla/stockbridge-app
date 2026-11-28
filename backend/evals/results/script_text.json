@@ -1,0 +1,97 @@
+{
+  "source": "team_script_text",
+  "label": "parser on the 30 team-written clip lines, text only (a perfect transcript; no speech, not real shop counters)",
+  "lines": 30,
+  "parsers": {
+    "rules": {
+      "clips": 30,
+      "parser_only_precision": 0.935,
+      "parser_only_recall": 0.811,
+      "parser_only_f1": 0.869,
+      "item_precision": 1.0,
+      "item_recall": 0.623,
+      "item_f1": 0.767,
+      "saved_auto_correct": 18,
+      "saved_after_taps_correct": 0,
+      "saved_silently_wrong_with_checksum": 0,
+      "saved_wrong_after_taps": 0,
+      "flagged_for_owner": 12,
+      "wrong_without_checksum": 9,
+      "empty_parse": 3,
+      "taps_per_sale": 0.03,
+      "parse_latency_ms_p50": 0.0,
+      "parse_latency_ms_p95": 0.0,
+      "by_language": {
+        "Hindi": {
+          "clips": 12,
+          "item_f1": 0.633,
+          "saved_auto_correct": 6,
+          "saved_after_taps_correct": 0,
+          "saved_silently_wrong_with_checksum": 0,
+          "flagged_for_owner": 6
+        },
+        "Punjabi": {
+          "clips": 8,
+          "item_f1": 0.438,
+          "saved_auto_correct": 2,
+          "saved_after_taps_correct": 0,
+          "saved_silently_wrong_with_checksum": 0,
+          "flagged_for_owner": 6
+        },
+        "Hindi-English mix": {
+          "clips": 10,
+          "item_f1": 1.0,
+          "saved_auto_correct": 10,
+          "saved_after_taps_correct": 0,
+          "saved_silently_wrong_with_checksum": 0,
+          "flagged_for_owner": 0
+        }
+      }
+    },
+    "llm": {
+      "clips": 30,
+      "parser_only_precision": 0.99,
+      "parser_only_recall": 0.896,
+      "parser_only_f1": 0.941,
+      "item_precision": 1.0,
+      "item_recall": 0.764,
+      "item_f1": 0.866,
+      "saved_auto_correct": 24,
+      "saved_after_taps_correct": 0,
+      "saved_silently_wrong_with_checksum": 0,
+      "saved_wrong_after_taps": 0,
+      "flagged_for_owner": 6,
+      "wrong_without_checksum": 6,
+      "empty_parse": 0,
+      "taps_per_sale": 0.0,
+      "parse_latency_ms_p50": 0.0,
+      "parse_latency_ms_p95": 0.1,
+      "by_language": {
+        "Hindi": {
+          "clips": 12,
+          "item_f1": 0.975,
+          "saved_auto_correct": 11,
+          "saved_after_taps_correct": 0,
+          "saved_silently_wrong_with_checksum": 0,
+          "flagged_for_owner": 1
+        },
+        "Punjabi": {
+          "clips": 8,
+          "item_f1": 1.0,
+          "saved_auto_correct": 8,
+          "saved_after_taps_correct": 0,
+          "saved_silently_wrong_with_checksum": 0,
+          "flagged_for_owner": 0
+        },
+        "Hindi-English mix": {
+          "clips": 10,
+          "item_f1": 0.596,
+          "saved_auto_correct": 5,
+          "saved_after_taps_correct": 0,
+          "saved_silently_wrong_with_checksum": 0,
+          "flagged_for_owner": 5
+        }
+      }
+    }
+  }
+}

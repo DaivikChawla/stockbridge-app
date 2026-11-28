@@ -1,0 +1,379 @@
+"""One command for every eval: `uv run python -m evals.report` (from backend/).
+
+Writes, in evals/results/:
+- capture_rules.json, capture_llm.json: synthetic capture eval (300 seeded conversations), rule and LLM parsers;
+- script_text.json: the parsers on the 30 clip-script lines as text (the parser's ceiling, no speech);
+- speech_results.json: the team-recorded clips (or a "pending" note when there are none);
+- backtest.json: the synthetic 40-shop, 90-day, 5-seed backtest;
+- REPORT.md: the summary, every number labelled with where it came from;
+- evals.json: what the dashboard's Impact and Evals page reads (prompt 29).
+
+Live calls: the LLM parser runs only with NVIDIA_API_KEY, the speech eval calls Sarvam only with SARVAM_API_KEY and
+SPEECH_CLIPS_DIR, and both cache every answer in backend/.cache/evals/, so a re-run makes no new calls.
+Without a key, the last committed result for that part is kept and the report says so.
+
+Options:
+  --only speech   refresh the speech parts only; keep the committed synthetic results
+  --no-llm        skip the LLM parser even with a key
+  --offline       never call Sarvam (cached transcripts only)
+  --out DIR       write somewhere else (CI smoke run)
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import subprocess
+from pathlib import Path
+
+from app.config import BACKEND, get_settings
+from evals import backtest, eval_capture, eval_speech
+from evals.cache import Store
+from evals.eval_capture import cached_llm
+from speech import llm
+
+RESULTS = BACKEND / "evals" / "results"
+SYN = "synthetic simulation"
+
+
+def _load(path: Path) -> dict | None:
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def _save(out: Path, name: str, data: dict) -> None:
+    (out / name).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def _git_sha() -> str:
+    try:
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+                              cwd=BACKEND, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
+def collect(out: Path, only_speech: bool, use_llm: bool, offline: bool) -> dict:
+    """Run (or load) every part. Returns {"capture_rules", "capture_llm", "script_text", "speech", "backtest"}."""
+    out.mkdir(parents=True, exist_ok=True)
+    have_llm = use_llm and llm.available()
+    res: dict = {}
+    if only_speech:
+        for k, f in (("capture_rules", "capture_rules.json"), ("capture_llm", "capture_llm.json"),
+                     ("backtest", "backtest.json")):
+            res[k] = _load(out / f) or _load(RESULTS / f)
+    else:
+        print("capture eval, rule parser ...", flush=True)
+        res["capture_rules"] = eval_capture.run(300, 7, False)
+        _save(out, "capture_rules.json", res["capture_rules"])
+        if have_llm:
+            print("capture eval, LLM parser (cached) ...", flush=True)
+            res["capture_llm"] = eval_capture.run(300, 7, True)
+            _save(out, "capture_llm.json", res["capture_llm"])
+        else:
+            res["capture_llm"] = _load(out / "capture_llm.json") or _load(RESULTS / "capture_llm.json")
+            if res["capture_llm"]:
+                res["capture_llm"]["kept_from_last_run"] = True
+        print("backtest, 5 seeds ...", flush=True)
+        res["backtest"] = backtest.main(5)
+        _save(out, "backtest.json", res["backtest"])
+    print("parser on the clip script text ...", flush=True)
+    if have_llm:
+        with cached_llm(Store("nim_capture"), []):
+            res["script_text"] = eval_speech.script_text_eval(use_llm=True)
+    else:
+        res["script_text"] = eval_speech.script_text_eval(use_llm=False)
+    _save(out, "script_text.json", res["script_text"])
+    print("speech eval on team clips ...", flush=True)
+    s = get_settings()
+    folder = eval_speech.clips_dir()
+    transcriber = None if offline or not s.sarvam_api_key else eval_speech.sarvam_transcriber(
+        s.sarvam_api_key, s.sarvam_ws_url)
+    if have_llm:
+        with cached_llm(Store("nim_capture"), []):
+            res["speech"] = eval_speech.run(folder, transcriber, use_llm=True)
+    else:
+        res["speech"] = eval_speech.run(folder, transcriber)
+    if res["speech"]["status"] == "measured" and transcriber is None:
+        res["speech"]["errors"].insert(0, "no Sarvam calls this run (offline or no SARVAM_API_KEY)")
+    _save(out, "speech_results.json", res["speech"])
+    return res
+
+
+# ---------- REPORT.md ----------
+def _n(v: object) -> str:
+    if v is None:
+        return "not measured"
+    if isinstance(v, float):
+        return f"{v:.3f}".rstrip("0").rstrip(".") if v < 10 else f"{v:,.0f}"
+    if isinstance(v, int):
+        return f"{v:,}"
+    return str(v)
+
+
+def _ms(v: float | None) -> str:
+    return "not measured" if v is None else f"{v:,.0f} ms"
+
+
+def capture_section(rules: dict, llm_res: dict | None) -> list[str]:
+    upi = rules["upi_sales"]
+    cols = ["Rule parser + checksum"] + (["LLM parser + checksum"] if llm_res else [])
+    rows = [
+        ("UPI bills saved automatically, correct", "auto_saved_correct", f"/ {upi}"),
+        ("UPI bills saved **wrong without warning**", "saved_silently_wrong", f"/ {upi}"),
+        ("UPI bills wrong after an owner tap", "saved_wrong_after_tap", f"/ {upi}"),
+        ("Sales flagged for the owner (amount didn't add up, or nothing heard)", "flagged_for_owner", ""),
+        ("Same UPI bills **without** the checksum (parser's first guess): wrong", "baseline_no_checksum_wrong_bills_upi",
+         f"/ {upi}"),
+        ("Item precision", "item_precision", ""), ("Item recall", "item_recall", ""), ("Item F1", "item_f1", ""),
+        ("Cash sales confirmed by the owner: correct / wrong", None, ""),
+    ]
+    out = [f"### Sale capture: {rules['n']} synthetic counter conversations ({SYN})", "",
+           f"Seed {rules['seed']}: {upi} paid by UPI, {rules['cash_sales']} in cash. Code-mixed Hindi, Punjabi and English, "
+           "filler words, background chatter, 8% of item words with a letter dropped. The sentences are built from the "
+           "same names the parsers know, so this measures parsing and the checksum, **not speech recognition**.", "",
+           "| | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
+    for label, k, suffix in rows:
+        cells = []
+        for r in [rules] + ([llm_res] if llm_res else []):
+            if k is None:
+                cells.append(f"{r['cash_confirmed_correct']} / {r['cash_confirmed_wrong']}")
+            else:
+                cells.append(f"{_n(r.get(k))} {suffix}".strip())
+        out.append(f"| {label} | " + " | ".join(cells) + " |")
+    if llm_res:
+        out += ["", f"LLM parser: `{llm_res.get('llm_model')}` on NVIDIA NIM, JSON constrained to catalogue ids. "
+                f"{llm_res.get('llm_answers')} answers; latency p50 {_ms(llm_res.get('llm_latency_ms_p50'))}, "
+                f"p95 {_ms(llm_res.get('llm_latency_ms_p95'))} (measured on the first, uncached run). "
+                f"{llm_res.get('llm_over_production_timeout')} answers took longer than the app's "
+                f"{get_settings().llm_timeout_s:g} s timeout, where the app would have used the rule parser; "
+                f"Fallbacks to the rule parser in the eval itself: {llm_res.get('parser_fallbacks_to_rules')}.", "",
+                "What it shows: the LLM parser often drops the quantity (\"do bournvita\" comes back as 1), so "
+                "the amount doesn't add up and the sale is flagged rather than saved wrong. The checksum keeps silent "
+                "errors at the same level for both parsers. In the app the rule parser runs when the model is off "
+                "or slow."]
+        if llm_res.get("kept_from_last_run"):
+            out += ["", "_LLM column kept from the last run with a key (no NVIDIA_API_KEY this run)._"]
+    else:
+        out += ["", "LLM parser: not run (no NVIDIA_API_KEY). No numbers claimed."]
+    return out
+
+
+def script_section(st: dict) -> list[str]:
+    parsers = st["parsers"]
+    out = [f"### Parser ceiling on the {st['lines']} clip-script lines (team-written text, no speech)", "",
+           "The parsers read the exact words of the 30 clip lines, as if speech recognition were perfect. The "
+           "catalogue was **not** tuned to these lines (that would leak the test set), so this shows where the "
+           "catalogue's names fall short before any audio is involved.", "",
+           "| | " + " | ".join(parsers) + " |", "|---|" + "---|" * len(parsers)]
+    rows = [("Bills saved correct, no tap", "saved_auto_correct"), ("Bills saved correct after a tap", "saved_after_taps_correct"),
+            ("Bills saved **wrong without warning**", "saved_silently_wrong_with_checksum"),
+            ("Flagged for the owner", "flagged_for_owner"), ("Parser only F1 (first guess, no amount)", "parser_only_f1"),
+            ("End-to-end item F1", "item_f1")]
+    for label, k in rows:
+        out.append(f"| {label} | " + " | ".join(_n(parsers[p].get(k)) for p in parsers) + " |")
+    langs = list(next(iter(parsers.values()))["by_language"])
+    out += ["", "By language, bills saved correct (any taps) / lines:", ""]
+    for lang in langs:
+        cells = []
+        for p, a in parsers.items():
+            b = a["by_language"][lang]
+            cells.append(f"{p} {b['saved_auto_correct'] + b['saved_after_taps_correct']}/{b['clips']}")
+        out.append(f"- {lang}: " + ", ".join(cells))
+    out += ["", "What it shows: on Devanagari and Gurmukhi lines the rule parser misses names the catalogue doesn't "
+            "list in that word order or script (\"सर्फ़ बड़ा\" is listed only as \"बड़ा सर्फ़\"). The fix is more local names from "
+            "field notes, not from these lines. A correction (\"ek... nahi, do\") is still added up, not replaced."]
+    return out
+
+
+def speech_section(sp: dict) -> list[str]:
+    head = "### Real speech: team-recorded clips"
+    if sp["status"] != "measured":
+        out = [head, "", f"**{sp['note'].capitalize()}.** The clips are due on 4 Dec 2026 "
+               "(`docs/field/recording_protocol.md`). Nothing is claimed until they are measured. To fill this in, "
+               "see `backend/evals/README.md`."]
+        if sp.get("skipped_files"):
+            out += ["", f"Files in the folder that don't follow the naming rule: {len(sp['skipped_files'])}."]
+        return out
+    out = [head, "", f"**{sp['label'].capitalize()}.** Closed-catalogue, scripted orders read by the three of us; "
+           f"not natural counter speech. Keyterms: {sp['keyterms']} names from the {sp['catalogue_items']}-item "
+           "catalogue, as a shop with no sales history gets them (never the clip truth). On-device text available for "
+           f"{sp['on_device_text_available']} of {sp['clips']} clips.", ""]
+    systems = list(sp["systems"])
+    out += ["| | " + " | ".join(f"`{s}`" for s in systems) + " |", "|---|" + "---|" * len(systems)]
+    n = sp["clips"]
+    rows = [("Clips scored (no transcript / errors)", None),
+            ("Item-word error rate", "item_word_error_rate"),
+            ("Parser only F1 (first guess, no amount)", "parser_only_f1"),
+            ("End-to-end item precision", "item_precision"), ("End-to-end item recall", "item_recall"),
+            ("End-to-end item F1", "item_f1"),
+            ("Bills saved correct, no tap", "saved_auto_correct"),
+            ("Bills saved correct after taps", "saved_after_taps_correct"),
+            ("Bills saved **wrong without warning** (with checksum)", "saved_silently_wrong_with_checksum"),
+            ("Bills that would be wrong **without** the checksum", "wrong_without_checksum"),
+            ("Flagged for the owner", "flagged_for_owner"),
+            ("Taps per sale", "taps_per_sale"),
+            ("Latency, end of speech to transcript, p50 / p95", "stt"),
+            ("Latency, parse, p50 / p95", "parse"),
+            ("Latency, total, p50 / p95", "total")]
+    for label, k in rows:
+        cells = []
+        for s in systems:
+            a = sp["systems"][s]["all"]
+            if k is None:
+                cells.append(f"{a['clips']} ({a['no_transcript']} / {a['errors']})")
+            elif k in ("stt", "parse", "total"):
+                cells.append(f"{_ms(a[f'{k}_latency_ms_p50'])} / {_ms(a[f'{k}_latency_ms_p95'])}")
+            else:
+                v = a.get(k)
+                cells.append(f"{_n(v)} / {n}" if k.startswith(("saved", "wrong", "flagged")) else _n(v))
+        out.append(f"| {label} | " + " | ".join(cells) + " |")
+    out += ["", "Quiet vs noisy, end-to-end F1 and silently wrong bills:", ""]
+    for s in systems:
+        parts = [f"{c} F1 {_n(a['item_f1'])}, wrong {a['saved_silently_wrong_with_checksum']}/{a['clips']}"
+                 for c, a in sp["systems"][s]["by_condition"].items()]
+        out.append(f"- `{s}`: " + "; ".join(parts))
+    if sp.get("errors"):
+        out += ["", f"Errors this run: {len(sp['errors'])} (details in `speech_results.json`)."]
+    return out
+
+
+def backtest_section(bt: dict) -> list[str]:
+    s = bt["summary"]
+    b, a, c = s["baseline"], s["stockbridge"], s["change"]
+    rng = lambda p, k: f"{s[p]['range'][k][0]:,} to {s[p]['range'][k][1]:,}"  # noqa: E731
+    return [
+        f"### Agent backtest: {bt['shops']}-shop route, {bt['days']} days, {bt['seeds']} seeds ({SYN})", "",
+        "Simulated shops, demand (with a demand shift on day 30), restocks in whole cases and owner answers. The agent "
+        "runs one cycle per weekly route day with the same CP-SAT planner and the database agent's rules (14-day "
+        "memory of a no or an \"only some\", at most 4 rounds, unanswered requests expire as a no). Baseline and agent "
+        "see the same demand and restock draws. It runs on the in-memory twin, not through the database; "
+        "`tests/test_agent_cycle.py` checks the database agent itself.", "",
+        "| Mean over seeds (range) | No agent | Stockbridge |", "|---|---|---|",
+        f"| Stock expired on shelves (₹ at cost) | {b['expired_value']:,} ({rng('baseline', 'expired_value')}) | "
+        f"**{a['expired_value']:,}** ({rng('stockbridge', 'expired_value')}), {c['expired_value_pct']:+.1f}% |",
+        f"| Stock-outs (shop-item-days with unmet demand) | {b['stockout_days']:,} | {a['stockout_days']:,} "
+        f"({c['stockout_days_pct']:+.1f}%) |",
+        f"| Sales lost to stock-outs (₹ at retail) | {b['lost_value']:,} ({rng('baseline', 'lost_value')}) | "
+        f"{a['lost_value']:,} ({rng('stockbridge', 'lost_value')}), {c['lost_sales_value_pct']:+.1f}% |",
+        f"| Moves committed (units) | 0 | {a['moves']:,} ({a['moved_units']:,}) |",
+        f"| Owner requests | 0 | {a['owner_requests']:,} ({a['owner_requests_per_shop_per_week']} per shop per week) |",
+        f"| Requests that expired unanswered | 0 | {a['unanswered']:,} |",
+        f"| Memory rows written (a no or \"only some\") | 0 | {a['memory_rows']:,} |",
+        f"| Brand claims drafted (too late to move) | 0 | {a['claims']:,} |",
+        "", "Expired-stock change per seed: " + ", ".join(f"{x:+.1f}%" for x in c["expired_value_pct_per_seed"]) + ".",
+    ]
+
+
+def write_report(out: Path, res: dict) -> str:
+    meta = {"generated_at": dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat(), "git_sha": _git_sha()}
+    lines = ["# Stockbridge evals", "",
+             f"Generated by `uv run python -m evals.report` (from `backend/`) at {meta['generated_at']}, "
+             f"commit `{meta['git_sha']}`. Every number says where it came from: **{SYN}**, **team-written script "
+             "text**, or **measured on N team-recorded clips (not real shop counters)**. None of it is from real shops.",
+             ""]
+    lines += speech_section(res["speech"]) + [""]
+    lines += script_section(res["script_text"]) + [""]
+    lines += capture_section(res["capture_rules"], res.get("capture_llm")) + [""]
+    lines += backtest_section(res["backtest"]) + [""]
+    lines += ["## How to reproduce", "", "See `backend/evals/README.md`. Seeds are fixed; model answers are cached "
+              "locally, so a re-run with the same cache gives the same numbers."]
+    text = "\n".join(lines) + "\n"
+    (out / "REPORT.md").write_text(text, encoding="utf-8")
+    _save(out, "evals.json", dashboard_json(res, meta))
+    return text
+
+
+# ---------- evals.json ----------
+def _m(key: str, label: str, value: object, unit: str, source: str, n: int | None = None, **extra: object) -> dict:
+    return {"key": key, "label": label, "value": value, "unit": unit, "source": source, "n": n, **extra}
+
+
+def dashboard_json(res: dict, meta: dict) -> dict:
+    """Flat, labelled metrics for the dashboard's Impact and Evals page. `source` is one of
+    measured_team_clips | team_script_text | synthetic; `status` pending means no number to show."""
+    sections = []
+    sp = res["speech"]
+    if sp["status"] == "measured":
+        a = sp["systems"].get("sarvam_keyterms+rules", {}).get("all", {})
+        b = sp["systems"].get("sarvam_no_keyterms+rules", {}).get("all", {})
+        src, n = "measured_team_clips", sp["clips"]
+        sections.append({"id": "speech", "status": "measured", "label": sp["label"], "metrics": [
+            _m("speech_item_f1_keyterms", "Item F1, Sarvam with keyterms", a.get("item_f1"), "ratio", src, n),
+            _m("speech_item_f1_no_keyterms", "Item F1, Sarvam without keyterms", b.get("item_f1"), "ratio", src, n),
+            _m("speech_item_word_error_keyterms", "Item-word error rate, with keyterms", a.get("item_word_error_rate"),
+               "ratio", src, n),
+            _m("speech_silent_wrong", "Bills saved wrong without warning", a.get("saved_silently_wrong_with_checksum"),
+               "bills", src, n),
+            _m("speech_wrong_without_checksum", "Bills wrong without the checksum", a.get("wrong_without_checksum"),
+               "bills", src, n),
+            _m("speech_taps_per_sale", "Taps per sale", a.get("taps_per_sale"), "taps", src, n),
+            _m("speech_latency_p50", "End of speech to bill, p50", a.get("total_latency_ms_p50"), "ms", src, n),
+            _m("speech_latency_p95", "End of speech to bill, p95", a.get("total_latency_ms_p95"), "ms", src, n),
+        ]})
+    else:
+        sections.append({"id": "speech", "status": "pending", "label": sp["note"], "metrics": []})
+    st = res["script_text"]
+    r = st["parsers"]["rules"]
+    sections.append({"id": "script_text", "status": "measured", "label": st["label"], "metrics": [
+        _m("script_saved_correct", "Script lines saved correct (rule parser)",
+           r["saved_auto_correct"] + r["saved_after_taps_correct"], "bills", "team_script_text", st["lines"]),
+        _m("script_silent_wrong", "Script lines saved wrong without warning (rule parser)",
+           r["saved_silently_wrong_with_checksum"], "bills", "team_script_text", st["lines"]),
+    ] + ([_m("script_saved_correct_llm", "Script lines saved correct (LLM parser)",
+             st["parsers"]["llm"]["saved_auto_correct"] + st["parsers"]["llm"]["saved_after_taps_correct"], "bills",
+             "team_script_text", st["lines"])] if "llm" in st["parsers"] else [])})
+    cr, cl = res["capture_rules"], res.get("capture_llm")
+    cap = [
+        _m("capture_silent_wrong_rules", "UPI bills saved wrong without warning, rule parser + checksum",
+           cr["saved_silently_wrong"], "bills", "synthetic", cr["upi_sales"]),
+        _m("capture_wrong_no_checksum_rules", "UPI bills wrong without the checksum, rule parser",
+           cr["baseline_no_checksum_wrong_bills_upi"], "bills", "synthetic", cr["upi_sales"]),
+        _m("capture_item_f1_rules", "Item F1, rule parser", cr["item_f1"], "ratio", "synthetic", cr["n"]),
+    ]
+    if cl:
+        cap += [
+            _m("capture_silent_wrong_llm", "UPI bills saved wrong without warning, LLM parser + checksum",
+               cl["saved_silently_wrong"], "bills", "synthetic", cl["upi_sales"]),
+            _m("capture_wrong_no_checksum_llm", "UPI bills wrong without the checksum, LLM parser",
+               cl["baseline_no_checksum_wrong_bills_upi"], "bills", "synthetic", cl["upi_sales"]),
+            _m("capture_item_f1_llm", "Item F1, LLM parser", cl["item_f1"], "ratio", "synthetic", cl["n"]),
+            _m("capture_llm_latency_p50", "LLM parse latency, p50", cl.get("llm_latency_ms_p50"), "ms", "synthetic",
+               cl.get("llm_answers")),
+        ]
+    sections.append({"id": "capture", "status": "measured", "label": f"{cr['n']} synthetic counter conversations",
+                     "metrics": cap})
+    bt = res["backtest"]["summary"]
+    sb, ag = bt["baseline"], bt["stockbridge"]
+    lab = "synthetic 40-shop route, 90 days, 5 seeds"
+    sections.append({"id": "backtest", "status": "measured", "label": lab, "metrics": [
+        _m("expired_value_baseline", "Expired stock, no agent", sb["expired_value"], "INR", "synthetic", 5),
+        _m("expired_value_agent", "Expired stock, Stockbridge", ag["expired_value"], "INR", "synthetic", 5),
+        _m("expired_value_change", "Change in expired stock", bt["change"]["expired_value_pct"], "percent",
+           "synthetic", 5),
+        _m("stockout_days_change", "Change in stock-out days", bt["change"]["stockout_days_pct"], "percent",
+           "synthetic", 5),
+        _m("lost_sales_change", "Change in sales lost to stock-outs", bt["change"]["lost_sales_value_pct"],
+           "percent", "synthetic", 5),
+        _m("units_moved", "Units moved between shops", ag["moved_units"], "units", "synthetic", 5),
+        _m("owner_requests_per_shop_week", "Owner requests per shop per week",
+           ag["owner_requests_per_shop_per_week"], "requests", "synthetic", 5),
+    ]})
+    return {**meta, "sources": {"synthetic": SYN, "team_script_text": "team-written script text, no speech",
+                                "measured_team_clips": "measured on N team-recorded clips (not real shop counters)"},
+            "sections": sections}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", choices=["speech"], default=None)
+    ap.add_argument("--no-llm", action="store_true")
+    ap.add_argument("--offline", action="store_true")
+    ap.add_argument("--out", type=Path, default=RESULTS)
+    a = ap.parse_args()
+    res = collect(a.out, a.only == "speech", not a.no_llm, a.offline)
+    write_report(a.out, res)
+    print(f"Wrote {a.out / 'REPORT.md'} and {a.out / 'evals.json'}")
+
+
+if __name__ == "__main__":
+    main()

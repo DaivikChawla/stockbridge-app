@@ -65,8 +65,8 @@ jobs:
         run: DATABASE_URL="$TEST_DATABASE_URL" uv run alembic upgrade head
       - name: "Tests (pure core and database: migrations, auth, privacy, tenancy, API)"
         run: uv run pytest -q
-      - name: Capture eval smoke run (rule parser)
-        run: uv run python -m evals.eval_capture
+      - name: Evals smoke run (no keys, no network; writes to a temp folder)
+        run: uv run python -m evals.report --no-llm --offline --out "$RUNNER_TEMP/evals"
 
   contract:
     # openapi.json and the generated web and Android clients must match the FastAPI app.

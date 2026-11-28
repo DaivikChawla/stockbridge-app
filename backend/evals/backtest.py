@@ -15,9 +15,17 @@ World:
 
 Two policies on the same seeded world:
 - baseline: no movement between shops; stock that expires is written off.
-- stockbridge: every route day the agent runs a full cycle. Simulated owners answer each request:
-  holders agree 90% of the time; receivers accept 70%, accept half 15%, decline 15%.
-  Each week's budget resets.
+- stockbridge: every route day the agent runs one cycle with the database agent's rules (app/agent/service.py):
+  - a fresh cycle each route day, at most MAX_ROUNDS re-plans, the same CP-SAT planner;
+  - long-term memory carried between cycles: a receiver that says no is not offered that item for
+    DECLINE_MEMORY_DAYS; one that takes only some is offered at most that many for the same days;
+  - recovery: a request nobody answers by the deadline expires and counts as a no for that cycle only
+    (no long-term memory, as in the service).
+  Simulated owners: holders agree 90%, say no 5%, don't answer 5%; receivers accept 70%, accept half 15%,
+  say no 10%, don't answer 5%. Each week's budget resets.
+
+What it does not cover: the database, the API and the messages themselves (tests/test_agent_cycle.py covers
+those on Postgres). This runs the same planner and rules on the pure twin so 90 days x 5 seeds take minutes.
 
 Usage: python -m evals.backtest [--seeds 5]
 """
@@ -29,7 +37,8 @@ import math
 import random
 from pathlib import Path
 
-from agent.agent import RouteAgent
+from agent.agent import Request, RouteAgent
+from agent.rules import DECLINE_MEMORY_DAYS, MAX_ROUNDS
 from app.seed.catalogue import BY_ID, ITEMS
 from twin.twin import Lot, Policy, RouteTwin, Shop
 
@@ -77,6 +86,45 @@ def build_world(seed: int):
     return shops, true_rate, shift, lots
 
 
+def fresh(seed: int, day: int, key: tuple[str, str]) -> float:
+    """How fresh a restock is (share of shelf life left), drawn per (seed, day, shop, item).
+
+    Its own stream, so the baseline and the agent see the same demand and the same restock ages
+    (common random numbers): restocks happen at different times under the two policies.
+    """
+    return random.Random(f"{seed}:{day}:{key[0]}:{key[1]}").uniform(0.5, 0.8)
+
+
+class CycleAgent(RouteAgent):
+    """One agent cycle, like an `agent_cycle` row: stops re-planning after MAX_ROUNDS."""
+
+    def _plan_round(self) -> list[Request]:
+        if self.round >= MAX_ROUNDS:
+            return []
+        return super()._plan_round()
+
+
+class Memory:
+    """Long-term shop memory as the service keeps it: (shop, item) -> (kind, value, until day)."""
+
+    def __init__(self) -> None:
+        self.rows: dict[tuple[str, str], tuple[str, int, int]] = {}
+        self.created = 0
+
+    def active(self, day: int) -> tuple[set[tuple[str, str]], dict[tuple[str, str], int]]:
+        declined = {k for k, (kind, _, until) in self.rows.items() if kind == "decline" and until > day}
+        caps = {k: v for k, (kind, v, until) in self.rows.items() if kind == "cap" and until > day}
+        return declined, caps
+
+    def learn(self, agent: RouteAgent, unanswered: set[str], day: int) -> None:
+        for r in agent.requests.values():
+            if r.kind != "take" or r.id in unanswered or r.status not in ("declined", "partial"):
+                continue
+            kind = "decline" if r.status == "declined" else "cap"
+            self.rows[(r.shop_id, r.item_id)] = (kind, r.accepted_qty, day + DECLINE_MEMORY_DAYS)
+            self.created += 1
+
+
 def run(seed: int, use_agent: bool) -> dict:
     shops, true_rate, shift, lots = build_world(seed)
     rng = random.Random(seed * 1000 + 1)
@@ -87,20 +135,29 @@ def run(seed: int, use_agent: bool) -> dict:
     history: dict[tuple[str, str], list[int]] = {k: [poisson(rng, r) for _ in range(WARMUP)] for k, r in true_rate.items()}
     for k, h in history.items():
         twin.rates[k] = sum(h) / len(h)
-    agent = RouteAgent(twin) if use_agent else None
-    out = {"expired_units": 0, "expired_value": 0, "lost_units": 0, "lost_value": 0, "sold_units": 0,
-           "moved_units": 0, "moves": 0, "claims": 0, "owner_requests": 0, "lot_seq": 0}
+    memory = Memory()
+    claimed: set[str] = set()
+    out = {"expired_units": 0, "expired_value": 0, "lost_units": 0, "lost_value": 0, "stockout_days": 0,
+           "sold_units": 0, "moved_units": 0, "moves": 0, "claims": 0, "owner_requests": 0, "unanswered": 0,
+           "memory_rows": 0, "lot_seq": 0}
+    unanswered: set[str] = set()
 
     def decide(req) -> int:
         out["owner_requests"] += 1
-        if req.kind == "give":
-            return req.qty if owner.random() < 0.9 else 0
         u = owner.random()
-        return req.qty if u < 0.7 else (req.qty // 2 if u < 0.85 else 0)
+        if req.kind == "give":
+            if u < 0.05:
+                unanswered.add(req.id)
+                return 0
+            return req.qty if u < 0.95 else 0
+        if u < 0.05:
+            unanswered.add(req.id)
+            return 0
+        return req.qty if u < 0.75 else (req.qty // 2 if u < 0.90 else 0)
 
     for day in range(DAYS):
         twin.today = day
-        # 1) Sales (true demand, FEFO). Rates the twin sees = last 14 days of captured sales.
+        # 1) Sales (true demand, FEFO). Rates the twin sees = last 28 days of captured sales.
         for k, r in true_rate.items():
             lam = r * (shift[k] if day >= 30 else 1.0)
             want = poisson(rng, lam)
@@ -120,6 +177,7 @@ def run(seed: int, use_agent: bool) -> dict:
             lost = want - sold
             out["lost_units"] += lost
             out["lost_value"] += lost * BY_ID[k[1]].price
+            out["stockout_days"] += lost > 0
             history[k].append(sold)
             h = history[k][-WARMUP:]
             twin.rates[k] = sum(h) / len(h)
@@ -130,18 +188,22 @@ def run(seed: int, use_agent: bool) -> dict:
                 out["expired_value"] += lot.qty * BY_ID[lot.item_id].unit_cost
                 lot.qty = 0
         twin.lots = [l for l in twin.lots if l.qty > 0]
-        # 3) Route day: agent cycle (stockbridge only), then the usual restock in whole cases.
+        # 3) Route day: one agent cycle (stockbridge only), then the usual restock in whole cases.
         if day % ROUTE_EVERY == 0 and day > 0:
             for s in twin.shops.values():
                 s.spent_this_week = 0
-            if agent:
-                before = len(agent.committed)
+            if use_agent:
+                unanswered.clear()  # request ids restart in each cycle
+                agent = CycleAgent(twin)
+                agent.declined, agent.caps = memory.active(day)
+                agent.documents = [{"type": "brand_claim", "lot_id": lid} for lid in claimed]
                 agent.run_cycle()
                 agent.auto_answer(decide)
-                new = agent.committed[before:]
-                out["moves"] += len(new)
-                out["moved_units"] += sum(c["qty"] for c in new)
-                out["claims"] = sum(1 for d in agent.documents if d["type"] == "brand_claim")
+                out["moves"] += len(agent.committed)
+                out["moved_units"] += sum(c["qty"] for c in agent.committed)
+                claimed |= {d["lot_id"] for d in agent.documents if d["type"] == "brand_claim"}
+                out["unanswered"] += sum(1 for r in agent.requests.values() if r.id in unanswered)
+                memory.learn(agent, unanswered, day)
             for k, r in true_rate.items():
                 obs = twin.rates[k]
                 if obs <= 0 and twin.stock(*k) > 0:
@@ -152,8 +214,10 @@ def run(seed: int, use_agent: bool) -> dict:
                     qty = case * max(1, math.ceil(obs * 21 / case))
                     out["lot_seq"] += 1
                     twin.lots.append(Lot(f"R{out['lot_seq']}", k[0], k[1], f"N{out['lot_seq']:04d}", qty,
-                                         day + int(it.shelf_life_days * rng.uniform(0.5, 0.8))))
+                                         day + int(it.shelf_life_days * fresh(seed, day, k))))
     out.pop("lot_seq")
+    out["claims"] = len(claimed)
+    out["memory_rows"] = memory.created
     return out
 
 
@@ -164,21 +228,30 @@ def main(seeds: int) -> dict:
         rows.append({"seed": s, "baseline": b, "stockbridge": a})
         print(f"seed {s}: expired ₹{b['expired_value']:,} -> ₹{a['expired_value']:,} | "
               f"lost sales ₹{b['lost_value']:,} -> ₹{a['lost_value']:,} | moves {a['moves']} ({a['moved_units']} units), "
-              f"owner requests {a['owner_requests']}, claims drafted {a['claims']}")
+              f"owner requests {a['owner_requests']} ({a['unanswered']} unanswered), claims drafted {a['claims']}", flush=True)
 
     def mean(policy, key):
         return round(sum(r[policy][key] for r in rows) / len(rows))
 
-    keys = ["expired_units", "expired_value", "lost_units", "lost_value", "sold_units", "moved_units", "moves",
-            "owner_requests", "claims"]
+    keys = ["expired_units", "expired_value", "lost_units", "lost_value", "stockout_days", "sold_units",
+            "moved_units", "moves", "owner_requests", "unanswered", "memory_rows", "claims"]
     summary = {p: {k: mean(p, k) for k in keys} for p in ("baseline", "stockbridge")}
+    for p in ("baseline", "stockbridge"):
+        summary[p]["range"] = {k: [min(r[p][k] for r in rows), max(r[p][k] for r in rows)]
+                               for k in ("expired_value", "lost_value", "stockout_days")}
     b, a = summary["baseline"], summary["stockbridge"]
+    weeks = DAYS / 7
+    a["owner_requests_per_shop_per_week"] = round(a["owner_requests"] / (N_SHOPS * weeks), 2)
     summary["change"] = {
         "expired_value_pct": round(100 * (a["expired_value"] - b["expired_value"]) / max(1, b["expired_value"]), 1),
         "lost_sales_value_pct": round(100 * (a["lost_value"] - b["lost_value"]) / max(1, b["lost_value"]), 1),
+        "stockout_days_pct": round(100 * (a["stockout_days"] - b["stockout_days"]) / max(1, b["stockout_days"]), 1),
+        "expired_value_pct_per_seed": [round(100 * (r["stockbridge"]["expired_value"] - r["baseline"]["expired_value"])
+                                             / max(1, r["baseline"]["expired_value"]), 1) for r in rows],
     }
-    summary["note"] = "SYNTHETIC data: 40 simulated shops, 90 simulated days, simulated owner answers."
-    return {"seeds": seeds, "summary": summary, "runs": rows}
+    summary["note"] = ("SYNTHETIC data: 40 simulated shops, 90 simulated days, simulated owner answers. "
+                       "Stock-out days = shop-item-days with demand the shelf could not meet.")
+    return {"seeds": seeds, "shops": N_SHOPS, "days": DAYS, "source": "synthetic", "summary": summary, "runs": rows}
 
 
 if __name__ == "__main__":

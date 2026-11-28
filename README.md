@@ -85,47 +85,64 @@ Every step goes into a trace you can read in the dashboard.
 
 ## Results
 
-All test data is **synthetic** (see [Data](#data)). The evals are seeded, so they can be re-run.
+From [`backend/evals/results/REPORT.md`](backend/evals/results/REPORT.md), made by one command
+(`uv run python -m evals.report` in `backend/`; how-to in [`backend/evals/README.md`](backend/evals/README.md)).
+Every number says where it came from. **None of it is from real shops.**
 
-### Sale capture: 300 noisy counter conversations (`uv run python -m evals.eval_capture` in `backend/`)
+### Real speech (team-recorded clips)
 
-The test conversations are code-mixed (Hindi, Punjabi and English), with filler words and background
-noise, and 8% of item words have a letter dropped. 224 are paid by UPI and 76 in cash.
+**Real-clip results pending: no team clips recorded yet.** The eval is built and tested; the 30 clips are due on
+4 Dec 2026, and no number is claimed until they are measured.
 
-| | Count |
-|---|---|
-| UPI bills saved automatically, correct | **203 / 224** |
-| UPI bills saved **wrong without warning** | **1 / 224** |
-| UPI bills flagged for the owner (amount didn't add up) | 20 / 224 |
-| Same UPI bills **without** the checksum (first guess taken): wrong | **56 / 224** |
-| Item-level precision / recall / F1 (rule parser, no LLM) | 0.996 / 0.891 / 0.941 |
-| Cash sales confirmed by owner: correct / wrong | 64 / 10 |
+### Parsers on the 30 clip-script lines (team-written text, a perfect transcript, no speech)
 
-The checksum cuts silently wrong UPI bills from 56 to 1. Cash sales have no amount to check against,
-so the owner confirms those. These figures are for the rule parser; run `--llm` with a NIM key to
-measure the LLM parser.
-
-### Agent: 40-shop route, 90 days, 5 seeds (`uv run python -m evals.backtest` in `backend/`)
-
-| Mean over 5 seeds | No agent | Stockbridge |
+| | Rule parser | LLM parser |
 |---|---|---|
-| Stock expired on shelves (₹ at cost) | 3,294 | **562** (−83%) |
-| Sales lost to stock-outs (₹) | 12,611 | **11,823** (−6%) |
-| Units moved between shops | 0 | 428 |
-| Owner requests sent | 0 | 188 (about 0.3 per shop per week) |
-| Brand claims drafted (too late to move) | 0 | 7 |
+| Bills saved correct | 18 / 30 | 24 / 30 |
+| Bills saved **wrong without warning** | **0 / 30** | **0 / 30** |
+| Flagged for the owner | 12 / 30 | 6 / 30 |
 
-How the simulated world works:
-- Demand is random.
-- The distributor restocks in whole cases, so slow shops end up stranded with stock.
-- Demand shifts suddenly on day 30.
-- Simulated owners decline 15% of offers and take half on another 15%.
+The catalogue was not tuned to these lines. The rule parser misses Devanagari and Gurmukhi names in word orders the
+catalogue doesn't list; the LLM parser handles those but misses half the Hindi-English lines. Either way, the checksum
+flags the bill instead of saving it wrong.
 
-These are simulation results, not field results.
+### Sale capture: 300 synthetic counter conversations (synthetic simulation)
+
+Code-mixed Hindi, Punjabi and English with filler words and chatter; 8% of item words have a letter dropped. 224 are
+paid by UPI, 76 in cash. The sentences use the parsers' own names, so this measures parsing and the checksum, not
+recognition.
+
+| | Rule parser + checksum | LLM parser + checksum |
+|---|---|---|
+| UPI bills saved automatically, correct | **203 / 224** | 134 / 224 |
+| UPI bills saved **wrong without warning** | **1 / 224** | **1 / 224** |
+| Same UPI bills **without** the checksum (first guess): wrong | 53 / 224 | 106 / 224 |
+| Item precision / recall / F1 | 0.996 / 0.891 / 0.941 | 0.986 / 0.626 / 0.766 |
+| Cash sales confirmed by the owner: correct / wrong | 64 / 10 | 46 / 30 |
+
+The checksum cuts silently wrong UPI bills from 53 to 1 (rules) and 106 to 1 (LLM). The LLM parser often drops the
+quantity, so more sales are flagged; its parse takes about 1.1 s (p50) and 1.5 s (p95).
+
+### Agent backtest: 40-shop route, 90 days, 5 seeds (synthetic simulation)
+
+The agent runs one cycle per weekly route day with the CP-SAT planner and the database agent's rules (14-day memory
+of a no or an "only some", unanswered requests expire as a no). Baseline and agent see the same demand and restocks.
+
+| Mean over 5 seeds (range) | No agent | Stockbridge |
+|---|---|---|
+| Stock expired on shelves (₹ at cost) | 3,247 (2,168 to 5,246) | **116** (24 to 240), −96% |
+| Stock-outs (shop-item-days with unmet demand) | 129 | 119 (−8%) |
+| Sales lost to stock-outs (₹ at retail) | 13,374 | 12,761 (−5%) |
+| Units moved between shops | 0 | 503 |
+| Owner requests | 0 | 249 (0.48 per shop per week; 12 expired unanswered) |
+| Brand claims drafted (too late to move) | 0 | 3 |
+
+Simulated owners: holders agree 90%, say no 5%, don't answer 5%; receivers accept 70%, take half 15%, say no 10%,
+don't answer 5%. Demand shifts suddenly on day 30. These are simulation results, not field results.
 
 ### Tests
 
-`pytest` runs 116 tests. The 86 database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
+`pytest` runs 258 tests. The 132 database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
 streams, push, idempotency) need a
 disposable Postgres in `TEST_DATABASE_URL` and are skipped without one (see [`backend/README.md`](backend/README.md)).
 The pure-core tests cover:
@@ -193,8 +210,7 @@ Open http://localhost:8000 and try this:
 Re-run the evaluation and tests (from `backend/`):
 
 ```bash
-uv run python -m evals.eval_capture   # add --llm to test the NIM parser
-uv run python -m evals.backtest --seeds 5
+uv run python -m evals.report        # every eval; writes evals/results/REPORT.md and evals.json
 uv run ruff check . && uv run pytest -q
 ```
 
