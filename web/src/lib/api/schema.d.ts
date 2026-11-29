@@ -1116,6 +1116,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/routes/{route_id}/twin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Route Twin
+         * @description The route twin as the agent sees it now (office only).
+         */
+        get: operations["get_route_twin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/demo/reset": {
         parameters: {
             query?: never;
@@ -2569,6 +2589,35 @@ export interface components {
             /** Stops */
             stops: components["schemas"]["StopOut"][];
         };
+        /** RouteTwinOut */
+        RouteTwinOut: {
+            /**
+             * Route Id
+             * Format: uuid
+             */
+            route_id: string;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            policy: components["schemas"]["Policy"];
+            /** Shops */
+            shops: components["schemas"]["TwinShopOut"][];
+            /** Lots */
+            lots: components["schemas"]["TwinLotOut"][];
+            /** Cells */
+            cells: components["schemas"]["TwinCellOut"][];
+            /**
+             * Daily
+             * @description Item totals per shop per IST day, last 14 days (admin only)
+             */
+            daily: components["schemas"]["TwinDayOut"][];
+            /** Value At Risk Paise */
+            value_at_risk_paise: number;
+            /** Rates Shown */
+            rates_shown: boolean;
+        };
         /**
          * SaleAnswer
          * @description The owner's one tap: a pack for `line` (kind pack), or yes/no (kind confirm).
@@ -2943,6 +2992,112 @@ export interface components {
             data: {
                 [key: string]: unknown;
             };
+        };
+        /** TwinCellOut */
+        TwinCellOut: {
+            /**
+             * Shop Id
+             * Format: uuid
+             */
+            shop_id: string;
+            /** Item Id */
+            item_id: string;
+            /** Stock */
+            stock: number;
+            /**
+             * Rate Per Day
+             * @description Units a day over the policy window; null for the accountant
+             */
+            rate_per_day?: number | null;
+            /**
+             * Days Of Cover
+             * @description Stock / rate; null when the item doesn't sell or no rates
+             */
+            days_of_cover?: number | null;
+            /**
+             * Running Out
+             * @default false
+             */
+            running_out: boolean;
+        };
+        /** TwinDayOut */
+        TwinDayOut: {
+            /**
+             * Shop Id
+             * Format: uuid
+             */
+            shop_id: string;
+            /** Item Id */
+            item_id: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Qty */
+            qty: number;
+        };
+        /** TwinLotOut */
+        TwinLotOut: {
+            /**
+             * Lot Id
+             * Format: uuid
+             */
+            lot_id: string;
+            /**
+             * Shop Id
+             * Format: uuid
+             */
+            shop_id: string;
+            /** Item Id */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /** Pack */
+            pack: string;
+            /** Batch Code */
+            batch_code: string;
+            /**
+             * Expiry On
+             * Format: date
+             */
+            expiry_on: string;
+            /** Days To Expiry */
+            days_to_expiry: number;
+            /** Qty */
+            qty: number;
+            /** Reserved Qty */
+            reserved_qty: number;
+            /**
+             * Unsold Before Expiry
+             * @description Units still on the shelf at expiry; null without rates
+             */
+            unsold_before_expiry?: number | null;
+            /**
+             * Risk
+             * @description Set when the lot won't sell before expiry (twin.at_risk)
+             */
+            risk?: ("take_back" | "clearance" | "claim" | "expired") | null;
+            /**
+             * Value At Risk Paise
+             * @default 0
+             */
+            value_at_risk_paise: number;
+        };
+        /** TwinShopOut */
+        TwinShopOut: {
+            /**
+             * Shop Id
+             * Format: uuid
+             */
+            shop_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Sharing
+             * @description False: no live data-use consent, so no lots, rates or offers for this shop
+             */
+            sharing: boolean;
         };
         /** UserCreate */
         UserCreate: {
@@ -7100,6 +7255,57 @@ export interface operations {
                 content: {
                     "application/problem+json": unknown;
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_route_twin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                route_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteTwinOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

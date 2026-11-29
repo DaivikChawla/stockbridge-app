@@ -16,6 +16,29 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-11-30 · p27 dashboard shell + live twin · Parv (Claude Code)
+**Branch / PR:** p27-dashboard-shell · PR link in the PR list
+**Done:**
+- **Dashboard app** in `web/` on the generated tokens and API client: phone + **simulated OTP** sign-in for the distributor admin and accountant (owners and drivers are turned away), sidebar at 1280 px, rail from 768 px, top bar + menu sheet on phones, route switcher, command palette (⌘K / Ctrl K: pages, shops, routes, theme, language), light/dark/system theme, English/Hindi/Punjabi (`web/messages/*.json`; hi/pa **need native review**).
+- **Live:** `web/src/lib/live/use-route-live.ts`: WebSocket `/v1/ws/route/{id}` with the token in the first message, resume from the last `seq`, `resync`, close codes, SSE fallback after two failed sockets; events invalidate TanStack Query caches. Verified: a cash sale saved as Sharma's owner showed in the open twin drawer (Tata Salt 10 → 8) and the live line within a second.
+- **Overview:** refusal card (Bread 0712 at Sharma, brand claim), KPI strip with count-up (₹5,018 at risk, 5 lots; moving; expiry avoided; waiting; stock-outs 3), MapLibre map on OSM tiles with the OSM credit and pins by worst lot, Run agent (POST, then follows `agent.*` events; disabled while a cycle is open), what the agent did. 390 px: KPIs 2×2, Run agent pinned.
+- **Route twin:** shops × items grid (row-virtualised, sticky shop column and header, items that need attention first), cells with state icon, units, expiry, batch, rate, days of stock or what happens to it; shop drawer with lots by batch and a 14-day sales chart (today live). Loading skeletons, empty, error with Try again, paused-live states.
+- **Backend:** `GET /v1/routes/{id}/twin` (**ADR-019**, additive): the agent's own twin (rates, cover, at-risk lots, item totals per day). The admin can't read bill lines, so this was the only honest source of rates; the accountant gets stock only. Clients regenerated. Test: `backend/tests/test_twin_api.py`.
+- Tests: vitest 20 (twin maths, live invalidations, message key/placeholder parity, formats); Playwright smoke 5 (`pnpm e2e`, needs API + web): login → overview → twin → drawer, dark via palette, 390 px, Hindi, owner refused. Screenshots: `docs/screens/web/`.
+
+**Not done / next step:**
+- **Vercel deploy skipped** (Amogh's account). Steps in `web/README.md` (root `web/`, `BACKEND_URL`, `NEXT_PUBLIC_WS_URL`).
+- **Daivik:** approve ADR-019 (new read-only endpoint).
+- Native review of hi/pa strings (`web/messages/`).
+- Next dashboard prompts add their pages to `web/src/components/shell/nav.ts` (at-risk lots, agent run, approvals, documents, delivery, what-if, impact, settings).
+- OSM's public tiles are fine for a demo, not for real traffic; pick a tile host before launch.
+
+**Decisions:** ADR-019 (route twin endpoint). Session token in `localStorage` for the prototype. REST through a Next rewrite (no CORS on the API); the socket connects straight to the API.
+**Gates:** web lint ✓ · typecheck ✓ · vitest 20 ✓ · build ✓ · Playwright 5/5 ✓ (local, against Supabase seed) · backend ruff ✓ · pytest 126 passed, 135 skipped locally (Postgres; CI runs them) · plan: codex ✗ (quota) / agy ✗ (headless permission) → own check (`docs/reviews/2026-11-30-p27-plan-decision.md`) · PR: fresh reviewer subagent, 12 findings, 11 fixed (`docs/reviews/2026-11-30-p27-pr-decision.md`) · CI: see the PR
+**Blockers / questions for Daivik:** ADR-019 approval.
+
+---
+
 ## 2026-11-28 · p17 evals v2 · Parv (Claude Code)
 **Branch / PR:** p17-evals · PR link in the PR list
 **Done:**

@@ -795,6 +795,22 @@ data class RoutePlanOut(
     @SerialName("stops") val stops: List<StopOut>,
 )
 
+@Serializable
+data class RouteTwinOut(
+    @SerialName("route_id") val routeId: String,
+    @SerialName("today") val today: String,
+    @SerialName("policy") val policy: Policy,
+    @SerialName("shops") val shops: List<TwinShopOut>,
+    @SerialName("lots") val lots: List<TwinLotOut>,
+    @SerialName("cells") val cells: List<TwinCellOut>,
+    /**
+     * Item totals per shop per IST day, last 14 days (admin only)
+     */
+    @SerialName("daily") val daily: List<TwinDayOut>,
+    @SerialName("value_at_risk_paise") val valueAtRiskPaise: Int,
+    @SerialName("rates_shown") val ratesShown: Boolean,
+)
+
 /**
  * The owner's one tap: a pack for `line` (kind pack), or yes/no (kind confirm).
  */
@@ -997,6 +1013,63 @@ data class TraceLine(
     @SerialName("msg") val msg: String,
     @SerialName("round") val round: Int? = null,
     @SerialName("data") val data: JsonObject? = null,
+)
+
+@Serializable
+data class TwinCellOut(
+    @SerialName("shop_id") val shopId: String,
+    @SerialName("item_id") val itemId: String,
+    @SerialName("stock") val stock: Int,
+    /**
+     * Units a day over the policy window; null for the accountant
+     */
+    @SerialName("rate_per_day") val ratePerDay: Double? = null,
+    /**
+     * Stock / rate; null when the item doesn't sell or no rates
+     */
+    @SerialName("days_of_cover") val daysOfCover: Double? = null,
+    @SerialName("running_out") val runningOut: Boolean = false,
+)
+
+@Serializable
+data class TwinDayOut(
+    @SerialName("shop_id") val shopId: String,
+    @SerialName("item_id") val itemId: String,
+    @SerialName("day") val day: String,
+    @SerialName("qty") val qty: Int,
+)
+
+@Serializable
+data class TwinLotOut(
+    @SerialName("lot_id") val lotId: String,
+    @SerialName("shop_id") val shopId: String,
+    @SerialName("item_id") val itemId: String,
+    @SerialName("item_name") val itemName: String,
+    @SerialName("pack") val pack: String,
+    @SerialName("batch_code") val batchCode: String,
+    @SerialName("expiry_on") val expiryOn: String,
+    @SerialName("days_to_expiry") val daysToExpiry: Int,
+    @SerialName("qty") val qty: Int,
+    @SerialName("reserved_qty") val reservedQty: Int,
+    /**
+     * Units still on the shelf at expiry; null without rates
+     */
+    @SerialName("unsold_before_expiry") val unsoldBeforeExpiry: Int? = null,
+    /**
+     * Set when the lot won't sell before expiry (twin.at_risk)
+     */
+    @SerialName("risk") val risk: String? = null,
+    @SerialName("value_at_risk_paise") val valueAtRiskPaise: Int = 0,
+)
+
+@Serializable
+data class TwinShopOut(
+    @SerialName("shop_id") val shopId: String,
+    @SerialName("name") val name: String,
+    /**
+     * False: no live data-use consent, so no lots, rates or offers for this shop
+     */
+    @SerialName("sharing") val sharing: Boolean,
 )
 
 @Serializable

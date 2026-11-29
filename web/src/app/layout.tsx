@@ -1,10 +1,12 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Noto_Sans, Noto_Sans_Devanagari, Noto_Sans_Gurmukhi } from "next/font/google";
+
+import { Providers } from "@/components/providers";
+import { THEME_SCRIPT } from "@/lib/theme-script";
 
 import messages from "../../messages/en.json";
 import "./globals.css";
 
-// Placeholder shell. Prompt 27 adds locale switching (en, hi, pa).
 // Fonts from design/tokens.json: one Noto family across Latin, Devanagari and Gurmukhi.
 // The Indic faces are not preloaded; their unicode-range loads them only on pages that use the script.
 const notoSans = Noto_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-noto-sans", display: "swap" });
@@ -26,13 +28,22 @@ export const metadata: Metadata = {
   description: messages.meta.description,
 };
 
+export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
+    // The theme class and lang are set before paint by THEME_SCRIPT from saved preferences.
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${notoSans.variable} ${notoDevanagari.variable} ${notoGurmukhi.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body className="min-h-full bg-background text-foreground">
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }
