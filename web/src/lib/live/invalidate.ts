@@ -1,0 +1,49 @@
+import type { EventType } from "@/lib/api/types";
+
+/** TanStack Query keys. One place, so the live hook and the screens agree. */
+export const qk = {
+  me: ["me"] as const,
+  catalogue: ["catalogue"] as const,
+  route: (id: string) => ["route", id] as const,
+  shops: (routeId: string) => ["shops", routeId] as const,
+  twin: (routeId: string) => ["twin", routeId] as const,
+  cycles: (routeId: string) => ["cycles", routeId] as const,
+  cycle: (id: string) => ["cycle", id] as const,
+  moves: (routeId: string) => ["moves", routeId] as const,
+};
+
+export type Invalidation = "all" | readonly (readonly string[])[];
+
+/**
+ * What a live event makes stale (ARCHITECTURE §5 event list). Pure, unit-tested. `resync` and `demo.reset` mean
+ * "fetch everything again"; unknown types change nothing.
+ */
+export function invalidationsFor(type: EventType | "resync", routeId: string): Invalidation {
+  switch (type) {
+    case "resync":
+    case "demo.reset":
+      return "all";
+    case "sale.saved":
+    case "sale.updated":
+    case "stock.changed":
+    case "twin.updated":
+    case "consent.changed":
+      return [qk.twin(routeId)];
+    case "agent.cycle_started":
+    case "agent.step":
+    case "request.created":
+    case "request.answered":
+    case "request.updated":
+    case "document.drafted":
+      return [qk.cycles(routeId), ["cycle"]];
+    case "move.committed":
+    case "move.updated":
+      return [qk.moves(routeId), qk.twin(routeId), qk.cycles(routeId), ["cycle"]];
+    case "route.updated":
+    case "delivery.updated":
+    case "stop.confirmed":
+      return [qk.moves(routeId), qk.twin(routeId)];
+    default:
+      return [];
+  }
+}

@@ -142,3 +142,9 @@ Each entry: context, decision, consequences, status. A change to the stack or th
 - **WhatsApp:** a `MessageSender` seam with a simulated sender (logs key, locale and length; the audit row keeps the text). The real WhatsApp Business Platform sender must send after commit.
 **Consequences.** The live Lyzr path is untested until a key exists (mocked tests only). The TTS cache is per process disk; with more than one instance, move it to object storage. No migration.
 
+
+## ADR-019: A read-only route twin endpoint for the dashboard
+**Status.** Proposed (needs Daivik). Prompt 27.
+**Context.** The dashboard's twin page needs each shop's selling rate, days of cover and what is at risk. The distributor may see "totals and rates, all shops" but **no bill lines** (ARCHITECTURE §8.1), so it cannot read `/v1/sales`, and no endpoint exposed the twin the agent plans with. Computing it in the browser would also duplicate `twin.py` and drift from the agent.
+**Decision.** Add `GET /v1/routes/{route_id}/twin` (office only), built from `twin.store.load_twin`: shops (with their data-use consent state), lots by batch and expiry with `unsold_before_expiry` and the at-risk mode, cells (stock, rate per day, days of cover, `running_out` at 3 days of cover or less when at least one sale is expected before the next van), 14 days of item totals per shop per IST day for the sparkline, and the total value at risk. The **accountant** gets stock and expiry only (no rates, totals or risk), matching the realtime projection. A shop or driver gets 404. Additive: no existing shape changes; clients regenerated.
+**Consequences.** One more read per twin refresh (the dashboard refetches it on `sale.saved`, `stock.changed`, `twin.updated`, move and route events). Rates use the policy window ending at the route's day, so a sale saved today moves stock and today's bar at once and the rate from the next day, as the agent does.
