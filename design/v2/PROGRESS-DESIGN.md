@@ -40,6 +40,7 @@ Branch: `p11b-design-v2`.
 - [ ] **10:00 to 13:00 Step 4:** wildcard D in Stitch (in progress, run by Claude Code through the Stitch MCP, not Amogh)
   - Stitch project "Stockbridge v2 · Wildcard D" on daivikchawla001@gmail.com.
   - **Deviation:** the MCP can't attach images, so the anti-refs went in as a written description from DISLIKES.md.
+  - The MCP made the "Mitti" design system and an F4 draft (`directions/D/raw/`). Then it failed twice: the screen list came back empty and the generate calls timed out. The rest is handed to the Stitch web app: `directions/D/HANDOFF.md` (**needs Daivik or Amogh**).
 - [ ] **10:00 to 10:45 Step 4:** wildcard E in Codex or ChatGPT (**needs Parv**)
   - The paste-ready hand-off is in `design/v2/directions/E/HANDOFF.md`.
 - [ ] **15:00 to 16:00 Step 5:** folders A to E, AI panel
