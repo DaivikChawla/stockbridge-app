@@ -16,6 +16,23 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-03 01:40 · p11b design v2 (steps 0 to 2, step 3 starting) · Daivik (Claude Code)
+**Branch / PR:** p11b-design-v2 · no PR yet (Step 7 opens it)
+**Done:**
+- Design v2 workflow in `design/v2/WORKFLOW.md`. The step-by-step log is `design/v2/PROGRESS-DESIGN.md`; read that first.
+- Tools set up: agy (daivikchawlawork@gmail.com), pnpm 12.23.0, adb, Stitch MCP (user scope), Motion MCP in `.mcp.json`, and skills (impeccable, motion, imagegen-*, m3-expressive-compose). Installed skills are git-ignored; install commands are in PROGRESS-DESIGN.md.
+- Step 1 context pack: `design/v2/BRIEF.md`, `HERO.md`, `DISLIKES.md`, `anti-refs/`.
+- Step 2: `design/v2/MASTER_BRIEF.md`, the paste-ready brief reconciled with HERO.md.
+
+**Not done / next step:** Step 3 (directions A, B, C in Claude Design) and Step 4 (D in Stitch, E by Parv). Then Step 5: the AI panel and the team vote at 18:00. Claude never picks the winner.
+**Decisions:** none yet. The winner and its ADR come in Steps 5 and 7.
+**Gates:** docs only, no code changed · reviewed by codex/agy ✗ (not yet)
+**Blockers / questions for Daivik:**
+- Allow the `gh pr` permission rules, needed for Step 7's PR.
+- Confirm the Stitch API key was made on daivikchawla001@gmail.com.
+
+---
+
 ## 2026-11-30 · p27 dashboard shell + live twin · Parv (Claude Code)
 **Branch / PR:** p27-dashboard-shell · PR link in the PR list
 **Done:**
