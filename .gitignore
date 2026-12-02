@@ -36,3 +36,4 @@ node_modules/
 
 # Cached voice replies (our own message audio, regenerated on demand)
 backend/.cache/
+design/v2/directions/*/.render/
