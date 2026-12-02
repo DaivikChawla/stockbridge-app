@@ -32,9 +32,16 @@ Branch: `p11b-design-v2`.
   - Found: the Horlicks expiry is 17 Jan in the strings (BRAND.md's examples say 12 Dec). The bread claim is ₹272 for 8 units on the dashboard but ₹408 for 12 in one shop string.
 - [x] **Step 2: master brief** (Claude Code)
   - `design/v2/MASTER_BRIEF.md`: the Step 2 brief updated to match HERO.md, ready to paste. The changes are listed at the end of the file.
-- [ ] **10:00 to 14:00 Step 3:** directions A, B, C in Claude Design
-- [ ] **10:00 to 13:00 Step 4:** wildcard D in Stitch
-- [ ] **10:00 to 10:45 Step 4:** wildcard E in Codex or ChatGPT
+- [ ] **10:00 to 14:00 Step 3:** directions A, B, C in Claude Design (in progress)
+  - Pack images (rule 3): 8 AI-generated packshots from Figma's image generation, every label checked. They are cut out with macOS Vision and kept in `design/v2/assets/packs/`; `SOURCES.md` says how each was made.
+  - Three separate canvases (`design/v2/directions/CANVASES.md`). Each direction is designed by its own fresh agent, which sees only the master brief, its own direction block, HERO, DISLIKES and the anti-refs. This stands in for the workflow's "new chat per direction".
+  - Every direction delivers the same files (`directions/CONTRACT.md`). The three follow-ups are the workflow's suggested ones, applied in order.
+  - PNGs come from `design/v2/tools/render.mjs`, which renders the canvas files with headless Chrome.
+- [ ] **10:00 to 13:00 Step 4:** wildcard D in Stitch (in progress, run by Claude Code through the Stitch MCP, not Amogh)
+  - Stitch project "Stockbridge v2 · Wildcard D" on daivikchawla001@gmail.com.
+  - **Deviation:** the MCP can't attach images, so the anti-refs went in as a written description from DISLIKES.md.
+- [ ] **10:00 to 10:45 Step 4:** wildcard E in Codex or ChatGPT (**needs Parv**)
+  - The paste-ready hand-off is in `design/v2/directions/E/HANDOFF.md`.
 - [ ] **15:00 to 16:00 Step 5:** folders A to E, AI panel
 - [ ] **18:00 to 19:00 Step 5:** real-size test, scores, team picks 1 winner
 
