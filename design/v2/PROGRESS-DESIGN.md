@@ -30,6 +30,8 @@ Branch: `p11b-design-v2`.
   - `design/v2/DISLIKES.md`: what makes the current look read as a mock-up, from the four screenshots.
   - `design/v2/anti-refs/`: the 4 PNGs (shop home, counter outcomes, dashboard mock-up, built web overview).
   - Found: the Horlicks expiry is 17 Jan in the strings (BRAND.md's examples say 12 Dec). The bread claim is ₹272 for 8 units on the dashboard but ₹408 for 12 in one shop string.
+- [x] **Step 2: master brief** (Claude Code)
+  - `design/v2/MASTER_BRIEF.md`: the Step 2 brief updated to match HERO.md, ready to paste. The changes are listed at the end of the file.
 - [ ] **10:00 to 14:00 Step 3:** directions A, B, C in Claude Design
 - [ ] **10:00 to 13:00 Step 4:** wildcard D in Stitch
 - [ ] **10:00 to 10:45 Step 4:** wildcard E in Codex or ChatGPT
