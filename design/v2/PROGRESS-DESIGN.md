@@ -24,7 +24,12 @@ Branch: `p11b-design-v2`.
   - Load check: `/motion` and `/impeccable` both load.
   - Installed skills are git-ignored (`.gitignore:23`). Each teammate installs them with the same commands.
 - [x] **9:00 Amogh:** skipped. No product photos; mock-ups use web or AI-generated pack images, cut out on white.
-- [ ] **9:30 Step 1:** context pack (BRIEF.md, HERO.md, DISLIKES.md, anti-refs/)
+- [x] **9:30 Step 1: context pack** (Claude Code, no app code changed)
+  - `design/v2/BRIEF.md`: one page, under 450 words.
+  - `design/v2/HERO.md`: the four frames, every visible string in English and Hindi with its `strings.js` key, every number, the state. It ends with 8 differences from the master brief; HERO wins.
+  - `design/v2/DISLIKES.md`: what makes the current look read as a mock-up, from the four screenshots.
+  - `design/v2/anti-refs/`: the 4 PNGs (shop home, counter outcomes, dashboard mock-up, built web overview).
+  - Found: the Horlicks expiry is 17 Jan in the strings (BRAND.md's examples say 12 Dec). The bread claim is ₹272 for 8 units on the dashboard but ₹408 for 12 in one shop string.
 - [ ] **10:00 to 14:00 Step 3:** directions A, B, C in Claude Design
 - [ ] **10:00 to 13:00 Step 4:** wildcard D in Stitch
 - [ ] **10:00 to 10:45 Step 4:** wildcard E in Codex or ChatGPT
