@@ -55,3 +55,9 @@ Branch: `p11b-design-v2`.
 
 - [ ] Step 8 addenda appended to build prompts 18 to 30
 - [ ] 10 to 11 Dec: final polish pass per surface
+
+## Decisions taken during the run
+- **3 Dec, Daivik: English is the default language. Kannada replaces Punjabi** (the Bengaluru judges).
+  - Drafted as ADR-020 in `docs/DECISIONS.md`, status Proposed, waiting for Daivik's approval.
+  - The running directions continue unchanged, with Hindi phone frames.
+  - Step 6 checks the winner's Kannada coverage. Step 7 swaps Gurmukhi for Kannada in the tokens.
