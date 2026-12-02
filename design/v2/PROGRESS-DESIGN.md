@@ -41,8 +41,14 @@ Branch: `p11b-design-v2`.
   - Stitch project "Stockbridge v2 · Wildcard D" on daivikchawla001@gmail.com.
   - **Deviation:** the MCP can't attach images, so the anti-refs went in as a written description from DISLIKES.md.
   - The MCP made the "Mitti" design system and an F4 draft (`directions/D/raw/`). Then it failed twice: the screen list came back empty and the generate calls timed out. The rest is handed to the Stitch web app: `directions/D/HANDOFF.md` (**needs Daivik or Amogh**).
-- [ ] **10:00 to 10:45 Step 4:** wildcard E in Codex or ChatGPT (**needs Parv**)
-  - The paste-ready hand-off is in `design/v2/directions/E/HANDOFF.md`.
+- [x] **10:00 to 10:45 Step 4:** wildcard E in Codex (Claude Code ran Codex CLI image generation on Daivik's ChatGPT account; Daivik approved this, so Parv was not needed)
+  - Akhbaar (editorial) direction, in `design/v2/directions/E/`:
+    - F1, F2 and F4 at 412 × 915;
+    - F3 and F3-alt (dark) at 1586 × 992;
+    - the style sheet;
+    - NOTES-mobile.md and NOTES-web.md (palette, fonts and type scale).
+  - Hindi checked word by word against HERO; all correct. The issues for the panel are in `E/CHECK.md`: F1's clock, a red rule on F4's banner, 1× phone images, and a soft gradient on the plan ribbons.
+  - No Moments board. The motion notes are in NOTES-mobile.md.
 - [ ] **15:00 to 16:00 Step 5:** folders A to E, AI panel
 - [ ] **18:00 to 19:00 Step 5:** real-size test, scores, team picks 1 winner
 
