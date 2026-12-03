@@ -29,20 +29,14 @@ At the shop counter, an old phone listens to what customers ask for ("ek Surf, e
 
 **Why this matters now.** This is our entry for a national hackathon (Tech4Bharat). The finale is live on stage in Bengaluru: the shop app on a Samsung Galaxy S24, the dashboard on a projector. The judges decide in seconds whether this is a real product or a student prototype. They score the quality of the AI, the working prototype and the innovation. The agent's judgement (detect, refuse, plan, ask, re-plan) is the heart of it, and the design should make that judgement visible and memorable.
 
-**What I want from you.** Several genuinely different visual directions for this product, each one a complete, confident point of view, so I can choose. Not variations of one idea. Name each direction. For each, show at least:
-- the shop counter at the moment of the one-tap question;
-- the shop's requests inbox (a return of 9 Horlicks for a ₹2,160 credit note);
-- the dashboard overview the morning after the agent ran;
-- the driver's route right after it changed live.
-
-Show it in a second language too, so I can see it holds up beyond English. Show the moments that should move, and how. Then tell me what makes each direction work and its biggest risk.
+**What I want from you.** Show me several genuinely different directions for this product, so I can choose, and make each one your best work. Which screens, moments and details you show, and how, is entirely up to you. Do whatever you think will make this extraordinary.
 
 **Context attached.**
-- `HERO.md` has the real content for these screens: names, numbers and strings in English and Hindi. Use it so the designs feel real; you can restructure and reword the English freely.
+- `HERO.md` has real content from the product (names, numbers, strings in English and Hindi), if you want it. Use as much or as little as you like.
 - The four screenshots are our current design. The team finds it flat, beige and forgettable, like a wireframe, not a shipped product. Don't iterate on it.
-- The logo mark is ours; keep or evolve it as you see fit.
+- The logo mark is ours; keep it, evolve it or ignore it.
 
-The bar: something a top funded Indian startup would be proud to ship in 2026, and that a judge remembers after twenty other demos. Go as far as you think is right.
+You have full creative freedom. No rules from me beyond this: make it the best you can.
 
 ---
 
