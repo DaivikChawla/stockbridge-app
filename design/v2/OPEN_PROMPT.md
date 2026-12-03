@@ -1,16 +1,21 @@
-# One open prompt for Claude Design
+# The Claude Design prompt (final, 3 Dec)
 
-Paste everything between the two rules into a new Claude Design chat. Use the newest Opus at the highest effort.
-
-Attach:
-- `design/v2/HERO.md`: the real content of every frame;
-- the 4 PNGs in `design/v2/anti-refs/`: our current look;
-- `design/brand/logo/mark.svg`;
-- optionally, a few pack shots from `design/v2/assets/packs/`.
+## How to run it
+- **Where:** a new Claude Design project. No design system is saved on our account (checked 3 Dec), so it starts clean. If Claude Design ever offers to attach a design system, say no.
+- **Model:** Claude Opus 5.5.
+- **Effort:** the highest the picker offers. Anthropic's guide calls max a setting for work where it has been shown to help. This is a one-off run where quality is the only thing that matters, so we take it.
+- **Attach:**
+  - `design/v2/HERO.md`;
+  - `design/brand/logo/mark.svg` (or the PNG);
+  - optionally, 3 or 4 pack images from `design/v2/assets/packs/`.
+- **Do not attach the 4 screenshots of our current look in the first message.** Opus 5.5 copies what it sees very well, and they are beige, which is also its default house style. The prompt describes them in words instead. Keep them for a follow-up if a direction drifts back toward them.
+- **Paste** only the text between the two rules.
+- **Skills and MCP connectors:** none to add. Claude Design's documented inputs are uploads, linked repos and design systems. The help pages don't say whether skills apply, so don't rely on them.
+- **Afterwards:** follow-ups are at the end of this file. The sources for every choice are in `PROMPT_RESEARCH.md`.
 
 ---
 
-I want you to design Stockbridge, and I'm giving you full creative freedom. Surprise me.
+Design Stockbridge. You have full creative freedom, and I'd rather see you take a real swing than play it safe.
 
 **What it is.** Stockbridge is an AI agent that saves small Indian grocery shops (kiranas) from losing money on stock that expires on their shelves.
 - A distributor's van visits about eight kiranas on a route every week.
@@ -27,20 +32,26 @@ At the shop counter, an old phone listens to what customers ask for ("ek Surf, e
 2. **Delivery app (Android).** The van driver outdoors: today's stops in order, live when the plan changes.
 3. **Distributor dashboard (web).** The distributor at a laptop: what's at risk, the plan, owners' answers, what the agent did and why, and rupees saved.
 
-**Why this matters now.** This is our entry for a national hackathon (Tech4Bharat). The finale is live on stage in Bengaluru: the shop app on a Samsung Galaxy S24, the dashboard on a projector. By the time they see ours, the judges will have watched dozens of student demos built from the same templates and dashboards. They decide in seconds whether this is a real product or a student prototype. They score the quality of the AI, the working prototype and the innovation. The agent's judgement (detect, refuse, plan, ask, re-plan) is the heart of it, and the design should make that judgement visible and memorable.
+**Why this matters.** This is our entry for a national hackathon (Tech4Bharat). The finale is live on stage in Bengaluru: the shop app on a Samsung Galaxy S24, the dashboard on a projector. By the time they see ours, the judges will have watched dozens of student demos built from the same templates and dashboards. They decide in seconds whether this is a real product or a student prototype. They score the quality of the AI, the working prototype and the innovation. The agent's judgement (detect, refuse, plan, ask, re-plan) is the heart of it, and the design should make that judgement visible and memorable.
 
-**What I want from you.** Show me several directions that genuinely disagree with each other, so I can choose, and make each one your best work. Give each at least one moment that is genuinely hard to make, something a judge would photograph and an engineer would send to a friend, and that grows out of what the agent actually does rather than being decoration on top. Which screens, moments and details you show, and how, is entirely up to you. Do whatever you think will make this extraordinary.
+**What I want.** Several directions that genuinely disagree with each other, not variations of one idea, so my team can choose one. Spread them wide, from the confidently familiar to the genuinely risky. Make each one your best work. Give each at least one moment that is genuinely hard to make, something a judge would photograph and an engineer would send to a friend, and that grows out of what the agent actually does rather than being decoration on top. Which screens, moments and details you show, and how, is entirely up to you.
 
-**Context attached.**
-- `HERO.md` has real content from the product (names, numbers, strings in English and Hindi), if you want it. Use as much or as little as you like.
-- The four screenshots are our current design. The team finds it flat, beige and forgettable, like a wireframe, not a shipped product. Don't iterate on it.
-- The logo mark is ours; keep it, evolve it or ignore it.
+HERO.md has real names, numbers and strings (English and Hindi) from the product. Use as much or as little as you like. The logo mark is ours: keep it, evolve it or ignore it.
 
-You have full creative freedom. No rules from me beyond this: make it the best you can.
+Our current design is warm beige cards on a cream background, an ink-blue accent, a ledger feel, every card the same weight. The team finds it flat and forgettable, like a wireframe, not a shipped product. Leave it behind.
+
+One more thing. Left to its defaults, AI design keeps landing on the same few looks: cream or off-white backgrounds; serif headlines with italic accent words; terracotta, amber or purple accents; numbered "01 / 02" section labels; small monospace labels; pill-shaped buttons everywhere; Inter or Space Grotesk. Treat these as off the table by default. If a direction's idea genuinely needs one, use it and say why.
+
+For each direction, give it a name and note its fonts and key colours, so we can build the one we pick.
 
 ---
 
-## Notes for us (not part of the prompt)
-- English is the default language (Daivik, 3 Dec). The third language (Kannada or Punjabi) waits on ADR-020, so the prompt says "a regional language".
-- This replaces the narrow A to C direction blocks. The team found those results over-constrained.
-- The partial A, B and C drafts and the D and E work stay in `directions/` for reference.
+## Follow-ups for after the first round (use as needed)
+- **Branch without losing work:** "Save what we have and try a completely different approach for [direction]." Claude Design has no version history, so save first.
+- **Combine:** "Use [direction X] as the base and bring in [specific thing] from [direction Y]."
+- **Self-review:**
+  - "Pretend you're a kirana owner seeing this for the first time at a busy counter. Where would you get confused?"
+  - "Look at the dashboard as a judge at the back of a hall, on a projector. What can't you read, and what doesn't land?"
+- **If defaults crept in:** name the exact pattern ("the italic accent words", "the cream background") and ask for an on-purpose alternative. Anthropic's guide says naming the pattern works much better than "make it less generic".
+- **If you want the old look as a reference:** attach the 4 PNGs from `design/v2/anti-refs/` with "This is what we're moving away from."
+- **The other language:** "Show [direction]'s counter screen in Hindi, using the strings in HERO.md."
