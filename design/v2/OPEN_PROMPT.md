@@ -6,7 +6,6 @@
 - **Effort:** the highest the picker offers. Anthropic's guide calls max a setting for work where it has been shown to help. This is a one-off run where quality is the only thing that matters, so we take it.
 - **Attach:**
   - `design/v2/HERO.md`;
-  - `design/brand/logo/mark.svg` (or the PNG);
   - optionally, 3 or 4 pack images from `design/v2/assets/packs/`.
 - **Do not attach the 4 screenshots of our current look in the first message.** Opus 5.5 copies what it sees very well, and they are beige, which is also its default house style. The prompt describes them in words instead. Keep them for a follow-up if a direction drifts back toward them.
 - **Paste** only the text between the two rules.
@@ -36,7 +35,9 @@ At the shop counter, an old phone listens to what customers ask for ("ek Surf, e
 
 **What I want.** Several directions that genuinely disagree with each other, not variations of one idea, so my team can choose one. Spread them wide, from the confidently familiar to the genuinely risky. Make each one your best work. Give each at least one moment that is genuinely hard to make, something a judge would photograph and an engineer would send to a friend, and that grows out of what the agent actually does rather than being decoration on top. Which screens, moments and details you show, and how, is entirely up to you.
 
-HERO.md has real names, numbers and strings (English and Hindi) from the product. Use as much or as little as you like. The logo mark is ours: keep it, evolve it or ignore it.
+HERO.md has real names, numbers and strings (English and Hindi) from the product. Use as much or as little as you like.
+
+We also need a new logo. We're throwing away the current one, so start from nothing. Give each direction its own mark and wordmark, born from the same idea as the rest of it, with the same full freedom. Show it at real sizes too: the app icon on an Android home screen, the dashboard header, and big on a stage slide.
 
 Our current design is warm beige cards on a cream background, an ink-blue accent, a ledger feel, every card the same weight. The team finds it flat and forgettable, like a wireframe, not a shipped product. Leave it behind.
 
