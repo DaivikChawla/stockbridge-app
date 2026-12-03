@@ -16,6 +16,35 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-03 02:30 · p11b design v2 (steps 3 and 4, paused at the usage limit) · Daivik (Claude Code)
+**Branch / PR:** p11b-design-v2 · no PR yet
+**Done:**
+- **Pack images:** 8 AI-generated pack shots, made with Figma image generation and cut out with macOS Vision, in `design/v2/assets/packs/` (`SOURCES.md` says how).
+- **Tooling:** a canvas renderer (`design/v2/tools/render.mjs`), a strings dumper (`tools/strings.cjs`) and the A to C output contract (`directions/CONTRACT.md`).
+- **Canvases:** three Claude Design canvases, listed in `directions/CANVASES.md`. Nothing is published to them yet.
+- **Directions A, B and C:** partial drafts in `directions/A|B|C/canvas/project/` and PNGs. All three designer agents stopped at the 5-hour limit, mid-follow-up. The team then judged the results over-constrained.
+- **Wildcard D (Stitch):** the "Mitti" design system and an F4 draft. The Stitch MCP failed twice (empty screen list, timeouts), so the rest is handed to the web app in `directions/D/HANDOFF.md`.
+- **Wildcard E (Codex image generation, "Akhbaar"):** complete, with F1, F2, F4, F3 light and dark, and the style sheet. Hindi checked word by word against HERO; the issues are in `directions/E/CHECK.md`.
+- **New approach (Daivik):** one open, low-restriction prompt for Claude Design in `design/v2/OPEN_PROMPT.md`, asking for several named directions to choose from.
+
+**Not done / next step:**
+1. Daivik runs `design/v2/OPEN_PROMPT.md` in Claude Design (newest Opus, highest effort) with the listed attachments.
+2. Optionally, finish D in Stitch web.
+3. Then Step 5: put the chosen candidates in blind folders, run the AI panel (Codex and agy) and the team vote. Claude never picks the winner.
+4. Don't resume the A, B and C agents unless Daivik asks.
+
+**Decisions:**
+- English is the default language.
+- Kannada replaces Punjabi: **ADR-020, Proposed**, needs Daivik's approval and a choice on the Patiala story, option (a) or (b).
+
+**Gates:** docs and design files only, no app code changed · reviewed by codex/agy ✗
+**Blockers / questions for Daivik:**
+- Approve or change ADR-020.
+- Run the open prompt.
+- Allow the `gh pr` permission rules before Step 7's PR.
+
+---
+
 ## 2026-12-03 01:40 · p11b design v2 (steps 0 to 2, step 3 starting) · Daivik (Claude Code)
 **Branch / PR:** p11b-design-v2 · no PR yet (Step 7 opens it)
 **Done:**

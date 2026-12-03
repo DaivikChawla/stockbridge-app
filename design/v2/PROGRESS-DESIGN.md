@@ -32,7 +32,7 @@ Branch: `p11b-design-v2`.
   - Found: the Horlicks expiry is 17 Jan in the strings (BRAND.md's examples say 12 Dec). The bread claim is ₹272 for 8 units on the dashboard but ₹408 for 12 in one shop string.
 - [x] **Step 2: master brief** (Claude Code)
   - `design/v2/MASTER_BRIEF.md`: the Step 2 brief updated to match HERO.md, ready to paste. The changes are listed at the end of the file.
-- [ ] **10:00 to 14:00 Step 3:** directions A, B, C in Claude Design (in progress)
+- [ ] **10:00 to 14:00 Step 3:** directions A, B, C in Claude Design (**paused**: all three agents hit the usage limit mid-follow-up. The team judged the results over-constrained, so Daivik will run `design/v2/OPEN_PROMPT.md`, one open prompt in Claude Design, instead.)
   - Pack images (rule 3): 8 AI-generated packshots from Figma's image generation, every label checked. They are cut out with macOS Vision and kept in `design/v2/assets/packs/`; `SOURCES.md` says how each was made.
   - Three separate canvases (`design/v2/directions/CANVASES.md`). Each direction is designed by its own fresh agent, which sees only the master brief, its own direction block, HERO, DISLIKES and the anti-refs. This stands in for the workflow's "new chat per direction".
   - Every direction delivers the same files (`directions/CONTRACT.md`). The three follow-ups are the workflow's suggested ones, applied in order.
