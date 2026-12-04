@@ -11,7 +11,7 @@ export function Brand({ compact = false, className }: { compact?: boolean; class
   if (compact) {
     return (
       <span className={cn("inline-flex", className)}>
-        <svg role="img" aria-label={t("brand")} viewBox="0 0 108 108" className="size-8 shrink-0 rounded-md bg-haldi text-ink">
+        <svg role="img" aria-label={t("brand")} viewBox="0 0 108 108" className="size-8 shrink-0 rounded-md bg-brand text-on-brand">
           <g transform="translate(25.14 85.16) scale(0.42)"><path d="M 11,-27 C 13,-16 23,-10 39,-10 C 55,-10 67,-16 67,-29 C 67,-42 55,-47.5 40,-51 C 26,-54 13,-58 13,-71 C 13,-82 23,-90 39,-90 C 58,-90 66,-139 88,-139 C 100,-139 108,-131 108,-114 L 108,-30 C 108,-16 115,-11 128,-11 L 138,-11" fill="none" stroke="currentColor" strokeWidth="26" strokeLinecap="butt" strokeLinejoin="round" /><path d="M 86,-89 L 136,-89" fill="none" stroke="currentColor" strokeWidth="26" strokeLinecap="butt" strokeLinejoin="round" /></g>
         </svg>
       </span>

@@ -64,8 +64,8 @@
   --sb-tertiary-fixed-dim: #C3C5EE;
   --sb-on-tertiary-fixed: #1E2160;
   --sb-on-tertiary-fixed-variant: #2E3275;
-  --sb-brand: #1E2230;
-  --sb-on-brand: #D99A1E;
+  --sb-brand: #D99A1E;
+  --sb-on-brand: #1E2230;
   --sb-success: #1E7A4C;
   --sb-on-success: #FFFFFF;
   --sb-success-container: #D6EBDD;
@@ -103,7 +103,7 @@
   --sb-chart-4: #B83518;
   --sb-chart-5: #8A5A00;
   --sb-chart-6: #545A6E;
-  --sb-font-sans: var(--font-anek-latin, "Anek Latin"), var(--font-anek-devanagari, "Anek Devanagari"), system-ui, sans-serif;
+  --sb-font-sans: var(--font-anek-latin, "Anek Latin"), var(--font-anek-devanagari, "Anek Devanagari"), var(--font-anek-gurmukhi, "Anek Gurmukhi"), system-ui, sans-serif;
   --sb-font-hand: var(--font-kalam, "Kalam"), cursive;
   --sb-font-code: "tnum" 1, "zero" 1;
   --sb-font-numeric: "tnum" 1, "lnum" 1;
@@ -306,7 +306,7 @@
 .dark {
   --background: var(--sb-surface);
   --foreground: var(--sb-on-surface);
-  --card: var(--sb-surface-container);
+  --card: var(--sb-card);
   --card-foreground: var(--sb-on-surface);
   --popover: var(--sb-surface-container-high);
   --popover-foreground: var(--sb-on-surface);
@@ -587,6 +587,16 @@
   --text-label-small--letter-spacing: 0;
   --text-label-small--line-height: 1.3125rem;
   letter-spacing: 0;
+}
+
+/* Anek width per type style (Tailwind's text utilities cannot carry font-stretch). */
+.text-display-large,
+.text-display-medium,
+.text-display-small,
+.text-headline-large,
+.text-headline-medium,
+.text-headline-small {
+  font-stretch: 125%;
 }
 
 /* Money and counts. */

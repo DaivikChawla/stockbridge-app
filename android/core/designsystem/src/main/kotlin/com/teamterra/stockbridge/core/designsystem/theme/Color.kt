@@ -159,8 +159,8 @@ data class StockbridgeColors(
 
 val StockbridgeLightColors =
     StockbridgeColors(
-        brand = Color(0xFF1E2230),
-        onBrand = Color(0xFFD99A1E),
+        brand = Color(0xFFD99A1E),
+        onBrand = Color(0xFF1E2230),
         success = Color(0xFF1E7A4C),
         onSuccess = Color(0xFFFFFFFF),
         successContainer = Color(0xFFD6EBDD),

@@ -410,7 +410,7 @@ const web = {};
   const shadcn = [
     ["background", "surface"],
     ["foreground", "on-surface"],
-    ["card", "surface-container"],
+    ["card", "card"],
     ["card-foreground", "on-surface"],
     ["popover", "surface-container-high"],
     ["popover-foreground", "on-surface"],
@@ -505,7 +505,7 @@ const web = {};
 :root,
 .light {
 ${vars("light")}
-  --sb-font-sans: var(${fontVar(f.latin)}, "${f.latin}"), var(${fontVar(f.devanagari)}, "${f.devanagari}"), ${f.fallback};
+  --sb-font-sans: var(${fontVar(f.latin)}, "${f.latin}"), var(${fontVar(f.devanagari)}, "${f.devanagari}"), var(${fontVar(f.gurmukhi)}, "${f.gurmukhi}"), ${f.fallback};
   --sb-font-hand: var(${fontVar(f.hand)}, "${f.hand}"), cursive;
   --sb-font-code: ${tokens.type.roles.code.fontFeatureSettings};
   --sb-font-numeric: ${tokens.type.numeric.fontFeatureSettings};
@@ -562,6 +562,14 @@ ${Object.entries(strip(tokens.motion.easing)).map(([k, v]) => `  --ease-${kebab(
 :lang(pa) {
 ${indicOverrides}
   letter-spacing: 0;
+}
+
+/* Anek width per type style (Tailwind's text utilities cannot carry font-stretch). */
+${Object.entries(scale)
+  .filter(([, s]) => (s.width ?? 100) !== 100)
+  .map(([n]) => `.text-${kebab(n)}`)
+  .join(",\n")} {
+  font-stretch: ${tokens.type.width.wide}%;
 }
 
 /* Money and counts. */
