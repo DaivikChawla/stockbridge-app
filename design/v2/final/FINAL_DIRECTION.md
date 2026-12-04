@@ -1,4 +1,4 @@
-# Final design direction: "Bahi" (5 Dec, Claude's recommendation; awaiting Daivik's approval)
+# Final design direction: "Bahi" (5 Dec; approved by Daivik on 5 Dec to render)
 
 ## The idea in one line
 Stockbridge looks like the **paper of the kirana trade**:
