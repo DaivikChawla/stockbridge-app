@@ -1,0 +1,290 @@
+@font-face {
+  font-family: DM;
+  src: url(fonts/dm.ttf);
+  font-weight: 100 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: Plex;
+  src: url(fonts/plex.ttf);
+  font-display: swap;
+}
+@font-face {
+  font-family: Archivo;
+  src: url(fonts/archivo.ttf);
+  font-weight: 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Bricolage;
+  src: url(fonts/bricolage.ttf);
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: Cormorant;
+  src: url(fonts/cormorant.ttf);
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Cormorant;
+  src: url(fonts/cormorant-italic.ttf);
+  font-style: italic;
+  font-weight: 300 700;
+  font-display: swap;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  font-family: DM, Arial, sans-serif;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.35;
+}
+body {
+  background: #222321;
+}
+.viewport {
+  margin: auto;
+  position: relative;
+}
+.stage {
+  position: relative;
+  transform-origin: 0 0;
+  background: var(--paper);
+  overflow: hidden;
+}
+.desktop .viewport,
+.desktop .stage {
+  width: 1440px;
+  height: 900px;
+}
+.mobile .viewport,
+.mobile .stage {
+  width: 360px;
+  height: 780px;
+}
+.stage > section {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  background: var(--paper);
+  overflow: hidden;
+}
+[hidden] {
+  display: none !important;
+}
+.placed {
+  position: absolute;
+}
+h1,
+h2,
+h3,
+p,
+figure,
+dl,
+dd {
+  margin: 0;
+}
+img {
+  display: block;
+  max-width: 100%;
+}
+h1,
+h2,
+h3 {
+  line-height: 1.02;
+}
+a {
+  color: inherit;
+  text-underline-offset: 4px;
+}
+a:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--focus, var(--ink));
+  outline-offset: 3px;
+}
+a:hover {
+  text-decoration: underline;
+}
+::selection {
+  background: var(--ink);
+  color: var(--paper);
+}
+button,
+input {
+  font: inherit;
+}
+.button {
+  min-height: 48px;
+  padding: 12px 19px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  text-decoration: none;
+  font-weight: 700;
+  line-height: 1.15;
+  border: 1.5px solid var(--ink);
+}
+.primary {
+  background: var(--ink);
+  color: var(--paper);
+}
+.secondary {
+  background: transparent;
+  color: var(--ink);
+}
+.mobile .button {
+  width: 100%;
+}
+.mobile .delivery-primary .button {
+  min-height: 64px;
+}
+.meta,
+.foot,
+.location,
+.appname,
+.headroute,
+.headrole {
+  font-family: Plex, monospace;
+  font-weight: 400;
+}
+.meta {
+  font-size: 13px;
+}
+.deskhead,
+.mobhead {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  border-bottom: 1px solid var(--rule);
+}
+.deskhead {
+  height: 72px;
+  margin: 0 44px;
+}
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 28px;
+  font-weight: 760;
+  line-height: 1;
+  letter-spacing: -1.25px;
+}
+.wordmark img {
+  width: 35px;
+  height: 35px;
+}
+.headrole,
+.headroute {
+  font-size: 14px;
+}
+.headrole {
+  border-left: 1px solid var(--rule);
+  padding-left: 19px;
+}
+.headroute,
+.appname {
+  margin-left: auto;
+}
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--rule);
+  padding-top: 11px;
+  font-size: 12px;
+}
+.mobhead {
+  height: 58px;
+  margin: 0 20px;
+  gap: 5px;
+}
+.mobhead .wordmark {
+  font-size: 21px;
+  gap: 6px;
+  letter-spacing: -0.8px;
+}
+.mobhead .wordmark img {
+  width: 27px;
+  height: 27px;
+}
+.appname,
+.location {
+  font-size: 12px;
+}
+.location {
+  margin: 12px 20px 0;
+}
+.mobilefoot {
+  text-align: center;
+}
+.mobilefoot .meta {
+  font-size: 11px;
+}
+.navline {
+  display: block;
+  width: 82px;
+  height: 3px;
+  background: var(--ink);
+  margin: 6px auto 0;
+  border-radius: 5px;
+}
+.datarow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  border-top: 1px solid var(--rule);
+  padding: 10px 0;
+}
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  font-weight: 650;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage > section:target,
+  .stage > section.active {
+    animation: reveal 0.25s ease-out;
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0.7;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+@media print {
+  body {
+    background: var(--paper);
+  }
+  .viewport,
+  .stage {
+    transform: none !important;
+    margin: 0 !important;
+  }
+  a {
+    text-decoration: none;
+  }
+}
+.wordmark .brandmark {
+  width: 35px;
+  height: 35px;
+  flex: none;
+}
+.mobhead .wordmark .brandmark {
+  width: 27px;
+  height: 27px;
+}
