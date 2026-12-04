@@ -1,5 +1,7 @@
 # Combine prompt for Claude Design (5 Dec)
 
+> **Superseded (5 Dec).** Replaced by `design/v2/final/FINAL_DIRECTION.md` and `design/v2/final/PROMPT.md`, after the blind look-and-feel panel.
+
 **How to run it:**
 - Start a **new** Claude Design chat, using Opus 5.5 at the highest effort.
 - **Attach** these files from `design/v2/synthesis/refs/`:

@@ -1,5 +1,7 @@
 # Review of the team's picks, and a "best of" plan (5 Dec)
 
+> **Superseded (5 Dec).** Replaced by `design/v2/final/FINAL_DIRECTION.md` and `design/v2/final/PROMPT.md`, after the blind look-and-feel panel.
+
 **The team's ranking (Daivik, corrected 5 Dec):**
 1. **Bahi**, clearly first.
 2. Then Almari, Kaanch and Mandi.

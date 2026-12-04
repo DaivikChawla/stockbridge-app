@@ -61,3 +61,29 @@ The two looks the team liked most, Bahi and Crease, are the two looks the blind 
    - **Crease**, with Bahi's stamp, slips and circles brought in. Both reviewers proposed this.
 2. **How much of Bahi's material to keep:** the full ledger paper, serif and red handwriting; or only its mechanics (the stamp, the slips, the circles) drawn in the base's type.
 3. **Whether Bol's yellow** joins as an alert colour.
+
+## Claude's own look-and-feel ranking (not blind)
+Claude knew the team's picks, so this ranking is not blind. It was scored on the same six criteria, from the boards and from playing the motion.
+
+1. Bahi
+2. Crease
+3. Bol
+4. Barni
+5. Loop
+6. Chase
+7. Rushes
+8. Fuse
+9. Clickfit
+10. Almari
+11. Tarazu
+12. Mandi
+13. Mausam
+14. Rishta
+15. Docket
+16. Chaal
+17. Pados
+18. Graft
+19. Kaanch
+
+## Recommendation
+See `design/v2/final/FINAL_DIRECTION.md`. Bahi's paper world is the base. Crease's carton and label join it as objects of the same trade. The pieces from the other picks are redrawn in that one type system and palette. It awaits Daivik's approval.
