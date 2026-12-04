@@ -1,0 +1,12 @@
+- [Ledger Ligature](wordmark-1-ledger-ligature.png) joins the **c** and **k** in a single stroke across angular ink-blue slab lettering.
+- [Red Stitch](wordmark-2-red-stitch.png) gives rounded munim-red lettering a stitch-like loop in the descender of the **g**.
+- [Counter Cut](wordmark-3-counter-cut.png) cuts mirrored diagonal notches into the counters of **b** and **d** in stamp-green lettering.
+- [Ink Flick](wordmark-4-ink-flick.png) ends a ledger-pen wordmark with a tapered upswing from the final **e**.
+- [Folded S](monogram-1-folded-s.png) carves diagonal folds into a bold ink-blue ribbon **S**.
+- [Stamp S](monogram-2-stamp-s.png) sets a chisel-ended cream **S** into a rounded munim-red stamp.
+- [Shared Spine](monogram-3-shared-spine.png) fuses the sweep of an **S** with the bowls and upright of a **B** in stamp green.
+- [Register S](monogram-4-register-s.png) joins ink-blue and munim-red halves of an **S** at a diagonal seam.
+- [Painted Counter](illustrative-1-painted-counter.png) follows an upward sign-painter’s brushstroke in munim red with haldi-yellow accents.
+- [Matchbox Label](illustrative-2-matchbox-label.png) uses a stepped red border and block-print corners around green lettering on haldi yellow.
+- [Khata Imprint](illustrative-3-khata-imprint.png) sets old-style lettering inside a grainy green bahi-khata stamp outline.
+- [Bazaar Headline](illustrative-4-bazaar-headline.png) gives Latin lettering a Devanagari-inspired headline rhythm with haldi-yellow accents.
