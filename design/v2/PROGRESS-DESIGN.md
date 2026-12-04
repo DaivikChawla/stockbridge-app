@@ -64,6 +64,7 @@ Branch: `p11b-design-v2`.
 - [ ] 10 to 11 Dec: final polish pass per surface
 
 ## Decisions taken during the run
+- **3 Dec, Daivik: directions A to E rejected.** They looked "very trash" and were over-constrained by the brief. Replaced by one open Claude Design prompt (`OPEN_PROMPT.md`). The reasons are in `directions/README.md`. Step 5 judges only the new directions.
 - **3 Dec, Daivik: English is the default language. Kannada replaces Punjabi** (the Bengaluru judges).
   - Drafted as ADR-020 in `docs/DECISIONS.md`, status Proposed, waiting for Daivik's approval.
   - The running directions continue unchanged, with Hindi phone frames.
