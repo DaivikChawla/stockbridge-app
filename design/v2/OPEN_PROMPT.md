@@ -5,7 +5,7 @@
 - **Model:** Claude Opus 5.5.
 - **Effort:** the highest the picker offers. Anthropic's guide calls max a setting for work where it has been shown to help. This is a one-off run where quality is the only thing that matters, so we take it.
 - **Attach:**
-  - `design/v2/HERO.md`;
+  - `design/v2/CONTENT.md`: real content only. It is made from HERO.md with every layout rule, size and A to E instruction removed. Don't attach HERO.md itself: it is a spec for the old directions.
   - optionally, 3 or 4 pack images from `design/v2/assets/packs/`.
 - **Do not attach the 4 screenshots of our current look in the first message.** Opus 5.5 copies what it sees very well, and they are beige, which is also its default house style. The prompt describes them in words instead. Keep them for a follow-up if a direction drifts back toward them.
 - **Paste** only the text between the two rules.
@@ -35,7 +35,7 @@ At the shop counter, an old phone listens to what customers ask for ("ek Surf, e
 
 **What I want.** Four or five directions that genuinely disagree with each other, not variations of one idea, so my team can choose one. Spread them wide, from the confidently familiar to the genuinely risky. Make each one your best work. Give each at least one moment that is genuinely hard to make, something a judge would photograph and an engineer would send to a friend, and that grows out of what the agent actually does rather than being decoration on top. Which screens, moments and details you show, and how, is entirely up to you.
 
-HERO.md has real names, numbers and strings (English and Hindi) from the product. Use as much or as little as you like.
+CONTENT.md has real names, numbers and strings (English and Hindi) from the product. Use as much or as little as you like.
 
 We also need a new logo. We're throwing away the current one, so start from nothing. Give each direction its own mark and wordmark, born from the same idea as the rest of it, with the same full freedom. Show it at real sizes too: the app icon on an Android home screen, the dashboard header, and big on a stage slide.
 
@@ -55,4 +55,4 @@ For each direction, give it a name and note its fonts and key colours, so we can
   - "Look at the dashboard as a judge at the back of a hall, on a projector. What can't you read, and what doesn't land?"
 - **If defaults crept in:** name the exact pattern ("the italic accent words", "the cream background") and ask for an on-purpose alternative. Anthropic's guide says naming the pattern works much better than "make it less generic".
 - **If you want the old look as a reference:** attach the 4 PNGs from `design/v2/anti-refs/` with "This is what we're moving away from."
-- **The other language:** "Show [direction]'s counter screen in Hindi, using the strings in HERO.md."
+- **The other language:** "Show [direction]'s counter screen in Hindi, using the strings in CONTENT.md."
