@@ -22,7 +22,7 @@ Design the final Stockbridge. My team explored nineteen directions; this is the 
   - When stock would expire on the next shelf too, it refuses the move and drafts a claim to the brand instead.
   - Owners accept, decline or offer a different quantity. The agent re-plans in under a second without re-asking anyone who already agreed, then updates the driver's route.
 - **At the counter:** an old Android phone listens to what the customer asks for. The UPI payment checks the bill. If two baskets could make the amount, the owner settles it with one tap.
-- **The demo:** live, in English, in Bengaluru. The shop app runs on a Samsung Galaxy S24, and the dashboard shows on a big screen.
+- **The demo:** live, in English, in Bengaluru. The shop app runs on a Samsung Galaxy S24, and the dashboard runs on a laptop.
 
 **The world: the paper of the kirana trade.** Everything on screen is an object from that world:
 - the shop's ledger (bahi-khata);
@@ -38,7 +38,7 @@ The attached Bahi boards are the base. Keep their warmth, ledger rules, stamps, 
   - wide and heavy for headlines and big numbers, with tabular figures;
   - normal width for text, in sentence case;
   - condensed with slashed zero for lot codes like GD-41/A.
-- **The agent's own voice:** Kalam, in munim red, for short notes of 12 words at most that must still read on a projector.
+- **The agent's own voice:** Kalam, in munim red, for short notes of 12 words at most, large enough to read at a glance.
 - **The rule this sets:** printed facts in ink, the agent's judgement in red hand. You always know which is which.
 - **Not allowed:** no serif, no cursive body text, no monospace, no small uppercase labels.
 
@@ -87,7 +87,7 @@ The attached Bahi boards are the base. Keep their warmth, ledger rules, stamps, 
 
 **How we'll build it, so design for it.**
 - **Android:** the shop app and the delivery app, in Jetpack Compose with Material 3 Expressive. Design phones at 360 × 800 dp. The demo phone is a Galaxy S24.
-- **Web:** the dashboard, in Next.js with Tailwind and shadcn/ui. Design at 1440 × 900, and make sure it still reads at 1280 × 720 on a projector.
+- **Web:** the dashboard, in Next.js with Tailwind and shadcn/ui. Design at 1440 × 900.
 - Draw things that map to real components (cards, lists, steppers, toggles, sheets), so every screen can be rebuilt in code and every value becomes a token.
 - **Our product rules:**
   - The owner approves every move, order and claim. Documents are drafts until the owner signs.

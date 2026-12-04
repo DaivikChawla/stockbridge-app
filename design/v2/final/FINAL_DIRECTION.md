@@ -26,7 +26,7 @@ A piece is **in** only if:
 | Headlines and big numbers | **Anek Latin**, wide and heavy (its width axis) | Tabular figures (`tnum`) for every ₹ and count. This carries Crease's huge calm numbers. |
 | Body, labels, tables | **Anek Latin**, normal width | Sentence case. No small uppercase labels. |
 | Lot and fold codes (GD-41/A) | **Anek Latin**, condensed, slashed zero (`zero`) | Replaces Crease's mono, so there is no mono anywhere. |
-| The agent's voice | **Kalam** (Indian Type Foundry), in munim red | Short notes only, 12 words at most. At least 18 sp on the phone and 28 px on the big screen. Never body text. |
+| The agent's voice | **Kalam** (Indian Type Foundry), in munim red | Short notes only, 12 words at most. At least 18 sp on the phone and 24 px on the web. Never body text. |
 
 - **Hindi later:** both Anek and Kalam have Devanagari versions (Anek Devanagari, Kalam), so the Hindi switch keeps the same look.
 - **What this drops from Bahi:** its Spectral serif and its cursive body text. Both reviewers named them as the legibility and "two eras" problem. The ledger feel now comes from the rules, paper, stamps and ink colours, not from a serif. This removes part of what scored high on character, on purpose.

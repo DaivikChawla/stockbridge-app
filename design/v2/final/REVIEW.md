@@ -30,7 +30,7 @@ It reads as one product, not a collage:
 3. **Line breaks:** "Good Day Cashew 75 g" breaks between 75 and g on the offer chit. Number and unit need to stay together everywhere.
 4. **System sheet:** "₹466" overlaps the "Tabular figures, always" note.
 5. **Logo:** at small sizes the arch with three hangers can read as a hard hat. It needs to read as a bridge first. This one is Daivik's call.
-6. **Projector:** the dashboard's three columns are dense at 1280 × 720. Check the smallest text at that size.
+6. ~~Projector check~~ dropped (5 Dec, Daivik): the demo will not run on a projector.
 
 ## Notes for the build (not design fixes)
 - "Re-planned in 0.38 s" must show the planner's measured time, not a fixed number.
