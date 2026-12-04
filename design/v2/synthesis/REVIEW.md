@@ -1,12 +1,12 @@
 # Review of the team's picks, and a "best of" plan (5 Dec)
 
-**The team's ranking (Daivik, 4 Dec):**
-1. **Bahi** (Claude round 1) and **Crease** (Codex), almost tied;
-2. **Almari** (round 2);
-3. **Kaanch** and **Mandi** (round 3), liked for being less cluttered;
-4. **Barni** (round 3): the jar idea, last of the picks.
+**The team's ranking (Daivik, corrected 5 Dec):**
+1. **Bahi**, clearly first.
+2. Then Almari, Kaanch and Mandi.
+3. **Crease** at about fourth. The 4 Dec message ranked it too high.
+4. Barni last of the picks.
 
-That is 6 picked out of 19 directions.
+**Status:** this review was written knowing the team's ranking, and it used Crease as the base. A blind panel (Codex and Gemini, given no ranking and no tool names) is reviewing all 19 directions. The plan below will be redone after that panel.
 
 **What was reviewed:** each board was opened in a real browser from the HTML exports (`open-round-1|2|3/canvas-export.html`, `codex-round-1/crease/`). The interactive parts were clicked through and the animation code was read. The screenshots are in `refs/`.
 
