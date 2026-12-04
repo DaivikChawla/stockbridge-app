@@ -1,5 +1,7 @@
 # 07 · Design system: one token source for Android and web
 
+> **Done and superseded (ADR-021).** The look this prompt made is "Bahi v1"; design v2 replaced it on 5 Dec. Kept for history.
+
 **Who:** Daivik · **When:** 28–29 Nov · **Account:** Daivik's Claude Pro.
 **Tools:** Claude Code `/design` + `/design-sync`; the `m3-expressive-compose` skill; Figma MCP (hand-off frame, light use).
 **Depends on:** 06.

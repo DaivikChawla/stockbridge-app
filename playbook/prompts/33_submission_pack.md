@@ -1,5 +1,13 @@
 # 33 · Submission pack: Remotion demo video, deck, README, criteria self-check
 
+> **Design v2 applies (ADR-021, 5 Dec).** Where this prompt mentions BRAND.md, Noto Sans, pill buttons, a projector or Punjabi, follow instead:
+> - **the look:** `design/v2/README.md` and the boards in `design/v2/final/boards/`;
+> - **tokens:** `design/tokens.json` v2;
+> - **the logo:** `design/brand/logo/`;
+> - **languages:** English first, Hindi optional, no Punjabi (ADR-020).
+> - **Keep the UI simple:** one main job per screen, the rest behind navigation. No projector checks.
+> - Use `design/screens/` only for screen lists, flows, states and copy.
+
 **Who:** all. Daivik's Claude builds; Amogh records phone footage; Parv writes and checks copy.
 **When:** 13–14 Dec. **Submit Mon 14 Dec.**
 **Tools:**

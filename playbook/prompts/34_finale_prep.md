@@ -1,5 +1,13 @@
 # 34 · Finale prep (27 Dec, Bangalore Palace, in person)
 
+> **Design v2 applies (ADR-021, 5 Dec).** Where this prompt mentions BRAND.md, Noto Sans, pill buttons, a projector or Punjabi, follow instead:
+> - **the look:** `design/v2/README.md` and the boards in `design/v2/final/boards/`;
+> - **tokens:** `design/tokens.json` v2;
+> - **the logo:** `design/brand/logo/`;
+> - **languages:** English first, Hindi optional, no Punjabi (ADR-020).
+> - **Keep the UI simple:** one main job per screen, the rest behind navigation. No projector checks.
+> - Use `design/screens/` only for screen lists, flows, states and copy.
+
 **Who:** all · **When:** 16–26 Dec. Light during exams; full on 20–26 Dec.
 **Tools:**
 - ChatGPT (voice mode) and Gemini as hostile judges;

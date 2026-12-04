@@ -1,5 +1,7 @@
 # Stockbridge design system
 
+> **Superseded look (5 Dec 2026, ADR-021).** This describes "Bahi v1" (p07: ink blue on cream, Noto Sans, pill buttons). **Build to design v2:** `design/v2/README.md`, with tokens in `design/tokens.json` v2.0.0. The rules below about structure, accessibility, states and motion purpose still hold; colours, type, shapes and the logo do not.
+
 **Status:** v1, 27 Nov 2026 (prompt 07). Direction **Bahi** (`brand/BRAND.md`): ink blue on cream ledger paper, a red binding for the logo only. Owner: Parv.
 
 ## 1. Principles

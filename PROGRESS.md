@@ -16,6 +16,47 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-05 05:00 · p11b design v2 final + tokens · Daivik (Claude Code)
+**Branch / PR:** p11b-design-v2 · PR link in the PR list
+**Done:**
+- **The design is final** (ADR-021): the "paper world".
+  - Live export: `design/v2/final/canvas-export.html`; stills in `design/v2/final/boards/`; start at `design/v2/README.md`.
+- **The logo is final:** the st-bridge wordmark, with the "st" app icon on haldi. Files in `design/brand/logo/`, `app-icons/` and `web/favicon.svg`. The old arch logo and icons were removed.
+- **Tokens v2.0.0** (`design/tokens.json`):
+  - the v2 palette mapped to M3 (primary ink, secondary stamp green, tertiary carbon, error a deeper red that passes 4.5:1);
+  - extended paper-world roles and the four fates;
+  - Anek and Kalam families, widths, code figures and paper motion;
+  - no pills.
+  - The generator emits all of this; the Compose theme and web tokens were regenerated.
+- **Web:** Anek Latin (with the width axis), Anek Devanagari and Kalam via next/font; the st-bridge wordmark in the header; `icon.svg` favicon. The sign-in page was checked light, dark and at 390 px.
+- **Cleanup:** the exploration (19 directions, panels, logo rounds, first render) is out of the tree and kept under tag `design-v2-exploration`.
+- **Docs:**
+  - Superseded notes on `design/DESIGN.md` and `design/brand/BRAND.md`.
+  - A v2 pointer at the top of prompts 18–34; prompts 06, 07 and 11 marked superseded.
+  - AGENTS.md §5 is English-first (ADR-020); §6 points to v2.
+  - `playbook/LAPTOP_SETUP.md` added.
+
+**Not done / next step:**
+- **Prompt 18 (Android foundation).** Install Android Studio first (see LAPTOP_SETUP).
+  - Bundle the variable Anek Latin and Kalam fonts and swap `StockbridgeFonts`.
+  - Build the launcher icons from `design/brand/app-icons/`.
+- **Prompts 28–30:** give the dashboard pages the v2 objects (master book, carton unfold, stamps).
+- **Punjabi removal in code** (`values-pa`, `pa.json`, the Gurmukhi indic rules): a separate cleanup PR (ADR-020).
+
+**Decisions:** ADR-021 (design v2 and logo; needs Daivik).
+**Gates:**
+- web: lint ✓ · typecheck ✓ · vitest 20 ✓ · build ✓; sign-in screenshot light, dark and 390 ✓
+- tokens: `--check` ✓, all contrast pairs ✓
+- android: not run locally (no SDK on this Mac); CI runs it on the tokens change
+- backend: untouched
+
+**Blockers / questions for Daivik:**
+- Approve ADR-021.
+- Shop vs delivery icon: is the proposed default OK?
+- Demo setting: Patiala or Bengaluru?
+
+---
+
 ## 2026-12-04 15:30 · p11b design v2 (open prompt finalised) · Daivik (Claude Code)
 **Branch / PR:** p11b-design-v2 · no PR yet
 **Done:**

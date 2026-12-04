@@ -93,16 +93,17 @@ scripts/                 setup-tools.sh, ask-codex.sh, ask-gemini.sh, dev helper
 - **Human approval before any money, legal or personal-data step.** The owner approves every order, take-back, clearance and route change. Documents are drafts for the accountant.
 - **Explicit consent** before capturing audio or reading notifications. Audio is processed and deleted, never stored.
 - **Minimal data.** A receiving shop never sees another shop's sales.
-- **Voice-first and vernacular.** Every user-facing string comes from resources in English, Hindi and Punjabi (`values/`, `values-hi/`, `values-pa/`; web: `messages/en|hi|pa.json`). No hard-coded UI strings.
+- **Voice-first, English first (ADR-020).** Every user-facing string comes from resources: English (`values/`; web: `messages/en.json`), with Hindi optional (`values-hi/`, `hi.json`) and Kannada only if there is time. Punjabi is removed. No hard-coded UI strings.
 - **JanAI Café assisted path:** a helper can onboard a shop and do a weekly stock check from the same apps.
 - **Label every simulation.** Any mocked integration (Tally import, WhatsApp, UPI in demo mode) shows a visible "Simulated" tag in the UI and is listed in the README.
 - **Never invent numbers.** Statistics in UI, README, deck or video must be cited, measured by our evals, or labelled "synthetic" or "indicative".
 
 ## 6. Design rules
+- **The look is design v2 (ADR-021):** the paper world of the kirana trade. Read `design/v2/README.md` first. Its boards, `FINAL_DIRECTION.md` and the st-bridge logo in `design/brand/logo/` win over any older design file. Keep every screen simple: one main job, the rest behind navigation.
 - **Tokens only.**
   - Colours, type, shapes, spacing and motion come from `core/designsystem` (Android) and `web/src/styles/tokens.css` plus the Tailwind config (web), both generated from `design/tokens.json`.
   - No raw hex values or magic numbers in feature code.
-- **Android:** M3 Expressive components and `MotionScheme` springs, shape morphing for selection, predictive back, shared-element transitions where content moves between screens, haptics on confirm, edge-to-edge. Supports light and dark.
+- **Android:** M3 Expressive components and `MotionScheme` springs, the paper moments from `PaperMotion` (stamp, strike and rewrite), shape morphing for selection (rounded to squarer, never a pill), predictive back, shared-element transitions where content moves between screens, haptics on confirm, edge-to-edge. Supports light and dark.
 - **Web:** shadcn/ui primitives styled with our tokens. Motion only where it explains a change: a list re-ordering, a plan updating, a number counting. Respect `prefers-reduced-motion`.
 - **Banned "AI slop"** (the team's explicit feedback):
   - coloured accent bars on cards;

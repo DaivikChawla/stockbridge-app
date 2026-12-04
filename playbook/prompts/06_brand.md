@@ -1,5 +1,7 @@
 # 06 · Brand: identity, colour, type, voice, motion principles
 
+> **Done and superseded (ADR-021).** The look this prompt made is "Bahi v1"; design v2 replaced it on 5 Dec. Kept for history.
+
 **Who:** Daivik · **When:** 28 Nov · **Account:** Daivik's Claude Pro.
 **Tool:** Claude Code `/design` (Claude Design). Optional: Stitch for quick colour and type explorations.
 **Depends on:** 01.

@@ -1,4 +1,6 @@
-# Final design direction: "Bahi" (5 Dec; approved by Daivik on 5 Dec to render)
+# Final design: the paper world (final, 5 Dec 2026; ADR-021)
+
+> **Status: final.** Daivik approved the render (`canvas-export.html`, boards in `boards/`) and the st-bridge logo on 5 Dec. Small tweaks may follow. Exact values live in `design/tokens.json` v2; where this text and the tokens differ, the tokens win.
 
 ## The idea in one line
 Stockbridge looks like the **paper of the kirana trade**:
@@ -50,7 +52,7 @@ A piece is **in** only if:
 - will expire here: munim red;
 - no shop can save it, so claim: carbon.
 
-**Dark theme ("carbon sheet"):** an ink ground `#14161F`, paper-coloured text, the same accents lifted for contrast. The delivery app defaults to light.
+**Dark theme ("carbon sheet"):** an ink ground `#1E2230` (raised `#2A2F42`), paper-coloured text, the same accents lifted for contrast. The delivery app defaults to light.
 
 ## The objects (what's in, and where it came from)
 **Carried on every surface**
@@ -86,7 +88,7 @@ A piece is **in** only if:
   - This is Kaanch's structure, without Kaanch's look.
 - **Without and with Stockbridge:** a toggle, with a day stepper that turns the page from Thursday to Sunday. It ends on a ledger total: ₹ that would have expired against ₹ saved and ₹ claimed. This is Almari's toggle.
 
-**The logo:** Bahi's stamp mark (a bridge arch on the double total rule of a ledger), redrawn to the new type. It works as a stamp, an app icon and a favicon. Crease's folded S is out: one product, one logo.
+**The logo (final):** the **st-bridge** wordmark: one pen stroke runs from the s, over the top and down into the t, so the bridge is built into the name. The app icon is "st" in ink on a haldi tile. Files: `design/brand/logo/`, `design/brand/app-icons/`, `design/brand/web/favicon.svg`. The arch-stamp logo still drawn in the export is superseded.
 
 ## What is cut, and why
 | Cut | Why |
@@ -109,9 +111,6 @@ A piece is **in** only if:
 - Light and dark themes. The delivery app defaults to light.
 - Every simulated input carries a visible "Simulated" tag. Timings are only those the planner really measures.
 
-## The next steps
-1. **Daivik approves this direction,** or changes it.
-2. **Render it once in Claude Design** with `PROMPT.md` (Opus 5.5, max effort, the 7 refs in `refs/`). Allow at most two follow-ups.
-3. **Export it** to `design/v2/final/`. Then turn the type, colour, shape and motion into `design/tokens.json` with `/design-sync`.
-4. **Write the ADR** in `docs/DECISIONS.md` (Daivik approves it).
-5. **Back to the build.**
+## Status and what follows
+- Done: rendered in Claude Design (one follow-up, `FOLLOWUP-1.md`), exported, logo chosen, tokens written (`design/tokens.json` v2.0.0), ADR-021 written.
+- Next: prompt 18 bundles the fonts and builds the launcher icons; every screen prompt (19 to 30) builds to the boards.

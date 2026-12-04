@@ -1,5 +1,13 @@
 # 31 · Integration, demo seed, failure drills, deployment
 
+> **Design v2 applies (ADR-021, 5 Dec).** Where this prompt mentions BRAND.md, Noto Sans, pill buttons, a projector or Punjabi, follow instead:
+> - **the look:** `design/v2/README.md` and the boards in `design/v2/final/boards/`;
+> - **tokens:** `design/tokens.json` v2;
+> - **the logo:** `design/brand/logo/`;
+> - **languages:** English first, Hindi optional, no Punjabi (ADR-020).
+> - **Keep the UI simple:** one main job per screen, the rest behind navigation. No projector checks.
+> - Use `design/screens/` only for screen lists, flows, states and copy.
+
 **Who:** Daivik (Parv and Amogh test on devices) · **When:** 10–11 Dec · **Account:** Daivik's Claude Pro.
 **Tools:** Claude Code `/model opus`, plan mode; mobile-mcp (S24 + emulator); Playwright MCP; Supabase MCP (read-only checks); second-opinion skill.
 **Depends on:** 24, 26, 30 (and everything before).

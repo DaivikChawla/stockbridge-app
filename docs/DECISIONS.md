@@ -169,3 +169,43 @@ Each entry: context, decision, consequences, status. A change to the stack or th
 - **Fonts:** the design v2 winner needs good Latin first. Devanagari matters only if Hindi ships.
 - **Patiala story versus a Bengaluru audience:** still open. Either keep Patiala, or move the demo route to Bengaluru.
 - **Hindi or Kannada strings** need a native speaker's check before the demo.
+
+## ADR-021: Design v2 "paper world" and the st-bridge logo replace the p06/p07 look
+**Status.** Proposed (needs Daivik). Daivik declared the design and the logo final on 5 Dec; this entry records it so builders follow it.
+
+**Context.**
+- The p06/p07 look (also called "Bahi": ink blue `#1F3A75` on cream, Noto Sans, a red arch logo, pill buttons) is now **"Bahi v1"**. The team found it generic.
+- Design v2 explored 19 directions with blind panels (`docs/reviews/2026-12-05-design-look-decision.md`). Daivik chose one final design and a new logo.
+
+**Decision.**
+1. **The look to build is design v2**, the "paper world" of the kirana trade:
+   - **Spec:** `design/v2/final/FINAL_DIRECTION.md`.
+   - **Live design** (with animations): `design/v2/final/canvas-export.html`.
+   - **Stills:** `design/v2/final/boards/`.
+   - It covers ledger rules, chits, rubber stamps, strike-and-rewrite, the four fates, and the carton unfold as the dashboard's hero.
+2. **Type:**
+   - Anek Latin (and Anek Devanagari) for everything printed, at widths 125, 100 and 75;
+   - Kalam 700 in munim red for the agent's voice only.
+   - No serif, no monospace and no pills.
+3. **Palette:**
+   - grounds: paper `#F7F3EA`, white, kraft (cartons only);
+   - inks: ink `#1E2230`, ink-soft `#545A6E`, rule `#C9D3E3`;
+   - accents: munim red `#D2401E`, stamp green `#1E7A4C`, haldi `#D99A1E`, carbon `#3B3F8F`;
+   - dark theme: the "carbon sheet".
+4. **Logo:** the **st-bridge** wordmark (one pen stroke from the s over into the t). The app icon is "st" in ink on a haldi tile.
+   - Files: `design/brand/logo/`, `design/brand/app-icons/`, `design/brand/web/favicon.svg`.
+   - The arch logo inside the design export is superseded.
+5. **Tokens:** `design/tokens.json` v2.0.0 encodes the design, and `scripts/gen-tokens.mjs` writes the Compose theme and the web tokens.
+   - Error text uses a deeper red, `#B83518`, because munim red is 4.2:1 on paper. Munim red as text is only for the large red hand.
+   - Haldi is a fill under ink, never text.
+6. **What stays valid from before:** the screen inventory, flows, states and copy in `design/screens/` (prompts 08–10). Rebuild those screens in the v2 look; ignore their colours, type and shapes.
+
+**Consequences.**
+- **Android (prompt 18):** bundle the variable Anek Latin and Kalam fonts in `core/designsystem/res/font` (Anek's width axis needs the variable file), and swap `StockbridgeFonts`.
+  - Build the launcher icons from `design/brand/app-icons/`: background, foreground and monochrome layers. Convert them to vector drawables with plain path attributes.
+- **Shop vs delivery icon:** the design has one icon. Proposed default: the same "st" tile, with the delivery app on a white tile with a haldi stroke. **Daivik to confirm.**
+- **Web:** the dashboard already uses the v2 tokens, the Anek and Kalam fonts and the st-bridge wordmark. Its pages still need the v2 layout and objects (prompts 28–30).
+- **Exploration:** the 19 directions, panels, logo rounds and the first render were removed from the tree. They are kept under the git tag `design-v2-exploration`.
+- **Still open:**
+  - The design's sample places are in Bengaluru (Jayanagar, JP Nagar), while AGENTS.md §6 and the demo seed say Patiala. Daivik picks one (see ADR-020).
+  - The logo ink `#1C2433` was aligned to the token ink `#1E2230`.

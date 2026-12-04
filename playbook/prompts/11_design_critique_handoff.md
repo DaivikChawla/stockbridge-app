@@ -1,5 +1,7 @@
 # 11 · Design critique and hand-off
 
+> **Done and superseded (ADR-021).** The look this prompt made is "Bahi v1"; design v2 replaced it on 5 Dec. Kept for history.
+
 **Who:** Daivik · **When:** 1 Dec · **Account:** Daivik's Claude Pro.
 **Tools:** Claude Code + Impeccable (`/impeccable critique`) + Taste Skill + the `second-opinion` skill (Codex + Gemini look at the PNGs) + Figma MCP.
 **Depends on:** 08, 09, 10.
