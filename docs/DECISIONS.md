@@ -149,35 +149,23 @@ Each entry: context, decision, consequences, status. A change to the stack or th
 **Decision.** Add `GET /v1/routes/{route_id}/twin` (office only), built from `twin.store.load_twin`: shops (with their data-use consent state), lots by batch and expiry with `unsold_before_expiry` and the at-risk mode, cells (stock, rate per day, days of cover, `running_out` at 3 days of cover or less when at least one sale is expected before the next van), 14 days of item totals per shop per IST day for the sparkline, and the total value at risk. The **accountant** gets stock and expiry only (no rates, totals or risk), matching the realtime projection. A shop or driver gets 404. Additive: no existing shape changes; clients regenerated.
 **Consequences.** One more read per twin refresh (the dashboard refetches it on `sale.saved`, `stock.changed`, `twin.updated`, move and route events). Rates use the policy window ending at the route's day, so a sale saved today moves stock and today's bar at once and the rate from the next day, as the agent does.
 
-## ADR-020: English as the default language; Kannada replaces Punjabi
-**Status.** Proposed (needs Daivik). Design v2, 3 Dec.
-**Context.**
-- The apps launch in Hindi today, and the third language is Punjabi (AGENTS.md §5, PRD §5, CRITERIA C1), because the pilot story is a Patiala route.
-- The finale is in Bengaluru (27 Dec, Bangalore Palace), and the judges are most likely local.
-- Daivik wants English as the first-launch default and Kannada in place of Punjabi.
+## ADR-020: English-first product; Punjabi removed; Hindi and Kannada optional
+**Status.** Decided by Daivik on 4 Dec (supersedes the 3 Dec proposal). Code and AGENTS.md changes follow in their own PR.
 
-**Decision.**
-1. Every app opens in **English** on first launch. Onboarding's first screen offers **हिन्दी** and **ಕನ್ನಡ** as large, equal choices, and Settings can switch at any time. The dashboard already defaults to English.
-2. The three UI languages become **English, Hindi and Kannada**: `values/`, `values-hi/`, `values-kn/` on Android and `messages/en|hi|kn.json` on the web. Punjabi (`values-pa`, `pa.json`) is removed from scope.
-3. **Fonts** must cover Latin, Devanagari and **Kannada** (not Gurmukhi). Noto Sans Kannada is the baseline. The design v2 winner must name its Kannada face before Step 7 locks the tokens.
-4. **Speech:** add Kannada (`kn-IN`) for Sarvam STT and the Bulbul read-back, with code-mixed Kannada and English product names in the speech evals. Keep `hi-IN`.
-5. Latin digits and Indian money grouping in all three languages, as now.
+**Context.**
+- The apps were built Hindi-first, with Punjabi as the third language (AGENTS.md §5, PRD §5, CRITERIA C1), for a Patiala pilot story.
+- The finale is in Bengaluru (27 Dec), and the judges are most likely local.
+
+**Decision (Daivik, 4 Dec).**
+1. **English is the main language** of all three surfaces, and the design is done in English.
+2. **Punjabi is removed completely:** `values-pa`, `pa.json`, Gurmukhi fonts, and Punjabi in speech and evals.
+3. **Hindi may be added** as a language switch.
+4. **Kannada only if there is time,** after Hindi.
+5. Latin digits and Indian money grouping stay.
 
 **Consequences.**
-- **The story.** Shops, the godown and the route are in Patiala, where owners speak Punjabi and Hindi. A Kannada UI on a Patiala route can read as a mismatch to judges. Pick one before the demo script is rewritten:
-  - (a) keep Patiala and present Kannada as "the next region we ship to"; or
-  - (b) move the demo route to a Bengaluru distributor, which needs new seed shops and addresses.
-- **Code** (one PR):
-  - backend language enum, speech and messages, plus Kannada names in the seed catalogue;
-  - Android `Type.kt`, `Theme.kt` and resources;
-  - web `layout.tsx`, `format.ts`, `tokens.css` and `messages/`;
-  - regenerate `openapi.json` and the clients if the enum changes.
-- **Docs:**
-  - AGENTS.md §5 (the en/hi/pa rule);
-  - PRD personas and scope;
-  - CRITERIA C1;
-  - DEMO_SCRIPT F5;
-  - design/v2 BRIEF, MASTER_BRIEF and the Step 5 rubric line "Hindi and Punjabi";
-  - the existing design strings (`design/screens/*/src/strings.js`).
-- **Design v2:** the five directions now running were briefed with Hindi phone frames and Gurmukhi coverage. They continue unchanged; Kannada coverage is checked on the winner in Step 6.
-- **Translations:** Kannada strings need a native speaker's check before the demo. Machine-only Kannada in front of Bengaluru judges is a risk.
+- AGENTS.md §5 ("every string in English, Hindi and Punjabi") must change to match. That change needs its own PR with Daivik's approval.
+- **Docs to update:** PRD personas and scope, CRITERIA C1, DEMO_SCRIPT, and the design/v2 brief files.
+- **Fonts:** the design v2 winner needs good Latin first. Devanagari matters only if Hindi ships.
+- **Patiala story versus a Bengaluru audience:** still open. Either keep Patiala, or move the demo route to Bengaluru.
+- **Hindi or Kannada strings** need a native speaker's check before the demo.

@@ -2,7 +2,7 @@
 
 **Verdict (Daivik, 3 Dec):** the designs in this folder are rejected. They looked "very trash" and do not reach the bar. Don't build from them, don't pick from them and don't feed them to the panel as candidates. They stay here only as a record of what didn't work.
 
-Instead, Daivik runs one open prompt in Claude Design: `design/v2/OPEN_PROMPT.md`. `design/v2/PROMPT_RESEARCH.md` explains why it is written that way.
+Instead, Daivik runs one open prompt in Claude Design: `design/v2/OPEN_PROMPT.md`. The research and the Codex and Gemini reviews behind it are in `docs/reviews/2026-12-04-design-prompt-decision.md`.
 
 ## Why they failed
 1. **Too many restrictions.** This was Daivik's own diagnosis.
