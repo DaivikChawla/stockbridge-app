@@ -14,4 +14,4 @@ The list goes from most at home on a counter to least expected. It is **not a ra
 | **Mausam** | Spoilage as a weather forecast, in plain odds | A storm map that clears after the plan; the refused paneer sits inside the front | Great on a projector; the odds must be real probabilities |
 | **Chaal** | The route as a chessboard (shops as files, days left as ranks) | The refused move marked "??" with the reason; replay the engine's search with agreed moves locked | Shows the thinking most clearly; least natural for owners |
 
-Canvas link: _add it here_.
+Canvas: exported as HTML in `canvas-export.html`; open it in a browser to click through.

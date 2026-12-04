@@ -13,6 +13,6 @@ The list goes from most at home on a counter to least expected. It is **not a ra
 | **Docket** | Every decision is a ruling (granted, amended, refused) with its reasons | The newspaper front-page sum (4.5 a day needed, 1.4 a day possible); "Owners asked twice: 0" | Most surprising and trustworthy; furthest from the counter feel |
 
 The data is invented: shop names, prices, batch and claim numbers.
-Canvas link: _add it here_.
+Canvas: exported as HTML in `canvas-export.html`; open it in a browser to click through.
 
 Round 2 uses the same prompt in a new chat, plus a paragraph listing these five so it doesn't repeat them (`OPEN_PROMPT.md`, "Round 2").
