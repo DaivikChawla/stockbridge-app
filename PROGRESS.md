@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-04 15:30 · p11b design v2 (open prompt finalised) · Daivik (Claude Code)
+**Branch / PR:** p11b-design-v2 · no PR yet
+**Done:**
+- Directions A to E rejected ("very trash", over-constrained). The reasons are in `design/v2/directions/README.md`.
+- Final Claude Design prompt in `design/v2/OPEN_PROMPT.md`. It was researched by Claude (Anthropic docs and the frontend-design skill), Codex (gpt-6.2-astra, ultra, web search) and Gemini (agy, Gemini 4 Neon High). How they were reconciled: `docs/reviews/2026-12-04-design-prompt-decision.md`.
+- No attachments and no scripted numbers. The prompt asks for four or five directions, English UI, a new logo for each, and no ranking.
+- ADR-020 rewritten: English is the main language, Punjabi is removed, Hindi maybe, Kannada if there is time.
+**Not done / next step:**
+- Daivik runs the prompt in Claude Design (Opus 5.5, highest effort, attach nothing).
+- Then collect the directions into `design/v2/directions/`, use the follow-ups if needed, run Step 5 (blind panel), and stop for the team vote.
+**Decisions:**
+- AI packshots are approved for the app (`assets/packs/SOURCES.md`).
+- ADR-020 as above. AGENTS.md section 5 needs its own PR, approved by Daivik.
+**Gates:** docs only · reviewed by codex/agy ✓ (the prompt)
+**Blockers / questions for Daivik:** whether the demo stays on the Patiala route or moves to Bengaluru (ADR-020).
+
 ## 2026-12-03 02:30 · p11b design v2 (steps 3 and 4, paused at the usage limit) · Daivik (Claude Code)
 **Branch / PR:** p11b-design-v2 · no PR yet
 **Done:**
