@@ -5,7 +5,8 @@
 - **Attach** the 7 files in `design/v2/final/refs/`:
   - `bahi-1-identity`, `bahi-2-counter`, `bahi-3-chit`, `bahi-4-book`;
   - `crease-1-split`, `crease-2-label`, `crease-3-counter`.
-- **Attach only those 7.** Opus copies attached screenshots closely, so the other directions are described in words.
+- **Also attach** the 5 product photos in `design/v2/final/refs/packs/`. They are the approved pack shots that the real app will use.
+- **Attach nothing else.** No HTML exports and no other directions, because Opus copies attachments closely; the other directions are described in words.
 - **Paste** the text between the rules.
 - **Follow-ups:** at most two, from the list at the end.
 
@@ -83,6 +84,17 @@ The attached Bahi boards are the base. Keep their warmth, ledger rules, stamps, 
      - the re-plan, as the page revised v1 to v3, the stamps already given staying put, and a total of "Owners asked twice: 0";
      - a side day-book of what the agent saw, decided, refused, asked, heard and re-planned, with "What it remembers about you" (each line removable) and "Plans it crossed out" (each with its reason);
      - a Without and With Stockbridge toggle, with a day stepper that turns the page from Thursday to Sunday and ends on a ledger total.
+
+**How we'll build it, so design for it.**
+- **Android:** the shop app and the delivery app, in Jetpack Compose with Material 3 Expressive. Design phones at 360 × 800 dp. The demo phone is a Galaxy S24.
+- **Web:** the dashboard, in Next.js with Tailwind and shadcn/ui. Design at 1440 × 900, and make sure it still reads at 1280 × 720 on a projector.
+- Draw things that map to real components (cards, lists, steppers, toggles, sheets), so every screen can be rebuilt in code and every value becomes a token.
+- **Our product rules:**
+  - The owner approves every move, order and claim. Documents are drafts until the owner signs.
+  - A shop receiving stock never sees another shop's sales.
+  - Mocked inputs (UPI in demo mode, WhatsApp) carry a visible "Simulated" tag.
+  - Any statistic that isn't from real data is labelled "synthetic".
+- **Use the attached pack photos** for the products. Add others in the same style only if you need them.
 
 **The logo.** Develop Bahi's stamp mark (a bridge arch on the ledger's double total rule) into the final Stockbridge logo. It must work as a stamp, an Android app icon and a favicon.
 
