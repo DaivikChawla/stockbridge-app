@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Counterfoil">
-  <path fill="#D2401E" d="M48 80 H352 L432 160 V216 H304
-                          A72 72 0 0 1 160 216 H48 Z
-                          M80 272 H117 A128 128 0 0 0 347 272
-                          H464 V432 H160 L80 352 Z"/>
-</svg>

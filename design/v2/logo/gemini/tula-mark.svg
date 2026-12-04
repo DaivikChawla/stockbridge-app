@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <!-- Stockbridge: Tula — one expiring lot balanced by two split lots on a kirana beam -->
-  <rect x="64" y="64" width="160" height="160" rx="12" fill="#D2401E"/>
-  <rect x="288" y="64" width="160" height="64" rx="12" fill="#1E7A4C"/>
-  <rect x="288" y="160" width="160" height="64" rx="12" fill="#1E7A4C"/>
-  <path fill="#1E2230" d="M32 256H480V296L288 320H224L32 296V256Z"/>
-  <path fill="#1E2230" d="M216 352H296L352 448H160L216 352Z"/>
-</svg>

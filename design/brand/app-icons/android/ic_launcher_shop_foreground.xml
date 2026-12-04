@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Generated in prompt 06 (design/brand/BRAND.md section 4). Copy into the app's res/drawable when the module adopts the brand. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <group android:translateX="24" android:translateY="21" android:scaleX="1.25" android:scaleY="1.25">
-        <path android:strokeColor="#FF1F3A75" android:strokeWidth="6" android:fillColor="#00000000" android:pathData="M11,38V23a13,13 0 0,1 26,0v15"/>
-        <path android:fillColor="#FF9C2A1F" android:pathData="M19,28h10v10h-10z"/>
-        <path android:fillColor="#FF1F3A75" android:pathData="M5,38h38v5h-38z"/>
-    </group>
-</vector>

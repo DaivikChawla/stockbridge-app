@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Shelf Shift">
-  <path fill="#1E2230" d="M32 256 H128 V352 H224 V448 H32 Z
-                           M288 256 H384 V160 H480 V352 H288 Z"/>
-  <path fill="#D2401E" d="M192 64 H320 V192 H192 Z"/>
-</svg>

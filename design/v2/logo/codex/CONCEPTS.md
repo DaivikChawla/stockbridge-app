@@ -1,4 +1,0 @@
-- **Shelf Shift** sends a single pack from one shop’s shelf to a higher shelf across the gap.
-- **Counterfoil** fits two chits along a shared thumb cut, giving the sending and receiving shops a matched record of the move.
-- **Carton Split** opens a carton flat along its score, echoing how the distributor divides one lot across several shops.
-- **Sign-off** turns a ledger entry into a green check for the shop owner’s approval before stock moves.
