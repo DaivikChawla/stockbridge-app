@@ -33,6 +33,18 @@ Give every direction your full conviction and the same depth. Present them unran
 
 ---
 
+## Round 2 (more directions)
+Start a **new chat**. Paste the prompt above, then this paragraph at the end. Attach nothing.
+
+```text
+We already have five directions from an earlier round, so don't repeat their ideas. Find genuinely new ones that disagree with these as well as with each other:
+- Bahi: the agent keeps the shop's paper account book (red margin notes, rubber-stamp approvals).
+- Bol: the agent is a voice that listens, asks and speaks, with a loud painted-shop-sign look.
+- Loop: the agent runs a transit line (shops as stations, moves as rides, the plan as a timetable).
+- Fuse: every batch is a lit fuse racing its expiry, with the reasoning shown as sliders and charts.
+- Docket: every decision is a ruling (granted, amended, refused) with its reasons, laid out like a newspaper front page.
+```
+
 ## Follow-ups (only if needed, after round 1)
 - **If AI default looks crept in:** use the official Opus 5.5 advice and name the exact pattern you see, extending the list as needed: "In [direction], replace the [cream background / italic accent words in headlines / 01-02-03 labels / small monospace labels / pill buttons everywhere / Inter or Space Grotesk] with a choice made for this product."
 - **If directions look too alike:** "[X] and [Y] feel like the same idea. Push [Y] somewhere genuinely different."
