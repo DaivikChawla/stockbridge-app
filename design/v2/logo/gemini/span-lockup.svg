@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 848 160" fill="none">
+  <style>
+    @font-face {
+      font-family: 'Anek Latin';
+      src: local('Anek Latin'), url('../fonts/AnekLatin.ttf') format('truetype');
+      font-weight: 100 900;
+      font-stretch: 75% 125%;
+    }
+    .wordmark {
+      font-family: 'Anek Latin', sans-serif;
+      font-size: 96px;
+      font-weight: 800;
+      font-stretch: 125%;
+      font-variation-settings: 'wdth' 125;
+      letter-spacing: -1.5px;
+      fill: #1E2230;
+    }
+  </style>
+  <g transform="translate(10.8 9.6) scale(0.275)">
+    <path fill="#1E2230" d="M48 96H128V256H208V416H48V96Z"/>
+    <path fill="#1E2230" d="M384 96H464V416H304V256H384V96Z"/>
+    <rect x="160" y="96" width="192" height="128" fill="#D2401E"/>
+  </g>
+  <text x="172" y="111" class="wordmark">Stockbridge</text>
+</svg>

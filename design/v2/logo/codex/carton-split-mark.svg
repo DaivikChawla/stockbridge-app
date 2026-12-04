@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Carton Split">
+  <path fill="#3B3F8F" fill-rule="evenodd" d="M32 160 H128 L152 80 H248 L272 160
+       H416 L480 224 V352 H384 L360 432 H264 L240 352 H96 L32 288 Z
+       M224 192 H288 V320 H224 Z"/>
+</svg>

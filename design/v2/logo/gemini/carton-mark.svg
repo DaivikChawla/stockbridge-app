@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <!-- Stockbridge: Carton — unfolded die-cut shipping carton with opposing flaps -->
+  <polygon fill="#D2401E" points="96,64 204,64 236,128 64,128"/>
+  <rect x="64" y="160" width="172" height="192" fill="#1E2230"/>
+  <rect x="276" y="160" width="172" height="192" fill="#1E2230"/>
+  <polygon fill="#D2401E" points="276,384 448,384 416,448 308,448"/>
+</svg>

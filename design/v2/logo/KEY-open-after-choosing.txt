@@ -1,0 +1,12 @@
+A: gemini/tula-mark.svg
+B: gemini/parchi-mark.svg
+C: codex/sign-off-mark.svg
+D: codex/carton-split-mark.svg
+E: codex/shelf-shift-mark.svg
+F: gemini/carton-mark.svg
+G: claude/shelves-mark.svg
+H: codex/counterfoil-mark.svg
+I: claude/carton-mark.svg
+J: claude/chit-mark.svg
+K: gemini/span-mark.svg
+L: claude/bahi-mark.svg

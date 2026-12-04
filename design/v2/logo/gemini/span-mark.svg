@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <!-- Stockbridge: Span — two stepped shop stacks bridged flush by a keystone crate -->
+  <path fill="#1E2230" d="M48 96H128V256H208V416H48V96Z"/>
+  <path fill="#1E2230" d="M384 96H464V416H304V256H384V96Z"/>
+  <rect x="160" y="96" width="192" height="128" fill="#D2401E"/>
+</svg>
