@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-05 05:00 · p11b design v2 final + tokens · Daivik (Claude Code)
-**Branch / PR:** p11b-design-v2 · PR link in the PR list
+**Branch / PR:** p11b-design-v2 · #50
 **Done:**
 - **The design is final** (ADR-021): the "paper world".
   - Live export: `design/v2/final/canvas-export.html`; stills in `design/v2/final/boards/`; start at `design/v2/README.md`.
@@ -47,7 +47,8 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 **Gates:**
 - web: lint ✓ · typecheck ✓ · vitest 20 ✓ · build ✓; sign-in screenshot light, dark and 390 ✓
 - tokens: `--check` ✓, all contrast pairs ✓
-- android: not run locally (no SDK on this Mac); CI runs it on the tokens change
+- android: not run locally (no SDK on this Mac); CI lint, unit tests and assembleDebug ✓ on PR #50
+- review: codex ✓, 4 fixed and 1 noted (`docs/reviews/2026-12-05-p11b-pr-decision.md`)
 - backend: untouched
 
 **Blockers / questions for Daivik:**
