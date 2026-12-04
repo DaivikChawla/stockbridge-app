@@ -8,13 +8,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * Font families. Tokens name Noto Sans, Noto Sans Devanagari and Noto Sans Gurmukhi.
- * Until the font files are bundled in res/font (prompt 18), this is the system sans: Roboto for
- * Latin and the system's Noto Devanagari and Gurmukhi for Hindi and Punjabi. Swap it here only.
+ * Font families. Tokens name Anek Latin (and Anek Devanagari) for everything printed, and
+ * Kalam for the agent's red hand. Until the font files are bundled in res/font (prompt 18), these
+ * are system fallbacks. Swap them here only. Anek's width axis needs the variable font file.
  */
 object StockbridgeFonts {
     val text: FontFamily = FontFamily.SansSerif
+    val hand: FontFamily = FontFamily.Cursive
 }
+
+/** Anek's wdth axis values: wide headlines and big numbers, normal text, condensed lot codes. */
+object StockbridgeFontWidth {
+    const val WIDE: Float = 125f
+    const val NORMAL: Float = 100f
+    const val CONDENSED: Float = 75f
+}
+
+/** Tabular figures with slashed zero, for lot and fold codes (GD-41/A). */
+const val CodeFontFeatures: String = "\"tnum\" 1, \"zero\" 1"
 
 /** Tabular, lining figures for money and counts, so columns line up. */
 const val NumericFontFeatures: String = "\"tnum\" 1, \"lnum\" 1"
@@ -25,36 +36,36 @@ fun TextStyle.tabularFigures(): TextStyle = copy(fontFeatureSettings = NumericFo
 /** Shop and delivery apps, English. Body text starts at 16 sp. */
 fun stockbridgeTypography(family: FontFamily = StockbridgeFonts.text): Typography =
     Typography(
-        displayLarge = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 57.sp, lineHeight = 64.sp, letterSpacing = (-0.25).sp),
-        displayLargeEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 57.sp, lineHeight = 64.sp, letterSpacing = (-0.25).sp),
-        displayMedium = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 45.sp, lineHeight = 52.sp, letterSpacing = 0.sp),
-        displayMediumEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 45.sp, lineHeight = 52.sp, letterSpacing = 0.sp),
-        displaySmall = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 36.sp, lineHeight = 44.sp, letterSpacing = 0.sp),
-        displaySmallEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 36.sp, lineHeight = 44.sp, letterSpacing = 0.sp),
-        headlineLarge = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 32.sp, lineHeight = 40.sp, letterSpacing = 0.sp),
-        headlineLargeEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 32.sp, lineHeight = 40.sp, letterSpacing = 0.sp),
-        headlineMedium = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 28.sp, lineHeight = 36.sp, letterSpacing = 0.sp),
-        headlineMediumEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 28.sp, lineHeight = 36.sp, letterSpacing = 0.sp),
-        headlineSmall = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 24.sp, lineHeight = 32.sp, letterSpacing = 0.sp),
-        headlineSmallEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 24.sp, lineHeight = 32.sp, letterSpacing = 0.sp),
-        titleLarge = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = 0.sp),
-        titleLargeEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = 0.sp),
-        titleMedium = TextStyle(fontFamily = family, fontWeight = FontWeight(500), fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.15.sp),
-        titleMediumEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.15.sp),
-        titleSmall = TextStyle(fontFamily = family, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp),
-        titleSmallEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp),
-        bodyLarge = TextStyle(fontFamily = family, fontWeight = FontWeight(400), fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.5.sp),
-        bodyLargeEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.5.sp),
-        bodyMedium = TextStyle(fontFamily = family, fontWeight = FontWeight(400), fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.25.sp),
-        bodyMediumEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.25.sp),
-        bodySmall = TextStyle(fontFamily = family, fontWeight = FontWeight(400), fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.4.sp),
-        bodySmallEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.4.sp),
-        labelLarge = TextStyle(fontFamily = family, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp),
-        labelLargeEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp),
-        labelMedium = TextStyle(fontFamily = family, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.5.sp),
-        labelMediumEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.5.sp),
-        labelSmall = TextStyle(fontFamily = family, fontWeight = FontWeight(500), fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.5.sp),
-        labelSmallEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.5.sp),
+        displayLarge = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 76.sp, lineHeight = 72.sp, letterSpacing = 0.sp),
+        displayLargeEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 76.sp, lineHeight = 72.sp, letterSpacing = 0.sp),
+        displayMedium = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 56.sp, lineHeight = 56.sp, letterSpacing = 0.sp),
+        displayMediumEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 56.sp, lineHeight = 56.sp, letterSpacing = 0.sp),
+        displaySmall = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 40.sp, lineHeight = 44.sp, letterSpacing = 0.sp),
+        displaySmallEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 40.sp, lineHeight = 44.sp, letterSpacing = 0.sp),
+        headlineLarge = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 32.sp, lineHeight = 36.sp, letterSpacing = 0.sp),
+        headlineLargeEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 32.sp, lineHeight = 36.sp, letterSpacing = 0.sp),
+        headlineMedium = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 28.sp, lineHeight = 32.sp, letterSpacing = 0.sp),
+        headlineMediumEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 28.sp, lineHeight = 32.sp, letterSpacing = 0.sp),
+        headlineSmall = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 24.sp, lineHeight = 28.sp, letterSpacing = 0.sp),
+        headlineSmallEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 24.sp, lineHeight = 28.sp, letterSpacing = 0.sp),
+        titleLarge = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = 0.sp),
+        titleLargeEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = 0.sp),
+        titleMedium = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 17.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
+        titleMediumEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 17.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
+        titleSmall = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp),
+        titleSmallEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp),
+        bodyLarge = TextStyle(fontFamily = family, fontWeight = FontWeight(400), fontSize = 17.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
+        bodyLargeEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 17.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
+        bodyMedium = TextStyle(fontFamily = family, fontWeight = FontWeight(400), fontSize = 17.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
+        bodyMediumEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 17.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
+        bodySmall = TextStyle(fontFamily = family, fontWeight = FontWeight(400), fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp),
+        bodySmallEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp),
+        labelLarge = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
+        labelLargeEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
+        labelMedium = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
+        labelMediumEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
+        labelSmall = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
+        labelSmallEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
     )
 
 /**
@@ -63,35 +74,35 @@ fun stockbridgeTypography(family: FontFamily = StockbridgeFonts.text): Typograph
  */
 fun stockbridgeIndicTypography(family: FontFamily = StockbridgeFonts.text): Typography =
     Typography(
-        displayLarge = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 57.sp, lineHeight = 75.sp, letterSpacing = 0.sp),
-        displayLargeEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 57.sp, lineHeight = 75.sp, letterSpacing = 0.sp),
-        displayMedium = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 45.sp, lineHeight = 59.sp, letterSpacing = 0.sp),
-        displayMediumEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 45.sp, lineHeight = 59.sp, letterSpacing = 0.sp),
-        displaySmall = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 36.sp, lineHeight = 47.sp, letterSpacing = 0.sp),
-        displaySmallEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 36.sp, lineHeight = 47.sp, letterSpacing = 0.sp),
-        headlineLarge = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 32.sp, lineHeight = 42.sp, letterSpacing = 0.sp),
-        headlineLargeEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 32.sp, lineHeight = 42.sp, letterSpacing = 0.sp),
-        headlineMedium = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 28.sp, lineHeight = 37.sp, letterSpacing = 0.sp),
-        headlineMediumEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 28.sp, lineHeight = 37.sp, letterSpacing = 0.sp),
-        headlineSmall = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 24.sp, lineHeight = 32.sp, letterSpacing = 0.sp),
-        headlineSmallEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 24.sp, lineHeight = 32.sp, letterSpacing = 0.sp),
-        titleLarge = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 22.sp, lineHeight = 33.sp, letterSpacing = 0.sp),
-        titleLargeEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 22.sp, lineHeight = 33.sp, letterSpacing = 0.sp),
-        titleMedium = TextStyle(fontFamily = family, fontWeight = FontWeight(500), fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
-        titleMediumEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
-        titleSmall = TextStyle(fontFamily = family, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
-        titleSmallEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 14.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
-        bodyLarge = TextStyle(fontFamily = family, fontWeight = FontWeight(400), fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
-        bodyLargeEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
-        bodyMedium = TextStyle(fontFamily = family, fontWeight = FontWeight(400), fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
-        bodyMediumEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
-        bodySmall = TextStyle(fontFamily = family, fontWeight = FontWeight(400), fontSize = 14.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
-        bodySmallEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 14.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
-        labelLarge = TextStyle(fontFamily = family, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
+        displayLarge = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 76.sp, lineHeight = 99.sp, letterSpacing = 0.sp),
+        displayLargeEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 76.sp, lineHeight = 99.sp, letterSpacing = 0.sp),
+        displayMedium = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 56.sp, lineHeight = 73.sp, letterSpacing = 0.sp),
+        displayMediumEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 56.sp, lineHeight = 73.sp, letterSpacing = 0.sp),
+        displaySmall = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 40.sp, lineHeight = 52.sp, letterSpacing = 0.sp),
+        displaySmallEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 40.sp, lineHeight = 52.sp, letterSpacing = 0.sp),
+        headlineLarge = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 32.sp, lineHeight = 42.sp, letterSpacing = 0.sp),
+        headlineLargeEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 32.sp, lineHeight = 42.sp, letterSpacing = 0.sp),
+        headlineMedium = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 28.sp, lineHeight = 37.sp, letterSpacing = 0.sp),
+        headlineMediumEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 28.sp, lineHeight = 37.sp, letterSpacing = 0.sp),
+        headlineSmall = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 24.sp, lineHeight = 32.sp, letterSpacing = 0.sp),
+        headlineSmallEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(800), fontSize = 24.sp, lineHeight = 32.sp, letterSpacing = 0.sp),
+        titleLarge = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 20.sp, lineHeight = 30.sp, letterSpacing = 0.sp),
+        titleLargeEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 20.sp, lineHeight = 30.sp, letterSpacing = 0.sp),
+        titleMedium = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 17.sp, lineHeight = 26.sp, letterSpacing = 0.sp),
+        titleMediumEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 17.sp, lineHeight = 26.sp, letterSpacing = 0.sp),
+        titleSmall = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 15.sp, lineHeight = 23.sp, letterSpacing = 0.sp),
+        titleSmallEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 15.sp, lineHeight = 23.sp, letterSpacing = 0.sp),
+        bodyLarge = TextStyle(fontFamily = family, fontWeight = FontWeight(400), fontSize = 17.sp, lineHeight = 26.sp, letterSpacing = 0.sp),
+        bodyLargeEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 17.sp, lineHeight = 26.sp, letterSpacing = 0.sp),
+        bodyMedium = TextStyle(fontFamily = family, fontWeight = FontWeight(400), fontSize = 17.sp, lineHeight = 26.sp, letterSpacing = 0.sp),
+        bodyMediumEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 17.sp, lineHeight = 26.sp, letterSpacing = 0.sp),
+        bodySmall = TextStyle(fontFamily = family, fontWeight = FontWeight(400), fontSize = 15.sp, lineHeight = 23.sp, letterSpacing = 0.sp),
+        bodySmallEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 15.sp, lineHeight = 23.sp, letterSpacing = 0.sp),
+        labelLarge = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 14.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
         labelLargeEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 14.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
-        labelMedium = TextStyle(fontFamily = family, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
+        labelMedium = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 14.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
         labelMediumEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 14.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
-        labelSmall = TextStyle(fontFamily = family, fontWeight = FontWeight(500), fontSize = 14.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
+        labelSmall = TextStyle(fontFamily = family, fontWeight = FontWeight(600), fontSize = 14.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
         labelSmallEmphasized = TextStyle(fontFamily = family, fontWeight = FontWeight(700), fontSize = 14.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
     )
 

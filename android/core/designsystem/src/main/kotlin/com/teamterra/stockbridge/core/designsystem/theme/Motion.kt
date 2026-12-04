@@ -28,3 +28,20 @@ object StockbridgeSprings {
     fun <T> standardEffectsDefault(): SpringSpec<T> = spring(dampingRatio = 1f, stiffness = 1600f)
     fun <T> standardEffectsSlow(): SpringSpec<T> = spring(dampingRatio = 1f, stiffness = 800f)
 }
+
+/** Paper-world moments from the system sheet. Reduced motion: show the end state. */
+object PaperMotion {
+    const val STAMP_FROM_SCALE: Float = 1.8f
+    const val STAMP_OVERSHOOT_SCALE: Float = 0.94f
+    const val STAMP_ROTATE_DEG: Float = -14f
+    const val STAMP_MS: Int = 420
+    const val STRIKE_MS: Int = 260
+    const val REWRITE_MS: Int = 380
+    const val SWEEP_MS: Int = 1000
+    const val UNFOLD_PANEL_STAGGER_MS: Int = 80
+    const val UNFOLD_PANEL_SPRING_MS: Int = 520
+    const val UNFOLD_OVERSHOOT_DEG: Float = 6f
+    const val UNFOLD_FLAP_DELAY_MS: Int = 120
+    const val UNFOLD_STAMP_DELAY_MS: Int = 160
+    const val PRESS_MS: Int = 180
+}

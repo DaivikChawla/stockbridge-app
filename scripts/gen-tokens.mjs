@@ -117,13 +117,13 @@ const ktHead = (imports) =>
       "androidx.compose.ui.graphics.Color",
     ]) +
     `
-/** Material 3 colour roles, Bahi light. */
+/** Material 3 colour roles, design v2 paper (light). */
 val StockbridgeLightColorScheme: ColorScheme =
     lightColorScheme(
 ${scheme("light")}
     )
 
-/** Material 3 colour roles, Bahi dark. */
+/** Material 3 colour roles, design v2 carbon sheet (dark). */
 val StockbridgeDarkColorScheme: ColorScheme =
     darkColorScheme(
 ${scheme("dark")}
@@ -180,13 +180,24 @@ internal val LocalStockbridgeColors = staticCompositionLocalOf { StockbridgeLigh
     ]) +
     `
 /**
- * Font families. Tokens name ${tokens.type.family.latin}, ${tokens.type.family.devanagari} and ${tokens.type.family.gurmukhi}.
- * Until the font files are bundled in res/font (prompt 18), this is the system sans: Roboto for
- * Latin and the system's Noto Devanagari and Gurmukhi for Hindi and Punjabi. Swap it here only.
+ * Font families. Tokens name ${tokens.type.family.latin} (and ${tokens.type.family.devanagari}) for everything printed, and
+ * ${tokens.type.family.hand} for the agent's red hand. Until the font files are bundled in res/font (prompt 18), these
+ * are system fallbacks. Swap them here only. Anek's width axis needs the variable font file.
  */
 object StockbridgeFonts {
     val text: FontFamily = FontFamily.SansSerif
+    val hand: FontFamily = FontFamily.Cursive
 }
+
+/** Anek's wdth axis values: wide headlines and big numbers, normal text, condensed lot codes. */
+object StockbridgeFontWidth {
+    const val WIDE: Float = ${fl(tokens.type.width.wide)}
+    const val NORMAL: Float = ${fl(tokens.type.width.normal)}
+    const val CONDENSED: Float = ${fl(tokens.type.width.condensed)}
+}
+
+/** Tabular figures with slashed zero, for lot and fold codes (GD-41/A). */
+const val CodeFontFeatures: String = ${JSON.stringify(tokens.type.roles.code.fontFeatureSettings)}
 
 /** Tabular, lining figures for money and counts, so columns line up. */
 const val NumericFontFeatures: String = ${JSON.stringify(tokens.type.numeric.fontFeatureSettings)}
@@ -238,22 +249,23 @@ val StockbridgeShapes: Shapes =
 ${m3.map((n) => `        ${n} = RoundedCornerShape(${corner[n]}.dp),`).join("\n")}
     )
 
-/** Named uses from BRAND.md: cards ${corner[use.card]} dp, buttons fully round, chips ${corner[use.chip]} dp. */
+/** Named uses (design v2): cards ${corner[use.card]} dp, buttons ${corner[use.button]} dp squaring to ${corner[use.buttonPressed]} when pressed, chips ${corner[use.chip]} dp. No pills. */
 object StockbridgeShapeTokens {
 ${Object.entries(use).map(([k, v]) => `    val ${k}: Shape = ${dp(v)}`).join("\n")}
 
-    /** Corner of an answer chip, nav item or toggle at rest. Selected becomes a full pill. */
+    /** Corner of a chit, answer chip, nav item or toggle at rest; it squares when selected. */
     val selectionRestCorner: Dp = ${corner[sel.rest]}.dp
+    val selectionSelectedCorner: Dp = ${corner[sel.selected]}.dp
     val selectionPressedCorner: Dp = ${corner[sel.pressed]}.dp
 }
 
 /**
- * Selection morph: a rounded square at rest becomes a pill when [selected], on the theme's fast
- * spatial spring. [height] is the component height, so the pill is exact.
+ * Selection morph: rounded at rest, squarer when [selected], on the theme's fast spatial spring.
+ * [height] is kept for call sites; v2 has no pills.
  */
 @Composable
 fun animatedSelectionShape(selected: Boolean, height: Dp = 48.dp): Shape {
-    val target = if (selected) height / 2 else StockbridgeShapeTokens.selectionRestCorner
+    val target = if (selected) StockbridgeShapeTokens.selectionSelectedCorner.coerceAtMost(height / 2) else StockbridgeShapeTokens.selectionRestCorner
     val corner by animateDpAsState(
         targetValue = target,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
@@ -315,6 +327,23 @@ object StockbridgeSprings {
 ${fns("expressive")}
 
 ${fns("standard")}
+}
+
+/** Paper-world moments from the system sheet. Reduced motion: show the end state. */
+object PaperMotion {
+    const val STAMP_FROM_SCALE: Float = ${fl(tokens.motion.paper.stamp.fromScale)}
+    const val STAMP_OVERSHOOT_SCALE: Float = ${fl(tokens.motion.paper.stamp.overshootScale)}
+    const val STAMP_ROTATE_DEG: Float = ${fl(tokens.motion.paper.stamp.rotateDeg)}
+    const val STAMP_MS: Int = ${tokens.motion.paper.stamp.durationMs}
+    const val STRIKE_MS: Int = ${tokens.motion.paper.strike.strikeMs}
+    const val REWRITE_MS: Int = ${tokens.motion.paper.strike.rewriteMs}
+    const val SWEEP_MS: Int = ${tokens.motion.paper.strike.sweepMs}
+    const val UNFOLD_PANEL_STAGGER_MS: Int = ${tokens.motion.paper.unfold.panelStaggerMs}
+    const val UNFOLD_PANEL_SPRING_MS: Int = ${tokens.motion.paper.unfold.panelSpringMs}
+    const val UNFOLD_OVERSHOOT_DEG: Float = ${fl(tokens.motion.paper.unfold.overshootDeg)}
+    const val UNFOLD_FLAP_DELAY_MS: Int = ${tokens.motion.paper.unfold.flapDelayMs}
+    const val UNFOLD_STAMP_DELAY_MS: Int = ${tokens.motion.paper.unfold.stampDelayMs}
+    const val PRESS_MS: Int = ${tokens.motion.paper.press.durationMs}
 }
 `;
 }
@@ -449,6 +478,7 @@ const web = {};
     })
     .join("\n");
   const f = tokens.type.family;
+  const fontVar = (family) => `--font-${kebab(family.replace(/ /g, "-")).replace(/-+/g, "-")}`;
   const radii = Object.entries(corner)
     .filter(([k]) => k !== "none")
     .map(([k, v]) => `  --radius-${kebab(k)}: ${v >= 9999 ? "9999px" : `${v}px`};`)
@@ -475,7 +505,9 @@ const web = {};
 :root,
 .light {
 ${vars("light")}
-  --sb-font-sans: var(--font-noto-sans, "${f.latin}"), var(--font-noto-sans-devanagari, "${f.devanagari}"), var(--font-noto-sans-gurmukhi, "${f.gurmukhi}"), ${f.fallback};
+  --sb-font-sans: var(${fontVar(f.latin)}, "${f.latin}"), var(${fontVar(f.devanagari)}, "${f.devanagari}"), ${f.fallback};
+  --sb-font-hand: var(${fontVar(f.hand)}, "${f.hand}"), cursive;
+  --sb-font-code: ${tokens.type.roles.code.fontFeatureSettings};
   --sb-font-numeric: ${tokens.type.numeric.fontFeatureSettings};
   --sb-duration-short: ${tokens.motion.duration.short}ms;
   --sb-duration-medium: ${tokens.motion.duration.medium}ms;
@@ -506,6 +538,7 @@ ${shadcnVars}
 @theme inline {
 ${themeColors}
   --font-sans: var(--sb-font-sans);
+  --font-hand: var(--sb-font-hand);
 }
 
 @theme {
@@ -534,6 +567,19 @@ ${indicOverrides}
 /* Money and counts. */
 @utility tabular-figures {
   font-feature-settings: var(--sb-font-numeric);
+}
+
+/* Anek widths: wide for headlines and big numbers, condensed for lot codes. */
+@utility font-wide {
+  font-stretch: ${tokens.type.width.wide}%;
+}
+@utility font-condensed {
+  font-stretch: ${tokens.type.width.condensed}%;
+}
+/* Lot and fold codes (GD-41/A): condensed, tabular, slashed zero. */
+@utility font-code {
+  font-stretch: ${tokens.type.width.condensed}%;
+  font-feature-settings: var(--sb-font-code);
 }
 `;
 
@@ -565,6 +611,9 @@ export const reducedMotionFade = {
 
 /** CSS transition durations in ms (hover, focus, colour). */
 export const durations = ${JSON.stringify(strip(tokens.motion.duration))} as const;
+
+/** Paper-world moments: stamp landing, strike and rewrite, carton unfold, button press (ms, degrees, scale). */
+export const paper = ${JSON.stringify(strip(tokens.motion.paper), null, 2)} as const;
 `;
 }
 

@@ -32,3 +32,28 @@ export const reducedMotionFade = {
 
 /** CSS transition durations in ms (hover, focus, colour). */
 export const durations = {"short":100,"medium":200,"long":300,"reducedMotionFade":150} as const;
+
+/** Paper-world moments: stamp landing, strike and rewrite, carton unfold, button press (ms, degrees, scale). */
+export const paper = {
+  "stamp": {
+    "fromScale": 1.8,
+    "overshootScale": 0.94,
+    "rotateDeg": -14,
+    "durationMs": 420
+  },
+  "strike": {
+    "strikeMs": 260,
+    "rewriteMs": 380,
+    "sweepMs": 1000
+  },
+  "unfold": {
+    "panelStaggerMs": 80,
+    "panelSpringMs": 520,
+    "overshootDeg": 6,
+    "flapDelayMs": 120,
+    "stampDelayMs": 160
+  },
+  "press": {
+    "durationMs": 180
+  }
+} as const;
