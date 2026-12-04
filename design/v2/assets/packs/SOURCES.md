@@ -21,3 +21,6 @@ Every label was checked by eye; all read correctly. Bournvita shows the brand's 
 
 ## Cut-outs
 The files in this folder are transparent cut-outs, cropped and set on a 512 × 512 canvas. They were made with macOS Vision subject lifting (`VNGenerateForegroundInstanceMaskRequest`). The 1024 px originals on white are in `source/`.
+
+## Decision (4 Dec, Daivik)
+These AI-generated packshots are approved for the app and the demo as well as the mock-ups. No product photo shoot is planned.
