@@ -34,15 +34,23 @@ Give every direction your full conviction and the same depth. Present them unran
 ---
 
 ## Round 2 (more directions)
-Start a **new chat**. Paste the prompt above, then this paragraph at the end. Attach nothing.
+Start a **new chat**. Paste the prompt above, then the "already have" paragraph at the end. Attach nothing.
+
+## Round 3 (last round, max effort)
+Start a **new chat** at the **highest effort**. Paste the prompt above, then this paragraph at the end. Attach nothing.
 
 ```text
-We already have five directions from an earlier round, so don't repeat their ideas. Find genuinely new ones that disagree with these as well as with each other:
+We already have ten directions from earlier rounds, so don't repeat their ideas. Find genuinely new ones that disagree with these as well as with each other:
 - Bahi: the agent keeps the shop's paper account book (red margin notes, rubber-stamp approvals).
 - Bol: the agent is a voice that listens, asks and speaks, with a loud painted-shop-sign look.
 - Loop: the agent runs a transit line (shops as stations, moves as rides, the plan as a timetable).
 - Fuse: every batch is a lit fuse racing its expiry, with the reasoning shown as sliders and charts.
 - Docket: every decision is a ruling (granted, amended, refused) with its reasons, laid out like a newspaper front page.
+- Tarazu: the counter's digital weighing scale (brushed steel, red LED digits); every decision is a weighing.
+- Pados: a neighbour in the route's group chat; each plan is a post the owners answer.
+- Almari: the shelf itself is the interface, with packs drawn where they sit and seen through the camera.
+- Mausam: spoilage as a TV weather forecast in plain odds, with a storm map of the route.
+- Chaal: the route as a chessboard, where the agent's moves and refusals are annotated like a game.
 ```
 
 ## Follow-ups (only if needed, after round 1)
