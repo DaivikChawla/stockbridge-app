@@ -22,6 +22,7 @@ from app.api import (
     demo,
     devices,
     documents,
+    evals,
     messages,
     org,
     sales,
@@ -29,6 +30,7 @@ from app.api import (
     speech,
     stock,
     twin,
+    whatif,
 )
 from app.config import get_settings
 from app.db import dispose
@@ -83,7 +85,7 @@ def create_app() -> FastAPI:
                   servers=[{"url": "/", "description": "This server"}])
     errors.install(app)
     for module in (auth, org, stock, consents, sales, counter, speech, devices, agent, messages, documents, shopbooks,
-                   twin, demo, routes):
+                   twin, whatif, evals, demo, routes):
         app.include_router(module.router)
     app.include_router(legacy.router)
     return app

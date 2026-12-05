@@ -200,6 +200,10 @@ class DocumentOut(Out):
     approved_by_user_id: uuid.UUID | None = None
     approved_at: Utc | None = None
     created_at: Utc
+    simulated: bool = Field(False, description="A yes behind this draft came from the dashboard's demo panel "
+                                               "(Simulated), not from the owner. Shown on every view of it.")
+    reversal_needed: bool = Field(False, description="Exported, then its move was cancelled: the accountant posts a "
+                                                     "reversal; the export file is no longer served.")
 
 
 class DocumentPage(BaseModel):

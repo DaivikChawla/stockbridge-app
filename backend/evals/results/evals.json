@@ -106,6 +106,14 @@
           "unit": "ms",
           "source": "synthetic",
           "n": 300
+        },
+        {
+          "key": "capture_llm_latency_p95",
+          "label": "LLM parse latency, p95",
+          "value": 2538.8,
+          "unit": "ms",
+          "source": "synthetic",
+          "n": 300
         }
       ]
     },

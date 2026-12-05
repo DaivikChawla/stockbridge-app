@@ -28,17 +28,19 @@ export function invalidationsFor(type: EventType | "resync", routeId: string): I
     case "stock.changed":
     case "twin.updated":
     case "consent.changed":
-      return [qk.twin(routeId)];
+      return [qk.twin(routeId), ["what-if", routeId]];
     case "agent.cycle_started":
     case "agent.step":
     case "request.created":
     case "request.answered":
     case "request.updated":
-    case "document.drafted":
       return [qk.cycles(routeId), ["cycle"]];
+    case "document.drafted":
+      return [qk.cycles(routeId), ["cycle"], ["documents"], ["document"]];
     case "move.committed":
     case "move.updated":
-      return [qk.moves(routeId), qk.twin(routeId), qk.cycles(routeId), ["cycle"]];
+      // A move cancelled after export changes no document, but its exported drafts now need a reversal.
+      return [qk.moves(routeId), qk.twin(routeId), qk.cycles(routeId), ["cycle"], ["what-if", routeId], ["documents"], ["document"]];
     case "route.updated":
     case "delivery.updated":
     case "stop.confirmed":

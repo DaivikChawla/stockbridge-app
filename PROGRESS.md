@@ -16,6 +16,47 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-06 01:00 · p29 dashboard documents, what-if, impact and evals · Daivik's Mac (Claude Code, autopilot W)
+**Branch / PR:** p29-dashboard-docs-whatif · #64
+**Done:**
+- **Issue #60:** a draft resting on a Simulated answer now says so.
+  - The flag comes from the write-time `move.approved` audit row (`simulated_moves`), with no new column (ADR-025).
+  - It shows in `DocumentOut.simulated`, in the `document.drafted` events (the accountant's projection too), in the PDF's disclaimer box, and in the Tally CSV's `simulated_approval` column.
+  - `approve_move` now works out the flag before drafting.
+- **Documents** (`/documents`, under More; the accountant's landing page):
+  - the ledger of drafts with an All / Moves / Brand claims filter;
+  - the selected draft as a paper slip (carbon for a brand claim) with its stamp (Draft, Exported, Void);
+  - the Simulated tag and a red-hand line;
+  - Open PDF;
+  - the accountant's "Approve and export", then "Download for Tally": the Simulated CSV, `GET /v1/documents/{id}/tally`, format in `docs/TALLY_EXPORT.md`.
+- **Without and with** (`/whatif`, admin only):
+  - the v2 Without / With toggle, a day stepper and a double-ruled ledger total;
+  - a what-if row: demand ±50% in steps of 10, the van late by 0 to 7 days, one shop closed;
+  - `POST /v1/routes/{id}/what-if` is a read-only dry run of the agent's own twin and CP-SAT planner, with the shops' remembered noes and caps. It is labelled "Indicative: assumes every owner says yes".
+- **Impact and evals** (`/evals`): `GET /v1/evals` serves the committed `evals.json` exactly. The page shows the backtest's two expired-stock bars, then every section with its own label, source and N; speech shows "Not measured yet". The LLM p95 (2,538.8 ms, already measured) was added via `python -m evals.report --json-only`, which re-runs nothing.
+- **Tests:**
+  - `backend/tests/test_documents_simulated.py` (4, Postgres) and `test_whatif.py` (6 pure, 1 Postgres);
+  - `web/src/lib/insights.test.ts` (7);
+  - `web/e2e/p29.spec.ts` (3; it writes, so only with `E2E_THROWAWAY_DB=1`).
+- **Screens:** `docs/screens/p29/` (documents, what-if and evals at 1440 and 390, light and dark, plus the exported slip and a what-if scenario).
+
+**Not done / next step:**
+- **Deferred from the prompt file** (not in the queue line): the dashboard delivery view (live stop progress, exceptions, documents handed over) and Settings (policy, users, consent records, Simulated integrations list). Queue them as a cleanup task or fold them into p30.
+- Android models were regenerated (`DocumentOut.simulated` and the new shapes) but not built here: there is no SDK on this machine, so CI builds them.
+- If documents must ever outlive their audit rows, add a `document.simulated` column with a backfill (ADR-025).
+
+**Decisions:** ADR-025 (the Simulated flag from the audit row; Tally CSV; what-if dry run; evals endpoint).
+- **Parent review round (6 Dec):**
+  - **Blocking, fixed:** the what-if no longer counts Simulated approvals as unlabelled savings. `WhatIfLot` gains `approved_qty` and `simulated_approved_qty` (additive), read from the `approved` moves behind each lot's reservation through `simulated_moves`. The ledger line and the "Kept from expiry" total carry a Simulated tag and say how many rupees rest on Simulated yeses.
+  - An exported draft whose move was later cancelled now shows a Reversal stamp and note, with no Download. `DocumentOut.reversal_needed` is additive; the 409 maps to the same note; move events refresh the documents.
+  - Also fixed: the what-if's no-route empty state; the red hand back at its 24 px minimum; ADR-025's citation.
+  - Tests are 300 now; new screen `docs/screens/p29/documents-reversal-1440-light.png`.
+
+**Gates:** see the PR body (backend ruff + 300 passed on a local throwaway Postgres; contract `--check`; web lint, typecheck, vitest 43, build; Playwright p29 3/3 on a local API and throwaway DB, never Supabase).
+**Blockers / questions for Daivik:** none. No migration needed.
+
+---
+
 ## 2026-12-05 22:00 · p19 shop onboarding, consent, helper mode · Parv's Mac (Claude Code, autopilot A)
 **Branch / PR:** p19-shop-onboarding · #62 (open, not merged)
 **Done:**

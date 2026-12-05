@@ -1,9 +1,9 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api, idempotencyKey, unwrap } from "@/lib/api/client";
-import { sessionStore } from "@/lib/auth";
+import { API_BASE, api, ApiError, idempotencyKey, unwrap } from "@/lib/api/client";
+import { currentToken, sessionStore } from "@/lib/auth";
 import { qk } from "@/lib/live/invalidate";
 import { routeStore } from "@/lib/prefs";
 
@@ -145,5 +145,68 @@ export function useSimulateAnswer() {
     onSettled: () => {
       for (const key of [["cycle"], ["cycles"], ["moves"], ["twin"]]) void qc.invalidateQueries({ queryKey: key });
     },
+  });
+}
+
+// ---------------------------------------------------------------- prompt 29: documents, what-if, evals
+
+/** Every draft the office can see, newest first (live: `document.drafted` makes it stale). */
+export function useDocuments() {
+  return useQuery({
+    queryKey: ["documents"],
+    queryFn: async () => unwrap(await api.GET("/v1/documents", { params: { query: { limit: 500 } } })).items,
+  });
+}
+
+/** The accountant approves a draft for the (Simulated) Tally export. */
+export function useApproveExport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ documentId, key }: { documentId: string; key: string }) =>
+      unwrap(
+        await api.POST("/v1/documents/{document_id}/approve-export", {
+          params: { path: { document_id: documentId }, header: { "Idempotency-Key": key } },
+        }),
+      ),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["documents"] });
+      void qc.invalidateQueries({ queryKey: ["document"] });
+    },
+  });
+}
+
+/** A file from the API with the session's token (the PDF draft, the Tally CSV), as a blob URL. */
+export async function fetchFile(path: string): Promise<{ url: string; name: string }> {
+  const token = currentToken();
+  const r = await fetch(`${API_BASE}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!r.ok) {
+    const body = (await r.json().catch(() => ({}))) as { code?: string; title?: string };
+    throw new ApiError(r.status, body.code ?? "file", body.title ?? r.statusText);
+  }
+  const name = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1] ?? "download";
+  return { url: URL.createObjectURL(await r.blob()), name };
+}
+
+export type Scenario = { demand_pct: number; delay_days: number; closed_shop_id: string | null };
+
+/** The what-if dry run (admin only; writes nothing). The last result stays on screen while a new one loads. */
+export function useWhatIf(routeId: string | null, scenario: Scenario, enabled: boolean) {
+  return useQuery({
+    queryKey: ["what-if", routeId ?? "", scenario],
+    enabled: !!routeId && enabled,
+    placeholderData: keepPreviousData,
+    queryFn: async () =>
+      unwrap(
+        await api.POST("/v1/routes/{route_id}/what-if", { params: { path: { route_id: routeId! } }, body: scenario }),
+      ),
+  });
+}
+
+/** The committed eval results, exactly as `backend/evals/results/evals.json` holds them. */
+export function useEvals() {
+  return useQuery({
+    queryKey: ["evals"],
+    staleTime: 60 * 60_000,
+    queryFn: async () => unwrap(await api.GET("/v1/evals", {})),
   });
 }

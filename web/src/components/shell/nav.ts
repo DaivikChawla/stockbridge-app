@@ -1,12 +1,24 @@
-import { BookOpen, ClipboardCheck, Grid2x2, LayoutDashboard, NotebookPen, PackageX, type LucideIcon } from "lucide-react";
+import {
+  BookOpen,
+  ClipboardCheck,
+  FileText,
+  FlaskConical,
+  Grid2x2,
+  LayoutDashboard,
+  NotebookPen,
+  PackageX,
+  Scale,
+  type LucideIcon,
+} from "lucide-react";
 
 /**
  * Pages in the sidebar. The route book first: it is where a judge watches the agent (prompt 28). Four main pages,
- * as on the design v2 board; the overview and the route twin sit under "More" so the sidebar stays uncluttered.
+ * as on the design v2 board; documents, what-if, evals (prompt 29), the overview and the route twin sit under "More"
+ * so the sidebar stays uncluttered.
  */
 export const NAV: {
-  href: "/agent" | "/lots" | "/approvals" | "/daybook" | "/overview" | "/twin";
-  key: "book" | "lots" | "approvals" | "daybook" | "overview" | "twin";
+  href: "/agent" | "/lots" | "/approvals" | "/daybook" | "/documents" | "/whatif" | "/evals" | "/overview" | "/twin";
+  key: "book" | "lots" | "approvals" | "daybook" | "documents" | "whatif" | "evals" | "overview" | "twin";
   icon: LucideIcon;
   more?: true;
 }[] = [
@@ -14,6 +26,9 @@ export const NAV: {
   { href: "/lots", key: "lots", icon: PackageX },
   { href: "/approvals", key: "approvals", icon: ClipboardCheck },
   { href: "/daybook", key: "daybook", icon: NotebookPen },
+  { href: "/documents", key: "documents", icon: FileText, more: true },
+  { href: "/whatif", key: "whatif", icon: Scale, more: true },
+  { href: "/evals", key: "evals", icon: FlaskConical, more: true },
   { href: "/overview", key: "overview", icon: LayoutDashboard, more: true },
   { href: "/twin", key: "twin", icon: Grid2x2, more: true },
 ];
@@ -21,7 +36,7 @@ export const NAV: {
 export const MAIN_NAV = NAV.filter((n) => !n.more);
 export const MORE_NAV = NAV.filter((n) => n.more);
 
-/** Where a role lands after sign-in: the admin on the route book; the accountant (no trace) on the overview. */
-export function homeFor(role: string | undefined): "/agent" | "/overview" {
-  return role === "distributor_admin" ? "/agent" : "/overview";
+/** Where a role lands after sign-in: the admin on the route book; the accountant on the drafts they approve. */
+export function homeFor(role: string | undefined): "/agent" | "/documents" | "/overview" {
+  return role === "distributor_admin" ? "/agent" : role === "accountant" ? "/documents" : "/overview";
 }

@@ -42,6 +42,7 @@ from app.models.tables import (
     AgentCycle,
     Answer,
     AppUser,
+    AuditEvent,
     Batch,
     CatalogueItem,
     Distributor,
@@ -520,7 +521,9 @@ def line(item_id: str, name: str, batch: str, qty: int, unit_rupees: int) -> dic
 
 
 async def draft(ctx: Ctx, kind: str, shop_id: uuid.UUID, lot_id: uuid.UUID, move_id: uuid.UUID | None,
-                counterparty: uuid.UUID | None, lines: list[dict]) -> Document:
+                counterparty: uuid.UUID | None, lines: list[dict], simulated: bool = False) -> Document:
+    """`simulated`: a yes behind this draft came from the dashboard's demo panel (**Simulated**, issue #60). The flag
+    itself is the `move.approved` audit row written in the same transaction; see `simulated_moves`."""
     dist = await ctx.dist()
     prefix = DOC_PREFIX[kind]
     n = int(dist.doc_seq.get(prefix, 101))
@@ -531,26 +534,46 @@ async def draft(ctx: Ctx, kind: str, shop_id: uuid.UUID, lot_id: uuid.UUID, move
                    amount_paise=sum(ln["amount_paise"] for ln in lines), status="draft")
     ctx.session.add(doc)
     await ctx.session.flush()
-    ctx.event("document.drafted", "document", doc.id, doc_payload(doc), shops=(shop_id,), version=doc.version)
+    ctx.event("document.drafted", "document", doc.id, doc_payload(doc, simulated), shops=(shop_id,),
+              version=doc.version)
     if counterparty:  # the buyer of a clearance sale is the bill's recipient: it hears about it too
-        ctx.event("document.drafted", "document", doc.id, {**doc_payload(doc), "shop_id": str(counterparty)},
+        ctx.event("document.drafted", "document", doc.id, {**doc_payload(doc, simulated), "shop_id": str(counterparty)},
                   shops=(counterparty,), version=doc.version, office=False)
     return doc
 
 
-def doc_payload(doc: Document) -> dict:
+def doc_payload(doc: Document, simulated: bool = False) -> dict:
     return {"document_id": str(doc.id), "kind": doc.type, "number": doc.number, "status": doc.status,
+            "simulated": simulated,
             "shop_id": str(doc.shop_id), "counterparty_shop_id": str(doc.counterparty_shop_id) if doc.counterparty_shop_id else None,
             "move_id": str(doc.move_id) if doc.move_id else None, "total_paise": doc.amount_paise, "lines": doc.lines}
 
 
+async def simulated_moves(session: AsyncSession, distributor_id: uuid.UUID,
+                          move_ids: list[uuid.UUID | None]) -> set[uuid.UUID]:
+    """The moves whose approval used a Simulated answer from the dashboard's demo panel (issue #60).
+
+    Read from the `move.approved` audit row that `approve_move` writes in the same transaction as the drafts, with
+    `"simulated": true` when any yes behind the move came from a user who is not a shop owner. Audit rows are never
+    updated, so this is the write-time record; no column on `document` is needed (ADR-025)."""
+    ids = sorted({str(m) for m in move_ids if m})
+    if not ids:
+        return set()
+    rows = (await session.exec(select(AuditEvent.entity_id).where(
+        AuditEvent.distributor_id == distributor_id, AuditEvent.action == "move.approved",
+        col(AuditEvent.entity_id).in_(ids), AuditEvent.detail["simulated"].as_boolean().is_(True)))).all()
+    return {uuid.UUID(r) for r in rows}
+
+
 async def void_docs(ctx: Ctx, move_id: uuid.UUID) -> list[str]:
     out = []
+    sim = bool(await simulated_moves(ctx.session, ctx.route.distributor_id, [move_id]))
     for doc in (await ctx.session.exec(select(Document).where(Document.move_id == move_id,
                                                                Document.status == "draft"))).all():
         doc.status, doc.version, doc.updated_at = "void", doc.version + 1, ctx.now
         ctx.session.add(doc)
-        ctx.event("document.drafted", "document", doc.id, doc_payload(doc), shops=(doc.shop_id,), version=doc.version)
+        ctx.event("document.drafted", "document", doc.id, doc_payload(doc, sim), shops=(doc.shop_id,),
+                  version=doc.version)
         out.append(doc.number)
     for doc in (await ctx.session.exec(select(Document).where(Document.move_id == move_id,
                                                               Document.status == "exported"))).all():
@@ -774,18 +797,9 @@ async def approve_move(ctx: Ctx, cycle: AgentCycle, m: Move, q: int, give: Reque
     batch = (await s.exec(select(Batch.batch_code).join(Lot, Lot.batch_id == Batch.id).where(Lot.id == m.lot_id))).one()
     twin_items = (await ctx.twin()).items
     it = twin_items[m.item_id]
-    if m.mode == "take_back":
-        cn = await draft(ctx, "credit_note", m.from_shop_id, m.lot_id, m.id, None,
-                         [line(m.item_id, it.label, batch, q, it.unit_cost)])
-        inv = await draft(ctx, "invoice", m.to_shop_id, m.lot_id, m.id, None,
-                          [line(m.item_id, it.label, batch, q, m.unit_price_paise // 100)])
-        docs, kinds = [cn, inv], "credit note + fresh invoice"
-    else:
-        clr = await draft(ctx, "clearance_bill", m.from_shop_id, m.lot_id, m.id, m.to_shop_id,
-                          [line(m.item_id, it.label, batch, q, m.unit_price_paise // 100)])
-        docs, kinds = [clr], "clearance bill"
-    # Who said yes: the receiver for this move, and the holder (this round, or an earlier round of the cycle
-    # when the agent reused that yes instead of asking again).
+    # Who said yes: the receiver for this move, and the holder (this round, or an earlier round of the cycle when
+    # the agent reused that yes instead of asking again). Read before drafting, so the drafts know whether a yes
+    # was Simulated (issue #60).
     cycle_props = select(Proposal.id).where(Proposal.cycle_id == cycle.id)
     who = (await s.exec(select(Answer.user_id, AppUser.role).join(Request, Request.id == Answer.request_id)
                         .join(AppUser, AppUser.id == Answer.user_id)
@@ -796,6 +810,16 @@ async def approve_move(ctx: Ctx, cycle: AgentCycle, m: Move, q: int, give: Reque
                                   & (Answer.accepted_qty > 0))))).all()
     answers = sorted({str(u) for u, _ in who})
     simulated = any(role != Role.shop_owner for _, role in who)  # the demo panel answered for an owner
+    if m.mode == "take_back":
+        cn = await draft(ctx, "credit_note", m.from_shop_id, m.lot_id, m.id, None,
+                         [line(m.item_id, it.label, batch, q, it.unit_cost)], simulated)
+        inv = await draft(ctx, "invoice", m.to_shop_id, m.lot_id, m.id, None,
+                          [line(m.item_id, it.label, batch, q, m.unit_price_paise // 100)], simulated)
+        docs, kinds = [cn, inv], "credit note + fresh invoice"
+    else:
+        clr = await draft(ctx, "clearance_bill", m.from_shop_id, m.lot_id, m.id, m.to_shop_id,
+                          [line(m.item_id, it.label, batch, q, m.unit_price_paise // 100)], simulated)
+        docs, kinds = [clr], "clearance bill"
     detail = {"qty": q, "from_shop_id": m.from_shop_id, "to_shop_id": m.to_shop_id, "approved_by": list(answers),
               "documents": [d.number for d in docs]}
     audit(s, m.distributor_id, None, "move.approved", "move", m.id,
