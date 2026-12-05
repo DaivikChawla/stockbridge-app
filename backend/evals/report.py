@@ -155,8 +155,9 @@ def capture_section(rules: dict, llm_res: dict | None) -> list[str]:
                 f"{get_settings().llm_timeout_s:g} s timeout; as in the app, those sales used the rule parser. "
                 f"Fallbacks to the rule parser in the eval itself: {llm_res.get('parser_fallbacks_to_rules')}.", "",
                 "What it shows: the LLM parser often drops the quantity (\"do bournvita\" comes back as 1), so "
-                "the amount doesn't add up and the sale is flagged rather than saved wrong. The checksum keeps silent "
-                "errors at the same level for both parsers. Cash sales have no amount to check, so a dropped quantity "
+                "the amount doesn't add up and the sale is flagged rather than saved wrong. With the checksum, silent "
+                f"errors stay at {rules['saved_silently_wrong']} (rules) and {llm_res['saved_silently_wrong']} (LLM) "
+                f"of {upi} UPI bills. Cash sales have no amount to check, so a dropped quantity "
                 "there reaches the owner's confirm screen as a wrong bill; the owner must catch it."]
         if llm_res.get("kept_from_last_run"):
             out += ["", f"_LLM column kept from the last run with a key ({llm_res.get('measured_at', 'date unknown')}); "
@@ -188,6 +189,9 @@ def script_section(st: dict) -> list[str]:
             b = a["by_language"][lang]
             cells.append(f"{p} {b['saved_auto_correct'] + b['saved_after_taps_correct']}/{b['clips']}")
         out.append(f"- {lang}: " + ", ".join(cells))
+    if "answered_by_llm" in parsers.get("llm", {}):
+        out += ["", f"LLM column: the model answered {parsers['llm']['answered_by_llm']} of {st['lines']} lines; the "
+                "others went past the app's timeout or failed and used the rule parser, as in the app."]
     out += ["", "What it shows: on Devanagari lines the rule parser misses names the catalogue doesn't list in that "
             "word order (\"सर्फ़ बड़ा\" is listed only as \"बड़ा सर्फ़\"); on English lines it misses \"Lay's\" written with "
             "an apostrophe (the catalogue says \"lays\"). The fix is more names from field notes, not from these lines. "

@@ -448,6 +448,8 @@ def script_text_eval(use_llm: bool = False) -> dict:
                                      if k in ("clips", "item_f1", "saved_auto_correct", "saved_after_taps_correct",
                                               "saved_silently_wrong_with_checksum", "flagged_for_owner")}
                               for lang in dict.fromkeys(r.language for r in rows)}
+        if parser == "llm":  # lines the model answered; the rest fell back to the rule parser, as in the app
+            agg["answered_by_llm"] = sum(1 for r in rows if r.extra.get("parser_used") == "llm")
         out["parsers"][parser] = agg
     return out
 
