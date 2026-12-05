@@ -6218,7 +6218,7 @@
           "demo"
         ],
         "summary": "Reset Demo",
-        "description": "**Simulated** demo data: reload the Patiala route. Only in demo mode, only the demo distributor's admin.\n\nEvery route of the distributor is locked (in id order) for the one transaction, and each gets a\n`demo.reset` event so clients drop their caches and re-fetch.",
+        "description": "**Simulated** demo data: reload the Bengaluru demo route. Only in demo mode, only the demo distributor's admin.\n\nEvery route of the distributor is locked (in id order) for the one transaction, and each gets a\n`demo.reset` event so clients drop their caches and re-fetch.",
         "operationId": "reset_demo",
         "security": [
           {
