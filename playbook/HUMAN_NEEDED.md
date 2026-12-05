@@ -5,7 +5,6 @@ Autopilot adds items here and sends a notification. It removes an item once it's
 **Format:** `- [ ] (who) what is needed · why · how · blocks: <task IDs>`
 
 ## Open
-- [ ] **(Daivik, or autopilot W with Daivik's OK) Reset the demo on Supabase after c2 merges.** Supabase still holds the Patiala names; c2 moved the seed to Bengaluru (same ids, new names). Runners must not write to the shared database (Parv's Android track uses it). **How:** `cd backend && uv run python -m app.seed.load --today <demo day>` (or `POST /v1/demo/reset` as the demo admin), then sign in again on the dashboard, which caches the old names. **blocks:** Bengaluru names on the live demo.
 - [ ] **(Parv) Finish the A-track keys on his laptop.** The tools, `gh`, Codex and agy are set up, and 18 ran there (#58). Still missing: `backend/.env` (`DATABASE_URL`, `JWT_SECRET`, `NVIDIA_API_KEY`, `SARVAM_API_KEY`) and the Firebase credentials. **How:** paste them into the Claude session; never commit them. **blocks:** the live WebSocket check (18 only tested against a mock server), real data in 19–26, push in 22.
 - [ ] **(Daivik, optional) Let headless agy run its tools.** `agy -p` is denied tool permission in autopilot runs, so Gemini returns nothing; a fresh reviewer subagent stands in. **blocks:** nothing; Gemini second opinions only.
 - [ ] **(Amogh and Parv) S24 time.** Book the S24 for the real-hardware checks: UPI notifications, microphone and haptics in 20–22, and the 31–32 runs. From 18 (#58): install the demo build, check 120 Hz, haptics, predictive back and the launcher icon on its mask, and run `./gradlew :app-shop:generateReleaseBaselineProfile`. Autopilot A says when it needs it. **blocks:** the final checks only.
@@ -13,6 +12,7 @@ Autopilot adds items here and sends a notification. It removes an item once it's
 - [ ] **(Amogh or Daivik) Vercel deploy of the dashboard** (steps in `web/README.md`). This needs a Vercel login. **blocks:** a public demo link for 33.
 
 ## Done
+- [x] Demo reset on Supabase to the Bengaluru seed (Daivik approved, 5 Dec). Sign in again on the dashboard and the phones.
 - [x] Parv's laptop runs the A track: toolchains on the T7, `gh`, Codex and agy signed in (Parv, 5 Dec).
 - [x] Migration 0005 applied to the shared Supabase database: now at 0005, no users left on `pa` (Daivik approved, 5 Dec).
 - [x] Evals re-run after c1 with the NIM key; README Results refreshed; the last Punjabi fillers swapped (autopilot c2, 5 Dec).

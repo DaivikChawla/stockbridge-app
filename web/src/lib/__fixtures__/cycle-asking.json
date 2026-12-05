@@ -1,0 +1,634 @@
+{
+  "id": "01a245d3-07d0-708e-9f39-b944ab0f4aff",
+  "route_id": "4a8f2310-56d1-525c-8600-0ec388a0bad6",
+  "status": "waiting_answers",
+  "trigger": "manual",
+  "value_at_risk_paise": 501800,
+  "started_at": "2026-12-05T10:49:47.728292Z",
+  "finished_at": null,
+  "created_at": "2026-12-05T10:49:47.728335Z",
+  "at_risk": [
+    {
+      "qty": 9,
+      "mode": "take_back",
+      "batch": "B2307",
+      "lot_id": "57dfde69-1498-5dec-964b-d2ed22de9b04",
+      "unsold": 9,
+      "item_id": "horlicks_500",
+      "shop_id": "1001e44c-5350-58e7-ad52-adcbba158f19",
+      "days_of_cover": null,
+      "value_at_risk": 2160,
+      "days_to_expiry": 41
+    },
+    {
+      "qty": 8,
+      "mode": "take_back",
+      "batch": "B1981",
+      "lot_id": "2bea7f5d-d9d6-5615-b281-c96f78d751b8",
+      "unsold": 7,
+      "item_id": "bournvita_500",
+      "shop_id": "59664479-f466-5e8e-a852-397215211da1",
+      "days_of_cover": 224.0,
+      "value_at_risk": 1624,
+      "days_to_expiry": 33
+    },
+    {
+      "qty": 24,
+      "mode": "take_back",
+      "batch": "D554",
+      "lot_id": "2be3e932-4e69-57c5-8dfb-23d534a9276b",
+      "unsold": 19,
+      "item_id": "dettol_75",
+      "shop_id": "ec7a3c29-d43e-50ff-9782-1234615b841d",
+      "days_of_cover": 224.0,
+      "value_at_risk": 741,
+      "days_to_expiry": 52
+    },
+    {
+      "qty": 12,
+      "mode": "claim",
+      "batch": "0712",
+      "lot_id": "7222dd9f-19f1-5c47-998c-0bf027232ba6",
+      "unsold": 8,
+      "item_id": "bread_400",
+      "shop_id": "1001e44c-5350-58e7-ad52-adcbba158f19",
+      "days_of_cover": 6.0,
+      "value_at_risk": 272,
+      "days_to_expiry": 2
+    },
+    {
+      "qty": 20,
+      "mode": "clearance",
+      "batch": "G0418",
+      "lot_id": "8777e231-7347-5be6-8101-a41450544796",
+      "unsold": 13,
+      "item_id": "goodday_20",
+      "shop_id": "1001e44c-5350-58e7-ad52-adcbba158f19",
+      "days_of_cover": 70.0,
+      "value_at_risk": 221,
+      "days_to_expiry": 25
+    }
+  ],
+  "trace": [
+    {
+      "at": "2026-12-05T10:49:47.730877+00:00",
+      "step": "detect",
+      "msg": "5 lots in 3 shops will not sell before expiry: ₹5,018 at risk.",
+      "round": 1,
+      "data": {
+        "lot_ids": [
+          "57dfde69-1498-5dec-964b-d2ed22de9b04",
+          "2bea7f5d-d9d6-5615-b281-c96f78d751b8",
+          "2be3e932-4e69-57c5-8dfb-23d534a9276b",
+          "7222dd9f-19f1-5c47-998c-0bf027232ba6",
+          "8777e231-7347-5be6-8101-a41450544796"
+        ],
+        "value_at_risk_paise": 501800
+      }
+    },
+    {
+      "at": "2026-12-05T10:49:47.730877+00:00",
+      "step": "refuse",
+      "msg": "Won't move Bread 400 g at Sri Sai Super Mart: 2 days left, it would expire on the next shelf too. Drafted brand claim CLM-101 (₹272) for the accountant instead.",
+      "round": 1,
+      "data": {
+        "lot_id": "7222dd9f-19f1-5c47-998c-0bf027232ba6",
+        "document_id": "01a245d3-081f-7854-9383-3add3bcaea41"
+      }
+    },
+    {
+      "at": "2026-12-05T10:49:47.730877+00:00",
+      "step": "plan",
+      "msg": "Round 1: 5 moves planned in 52 ms (OR-Tools CP-SAT), inside each shop's weekly budget and selling speed, none expiring on the next shelf.",
+      "round": 1,
+      "data": {
+        "moves": [
+          {
+            "qty": 6,
+            "mode": "take_back",
+            "batch": "B2307",
+            "lot_id": "57dfde69-1498-5dec-964b-d2ed22de9b04",
+            "item_id": "horlicks_500",
+            "to_shop": "b639b65e-0a81-5343-b6db-361e4c12b35d",
+            "from_shop": "1001e44c-5350-58e7-ad52-adcbba158f19",
+            "unit_price": 240,
+            "days_to_expiry": 41
+          },
+          {
+            "qty": 3,
+            "mode": "take_back",
+            "batch": "B2307",
+            "lot_id": "57dfde69-1498-5dec-964b-d2ed22de9b04",
+            "item_id": "horlicks_500",
+            "to_shop": "fa996ca8-3146-5a18-ae15-81f9c418b299",
+            "from_shop": "1001e44c-5350-58e7-ad52-adcbba158f19",
+            "unit_price": 240,
+            "days_to_expiry": 41
+          },
+          {
+            "qty": 7,
+            "mode": "take_back",
+            "batch": "B1981",
+            "lot_id": "2bea7f5d-d9d6-5615-b281-c96f78d751b8",
+            "item_id": "bournvita_500",
+            "to_shop": "f669c966-b96a-55e1-8614-98e8ebaa6d97",
+            "from_shop": "59664479-f466-5e8e-a852-397215211da1",
+            "unit_price": 232,
+            "days_to_expiry": 33
+          },
+          {
+            "qty": 19,
+            "mode": "take_back",
+            "batch": "D554",
+            "lot_id": "2be3e932-4e69-57c5-8dfb-23d534a9276b",
+            "item_id": "dettol_75",
+            "to_shop": "aeefe886-8d2d-5bd8-8a51-947b59ee6a5d",
+            "from_shop": "ec7a3c29-d43e-50ff-9782-1234615b841d",
+            "unit_price": 39,
+            "days_to_expiry": 52
+          },
+          {
+            "qty": 13,
+            "mode": "clearance",
+            "batch": "G0418",
+            "lot_id": "8777e231-7347-5be6-8101-a41450544796",
+            "item_id": "goodday_20",
+            "to_shop": "b639b65e-0a81-5343-b6db-361e4c12b35d",
+            "from_shop": "1001e44c-5350-58e7-ad52-adcbba158f19",
+            "unit_price": 10,
+            "days_to_expiry": 25
+          }
+        ],
+        "solver": "cp_sat",
+        "solve_ms": 52
+      }
+    },
+    {
+      "at": "2026-12-05T10:49:47.730877+00:00",
+      "step": "ask",
+      "msg": "Asked Sri Sai Super Mart in the app: 9 × Horlicks 500 g (batch B2307, expiry 15 Jan) won't sell here before expiry. Return them on Tuesday 8 Dec's visit? Credit note ₹2,160.",
+      "round": 1,
+      "data": {
+        "kind": "give",
+        "shop_id": "1001e44c-5350-58e7-ad52-adcbba158f19",
+        "request_id": "01a245d3-0828-7580-b8e9-9f0a9d493612"
+      }
+    },
+    {
+      "at": "2026-12-05T10:49:47.730877+00:00",
+      "step": "ask",
+      "msg": "Asked Manjunatha Provisions in the app: 6 × Horlicks 500 g, expiry 15 Jan. You sell about 3 a week. Add to Tuesday 8 Dec's delivery at ₹240 each?",
+      "round": 1,
+      "data": {
+        "kind": "take",
+        "shop_id": "b639b65e-0a81-5343-b6db-361e4c12b35d",
+        "request_id": "01a245d3-0829-7767-b32c-38df7508203d"
+      }
+    },
+    {
+      "at": "2026-12-05T10:49:47.730877+00:00",
+      "step": "ask",
+      "msg": "Asked New Hira Provisions in the app: 3 × Horlicks 500 g, expiry 15 Jan. You sell about 2 a week. Add to Tuesday 8 Dec's delivery at ₹240 each?",
+      "round": 1,
+      "data": {
+        "kind": "take",
+        "shop_id": "fa996ca8-3146-5a18-ae15-81f9c418b299",
+        "request_id": "01a245d3-082a-7e5d-99c2-288428738a43"
+      }
+    },
+    {
+      "at": "2026-12-05T10:49:47.730877+00:00",
+      "step": "ask",
+      "msg": "Asked Sri Lakshmi Stores in the app: 7 × Bournvita 500 g (batch B1981, expiry 7 Jan) won't sell here before expiry. Return them on Tuesday 8 Dec's visit? Credit note ₹1,624.",
+      "round": 1,
+      "data": {
+        "kind": "give",
+        "shop_id": "59664479-f466-5e8e-a852-397215211da1",
+        "request_id": "01a245d3-082b-78db-840d-d8dff989680a"
+      }
+    },
+    {
+      "at": "2026-12-05T10:49:47.730877+00:00",
+      "step": "ask",
+      "msg": "Asked Mahaveer Kirana in the app: 7 × Bournvita 500 g, expiry 7 Jan. You sell about 3 a week. Add to Tuesday 8 Dec's delivery at ₹232 each?",
+      "round": 1,
+      "data": {
+        "kind": "take",
+        "shop_id": "f669c966-b96a-55e1-8614-98e8ebaa6d97",
+        "request_id": "01a245d3-082c-7bdc-ba80-5c30932373e1"
+      }
+    },
+    {
+      "at": "2026-12-05T10:49:47.730877+00:00",
+      "step": "ask",
+      "msg": "Asked Basava General Stores in the app: 19 × Dettol soap 75 g (batch D554, expiry 26 Jan) won't sell here before expiry. Return them on Tuesday 8 Dec's visit? Credit note ₹741.",
+      "round": 1,
+      "data": {
+        "kind": "give",
+        "shop_id": "ec7a3c29-d43e-50ff-9782-1234615b841d",
+        "request_id": "01a245d3-082d-74a8-8ff6-be1e1bf8bed1"
+      }
+    },
+    {
+      "at": "2026-12-05T10:49:47.730877+00:00",
+      "step": "ask",
+      "msg": "Asked Ganesh Kirana in the app: 19 × Dettol soap 75 g, expiry 26 Jan. You sell about 4 a week. Add to Tuesday 8 Dec's delivery at ₹39 each?",
+      "round": 1,
+      "data": {
+        "kind": "take",
+        "shop_id": "aeefe886-8d2d-5bd8-8a51-947b59ee6a5d",
+        "request_id": "01a245d3-082e-7c4d-beb8-d661508c7ed9"
+      }
+    },
+    {
+      "at": "2026-12-05T10:49:47.730877+00:00",
+      "step": "ask",
+      "msg": "Asked Sri Sai Super Mart in the app: 13 × Good Day ₹20 pack (expiry 30 Dec) is past the return window. A nearby shop can sell it. Sell at ₹10 each (₹130)?",
+      "round": 1,
+      "data": {
+        "kind": "give",
+        "shop_id": "1001e44c-5350-58e7-ad52-adcbba158f19",
+        "request_id": "01a245d3-082f-7029-9759-097732e79cc4"
+      }
+    },
+    {
+      "at": "2026-12-05T10:49:47.730877+00:00",
+      "step": "ask",
+      "msg": "Asked Manjunatha Provisions in the app: 13 × Good Day ₹20 pack at clearance price ₹10 (distributor price ₹17), expiry 30 Dec. You sell about 12 a week. Accept for Tuesday 8 Dec?",
+      "round": 1,
+      "data": {
+        "kind": "take",
+        "shop_id": "b639b65e-0a81-5343-b6db-361e4c12b35d",
+        "request_id": "01a245d3-0830-797a-8b7e-d5b88405855d"
+      }
+    }
+  ],
+  "proposals": [
+    {
+      "id": "01a245d3-0820-7c07-a637-21e22ad7b5ba",
+      "round": 1,
+      "solver": "cp_sat",
+      "solve_ms": 52,
+      "status": "asking"
+    }
+  ],
+  "moves": [
+    {
+      "id": "01a245d3-0823-79c3-ae49-edbc46c673b2",
+      "proposal_id": "01a245d3-0820-7c07-a637-21e22ad7b5ba",
+      "lot_id": "57dfde69-1498-5dec-964b-d2ed22de9b04",
+      "from_shop_id": "1001e44c-5350-58e7-ad52-adcbba158f19",
+      "to_shop_id": "b639b65e-0a81-5343-b6db-361e4c12b35d",
+      "item_id": "horlicks_500",
+      "mode": "take_back",
+      "planned_qty": 6,
+      "approved_qty": 0,
+      "unit_price_paise": 24000,
+      "status": "proposed",
+      "run_on": "2026-12-08",
+      "version": 1
+    },
+    {
+      "id": "01a245d3-0824-797e-b242-7c0ccb33c045",
+      "proposal_id": "01a245d3-0820-7c07-a637-21e22ad7b5ba",
+      "lot_id": "57dfde69-1498-5dec-964b-d2ed22de9b04",
+      "from_shop_id": "1001e44c-5350-58e7-ad52-adcbba158f19",
+      "to_shop_id": "fa996ca8-3146-5a18-ae15-81f9c418b299",
+      "item_id": "horlicks_500",
+      "mode": "take_back",
+      "planned_qty": 3,
+      "approved_qty": 0,
+      "unit_price_paise": 24000,
+      "status": "proposed",
+      "run_on": "2026-12-08",
+      "version": 1
+    },
+    {
+      "id": "01a245d3-0825-7830-8de5-db4722ce6506",
+      "proposal_id": "01a245d3-0820-7c07-a637-21e22ad7b5ba",
+      "lot_id": "2bea7f5d-d9d6-5615-b281-c96f78d751b8",
+      "from_shop_id": "59664479-f466-5e8e-a852-397215211da1",
+      "to_shop_id": "f669c966-b96a-55e1-8614-98e8ebaa6d97",
+      "item_id": "bournvita_500",
+      "mode": "take_back",
+      "planned_qty": 7,
+      "approved_qty": 0,
+      "unit_price_paise": 23200,
+      "status": "proposed",
+      "run_on": "2026-12-08",
+      "version": 1
+    },
+    {
+      "id": "01a245d3-0826-7f62-8be3-d4feb4e36950",
+      "proposal_id": "01a245d3-0820-7c07-a637-21e22ad7b5ba",
+      "lot_id": "2be3e932-4e69-57c5-8dfb-23d534a9276b",
+      "from_shop_id": "ec7a3c29-d43e-50ff-9782-1234615b841d",
+      "to_shop_id": "aeefe886-8d2d-5bd8-8a51-947b59ee6a5d",
+      "item_id": "dettol_75",
+      "mode": "take_back",
+      "planned_qty": 19,
+      "approved_qty": 0,
+      "unit_price_paise": 3900,
+      "status": "proposed",
+      "run_on": "2026-12-08",
+      "version": 1
+    },
+    {
+      "id": "01a245d3-0827-704b-8cce-e02c9793f325",
+      "proposal_id": "01a245d3-0820-7c07-a637-21e22ad7b5ba",
+      "lot_id": "8777e231-7347-5be6-8101-a41450544796",
+      "from_shop_id": "1001e44c-5350-58e7-ad52-adcbba158f19",
+      "to_shop_id": "b639b65e-0a81-5343-b6db-361e4c12b35d",
+      "item_id": "goodday_20",
+      "mode": "clearance",
+      "planned_qty": 13,
+      "approved_qty": 0,
+      "unit_price_paise": 1000,
+      "status": "proposed",
+      "run_on": "2026-12-08",
+      "version": 1
+    }
+  ],
+  "requests": [
+    {
+      "id": "01a245d3-0828-7580-b8e9-9f0a9d493612",
+      "proposal_id": "01a245d3-0820-7c07-a637-21e22ad7b5ba",
+      "move_id": null,
+      "lot_id": "57dfde69-1498-5dec-964b-d2ed22de9b04",
+      "shop_id": "1001e44c-5350-58e7-ad52-adcbba158f19",
+      "kind": "give",
+      "qty": 9,
+      "unit_price_paise": 24000,
+      "message_key": "request.give.take_back",
+      "message_params": {
+        "qty": 9,
+        "item": "Horlicks 500 g",
+        "batch": "B2307",
+        "van_on": "2026-12-08",
+        "item_id": "horlicks_500",
+        "expiry_on": "2027-01-15",
+        "credit_paise": 216000,
+        "unit_price_paise": 24000
+      },
+      "status": "pending",
+      "cancel_reason": null,
+      "expires_at": "2026-12-07T18:30:00Z",
+      "created_at": "2026-12-05T10:49:47.813218Z",
+      "version": 1,
+      "accepted_qty": null,
+      "answered_at": null,
+      "simulated": false,
+      "reminded_at": null,
+      "whatsapp_at": null
+    },
+    {
+      "id": "01a245d3-0829-7767-b32c-38df7508203d",
+      "proposal_id": "01a245d3-0820-7c07-a637-21e22ad7b5ba",
+      "move_id": "01a245d3-0823-79c3-ae49-edbc46c673b2",
+      "lot_id": "57dfde69-1498-5dec-964b-d2ed22de9b04",
+      "shop_id": "b639b65e-0a81-5343-b6db-361e4c12b35d",
+      "kind": "take",
+      "qty": 6,
+      "unit_price_paise": 24000,
+      "message_key": "request.take.take_back",
+      "message_params": {
+        "qty": 6,
+        "item": "Horlicks 500 g",
+        "batch": "B2307",
+        "van_on": "2026-12-08",
+        "item_id": "horlicks_500",
+        "expiry_on": "2027-01-15",
+        "weekly_sales": 3,
+        "unit_price_paise": 24000
+      },
+      "status": "pending",
+      "cancel_reason": null,
+      "expires_at": "2026-12-07T18:30:00Z",
+      "created_at": "2026-12-05T10:49:47.814160Z",
+      "version": 1,
+      "accepted_qty": null,
+      "answered_at": null,
+      "simulated": false,
+      "reminded_at": null,
+      "whatsapp_at": null
+    },
+    {
+      "id": "01a245d3-082a-7e5d-99c2-288428738a43",
+      "proposal_id": "01a245d3-0820-7c07-a637-21e22ad7b5ba",
+      "move_id": "01a245d3-0824-797e-b242-7c0ccb33c045",
+      "lot_id": "57dfde69-1498-5dec-964b-d2ed22de9b04",
+      "shop_id": "fa996ca8-3146-5a18-ae15-81f9c418b299",
+      "kind": "take",
+      "qty": 3,
+      "unit_price_paise": 24000,
+      "message_key": "request.take.take_back",
+      "message_params": {
+        "qty": 3,
+        "item": "Horlicks 500 g",
+        "batch": "B2307",
+        "van_on": "2026-12-08",
+        "item_id": "horlicks_500",
+        "expiry_on": "2027-01-15",
+        "weekly_sales": 2,
+        "unit_price_paise": 24000
+      },
+      "status": "pending",
+      "cancel_reason": null,
+      "expires_at": "2026-12-07T18:30:00Z",
+      "created_at": "2026-12-05T10:49:47.815030Z",
+      "version": 1,
+      "accepted_qty": null,
+      "answered_at": null,
+      "simulated": false,
+      "reminded_at": null,
+      "whatsapp_at": null
+    },
+    {
+      "id": "01a245d3-082b-78db-840d-d8dff989680a",
+      "proposal_id": "01a245d3-0820-7c07-a637-21e22ad7b5ba",
+      "move_id": null,
+      "lot_id": "2bea7f5d-d9d6-5615-b281-c96f78d751b8",
+      "shop_id": "59664479-f466-5e8e-a852-397215211da1",
+      "kind": "give",
+      "qty": 7,
+      "unit_price_paise": 23200,
+      "message_key": "request.give.take_back",
+      "message_params": {
+        "qty": 7,
+        "item": "Bournvita 500 g",
+        "batch": "B1981",
+        "van_on": "2026-12-08",
+        "item_id": "bournvita_500",
+        "expiry_on": "2027-01-07",
+        "credit_paise": 162400,
+        "unit_price_paise": 23200
+      },
+      "status": "pending",
+      "cancel_reason": null,
+      "expires_at": "2026-12-07T18:30:00Z",
+      "created_at": "2026-12-05T10:49:47.816379Z",
+      "version": 1,
+      "accepted_qty": null,
+      "answered_at": null,
+      "simulated": false,
+      "reminded_at": null,
+      "whatsapp_at": null
+    },
+    {
+      "id": "01a245d3-082c-7bdc-ba80-5c30932373e1",
+      "proposal_id": "01a245d3-0820-7c07-a637-21e22ad7b5ba",
+      "move_id": "01a245d3-0825-7830-8de5-db4722ce6506",
+      "lot_id": "2bea7f5d-d9d6-5615-b281-c96f78d751b8",
+      "shop_id": "f669c966-b96a-55e1-8614-98e8ebaa6d97",
+      "kind": "take",
+      "qty": 7,
+      "unit_price_paise": 23200,
+      "message_key": "request.take.take_back",
+      "message_params": {
+        "qty": 7,
+        "item": "Bournvita 500 g",
+        "batch": "B1981",
+        "van_on": "2026-12-08",
+        "item_id": "bournvita_500",
+        "expiry_on": "2027-01-07",
+        "weekly_sales": 3,
+        "unit_price_paise": 23200
+      },
+      "status": "pending",
+      "cancel_reason": null,
+      "expires_at": "2026-12-07T18:30:00Z",
+      "created_at": "2026-12-05T10:49:47.817152Z",
+      "version": 1,
+      "accepted_qty": null,
+      "answered_at": null,
+      "simulated": false,
+      "reminded_at": null,
+      "whatsapp_at": null
+    },
+    {
+      "id": "01a245d3-082d-74a8-8ff6-be1e1bf8bed1",
+      "proposal_id": "01a245d3-0820-7c07-a637-21e22ad7b5ba",
+      "move_id": null,
+      "lot_id": "2be3e932-4e69-57c5-8dfb-23d534a9276b",
+      "shop_id": "ec7a3c29-d43e-50ff-9782-1234615b841d",
+      "kind": "give",
+      "qty": 19,
+      "unit_price_paise": 3900,
+      "message_key": "request.give.take_back",
+      "message_params": {
+        "qty": 19,
+        "item": "Dettol soap 75 g",
+        "batch": "D554",
+        "van_on": "2026-12-08",
+        "item_id": "dettol_75",
+        "expiry_on": "2027-01-26",
+        "credit_paise": 74100,
+        "unit_price_paise": 3900
+      },
+      "status": "pending",
+      "cancel_reason": null,
+      "expires_at": "2026-12-07T18:30:00Z",
+      "created_at": "2026-12-05T10:49:47.818020Z",
+      "version": 1,
+      "accepted_qty": null,
+      "answered_at": null,
+      "simulated": false,
+      "reminded_at": null,
+      "whatsapp_at": null
+    },
+    {
+      "id": "01a245d3-082e-7c4d-beb8-d661508c7ed9",
+      "proposal_id": "01a245d3-0820-7c07-a637-21e22ad7b5ba",
+      "move_id": "01a245d3-0826-7f62-8be3-d4feb4e36950",
+      "lot_id": "2be3e932-4e69-57c5-8dfb-23d534a9276b",
+      "shop_id": "aeefe886-8d2d-5bd8-8a51-947b59ee6a5d",
+      "kind": "take",
+      "qty": 19,
+      "unit_price_paise": 3900,
+      "message_key": "request.take.take_back",
+      "message_params": {
+        "qty": 19,
+        "item": "Dettol soap 75 g",
+        "batch": "D554",
+        "van_on": "2026-12-08",
+        "item_id": "dettol_75",
+        "expiry_on": "2027-01-26",
+        "weekly_sales": 4,
+        "unit_price_paise": 3900
+      },
+      "status": "pending",
+      "cancel_reason": null,
+      "expires_at": "2026-12-07T18:30:00Z",
+      "created_at": "2026-12-05T10:49:47.818879Z",
+      "version": 1,
+      "accepted_qty": null,
+      "answered_at": null,
+      "simulated": false,
+      "reminded_at": null,
+      "whatsapp_at": null
+    },
+    {
+      "id": "01a245d3-082f-7029-9759-097732e79cc4",
+      "proposal_id": "01a245d3-0820-7c07-a637-21e22ad7b5ba",
+      "move_id": null,
+      "lot_id": "8777e231-7347-5be6-8101-a41450544796",
+      "shop_id": "1001e44c-5350-58e7-ad52-adcbba158f19",
+      "kind": "give",
+      "qty": 13,
+      "unit_price_paise": 1000,
+      "message_key": "request.give.clearance",
+      "message_params": {
+        "qty": 13,
+        "item": "Good Day ₹20 pack",
+        "batch": "G0418",
+        "van_on": "2026-12-08",
+        "item_id": "goodday_20",
+        "expiry_on": "2026-12-30",
+        "amount_paise": 13000,
+        "unit_price_paise": 1000
+      },
+      "status": "pending",
+      "cancel_reason": null,
+      "expires_at": "2026-12-07T18:30:00Z",
+      "created_at": "2026-12-05T10:49:47.819602Z",
+      "version": 1,
+      "accepted_qty": null,
+      "answered_at": null,
+      "simulated": false,
+      "reminded_at": null,
+      "whatsapp_at": null
+    },
+    {
+      "id": "01a245d3-0830-797a-8b7e-d5b88405855d",
+      "proposal_id": "01a245d3-0820-7c07-a637-21e22ad7b5ba",
+      "move_id": "01a245d3-0827-704b-8cce-e02c9793f325",
+      "lot_id": "8777e231-7347-5be6-8101-a41450544796",
+      "shop_id": "b639b65e-0a81-5343-b6db-361e4c12b35d",
+      "kind": "take",
+      "qty": 13,
+      "unit_price_paise": 1000,
+      "message_key": "request.take.clearance",
+      "message_params": {
+        "qty": 13,
+        "item": "Good Day ₹20 pack",
+        "batch": "G0418",
+        "van_on": "2026-12-08",
+        "item_id": "goodday_20",
+        "expiry_on": "2026-12-30",
+        "weekly_sales": 12,
+        "unit_price_paise": 1000,
+        "distributor_price_paise": 1700
+      },
+      "status": "pending",
+      "cancel_reason": null,
+      "expires_at": "2026-12-07T18:30:00Z",
+      "created_at": "2026-12-05T10:49:47.820270Z",
+      "version": 1,
+      "accepted_qty": null,
+      "answered_at": null,
+      "simulated": false,
+      "reminded_at": null,
+      "whatsapp_at": null
+    }
+  ]
+}

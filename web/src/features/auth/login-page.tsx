@@ -7,6 +7,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { Tag } from "@/components/common/tag";
 import { Brand } from "@/components/shell/brand";
+import { homeFor } from "@/components/shell/nav";
 import { SettingsMenu } from "@/components/shell/settings-menu";
 import { Button } from "@/components/ui/button";
 import { api, ApiError, unwrap } from "@/lib/api/client";
@@ -30,7 +31,7 @@ export function LoginPage() {
   const [problem, setProblem] = useState<Problem>(null);
 
   useEffect(() => {
-    if (hydrated && session && !isExpired(session) && canUseDashboard(session.me.user.role)) router.replace("/overview");
+    if (hydrated && session && !isExpired(session) && canUseDashboard(session.me.user.role)) router.replace(homeFor(session.me.user.role));
   }, [hydrated, session, router]);
 
   async function sendCode(e: FormEvent) {
@@ -59,7 +60,7 @@ export function LoginPage() {
       const s = unwrap(await api.POST("/v1/auth/otp/verify", { body: { phone: step.phone, code } }));
       if (!canUseDashboard(s.me.user.role)) return setProblem("notAllowed");
       saveSession(s);
-      router.replace("/overview");
+      router.replace(homeFor(s.me.user.role));
     } catch (err) {
       setProblem(
         err instanceof ApiError && err.status === 429 ? "tooMany" : err instanceof ApiError && err.status < 500 ? "badCode" : "failed",

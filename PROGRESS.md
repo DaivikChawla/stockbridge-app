@@ -16,6 +16,38 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-05 20:30 · p28 dashboard agent trace · Daivik's Mac (Claude Code, autopilot W)
+**Branch / PR:** p28-dashboard-agent-trace · #59
+**Done:**
+- **Route book** (`/agent`, the admin's landing page): one Run agent button; the stage line; double-ruled totals (approved to move, going to brand claims); the lots in this run with fate tags; the selected lot as a kraft carton that unfolds per receiver, with rubber stamps (YES, ONLY N, REFUSED, WAITING, SAID YES) that land when an answer arrives live, and strike-and-rewrite when a re-plan cuts a quantity; a refused lot shows why it won't move and its brand-claim slip; "How the plan changed" lists each round with its CP-SAT solve time, plus "Not asked again".
+- **At-risk lots** (`/lots`): the twin's lots with risk, a filter, the agent's treatment and why, and a drawer with the planned moves. Phones get a stacked list.
+- **Approvals** (`/approvals`): who was asked, channel, reminders, the stamp, asked and answered times, round by round. Phones get a stacked list.
+- **Day book** (`/daybook`): the trace grouped by round with a family filter (Saw, Refused, Planned, Asked, Heard, Remembered, Re-planned, Committed, Routed) and readable facts.
+- **Answer for owners (Simulated, demo mode, demo admin only):** `POST /v1/demo/requests/{id}/answer`. The answer is recorded as the admin's, never the owner's: audit `demo.answer_simulated`, trace lines and commit lines say "Simulated", the agent does not learn habits from it. `RequestOut` gains `accepted_qty`, `answered_at`, `simulated`, `reminded_at`, `whatsapp_at`.
+- **Paper components:** `web/src/components/paper/` (stamp, strike, carton, fate tag, hand, segmented). Pure derivations in `web/src/lib/agent.ts` with tests on real captured cycles.
+- **Shell:** ruled ledger paper with one munim margin rule; four main pages (book, lots, approvals, day book) with the overview and twin under "More"; the phone menu closes on navigation; the overview links to the book. Lot rows show the approved pack pictures; the book has Unfold again and Replay v1 to vN, and names today's driver.
+- **Review fixes:** the owner's message after a demo answer says Simulated; simulated noes are not kept as memory; carried yeses keep the label; see `docs/reviews/2026-12-05-p28-pr-decision.md`.
+- **Tests:** `backend/tests/test_demo_answer.py` (3 Postgres); `web/src/lib/agent.test.ts` (11); `web/e2e/agent.spec.ts` runs a full cycle with simulated answers and checks every family (only with `E2E_THROWAWAY_DB=1`; it writes).
+- **Screens:** `docs/screens/p28/` (4 pages at 1440 and 390, light and dark, plus the answer sheet, a refused lot and the lots drawer).
+- README lists the new simulation; HUMAN_NEEDED: the Supabase demo reset is Done.
+
+**Not done / next step:**
+- Documents and the delivery app do not yet label moves that came from simulated answers (prompt 29 and the A track).
+- Android models were regenerated but not built here (no SDK); CI builds them.
+- Follow-up: persist an answer's source at write time (needs a migration; see the PR decision).
+
+**Decisions:** no new ADR. The simulate endpoint is additive and demo-only; the admin lands on the route book.
+**Gates:**
+- backend: ruff ✓ · pytest (no DB) passes; with a local throwaway Postgres all 273 passed
+- contract: `gen-api-clients.sh --check` up to date
+- web: lint ✓ · typecheck ✓ · vitest 33 ✓ · build ✓ · Playwright smoke 5 ✓ and agent 2 ✓ (local API on a throwaway Postgres, never Supabase)
+- android: no SDK here, so CI only
+- review: codex and agy on the plan and the PR; see `docs/reviews/2026-12-05-p28-*`
+
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-12-05 17:30 · p18 Android foundation · Parv's Mac (Claude Code, autopilot A)
 **Branch / PR:** p18-android-foundation · #58 (open, not merged)
 **Done:**
@@ -63,6 +95,8 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
   - predictive back;
   - the launcher icon re-check;
   - `./gradlew :app-shop:generateReleaseBaselineProfile`.
+
+---
 
 ## 2026-12-05 16:20 · c2 Bengaluru demo (ADR-021) + eval re-run · Daivik's Mac (Claude Code, autopilot W)
 **Branch / PR:** c2-bengaluru-demo · #55

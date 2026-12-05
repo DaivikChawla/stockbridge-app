@@ -26,8 +26,8 @@ from app.api.agent import shop_for_own_data
 from app.authz import ACCOUNTANT, ADMIN, Principal, principal, sees_shop
 from app.errors import ApiError, not_found, responses
 from app.models.base import utcnow
-from app.models.enums import Locale
-from app.models.tables import AgentCycle, Answer, CatalogueItem, Proposal, Sale, SaleLine, Shop
+from app.models.enums import Locale, Role
+from app.models.tables import AgentCycle, Answer, AppUser, CatalogueItem, Proposal, Sale, SaleLine, Shop
 from app.models.tables import Request as AskRow
 from app.writes import EventDraft, audit, route_write
 from messaging import explain, lyzr
@@ -117,10 +117,16 @@ async def render_request(p: Principal, req: AskRow, locale: str) -> T.Rendered:
     if req.status == "pending":
         return T.render(req.message_key, locale, params, item_names=names)
     base = {"qty": req.qty, "item": params.get("item", "")}
+    row = (await p.session.exec(select(Answer, AppUser.role).join(AppUser, AppUser.id == Answer.user_id)
+                                .where(Answer.request_id == req.id))).first()
+    ans, role = row if row else (None, None)
+    # A demo answer from the dashboard never reads to the owner as their own "you said yes".
+    simulated = ans is not None and role != Role.shop_owner
     if req.status in ("accepted", "partial"):
-        ans = (await p.session.exec(select(Answer).where(Answer.request_id == req.id))).first()
-        return T.render("request.answered", locale, {**base, "accepted_qty": ans.accepted_qty if ans else req.qty},
-                        item_names=names)
+        return T.render("request.answered_simulated" if simulated else "request.answered", locale,
+                        {**base, "accepted_qty": ans.accepted_qty if ans else req.qty}, item_names=names)
+    if req.status == "declined" and simulated:
+        return T.render("request.declined_simulated", locale, base, item_names=names)
     key = {"declined": "request.declined", "expired": "request.expired"}.get(req.status, "request.changed")
     return T.render(key, locale, base, item_names=names)
 

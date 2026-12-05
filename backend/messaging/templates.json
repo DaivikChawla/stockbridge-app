@@ -1,280 +1,305 @@
 {
- "_about": "Every message the agent sends an owner, in en/hi. Placeholders are {name} only and must be listed in params. *_paise renders as rupees, *_on as a date. Hindi needs native review; all wording needs brand review (design/brand/BRAND.md does not exist yet).",
- "keys": {
-  "request.give.take_back": {
-   "params": [
-    "qty",
-    "item",
-    "batch",
-    "expiry_on",
-    "van_on",
-    "credit_paise"
-   ],
-   "en": "{qty} pcs of {item} (batch {batch}) expire on {expiry_on} and may not sell here in time. Return them with the van on {van_on}? You get a credit note for {credit_paise}.",
-   "hi": "{item} के {qty} पीस (बैच {batch}) {expiry_on} को एक्सपायर होंगे और शायद समय पर नहीं बिकेंगे। क्या {van_on} को गाड़ी के साथ वापस भेज दें? आपको {credit_paise} का क्रेडिट नोट मिलेगा।",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "request.give.clearance": {
-   "params": [
-    "qty",
-    "item",
-    "expiry_on",
-    "van_on",
-    "unit_price_paise",
-    "amount_paise"
-   ],
-   "en": "{qty} pcs of {item} expire on {expiry_on} and are past the return window. A nearby shop can sell them. Sell at {unit_price_paise} each, {amount_paise} in all, on {van_on}?",
-   "hi": "{item} के {qty} पीस {expiry_on} को एक्सपायर होंगे और वापसी का समय निकल गया है। पास की एक दुकान इन्हें बेच सकती है। {van_on} को {unit_price_paise} प्रति पीस, कुल {amount_paise} में बेचें?",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "request.take.take_back": {
-   "params": [
-    "qty",
-    "item",
-    "expiry_on",
-    "van_on",
-    "weekly_sales",
-    "unit_price_paise"
-   ],
-   "en": "{qty} pcs of {item}, expiry {expiry_on}. You sell about {weekly_sales} a week. Add them to the delivery on {van_on} at {unit_price_paise} each?",
-   "hi": "{item} के {qty} पीस, एक्सपायरी {expiry_on}। आप हफ़्ते में लगभग {weekly_sales} बेचते हैं। {van_on} की डिलीवरी में {unit_price_paise} प्रति पीस पर जोड़ दें?",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "request.take.clearance": {
-   "params": [
-    "qty",
-    "item",
-    "expiry_on",
-    "van_on",
-    "weekly_sales",
-    "unit_price_paise",
-    "distributor_price_paise"
-   ],
-   "en": "{qty} pcs of {item} at a clearance price of {unit_price_paise} each (distributor price {distributor_price_paise}), expiry {expiry_on}. You sell about {weekly_sales} a week. Take them on {van_on}?",
-   "hi": "{item} के {qty} पीस, क्लीयरेंस दाम {unit_price_paise} प्रति पीस (डिस्ट्रीब्यूटर दाम {distributor_price_paise}), एक्सपायरी {expiry_on}। आप हफ़्ते में लगभग {weekly_sales} बेचते हैं। {van_on} को लेंगे?",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "request.reminder": {
-   "params": [
-    "qty",
-    "item"
-   ],
-   "en": "Reminder: please answer about {qty} pcs of {item}.",
-   "hi": "याद दिला रहे हैं: कृपया {item} के {qty} पीस के बारे में जवाब दें।",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "request.changed": {
-   "params": [
-    "qty",
-    "item"
-   ],
-   "en": "The offer for {qty} pcs of {item} has changed. Nothing is needed from you.",
-   "hi": "{item} के {qty} पीस वाला ऑफ़र बदल गया है। आपको कुछ करने की ज़रूरत नहीं।",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "request.expired": {
-   "params": [
-    "qty",
-    "item"
-   ],
-   "en": "The offer for {qty} pcs of {item} has closed. Nothing will be sent or taken.",
-   "hi": "{item} के {qty} पीस वाला ऑफ़र बंद हो गया। कुछ भेजा या लिया नहीं जाएगा।",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "request.answered": {
-   "params": [
-    "qty",
-    "item",
-    "accepted_qty"
-   ],
-   "en": "Thank you. You said yes to {accepted_qty} of {qty} pcs of {item}.",
-   "hi": "धन्यवाद। आपने {item} के {qty} में से {accepted_qty} पीस के लिए हाँ कहा।",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "request.declined": {
-   "params": [
-    "qty",
-    "item"
-   ],
-   "en": "Thank you. You said no to {qty} pcs of {item}. We won't ask about it again for two weeks.",
-   "hi": "धन्यवाद। आपने {item} के {qty} पीस के लिए मना किया। दो हफ़्ते तक इसके बारे में फिर नहीं पूछेंगे।",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "sale.saved": {
-   "params": [
-    "total_paise",
-    "lines"
-   ],
-   "en": "Bill saved: {total_paise}, {lines} items.",
-   "hi": "बिल सेव हो गया: {total_paise}, {lines} चीज़ें।",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "sale.cash_confirmed": {
-   "params": [
-    "total_paise",
-    "lines"
-   ],
-   "en": "Cash bill saved: {total_paise}, {lines} items.",
-   "hi": "नकद बिल सेव हो गया: {total_paise}, {lines} चीज़ें।",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "sale.needs_answer": {
-   "params": [
-    "paid_paise"
-   ],
-   "en": "{paid_paise} received. Please tap once to confirm the items.",
-   "hi": "{paid_paise} मिले। कृपया सामान पक्का करने के लिए एक बार टैप करें।",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "sale.flagged": {
-   "params": [
-    "paid_paise"
-   ],
-   "en": "{paid_paise} received, but the items don't add up. Please check the bill.",
-   "hi": "{paid_paise} मिले, पर सामान का जोड़ नहीं मिल रहा। कृपया बिल देख लें।",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "sale.voided": {
-   "params": [
-    "total_paise"
-   ],
-   "en": "The bill for {total_paise} is cancelled.",
-   "hi": "{total_paise} का बिल रद्द हो गया।",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "explain.why.give.take_back": {
-   "params": [
-    "expiry_on",
-    "van_on",
-    "credit_paise"
-   ],
-   "en": "This stock may expire on {expiry_on} before it sells here. If you return it on {van_on}, you get a credit note for {credit_paise} instead of a loss.",
-   "hi": "यह माल {expiry_on} तक यहाँ शायद नहीं बिकेगा। {van_on} को वापस भेजने पर नुकसान की जगह {credit_paise} का क्रेडिट नोट मिलेगा।",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "explain.why.give.clearance": {
-   "params": [
-    "expiry_on",
-    "unit_price_paise"
-   ],
-   "en": "It is past the return window, so it can't go back to the brand. A nearby shop sells it faster and can buy it from you at {unit_price_paise} each before {expiry_on}.",
-   "hi": "वापसी का समय निकल गया है, इसलिए यह ब्रांड को वापस नहीं जा सकता। पास की एक दुकान इसे जल्दी बेचती है और {expiry_on} से पहले {unit_price_paise} प्रति पीस पर ले सकती है।",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "explain.why.take.take_back": {
-   "params": [
-    "expiry_on",
-    "weekly_sales"
-   ],
-   "en": "You sell about {weekly_sales} a week, so this should sell before {expiry_on}. It comes only if you say yes.",
-   "hi": "आप हफ़्ते में लगभग {weekly_sales} बेचते हैं, इसलिए यह {expiry_on} से पहले बिक जाना चाहिए। यह तभी आएगा जब आप हाँ कहेंगे।",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "explain.why.take.clearance": {
-   "params": [
-    "expiry_on",
-    "weekly_sales"
-   ],
-   "en": "You sell about {weekly_sales} a week, so this should sell before {expiry_on}. It comes only if you say yes.",
-   "hi": "आप हफ़्ते में लगभग {weekly_sales} बेचते हैं, इसलिए यह {expiry_on} से पहले बिक जाना चाहिए। यह तभी आएगा जब आप हाँ कहेंगे।",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "explain.money.credit": {
-   "params": [
-    "van_on",
-    "credit_paise"
-   ],
-   "en": "The credit note for {credit_paise} is drafted when the van picks the stock up on {van_on}. Your distributor's accountant checks it.",
-   "hi": "{credit_paise} का क्रेडिट नोट {van_on} को गाड़ी के माल उठाने पर बनेगा। आपके डिस्ट्रीब्यूटर के अकाउंटेंट उसे जाँचेंगे।",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "explain.money.bill": {
-   "params": [
-    "van_on"
-   ],
-   "en": "The bill is drafted when the van comes on {van_on}. Your distributor's accountant checks it.",
-   "hi": "बिल {van_on} को गाड़ी आने पर बनेगा। आपके डिस्ट्रीब्यूटर के अकाउंटेंट उसे जाँचेंगे।",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "explain.when": {
-   "params": [
-    "van_on"
-   ],
-   "en": "The van comes on {van_on}. Nothing moves until you say yes.",
-   "hi": "गाड़ी {van_on} को आएगी। आपकी हाँ के बिना कुछ नहीं जाएगा।",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
-  },
-  "explain.unknown": {
-   "params": [],
-   "en": "I can only answer about this offer. Your distributor will call you if you need more.",
-   "hi": "मैं सिर्फ़ इसी ऑफ़र के बारे में बता सकता हूँ। और जानकारी के लिए आपके डिस्ट्रीब्यूटर फ़ोन करेंगे।",
-   "review": {
-    "hi": "needs native review",
-    "brand": "needs brand review"
-   }
+  "_about": "Every message the agent sends an owner, in en/hi. Placeholders are {name} only and must be listed in params. *_paise renders as rupees, *_on as a date. Hindi needs native review; all wording needs brand review (design/brand/BRAND.md does not exist yet).",
+  "keys": {
+    "request.give.take_back": {
+      "params": [
+        "qty",
+        "item",
+        "batch",
+        "expiry_on",
+        "van_on",
+        "credit_paise"
+      ],
+      "en": "{qty} pcs of {item} (batch {batch}) expire on {expiry_on} and may not sell here in time. Return them with the van on {van_on}? You get a credit note for {credit_paise}.",
+      "hi": "{item} के {qty} पीस (बैच {batch}) {expiry_on} को एक्सपायर होंगे और शायद समय पर नहीं बिकेंगे। क्या {van_on} को गाड़ी के साथ वापस भेज दें? आपको {credit_paise} का क्रेडिट नोट मिलेगा।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "request.give.clearance": {
+      "params": [
+        "qty",
+        "item",
+        "expiry_on",
+        "van_on",
+        "unit_price_paise",
+        "amount_paise"
+      ],
+      "en": "{qty} pcs of {item} expire on {expiry_on} and are past the return window. A nearby shop can sell them. Sell at {unit_price_paise} each, {amount_paise} in all, on {van_on}?",
+      "hi": "{item} के {qty} पीस {expiry_on} को एक्सपायर होंगे और वापसी का समय निकल गया है। पास की एक दुकान इन्हें बेच सकती है। {van_on} को {unit_price_paise} प्रति पीस, कुल {amount_paise} में बेचें?",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "request.take.take_back": {
+      "params": [
+        "qty",
+        "item",
+        "expiry_on",
+        "van_on",
+        "weekly_sales",
+        "unit_price_paise"
+      ],
+      "en": "{qty} pcs of {item}, expiry {expiry_on}. You sell about {weekly_sales} a week. Add them to the delivery on {van_on} at {unit_price_paise} each?",
+      "hi": "{item} के {qty} पीस, एक्सपायरी {expiry_on}। आप हफ़्ते में लगभग {weekly_sales} बेचते हैं। {van_on} की डिलीवरी में {unit_price_paise} प्रति पीस पर जोड़ दें?",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "request.take.clearance": {
+      "params": [
+        "qty",
+        "item",
+        "expiry_on",
+        "van_on",
+        "weekly_sales",
+        "unit_price_paise",
+        "distributor_price_paise"
+      ],
+      "en": "{qty} pcs of {item} at a clearance price of {unit_price_paise} each (distributor price {distributor_price_paise}), expiry {expiry_on}. You sell about {weekly_sales} a week. Take them on {van_on}?",
+      "hi": "{item} के {qty} पीस, क्लीयरेंस दाम {unit_price_paise} प्रति पीस (डिस्ट्रीब्यूटर दाम {distributor_price_paise}), एक्सपायरी {expiry_on}। आप हफ़्ते में लगभग {weekly_sales} बेचते हैं। {van_on} को लेंगे?",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "request.reminder": {
+      "params": [
+        "qty",
+        "item"
+      ],
+      "en": "Reminder: please answer about {qty} pcs of {item}.",
+      "hi": "याद दिला रहे हैं: कृपया {item} के {qty} पीस के बारे में जवाब दें।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "request.changed": {
+      "params": [
+        "qty",
+        "item"
+      ],
+      "en": "The offer for {qty} pcs of {item} has changed. Nothing is needed from you.",
+      "hi": "{item} के {qty} पीस वाला ऑफ़र बदल गया है। आपको कुछ करने की ज़रूरत नहीं।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "request.expired": {
+      "params": [
+        "qty",
+        "item"
+      ],
+      "en": "The offer for {qty} pcs of {item} has closed. Nothing will be sent or taken.",
+      "hi": "{item} के {qty} पीस वाला ऑफ़र बंद हो गया। कुछ भेजा या लिया नहीं जाएगा।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "request.answered": {
+      "params": [
+        "qty",
+        "item",
+        "accepted_qty"
+      ],
+      "en": "Thank you. You said yes to {accepted_qty} of {qty} pcs of {item}.",
+      "hi": "धन्यवाद। आपने {item} के {qty} में से {accepted_qty} पीस के लिए हाँ कहा।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "request.declined": {
+      "params": [
+        "qty",
+        "item"
+      ],
+      "en": "Thank you. You said no to {qty} pcs of {item}. We won't ask about it again for two weeks.",
+      "hi": "धन्यवाद। आपने {item} के {qty} पीस के लिए मना किया। दो हफ़्ते तक इसके बारे में फिर नहीं पूछेंगे।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "request.answered_simulated": {
+      "params": [
+        "qty",
+        "item",
+        "accepted_qty"
+      ],
+      "en": "Simulated: the distributor's demo answered yes to {accepted_qty} of {qty} pcs of {item} for you. You did not answer.",
+      "hi": "सिम्युलेटेड: डिस्ट्रिब्यूटर के डेमो ने आपकी ओर से {item} के {qty} में से {accepted_qty} पीस के लिए हाँ कहा। आपने जवाब नहीं दिया।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "request.declined_simulated": {
+      "params": [
+        "qty",
+        "item"
+      ],
+      "en": "Simulated: the distributor's demo said no to {qty} pcs of {item} for you. You did not answer.",
+      "hi": "सिम्युलेटेड: डिस्ट्रिब्यूटर के डेमो ने आपकी ओर से {item} के {qty} पीस के लिए मना किया। आपने जवाब नहीं दिया।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "sale.saved": {
+      "params": [
+        "total_paise",
+        "lines"
+      ],
+      "en": "Bill saved: {total_paise}, {lines} items.",
+      "hi": "बिल सेव हो गया: {total_paise}, {lines} चीज़ें।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "sale.cash_confirmed": {
+      "params": [
+        "total_paise",
+        "lines"
+      ],
+      "en": "Cash bill saved: {total_paise}, {lines} items.",
+      "hi": "नकद बिल सेव हो गया: {total_paise}, {lines} चीज़ें।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "sale.needs_answer": {
+      "params": [
+        "paid_paise"
+      ],
+      "en": "{paid_paise} received. Please tap once to confirm the items.",
+      "hi": "{paid_paise} मिले। कृपया सामान पक्का करने के लिए एक बार टैप करें।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "sale.flagged": {
+      "params": [
+        "paid_paise"
+      ],
+      "en": "{paid_paise} received, but the items don't add up. Please check the bill.",
+      "hi": "{paid_paise} मिले, पर सामान का जोड़ नहीं मिल रहा। कृपया बिल देख लें।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "sale.voided": {
+      "params": [
+        "total_paise"
+      ],
+      "en": "The bill for {total_paise} is cancelled.",
+      "hi": "{total_paise} का बिल रद्द हो गया।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "explain.why.give.take_back": {
+      "params": [
+        "expiry_on",
+        "van_on",
+        "credit_paise"
+      ],
+      "en": "This stock may expire on {expiry_on} before it sells here. If you return it on {van_on}, you get a credit note for {credit_paise} instead of a loss.",
+      "hi": "यह माल {expiry_on} तक यहाँ शायद नहीं बिकेगा। {van_on} को वापस भेजने पर नुकसान की जगह {credit_paise} का क्रेडिट नोट मिलेगा।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "explain.why.give.clearance": {
+      "params": [
+        "expiry_on",
+        "unit_price_paise"
+      ],
+      "en": "It is past the return window, so it can't go back to the brand. A nearby shop sells it faster and can buy it from you at {unit_price_paise} each before {expiry_on}.",
+      "hi": "वापसी का समय निकल गया है, इसलिए यह ब्रांड को वापस नहीं जा सकता। पास की एक दुकान इसे जल्दी बेचती है और {expiry_on} से पहले {unit_price_paise} प्रति पीस पर ले सकती है।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "explain.why.take.take_back": {
+      "params": [
+        "expiry_on",
+        "weekly_sales"
+      ],
+      "en": "You sell about {weekly_sales} a week, so this should sell before {expiry_on}. It comes only if you say yes.",
+      "hi": "आप हफ़्ते में लगभग {weekly_sales} बेचते हैं, इसलिए यह {expiry_on} से पहले बिक जाना चाहिए। यह तभी आएगा जब आप हाँ कहेंगे।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "explain.why.take.clearance": {
+      "params": [
+        "expiry_on",
+        "weekly_sales"
+      ],
+      "en": "You sell about {weekly_sales} a week, so this should sell before {expiry_on}. It comes only if you say yes.",
+      "hi": "आप हफ़्ते में लगभग {weekly_sales} बेचते हैं, इसलिए यह {expiry_on} से पहले बिक जाना चाहिए। यह तभी आएगा जब आप हाँ कहेंगे।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "explain.money.credit": {
+      "params": [
+        "van_on",
+        "credit_paise"
+      ],
+      "en": "The credit note for {credit_paise} is drafted when the van picks the stock up on {van_on}. Your distributor's accountant checks it.",
+      "hi": "{credit_paise} का क्रेडिट नोट {van_on} को गाड़ी के माल उठाने पर बनेगा। आपके डिस्ट्रीब्यूटर के अकाउंटेंट उसे जाँचेंगे।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "explain.money.bill": {
+      "params": [
+        "van_on"
+      ],
+      "en": "The bill is drafted when the van comes on {van_on}. Your distributor's accountant checks it.",
+      "hi": "बिल {van_on} को गाड़ी आने पर बनेगा। आपके डिस्ट्रीब्यूटर के अकाउंटेंट उसे जाँचेंगे।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "explain.when": {
+      "params": [
+        "van_on"
+      ],
+      "en": "The van comes on {van_on}. Nothing moves until you say yes.",
+      "hi": "गाड़ी {van_on} को आएगी। आपकी हाँ के बिना कुछ नहीं जाएगा।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "explain.unknown": {
+      "params": [],
+      "en": "I can only answer about this offer. Your distributor will call you if you need more.",
+      "hi": "मैं सिर्फ़ इसी ऑफ़र के बारे में बता सकता हूँ। और जानकारी के लिए आपके डिस्ट्रीब्यूटर फ़ोन करेंगे।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    }
   }
- }
 }

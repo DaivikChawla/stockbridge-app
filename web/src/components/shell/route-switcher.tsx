@@ -26,7 +26,7 @@ export function RouteSwitcher() {
       <span className="inline-flex h-10 min-w-0 items-center gap-2 px-2 text-label-large whitespace-nowrap text-on-surface">
         <RouteIcon aria-hidden className="hidden size-5 text-on-surface-variant sm:block" />
         <span className="sr-only">{t("route")}: </span>
-        {current.name}
+        <span className="truncate">{current.name}</span>
       </span>
     );
   }
