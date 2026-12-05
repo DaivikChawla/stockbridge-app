@@ -63,3 +63,17 @@ Board differences kept on purpose:
 - Board titles such as "Lots on the van" and "Owners asked twice" read "Lots in this run" and "Not asked again"; they
   match what the data says.
 - The board's "Claims" and "Week" pages are not part of prompt 28 (claims are prompt 29).
+
+## Parent's fresh review of #59 (fixed in the follow-up commit)
+1. **Simulation labelling:** the route book's "Approved to move" sub-line and "Not asked again" now have Simulated
+   variants and a Simulated tag whenever any answer in the run came from the demo panel
+   (`book.approvedSubSimulated`, `book.carriedSubSimulated`, English and Hindi).
+2. **Contrast on kraft:** the carton's fold stamps use the md stamp (20 px, weight 800). That is large text, so 3:1
+   applies. Measured on kraft #E6D3B3:
+   - success 3.63:1, error 4.03:1;
+   - on-surface 10.8:1, on-surface-variant 4.68:1.
+
+   The carton is wrapped in `.light`, so the values are the same in the dark theme.
+3. **Non-blocking items:**
+   - `v{round}` is now the messages key `book.version`;
+   - issue #60 tracks the Simulated marker on documents drafted from simulated approvals (prompt 29).

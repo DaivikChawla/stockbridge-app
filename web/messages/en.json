@@ -256,7 +256,10 @@
     "stageDoneExpired": "Plan complete. Some owners did not answer in time.",
     "driving": "{driver} driving",
     "unfoldAgain": "Unfold again",
-    "replay": "Replay v1 to v{last}"
+    "replay": "Replay v1 to v{last}",
+    "approvedSubSimulated": "At our price, on moves whose yes includes Simulated answers",
+    "carriedSubSimulated": "Earlier yeses kept their stamp; some were Simulated",
+    "version": "v{round}"
   },
   "lots": {
     "title": "At-risk lots",

@@ -257,7 +257,10 @@
     "stageDoneExpired": "योजना पूरी। कुछ मालिकों ने समय पर जवाब नहीं दिया।",
     "driving": "{driver} चला रहे हैं",
     "unfoldAgain": "फिर से खोलें",
-    "replay": "v1 से v{last} तक फिर दिखाएँ"
+    "replay": "v1 से v{last} तक फिर दिखाएँ",
+    "approvedSubSimulated": "हमारे दाम पर, उन चालों पर जिनकी हाँ में सिम्युलेटेड जवाब हैं",
+    "carriedSubSimulated": "पहले की हाँ का ठप्पा बना रहा; कुछ सिम्युलेटेड थे",
+    "version": "v{round}"
   },
   "lots": {
     "title": "जोखिम वाले लॉट",

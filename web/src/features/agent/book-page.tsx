@@ -88,6 +88,8 @@ export function BookPage() {
   );
 
   const failed = a.cycles.isError || a.cycle.isError || names.isError;
+  // Any answer from the dashboard's demo panel: the totals and "not asked again" say Simulated (AGENTS.md §5).
+  const simulatedRun = !!cycle?.requests.some((r) => r.simulated);
   const loading = a.cycles.isPending || (!!a.latest && a.cycle.isPending) || !names.ready;
 
   return (
@@ -132,7 +134,7 @@ export function BookPage() {
         <>
           <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
             <Stage cycle={cycle} />
-            <Totals cycle={cycle} locale={locale} />
+            <Totals cycle={cycle} locale={locale} simulated={simulatedRun} />
           </div>
           {book.length === 0 ? (
             <Panel>
@@ -143,7 +145,7 @@ export function BookPage() {
               <LotList book={book} selected={selected?.lotId} onSelect={select} names={names} />
               <div className="flex min-w-0 flex-col gap-6">
                 {selected ? <LotDetail lot={selected} names={names} twin={twin.data} /> : null}
-                <Rounds cycle={cycle} locale={locale} />
+                <Rounds cycle={cycle} locale={locale} simulated={simulatedRun} />
               </div>
             </div>
           )}
@@ -179,13 +181,20 @@ function Stage({ cycle }: { cycle: AgentCycleDetail }) {
 }
 
 /** The two ledger totals, double-ruled like a ledger's closing line. */
-function Totals({ cycle, locale }: { cycle: AgentCycleDetail; locale: Locale }) {
+function Totals({ cycle, locale, simulated }: { cycle: AgentCycleDetail; locale: Locale; simulated: boolean }) {
+  const tc = useTranslations("common");
   const t = useTranslations("book");
   const { approvedPaise, claimPaise } = bookTotals(cycle);
   const money = useCallback((n: number) => rupees(n, locale), [locale]);
   const cells = [
-    { label: t("approved"), sub: t("approvedSub"), value: approvedPaise, tone: "text-on-surface" },
-    { label: t("claims"), sub: t("claimsSub"), value: claimPaise, tone: "text-carbon" },
+    {
+      label: t("approved"),
+      sub: simulated ? t("approvedSubSimulated") : t("approvedSub"),
+      value: approvedPaise,
+      tone: "text-on-surface",
+      simulated,
+    },
+    { label: t("claims"), sub: t("claimsSub"), value: claimPaise, tone: "text-carbon", simulated: false },
   ];
   return (
     <dl className="flex flex-wrap gap-x-10 gap-y-4">
@@ -196,6 +205,11 @@ function Totals({ cycle, locale }: { cycle: AgentCycleDetail; locale: Locale }) 
             <CountUp value={c.value} format={money} />
           </dd>
           <dd className="text-body-small text-on-surface-variant">{c.sub}</dd>
+          {c.simulated ? (
+            <dd>
+              <Tag className="border-dashed">{tc("simulated")}</Tag>
+            </dd>
+          ) : null}
         </div>
       ))}
     </dl>
@@ -369,7 +383,8 @@ function FoldPanel({ fold, index, names }: { fold: Fold; index: number; names: N
       <p className="text-body-small text-on-surface-variant">{t("units", { count: fold.qty })}</p>
       <p className="text-title-small text-on-surface">{names.shop(fold.toShopId)}</p>
       <div className="mt-auto flex justify-center pt-3">
-        <RubberStamp stamp={fold.stamp} size="sm" />
+        {/* md: large text, so stamp ink on kraft meets AA (3:1); sm would need 4.5:1 */}
+        <RubberStamp stamp={fold.stamp} size="md" />
       </div>
     </div>
   );
@@ -427,7 +442,8 @@ function Refusal({ lot, twin }: { lot: BookLot; twin?: RouteTwinOut }) {
 }
 
 /** How the plan changed: one ledger line per round, with the solve time the planner measured. */
-function Rounds({ cycle, locale }: { cycle: AgentCycleDetail; locale: Locale }) {
+function Rounds({ cycle, locale, simulated }: { cycle: AgentCycleDetail; locale: Locale; simulated: boolean }) {
+  const tc = useTranslations("common");
   const t = useTranslations("book");
   const format = useFormatter();
   const reduce = useReducedMotion();
@@ -464,7 +480,7 @@ function Rounds({ cycle, locale }: { cycle: AgentCycleDetail; locale: Locale }) 
                 last ? "ring-2 ring-on-surface" : "border-b border-rule",
               )}
             >
-              <span className="w-10 font-wide text-title-large font-extrabold text-on-surface">v{r.round}</span>
+              <span className="w-10 font-wide text-title-large font-extrabold text-on-surface">{t("version", { round: r.round })}</span>
               <span className="w-20 font-code text-label-large text-on-surface-variant">
                 {r.at ? clock(r.at, locale) : ""}
               </span>
@@ -482,8 +498,11 @@ function Rounds({ cycle, locale }: { cycle: AgentCycleDetail; locale: Locale }) 
       </ol>
       <div className="mt-2 flex items-center justify-between gap-4 border-t border-outline-variant px-5 py-4">
         <div>
-          <p className="text-title-medium text-on-surface">{t("carriedTotal")}</p>
-          <p className="text-body-small text-on-surface-variant">{t("carriedSub")}</p>
+          <p className="flex flex-wrap items-center gap-2 text-title-medium text-on-surface">
+            {t("carriedTotal")}
+            {simulated ? <Tag className="border-dashed">{tc("simulated")}</Tag> : null}
+          </p>
+          <p className="text-body-small text-on-surface-variant">{simulated ? t("carriedSubSimulated") : t("carriedSub")}</p>
         </div>
         <span className="border-b-4 border-double border-on-surface font-wide text-headline-large font-extrabold text-on-surface tabular-figures">
           {carried}
