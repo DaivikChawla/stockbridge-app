@@ -31,6 +31,12 @@ type View = "without" | "with";
  * agent's own planner as a dry run; this page only sums what it returns.
  */
 export function WhatIfPage() {
+  const a = useLatestCycle();
+  // A new route starts from "as things are": the closed shop and the day belong to the route on screen.
+  return <WhatIf key={a.routeId ?? "none"} />;
+}
+
+function WhatIf() {
   const t = useTranslations("whatif");
   const a = useLatestCycle();
   const [scenario, setScenario] = useState<Scenario>(NONE);
@@ -210,7 +216,7 @@ function DayStepper({ today, stops, day, onChange }: { today: string; stops: num
       <Button variant="outline" size="icon" aria-label={t("earlier")} disabled={i <= 0} onClick={() => onChange(at(i - 1))}>
         <ChevronLeft aria-hidden />
       </Button>
-      <output aria-live="polite" className="min-w-56 text-center text-title-medium text-on-surface">
+      <output aria-live="polite" className="text-center text-title-medium text-on-surface sm:min-w-56">
         {label}
       </output>
       <Button variant="outline" size="icon" aria-label={t("later")} disabled={day == null} onClick={() => onChange(at(i + 1))}>
@@ -219,6 +225,9 @@ function DayStepper({ today, stops, day, onChange }: { today: string; stops: num
     </div>
   );
 }
+
+/** Moved units that were already approved before this dry run (the rest went to the receivers listed). */
+const approvedOf = (l: WhatIfLot) => l.moved_qty - l.receivers.reduce((n, r) => n + r.qty, 0);
 
 function LotLedger({ lots, view }: { lots: WhatIfLot[]; view: View }) {
   const t = useTranslations("whatif");
@@ -245,7 +254,7 @@ function LotLedger({ lots, view }: { lots: WhatIfLot[]; view: View }) {
                     {l.receivers.map((r) => (
                       <span key={r.shop_id}>{t("movedTo", { count: r.qty, shop: r.name })}</span>
                     ))}
-                    {l.moved_qty > 0 && l.receivers.length === 0 ? <span>{t("movedApproved", { count: l.moved_qty })}</span> : null}
+                    {approvedOf(l) > 0 ? <span>{t("movedApproved", { count: approvedOf(l) })}</span> : null}
                     {l.claim_qty > 0 ? <span className="text-carbon">{t("wouldClaim", { count: l.claim_qty })}</span> : null}
                     {l.lost_qty > 0 ? <span>{t("stillLost", { count: l.lost_qty })}</span> : null}
                   </span>

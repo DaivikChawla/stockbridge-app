@@ -84,8 +84,11 @@ def what_if(twin: RouteTwin, sc: Scenario, excluded: set[tuple[str, str]] | None
             continue
         unsold = bare.unsold_before_expiry(lot)
         if unsold > 0:
+            # Already approved to leave: it counts only if the van can still pick it up (the shop is open) and it
+            # reaches the receiver with the policy's selling days left (a late van can make it too late).
+            ships = lot.shop_id != sc.closed_shop_id and dte - t.policy.lead_days >= t.policy.min_sell_days
             out[lot.id] = LotOutcome(lot.id, lot.shop_id, lot.item_id, lot.batch, dte, without=unsold,
-                                     moved=min(lot.reserved_qty, unsold))  # already approved to leave
+                                     moved=min(lot.reserved_qty, unsold) if ships else 0)
 
     # With the agent: what it would plan now, on the twin it plans with (stock on its way included).
     risk = [r for r in t.at_risk() if not _virtual(r["lot_id"]) and r["lot_id"] in out
@@ -99,7 +102,7 @@ def what_if(twin: RouteTwin, sc: Scenario, excluded: set[tuple[str, str]] | None
         o.claimed = max(0, min(r["unsold"], o.without - o.moved))
 
     after = copy.deepcopy(t)
-    children: list[tuple[str, str]] = []  # (origin lot id, the receiver's new lot id)
+    children: list[tuple[str, str, str]] = []  # (origin lot id, receiver shop id, the receiver's new lot id)
     for m in moves:
         o = out[m.lot_id]
         q = min(m.qty, o.without - o.moved - o.claimed)
@@ -109,13 +112,17 @@ def what_if(twin: RouteTwin, sc: Scenario, excluded: set[tuple[str, str]] | None
         o.receivers[m.to_shop] = o.receivers.get(m.to_shop, 0) + q
         child = after.move_units(m.lot_id, m.to_shop, q)
         child.expiry_day -= after.policy.lead_days  # it reaches the shelf on the van day: fewer days to sell
-        children.append((m.lot_id, child.id))
+        children.append((m.lot_id, m.to_shop, child.id))
     by_id = {lt.id: lt for lt in after.lots}
-    for origin, child in children:  # a receiver that still would not sell some of it: that part is lost
+    for origin, to_shop, child in children:  # a receiver that still would not sell some of it: that part is lost
         left = after.unsold_before_expiry(by_id[child])
         if left > 0:
             o = out[origin]
-            o.moved -= min(left, o.moved)
+            back = min(left, o.receivers[to_shop])
+            o.moved -= back
+            o.receivers[to_shop] -= back
+            if o.receivers[to_shop] <= 0:
+                del o.receivers[to_shop]
     for o in out.values():
         o.lost = o.without - o.moved - o.claimed
     lots = sorted(out.values(), key=lambda o: (o.days_to_expiry, -o.without, o.lot_id))

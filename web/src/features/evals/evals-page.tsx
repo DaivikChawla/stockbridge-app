@@ -1,12 +1,13 @@
 "use client";
 
 import { ExternalLink, FlaskConical, Hourglass } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel, PanelHeader } from "@/components/common/panel";
 import { Tag } from "@/components/common/tag";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { Locale } from "@/lib/format";
 import { EVAL_CODE, metricByKey, metricParts, REPO_URL, type EvalMetric, type EvalsOut } from "@/lib/insights";
 import { useEvals } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -54,6 +55,7 @@ export function EvalsPage() {
 /** The backtest's two expired-stock figures as two ruled ledger bars, bound to their metric keys. */
 function Headline({ evals }: { evals: EvalsOut }) {
   const t = useTranslations("evals");
+  const locale = useLocale() as Locale;
   const base = metricByKey(evals, "expired_value_baseline");
   const agent = metricByKey(evals, "expired_value_agent");
   const change = metricByKey(evals, "expired_value_change");
@@ -78,23 +80,23 @@ function Headline({ evals }: { evals: EvalsOut }) {
             <span aria-hidden className="h-3 border-b border-rule">
               <span className={cn("block h-3 rounded-extra-small", tone)} style={{ width: `${((m.value ?? 0) / max) * 100}%` }} />
             </span>
-            <span className={cn("font-wide text-headline-medium font-extrabold tabular-figures", ink)}>{metricParts(m)?.value}</span>
+            <span className={cn("font-wide text-headline-medium font-extrabold tabular-figures", ink)}>{metricParts(m, locale)?.value}</span>
           </li>
         ))}
       </ul>
       {change?.value != null ? (
         <p className="text-body-large text-on-surface">
-          {change.label}: <span className="font-wide font-extrabold tabular-figures">{metricParts(change)?.value}</span>
+          {change.label}: <span className="font-wide font-extrabold tabular-figures">{metricParts(change, locale)?.value}</span>
         </p>
       ) : null}
-      <p className="text-body-medium text-on-surface-variant">{t("headlineNote", { n: base.n ?? 0 })}</p>
+      <p className="text-body-medium text-on-surface-variant">{t("headlineNote", { scope: evals.sections.find((s) => s.id === "backtest")?.label ?? "" })}</p>
     </Panel>
   );
 }
 
 function SourceTag({ m }: { m: EvalMetric }) {
   const t = useTranslations("evals");
-  return <Tag icon={FlaskConical}>{t(`source_${m.source}`, { n: m.n ?? 0 })}</Tag>;
+  return <Tag icon={FlaskConical}>{m.n != null ? t(`source_${m.source}`, { n: m.n }) : t(`sourceOnly_${m.source}`)}</Tag>;
 }
 
 /** The backtest's headline figures are drawn as bars above; the section lists the rest. */
@@ -102,6 +104,7 @@ const HEADLINE = new Set(["expired_value_baseline", "expired_value_agent", "expi
 
 function SectionPanel({ section }: { section: Section }) {
   const t = useTranslations("evals");
+  const locale = useLocale() as Locale;
   const code = EVAL_CODE[section.id];
   const metrics = section.metrics.filter((m) => !HEADLINE.has(m.key));
   const source = section.metrics[0]?.source;
@@ -135,11 +138,16 @@ function SectionPanel({ section }: { section: Section }) {
       ) : (
         <dl>
           {metrics.map((m) => {
-            const p = metricParts(m);
+            const p = metricParts(m, locale);
             return (
               <div key={m.key} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-rule px-5 py-3">
                 <dt className="flex min-w-0 flex-1 flex-col">
                   <span className="text-body-large text-on-surface">{m.label}</span>
+                  {m.source !== source ? (
+                    <span>
+                      <SourceTag m={m} />
+                    </span>
+                  ) : null}
                   {m.unit !== "bills" && m.n != null ? (
                     <span className="text-body-small text-on-surface-variant tabular-figures">{t("nCases", { n: m.n })}</span>
                   ) : null}
@@ -149,7 +157,7 @@ function SectionPanel({ section }: { section: Section }) {
                     <>
                       <span className="text-headline-small text-on-surface tabular-figures">{p.value}</span>{" "}
                       <span className="text-body-medium text-on-surface-variant">
-                        {t(`unit_${p.unit}`, { n: m.n ?? 0 })}
+                        {p.unit === "bills" && m.n == null ? "" : t(`unit_${p.unit}`, { n: m.n ?? 0 })}
                       </span>
                     </>
                   ) : (

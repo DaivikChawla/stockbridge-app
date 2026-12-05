@@ -83,16 +83,17 @@ export const EVAL_CODE: Record<string, string> = {
 export const REPO_URL = "https://github.com/DaivikChawla/stockbridge-app/blob/main/";
 
 /** A metric's value as the eval wrote it: no rounding beyond the file's own, units spelt by the caller. */
-export function metricParts(m: EvalMetric): { value: string; unit: EvalMetric["unit"] } | null {
+export function metricParts(m: EvalMetric, locale: "en" | "hi" = "en"): { value: string; unit: EvalMetric["unit"] } | null {
   if (m.value == null) return null;
   const v = m.value;
+  const tag = `${locale}-IN-u-nu-latn`;
   switch (m.unit) {
     case "INR":
-      return { value: `₹${new Intl.NumberFormat("en-IN").format(v)}`, unit: m.unit };
+      return { value: `₹${new Intl.NumberFormat(tag).format(v)}`, unit: m.unit };
     case "percent":
       return { value: `${v > 0 ? "+" : ""}${v}%`, unit: m.unit };
     case "ms":
-      return { value: new Intl.NumberFormat("en-IN", { maximumFractionDigits: 1 }).format(v), unit: m.unit };
+      return { value: new Intl.NumberFormat(tag, { maximumFractionDigits: 1 }).format(v), unit: m.unit };
     default:
       return { value: String(v), unit: m.unit };
   }

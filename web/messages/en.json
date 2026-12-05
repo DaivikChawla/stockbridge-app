@@ -455,7 +455,7 @@
     "subtitle": "What we measured, each figure with where it came from. None of it is from real shops yet.",
     "empty": "No eval results committed yet",
     "headline": "Expired stock in the backtest",
-    "headlineNote": "Mean over {n} seeds of a synthetic 40-shop route over 90 days, at cost.",
+    "headlineNote": "Mean over the seeds, at cost: {scope}.",
     "section_speech": "Speech on team-recorded clips",
     "section_script_text": "Parser on the clip script",
     "section_capture": "Sale capture and the checksum",

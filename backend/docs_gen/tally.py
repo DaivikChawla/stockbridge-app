@@ -18,6 +18,11 @@ COLUMNS = ["export", "voucher_type", "voucher_number", "date", "party_name", "pa
 EXPORT = "Simulated Tally export"  # every row says so: nothing is sent to Tally
 
 
+def _text(v: str) -> str:
+    """A spreadsheet must never read a name as a formula (CSV injection): such a cell starts with a quote mark."""
+    return f"'{v}" if v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
+
+
 def _r(paise: int) -> str:
     return f"{paise / 100:.2f}"
 
@@ -31,8 +36,8 @@ def tally_csv(v: DocView) -> str:
     for ln in v.lines:
         amount = int(ln["amount_paise"])
         t = tax_line(ln.get("category", ""), amount) if gst_doc else None
-        w.writerow([EXPORT, title_for(v), v.number, v.issued_on.isoformat(), party.name, party.gstin or FILL, ln["name"],
-                    ln["batch_code"], t.hsn if t else "", f"{t.rate:g}" if t else "", ln["qty"],
+        w.writerow([EXPORT, title_for(v), _text(v.number), v.issued_on.isoformat(), _text(party.name),
+                    _text(party.gstin or FILL), _text(str(ln["name"])), _text(str(ln["batch_code"])), t.hsn if t else "", f"{t.rate:g}" if t else "", ln["qty"],
                     _r(int(ln["unit_price_paise"])), _r(t.taxable_paise) if t else _r(amount),
                     _r(t.cgst_paise) if t else "0.00", _r(t.sgst_paise) if t else "0.00", _r(amount),
                     "yes" if v.simulated else "no"])

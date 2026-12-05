@@ -20,6 +20,7 @@ def _check(res) -> None:
     for o in res.lots:
         assert o.moved + o.claimed + o.lost == o.without
         assert min(o.moved, o.claimed, o.lost) >= 0
+        assert sum(o.receivers.values()) <= o.moved  # the rest of moved is what was already approved
 
 
 def test_without_and_with_the_agent():
@@ -53,6 +54,27 @@ def test_a_closed_shop_takes_nothing_and_gives_nothing():
     held = what_if(_twin(), Scenario(closed_shop_id="slow"))
     _check(held)
     assert held.lots[0].without == 30 and held.lots[0].moved == 0  # the van can't pick up at a closed shop
+
+
+def test_a_closed_shop_cant_send_what_was_already_approved():
+    res = what_if(_twin(reserved=10), Scenario(closed_shop_id="slow"))
+    _check(res)
+    assert res.lots[0].moved == 0
+
+
+def test_a_receiver_that_cant_sell_it_all_keeps_only_what_it_sells():
+    t = _twin()
+    t.rates[("fast", ITEM)] = 0.6  # sells some of it, with the van's two days lost
+    res = what_if(t, Scenario(delay_days=4), excluded={("mid", ITEM)})
+    _check(res)
+    o = res.lots[0]
+    assert sum(o.receivers.values()) == o.moved
+
+
+def test_a_van_too_late_for_approved_stock_saves_none_of_it():
+    res = what_if(_twin(days=10, reserved=10), Scenario(delay_days=7))
+    _check(res)
+    assert res.lots[0].moved == 0
 
 
 def test_units_already_approved_count_once():

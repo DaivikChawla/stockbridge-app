@@ -16,7 +16,7 @@ from app.agent.service import Ctx, doc_payload, simulated_moves
 from app.authz import ACCOUNTANT, OFFICE, Principal, principal, sees_shop
 from app.errors import ApiError, forbidden, not_found, responses
 from app.models.base import utcnow
-from app.models.tables import Batch, CatalogueItem, Distributor, Document, Lot, Route, Shop
+from app.models.tables import Batch, CatalogueItem, Distributor, Document, Lot, Move, Route, Shop
 from app.schemas_agent import DocumentOut, DocumentPage
 from app.writes import EventDraft, IdempotencyKey, audit, begin_idempotent, body_hash, route_write
 from docs_gen.pdf import FILL, DocView, Party, render
@@ -119,6 +119,9 @@ async def document_tally(document_id: uuid.UUID, p: Principal = Depends(principa
     if doc.status != "exported":
         raise ApiError(409, "document_not_exported", "The accountant has not approved this draft for export yet",
                        f"status {doc.status}")
+    move = await p.session.get(Move, doc.move_id) if doc.move_id else None
+    if move is not None and move.status == "cancelled":  # void_docs logged "reversal needed": never re-download it
+        raise ApiError(409, "reversal_needed", "The move was cancelled after export: the accountant posts a reversal")
     return Response(tally_csv(await doc_view(p, doc)), media_type="text/csv",
                     headers={"Content-Disposition": f'attachment; filename="{doc.number}-tally-simulated.csv"'})
 

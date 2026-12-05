@@ -6,6 +6,7 @@ written, nobody is asked. Admin only: per-lot forecasts come from selling rates,
 """
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import date, timedelta
 
@@ -92,8 +93,9 @@ async def route_what_if(route_id: uuid.UUID, body: WhatIfIn, p: Principal = Depe
             raise ApiError(422, "shop_not_on_route", "That shop is not on this route")
     twin = await load_route_twin(p.session, route)
     excluded, caps = memory_limits(await active_memory(p.session, [uuid.UUID(s) for s in twin.shops], utcnow()))
-    res = what_if(twin, Scenario(body.demand_pct, body.delay_days,
-                                 str(body.closed_shop_id) if body.closed_shop_id else None), excluded, caps)
+    # CP-SAT runs off the event loop, as the agent's own solve does, so sales and live updates never wait on it.
+    res = await asyncio.to_thread(what_if, twin, Scenario(body.demand_pct, body.delay_days,
+                                  str(body.closed_shop_id) if body.closed_shop_id else None), excluded, caps)
     cost = dict((await p.session.exec(select(CatalogueItem.id, CatalogueItem.unit_cost_paise).where(
         CatalogueItem.distributor_id == p.distributor_id))).all())
     dist = await p.session.get(Distributor, p.distributor_id)

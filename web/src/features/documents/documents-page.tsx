@@ -3,7 +3,7 @@
 import { Download, FileText, Inbox, Stamp as StampIcon } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel } from "@/components/common/panel";
@@ -14,9 +14,9 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, idempotencyKey } from "@/lib/api/client";
-import { rupees, shortDate, type Locale } from "@/lib/format";
+import { istDay, rupees, shortDate, type Locale } from "@/lib/format";
 import { DOC_GROUPS, docStage, inGroup, sortDocs, type DocGroup, type DocumentOut } from "@/lib/insights";
-import { fetchFile, useApproveExport, useDocuments } from "@/lib/queries";
+import { fetchFile, useApproveExport, useDocuments, useShops } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { paper } from "@/styles/motion";
 
@@ -24,6 +24,20 @@ import { PageHead } from "../agent/page-head";
 import { useLatestCycle, useNames } from "../agent/use-agent";
 
 type Names = ReturnType<typeof useNames>;
+
+/** Tailwind's `lg` (64rem): at and above it the slip sits beside the list; below it, in a sheet. */
+const WIDE = "(min-width: 64rem)";
+function useWide(): boolean {
+  return useSyncExternalStore(
+    (on) => {
+      const m = window.matchMedia(WIDE);
+      m.addEventListener("change", on);
+      return () => m.removeEventListener("change", on);
+    },
+    () => window.matchMedia(WIDE).matches,
+    () => true,
+  );
+}
 
 /**
  * Documents (prompt 29). One job: read the agent's drafts, and (the accountant) approve one for the Simulated Tally
@@ -35,6 +49,8 @@ export function DocumentsPage() {
   const a = useLatestCycle();
   const docs = useDocuments();
   const names = useNames(a.routeId);
+  const shops = useShops(a.routeId);
+  const wide = useWide();
   const params = useSearchParams();
   const router = useRouter();
   const path = usePathname();
@@ -52,7 +68,11 @@ export function DocumentsPage() {
     router.replace(s ? `${path}?${s}` : path, { scroll: false });
   };
 
-  const all = useMemo(() => sortDocs(docs.data ?? []), [docs.data]);
+  // This route's drafts only: the route switcher picks the route, as on every other page.
+  const all = useMemo(() => {
+    const here = new Set((shops.data ?? []).map((s) => s.id));
+    return sortDocs((docs.data ?? []).filter((d) => here.has(d.shop_id)));
+  }, [docs.data, shops.data]);
   const shown = all.filter((d) => inGroup(d, group));
   const selectedId = params.get("doc") ?? shown[0]?.id;
   const selected = all.find((d) => d.id === selectedId);
@@ -64,7 +84,7 @@ export function DocumentsPage() {
         title={t("title")}
         subtitle={
           <>
-            {t("subtitle", { count: waiting })}
+            {docs.data && shops.data ? t("subtitle", { count: waiting }) : null}
             {a.synthetic ? <SyntheticTag /> : null}
           </>
         }
@@ -73,7 +93,11 @@ export function DocumentsPage() {
         <Panel>
           <ErrorState onRetry={() => void Promise.all([docs.refetch(), names.retry()])} />
         </Panel>
-      ) : !docs.data || !names.ready ? (
+      ) : !a.routeId ? (
+        <Panel>
+          <EmptyState icon={Inbox} title={t("empty")} body={t("emptyBody")} />
+        </Panel>
+      ) : !docs.data || !names.ready || !shops.data ? (
         <Skeleton className="h-96 w-full rounded-card" />
       ) : all.length === 0 ? (
         <Panel>
@@ -89,9 +113,11 @@ export function DocumentsPage() {
           />
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
             <DocList docs={shown} selected={selected?.id} names={names} onSelect={(id) => setQuery({ doc: id })} />
-            <div className="hidden lg:sticky lg:top-6 lg:block">{selected ? <DocSlip doc={selected} names={names} /> : null}</div>
+            <div className="hidden lg:sticky lg:top-6 lg:block">
+              {selected ? <DocSlip key={selected.id} doc={selected} names={names} /> : null}
+            </div>
           </div>
-          <Sheet open={!!params.get("doc") && !!selected} onOpenChange={(o) => !o && setQuery({ doc: null })}>
+          <Sheet open={!wide && !!params.get("doc") && !!selected} onOpenChange={(o) => !o && setQuery({ doc: null })}>
             <SheetContent side="right" className="w-full overflow-y-auto bg-surface-container-low sm:max-w-lg lg:hidden">
               {selected ? (
                 <>
@@ -100,7 +126,7 @@ export function DocumentsPage() {
                     <SheetDescription className="text-body-medium text-on-surface-variant">{t(`type_${selected.type}`)}</SheetDescription>
                   </SheetHeader>
                   <div className="px-4 pb-6">
-                    <DocSlip doc={selected} names={names} />
+                    <DocSlip key={selected.id} doc={selected} names={names} />
                   </div>
                 </>
               ) : null}
@@ -152,7 +178,7 @@ function DocList({
                   </span>
                   <span className="text-body-medium text-on-surface-variant">
                     {names.shop(d.shop_id)}
-                    {d.counterparty_shop_id ? ` → ${names.shop(d.counterparty_shop_id)}` : ""} · {shortDate(d.created_at.slice(0, 10), locale)}
+                    {d.counterparty_shop_id ? ` → ${names.shop(d.counterparty_shop_id)}` : ""} · {shortDate(istDay(d.created_at), locale)}
                   </span>
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="text-label-large text-on-surface">{t(`stage_${docStage(d)}`)}</span>

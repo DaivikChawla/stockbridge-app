@@ -49,3 +49,8 @@ export function toE164(input: string): string | null {
   const digits = input.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "");
   return /^[6-9]\d{9}$/.test(digits) ? `+91${digits}` : null;
 }
+
+/** The IST calendar day ("2026-12-06") of an instant, as the PDF and the Tally file date a draft. */
+export function istDay(iso: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(new Date(iso));
+}

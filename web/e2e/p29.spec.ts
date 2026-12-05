@@ -7,7 +7,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
  *   E2E_THROWAWAY_DB=1 pnpm e2e e2e/p29.spec.ts
  * Screenshots land in docs/screens/p29/.
  */
-test.skip(!process.env.E2E_THROWAWAY_DB, "Writes data: set E2E_THROWAWAY_DB=1 with the API on a throwaway Postgres.");
+test.skip(process.env.E2E_THROWAWAY_DB !== "1", "Writes data: set E2E_THROWAWAY_DB=1 with the API on a throwaway Postgres.");
 test.describe.configure({ mode: "serial" });
 
 const SHOTS = "../docs/screens/p29";
@@ -87,6 +87,9 @@ test("documents say Simulated; the accountant approves and downloads the Simulat
   await acct.goto("/");
   await expect(acct).toHaveURL(/\/documents/);
   await acct.getByRole("radio", { name: /Moves/ }).click();
+  // A row other than the first, at desktop width: the slip beside the list changes; no sheet, nothing blocked.
+  await acct.getByRole("region", { name: "Drafts" }).getByRole("button").nth(1).click();
+  await expect(acct.getByRole("dialog")).toHaveCount(0);
   await acct.getByRole("article").getByRole("button", { name: "Approve and export" }).click();
   await expect(acct.getByRole("article").getByRole("img", { name: "Exported" })).toBeVisible();
   const dl = acct.waitForEvent("download");

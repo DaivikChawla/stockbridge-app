@@ -28,7 +28,7 @@ export function invalidationsFor(type: EventType | "resync", routeId: string): I
     case "stock.changed":
     case "twin.updated":
     case "consent.changed":
-      return [qk.twin(routeId)];
+      return [qk.twin(routeId), ["what-if", routeId]];
     case "agent.cycle_started":
     case "agent.step":
     case "request.created":
@@ -39,7 +39,7 @@ export function invalidationsFor(type: EventType | "resync", routeId: string): I
       return [qk.cycles(routeId), ["cycle"], ["documents"], ["document"]];
     case "move.committed":
     case "move.updated":
-      return [qk.moves(routeId), qk.twin(routeId), qk.cycles(routeId), ["cycle"]];
+      return [qk.moves(routeId), qk.twin(routeId), qk.cycles(routeId), ["cycle"], ["what-if", routeId]];
     case "route.updated":
     case "delivery.updated":
     case "stop.confirmed":
