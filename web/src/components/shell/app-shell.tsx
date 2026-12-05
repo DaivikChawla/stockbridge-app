@@ -103,7 +103,7 @@ function MobileMenu() {
           <Menu aria-hidden />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="paper-ruled w-72">
+      <SheetContent side="left" className="paper-ruled w-72 overflow-y-auto pb-6">
         <SheetTitle className="px-6 pt-6">
           <Brand />
         </SheetTitle>
