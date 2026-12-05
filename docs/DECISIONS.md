@@ -298,3 +298,20 @@ Left on purpose:
 **Consequences.**
 - The owner sets the budget later from the Reorder screen (prompt 23). When the owner declined data use during the helper's visit, the shop stays not onboarded until then.
 - The S24 demo build will ask for "nearby devices" access once on first launch when it points at a laptop.
+
+## ADR-025: Documents read "Simulated" from the approval's audit row; what-if is a read-only planner dry run (prompt 29)
+**Status.** Decided by the autopilot on 6 Dec, inside the fixed stack (ADR-022 rule 4). Plan review: `docs/reviews/2026-12-05-p29-plan-decision.md`; PR review: `docs/reviews/2026-12-05-p29-pr-decision.md`.
+
+**Context.**
+- Issue #60: a credit note, invoice or clearance bill drafted after the dashboard's demo panel answered for an owner looked like one the owners approved.
+- Prompt 29 asks for a what-if (demand, a late van, a closed shop) comparing what expires without and with the agent.
+
+**Decision.**
+1. **No new column.** Since p28, `approve_move` writes the `move.approved` audit row with `"simulated": true` in the same transaction as the drafts. Audit rows are never updated, and the demo reset deletes them together with the documents. `simulated_moves()` reads that row. `DocumentOut.simulated`, the `document.drafted` event (projected to the accountant too), the PDF's disclaimer box and the Tally CSV's `simulated_approval` column all come from it. The flag is now computed before drafting, so the first event already carries it.
+2. **`GET /v1/documents/{id}/tally`** (additive, office only, after the accountant's approval). It returns a CSV in `docs/TALLY_EXPORT.md`'s columns. Every row says "Simulated Tally export".
+3. **`POST /v1/routes/{id}/what-if`** (additive, admin only, writes nothing, no Idempotency-Key). It runs the agent's own twin and CP-SAT planner on an in-memory copy, with the shops' remembered noes and caps. "With" is labelled **Indicative: assumes every owner says yes**. A brand claim's stock still counts as expiring.
+4. **`GET /v1/evals`** (additive, office only) serves the committed `evals.json` as is. `evals.report --json-only` rebuilds that file from the saved results without re-running anything. It was used once, to add the already-measured LLM p95.
+
+**Consequences.**
+- If documents ever need to outlive their audit rows (an archive, a purge), add a `document.simulated` column, backfilled from the same rows, in a migration.
+- The what-if is only as good as the twin's forecast: FEFO by selling rate, with moved stock arriving after the lead days. It shows no recovered ₹ for claims.

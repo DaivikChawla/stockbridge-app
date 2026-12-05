@@ -34,4 +34,4 @@ So this plan was approved on Codex's review plus my own check against the code.
 ## Rejected or changed
 - **Codex 8, "This route" impact figures:** the section is dropped from the evals page. The route book already shows the cycle's totals, and the evals page stays one job.
 - **Codex 7, Playwright DB isolation:** the spec cannot prove which database the API uses. The API is started only through a wrapper that refuses any `DATABASE_URL` other than `localhost:55432`. The spec keeps the `E2E_THROWAWAY_DB=1` gate.
-- **Codex 1, a new `document.simulated` column with backfill:** not now. It needs a Supabase migration on a database Parv's track shares, and the audit row already holds the same fact. Recorded in ADR-024.
+- **Codex 1, a new `document.simulated` column with backfill:** not now. It needs a Supabase migration on a database Parv's track shares, and the audit row already holds the same fact. Recorded in ADR-025.

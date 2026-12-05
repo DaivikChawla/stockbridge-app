@@ -555,7 +555,7 @@ async def simulated_moves(session: AsyncSession, distributor_id: uuid.UUID,
 
     Read from the `move.approved` audit row that `approve_move` writes in the same transaction as the drafts, with
     `"simulated": true` when any yes behind the move came from a user who is not a shop owner. Audit rows are never
-    updated, so this is the write-time record; no column on `document` is needed (ADR-024)."""
+    updated, so this is the write-time record; no column on `document` is needed (ADR-025)."""
     ids = sorted({str(m) for m in move_ids if m})
     if not ids:
         return set()

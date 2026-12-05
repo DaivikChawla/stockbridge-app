@@ -287,7 +287,7 @@ In the database the demo distributor is marked synthetic (`synthetic: true` on `
 **Simulated:** the OTP in demo mode ("Simulated OTP"), the Tally/Busy file import ("Simulated import"), the shop app's bill-photo reading during JanAI Café setup (a sample
 bill is read instead of the photo, tagged "Simulated"; its lines go through the Simulated import), seeded sales
 (`simulated_upi`), the demo reset, the agent's WhatsApp fallback ("Simulated: no message leaves the server"; the would-be message is in the audit log as "Simulated WhatsApp") and the
-accountant's Tally export of document drafts ("Simulated Tally export"), and the dashboard's "Answer for owners" sheet in
+accountant's Tally export of document drafts ("Simulated Tally export"; the CSV in `docs/TALLY_EXPORT.md`, and a draft resting on a Simulated answer says "Simulated" on the dashboard, its PDF and the CSV), and the dashboard's "Answer for owners" sheet in
 demo mode (each answer is recorded as the demo admin's, tagged "Simulated" on the route book, approvals, day book and
 commit lines, and never taught to the agent as an owner's habit). GST fields on the drafts are indicative until
 the team's CA checks them.
