@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-05 15:30 · c1 remove Punjabi (ADR-020) · Daivik's Mac (Claude Code, autopilot W)
-**Branch / PR:** c1-remove-punjabi · PR link in the PR list
+**Branch / PR:** c1-remove-punjabi · #54
 **Done:**
 - **Backend:**
   - `Locale` is en/hi.
