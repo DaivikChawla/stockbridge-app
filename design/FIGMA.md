@@ -1,5 +1,7 @@
 # Figma
 
+> **Old look (5 Dec 2026, ADR-021).** The Figma file holds the p07 "Bahi v1" sheets and is out of date. **Build to design v2** (`design/v2/README.md`; tokens `design/tokens.json` v2.0.0; logo `design/brand/logo/`). The design v2 source is the Claude Design export `design/v2/final/canvas-export.html`.
+
 | File | Link | What |
 |---|---|---|
 | Stockbridge – Hand-off | https://www.figma.com/design/mxxgvtWXeIOOhBrHzHaynn | Prompt 07: the component sheet (light and dark) and the shop and dashboard kitchen sinks, as images on one page |

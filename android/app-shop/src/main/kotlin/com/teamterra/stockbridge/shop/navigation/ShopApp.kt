@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -27,11 +28,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.teamterra.stockbridge.core.data.settings.ThemeMode
 import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.EmptyState
 import com.teamterra.stockbridge.core.designsystem.component.Wordmark
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
+import com.teamterra.stockbridge.core.model.api.ConsentKind
 import com.teamterra.stockbridge.core.network.realtime.StreamState
 import com.teamterra.stockbridge.core.ui.CatalogueScreen
 import com.teamterra.stockbridge.core.ui.ConnectionStatus
@@ -42,6 +45,12 @@ import com.teamterra.stockbridge.core.ui.SbNavigationBar
 import com.teamterra.stockbridge.core.ui.SbTopBar
 import com.teamterra.stockbridge.core.ui.SettingsScreen
 import com.teamterra.stockbridge.core.ui.ShellViewModel
+import com.teamterra.stockbridge.feature.onboarding.AboutContent
+import com.teamterra.stockbridge.feature.onboarding.ConsentAgainScreen
+import com.teamterra.stockbridge.feature.onboarding.OnboardingHost
+import com.teamterra.stockbridge.feature.onboarding.OnboardingViewModel
+import com.teamterra.stockbridge.feature.onboarding.ShopSettingsSections
+import com.teamterra.stockbridge.feature.onboarding.Step
 import com.teamterra.stockbridge.shop.DebugMenu
 import com.teamterra.stockbridge.shop.R
 
@@ -58,7 +67,18 @@ private val TopLevels =
 
 /** The shop app: five destinations in the bottom bar; Khata, Reorder, the report and Settings open from Home. */
 @Composable
-fun ShopApp(shell: ShellViewModel) {
+fun ShopApp(shell: ShellViewModel, onboarding: OnboardingViewModel = hiltViewModel()) {
+    // Language, sign-in and consent come first (prompt 19); the main screens open only when onboarding is done.
+    val entry by onboarding.state.collectAsStateWithLifecycle()
+    if (entry.step != Step.Done) {
+        OnboardingHost(onboarding)
+        return
+    }
+    MainShell(shell)
+}
+
+@Composable
+private fun MainShell(shell: ShellViewModel) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val destination = entry?.destination
@@ -98,7 +118,6 @@ private fun ShopNavHost(nav: NavHostController, shell: ShellViewModel, modifier:
                 Requests -> composable<Requests> { Placeholder(spec, back) }
                 Stock -> composable<Stock> { Placeholder(spec, back) }
                 Bills -> composable<Bills> { Placeholder(spec, back) }
-                Onboarding -> composable<Onboarding> { Placeholder(spec, back) }
                 Manual -> composable<Manual> { Placeholder(spec, back) }
                 Khata -> composable<Khata> { Placeholder(spec, back) }
                 Reorder -> composable<Reorder> { Placeholder(spec, back) }
@@ -111,8 +130,24 @@ private fun ShopNavHost(nav: NavHostController, shell: ShellViewModel, modifier:
                 onTheme = shell::setTheme,
                 onBack = { nav.popBackStack() },
                 onOpenCatalogue = { nav.navigate(Catalogue) },
-                onOpenDebug = if (DebugMenu != null) ({ nav.navigate(Debug) }) else null
+                onOpenDebug = if (DebugMenu != null) ({ nav.navigate(Debug) }) else null,
+                sections = {
+                    ShopSettingsSections(hiltViewModel(), onOpenAbout = {
+                        nav.navigate(About)
+                    }, onAskConsent = { nav.navigate(ConsentAgain(it.name)) })
+                }
             )
+        }
+        composable<ConsentAgain> { entry ->
+            val kind = ConsentKind.valueOf(entry.toRoute<ConsentAgain>().kind)
+            ConsentAgainScreen(kind, hiltViewModel(), onDone = { nav.popBackStack() })
+        }
+        composable<About> {
+            Scaffold(topBar = { SbTopBar(stringResource(R.string.dest_about), onBack = { nav.popBackStack() }) }) { padding ->
+                Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(StockbridgeTheme.spacing.gutter)) {
+                    AboutContent()
+                }
+            }
         }
         composable<Catalogue> { CatalogueScreen(onBack = { nav.popBackStack() }) }
         composable<Debug> { DebugMenu?.invoke { nav.popBackStack() } }
@@ -156,7 +191,6 @@ private fun HomeContent(stream: StreamState, online: Boolean, open: (Any) -> Uni
             LinkRow(stringResource(R.string.dest_reorder), { open(Reorder) })
             LinkRow(stringResource(R.string.dest_report), { open(Report) })
             LinkRow(stringResource(R.string.dest_manual), { open(Manual) })
-            LinkRow(stringResource(R.string.dest_onboarding), { open(Onboarding) })
             LinkRow(stringResource(R.string.dest_settings), { open(Settings) })
         }
     }

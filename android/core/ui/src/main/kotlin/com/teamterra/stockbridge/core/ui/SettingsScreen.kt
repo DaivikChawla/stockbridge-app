@@ -2,6 +2,7 @@ package com.teamterra.stockbridge.core.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -31,7 +32,10 @@ import com.teamterra.stockbridge.core.designsystem.component.AnswerChips
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgePreviews
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 
-/** Settings: the app's language and theme, plus links to the component catalogue and (debug builds) the debug menu. */
+/**
+ * Settings: the app's language and theme, then the app's own [sections] (the shop app adds the counter mode,
+ * consent and helper hand-off), then links to the component catalogue and (debug builds) the debug menu.
+ */
 @Composable
 fun SettingsScreen(
     theme: ThemeMode,
@@ -39,7 +43,9 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenCatalogue: () -> Unit,
     onOpenDebug: (() -> Unit)?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onLanguage: (AppLanguage) -> Unit = {},
+    sections: @Composable ColumnScope.() -> Unit = {}
 ) {
     var language by remember { mutableStateOf(AppLanguage.current()) }
     val spacing = StockbridgeTheme.spacing
@@ -54,6 +60,7 @@ fun SettingsScreen(
                 selected = AppLanguage.entries.indexOf(language),
                 onSelect = { index ->
                     language = AppLanguage.entries[index]
+                    onLanguage(language)
                     AppLanguage.set(language)
                 }
             )
@@ -68,6 +75,7 @@ fun SettingsScreen(
                 selected = ThemeMode.entries.indexOf(theme),
                 onSelect = { onTheme(ThemeMode.entries[it]) }
             )
+            sections()
             HorizontalDivider(color = StockbridgeTheme.colors.rule)
             LinkRow(stringResource(R.string.ui_catalogue), onOpenCatalogue)
             if (onOpenDebug != null) LinkRow(stringResource(R.string.ui_debug_menu), onOpenDebug)
@@ -76,7 +84,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun Heading(text: String) {
+fun Heading(text: String) {
     Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
 }
 

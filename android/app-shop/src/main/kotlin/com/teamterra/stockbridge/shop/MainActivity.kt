@@ -25,6 +25,7 @@ class MainActivity : StockbridgeActivity() {
             val settings by shell.settings.collectAsStateWithLifecycle()
             val current = settings ?: return@setContent
             SystemBars(isDarkTheme(current.theme))
+            LocalNetworkAccess(current.baseUrl)
             StockbridgeAppTheme(current.theme) { ShopApp(shell) }
         }
     }

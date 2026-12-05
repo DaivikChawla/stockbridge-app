@@ -441,6 +441,10 @@ data class ImportResult(
     @SerialName("batches_reused") val batchesReused: Int,
     @SerialName("lots_created") val lotsCreated: Int,
     @SerialName("lots_topped_up") val lotsToppedUp: Int,
+    /**
+     * Sample bill only: this shop had already loaded it; nothing changed
+     */
+    @SerialName("already_loaded") val alreadyLoaded: Boolean = false,
 )
 
 @Serializable
@@ -932,6 +936,17 @@ data class ShopOut(
     @SerialName("spent_this_week_paise") val spentThisWeekPaise: Int,
     @SerialName("budget_left_paise") val budgetLeftPaise: Int,
     @SerialName("onboarded_at") val onboardedAt: String? = null,
+)
+
+/**
+ * What the owner or a JanAI Café helper sets while onboarding a shop (journey h).
+ */
+@Serializable
+data class ShopSetup(
+    /**
+     * The weekly reorder budget the agent must stay within
+     */
+    @SerialName("weekly_budget_paise") val weeklyBudgetPaise: Int,
 )
 
 @Serializable

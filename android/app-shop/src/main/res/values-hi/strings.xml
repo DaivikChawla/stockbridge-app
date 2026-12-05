@@ -7,7 +7,6 @@
     <string name="dest_requests">अनुरोध</string>
     <string name="dest_stock">स्टॉक</string>
     <string name="dest_bills">बिल</string>
-    <string name="dest_onboarding">दुकान सेट करें</string>
     <string name="dest_manual">मैनुअल मोड</string>
     <string name="dest_khata">खाता</string>
     <string name="dest_reorder">दोबारा ऑर्डर</string>
@@ -18,7 +17,6 @@
     <string name="purpose_requests">एजेंट के ऑफ़र, स्टॉक देने या लेने के लिए। हर एक का जवाब आप देते हैं।</string>
     <string name="purpose_stock">शेल्फ़ पर क्या है, बैच और एक्सपायरी के साथ।</string>
     <string name="purpose_bills">आज की हर बिक्री, और भुगतान कैसे हुआ।</string>
-    <string name="purpose_onboarding">आपकी दुकान, आपकी भाषा, और माइक व भुगतान अलर्ट की आपकी अनुमति।</string>
     <string name="purpose_manual">ऑटो मोड बंद हो तो सामान खुद टैप करें या बोलें।</string>
     <string name="purpose_khata">ग्राहकों का उधार, और उन्होंने कितना लौटाया।</string>
     <string name="purpose_reorder">अपने बजट में डिस्ट्रीब्यूटर से ऑर्डर करें।</string>
@@ -27,4 +25,6 @@
     <string name="home_soon_title">आज का काउंटर यहाँ आएगा</string>
     <string name="home_soon_body">होम प्रॉम्प्ट 20 में बनेगा। नीचे की पट्टी से बाकी स्क्रीन खुलती हैं।</string>
     <string name="home_more">और</string>
+    <string name="dest_about">जानकारी</string>
+    <string name="alerts_listener_label">Stockbridge पेमेंट अलर्ट</string>
 </resources>

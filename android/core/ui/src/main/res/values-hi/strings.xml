@@ -21,4 +21,7 @@
     <string name="ui_status_cant_connect">जुड़ नहीं पा रहा। ऐप अपडेट करें</string>
     <string name="ui_status_no_access">इस स्ट्रीम की अनुमति नहीं</string>
     <string name="ui_status_not_signed_in">साइन इन नहीं</string>
+    <string name="ui_local_network_why">यह टेस्ट बिल्ड इसी Wi-Fi पर एक सर्वर से बात करता है। इसके लिए Android अगली बार आस-पास के डिवाइस की इजाज़त पूछेगा।</string>
+    <string name="ui_local_network_continue">आगे चलें</string>
+    <string name="ui_local_network_not_now">अभी नहीं</string>
 </resources>

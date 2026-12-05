@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Debug and demo builds talk to a local API (the emulator host at 10.0.2.2, or a laptop on the LAN). Apps that target
+    Android 17 (API 37) need the ACCESS_LOCAL_NETWORK runtime permission for that; StockbridgeActivity asks for it when
+    the server is a plain-HTTP local address. Release builds use the hosted HTTPS API and do not declare it.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+</manifest>

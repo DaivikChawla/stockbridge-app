@@ -1,12 +1,26 @@
 package com.teamterra.stockbridge.core.ui
 
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.stringResource
+import com.teamterra.stockbridge.core.designsystem.component.ButtonKind
+import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeDarkColorScheme
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeLightColorScheme
 
@@ -35,7 +49,53 @@ abstract class StockbridgeActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Android 17 blocks local-network traffic for apps that target it unless ACCESS_LOCAL_NETWORK is granted. Debug
+     * and demo builds declare it (release does not) and ask once, only while the server is plain HTTP on the LAN or
+     * the emulator host. Call inside setContent with the current server.
+     */
+    @Composable
+    fun LocalNetworkAccess(baseUrl: String) {
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        var explain by remember { mutableStateOf(false) }
+        LaunchedEffect(baseUrl) {
+            // Once per process: a language switch recreates the activity, and a No should not be asked again.
+            if (!askedLocalNetwork && needsLocalNetwork(baseUrl)) {
+                askedLocalNetwork = true
+                explain = true
+            }
+        }
+        if (explain) {
+            // Android's own words ("find, connect to, and determine the relative position of nearby devices") read
+            // oddly on a first launch: one line first says why (S24 run, 5 Dec). Debug and demo builds only.
+            AlertDialog(
+                onDismissRequest = { explain = false },
+                text = { Text(stringResource(R.string.ui_local_network_why)) },
+                confirmButton = {
+                    StockbridgeButton(stringResource(R.string.ui_local_network_continue), {
+                        explain = false
+                        launcher.launch(LOCAL_NETWORK)
+                    })
+                },
+                dismissButton = {
+                    StockbridgeButton(stringResource(R.string.ui_local_network_not_now), { explain = false }, kind = ButtonKind.Text)
+                }
+            )
+        }
+    }
+
+    private fun needsLocalNetwork(baseUrl: String): Boolean {
+        if (Build.VERSION.SDK_INT < LOCAL_NETWORK_SDK || !baseUrl.startsWith("http://")) return false
+        if (checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) return false
+        val requested =
+            packageManager.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
+        return LOCAL_NETWORK in requested
+    }
+
     private companion object {
+        @Volatile var askedLocalNetwork = false
         const val SCRIM_ALPHA = 0.1f
+        const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+        const val LOCAL_NETWORK_SDK = 37
     }
 }

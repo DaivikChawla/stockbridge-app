@@ -9,11 +9,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
 from app.api.auth import user_out
-from app.authz import ADMIN, DRIVER, OFFICE, SHOP_ROLES, Principal, get_route, get_shop, principal
+from app.authz import ADMIN, DRIVER, HELPER, OFFICE, OWNER, SHOP_ROLES, Principal, get_route, get_shop, principal
 from app.errors import ApiError, forbidden, not_found, responses
 from app.models.base import utcnow
-from app.models.enums import Role
-from app.models.tables import AppUser, Distributor, Route, Shop, UserScope
+from app.models.enums import ConsentKind, Role
+from app.models.tables import AppUser, Consent, Distributor, Route, Shop, UserScope
 from app.schemas import (
     DistributorOut,
     DistributorUpdate,
@@ -21,12 +21,22 @@ from app.schemas import (
     RouteOut,
     ShopCreate,
     ShopOut,
+    ShopSetup,
     ShopUpdate,
     UserCreate,
     UserDetail,
     UserUpdate,
 )
-from app.writes import IdempotencyKey, audit, begin_idempotent, body_hash, commit_idempotent, replay_after_clash
+from app.writes import (
+    IdempotencyKey,
+    IdempotentReplay,
+    audit,
+    begin_idempotent,
+    body_hash,
+    commit_idempotent,
+    replay_after_clash,
+    stored_response,
+)
 
 router = APIRouter(prefix="/v1")
 
@@ -147,6 +157,48 @@ async def update_shop(request: Request, shop_id: uuid.UUID, body: ShopUpdate, id
         setattr(shop, k, v)
     shop.version += 1
     shop.updated_at = utcnow()
+    await p.session.flush()
+    out = shop_out(shop)
+    await commit_idempotent(p, idem, out, status.HTTP_200_OK)
+    return out
+
+
+@router.post("/shops/{shop_id}/setup", response_model=ShopOut, tags=["shops"], operation_id="complete_shop_setup",
+             responses=responses(401, 403, 404, 409, 422))
+async def complete_shop_setup(request: Request, shop_id: uuid.UUID, body: ShopSetup,
+                              idempotency_key: IdempotencyKey = None, p: Principal = Depends(principal)) -> ShopOut:
+    """Onboarding from the shop app (journey h): the weekly reorder budget, set by the owner, or by a JanAI Café helper
+    assigned to the shop, once, to finish onboarding. The first call marks the shop onboarded and records the helper
+    who assisted. After that only the owner changes the budget. Needs the shop's live data_use consent (409
+    `consent_required`). Office roles use `PATCH /shops/{id}`."""
+    shop = await get_shop(p, shop_id, OWNER, HELPER)
+    if p.role == HELPER and not p.is_cafe_helper:
+        raise forbidden("Only the owner or a JanAI Café helper can set up the shop.")
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
+    # Lock the row: reorders spend the budget with a conditional update on the same row.
+    await p.session.refresh(shop, with_for_update=True)
+    # A retry of this same request may have waited on the lock while the first one committed: answer it with the
+    # first one's response, not a 403 for "already set up".
+    if idem is not None and (stored := await stored_response(p, idem)) is not None:
+        raise IdempotentReplay(stored)
+    if p.role == HELPER and shop.onboarded_at is not None:
+        raise forbidden("This shop is already set up. The owner changes the budget from the shop app.")
+    data_use = (await p.session.exec(select(Consent).where(
+        Consent.shop_id == shop.id, Consent.distributor_id == p.distributor_id,
+        Consent.kind == ConsentKind.data_use, Consent.revoked_at.is_(None)))).first()
+    if data_use is None:
+        raise ApiError(409, "consent_required", "The owner has not agreed to data use yet",
+                       "Record the owner's data_use consent first.")
+    shop.weekly_budget_paise = body.weekly_budget_paise
+    first = shop.onboarded_at is None
+    if first:
+        shop.onboarded_at = utcnow()
+        if p.role == HELPER:
+            shop.assisted_by_user_id = p.id
+    shop.version += 1
+    shop.updated_at = utcnow()
+    audit(p.session, p.distributor_id, p.id, "shop.setup", "shop", shop.id,
+          {"weekly_budget_paise": body.weekly_budget_paise, "first": first, "assisted": p.role == HELPER})
     await p.session.flush()
     out = shop_out(shop)
     await commit_idempotent(p, idem, out, status.HTTP_200_OK)

@@ -1,5 +1,7 @@
 # Component inventory
 
+> **Old look (5 Dec 2026, ADR-021).** Written for "Bahi v1" (p07: ink blue on cream, Noto Sans, pill buttons). **Build to design v2** (`design/v2/README.md`; tokens `design/tokens.json` v2.0.0; logo `design/brand/logo/`). The component list and each one's states and behaviour still hold; the shapes, colours, type and motion values come from the v2 tokens and the paper moments (stamp, strike and rewrite, carton unfold).
+
 **Status:** v1, 27 Nov 2026 (prompt 07). Tokens: `design/tokens.json`. Rendered sheet: `screens/system-sheet-{light,dark}.png`.
 
 How to read this:

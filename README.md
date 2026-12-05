@@ -1,8 +1,8 @@
-# Stockbridge
+<img src="design/brand/logo/wordmark.svg" alt="Stockbridge" width="340">
 
 **An agent that moves stock between kirana shops before it expires.**
 
-Homingo Hack Days, Agents track · Team Terra, Thapar Institute, Patiala
+Tech4Bharat GAVS Hackathon 2026 · problem statement 5.1 (Agentic AI) · Team Terra, Thapar Institute, Patiala
 
 ---
 
@@ -40,7 +40,7 @@ flowchart LR
 
 **1. Capture (shop app).**
 - An old phone at the counter hears the order ("bhaiya teen Parle-G ek Surf dena"). The UPI amount arrives at the same moment.
-- An LLM (Llama 3.3 70B on NVIDIA NIM) turns the speech into catalogue items. If no key is set, or the call fails, a rule parser takes over.
+- An LLM on NVIDIA NIM (the model set by `STOCKBRIDGE_MODEL`) turns the speech into catalogue items. If no key is set, or the call fails, a rule parser takes over.
 - **The amount is a checksum.** The agent lists every pack-size combination that fits what it heard:
   - exactly one adds up to the amount paid: the bill is saved;
   - several fit: the owner gets one question with one-tap answers;
@@ -151,7 +151,7 @@ don't answer 5%. Demand shifts suddenly on day 30. These are simulation results,
 
 ### Tests
 
-`pytest` runs 264 tests. The 136 database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
+`pytest` runs 273 tests (counted on 5 Dec, p28 gates). The 141 database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
 streams, push, idempotency) need a
 disposable Postgres in `TEST_DATABASE_URL` and are skipped without one (see [`backend/README.md`](backend/README.md)).
 The pure-core tests cover:
@@ -225,14 +225,27 @@ uv run ruff check . && uv run pytest -q
 
 Without an `NVIDIA_API_KEY`, everything still runs on the rule parser.
 
+## Design
+
+The look is **design v2**, the paper world of the kirana trade (ADR-021):
+- the shop's ledger, the chit passed between shops, the rubber stamp, the carbon copy, and the carton with its shipping label;
+- printed facts in ink (Anek Latin), the agent's judgement in red hand (Kalam);
+- the logo is the st-bridge wordmark: one pen stroke runs from the s over into the t.
+
+| Shop counter | Delivery | Dashboard |
+|---|---|---|
+| <img src="design/v2/final/boards/shop-counter.png" width="220" alt="Shop counter: two basket chits for one UPI payment"> | <img src="design/v2/final/boards/delivery.png" width="220" alt="Delivery: the shipping label with the next drop"> | <img src="design/v2/final/boards/dashboard.png" width="420" alt="Dashboard: the route book and the carton unfold"> |
+
+Open `design/v2/final/canvas-export.html` in a browser to click through the moments: the PAID stamp, the carton unfold, strike and rewrite. More in [`design/v2/README.md`](design/v2/README.md).
+
 ## Repository layout
 
 | Path | What it is |
 |---|---|
 | `backend/` | Python 3.12 uv project: FastAPI app, agent, planner, twin, capture, speech, evals, tests |
-| `web/` | Next.js distributor dashboard (pnpm). `scripts/dev-web.sh` runs it on port 3000; for now it is the starter page |
-| `android/` | One Gradle project: `app-shop`, `app-delivery`, `core/*`, `feature/*`. Empty modules until prompt 18; built by CI |
-| `design/` | Design tokens, design system notes, screen specs |
+| `web/` | Next.js distributor dashboard (pnpm). `scripts/dev-web.sh` runs it on port 3000 |
+| `android/` | One Gradle project: `app-shop`, `app-delivery`, `core/*`, `feature/*`. Built by CI |
+| `design/` | Design v2 (the look to build), the st-bridge logo, design tokens, screen inventory |
 | `video/` | Remotion demo and pitch videos (prompt 33) |
 | `docs/` | PRD, architecture, data model, decisions, research, reviews |
 | `playbook/` | Team workflow and the numbered build prompts |
@@ -271,7 +284,8 @@ All data in this repo is **synthetic**, made up for the demo and tests:
 Product names and pack prices are common Indian MRPs, used only as realistic labels; MRPs are indicative. No real shop's data is used.
 In the database the demo distributor is marked synthetic (`synthetic: true` on `/v1/me`), and the apps show a "Synthetic data" tag.
 
-**Simulated:** the OTP in demo mode ("Simulated OTP"), the Tally/Busy file import ("Simulated import"), seeded sales
+**Simulated:** the OTP in demo mode ("Simulated OTP"), the Tally/Busy file import ("Simulated import"), the shop app's bill-photo reading during JanAI Café setup (a sample
+bill is read instead of the photo, tagged "Simulated"; its lines go through the Simulated import), seeded sales
 (`simulated_upi`), the demo reset, the agent's WhatsApp fallback ("Simulated: no message leaves the server"; the would-be message is in the audit log as "Simulated WhatsApp") and the
 accountant's Tally export of document drafts ("Simulated Tally export"), and the dashboard's "Answer for owners" sheet in
 demo mode (each answer is recorded as the demo admin's, tagged "Simulated" on the route book, approvals, day book and
@@ -280,7 +294,7 @@ the team's CA checks them.
 
 ## AI tools used
 
-- **Llama 3.3 70B Instruct on NVIDIA NIM** (free developer API): turns counter speech into catalogue items at runtime. The model is set with `STOCKBRIDGE_MODEL` in `.env`.
+- **An LLM on NVIDIA NIM** (free developer API): turns counter speech into catalogue items at runtime. The model is set with `STOCKBRIDGE_MODEL` in `.env` (default in `backend/.env.example`); the eval results above were measured with that default.
 - **Lyzr agent** (when `LYZR_API_KEY` is set; not yet run live): answers an owner's questions about one request. Without it the NIM model answers with the same prompt and checks, and without that a template does. The trace says which.
 - **Sarvam Bulbul** (text to speech): reads requests and bill outcomes aloud in English or Hindi; audio cached per message.
 - **Google OR-Tools CP-SAT**: optimisation solver for the stock-movement plan (not generative AI).

@@ -158,6 +158,29 @@ export interface paths {
         patch: operations["update_shop"];
         trace?: never;
     };
+    "/v1/shops/{shop_id}/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete Shop Setup
+         * @description Onboarding from the shop app (journey h): the weekly reorder budget, set by the owner, or by a JanAI Café helper
+         *     assigned to the shop, once, to finish onboarding. The first call marks the shop onboarded and records the helper
+         *     who assisted. After that only the owner changes the budget. Needs the shop's live data_use consent (409
+         *     `consent_required`). Office roles use `PATCH /shops/{id}`.
+         */
+        post: operations["complete_shop_setup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users": {
         parameters: {
             query?: never;
@@ -316,6 +339,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/shops/{shop_id}/imports/sample-bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Sample Bill
+         * @description **Simulated, demo mode only** (404 otherwise): the shop app's "read a bill photo" during JanAI Café setup.
+         *     No photo is read; the app sends the sample bill's lines in the Tally CSV format. Once per shop: a second call
+         *     for a shop that already loaded its sample bill changes nothing and answers `already_loaded: true`.
+         */
+        post: operations["import_sample_bill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/stock-counts": {
         parameters: {
             query?: never;
@@ -369,7 +414,7 @@ export interface paths {
         put?: never;
         /**
          * Grant Consent
-         * @description The owner agrees. A helper can record it while the owner is present (`assisted_by` is the helper;
+         * @description The owner agrees. A JanAI Café helper can record it while the owner is present (`assisted_by` is the helper;
          *     journey h). Granting a kind that is already live returns the live grant (200), so outbox retries are safe.
          */
         post: operations["grant_consent"];
@@ -1469,6 +1514,11 @@ export interface components {
             /** Mfg On */
             mfg_on: string | null;
         };
+        /** Body_import_sample_bill */
+        Body_import_sample_bill: {
+            /** File */
+            file: string;
+        };
         /** Body_import_tally_csv */
         Body_import_tally_csv: {
             /** File */
@@ -1996,6 +2046,12 @@ export interface components {
             lots_created: number;
             /** Lots Topped Up */
             lots_topped_up: number;
+            /**
+             * Already Loaded
+             * @description Sample bill only: this shop had already loaded it; nothing changed
+             * @default false
+             */
+            already_loaded: boolean;
         };
         /** KhataBalance */
         KhataBalance: {
@@ -2866,6 +2922,17 @@ export interface components {
             budget_left_paise: number;
             /** Onboarded At */
             onboarded_at: string | null;
+        };
+        /**
+         * ShopSetup
+         * @description What the owner or a JanAI Café helper sets while onboarding a shop (journey h).
+         */
+        ShopSetup: {
+            /**
+             * Weekly Budget Paise
+             * @description The weekly reorder budget the agent must stay within
+             */
+            weekly_budget_paise: number;
         };
         /** ShopUpdate */
         ShopUpdate: {
@@ -3847,6 +3914,85 @@ export interface operations {
             };
         };
     };
+    complete_shop_setup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopSetup"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_users: {
         parameters: {
             query?: never;
@@ -4464,6 +4610,85 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": components["schemas"]["Body_import_tally_csv"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    import_sample_bill: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_sample_bill"];
             };
         };
         responses: {
