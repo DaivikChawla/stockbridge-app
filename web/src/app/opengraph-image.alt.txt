@@ -1,0 +1,1 @@
+Stockbridge: moves stock between kirana shops before it expires, and refuses the move when no shelf can sell it in time.

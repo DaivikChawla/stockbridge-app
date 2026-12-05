@@ -3,6 +3,7 @@ import { Anek_Devanagari, Anek_Latin, Kalam } from "next/font/google";
 
 import { Providers } from "@/components/providers";
 import { THEME_SCRIPT } from "@/lib/theme-script";
+import { chrome } from "@/styles/chrome";
 
 import messages from "../../messages/en.json";
 import "./globals.css";
@@ -25,12 +26,36 @@ const anekDevanagari = Anek_Devanagari({
 });
 const kalam = Kalam({ subsets: ["latin"], weight: "700", variable: "--font-kalam", display: "swap" });
 
+// The share image (opengraph-image.png, twitter-image.png) is design/brand/web/og.png. Share tags need absolute URLs:
+// NEXT_PUBLIC_SITE_URL when set, else the Vercel production domain (a preview URL may refuse scrapers), else Next's
+// own default (localhost in development).
+const site =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : undefined);
+
 export const metadata: Metadata = {
+  ...(site ? { metadataBase: new URL(site) } : {}),
   title: messages.meta.title,
   description: messages.meta.description,
+  applicationName: messages.meta.title,
+  openGraph: {
+    type: "website",
+    siteName: messages.meta.title,
+    title: messages.meta.title,
+    description: messages.meta.shareDescription,
+    locale: "en_IN",
+  },
+  twitter: { card: "summary_large_image", title: messages.meta.title, description: messages.meta.shareDescription },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: chrome.light.background },
+    { media: "(prefers-color-scheme: dark)", color: chrome.dark.background },
+  ],
+};
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

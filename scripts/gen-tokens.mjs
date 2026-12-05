@@ -666,6 +666,16 @@ export const durations = ${JSON.stringify(strip(tokens.motion.duration))} as con
 /** Paper-world moments: stamp landing, strike and rewrite, carton unfold, button press (ms, degrees, scale). */
 export const paper = ${JSON.stringify(strip(tokens.motion.paper), null, 2)} as const;
 `;
+  // Colours the browser needs outside CSS: the tab bar's theme-color and the web app manifest.
+  const ext = (m) => strip(tokens.color.extended[m]);
+  web["web/src/styles/chrome.ts"] = `// ${HEADER}
+// Colours the browser paints outside the page (theme-color, the web app manifest). Light paper; dark carbon sheet.
+
+export const chrome = {
+  light: { background: "${ext("light").paper}", text: "${ext("light").ink}" },
+  dark: { background: "${ext("dark").paper}", text: "${ext("dark").ink}" },
+} as const;
+`;
 }
 
 // ---------- write or check ----------

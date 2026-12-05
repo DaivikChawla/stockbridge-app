@@ -74,7 +74,7 @@ function TopBar() {
       <div className="ml-auto flex items-center gap-1">
         <Button
           variant="ghost"
-          className="hidden rounded-full bg-surface-container-high px-4 text-on-surface-variant hover:bg-surface-container-highest lg:inline-flex"
+          className="hidden rounded-button border border-outline-variant bg-surface-container-lowest px-4 text-on-surface-variant hover:bg-surface-container-low lg:inline-flex"
           onClick={() => paletteStore.set(true)}
         >
           <Search aria-hidden />

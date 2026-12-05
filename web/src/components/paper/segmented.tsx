@@ -18,11 +18,13 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap items-center gap-3">
-      <span aria-hidden className="text-title-small text-on-surface-variant">
+    // On a narrow screen the row scrolls sideways instead of wrapping into a box of uneven rows.
+    <div role="radiogroup" aria-label={label} className="flex min-w-0 items-center gap-3">
+      <span aria-hidden className="shrink-0 text-title-small text-on-surface-variant">
         {label}
       </span>
-      <div className="inline-flex flex-wrap overflow-hidden rounded-button border border-outline">
+      <div className="-my-1 min-w-0 overflow-x-auto py-1 [scrollbar-width:none]">
+        <div className="inline-flex overflow-hidden rounded-button border border-outline">
         {options.map((o, i) => {
           const on = o.value === value;
           return (
@@ -39,10 +41,12 @@ export function Segmented<T extends string>({
                 e.preventDefault();
                 const next = options[(i + step + options.length) % options.length];
                 onChange(next.value);
-                (e.currentTarget.parentElement?.children[(i + step + options.length) % options.length] as HTMLElement)?.focus();
+                const target = e.currentTarget.parentElement?.children[(i + step + options.length) % options.length] as HTMLElement | undefined;
+                target?.focus();
+                target?.scrollIntoView({ block: "nearest", inline: "nearest" });
               }}
               className={cn(
-                "inline-flex h-touch-target items-center gap-2 px-4 text-label-large outline-none transition-colors duration-(--sb-duration-short) focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                "inline-flex h-touch-target shrink-0 items-center gap-2 px-4 text-label-large whitespace-nowrap outline-none transition-colors duration-(--sb-duration-short) focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                 i > 0 && "border-l border-outline",
                 on ? "bg-primary text-on-primary" : "text-on-surface hover:bg-on-surface/8",
               )}
@@ -52,6 +56,7 @@ export function Segmented<T extends string>({
             </button>
           );
         })}
+        </div>
       </div>
     </div>
   );

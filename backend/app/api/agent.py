@@ -133,7 +133,7 @@ async def get_cycle(cycle_id: uuid.UUID, p: Principal = Depends(principal)) -> A
     return AgentCycleDetail(**AgentCycleOut.model_validate(cycle).model_dump(),
                             at_risk=cycle.at_risk if full else [], trace=cycle.trace if full else [],
                             proposals=[ProposalOut.model_validate(x) for x in props],
-                            moves=[MoveOut.model_validate(m) for m in sorted(moves, key=lambda m: m.id)],
+                            moves=await moves_out(p.session, cycle.distributor_id, sorted(moves, key=lambda m: m.id)),
                             requests=[_for_viewer(p, r) for r in await requests_out(p.session, reqs)])
 
 
@@ -197,8 +197,13 @@ async def list_moves(route_id: uuid.UUID, status_: str | None = Query(None, alia
     if status_:
         q = q.where(Move.status == status_)
     rows = (await p.session.exec(q.order_by(Move.id).limit(500))).all()
-    sim = await service.simulated_moves(p.session, route.distributor_id, [m.id for m in rows])
-    return MovePage(items=[MoveOut.model_validate(m).model_copy(update={"simulated": m.id in sim}) for m in rows])
+    return MovePage(items=await moves_out(p.session, route.distributor_id, rows))
+
+
+async def moves_out(session: AsyncSession, distributor_id: uuid.UUID, rows: Sequence[Move]) -> list[MoveOut]:
+    """Moves as the API shows them, each with its write-time Simulated flag (ADR-025), the same on every endpoint."""
+    sim = await service.simulated_moves(session, distributor_id, [m.id for m in rows])
+    return [MoveOut.model_validate(m).model_copy(update={"simulated": m.id in sim}) for m in rows]
 
 
 # ---------------------------------------------------------------- requests and answers

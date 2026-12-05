@@ -1,7 +1,8 @@
 {
   "meta": {
     "title": "Stockbridge",
-    "description": "Distributor dashboard: route twin, at-risk stock and the agent's plans"
+    "description": "Distributor dashboard: route twin, at-risk stock and the agent's plans",
+    "shareDescription": "Moves stock between kirana shops before it expires, and refuses the move when no shelf can sell it in time."
   },
   "common": {
     "brand": "Stockbridge",

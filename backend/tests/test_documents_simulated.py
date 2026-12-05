@@ -82,6 +82,8 @@ async def test_drafts_from_simulated_answers_say_simulated(seeded, client, login
     moves = (await client.get(f"/v1/routes/{ROUTE_ID}/moves", headers=admin)).json()["items"]
     approved = [m for m in moves if m["status"] == "approved"]
     assert approved and all(m["simulated"] is True for m in approved)  # the weekly figure says Simulated too
+    detail = (await client.get(f"/v1/agent-cycles/{cid}", headers=admin)).json()["moves"]
+    assert {m["id"] for m in detail if m["simulated"]} >= {m["id"] for m in approved}  # same flag on both endpoints
     claims = [d for d in (await client.get("/v1/documents", headers=admin)).json()["items"]
               if d["type"] == "brand_claim"]
     assert all(d["simulated"] is False for d in claims)  # a claim rests on no answer
@@ -169,6 +171,11 @@ async def test_one_simulated_yes_marks_the_move(seeded, client, login):
     admin = await login(ADMIN)
     docs = await _move_docs(client, admin)
     assert docs and all(d["simulated"] is True for d in docs)
+    moves_url = f"/v1/routes/{ROUTE_ID}/moves"
+    listed = {m["id"]: m["simulated"] for m in (await client.get(moves_url, headers=admin)).json()["items"]}
+    detail = {m["id"]: m["simulated"] for m in (await client.get(f"/v1/agent-cycles/{cid}", headers=admin)).json()["moves"]}
+    assert detail and all(listed[k] == v for k, v in detail.items())  # one flag, both endpoints
+    assert all(detail[d["move_id"]] for d in docs)  # one Simulated yes marks the move
 
 
 async def test_tally_and_what_if_are_office_and_admin_only(seeded, client, login):
