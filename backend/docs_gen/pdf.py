@@ -22,6 +22,8 @@ TITLES = {"credit_note": "Credit note", "invoice": "Tax invoice", "clearance_bil
 FILL = "to be filled by the accountant"
 DISCLAIMER = ("DRAFT for the accountant. Not a tax document until the accountant checks and posts it. "
               "Prepared by Stockbridge from approved stock moves.")
+SIMULATED = ("SIMULATED APPROVAL: an owner's yes behind this draft was given from the dashboard's demo panel, "
+             "not by the owner. Do not post it.")
 
 
 @dataclass(frozen=True)
@@ -41,6 +43,7 @@ class DocView:
     recipient: Party
     lines: list[dict]  # item lines from the document row, plus "category", "expiry_on"
     synthetic: bool = True
+    simulated: bool = False  # a yes behind it came from the dashboard's demo panel (issue #60)
 
 
 def rupees(paise: int) -> str:
@@ -61,6 +64,11 @@ def title_for(v: DocView) -> str:
     return TITLES[v.type]
 
 
+def is_gst_doc(v: DocView) -> bool:
+    """Invoices and credit notes carry GST; a clearance bill only when the selling shop is GST-registered."""
+    return v.type in ("invoice", "credit_note") or (v.type == "clearance_bill" and bool(v.supplier.gstin))
+
+
 def render(v: DocView) -> bytes:
     pdf = FPDF(format="A4")
     pdf.set_auto_page_break(True, margin=18)
@@ -70,7 +78,8 @@ def render(v: DocView) -> bytes:
 
     pdf.set_fill_color(235, 235, 235)
     pdf.set_font("Helvetica", "B", 9)
-    pdf.multi_cell(w, 5, _safe(DISCLAIMER), border=1, fill=True, new_x="LMARGIN", new_y="NEXT")
+    pdf.multi_cell(w, 5, _safe(DISCLAIMER + (f"\n{SIMULATED}" if v.simulated else "")), border=1, fill=True,
+                   new_x="LMARGIN", new_y="NEXT")
     if v.synthetic:
         pdf.set_font("Helvetica", "", 8)
         pdf.multi_cell(w, 4, "Synthetic demo data.", new_x="LMARGIN", new_y="NEXT")
@@ -81,7 +90,7 @@ def render(v: DocView) -> bytes:
     pdf.set_font("Helvetica", "", 10)
     pdf.cell(w, 5, _safe(f"No. {v.number}    Date {v.issued_on.isoformat()}    Status {v.status.upper()}"),
              new_x="LMARGIN", new_y="NEXT")
-    gst_doc = v.type in ("invoice", "credit_note") or (v.type == "clearance_bill" and v.supplier.gstin)
+    gst_doc = is_gst_doc(v)
     if v.type != "brand_claim":
         pdf.cell(w, 5, _safe(f"Place of supply: {STATE} ({STATE_CODE})"), new_x="LMARGIN", new_y="NEXT")
     if v.type == "credit_note":

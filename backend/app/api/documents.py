@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 from sqlmodel import col, select
 
-from app.agent.service import Ctx, doc_payload
+from app.agent.service import Ctx, doc_payload, simulated_moves
 from app.authz import ACCOUNTANT, OFFICE, Principal, principal, sees_shop
 from app.errors import ApiError, forbidden, not_found, responses
 from app.models.base import utcnow
@@ -20,9 +20,16 @@ from app.models.tables import Batch, CatalogueItem, Distributor, Document, Lot, 
 from app.schemas_agent import DocumentOut, DocumentPage
 from app.writes import EventDraft, IdempotencyKey, audit, begin_idempotent, body_hash, route_write
 from docs_gen.pdf import FILL, DocView, Party, render
+from docs_gen.tally import tally_csv
 from twin.store import IST
 
 router = APIRouter(prefix="/v1", tags=["documents"])
+
+
+async def _out(p: Principal, docs: list[Document]) -> list[DocumentOut]:
+    """Documents as the API shows them, each with its Simulated flag (issue #60)."""
+    sim = await simulated_moves(p.session, p.distributor_id, [d.move_id for d in docs])
+    return [DocumentOut.model_validate(d).model_copy(update={"simulated": d.move_id in sim}) for d in docs]
 
 
 async def _visible(p: Principal, doc: Document | None) -> Document:
@@ -54,13 +61,13 @@ async def list_documents(shop_id: uuid.UUID | None = None, type_: str | None = Q
     if status:
         q = q.where(Document.status == status)
     rows = (await p.session.exec(q.order_by(col(Document.created_at).desc(), Document.number).limit(limit))).all()
-    return DocumentPage(items=[DocumentOut.model_validate(d) for d in rows])
+    return DocumentPage(items=await _out(p, list(rows)))
 
 
 @router.get("/documents/{document_id}", response_model=DocumentOut, operation_id="get_document",
             responses=responses(401, 404))
 async def get_document(document_id: uuid.UUID, p: Principal = Depends(principal)) -> DocumentOut:
-    return DocumentOut.model_validate(await _visible(p, await p.session.get(Document, document_id)))
+    return (await _out(p, [await _visible(p, await p.session.get(Document, document_id))]))[0]
 
 
 async def doc_view(p: Principal, doc: Document) -> DocView:
@@ -83,9 +90,11 @@ async def doc_view(p: Principal, doc: Document) -> DocView:
         recipient = Party(f"Claims desk, brand of {item.name if item else 'the item'}", FILL, None)
     else:
         supplier, recipient = distributor, as_party(shop)
+    simulated = bool(await simulated_moves(p.session, doc.distributor_id, [doc.move_id]))
     return DocView(type=doc.type, number=doc.number, status=doc.status,
                    issued_on=doc.created_at.astimezone(IST).date() if doc.created_at else date.today(),
-                   supplier=supplier, recipient=recipient, lines=lines, synthetic=dist.is_synthetic)
+                   supplier=supplier, recipient=recipient, lines=lines, synthetic=dist.is_synthetic,
+                   simulated=simulated)
 
 
 @router.get("/documents/{document_id}/pdf", operation_id="get_document_pdf", response_class=Response,
@@ -96,6 +105,22 @@ async def document_pdf(document_id: uuid.UUID, p: Principal = Depends(principal)
     pdf = render(await doc_view(p, doc))
     return Response(pdf, media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="{doc.number}-draft.pdf"'})
+
+
+@router.get("/documents/{document_id}/tally", operation_id="get_document_tally_export", response_class=Response,
+            responses={**responses(401, 403, 404, 409),
+                       200: {"content": {"text/csv": {}}, "description": "The Simulated Tally export (CSV)"}})
+async def document_tally(document_id: uuid.UUID, p: Principal = Depends(principal)) -> Response:
+    """The approved draft as the Tally import file (**Simulated**: nothing is sent to Tally). Office only, and only
+    once the accountant has approved the export. Columns: `docs/TALLY_EXPORT.md`."""
+    doc = await _visible(p, await p.session.get(Document, document_id))
+    if p.role not in OFFICE:
+        raise forbidden("Only the office downloads the Tally export.")
+    if doc.status != "exported":
+        raise ApiError(409, "document_not_exported", "The accountant has not approved this draft for export yet",
+                       f"status {doc.status}")
+    return Response(tally_csv(await doc_view(p, doc)), media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="{doc.number}-tally-simulated.csv"'})
 
 
 @router.post("/documents/{document_id}/approve-export", response_model=DocumentOut,
@@ -120,11 +145,13 @@ async def approve_export(document_id: uuid.UUID, request: Request, idempotency_k
         fresh.status, fresh.approved_by_user_id, fresh.approved_at = "exported", p.id, now
         fresh.version, fresh.updated_at = fresh.version + 1, now
         p.session.add(fresh)
+        sim = bool(await simulated_moves(p.session, p.distributor_id, [fresh.move_id]))
         audit(p.session, p.distributor_id, p.id, "document.export_approved", "document", fresh.id,
-              {"number": fresh.number, "amount_paise": fresh.amount_paise, "export": "Simulated Tally export"})
+              {"number": fresh.number, "amount_paise": fresh.amount_paise, "export": "Simulated Tally export",
+               **({"simulated": True} if sim else {})})
         ctx = Ctx(session=p.session, route=route, now=now, actor=p.id)
-        ctx.event("document.drafted", "document", fresh.id, doc_payload(fresh), shops=(fresh.shop_id,),
+        ctx.event("document.drafted", "document", fresh.id, doc_payload(fresh, sim), shops=(fresh.shop_id,),
                   version=fresh.version)
-        return DocumentOut.model_validate(fresh), ctx.drafts
+        return DocumentOut.model_validate(fresh).model_copy(update={"simulated": sim}), ctx.drafts
 
     return await route_write(request, p, shop.route_id, mutate, idem)

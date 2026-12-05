@@ -92,7 +92,8 @@ ACCOUNTANT: dict[str, Spec] = {
     "agent.step": {"cycle_id": True, "round": True, "step": True},  # no free text: trace lines quote rates
     "move.committed": _MOVE,
     "move.updated": _MOVE,
-    "document.drafted": {"document_id": True, "kind": True, "number": True, "status": True, "shop_id": True,
+    "document.drafted": {"document_id": True, "kind": True, "number": True, "status": True, "simulated": True,
+                         "shop_id": True,
                          "counterparty_shop_id": True, "move_id": True, "total_paise": True, "tax_paise": True,
                          "lines": {"item_id": True, "name": True, "qty": True, "unit_price_paise": True,
                                    "amount_paise": True, "batch_code": True}},

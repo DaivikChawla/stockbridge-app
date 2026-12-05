@@ -363,6 +363,8 @@ def dashboard_json(res: dict, meta: dict) -> dict:
             _m("capture_item_f1_llm", "Item F1, LLM parser", cl["item_f1"], "ratio", "synthetic", cl["n"]),
             _m("capture_llm_latency_p50", "LLM parse latency, p50", cl.get("llm_latency_ms_p50"), "ms", "synthetic",
                cl.get("llm_answers")),
+            _m("capture_llm_latency_p95", "LLM parse latency, p95", cl.get("llm_latency_ms_p95"), "ms", "synthetic",
+               cl.get("llm_answers")),
         ]
     sections.append({"id": "capture", "status": "measured", "label": f"{cr['n']} synthetic counter conversations",
                      "llm_kept_from_last_run": bool(cl and cl.get("kept_from_last_run")),
@@ -388,13 +390,29 @@ def dashboard_json(res: dict, meta: dict) -> dict:
             "sections": sections}
 
 
+def rebuild_json(out: Path) -> None:
+    """Re-write evals.json from the results already saved in `out`, keeping its date and commit. Runs nothing: for a
+    change in what the dashboard reads, not in what was measured."""
+    res = {k: _load(out / f) for k, f in (("capture_rules", "capture_rules.json"), ("capture_llm", "capture_llm.json"),
+                                          ("script_text", "script_text.json"), ("speech", "speech_results.json"),
+                                          ("backtest", "backtest.json"))}
+    old = _load(out / "evals.json") or {}
+    meta = {"generated_at": old.get("generated_at", "unknown"), "git_sha": old.get("git_sha", "unknown")}
+    _save(out, "evals.json", dashboard_json(res, meta))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--json-only", action="store_true", help="rebuild evals.json from the saved results; run nothing")
     ap.add_argument("--only", choices=["speech"], default=None)
     ap.add_argument("--no-llm", action="store_true")
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--out", type=Path, default=RESULTS)
     a = ap.parse_args()
+    if a.json_only:
+        rebuild_json(a.out)
+        print(f"Rebuilt {a.out / 'evals.json'} from the saved results")
+        return
     res = collect(a.out, a.only == "speech", not a.no_llm, a.offline)
     write_report(a.out, res)
     print(f"Wrote {a.out / 'REPORT.md'} and {a.out / 'evals.json'}")
