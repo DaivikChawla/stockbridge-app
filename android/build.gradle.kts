@@ -1,9 +1,8 @@
-// AGP 9.0-9.5 bring KGP 2.2.10 at runtime; this puts the catalog's newer KGP on the classpath instead
+// AGP 9.0-9.5 bring KGP 2.2.10 at runtime; this puts the catalog newer KGP on the classpath instead
 // (AGP 9 release notes, "Upgrade to a higher KGP or KSP version").
 buildscript {
     dependencies {
         classpath(libs.kotlin.gradle.plugin)
-        classpath(libs.ksp.gradle.plugin)
     }
 }
 

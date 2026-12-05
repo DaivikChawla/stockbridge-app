@@ -30,6 +30,13 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // The build for the stage demo: R8 like release (smooth at 120 Hz), signed with the debug key so it installs,
+        // and with the debug menu (environment, Simulated demo mode). Libraries fall back to their release variant.
+        create("demo") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
 }
 
@@ -48,6 +55,7 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.profileinstaller)
     debugImplementation(projects.feature.debug)
+    "demoImplementation"(projects.feature.debug)
 
     testImplementation(libs.junit)
 }

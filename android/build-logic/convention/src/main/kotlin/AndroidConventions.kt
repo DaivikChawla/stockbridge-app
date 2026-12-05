@@ -28,7 +28,6 @@ internal fun Project.configureApplication(extension: ApplicationExtension) {
             checkDependencies = true
             lintConfig = rootProject.file("lint.xml")
         }
-        testOptions.unitTests.isReturnDefaultValues = true
     }
     configureKotlin()
 }
@@ -50,7 +49,6 @@ internal fun Project.configureLibrary(extension: LibraryExtension) {
             warningsAsErrors = false
             lintConfig = rootProject.file("lint.xml")
         }
-        testOptions.unitTests.isReturnDefaultValues = true
     }
     configureKotlin()
 }
