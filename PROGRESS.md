@@ -63,7 +63,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - **Carried fix (#62 review):** the local-network rationale keeps its open state across rotation and sets the once-per-process guard only on the owner's answer (`core/ui` `LocalNetworkRationale`, Robolectric test with `StateRestorationTester`; checked by rotating the emulator).
 - **New `feature:counter`:**
   - `UpiParser`: Google Pay's captured S24 shape (title "<name> paid you ₹1.00", group summary skipped), verified; PhonePe, Paytm and BHIM tolerant and unverified (the owner confirms with one tap). Fixtures in `src/test/resources/upi_fixtures.json` (redacted S24 shape with a made-up name, plus labelled synthetic rows). `notificationHash` from app, amount, key and time, never the text.
-  - `CounterRepository` + pure reducer: online the server matches; offline the phone pairs a payment with the words before it into one outbox `POST /sales` (ADR-025). Undo window of 4 s for basket taps; the PAID stamp lands only on the server's saved.
+  - `CounterRepository` + pure reducer: online the server matches; offline the phone pairs a payment with the words before it into one outbox `POST /sales` (ADR-026). Undo window of 4 s for basket taps; the PAID stamp lands only on the server's saved.
   - `CounterService` (foreground, type microphone, not sticky), started only from the visible Counter screen; stops on consent off, Manual, sign-out or a lost permission. Pause and Stop in the screen and the notification.
   - Engines: `DeviceSpeechEngine` (on-device SpeechRecognizer when present) and `SarvamSpeechEngine` (AudioRecord, energy VAD, our `/v1/ws/speech` proxy, falls back to the device engine).
   - Counter screen to `shop-counter.png`: listening line, UPI amount, what the phone heard, two basket chits with the differing lines highlighted, PAID stamp, mismatch (Fix it in Bills, Switch to Manual), paid-nothing-heard (30 s, then Manual), confirm-an-unverified-app, offline "Will send when online", shelf counts, demo tools (Simulated payment and typed words).
@@ -79,7 +79,8 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - Prompt 21: Manual mode and Bills (editing a flagged bill; Manual with a waiting `payment_id`).
 - Follow-ups: Hindi strings for the counter (English only now; Hindi optional per ADR-020); the board's three-tab bar (Counter, Offers, Stock) is a shell change for the parent to decide; segmented SpeechRecognizer sessions if the chime bothers the counter; Silero VAD if the counter is noisy.
 
-**Decisions:** ADR-025 (the Auto counter on the phone).
+**Known issues (fix in task 24; merged by Parv's decision, option b, 6 Dec):** Codex round 3 items, listed in the #63 PR body under "Known issues".
+**Decisions:** ADR-026 (the Auto counter on the phone; renumbered from 025 at the rebase, since main's ADR-025 is p29's).
 **Gates:** see the PR body · reviewed by codex ✓, agy ✗ (headless permission), reviewer subagent ✓
 **Blockers / questions for Daivik:** the three-tab nav on the board vs the five tabs in the app.
 

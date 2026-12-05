@@ -10,7 +10,7 @@ data class VadStep(val send: List<ShortArray>, val speaking: Boolean, val ended:
  * A small energy VAD for the Sarvam path, so only speech leaves the phone (and is paid for). It follows the room's
  * noise floor, starts after [startFrames] loud frames, keeps [preRollFrames] before the start so the first word is
  * not clipped, and ends after [hangFrames] quiet ones. Plain Kotlin: cheap on battery and tested on the JVM.
- * Silero is the follow-up if a busy counter proves too noisy for it (ADR in DECISIONS.md).
+ * Silero is the follow-up if a busy counter proves too noisy for it (ADR-026).
  */
 class EnergyVad(
     private val preRollFrames: Int = 10,
