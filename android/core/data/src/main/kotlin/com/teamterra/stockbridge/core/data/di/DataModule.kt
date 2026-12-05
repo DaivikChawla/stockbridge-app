@@ -1,5 +1,15 @@
 package com.teamterra.stockbridge.core.data.di
 
+import com.teamterra.stockbridge.core.data.consent.ApiConsentRepository
+import com.teamterra.stockbridge.core.data.consent.ConsentEventApplier
+import com.teamterra.stockbridge.core.data.consent.ConsentRepository
+import com.teamterra.stockbridge.core.data.onboarding.DataStoreOnboardingStore
+import com.teamterra.stockbridge.core.data.onboarding.OnboardingStore
+import com.teamterra.stockbridge.core.data.session.Sessions
+import com.teamterra.stockbridge.core.data.setup.ApiShopSetupRepository
+import com.teamterra.stockbridge.core.data.setup.ShopSetupRepository
+import com.teamterra.stockbridge.core.network.shop.ShopApi
+import dagger.multibindings.IntoSet
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
@@ -131,4 +141,25 @@ object DataModule {
     @Singleton
     fun sessions(authApi: AuthApi, tokenStore: TokenStore, endpoint: ApiEndpoint): SessionRepository =
         SessionRepository(authApi, tokenStore, endpoint)
+
+    @Provides
+    @Singleton
+    fun sessionsApi(repo: SessionRepository): Sessions = repo
+
+    @Provides
+    @Singleton
+    fun consents(api: ShopApi): ConsentRepository = ApiConsentRepository(api)
+
+    @Provides
+    @IntoSet
+    fun consentApplier(consents: ConsentRepository): EventApplier = ConsentEventApplier(consents)
+
+    @Provides
+    @Singleton
+    fun onboardingStore(@ApplicationContext context: Context): OnboardingStore =
+        DataStoreOnboardingStore(PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("onboarding") })
+
+    @Provides
+    @Singleton
+    fun shopSetup(api: ShopApi): ShopSetupRepository = ApiShopSetupRepository(api)
 }

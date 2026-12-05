@@ -7,7 +7,6 @@
     <string name="dest_requests">Requests</string>
     <string name="dest_stock">Stock</string>
     <string name="dest_bills">Bills</string>
-    <string name="dest_onboarding">Set up the shop</string>
     <string name="dest_manual">Manual mode</string>
     <string name="dest_khata">Khata</string>
     <string name="dest_reorder">Reorder</string>
@@ -18,7 +17,6 @@
     <string name="purpose_requests">Offers from the agent to give or take stock. You answer each one.</string>
     <string name="purpose_stock">What is on the shelf, by batch and expiry.</string>
     <string name="purpose_bills">Every sale today, with how it was paid.</string>
-    <string name="purpose_onboarding">Your shop, your language, and your consent for the microphone and payment alerts.</string>
     <string name="purpose_manual">Tap or say the items yourself when Auto mode is off.</string>
     <string name="purpose_khata">Credit given to customers, and what they paid back.</string>
     <string name="purpose_reorder">Order from the distributor within your budget.</string>
@@ -27,4 +25,6 @@
     <string name="home_soon_title">Today\'s counter comes here</string>
     <string name="home_soon_body">Home is built in prompt 20. The bar below opens the other screens.</string>
     <string name="home_more">More</string>
+    <string name="dest_about">About</string>
+    <string name="alerts_listener_label">Stockbridge payment alerts</string>
 </resources>
