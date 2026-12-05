@@ -191,13 +191,14 @@ async def tick(route_id: uuid.UUID, body: TickIn, request: Request, idempotency_
             responses=responses(401, 404))
 async def list_moves(route_id: uuid.UUID, status_: str | None = Query(None, alias="status"),
                      p: Principal = Depends(principal)) -> MovePage:
-    await _office_route(p, route_id)
+    route = await _office_route(p, route_id)
     shop_ids = list((await p.session.exec(select(Shop.id).where(Shop.route_id == route_id))).all())
     q = select(Move).where(col(Move.from_shop_id).in_(shop_ids or [uuid.uuid4()]))
     if status_:
         q = q.where(Move.status == status_)
     rows = (await p.session.exec(q.order_by(Move.id).limit(500))).all()
-    return MovePage(items=[MoveOut.model_validate(m) for m in rows])
+    sim = await service.simulated_moves(p.session, route.distributor_id, [m.id for m in rows])
+    return MovePage(items=[MoveOut.model_validate(m).model_copy(update={"simulated": m.id in sim}) for m in rows])
 
 
 # ---------------------------------------------------------------- requests and answers

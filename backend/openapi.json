@@ -9832,6 +9832,12 @@
           "version": {
             "type": "integer",
             "title": "Version"
+          },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated",
+            "description": "The approval used a Simulated answer from the dashboard's demo panel (the write-time `move.approved` audit row, ADR-025)",
+            "default": false
           }
         },
         "type": "object",

@@ -634,6 +634,10 @@ data class MoveOut(
     @SerialName("status") val status: String,
     @SerialName("run_on") val runOn: String? = null,
     @SerialName("version") val version: Int,
+    /**
+     * The approval used a Simulated answer from the dashboard's demo panel (the write-time `move.approved` audit row, ADR-025)
+     */
+    @SerialName("simulated") val simulated: Boolean = false,
 )
 
 @Serializable

@@ -79,6 +79,9 @@ async def test_drafts_from_simulated_answers_say_simulated(seeded, client, login
     await _all_simulated(client, admin, cid)
     docs = await _move_docs(client, admin)
     assert docs and all(d["simulated"] is True for d in docs)
+    moves = (await client.get(f"/v1/routes/{ROUTE_ID}/moves", headers=admin)).json()["items"]
+    approved = [m for m in moves if m["status"] == "approved"]
+    assert approved and all(m["simulated"] is True for m in approved)  # the weekly figure says Simulated too
     claims = [d for d in (await client.get("/v1/documents", headers=admin)).json()["items"]
               if d["type"] == "brand_claim"]
     assert all(d["simulated"] is False for d in claims)  # a claim rests on no answer
@@ -152,6 +155,8 @@ async def test_drafts_from_the_owners_answers_are_not_simulated(seeded, client, 
     admin = await login(ADMIN)
     docs = await _move_docs(client, admin)
     assert docs and all(d["simulated"] is False for d in docs)
+    moves = (await client.get(f"/v1/routes/{ROUTE_ID}/moves", headers=admin)).json()["items"]
+    assert moves and all(m["simulated"] is False for m in moves)
     pdf = await client.get(f"/v1/documents/{docs[0]['id']}/pdf", headers=admin)
     assert "SIMULATED APPROVAL" not in pdf_text(pdf.content)
     assert "DRAFT for the accountant" in pdf_text(pdf.content)  # the reader itself works
