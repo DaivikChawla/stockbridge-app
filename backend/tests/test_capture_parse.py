@@ -1,4 +1,4 @@
-"""Pure capture tests (no database, no network): parsing in three scripts, cancellations, guardrails, the
+"""Pure capture tests (no database, no network): parsing in Latin and Devanagari script, cancellations, guardrails, the
 constrained LLM call (with a fake HTTP transport), optional lines in the checksum, keyterms, UPI notifications."""
 from __future__ import annotations
 
@@ -37,9 +37,8 @@ def got(lines):
 # ---------------------------------------------------------------- parsing
 
 
-def test_tokens_keep_devanagari_and_gurmukhi_words_whole():
+def test_tokens_keep_devanagari_words_whole():
     assert tokens("भैया, दो सर्फ़ एक्सेल देना।") == ["भैया", "दो", "सर्फ", "एक्सेल", "देना"]
-    assert tokens("ਛੋਟਾ ਸਰਫ਼") == ["ਛੋਟਾ", "ਸਰਫ"]
 
 
 def test_codemix_transcript_with_devanagari_numbers():
@@ -53,8 +52,8 @@ def test_local_names_map_namak_and_double_roti():
     assert got(capture.rule_parse("दो नमक", CAT)) == {("tata_salt_1kg",): 2}
 
 
-def test_punjabi_numbers():
-    assert got(capture.rule_parse("ਦੋ maggi te ਇੱਕ colgate", CAT))[("colgate_100",)] == 1
+def test_english_and_hindi_numbers_mix():
+    assert got(capture.rule_parse("दो maggi and one colgate", CAT))[("colgate_100",)] == 1
 
 
 def test_cancel_takes_back_the_last_item():

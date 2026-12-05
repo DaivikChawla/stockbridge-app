@@ -45,5 +45,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      # `pnpm test` joins here when prompt 27 adds the web test runner.
+      - run: pnpm test
       - run: pnpm build

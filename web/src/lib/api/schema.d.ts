@@ -205,7 +205,7 @@ export interface paths {
         };
         /**
          * List Catalogue
-         * @description The distributor's items with MRPs, spoken aliases and local names (en/hi/pa). Drivers never see prices.
+         * @description The distributor's items with MRPs, spoken aliases and local names (en/hi). Drivers never see prices.
          */
         get: operations["list_catalogue"];
         put?: never;
@@ -2044,7 +2044,7 @@ export interface components {
          * Locale
          * @enum {string}
          */
-        Locale: "en" | "hi" | "pa";
+        Locale: "en" | "hi";
         /**
          * LotSource
          * @enum {string}
@@ -2161,7 +2161,7 @@ export interface components {
             text: string;
             /**
              * Needs Native Review
-             * @description Hindi or Punjabi wording not yet checked by a native speaker
+             * @description Hindi wording not yet checked by a native speaker
              */
             needs_native_review: boolean;
             /**

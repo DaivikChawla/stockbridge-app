@@ -41,12 +41,12 @@ The root cause is data. Shops don't record item-level sales because typing is sl
 
 | Persona | Goal | Context (phone, literacy, language) | Top 3 jobs |
 |---|---|---|---|
-| **Kirana owner** (e.g. Sharma General Store, Patiala) | Sell more, write off less, without extra work at the counter | Mid-range Android, sometimes an old phone kept at the counter. Reads numbers well, reads text slowly. Speaks Punjabi and Hindi, code-mixed with English product names | 1. Get each sale recorded with no typing. 2. Know what will expire before it does. 3. Approve or decline an offer in one tap |
-| **Counter helper** (son, nephew or hired boy) | Keep the queue moving | Uses the owner's counter phone. Fair literacy, young, comfortable with apps. Hindi/Punjabi | 1. Switch to Manual mode when it's noisy or busy. 2. Record cash sales. 3. Answer the one-tap question ("Surf ₹10 ya ₹20?") |
+| **Kirana owner** (e.g. Sharma General Store, Patiala) | Sell more, write off less, without extra work at the counter | Mid-range Android, sometimes an old phone kept at the counter. Reads numbers well, reads text slowly. Speaks Hindi, code-mixed with English product names | 1. Get each sale recorded with no typing. 2. Know what will expire before it does. 3. Approve or decline an offer in one tap |
+| **Counter helper** (son, nephew or hired boy) | Keep the queue moving | Uses the owner's counter phone. Fair literacy, young, comfortable with apps. Hindi/English | 1. Switch to Manual mode when it's noisy or busy. 2. Record cash sales. 3. Answer the one-tap question ("Surf ₹10 ya ₹20?") |
 | **Distributor owner** (e.g. Gupta Distributors, Patiala Route 4) | Cut expiry losses and keep shops stocked on 25–40-shop routes | Laptop in the office plus phone. Literate. English and Hindi | 1. See at-risk lots across the route. 2. Approve the agent's plan and see owners' answers. 3. See rupees saved this week |
 | **Distributor accountant** | Post correct documents | Desktop with Tally or Marg. Literate. English | 1. Get draft credit notes, invoices and clearance bills. 2. Export them to Tally (simulated in the prototype). 3. Check brand claims for expired stock |
-| **Delivery partner** | Finish the route without wasted stops | Entry-level Android, mobile data. Low literacy. Hindi/Punjabi | 1. Follow today's stops in order. 2. Confirm each pick-up and drop with a count and the owner's tap. 3. See changes live when the plan changes |
-| **JanAI Café helper** (assisted-digital operator) | Earn per shop onboarded and kept active | Own phone or the café's PC. Literate. Hindi/Punjabi/English | 1. Onboard a shop with the owner's consent. 2. Import its catalogue. 3. Do a weekly stock check |
+| **Delivery partner** | Finish the route without wasted stops | Entry-level Android, mobile data. Low literacy. Hindi/English | 1. Follow today's stops in order. 2. Confirm each pick-up and drop with a count and the owner's tap. 3. See changes live when the plan changes |
+| **JanAI Café helper** (assisted-digital operator) | Earn per shop onboarded and kept active | Own phone or the café's PC. Literate. Hindi/English | 1. Onboard a shop with the owner's consent. 2. Import its catalogue. 3. Do a weekly stock check |
 
 ---
 
@@ -64,8 +64,9 @@ The root cause is data. Shops don't record item-level sales because typing is sl
 4. Lyzr agent
 5. Bulbul voice replies
 6. clearance-specific UI *(added; the agent still plans clearance)*
-7. Punjabi (keep Hindi + English)
-8. what-if polish
+7. what-if polish
+
+Punjabi is no longer on the list: it was removed (ADR-020).
 
 **Never cut** (§7): capture + checksum, agent plan/ask/re-plan, approvals on phones, delivery confirm, dashboard twin + trace, evals. All are MUST below.
 *Follow-up for Daivik:* copy the two added items into §7.
@@ -75,7 +76,7 @@ The root cause is data. Shops don't record item-level sales because typing is sl
 | | Features |
 |---|---|
 | **MUST** | **Onboarding:** language pick (en/hi), consent screens for microphone, notification access and data use, each with a plain "why". An **"Assisted setup (JanAI Café)"** toggle records the helper's ID. **"Load catalogue"** imports a sample Tally file (tagged Simulated).<br>**Auto mode:** foreground mic service with a visible indicator; Sarvam streaming STT with catalogue keyterms; live item chips as the customer speaks.<br>**UPI close:** `NotificationListenerService` parsers for PhonePe, Google Pay, Paytm and BHIM read the amount; the bill closes on the checksum: **saved**, **one-tap question**, or **flagged**.<br>**Manual mode:** item tiles plus "say the items"; same checksum.<br>**Cash sale:** no amount to check, so the owner confirms the bill.<br>**Approvals inbox:** Approve / Only N / Decline, live over WebSocket while the app is open; the receiver sees only its own sales.<br>**Stock and expiry list:** per item and batch, days left.<br>**Helper stock check:** one screen: pick a batch, enter the counted units, flag the difference, update the twin.<br>**Outbox:** sales and approvals made offline are saved and sent on reconnect, with a visible "waiting to send" state.<br>**Demo drawer:** a **"Simulated payment"** button (tagged) and a shop picker for the second phone.<br>**Strings:** en + hi from resources. |
-| **SHOULD** | Punjabi (`values-pa/`); FCM push for new offers; on-device `SpeechRecognizer` as a second STT path; reorder within weekly budget; clearance give/receive UI; Bulbul voice read-back of the bill |
+| **SHOULD** | FCM push for new offers; on-device `SpeechRecognizer` as a second STT path; reorder within weekly budget; clearance give/receive UI; Bulbul voice read-back of the bill |
 | **COULD** | Khata (udhar); weekly report |
 | **OUT** | Printing, GST billing, barcode or camera counting, multiple shops per owner, payments of any kind |
 
@@ -84,7 +85,7 @@ The root cause is data. Shops don't record item-level sales because typing is sl
 | | Features |
 |---|---|
 | **MUST** | Today's route in order (pick-ups first, then drops, nearest next); stop detail with items and counts; **confirm** with a count plus the owner's tap on the shop app; **live re-order** over WebSocket when the plan changes, with the changed stop highlighted; outbox for confirmations; en + hi |
-| **SHOULD** | MapLibre map of the route; Punjabi; FCM push for route changes |
+| **SHOULD** | MapLibre map of the route; FCM push for route changes |
 | **COULD** | Live location shown on the dashboard |
 | **OUT** | Proof-of-delivery photos, cash collection, turn-by-turn navigation |
 
@@ -94,7 +95,7 @@ The root cause is data. Shops don't record item-level sales because typing is sl
 |---|---|
 | **MUST** | **Route twin:** shops × lots by batch and expiry, selling rate per shop, updating live when a sale saves.<br>**At-risk lots** with their treatment (take back, clearance, refuse).<br>**Refusal card:** "Refused: 2 days left, would expire on the next shelf. Brand claim drafted." Visible without opening the trace.<br>**Planner:** run the agent, see moves, see owners' answers arrive live, see the re-plan.<br>**Agent trace:** every step in plain words, in order.<br>**Documents:** draft credit note, invoice, brand claim, each marked "Draft for the accountant".<br>**Eval page:** capture eval and backtest (labelled synthetic), real-clip speech eval in its own labelled section.<br>Deployed on Vercel. |
 | **SHOULD** | Impact page (₹ of expiry avoided on the route this week, synthetic, labelled); what-if slider (demand −30%); clearance bill document; Tally export (simulated file); Hindi |
-| **COULD** | What-if polish; Punjabi; multi-route view |
+| **COULD** | What-if polish; multi-route view |
 | **OUT** | User management beyond a demo login, subscriptions and billing, brand portal |
 
 ### Agent and backend
@@ -253,7 +254,7 @@ Strength: **strong** = shown live with evidence; **ok** = shown, thin evidence; 
 
 | Line | Feature | Demo moment | Evidence | Strength |
 |---|---|---|---|---|
-| **C1** Voice-first, vernacular | Code-mixed speech; en + hi UI (pa SHOULD) | L1, F5 (language switch), C-1 | String resources in 2–3 languages | ok (strong with pa) |
+| **C1** Voice-first, vernacular | Code-mixed speech; English UI first, Hindi switch | L1, F5 (language switch), C-1 | String resources in en and hi | ok |
 | **C2** Limited literacy | Icons, large one-tap answers, numbers spoken back (Bulbul SHOULD) | L1 (one tap), C-2 | — | ok |
 | **C3** Entry-level Android, patchy network | Outbox, small payloads; QA run on the oldest team phone with a throttled network | F6, C-6 | Test note in `docs/` | ok: claim only what the test shows |
 | **C4** JanAI Café assisted path | Assisted setup toggle, simulated catalogue import, helper stock check | F8 | — | **weak → ok**: minimal but real |
@@ -293,7 +294,7 @@ Strength: **strong** = shown live with evidence; **ok** = shown, thin evidence; 
 | Live updates | Event reaches the other surfaces in **under 1 s** on Wi-Fi | Log timestamps |
 | Smoothness | **120 Hz, no jank** on the S24 for counter, inbox, route and the re-order animation | Perfetto or Macrobenchmark frame timing |
 | Reliability | 0 crashes across 5 full demo runs in a row | Rehearsal log |
-| Languages | en, hi, pa from resources (pa can be cut, per the cut order) | Lint for hard-coded strings |
+| Languages | en, hi from resources (English first; Punjabi removed by ADR-020) | Lint for hard-coded strings |
 | Accessibility | 48 dp touch targets, AA contrast, TalkBack labels, font scaling to 200% | Android lint + manual pass; axe on web |
 | Privacy and consent | Explicit consent before mic and notification access; audio processed then deleted, never stored; only amount and payer parsed from notifications; a receiving shop never sees another shop's sales; documents are drafts; minimal data | Pytest privacy rule; code review |
 | Speech quality | Report item F1 and silent-wrong rate on real clips; no invented target. Baseline: synthetic F1 0.941 (rule parser) | Evals v2 (prompt 17) |
@@ -364,3 +365,4 @@ No interviews are planned (team decision, 26 Nov). These stay open; answer any f
 |---|---|---|
 | 26 Nov 2026 | v1 from prompt 01, after the Codex and Gemini plan review | Parv's session |
 | 26 Nov 2026 | No field interviews: E1 and E3 rest on desk research; speech clips team-recorded | Parv |
+| 5 Dec 2026 | Punjabi removed from personas, scope, criteria and languages (ADR-020, task c1) | autopilot c1 |

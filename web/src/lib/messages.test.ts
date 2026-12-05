@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import en from "../../messages/en.json";
 import hi from "../../messages/hi.json";
-import pa from "../../messages/pa.json";
 
 type Tree = { [k: string]: string | Tree };
 
@@ -23,7 +22,7 @@ const placeholders = (s: string) =>
 
 describe("messages", () => {
   const base = flat(en as Tree);
-  for (const [name, msgs] of [["hi", hi], ["pa", pa]] as const) {
+  for (const [name, msgs] of [["hi", hi]] as const) {
     it(`${name} has exactly the English keys and placeholders`, () => {
       const m = flat(msgs as Tree);
       expect([...m.keys()].sort()).toEqual([...base.keys()].sort());
@@ -35,6 +34,6 @@ describe("messages", () => {
   }
 
   it("has no em dashes in any language", () => {
-    for (const m of [en, hi, pa]) for (const v of flat(m as Tree).values()) expect(v).not.toContain("—");
+    for (const m of [en, hi]) for (const v of flat(m as Tree).values()) expect(v).not.toContain("—");
   });
 });

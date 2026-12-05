@@ -38,14 +38,14 @@ async def test_sends_pcm_frames_and_reads_partial_and_final():
 
     srv, url = await _server(handler)
     async with srv:
-        async with SarvamStream("k-123", url, language="pa", keyterms=["Parle-G", "मैगी"]) as s:
+        async with SarvamStream("k-123", url, language="en", keyterms=["Parle-G", "मैगी"]) as s:
             await s.send(b"\x00" * (MAX_FRAME * 2 + 10))  # split into three frames, none over 500 ms
             got = [(t.final, t.text) async for t in s]
     assert got == [(False, "भैया"), (True, "भैया दो maggi")]
     assert seen["frames"] == [MAX_FRAME, MAX_FRAME, 10]
     assert seen["key"] == "k-123"
     q = seen["query"]
-    assert q["model"] == ["saaras:v4"] and q["mode"] == ["codemix"] and q["language_code"] == ["pa-IN"]
+    assert q["model"] == ["saaras:v4"] and q["mode"] == ["codemix"] and q["language_code"] == ["en-IN"]
     assert q["sample_rate"] == ["16000"] and json.loads(q["keyterms"][0]) == ["Parle-G", "मैगी"]
 
 

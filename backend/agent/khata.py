@@ -1,7 +1,7 @@
 """Parse a spoken khata (udhaar book) line: "Sharma ji 120 udhaar" → (Sharma ji, +₹120).
 
 Rule-based, no model: the owner says a name, an amount and whether it was given on credit or paid back. In
-English, Hinglish, Hindi or Punjabi script. Returns None when the name or the amount is missing, so the app
+English, Hinglish or Hindi script. Returns None when the name or the amount is missing, so the app
 asks again instead of guessing.
 """
 from __future__ import annotations
@@ -13,15 +13,14 @@ from capture.capture import NUMBER_WORDS
 
 TENS = {"bees": 20, "tees": 30, "chalis": 40, "pachas": 50, "pachaas": 50, "saath": 60, "sattar": 70,
         "assi": 80, "nabbe": 90, "बीस": 20, "तीस": 30, "चालीस": 40, "पचास": 50, "साठ": 60, "सत्तर": 70, "अस्सी": 80,
-        "नब्बे": 90, "ਵੀਹ": 20, "ਤੀਹ": 30, "ਚਾਲੀ": 40, "ਪੰਜਾਹ": 50}
-HUNDRED = {"sau", "so", "सौ", "ਸੌ", "hundred"}
-THOUSAND = {"hazaar", "hazar", "हज़ार", "हजार", "ਹਜ਼ਾਰ", "thousand"}
-FRACTION = {"dedh": 1.5, "डेढ़": 1.5, "ਡੇਢ": 1.5, "dhai": 2.5, "ढाई": 2.5, "ਢਾਈ": 2.5}
+        "नब्बे": 90}
+HUNDRED = {"sau", "so", "सौ", "hundred"}
+THOUSAND = {"hazaar", "hazar", "हज़ार", "हजार", "thousand"}
+FRACTION = {"dedh": 1.5, "डेढ़": 1.5, "dhai": 2.5, "ढाई": 2.5}
 PAID = {"diye", "diya", "de", "jama", "wapas", "lautaye", "paid", "returned", "दिए", "दिये", "जमा", "वापस",
-        "लौटाए", "ਦਿੱਤੇ", "ਜਮ੍ਹਾ", "ਵਾਪਸ"}
-CREDIT = {"udhaar", "udhar", "udhaari", "baaki", "baki", "likh", "likho", "credit", "उधार", "बाकी", "लिखो", "ਉਧਾਰ",
-          "ਬਾਕੀ"}
-FILLER = {"ne", "ka", "ki", "ke", "ko", "rupaye", "rupees", "rs", "rs.", "₹", "rupay", "रुपये", "रुपए", "ਰੁਪਏ",
+        "लौटाए"}
+CREDIT = {"udhaar", "udhar", "udhaari", "baaki", "baki", "likh", "likho", "credit", "उधार", "बाकी", "लिखो"}
+FILLER = {"ne", "ka", "ki", "ke", "ko", "rupaye", "rupees", "rs", "rs.", "₹", "rupay", "रुपये", "रुपए",
           "mein", "में", "do", "दो", "hai", "है"}
 
 
@@ -60,7 +59,14 @@ def _amount(tokens: list[str]) -> tuple[int | None, set[int]]:
     return (int(total), used) if used and total > 0 else (None, set())
 
 
+# Scripts the parser has no words for (Gurmukhi, since ADR-020). A line in one of them could carry a "paid back"
+# word it can't see, so it is asked again instead of being saved as new credit.
+_UNREAD_SCRIPT = re.compile(r"[\u0A00-\u0A7F]")
+
+
 def parse(text: str) -> KhataLine | None:
+    if _UNREAD_SCRIPT.search(text):
+        return None
     tokens = [t for t in re.split(r"[\s,]+", text.strip().lower()) if t]
     amount, used = _amount(tokens)
     if amount is None:

@@ -69,7 +69,7 @@ fun stockbridgeTypography(family: FontFamily = StockbridgeFonts.text): Typograph
     )
 
 /**
- * Shop and delivery apps, Hindi and Punjabi: nothing below 14 sp, line height at least
+ * Shop and delivery apps, Hindi: nothing below 14 sp, line height at least
  * 1.5x (1.3x for display and headline), and no letter spacing (it breaks the headline bar that joins letters).
  */
 fun stockbridgeIndicTypography(family: FontFamily = StockbridgeFonts.text): Typography =
@@ -107,4 +107,4 @@ fun stockbridgeIndicTypography(family: FontFamily = StockbridgeFonts.text): Typo
     )
 
 /** Languages that get [stockbridgeIndicTypography]. */
-val IndicLanguages: Set<String> = setOf("hi", "pa")
+val IndicLanguages: Set<String> = setOf("hi")

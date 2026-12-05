@@ -212,7 +212,7 @@ ${typo(shopStyle)}
     )
 
 /**
- * Shop and delivery apps, Hindi and Punjabi: nothing below ${indic.minSize} sp, line height at least
+ * Shop and delivery apps, Hindi: nothing below ${indic.minSize} sp, line height at least
  * ${indic.lineHeightRatio}x (${indic.headingLineHeightRatio}x for display and headline), and no letter spacing (it breaks the headline bar that joins letters).
  */
 fun stockbridgeIndicTypography(family: FontFamily = StockbridgeFonts.text): Typography =
@@ -221,7 +221,7 @@ ${typo((n, s) => indicStyle(n, shopStyle(n, s)))}
     )
 
 /** Languages that get [stockbridgeIndicTypography]. */
-val IndicLanguages: Set<String> = setOf("hi", "pa")
+val IndicLanguages: Set<String> = setOf("hi")
 `;
 }
 
@@ -362,7 +362,7 @@ object PaperMotion {
 /**
  * The Stockbridge theme for the shop and delivery apps. Bahi colours (no dynamic colour: the
  * brand colours carry meaning), expressive motion, and the Indic type scale when the app
- * language is Hindi or Punjabi.
+ * language is Hindi.
  */
 @Composable
 fun StockbridgeTheme(
@@ -505,7 +505,7 @@ const web = {};
 :root,
 .light {
 ${vars("light")}
-  --sb-font-sans: var(${fontVar(f.latin)}, "${f.latin}"), var(${fontVar(f.devanagari)}, "${f.devanagari}"), var(${fontVar(f.gurmukhi)}, "${f.gurmukhi}"), ${f.fallback};
+  --sb-font-sans: var(${fontVar(f.latin)}, "${f.latin}"), var(${fontVar(f.devanagari)}, "${f.devanagari}"), ${f.fallback};
   --sb-font-hand: var(${fontVar(f.hand)}, "${f.hand}"), cursive;
   --sb-font-code: ${tokens.type.roles.code.fontFeatureSettings};
   --sb-font-numeric: ${tokens.type.numeric.fontFeatureSettings};
@@ -557,9 +557,8 @@ ${Object.entries(elevation).map(([k, v]) => `  --shadow-${k}: ${v.shadow};`).joi
 ${Object.entries(strip(tokens.motion.easing)).map(([k, v]) => `  --ease-${kebab(k)}: ${v};`).join("\n")}
 }
 
-/* Hindi and Punjabi: nothing below ${indic.minSize}px, line height at least ${indic.lineHeightRatio}x (${indic.headingLineHeightRatio}x for headings), no letter spacing. */
-:lang(hi),
-:lang(pa) {
+/* Hindi: nothing below ${indic.minSize}px, line height at least ${indic.lineHeightRatio}x (${indic.headingLineHeightRatio}x for headings), no letter spacing. */
+:lang(hi) {
 ${indicOverrides}
   letter-spacing: 0;
 }

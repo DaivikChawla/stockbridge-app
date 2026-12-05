@@ -6,7 +6,8 @@ policy. No other shop, route, trace or sales data is ever put in a prompt.
 
 Guardrails on every model answer (a failed check means the next answerer takes over):
 - not empty, at most 600 characters;
-- no number that isn't in the grounding (Devanagari and Gurmukhi digits are read as digits first);
+- no number that isn't in the grounding (Devanagari digits, and Gurmukhi ones as a safety net, are read as
+  digits first);
 - no distinctive word from another shop's name on the route (checked here only; names never reach a prompt).
 
 Pure apart from the two model calls, which are passed in, so tests run without a network.
@@ -25,7 +26,7 @@ from messaging import templates as T
 MAX_ANSWER = 600
 MAX_QUESTION = 300
 MAX_HISTORY = 4
-LANG = {"en": "English", "hi": "Hindi (Devanagari script)", "pa": "Punjabi (Gurmukhi script)"}
+LANG = {"en": "English", "hi": "Hindi (Devanagari script)"}
 
 POLICY = (
     "Stockbridge policy: nothing moves without both shop owners saying yes. A return to the distributor "
@@ -53,10 +54,9 @@ DIGITS = str.maketrans("०१२३४५६७८९੦੧੨੩੪੫੬੭�
 
 INTENTS = (
     ("money", ("credit", "paisa", "paise", "paisay", "payment", "bill", "note", "rupee", "rupaye", "पैसा", "पैसे",
-               "क्रेडिट", "बिल", "रुपये", "ਪੈਸੇ", "ਪੈਸਾ", "ਕ੍ਰੈਡਿਟ", "ਬਿੱਲ", "ਰੁਪਏ")),
-    ("why", ("why", "kyun", "kyon", "kyu", "kyo", "kiyon", "kio", "kiun", "क्यों", "क्यूं", "क्यूँ", "ਕਿਉਂ", "ਕਿਓਂ")),
-    ("when", ("when", "kab", "kado", "kadon", "kadd", "kitne din", "कब", "ਕਦੋਂ", "ਕਦ", "van", "gaadi", "gaddi",
-              "गाड़ी", "ਗੱਡੀ")),
+               "क्रेडिट", "बिल", "रुपये")),
+    ("why", ("why", "kyun", "kyon", "kyu", "kyo", "kiyon", "क्यों", "क्यूं", "क्यूँ")),
+    ("when", ("when", "kab", "kitne din", "कब", "van", "gaadi", "gaddi", "गाड़ी")),
 )
 
 
@@ -133,7 +133,7 @@ def numbers(text: str) -> set[str]:
 
 
 def words(text: str) -> list[str]:
-    """Split on spaces and punctuation only: `\\w` would cut Devanagari and Gurmukhi words at vowel signs."""
+    """Split on spaces and punctuation only: `\\w` would cut Devanagari words at vowel signs."""
     return [w for w in re.split(r"[\s.,;:!?()\[\]\"'/|।॥-]+", unicodedata.normalize("NFC", text.lower())) if w]
 
 

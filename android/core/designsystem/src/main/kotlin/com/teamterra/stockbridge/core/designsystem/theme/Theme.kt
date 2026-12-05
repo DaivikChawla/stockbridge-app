@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 /**
  * The Stockbridge theme for the shop and delivery apps. Bahi colours (no dynamic colour: the
  * brand colours carry meaning), expressive motion, and the Indic type scale when the app
- * language is Hindi or Punjabi.
+ * language is Hindi.
  */
 @Composable
 fun StockbridgeTheme(

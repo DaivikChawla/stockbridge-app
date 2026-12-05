@@ -19,7 +19,7 @@ from urllib.parse import urlencode
 from websockets.asyncio.client import ClientConnection, connect
 
 MAX_FRAME = 16000  # bytes: 500 ms of 16 kHz 16-bit mono, Sarvam's largest frame
-LANGS = {"hi": "hi-IN", "pa": "pa-IN", "en": "en-IN"}
+LANGS = {"hi": "hi-IN", "en": "en-IN"}
 
 
 class SarvamError(Exception):

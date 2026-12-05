@@ -28,7 +28,7 @@ Build Auto mode on branch p20-auto-counter:
    - Persistent notification with pause/stop.
    - Voice activity detection: on-device VAD (e.g. Silero ONNX or WebRTC VAD), so only speech is processed.
    - Two engines behind one interface:
-     a. Android SpeechRecognizer (hi-IN / pa-IN / en-IN, prefer on-device);
+     a. Android SpeechRecognizer (en-IN / hi-IN, prefer on-device);
      b. Sarvam streaming through our /ws/speech proxy (16 kHz PCM).
    - The engine is switchable in settings and the debug menu. Never write audio to disk.
 2. UPI listener: NotificationListenerService.

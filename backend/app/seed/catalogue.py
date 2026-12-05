@@ -24,7 +24,7 @@ class Item:
         return f"{self.name} {self.pack}"
 
 
-# Aliases are what people actually say at a Patiala counter (Hindi/Punjabi code-mix, romanised).
+# Aliases are what people actually say at a Patiala counter (Hindi-English code-mix, romanised).
 # Some aliases are deliberately shared between pack sizes ("surf", "parle", "maggi"):
 # the amount paid is what resolves them.
 ITEMS: list[Item] = [

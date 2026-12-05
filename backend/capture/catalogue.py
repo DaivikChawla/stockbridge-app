@@ -7,7 +7,7 @@ Two sources give the same shape:
 
 The checksum only needs every price and the amount paid in the same unit.
 
-Names come from `aliases` (romanised) and `local_names` (en/hi/pa, including Devanagari and Gurmukhi), because
+Names come from `aliases` (romanised) and `local_names` (en/hi, including Devanagari), because
 Sarvam's codemix mode writes Hindi words in Devanagari and English words in Latin script.
 """
 from __future__ import annotations
@@ -30,12 +30,12 @@ class CItem:
 
 
 # Danda and double danda end a sentence; nukta and chandrabindu vary between speech engines and typists.
-_PUNCT = re.compile(r"[^\w\s₹ऀ-ॣ०-ॿ਀-੿]")
-_LENIENT = str.maketrans({"़": None, "਼": None, "ँ": "ं", "ਁ": "ਂ", "-": " "})
+_PUNCT = re.compile(r"[^\w\s₹ऀ-ॣ०-ॿ]")
+_LENIENT = str.maketrans({"़": None, "ँ": "ं", "-": " "})
 
 
 def tokens(text: str) -> list[str]:
-    """Lower-case words, with Devanagari and Gurmukhi kept whole (vowel signs are not word breaks)."""
+    """Lower-case words, with Devanagari kept whole (vowel signs are not word breaks)."""
     text = unicodedata.normalize("NFC", text).lower().translate(_LENIENT)
     return _PUNCT.sub(" ", text).split()
 

@@ -15,7 +15,6 @@ class Role(StrEnum):
 class Locale(StrEnum):
     en = "en"
     hi = "hi"
-    pa = "pa"
 
 
 class ConsentKind(StrEnum):

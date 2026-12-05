@@ -25,7 +25,7 @@ Polish web/ on branch p30-dashboard-polish. Keep before/after screenshots in doc
 1. Run /impeccable audit and /impeccable critique on every page; fix everything rated important. Run /impeccable polish on the Overview and Agent run pages.
 2. Run the web-design-guidelines review: focus states, labels, keyboard navigation, touch targets, motion with a reduced-motion fallback. Fix the findings.
 3. Motion: review-animations + animation-performance skills; one coherent choreography (the same springs everywhere, from tokens); no layout thrash; 60 fps on a mid-range laptop and smooth on a projector.
-4. Typography and numbers: Indian number formatting, tabular numerals in tables, Devanagari and Gurmukhi rendering.
+4. Typography and numbers: Indian number formatting, tabular numerals in tables, Devanagari rendering.
 5. Performance: Lighthouse at 90+ on Overview (Playwright runs it); bundle analysis; lazy-load the map; Suspense streaming.
 6. Run the second-opinion skill with screenshots:
    "You are a design-literate industry judge seeing this on a projector. Rank the 10 things that look generic, AI-generated or unfinished."

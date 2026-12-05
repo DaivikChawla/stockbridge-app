@@ -39,7 +39,7 @@ async def first_take(client, login):
 async def test_message_is_rendered_for_the_asked_shop_only(seeded, client, login):
     cid, take, _ = await first_take(client, login)
     owner = await login(await h.owner_phone_of(take.shop_id))
-    for loc in ("en", "hi", "pa"):
+    for loc in ("en", "hi"):
         r = await client.get(f"/v1/requests/{take.id}/message?locale={loc}", headers=owner)
         assert r.status_code == 200, r.text
         body = r.json()
@@ -47,7 +47,8 @@ async def test_message_is_rendered_for_the_asked_shop_only(seeded, client, login
         assert body["needs_brand_review"] and body["needs_native_review"] == (loc != "en")
         assert body["tts_available"] is False
         assert "Sharma" not in body["text"]  # a receiver never sees the giver
-    assert (await client.get(f"/v1/requests/{take.id}/message?locale=xx", headers=owner)).status_code == 422
+    for gone in ("xx", "pa"):  # Punjabi was removed (ADR-020)
+        assert (await client.get(f"/v1/requests/{take.id}/message?locale={gone}", headers=owner)).status_code == 422
     assert (await client.get(f"/v1/requests/{take.id}/message", headers=await login(ADMIN))).status_code == 200
     other = SHARMA_OWNER if take.shop_id != SHARMA else BANSAL_OWNER
     for phone in (ACCOUNTANT, DRIVER, CAFE_HELPER, other):
@@ -139,12 +140,12 @@ async def test_listen_audio_is_cached_and_follows_bill_rules(seeded, client, log
         return httpx.Response(200, json={"audios": [base64.b64encode(buf.getvalue()).decode()]})
 
     tts.transport = httpx.MockTransport(handler)
-    r1 = await client.get(f"/v1/sales/{SHARMA_SALE}/audio?locale=pa", headers=owner)
-    r2 = await client.get(f"/v1/sales/{SHARMA_SALE}/audio?locale=pa", headers=owner)
+    r1 = await client.get(f"/v1/sales/{SHARMA_SALE}/audio?locale=hi", headers=owner)
+    r2 = await client.get(f"/v1/sales/{SHARMA_SALE}/audio?locale=hi", headers=owner)
     assert r1.status_code == 200 and r1.headers["content-type"] == "audio/wav"
     assert (r1.headers["x-audio-cache"], r2.headers["x-audio-cache"]) == ("miss", "hit") and len(calls) == 1
-    assert calls[0]["language_code"] == "pa-IN" and "ਬਿੱਲ" in calls[0]["text"]
-    msg = (await client.get(f"/v1/sales/{SHARMA_SALE}/message?locale=pa", headers=owner)).json()
+    assert calls[0]["language_code"] == "hi-IN" and "बिल" in calls[0]["text"]
+    msg = (await client.get(f"/v1/sales/{SHARMA_SALE}/message?locale=hi", headers=owner)).json()
     assert msg["text"] == calls[0]["text"] and msg["tts_available"] is True
     # The distributor never hears a shop's bill.
     assert (await client.get(f"/v1/sales/{SHARMA_SALE}/audio", headers=await login(ADMIN))).status_code == 404
@@ -167,7 +168,7 @@ async def test_whatsapp_fallback_sends_the_owners_message_simulated(seeded, clie
     assert rows
     for a in rows:
         assert a.detail["simulated"] is True and a.detail["label"] == "Simulated WhatsApp"
-        assert a.detail["locale"] in ("en", "hi", "pa") and "{" not in a.detail["text"]
+        assert a.detail["locale"] in ("en", "hi") and "{" not in a.detail["text"]
         if a.detail["key"].startswith("request.take."):
             assert "Sharma" not in a.detail["text"]
     assert len(sender().sent) - before == len(rows)

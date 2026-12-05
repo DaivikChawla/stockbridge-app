@@ -109,9 +109,10 @@ async def test_users_crud(seeded, client, login):
     users = (await client.get("/v1/users", headers=h)).json()
     assert len(users) == 14
     r = await client.post("/v1/users", headers=h, json={"phone": "+919000000201", "name": "Counter helper",
-                                                        "role": "helper", "locale": "pa", "shop_ids": [str(SHARMA)]})
+                                                        "role": "helper", "locale": "hi", "shop_ids": [str(SHARMA)]})
     assert r.status_code == 201 and r.json()["shop_ids"] == [str(SHARMA)]
     uid = r.json()["id"]
+    assert (await client.patch(f"/v1/users/{uid}", headers=h, json={"locale": "pa"})).status_code == 422
     dup = await client.post("/v1/users", headers=h, json={"phone": "+919000000201", "name": "Again", "role": "helper"})
     assert dup.status_code == 409 and dup.json()["code"] == "phone_taken"
     bad = await client.post("/v1/users", headers=h, json={"phone": "+919000000202", "name": "D",
@@ -136,13 +137,13 @@ async def test_catalogue(seeded, client, login):
     items = (await client.get("/v1/catalogue", headers=owner)).json()
     assert len(items) == 44
     surf = next(i for i in items if i["id"] == "surf_20")
-    assert surf["mrp_paise"] == 2000 and "surf bada" in surf["aliases"] and surf["local_names"]["pa"]
+    assert surf["mrp_paise"] == 2000 and "surf bada" in surf["aliases"] and surf["local_names"]["hi"] and "pa" not in surf["local_names"]
     h = await login(ADMIN)
     costs = (await client.get("/v1/catalogue/items", headers=h)).json()
     assert next(i for i in costs if i["id"] == "surf_20")["unit_cost_paise"] == 1700
     new = {"id": "sunfeast_yippee_15", "name": "Sunfeast YiPPee!", "pack": "70 g", "category": "noodles",
            "mrp_paise": 1500, "unit_cost_paise": 1250, "shelf_life_days": 270, "aliases": ["yippee"],
-           "local_names": {"hi": ["यिप्पी"], "pa": ["ਯਿੱਪੀ"]}}
+           "local_names": {"hi": ["यिप्पी"]}}
     assert (await client.post("/v1/catalogue/items", headers=h, json=new)).status_code == 201
     assert (await client.post("/v1/catalogue/items", headers=h, json=new)).status_code == 409
     assert (await client.post("/v1/catalogue/items", headers=h, json={**new, "id": "Bad Id"})).status_code == 422
@@ -208,18 +209,18 @@ async def test_consent_grant_and_revoke(seeded, client, login):
     again = await client.post(f"/v1/consents/{mic['id']}/revoke", headers=h)
     assert again.json()["revoked_at"] == r.json()["revoked_at"]
     g = await client.post(f"/v1/shops/{SHARMA}/consents", headers=h,
-                          json={"kind": "microphone", "text_version": "mic-v2", "locale": "pa"})
+                          json={"kind": "microphone", "text_version": "mic-v2", "locale": "hi"})
     assert g.status_code == 201 and g.json()["live"] and g.json()["id"] != mic["id"]
     assert datetime.fromisoformat(g.json()["granted_at"]) >= datetime.fromisoformat(r.json()["revoked_at"])
     dup = await client.post(f"/v1/shops/{SHARMA}/consents", headers=h,
-                            json={"kind": "microphone", "text_version": "mic-v2", "locale": "pa"})
+                            json={"kind": "microphone", "text_version": "mic-v2", "locale": "hi"})
     assert dup.status_code == 200 and dup.json()["id"] == g.json()["id"]
     hist = (await client.get(f"/v1/shops/{SHARMA}/consents", headers=h)).json()
     assert len([c for c in hist if c["kind"] == "microphone"]) == 2
     status = {s["kind"]: s for s in (await client.get(f"/v1/shops/{SHARMA}/consent-status", headers=h)).json()}
     assert status["microphone"]["live"] is True
     bad = await client.post(f"/v1/shops/{SHARMA}/consents", headers=h,
-                            json={"kind": "camera", "text_version": "cam-v1", "locale": "pa"})
+                            json={"kind": "camera", "text_version": "cam-v1", "locale": "hi"})
     assert bad.status_code == 422
     async with await _session() as s:
         acts = [a.action for a in (await s.exec(select(AuditEvent).order_by(AuditEvent.at))).all()]
@@ -232,7 +233,7 @@ async def test_helper_records_consent_for_the_owner(seeded, client, login):
     status = (await client.get(f"/v1/shops/{DHILLON}/consent-status", headers=dhillon)).json()
     assert {s["kind"]: s["live"] for s in status}["microphone"] is False
     r = await client.post(f"/v1/shops/{DHILLON}/consents", headers=h,
-                          json={"kind": "microphone", "text_version": "mic-v1", "locale": "pa"})
+                          json={"kind": "microphone", "text_version": "mic-v1", "locale": "hi"})
     assert r.status_code == 201
     me = (await client.get("/v1/me", headers=h)).json()["user"]["id"]
     owner = (await client.get("/v1/me", headers=dhillon)).json()["user"]["id"]

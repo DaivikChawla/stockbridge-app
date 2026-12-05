@@ -1,7 +1,8 @@
 """Speech proxy for Auto mode: `WS /v1/ws/speech/{shop_id}` (ARCHITECTURE §2, §8.3, §10 a).
 
 Protocol:
-1. Client: `{"type": "auth", "token": "…", "locale": "hi" | "pa" | "en"}` as the first message (within 10 s).
+1. Client: `{"type": "auth", "token": "…", "locale": "hi" | "en"}` as the first message (within 10 s).
+   Any other locale (an old app may still send "pa") is read as "hi".
    The server checks the user (the shop's owner or counter helper) and a live `microphone` consent.
    Refusals close with 4401 (token), 4403 (role or consent), 4404 (shop).
 2. Server: `{"type": "ready", "stt": "sarvam" | "device"}`. `device` means: send on-device text instead.
@@ -36,6 +37,7 @@ from app.db import sessionmaker
 from app.errors import ApiError
 from app.models.base import utcnow
 from speech import keyterms
+from speech.sarvam import LANGS as SPEECH_LOCALES
 from speech.sarvam import SarvamError, SarvamStream
 
 router = APIRouter(tags=["speech"])
@@ -72,6 +74,8 @@ async def ws_speech(ws: WebSocket, shop_id: uuid.UUID) -> None:
         first = json.loads(await asyncio.wait_for(ws.receive_text(), 10))
         token = str(first["token"]) if first.get("type") == "auth" else ""
         locale = str(first.get("locale") or "hi")
+        if locale not in SPEECH_LOCALES:
+            locale = "hi"
         distributor_id, shop_id, terms = await _check(token, shop_id)
     except ApiError as e:
         await ws.close(CLOSE.get(e.problem.status, 4400), e.problem.code)

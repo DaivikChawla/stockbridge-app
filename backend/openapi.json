@@ -1102,7 +1102,7 @@
           "catalogue"
         ],
         "summary": "List Catalogue",
-        "description": "The distributor's items with MRPs, spoken aliases and local names (en/hi/pa). Drivers never see prices.",
+        "description": "The distributor's items with MRPs, spoken aliases and local names (en/hi). Drivers never see prices.",
         "operationId": "list_catalogue",
         "security": [
           {
@@ -8674,8 +8674,7 @@
         "type": "string",
         "enum": [
           "en",
-          "hi",
-          "pa"
+          "hi"
         ],
         "title": "Locale"
       },
@@ -8965,7 +8964,7 @@
           "needs_native_review": {
             "type": "boolean",
             "title": "Needs Native Review",
-            "description": "Hindi or Punjabi wording not yet checked by a native speaker"
+            "description": "Hindi wording not yet checked by a native speaker"
           },
           "needs_brand_review": {
             "type": "boolean",

@@ -149,7 +149,7 @@ class ShopCreate(BaseModel):
     address: Annotated[str, StringConstraints(min_length=2, max_length=200)]
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
-    languages: list[LocaleEnum] = Field(default_factory=lambda: [LocaleEnum.pa, LocaleEnum.hi])
+    languages: list[LocaleEnum] = Field(default_factory=lambda: [LocaleEnum.en, LocaleEnum.hi])
     weekly_budget_paise: Paise = 0
 
 

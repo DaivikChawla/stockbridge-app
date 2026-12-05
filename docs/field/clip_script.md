@@ -12,7 +12,7 @@ How to record them: [`recording_protocol.md`](recording_protocol.md). Ground tru
 | Daivik (D) | c11 to c20 | odd ids | even ids |
 | Amogh (A) | c21 to c30 | odd ids | even ids |
 
-Mix: 12 Hindi, 8 Punjabi, 10 Hindi-English. Each speaker has all three, in both conditions.
+Mix: 12 Hindi, 8 English, 10 Hindi-English (Punjabi was replaced by English on 5 Dec, ADR-020; items and totals unchanged). Each speaker has all three, in both conditions.
 
 ## How to read a line
 - Read the **Say** line the way you would order at a counter. If the script is hard, read the **Reading** line under it; it says the same thing.
@@ -60,24 +60,21 @@ Mix: 12 Hindi, 8 Punjabi, 10 Hindi-English. Each speaker has all three, in both 
 - **CSV:** `goodday_10:2;kurkure_10:1`
 - **Note:** Correction: one becomes two. Truth is the final order, 2 Good Day.
 
-### c05 · Parv (P) · noisy · Punjabi
+### c05 · Parv (P) · noisy · English
 
-- **Say:** ਵੀਰਜੀ, ਤਿੰਨ ਲੇਅਜ਼ ਦੇ ਦਿਓ ਤੇ ਦੋ ਡੇਅਰੀ ਮਿਲਕ।
-- **Reading:** Veerji, tin lays de dyo te do dairy milk.
+- **Say:** Three Lay's and two Dairy Milk, please.
 - **Truth:** Lay's ₹10 × 3 = ₹30; Dairy Milk ₹10 × 2 = ₹20. **Total ₹50**
 - **CSV:** `lays_10:3;dairymilk_10:2`
 
-### c06 · Parv (P) · quiet · Punjabi
+### c06 · Parv (P) · quiet · English
 
-- **Say:** ਦੋ ਡੈਟੋਲ ਸਾਬਣ ਤੇ ਇੱਕ ਟਾਟਾ ਨਮਕ ਦੇਣਾ ਜੀ।
-- **Reading:** Do dettol sabun te ik tata namak dena ji.
+- **Say:** Two Dettol soaps and one Tata salt.
 - **Truth:** Dettol soap 75 g × 2 = ₹90; Tata Salt 1 kg × 1 = ₹28. **Total ₹118**
 - **CSV:** `dettol_75:2;tata_salt_1kg:1`
 
-### c07 · Parv (P) · noisy · Punjabi
+### c07 · Parv (P) · noisy · English
 
-- **Say:** ਇੱਕ ਮੈਗੀ ਚਾਰ ਵਾਲਾ ਤੇ ਇੱਕ ਕਿਸਾਨ ਜੈਮ ਦੇ ਦਿਓ ਜੀ।
-- **Reading:** Ik maggi chaar wala te ik kissan jam de dyo ji.
+- **Say:** One Maggi four-pack and one Kissan jam, please.
 - **Truth:** Maggi 4-pack × 1 = ₹56; Kissan jam 200 g × 1 = ₹95. **Total ₹151**
 - **CSV:** `maggi_56:1;kissan_jam_200:1`
 
@@ -128,26 +125,23 @@ Mix: 12 Hindi, 8 Punjabi, 10 Hindi-English. Each speaker has all three, in both 
 - **CSV:** `parle_g_10:4;goodday_20:1;lays_10:2;tata_salt_1kg:1`
 - **Note:** "chips" means Lay's in this catalogue.
 
-### c15 · Daivik (D) · noisy · Punjabi
+### c15 · Daivik (D) · noisy · English
 
-- **Say:** ਦੋ ਸਰਫ਼ ਦੇ ਦਿਓ ਤੇ ਇੱਕ ਡੈਟੋਲ।
-- **Reading:** Do surf de dyo te ik dettol.
+- **Say:** Give me two Surf and one Dettol.
 - **Truth:** Surf Excel ₹10 sachet × 2 = ₹20; Dettol soap 75 g × 1 = ₹45. **Total ₹65**
 - **CSV:** `surf_10:2;dettol_75:1`
 - **Note:** "surf" with no pack: the amount resolves it (₹65 only fits the ₹10 sachet).
 
-### c16 · Daivik (D) · quiet · Punjabi
+### c16 · Daivik (D) · quiet · English
 
-- **Say:** ਤਿੰਨ ਮੈਗੀ... ਨਹੀਂ ਨਹੀਂ, ਦੋ ਮੈਗੀ ਛੋਟਾ। ਤੇ ਇੱਕ ਲੇਅਜ਼।
-- **Reading:** Tin maggi... nahi nahi, do maggi chhota. Te ik lays.
+- **Say:** Three Maggi... no no, two small Maggi. And one Lay's.
 - **Truth:** Maggi 70 g × 2 = ₹28; Lay's ₹10 × 1 = ₹10. **Total ₹38**
 - **CSV:** `maggi_14:2;lays_10:1`
 - **Note:** Correction: three becomes two. Truth is the final order, 2 Maggi.
 
-### c17 · Daivik (D) · noisy · Punjabi
+### c17 · Daivik (D) · noisy · English
 
-- **Say:** ਇੱਕ ਬੋਰਨਵੀਟਾ ਤੇ ਇੱਕ ਪਾਰਲੇ ਫੈਮਿਲੀ ਪੈਕ, ਵੀਰਜੀ।
-- **Reading:** Ik bournvita te ik parle family pack, veerji.
+- **Say:** One Bournvita and one Parle family pack, boss.
 - **Truth:** Bournvita 500 g × 1 = ₹245; Parle-G family pack × 1 = ₹50. **Total ₹295**
 - **CSV:** `bournvita_500:1;parle_g_50:1`
 
@@ -199,18 +193,16 @@ Mix: 12 Hindi, 8 Punjabi, 10 Hindi-English. Each speaker has all three, in both 
 - **Truth:** Kissan jam 200 g × 1 = ₹95; Bread 400 g × 1 = ₹40; Tata Salt 1 kg × 1 = ₹28. **Total ₹163**
 - **CSV:** `kissan_jam_200:1;bread_400:1;tata_salt_1kg:1`
 
-### c25 · Amogh (A) · noisy · Punjabi
+### c25 · Amogh (A) · noisy · English
 
-- **Say:** ਇੱਕ ਹੌਰਲਿਕਸ ਤੇ ਇੱਕ ਚਾਕਲੇਟ ਦੇ ਦਿਓ।
-- **Reading:** Ik horlicks te ik chocolate de dyo.
+- **Say:** One Horlicks and one chocolate, please.
 - **Truth:** Horlicks 500 g × 1 = ₹250; Dairy Milk ₹10 × 1 = ₹10. **Total ₹260**
 - **CSV:** `horlicks_500:1;dairymilk_10:1`
 - **Note:** "chocolate" means Dairy Milk ₹10 in this catalogue.
 
-### c26 · Amogh (A) · quiet · Punjabi
+### c26 · Amogh (A) · quiet · English
 
-- **Say:** ਦੋ ਕੁਰਕੁਰੇ, ਦੋ ਲੇਅਜ਼ ਤੇ ਇੱਕ ਪਾਰਲੇ ਛੋਟਾ।
-- **Reading:** Do kurkure, do lays te ik parle chhota.
+- **Say:** Two Kurkure, two Lay's and one small Parle.
 - **Truth:** Kurkure ₹10 × 2 = ₹20; Lay's ₹10 × 2 = ₹20; Parle-G small × 1 = ₹10. **Total ₹50**
 - **CSV:** `kurkure_10:2;lays_10:2;parle_g_10:1`
 

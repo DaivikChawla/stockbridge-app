@@ -23,7 +23,7 @@ pnpm e2e                                                  # Playwright smoke tes
 - **Live updates:** `src/lib/live/use-route-live.ts` opens `NEXT_PUBLIC_WS_URL/v1/ws/route/{id}` (token in the first message, never the URL), resumes from the last `seq`, falls back to SSE after two failed socket attempts, and turns events into TanStack Query invalidations (`src/lib/live/invalidate.ts`). The top bar shows Live, Reconnecting or Paused.
 - **Twin data:** `GET /v1/routes/{id}/twin` (ADR-019), the same twin the agent plans with. `src/lib/twin.ts` only groups and ranks it.
 - **Session:** the token is kept in `localStorage` for the prototype (no refresh tokens). Signed-in pages render in the browser only.
-- **Strings:** `messages/en.json`, `hi.json`, `pa.json` (Hindi and Punjabi **need native review**). `src/lib/messages.test.ts` fails on missing keys, mismatched placeholders or em dashes.
+- **Strings:** `messages/en.json` and `hi.json` (Hindi **needs native review**; Punjabi was removed by ADR-020). `src/lib/messages.test.ts` fails on missing keys, mismatched placeholders or em dashes.
 - **Design:** colours, type, radii and motion come from `src/styles/tokens.css` and `src/styles/motion.ts` (generated from `design/tokens.json`). Changing the look is a token change, not a component change. State colours live in one place: `src/components/common/states.tsx`.
 - **Map:** MapLibre with OpenStreetMap raster tiles and the OSM credit; no keys. Fine for a demo; for real traffic, move to a tile provider or self-hosted tiles (OSM's tile policy).
 

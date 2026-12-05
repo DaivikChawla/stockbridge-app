@@ -31,7 +31,7 @@ Polish :app-shop on branch p24-shop-polish. Work screen by screen, with before/a
    - success moments (bill saved, request approved) with restrained, delightful motion and haptics.
    Use the m3-expressive skill's review checklist.
 2. States: every screen has designed empty, loading (LoadingIndicator / wavy progress), error (with retry) and offline states.
-3. Copy: all strings come from resources; Hindi and Punjabi fit without truncation; numbers are formatted Indian-style (₹1,23,456).
+3. Copy: all strings come from resources; Hindi fits without truncation; numbers are formatted Indian-style (₹1,23,456).
 4. Accessibility:
    - TalkBack labels;
    - 48 dp targets;

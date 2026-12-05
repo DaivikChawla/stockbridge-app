@@ -96,21 +96,24 @@ Every number says where it came from. **None of it is from real shops.**
 
 ### Parsers on the 30 clip-script lines (team-written text, a perfect transcript, no speech)
 
+The script is 12 Hindi, 8 English and 10 Hindi-English lines (the 8 Punjabi lines became English on 5 Dec, ADR-020).
+
 | | Rule parser | LLM parser |
 |---|---|---|
-| Bills saved correct | 18 / 30 | 23 / 30 |
-| Bills saved **wrong without warning** | **0 / 30** | **0 / 30** |
-| Flagged for the owner | 12 / 30 | 7 / 30 |
+| Bills saved correct | 21 / 30 | pending re-run |
+| Bills saved **wrong without warning** | **0 / 30** | pending re-run |
+| Flagged for the owner | 9 / 30 | pending re-run |
 
-The catalogue was not tuned to these lines. The rule parser misses Devanagari and Gurmukhi names in word orders the
-catalogue doesn't list; the LLM parser handles those but misses half the Hindi-English lines. Either way, the checksum
-flags the bill instead of saving it wrong.
+The catalogue was not tuned to these lines. The rule parser misses Devanagari names in word orders the catalogue
+doesn't list, and "Lay's" written with an apostrophe; the checksum flags those bills instead of saving them wrong.
+The LLM parser needs the NIM key to be re-measured on the new script, so no LLM number is claimed for it yet.
 
 ### Sale capture: 300 synthetic counter conversations (synthetic simulation)
 
-Code-mixed Hindi, Punjabi and English with filler words and chatter; 8% of item words have a letter dropped. 224 are
-paid by UPI, 76 in cash. The sentences use the parsers' own names, so this measures parsing and the checksum, not
-recognition.
+Romanised Hindi and English with filler words and chatter (a few Punjabi filler words such as "veerji" stay until the
+next run with the NIM key); 8% of item words have a letter dropped. 224 are paid by UPI, 76 in cash. The sentences
+use the parsers' own names, so this measures parsing and the checksum, not recognition. The LLM column was measured on
+28 Nov, before Punjabi was taken out of the parser prompt.
 
 | | Rule parser + checksum | LLM parser + checksum |
 |---|---|---|
@@ -146,7 +149,7 @@ don't answer 5%. Demand shifts suddenly on day 30. These are simulation results,
 
 ### Tests
 
-`pytest` runs 258 tests. The 132 database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
+`pytest` runs 264 tests. The 136 database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
 streams, push, idempotency) need a
 disposable Postgres in `TEST_DATABASE_URL` and are skipped without one (see [`backend/README.md`](backend/README.md)).
 The pure-core tests cover:
@@ -233,7 +236,7 @@ Without an `NVIDIA_API_KEY`, everything still runs on the rule parser.
 | `playbook/` | Team workflow and the numbered build prompts |
 | `scripts/` | Dev helpers and second-opinion review scripts |
 
-CI (`.github/workflows/`) runs per folder: backend (ruff, migrations and pytest on a Postgres service container, eval smoke run, and a check that `openapi.json` and the generated clients are current), web (lint, typecheck, build) and android (lint, unit tests, assembleDebug).
+CI (`.github/workflows/`) runs per folder: backend (ruff, migrations and pytest on a Postgres service container, eval smoke run, and a check that `openapi.json` and the generated clients are current), web (lint, typecheck, vitest, build) and android (lint, unit tests, assembleDebug).
 
 ## Code map
 
@@ -275,7 +278,7 @@ the team's CA checks them.
 
 - **Llama 3.3 70B Instruct on NVIDIA NIM** (free developer API): turns counter speech into catalogue items at runtime. The model is set with `STOCKBRIDGE_MODEL` in `.env`.
 - **Lyzr agent** (when `LYZR_API_KEY` is set; not yet run live): answers an owner's questions about one request. Without it the NIM model answers with the same prompt and checks, and without that a template does. The trace says which.
-- **Sarvam Bulbul** (text to speech): reads requests and bill outcomes aloud in English, Hindi or Punjabi; audio cached per message.
+- **Sarvam Bulbul** (text to speech): reads requests and bill outcomes aloud in English or Hindi; audio cached per message.
 - **Google OR-Tools CP-SAT**: optimisation solver for the stock-movement plan (not generative AI).
 - **Browser Web Speech API**: speech to text in the demo.
 - **Claude Code** (AI coding assistant): used to help write code, tests and docs. The team reviewed and ran everything.

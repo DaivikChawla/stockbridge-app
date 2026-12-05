@@ -60,16 +60,16 @@ DEPOT = (30.339800, 76.386900)  # Patiala, near Leela Bhawan (synthetic depot)
 
 # Shop details for the 8 prototype shops (positions come from demo_data) and 2 more on the route.
 SHOP_INFO = {
-    "sharma": ("kirana", "Tripuri Town, Patiala", ["pa", "hi"], "Ramesh Sharma"),
-    "bansal": ("kirana", "Leela Bhawan Market, Patiala", ["hi", "pa"], "Sunil Bansal"),
-    "school": ("provision store", "School Road, near Model Town, Patiala", ["pa", "hi"], "Harjit Kaur"),
-    "gill": ("provision store", "Sanauri Adda, Patiala", ["pa"], "Balwinder Gill"),
-    "arora": ("kirana", "Adalat Bazaar, Patiala", ["hi", "pa"], "Vijay Arora"),
+    "sharma": ("kirana", "Tripuri Town, Patiala", ["en", "hi"], "Ramesh Sharma"),
+    "bansal": ("kirana", "Leela Bhawan Market, Patiala", ["hi", "en"], "Sunil Bansal"),
+    "school": ("provision store", "School Road, near Model Town, Patiala", ["en", "hi"], "Harjit Kaur"),
+    "gill": ("provision store", "Sanauri Adda, Patiala", ["en"], "Balwinder Gill"),
+    "arora": ("kirana", "Adalat Bazaar, Patiala", ["hi", "en"], "Vijay Arora"),
     "verma": ("mart", "Urban Estate Phase 2, Patiala", ["hi", "en"], "Anil Verma"),
-    "sethi": ("kirana", "Bhupindra Road, Patiala", ["pa", "hi"], "Manpreet Sethi"),
-    "kaur": ("provision store", "Gurbax Colony, Patiala", ["pa"], "Jaswinder Kaur"),
-    "dhillon": ("kirana", "Rajpura Road, Patiala", ["pa"], "Kuldeep Dhillon"),
-    "goyal": ("mart", "Sirhind Road, Patiala", ["hi", "pa"], "Pankaj Goyal"),
+    "sethi": ("kirana", "Bhupindra Road, Patiala", ["en", "hi"], "Manpreet Sethi"),
+    "kaur": ("provision store", "Gurbax Colony, Patiala", ["en"], "Jaswinder Kaur"),
+    "dhillon": ("kirana", "Rajpura Road, Patiala", ["en"], "Kuldeep Dhillon"),
+    "goyal": ("mart", "Sirhind Road, Patiala", ["hi", "en"], "Pankaj Goyal"),
 }
 EXTRA_SHOPS = [  # (key, name, x km, y km, weekly budget ₹)
     ("dhillon", "Dhillon Kiryana Store", 4.6, 2.6, 5000),

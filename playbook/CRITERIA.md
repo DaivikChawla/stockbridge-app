@@ -35,7 +35,7 @@ The booklet says: "Submissions are judged on two dimensions. The technical dimen
 
 | # | Condition | Our evidence | Prompts |
 |---|---|---|---|
-| C1 | Voice-first, vernacular, code-mixed | Hindi, Punjabi and English UI; code-mixed speech; voice prompts | 14, 16, 19–23 |
+| C1 | Voice-first, vernacular, code-mixed | English UI first, with a Hindi switch (ADR-020); code-mixed speech; voice prompts | 14, 16, 19–23 |
 | C2 | Limited literacy | Icons + voice + one-tap answers; numbers spoken back | 08, 20–23 |
 | C3 | Entry-level Android, patchy connectivity | Runs well on the S24 and degrades gracefully: outbox for sales, approvals and confirmations; small payloads. Only claim low-end support if tested | 18, 31 |
 | C4 | Assisted path through a JanAI Café | Helper mode: onboard a shop, import catalogue, weekly stock check | 19, 23 |

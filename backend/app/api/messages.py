@@ -61,7 +61,7 @@ class MessageOut(BaseModel):
     key: str = Field(description="The template key that was rendered (request.give.take_back, sale.saved …)")
     locale: Locale
     text: str
-    needs_native_review: bool = Field(description="Hindi or Punjabi wording not yet checked by a native speaker")
+    needs_native_review: bool = Field(description="Hindi wording not yet checked by a native speaker")
     needs_brand_review: bool = Field(description="Wording not yet checked against the brand voice guide")
     tts_available: bool = Field(description="False: hide Listen (no voice service configured)")
 

@@ -13,9 +13,8 @@ import { applyTheme, localeStore, themeStore } from "@/lib/prefs";
 
 import en from "../../messages/en.json";
 import hi from "../../messages/hi.json";
-import pa from "../../messages/pa.json";
 
-const MESSAGES: Record<Locale, AbstractIntlMessages> = { en, hi, pa };
+const MESSAGES: Record<Locale, AbstractIntlMessages> = { en, hi };
 
 function makeClient() {
   return new QueryClient({
@@ -50,7 +49,7 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={client ?? cache.client}>
-      <NextIntlClientProvider locale={locale} messages={MESSAGES[locale]} timeZone={TIME_ZONE}>
+      <NextIntlClientProvider locale={locale} messages={MESSAGES[locale] ?? en} timeZone={TIME_ZONE}>
         {/* Reduced motion: Motion swaps transforms for fades on its own ("user"). */}
         <MotionConfig reducedMotion="user">
           <TooltipProvider>{children}</TooltipProvider>

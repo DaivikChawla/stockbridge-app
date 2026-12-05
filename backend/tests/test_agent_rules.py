@@ -48,7 +48,8 @@ def test_khata_parses_spoken_lines(said, label, rupees):
     assert line is not None and line.customer_label == label and line.amount_rupees == rupees
 
 
-@pytest.mark.parametrize("said", ["udhaar", "120 udhaar", "Sharma ji udhaar"])
+@pytest.mark.parametrize("said", ["udhaar", "120 udhaar", "Sharma ji udhaar",
+                                  "Sharma 120 ਵਾਪਸ"])  # unread script: never guessed as new credit
 def test_khata_asks_again_when_name_or_amount_is_missing(said):
     assert khata.parse(said) is None
 
