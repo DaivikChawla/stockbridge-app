@@ -134,9 +134,8 @@ def capture_section(rules: dict, llm_res: dict | None) -> list[str]:
     ]
     out = [f"### Sale capture: {rules['n']} synthetic counter conversations ({SYN})", "",
            f"Seed {rules['seed']}: {upi} paid by UPI, {rules['cash_sales']} in cash. Romanised Hindi and English with "
-           "filler words, background chatter and 8% of item words with a letter dropped (a few Punjabi filler words, "
-           "\"veerji\" and \"te\", stay from the first generator so the LLM column stays comparable until it is "
-           "re-run). The sentences are built from the same names the parsers know, so this measures parsing and the "
+           "filler words, background chatter and 8% of item words with a letter dropped. The sentences are built "
+           "from the same names the parsers know, so this measures parsing and the "
            "checksum, **not speech recognition**.", "",
            "| | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
     for label, k, suffix in rows:
