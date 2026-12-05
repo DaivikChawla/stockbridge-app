@@ -300,7 +300,7 @@ Left on purpose:
 - The S24 demo build will ask for "nearby devices" access once on first launch when it points at a laptop.
 
 ## ADR-025: Documents read "Simulated" from the approval's audit row; what-if is a read-only planner dry run (prompt 29)
-**Status.** Decided by the autopilot on 6 Dec, inside the fixed stack (ADR-022 rule 4). Plan review: `docs/reviews/2026-12-05-p29-plan-decision.md`; PR review: `docs/reviews/2026-12-05-p29-pr-decision.md`.
+**Status.** Decided by the autopilot on 6 Dec, inside the fixed stack (ADR-022 rule 4). Plan review: `docs/reviews/2026-12-05-p29-plan-decision.md`; PR review: `docs/reviews/2026-12-06-p29-pr-decision.md`.
 
 **Context.**
 - Issue #60: a credit note, invoice or clearance bill drafted after the dashboard's demo panel answered for an owner looked like one the owners approved.

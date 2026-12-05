@@ -30,6 +30,8 @@ const lot = (o: Partial<WhatIfLot>): WhatIfLot =>
     unit_cost_paise: 2500,
     without_qty: 10,
     moved_qty: 6,
+    approved_qty: 0,
+    simulated_approved_qty: 0,
     claim_qty: 0,
     lost_qty: 4,
     receivers: [],
@@ -39,9 +41,16 @@ const lot = (o: Partial<WhatIfLot>): WhatIfLot =>
 describe("what-if ledger", () => {
   it("sums units and paise straight from the lots", () => {
     const t = whatIfTotals([lot({}), lot({ lot_id: "m", days_to_expiry: 9, unit_cost_paise: 1000, without_qty: 5, moved_qty: 0, claim_qty: 5, lost_qty: 0 })]);
-    expect(t.units).toEqual({ without: 15, moved: 6, claim: 5, lost: 4 });
-    expect(t.paise).toEqual({ without: 30_000, moved: 15_000, claim: 5_000, lost: 10_000 });
+    expect(t.units).toEqual({ without: 15, moved: 6, simulated: 0, claim: 5, lost: 4 });
+    expect(t.paise).toEqual({ without: 30_000, moved: 15_000, simulated: 0, claim: 5_000, lost: 10_000 });
     expect(t.paise.moved + t.paise.claim + t.paise.lost).toBe(t.paise.without);
+  });
+
+  it("counts the part of the savings resting on a Simulated yes, so the page can label it", () => {
+    const t = whatIfTotals([lot({ approved_qty: 4, simulated_approved_qty: 3 }), lot({ lot_id: "m", unit_cost_paise: 1000 })]);
+    expect(t.units.simulated).toBe(3);
+    expect(t.paise.simulated).toBe(7_500);
+    expect(t.paise.simulated).toBeLessThanOrEqual(t.paise.moved);
   });
 
   it("filters by the day stepper and offers only days that change the page", () => {
@@ -58,7 +67,8 @@ describe("what-if ledger", () => {
 });
 
 describe("documents", () => {
-  const d = (type: DocumentOut["type"], status: DocumentOut["status"]) => ({ type, status }) as DocumentOut;
+  const d = (type: DocumentOut["type"], status: DocumentOut["status"], reversal_needed = false) =>
+    ({ type, status, reversal_needed }) as DocumentOut;
   it("groups moves and claims", () => {
     expect(inGroup(d("brand_claim", "draft"), "claims")).toBe(true);
     expect(inGroup(d("invoice", "draft"), "claims")).toBe(false);
@@ -68,6 +78,7 @@ describe("documents", () => {
     expect(docStage(d("invoice", "revised"))).toBe("waiting");
     expect(docStage(d("invoice", "exported"))).toBe("exported");
     expect(docStage(d("invoice", "void"))).toBe("void");
+    expect(docStage(d("invoice", "exported", true))).toBe("reversal");
   });
 });
 

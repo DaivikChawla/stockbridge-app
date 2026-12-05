@@ -14,6 +14,8 @@ Per real lot that won't sell before it expires (expiry within the policy horizon
 - with the agent (assumes every owner says yes):
   - `moved`: units already approved to leave plus the planner's moves, less what a receiver would still not sell
     once the van brings it;
+  - `approved`: the part of `moved` already approved before this dry run; `simulated_approved`: the part of that
+    resting on a Simulated yes (the dashboard's demo panel, issue #60), so the page can label it (AGENTS.md §5);
   - `claimed`: too late to move (or expired): the agent would draft a brand claim; the stock still expires;
   - `lost`: the rest, expiring with nothing done.
   `moved + claimed + lost == without` for every lot.
@@ -46,6 +48,8 @@ class LotOutcome:
     moved: int = 0
     claimed: int = 0
     lost: int = 0
+    approved: int = 0  # of `moved`: already approved to leave before this dry run
+    simulated_approved: int = 0  # of `approved`: resting on a Simulated yes
     receivers: dict[str, int] = field(default_factory=dict)  # shop id -> units the planner sends there
 
 
@@ -68,9 +72,13 @@ def scenario_twin(twin: RouteTwin, sc: Scenario) -> RouteTwin:
 
 
 def what_if(twin: RouteTwin, sc: Scenario, excluded: set[tuple[str, str]] | None = None,
-            caps: dict[tuple[str, str], int] | None = None) -> WhatIf:
+            caps: dict[tuple[str, str], int] | None = None,
+            simulated_reserved: dict[str, int] | None = None) -> WhatIf:
     """`twin`: as the agent loads it (`load_route_twin`: real lots plus virtual lots for stock on its way).
-    `excluded` and `caps`: the shops' remembered noes and "only N" (the agent's long-term memory)."""
+    `excluded` and `caps`: the shops' remembered noes and "only N" (the agent's long-term memory).
+    `simulated_reserved`: lot id -> units of its reservation approved on a Simulated yes. Where a lot holds both real
+    and Simulated reservations, the credit counts as Simulated first, so the label never undercounts."""
+    sim = simulated_reserved or {}
     t = scenario_twin(twin, sc)
     horizon = t.policy.horizon_days
 
@@ -87,8 +95,10 @@ def what_if(twin: RouteTwin, sc: Scenario, excluded: set[tuple[str, str]] | None
             # Already approved to leave: it counts only if the van can still pick it up (the shop is open) and it
             # reaches the receiver with the policy's selling days left (a late van can make it too late).
             ships = lot.shop_id != sc.closed_shop_id and dte - t.policy.lead_days >= t.policy.min_sell_days
+            approved = min(lot.reserved_qty, unsold) if ships else 0
             out[lot.id] = LotOutcome(lot.id, lot.shop_id, lot.item_id, lot.batch, dte, without=unsold,
-                                     moved=min(lot.reserved_qty, unsold) if ships else 0)
+                                     moved=approved, approved=approved,
+                                     simulated_approved=min(max(0, sim.get(lot.id, 0)), approved))
 
     # With the agent: what it would plan now, on the twin it plans with (stock on its way included).
     risk = [r for r in t.at_risk() if not _virtual(r["lot_id"]) and r["lot_id"] in out

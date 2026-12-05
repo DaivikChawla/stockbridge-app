@@ -21,9 +21,10 @@ export function inGroup(d: DocumentOut, g: DocGroup): boolean {
   return g === "claims" ? d.type === "brand_claim" : d.type !== "brand_claim";
 }
 
-/** What the accountant can do with a draft now. */
-export function docStage(d: DocumentOut): "waiting" | "exported" | "void" {
-  return d.status === "exported" ? "exported" : d.status === "void" ? "void" : "waiting";
+/** What the accountant can do with a draft now. "reversal": exported, then its move was cancelled. */
+export function docStage(d: DocumentOut): "waiting" | "exported" | "reversal" | "void" {
+  if (d.status === "exported") return d.reversal_needed ? "reversal" : "exported";
+  return d.status === "void" ? "void" : "waiting";
 }
 
 /** Newest first, then by number, as the ledger lists them. */
@@ -33,7 +34,8 @@ export function sortDocs(docs: DocumentOut[]): DocumentOut[] {
 
 // ---------------------------------------------------------------- what-if
 
-export type Ledger = { without: number; moved: number; claim: number; lost: number };
+/** `simulated`: the part of `moved` already approved on a Simulated yes (issue #60); the page labels it. */
+export type Ledger = { without: number; moved: number; simulated: number; claim: number; lost: number };
 export type WhatIfTotals = { units: Ledger; paise: Ledger; lots: number };
 
 /** Lots that expire within `days` from today (null: every lot in the horizon). */
@@ -43,7 +45,7 @@ export function lotsBy(lots: WhatIfLot[], days: number | null): WhatIfLot[] {
 
 /** The ledger total for the lots shown: units and paise at cost, straight sums of the API's per-lot figures. */
 export function whatIfTotals(lots: WhatIfLot[]): WhatIfTotals {
-  const zero = (): Ledger => ({ without: 0, moved: 0, claim: 0, lost: 0 });
+  const zero = (): Ledger => ({ without: 0, moved: 0, simulated: 0, claim: 0, lost: 0 });
   const units = zero();
   const paise = zero();
   for (const l of lots) {
@@ -53,6 +55,7 @@ export function whatIfTotals(lots: WhatIfLot[]): WhatIfTotals {
     };
     add("without", l.without_qty);
     add("moved", l.moved_qty);
+    add("simulated", l.simulated_approved_qty ?? 0);
     add("claim", l.claim_qty);
     add("lost", l.lost_qty);
   }

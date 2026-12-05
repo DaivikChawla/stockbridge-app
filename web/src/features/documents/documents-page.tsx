@@ -223,8 +223,10 @@ function DocSlip({ doc, names }: { doc: DocumentOut; names: Names }) {
       link.rel = "noopener";
       link.click();
       setTimeout(() => URL.revokeObjectURL(f.url), 60_000);
-    } catch {
-      setFileError(kind === "pdf" ? t("pdfError") : t("tallyError"));
+    } catch (e) {
+      // The move was cancelled after this list loaded: say so, not "try again".
+      const reversal = e instanceof ApiError && e.status === 409 && e.code === "reversal_needed";
+      setFileError(kind === "pdf" ? t("pdfError") : reversal ? t("reversalBody") : t("tallyError"));
     } finally {
       setBusy(null);
     }
@@ -255,7 +257,11 @@ function DocSlip({ doc, names }: { doc: DocumentOut; names: Names }) {
           style={{ rotate: `${paper.stamp.rotateDeg}deg` }}
           className={cn(
             "inline-flex items-center rounded-badge border-2 px-3 py-1 font-wide text-title-large leading-none font-extrabold uppercase",
-            stage === "exported" ? "border-success text-success" : stage === "void" ? "border-error text-error" : "border-dashed border-current",
+            stage === "exported"
+              ? "border-success text-success"
+              : stage === "void" || stage === "reversal"
+                ? "border-error text-error"
+                : "border-dashed border-current",
           )}
         >
           {t(`stamp_${stage}`)}
@@ -265,7 +271,7 @@ function DocSlip({ doc, names }: { doc: DocumentOut; names: Names }) {
       {doc.simulated ? (
         <div className="flex flex-col gap-1 border-y border-rule py-3">
           <Tag className="self-start border-dashed">{tc("simulated")}</Tag>
-          <Hand className="text-title-large">{t("simulatedHand")}</Hand>
+          <Hand>{t("simulatedHand")}</Hand>
           <p className="text-body-medium text-on-surface-variant">{t("simulatedBody")}</p>
         </div>
       ) : null}
@@ -335,6 +341,7 @@ function DocSlip({ doc, names }: { doc: DocumentOut; names: Names }) {
       </div>
       {stage === "waiting" && !a.isAccountant ? <p className="text-body-medium text-on-surface-variant">{t("waitingAccountant")}</p> : null}
       {stage === "void" ? <p className="text-body-medium text-on-surface-variant">{t("voidBody")}</p> : null}
+      {stage === "reversal" ? <p className="text-body-medium text-on-surface">{t("reversalBody")}</p> : null}
       {approve.isError ? (
         <p role="alert" className="text-body-medium text-error">
           {conflict ? t("approveConflict") : t("approveError")}

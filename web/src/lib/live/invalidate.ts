@@ -39,7 +39,8 @@ export function invalidationsFor(type: EventType | "resync", routeId: string): I
       return [qk.cycles(routeId), ["cycle"], ["documents"], ["document"]];
     case "move.committed":
     case "move.updated":
-      return [qk.moves(routeId), qk.twin(routeId), qk.cycles(routeId), ["cycle"], ["what-if", routeId]];
+      // A move cancelled after export changes no document, but its exported drafts now need a reversal.
+      return [qk.moves(routeId), qk.twin(routeId), qk.cycles(routeId), ["cycle"], ["what-if", routeId], ["documents"], ["document"]];
     case "route.updated":
     case "delivery.updated":
     case "stop.confirmed":

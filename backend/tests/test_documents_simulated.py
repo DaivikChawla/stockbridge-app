@@ -9,9 +9,9 @@ import pytest
 from sqlmodel import select
 
 from app.db import sessionmaker
-from app.models.tables import AuditEvent, Event
+from app.models.tables import AuditEvent, Event, Move
 from tests import agent_helpers as h
-from tests.demo_ids import ACCOUNTANT, ADMIN, SHARMA_OWNER
+from tests.demo_ids import ACCOUNTANT, ADMIN, ROUTE_ID, SHARMA_OWNER
 
 pytestmark = pytest.mark.db
 
@@ -107,6 +107,43 @@ async def test_drafts_from_simulated_answers_say_simulated(seeded, client, login
     async with sessionmaker()() as s:
         exp = (await s.exec(select(AuditEvent).where(AuditEvent.action == "document.export_approved"))).one()
         assert exp.detail["simulated"] is True
+    assert ok.json()["reversal_needed"] is False
+
+    # Exported, then the move is cancelled: the list says a reversal is needed and the file is no longer served.
+    async with sessionmaker()() as s:
+        m = await s.get(Move, one["move_id"])
+        m.status = "cancelled"
+        s.add(m)
+        await s.commit()
+    got = (await client.get(f"/v1/documents/{one['id']}", headers=acct)).json()
+    assert got["status"] == "exported" and got["reversal_needed"] is True
+    gone = await client.get(f"/v1/documents/{one['id']}/tally", headers=acct)
+    assert gone.status_code == 409 and gone.json()["code"] == "reversal_needed"
+
+
+async def _what_if(client, admin) -> list[dict]:
+    r = await client.post(f"/v1/routes/{ROUTE_ID}/what-if", headers=admin, json={})
+    assert r.status_code == 200, r.text
+    return r.json()["lots"]
+
+
+async def test_what_if_labels_savings_from_simulated_yeses(seeded, client, login):
+    """Units already approved on a Simulated yes are counted apart, so the page never shows them as real savings."""
+    cid = await h.start(client, login)
+    admin = await login(ADMIN)
+    await _all_simulated(client, admin, cid)
+    lots = await _what_if(client, admin)
+    assert sum(lt["approved_qty"] for lt in lots) > 0
+    for lt in lots:
+        assert lt["simulated_approved_qty"] == lt["approved_qty"] <= lt["moved_qty"]
+
+
+async def test_what_if_savings_from_owners_are_not_simulated(seeded, client, login):
+    cid = await h.start(client, login)
+    await _answer_all(client, login, cid, lambda r: False)
+    lots = await _what_if(client, await login(ADMIN))
+    assert sum(lt["approved_qty"] for lt in lots) > 0
+    assert all(lt["simulated_approved_qty"] == 0 and lt["approved_qty"] <= lt["moved_qty"] for lt in lots)
 
 
 async def test_drafts_from_the_owners_answers_are_not_simulated(seeded, client, login):

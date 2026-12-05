@@ -27,9 +27,16 @@ router = APIRouter(prefix="/v1", tags=["documents"])
 
 
 async def _out(p: Principal, docs: list[Document]) -> list[DocumentOut]:
-    """Documents as the API shows them, each with its Simulated flag (issue #60)."""
+    """Documents as the API shows them, each with its Simulated flag (issue #60) and whether an exported one now
+    needs a reversal (its move was cancelled after export)."""
     sim = await simulated_moves(p.session, p.distributor_id, [d.move_id for d in docs])
-    return [DocumentOut.model_validate(d).model_copy(update={"simulated": d.move_id in sim}) for d in docs]
+    exported = sorted({d.move_id for d in docs if d.status == "exported" and d.move_id}, key=str)
+    cancelled = set((await p.session.exec(select(Move.id).where(
+        Move.distributor_id == p.distributor_id, col(Move.id).in_(exported), Move.status == "cancelled"))).all()
+    ) if exported else set()
+    return [DocumentOut.model_validate(d).model_copy(update={
+        "simulated": d.move_id in sim, "reversal_needed": d.status == "exported" and d.move_id in cancelled})
+        for d in docs]
 
 
 async def _visible(p: Principal, doc: Document | None) -> Document:

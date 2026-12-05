@@ -7,6 +7,9 @@ describe("live invalidations", () => {
     expect(invalidationsFor("sale.saved", "r")).toEqual([qk.twin("r"), ["what-if", "r"]]);
   });
 
+  it("a cancelled move refreshes the documents (an exported one may now need a reversal)", () => {
+    expect(invalidationsFor("move.updated", "r")).toContainEqual(["documents"]);
+  });
   it("a new draft refreshes the documents", () => {
     expect(invalidationsFor("document.drafted", "r")).toContainEqual(["documents"]);
   });

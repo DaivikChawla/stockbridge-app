@@ -328,6 +328,10 @@ data class DocumentOut(
      * A yes behind this draft came from the dashboard's demo panel (Simulated), not from the owner. Shown on every view of it.
      */
     @SerialName("simulated") val simulated: Boolean = false,
+    /**
+     * Exported, then its move was cancelled: the accountant posts a reversal; the export file is no longer served.
+     */
+    @SerialName("reversal_needed") val reversalNeeded: Boolean = false,
 )
 
 @Serializable
@@ -1244,6 +1248,14 @@ data class WhatIfLot(
      * With the agent: moved to shops that sell it in time (already approved + planned)
      */
     @SerialName("moved_qty") val movedQty: Int,
+    /**
+     * Of moved_qty: already approved to move before this dry run
+     */
+    @SerialName("approved_qty") val approvedQty: Int = 0,
+    /**
+     * Of approved_qty: approved on a Simulated yes from the dashboard's demo panel, not by the owner (issue #60)
+     */
+    @SerialName("simulated_approved_qty") val simulatedApprovedQty: Int = 0,
     /**
      * With the agent: too late to move, a brand claim would be drafted; still expires
      */

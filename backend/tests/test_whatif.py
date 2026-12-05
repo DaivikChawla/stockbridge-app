@@ -20,7 +20,8 @@ def _check(res) -> None:
     for o in res.lots:
         assert o.moved + o.claimed + o.lost == o.without
         assert min(o.moved, o.claimed, o.lost) >= 0
-        assert sum(o.receivers.values()) <= o.moved  # the rest of moved is what was already approved
+        assert sum(o.receivers.values()) + o.approved == o.moved  # planned moves plus what was already approved
+        assert 0 <= o.simulated_approved <= o.approved
 
 
 def test_without_and_with_the_agent():
@@ -81,6 +82,17 @@ def test_units_already_approved_count_once():
     res = what_if(_twin(reserved=25), Scenario())
     _check(res)
     assert res.lots[0].moved <= res.lots[0].without
+
+
+def test_approved_on_a_simulated_yes_is_counted_apart():
+    res = what_if(_twin(reserved=8), Scenario(), simulated_reserved={"L1": 5})
+    _check(res)
+    (o,) = res.lots
+    assert o.approved == 8 and o.simulated_approved == 5  # 3 real, 5 Simulated
+    full = what_if(_twin(reserved=8), Scenario(), simulated_reserved={"L1": 50})
+    assert full.lots[0].simulated_approved == full.lots[0].approved  # never more than was approved
+    late = what_if(_twin(days=10, reserved=10), Scenario(delay_days=7), simulated_reserved={"L1": 10})
+    assert late.lots[0].approved == late.lots[0].simulated_approved == 0  # nothing credited, nothing to label
 
 
 def test_remembered_no_is_respected():

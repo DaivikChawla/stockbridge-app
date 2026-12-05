@@ -179,7 +179,10 @@ export function useApproveExport() {
 export async function fetchFile(path: string): Promise<{ url: string; name: string }> {
   const token = currentToken();
   const r = await fetch(`${API_BASE}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-  if (!r.ok) throw new ApiError(r.status, "file", r.statusText);
+  if (!r.ok) {
+    const body = (await r.json().catch(() => ({}))) as { code?: string; title?: string };
+    throw new ApiError(r.status, body.code ?? "file", body.title ?? r.statusText);
+  }
   const name = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1] ?? "download";
   return { url: URL.createObjectURL(await r.blob()), name };
 }

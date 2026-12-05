@@ -68,7 +68,11 @@ function WhatIf() {
           </>
         }
       />
-      {!a.isAdmin ? (
+      {!a.routeId ? (
+        <Panel>
+          <EmptyState icon={Scale} title={t("noRoute")} body={t("noRouteBody")} />
+        </Panel>
+      ) : !a.isAdmin ? (
         <Panel>
           <EmptyState icon={Scale} title={t("adminOnly")} body={t("adminOnlyBody")} />
         </Panel>
@@ -226,8 +230,22 @@ function DayStepper({ today, stops, day, onChange }: { today: string; stops: num
   );
 }
 
-/** Moved units that were already approved before this dry run (the rest went to the receivers listed). */
-const approvedOf = (l: WhatIfLot) => l.moved_qty - l.receivers.reduce((n, r) => n + r.qty, 0);
+/** Units already approved before this dry run; the part resting on a Simulated yes says so (issue #60). */
+function Approved({ lot }: { lot: WhatIfLot }) {
+  const t = useTranslations("whatif");
+  const tc = useTranslations("common");
+  const sim = lot.simulated_approved_qty ?? 0;
+  if (!lot.approved_qty) return null;
+  if (!sim) return <span>{t("movedApproved", { count: lot.approved_qty })}</span>;
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      {sim === lot.approved_qty
+        ? t("movedApprovedSimulated", { count: lot.approved_qty })
+        : t("movedApprovedSomeSimulated", { count: lot.approved_qty, sim })}
+      <Tag className="border-dashed">{tc("simulated")}</Tag>
+    </span>
+  );
+}
 
 function LotLedger({ lots, view }: { lots: WhatIfLot[]; view: View }) {
   const t = useTranslations("whatif");
@@ -254,7 +272,7 @@ function LotLedger({ lots, view }: { lots: WhatIfLot[]; view: View }) {
                     {l.receivers.map((r) => (
                       <span key={r.shop_id}>{t("movedTo", { count: r.qty, shop: r.name })}</span>
                     ))}
-                    {approvedOf(l) > 0 ? <span>{t("movedApproved", { count: approvedOf(l) })}</span> : null}
+                    <Approved lot={l} />
                     {l.claim_qty > 0 ? <span className="text-carbon">{t("wouldClaim", { count: l.claim_qty })}</span> : null}
                     {l.lost_qty > 0 ? <span>{t("stillLost", { count: l.lost_qty })}</span> : null}
                   </span>
@@ -287,6 +305,7 @@ function LotLedger({ lots, view }: { lots: WhatIfLot[]; view: View }) {
 /** The ledger total, double-ruled. Without: one figure. With: where those rupees go. */
 function Totals({ lots, view, solveMs, leadDays }: { lots: WhatIfLot[]; view: View; solveMs: number; leadDays: number }) {
   const t = useTranslations("whatif");
+  const tc = useTranslations("common");
   const locale = useLocale() as Locale;
   const { paise, units } = whatIfTotals(lots);
   const rows =
@@ -312,8 +331,16 @@ function Totals({ lots, view, solveMs, leadDays }: { lots: WhatIfLot[]; view: Vi
         {rows.map((r) => (
           <div key={r.k} className="flex items-baseline justify-between gap-4 border-b border-rule py-3 last:border-b-0">
             <dt className="flex flex-col">
-              <span className="text-title-medium text-on-surface">{r.label}</span>
+              <span className="flex flex-wrap items-center gap-2 text-title-medium text-on-surface">
+                {r.label}
+                {r.k === "moved" && paise.simulated > 0 ? <Tag className="border-dashed">{tc("simulated")}</Tag> : null}
+              </span>
               <span className="text-body-small text-on-surface-variant tabular-figures">{t("units", { count: r.n })}</span>
+              {r.k === "moved" && paise.simulated > 0 ? (
+                <span className="text-body-small text-on-surface-variant tabular-figures">
+                  {t("totalSimulated", { amount: rupees(paise.simulated, locale) })}
+                </span>
+              ) : null}
             </dt>
             <dd className={cn("border-b-4 border-double border-current pb-1 font-wide text-headline-large font-extrabold tabular-figures", r.tone)}>
               {rupees(r.v, locale)}

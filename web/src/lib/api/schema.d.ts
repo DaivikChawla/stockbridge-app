@@ -1964,6 +1964,12 @@ export interface components {
              * @default false
              */
             simulated: boolean;
+            /**
+             * Reversal Needed
+             * @description Exported, then its move was cancelled: the accountant posts a reversal; the export file is no longer served.
+             * @default false
+             */
+            reversal_needed: boolean;
         };
         /** DocumentPage */
         DocumentPage: {
@@ -3506,6 +3512,18 @@ export interface components {
              * @description With the agent: moved to shops that sell it in time (already approved + planned)
              */
             moved_qty: number;
+            /**
+             * Approved Qty
+             * @description Of moved_qty: already approved to move before this dry run
+             * @default 0
+             */
+            approved_qty: number;
+            /**
+             * Simulated Approved Qty
+             * @description Of approved_qty: approved on a Simulated yes from the dashboard's demo panel, not by the owner (issue #60)
+             * @default 0
+             */
+            simulated_approved_qty: number;
             /**
              * Claim Qty
              * @description With the agent: too late to move, a brand claim would be drafted; still expires
