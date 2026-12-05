@@ -1,4 +1,4 @@
-// Test helpers shared by the modules' unit tests: dispatcher rule, fakes and event fixtures.
+// Test helpers shared by the modules' unit tests: fakes, the dispatcher rule and event fixtures.
 plugins {
     alias(libs.plugins.stockbridge.android.library)
 }
@@ -9,6 +9,7 @@ android {
 
 dependencies {
     api(projects.core.model)
+    api(projects.core.network)
     api(libs.junit)
     api(libs.kotlinx.coroutines.test)
 }

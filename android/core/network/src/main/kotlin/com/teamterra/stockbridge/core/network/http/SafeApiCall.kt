@@ -10,6 +10,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
+import io.ktor.serialization.ContentConvertException
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
 import java.io.IOException
@@ -61,7 +62,7 @@ fun parseProblem(body: String): Problem? = if (body.isBlank()) {
 fun mapThrowable(e: Throwable): ApiError = when (e) {
     is HttpRequestTimeoutException, is ConnectTimeoutException, is SocketTimeoutException -> ApiError.Timeout
     is IOException -> ApiError.Offline
-    is SerializationException -> ApiError.Decode(e.message.orEmpty())
+    is SerializationException, is ContentConvertException -> ApiError.Decode(e.message.orEmpty())
     is IllegalArgumentException -> ApiError.Decode(e.message.orEmpty())
     else -> ApiError.Unknown(e::class.simpleName.orEmpty())
 }
