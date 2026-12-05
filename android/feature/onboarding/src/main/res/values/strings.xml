@@ -114,7 +114,7 @@
     <string name="ob_needs_owner_body">Only the owner can agree to the microphone, payment alerts and data use. Ask them to sign in once on this phone.</string>
 
     <!-- Helper mode -->
-    <string name="ob_helper_badge">JanAI Café helper: %1$s</string>
+    <string name="ob_helper_badge">Helper from %1$s</string>
     <string name="ob_helper_shop_title">Which shop are you setting up?</string>
     <string name="ob_helper_shop_body">These shops are assigned to you by the distributor.</string>
     <string name="ob_helper_done_title">%1$s is already set up</string>
@@ -132,7 +132,7 @@
     <string name="ob_cat_shoot">Read a bill photo</string>
     <string name="ob_cat_check">Check the list with the owner, then load it.</string>
     <string name="ob_cat_load">Load these items</string>
-    <string name="ob_cat_batch">Batch %1$s, best before %2$s</string>
+    <string name="ob_cat_best_before">Best before %1$s</string>
     <string name="ob_cat_row_error">Line %1$d: %2$s</string>
     <string name="ob_cat_errors">The bill has errors. Nothing was loaded.</string>
     <string name="ob_cat_skip">Skip for now</string>

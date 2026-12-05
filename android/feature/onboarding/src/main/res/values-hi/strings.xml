@@ -85,7 +85,7 @@
     <string name="ob_no_shop_body">आपके खाते में कोई दुकान नहीं है। डिस्ट्रीब्यूटर से जुड़वाएँ।</string>
     <string name="ob_needs_owner_title">पहले मालिक साइन इन करें</string>
     <string name="ob_needs_owner_body">माइक, पेमेंट मैसेज और डेटा के लिए सिर्फ़ मालिक हाँ कह सकते हैं। उन्हें इस फ़ोन पर एक बार साइन इन करने को कहें।</string>
-    <string name="ob_helper_badge">JanAI Café हेल्पर: %1$s</string>
+    <string name="ob_helper_badge">%1$s से हेल्पर</string>
     <string name="ob_helper_shop_title">कौन सी दुकान सेट कर रहे हैं?</string>
     <string name="ob_helper_shop_body">ये दुकानें डिस्ट्रीब्यूटर ने आपको दी हैं।</string>
     <string name="ob_helper_done_title">%1$s पहले से सेट है</string>
@@ -102,7 +102,7 @@
     <string name="ob_cat_shoot">बिल की फ़ोटो पढ़ें</string>
     <string name="ob_cat_check">मालिक के साथ लिस्ट देखें, फिर लोड करें।</string>
     <string name="ob_cat_load">ये सामान लोड करें</string>
-    <string name="ob_cat_batch">बैच %1$s, %2$s से पहले</string>
+    <string name="ob_cat_best_before">इस्तेमाल की आख़िरी तारीख़ %1$s</string>
     <string name="ob_cat_row_error">लाइन %1$d: %2$s</string>
     <string name="ob_cat_errors">बिल में गलतियाँ हैं। कुछ लोड नहीं हुआ।</string>
     <string name="ob_cat_skip">अभी छोड़ें</string>

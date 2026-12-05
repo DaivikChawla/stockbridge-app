@@ -29,7 +29,6 @@ import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.AmountText
 import com.teamterra.stockbridge.core.designsystem.component.ButtonKind
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
-import com.teamterra.stockbridge.core.designsystem.component.LotCode
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.RedHand
 import com.teamterra.stockbridge.core.designsystem.component.RubberStamp
@@ -181,7 +180,13 @@ fun CatalogueScreen(phase: CataloguePhase, onRead: () -> Unit, onLoad: () -> Uni
         }
         when (phase) {
             is CataloguePhase.Loaded ->
-                RedHand(pluralStringResource(R.plurals.ob_cat_loaded, phase.rows, phase.rows), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                RedHand(
+                    pluralStringResource(R.plurals.ob_cat_loaded, phase.rows, phase.rows),
+                    Modifier.semantics {
+                        liveRegion =
+                            LiveRegionMode.Polite
+                    }
+                )
 
             is CataloguePhase.Rejected -> {
                 ErrorLine(stringResource(R.string.ob_cat_errors))
@@ -203,10 +208,25 @@ private fun BillRow(line: BillLine) {
     Row(Modifier.padding(vertical = spacing.s), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(line.name, style = MaterialTheme.typography.titleMedium)
-            LotCode(stringResource(R.string.ob_cat_batch, line.batchCode, line.expiryOn), Modifier)
+            Text(
+                line.batchCode,
+                style = StockbridgeTextRoles.code.copy(
+                    fontSize = MaterialTheme.typography.labelLarge.fontSize,
+                    lineHeight = MaterialTheme.typography.labelLarge.lineHeight
+                ),
+                color = StockbridgeTheme.colors.inkSoft
+            )
+            Text(
+                stringResource(R.string.ob_cat_best_before, formatDay(line.expiryOn)),
+                style = MaterialTheme.typography.bodySmall,
+                color = StockbridgeTheme.colors.inkSoft
+            )
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(pluralStringResource(R.plurals.ob_cat_qty, line.qty, line.qty), style = MaterialTheme.typography.titleMedium.tabularFigures())
+            Text(
+                pluralStringResource(R.plurals.ob_cat_qty, line.qty, line.qty),
+                style = MaterialTheme.typography.titleMedium.tabularFigures()
+            )
             Text(
                 formatRupees(line.mrpPaise.toLong()),
                 style = MaterialTheme.typography.bodySmall.tabularFigures(),
@@ -320,3 +340,8 @@ private fun SummaryRow(label: String, value: String) {
         Text(value, style = MaterialTheme.typography.headlineSmall.tabularFigures())
     }
 }
+
+/** "20 May 2027" from 2027-05-20. */
+internal fun formatDay(iso: String): String = runCatching {
+    java.time.LocalDate.parse(iso).format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy"))
+}.getOrDefault(iso)

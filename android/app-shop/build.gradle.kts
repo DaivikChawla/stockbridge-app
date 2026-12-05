@@ -34,6 +34,7 @@ android {
         maybeCreate("demo").apply {
             kotlin.srcDir("src/debug/kotlin")
             res.srcDir("src/debug/res")
+            manifest.srcFile("src/debug/AndroidManifest.xml")
         }
     }
 

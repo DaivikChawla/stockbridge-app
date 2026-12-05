@@ -1,11 +1,16 @@
 package com.teamterra.stockbridge.core.ui
 
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.toArgb
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeDarkColorScheme
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeLightColorScheme
@@ -35,7 +40,30 @@ abstract class StockbridgeActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Android 17 blocks local-network traffic for apps that target it unless ACCESS_LOCAL_NETWORK is granted. Debug
+     * and demo builds declare it (release does not) and ask once, only while the server is plain HTTP on the LAN or
+     * the emulator host. Call inside setContent with the current server.
+     */
+    @Composable
+    fun LocalNetworkAccess(baseUrl: String) {
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        LaunchedEffect(baseUrl) {
+            if (needsLocalNetwork(baseUrl)) launcher.launch(LOCAL_NETWORK)
+        }
+    }
+
+    private fun needsLocalNetwork(baseUrl: String): Boolean {
+        if (Build.VERSION.SDK_INT < LOCAL_NETWORK_SDK || !baseUrl.startsWith("http://")) return false
+        if (checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) return false
+        val requested =
+            packageManager.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
+        return LOCAL_NETWORK in requested
+    }
+
     private companion object {
         const val SCRIM_ALPHA = 0.1f
+        const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+        const val LOCAL_NETWORK_SDK = 37
     }
 }

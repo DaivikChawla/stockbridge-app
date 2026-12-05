@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -49,32 +51,35 @@ fun OnboardingPage(
 ) {
     val spacing = StockbridgeTheme.spacing
     Box(modifier.fillMaxSize().ledgerPaper()) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            Column(
-                Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.l, bottom = spacing.l),
-                verticalArrangement = Arrangement.spacedBy(spacing.l)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Wordmark(height = spacing.xl)
-                    Spacer(Modifier.weight(1f))
-                    if (stepText != null) {
-                        Text(stepText, style = MaterialTheme.typography.labelLarge, color = StockbridgeTheme.colors.inkSoft)
+        // Text on the bare page takes the theme's on-background colour (ink on paper, paper on the carbon sheet).
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.l, bottom = spacing.l),
+                    verticalArrangement = Arrangement.spacedBy(spacing.l)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Wordmark(height = spacing.xl)
+                        Spacer(Modifier.weight(1f))
+                        if (stepText != null) {
+                            Text(stepText, style = MaterialTheme.typography.labelLarge, color = StockbridgeTheme.colors.inkSoft)
+                        }
                     }
+                    topLine()
+                    content()
                 }
-                topLine()
-                content()
-            }
-            Column(
-                Modifier.fillMaxWidth().padding(start = LedgerMargin.contentStart, end = spacing.gutter, bottom = spacing.l),
-                verticalArrangement = Arrangement.spacedBy(spacing.s)
-            ) {
-                if (onListen != null) {
-                    StockbridgeButton(stringResource(R.string.ob_listen), onListen, Modifier.fillMaxWidth(), kind = ButtonKind.Text)
+                Column(
+                    Modifier.fillMaxWidth().padding(start = LedgerMargin.contentStart, end = spacing.gutter, bottom = spacing.l),
+                    verticalArrangement = Arrangement.spacedBy(spacing.s)
+                ) {
+                    if (onListen != null) {
+                        StockbridgeButton(stringResource(R.string.ob_listen), onListen, Modifier.fillMaxWidth(), kind = ButtonKind.Text)
+                    }
+                    buttons()
                 }
-                buttons()
             }
         }
     }
