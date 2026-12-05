@@ -16,6 +16,46 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-05 15:30 · c1 remove Punjabi (ADR-020) · Daivik's Mac (Claude Code, autopilot W)
+**Branch / PR:** c1-remove-punjabi · PR link in the PR list
+**Done:**
+- **Backend:**
+  - `Locale` is en/hi.
+  - Migration **0005** moves `pa` rows (users and consents to `en`; shop languages lose `pa`; catalogue `local_names` lose the `pa` key) and narrows both locale CHECKs. A populated migration test covers it.
+  - Templates, speech, TTS, explain, the parser's number and cancel words, khata words and seed names have no Punjabi.
+  - The WS speech auth maps an old `pa` to `hi`. REST gives 422 for `pa`.
+- **Evals:**
+  - The clip script's 8 Punjabi lines are now English, with the same items and totals.
+  - `REPORT.md` was re-run without a key: script-text rules are 21/30 with 0 silently wrong; the LLM capture column is kept and labelled as pre-c1.
+  - README Results follow it.
+- **Web:**
+  - `pa.json`, Anek Gurmukhi and `:lang(pa)` are gone. The picker offers English and Hindi.
+  - A stale saved `pa` falls back to English (store validator plus vitest).
+  - `pnpm test` now runs in web CI.
+  - Screens: `docs/screens/c1/`.
+- **Android:** `values-pa` is deleted. `IndicLanguages` is `hi` only. The kitchen sink's Punjabi preview became "Dark, Hindi". The contract was regenerated.
+- **Docs:** PRD, CRITERIA C1, DEMO_SCRIPT F5, README, MASTER_WORKFLOW, DATA_MODEL, ARCHITECTURE, BUDGET, the open prompts 18–30, and an ADR-020 "done in c1" note.
+
+**Not done / next step:**
+- c2 (Bengaluru seed) can start.
+- After merge, run `alembic upgrade head` on Supabase **before** starting the new API build.
+- HUMAN: re-run the evals with `NVIDIA_API_KEY` (see HUMAN_NEEDED).
+
+**Decisions:** no new ADR (this carries out ADR-020). Kept on purpose:
+- the Gurmukhi words in the UPI notification filter;
+- the Gurmukhi digits in the answer number check;
+- the synthetic generator's "veerji"/"te", until the key re-run.
+
+Reasons: `docs/reviews/2026-12-05-c1-plan-decision.md`.
+**Gates:**
+- backend: ruff ✓ · pytest 127 passed, 136 DB tests skipped locally (no Postgres; CI runs them)
+- web: lint ✓ · typecheck ✓ · vitest 22 ✓ · build ✓ · Playwright language menu 1440/390, light and dark ✓
+- tokens `--check` ✓ · contract regenerated
+- android: not run locally (no SDK on this Mac), so CI only
+- review: codex ✓, agy ✓ (plan and PR)
+
+**Blockers / questions for Daivik:** none.
+
 ## 2026-12-05 06:00 · p00 autopilot setup · Daivik (Claude Code)
 **Branch / PR:** p00-autopilot · PR link in the PR list
 **Done:**
