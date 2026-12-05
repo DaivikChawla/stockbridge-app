@@ -46,7 +46,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - If documents must ever outlive their audit rows, add a `document.simulated` column with a backfill (ADR-025).
 
 **Decisions:** ADR-025 (the Simulated flag from the audit row; Tally CSV; what-if dry run; evals endpoint).
-**Gates:** see the PR body (backend ruff + 292 passed on a local throwaway Postgres; contract `--check`; web lint, typecheck, vitest, build; Playwright p29 3/3 on a local API and throwaway DB, never Supabase).
+**Gates:** see the PR body (backend ruff + 297 passed on a local throwaway Postgres; contract `--check`; web lint, typecheck, vitest, build; Playwright p29 3/3 on a local API and throwaway DB, never Supabase).
 **Blockers / questions for Daivik:** none. No migration needed.
 
 ---
