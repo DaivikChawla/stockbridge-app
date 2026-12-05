@@ -19,7 +19,7 @@ import { localeStore, routeStore, themeStore } from "@/lib/prefs";
 import { useRouteId } from "@/lib/queries";
 import { createStore } from "@/lib/store";
 
-import { NAV } from "./nav";
+import { NAV, SETTINGS } from "./nav";
 
 export const paletteStore = createStore(false);
 
@@ -59,7 +59,7 @@ export function CommandPalette() {
       <CommandList>
         <CommandEmpty>{t("palette.empty")}</CommandEmpty>
         <CommandGroup heading={t("palette.pages")}>
-          {NAV.map(({ href, key, icon: Icon }) => (
+          {[...NAV, SETTINGS].map(({ href, key, icon: Icon }) => (
             <CommandItem key={href} onSelect={run(() => router.push(href))}>
               <Icon aria-hidden />
               {t(`nav.${key}`)}

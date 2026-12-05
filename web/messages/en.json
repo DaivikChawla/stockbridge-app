@@ -35,7 +35,9 @@
     "more": "More",
     "documents": "Documents",
     "whatif": "Without and with",
-    "evals": "Impact and evals"
+    "evals": "Impact and evals",
+    "delivery": "Delivery",
+    "settings": "Settings"
   },
   "shell": {
     "route": "Route",
@@ -101,10 +103,8 @@
     "refusalWhy": "Moving it only moves the loss, so the agent drafts a brand claim instead.",
     "kpiAtRisk": "Stock at risk",
     "kpiAtRiskSub": "{count, plural, one {# lot won't} other {# lots won't}} sell before expiry",
-    "kpiMoving": "Moving this week",
+    "kpiMoving": "Moving, next 7 days",
     "kpiMovingSub": "{count, plural, =0 {No moves agreed yet} one {# move, both owners said yes} other {# moves, both owners said yes}}",
-    "kpiKept": "Expiry avoided",
-    "kpiKeptSub": "At our price, on agreed moves",
     "kpiWaiting": "Waiting for owners",
     "kpiWaitingSub": "{count, plural, =0 {No questions open} one {# question open} other {# questions open}}",
     "kpiStockOuts": "Stock-outs flagged",
@@ -133,7 +133,12 @@
       "other": "Update"
     },
     "kpiHidden": "Not shown for your role",
-    "openBook": "Open the route book"
+    "openBook": "Open the route book",
+    "kpiAgreed": "Agreed to move, next 7 days",
+    "kpiAgreedSub": "Van days {from} to {to}, at what the receiving shops pay",
+    "kpiAgreedSimulated": "{amount} of it rests on Simulated yeses",
+    "kpiMovingSubSimulated": "{count, plural, one {# move agreed; some yeses were Simulated} other {# moves agreed; some yeses were Simulated}}",
+    "kpiAgreedAllSimulated": "All of it rests on Simulated yeses"
   },
   "state": {
     "wont_sell": "Won't sell in time",
@@ -489,5 +494,112 @@
     "sourceOnly_measured_team_clips": "Measured on team-recorded clips",
     "nCases": "N = {n}",
     "pendingBody": "Nothing is claimed until it is measured."
+  },
+  "delivery": {
+    "title": "Delivery",
+    "subtitle": "Next van: {date} · plan version {version}",
+    "subtitleNone": "No van plan yet",
+    "assigned": "{driver} assigned",
+    "noPlan": "No delivery planned yet",
+    "noPlanBody": "The agent makes a van plan once both owners say yes to a move.",
+    "noStops": "Plan version {version} has no stops",
+    "noStopsBody": "Every move on it was cancelled or moved to another van day.",
+    "stopsTitle": "Stops in order",
+    "stopsSub": "{pickups, plural, one {# pick-up} other {# pick-ups}}, then {drops, plural, one {# drop} other {# drops}}",
+    "stopNumber": "Stop {n}:",
+    "pickUp": "Pick up",
+    "drop": "Drop",
+    "itemLine": "{qty} × {name}",
+    "drafts": "Related drafts",
+    "confirmNote": "The driver and the owner confirm each stop in their apps; this page updates as they do.",
+    "status": {
+      "pending": "Waiting",
+      "awaiting_owner": "With the owner",
+      "done": "Done",
+      "retry": "Next van day",
+      "skipped": "Skipped"
+    },
+    "reason": {
+      "shop_closed": "Shop was closed",
+      "owner_absent": "Owner was away",
+      "other": "Couldn't finish this stop"
+    },
+    "exceptionsTitle": "Exceptions",
+    "exceptionLine": "{shop}: {reason}, {time}",
+    "exceptionAfter": "{moved, plural, =0 {No moves go} one {# move goes} other {# moves go}} on the {date} van; {cancelled, plural, =0 {none cancelled} one {# cancelled, it would expire first} other {# cancelled, they would expire first}}",
+    "exceptionCancelled": "{cancelled, plural, =0 {Nothing to move} one {# move cancelled} other {# moves cancelled}}"
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "The rules the agent follows, and what it may and may not do.",
+    "show": "Show",
+    "view": {
+      "policy": "Policy",
+      "consent": "Consent",
+      "people": "People",
+      "simulated": "Simulated"
+    },
+    "policyTitle": "Policy",
+    "policySub": "{name}: the agent reads these at every run",
+    "policyNote": "Read-only in the prototype. Changing a rule changes every plan after it, so it will need its own approval step.",
+    "daysValue": "{n, plural, one {# day} other {# days}}",
+    "shareValue": "{pct}%",
+    "p": {
+      "horizon_days": "Look ahead",
+      "horizon_days_d": "Only act on stock that expires within this many days",
+      "min_sell_days": "Days left to sell",
+      "min_sell_days_d": "Never send stock with fewer days than this left at the receiving shop",
+      "return_window_days": "Return window",
+      "return_window_days_d": "We take stock back only until this many days before expiry",
+      "lead_days": "Days to the next van",
+      "lead_days_d": "How soon moved stock reaches the other shop",
+      "clearance_discount": "Clearance price",
+      "clearance_discount_d": "What a shop pays another shop for clearance stock, as a share of our price",
+      "rate_window_days": "Selling rate window",
+      "rate_window_days_d": "Each shop's selling rate is the average over this many days"
+    },
+    "consentTitle": "Consent records",
+    "consentSub": "What each shop on this route has agreed to. Only whether it is on, and since when.",
+    "consentNote": "Audio is processed and deleted, never stored. An owner can withdraw consent in the shop app at any time.",
+    "noShops": "No shops on this route yet",
+    "c": {
+      "shop": "Shop",
+      "microphone": "Counter mic",
+      "notification_access": "Payment alerts",
+      "data_use": "Data for planning",
+      "given": "Given {date}",
+      "givenNoDate": "Given",
+      "notGiven": "Not given"
+    },
+    "peopleTitle": "Who can sign in",
+    "peopleSub": "Names and roles only; phone numbers stay private.",
+    "turnedOff": "Turned off",
+    "role": {
+      "distributor_admin": "Admin",
+      "accountant": "Accountant",
+      "delivery_partner": "Driver",
+      "shop_owner": "Shop owner",
+      "helper": "JanAI Café helper"
+    },
+    "simTitle": "Simulated in this prototype",
+    "simSub": "Each one carries a Simulated tag wherever it shows.",
+    "sim": {
+      "otp": "Sign-in code",
+      "otp_d": "Demo mode shows the code instead of sending an SMS",
+      "upi": "UPI payment alerts",
+      "upi_d": "The seeded sales come from simulated alerts",
+      "import": "Tally or Busy stock import",
+      "import_d": "A sample file stands in for the shop's books",
+      "billPhoto": "Bill photo reading",
+      "billPhoto_d": "At JanAI Café setup a sample bill is read instead of the photo",
+      "whatsapp": "WhatsApp reminders",
+      "whatsapp_d": "No message leaves the server; the would-be message is in the audit log",
+      "tally": "Tally export of drafts",
+      "tally_d": "A CSV for the accountant, not a posted voucher",
+      "answers": "Answer for owners",
+      "answers_d": "Demo answers on the dashboard, tagged and never learned as an owner's habit",
+      "reset": "Demo reset",
+      "reset_d": "Puts the synthetic route back to its start"
+    }
   }
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { LogOut, Settings } from "lucide-react";
+import { LogOut, Settings, SlidersHorizontal } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ const THEMES: { value: Theme; key: "themeLight" | "themeDark" | "themeSystem" }[
 /** Language, theme and sign out in one menu. */
 export function SettingsMenu() {
   const t = useTranslations("shell");
+  const tn = useTranslations("nav");
   const session = sessionStore.use();
   const locale = localeStore.use();
   const theme = themeStore.use();
@@ -65,6 +67,15 @@ export function SettingsMenu() {
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
+        {session ? (
+          // Only when signed in: the sign-in page uses this menu too, for language and theme.
+          <DropdownMenuItem asChild className="min-h-touch-target">
+            <Link href="/settings">
+              <SlidersHorizontal aria-hidden />
+              {tn("settings")}
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem onSelect={signOut} className="min-h-touch-target">
           <LogOut aria-hidden />
           {t("signOut")}

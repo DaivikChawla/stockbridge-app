@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { MoveOut, RouteTwinOut } from "@/lib/api/types";
 
-import { buildGrid, dailySeries, kpis, lotState, weekOf, worst } from "./twin";
+import { buildGrid, dailySeries, kpis, lotState, nextSevenDays, worst } from "./twin";
 
 const SRI_SAI = "s1";
 const MANJUNATHA = "s2";
@@ -103,13 +103,13 @@ describe("daily series", () => {
 });
 
 describe("kpis", () => {
-  it("knows the route's week", () => {
-    expect(weekOf("2026-11-27")).toEqual(["2026-11-23", "2026-11-29"]); // a Friday
-    expect(weekOf("2026-11-23")).toEqual(["2026-11-23", "2026-11-29"]); // a Monday
+  it("counts the route's coming week from its today, across a month end", () => {
+    expect(nextSevenDays("2026-11-27")).toEqual(["2026-11-27", "2026-12-03"]);
+    expect(nextSevenDays("2026-12-06")).toEqual(["2026-12-06", "2026-12-12"]); // a Sunday: Tuesday's van counts
   });
 
-  const move = (status: string, qty: number, run_on = "2026-11-26"): MoveOut =>
-    ({ status, approved_qty: qty, unit_price_paise: 24000, run_on }) as MoveOut;
+  const move = (status: string, qty: number, run_on = "2026-11-28", simulated = false): MoveOut =>
+    ({ status, approved_qty: qty, unit_price_paise: 24000, run_on, simulated }) as MoveOut;
 
   it("counts only agreed moves and names the shops running out", () => {
     const k = kpis(twin, [
@@ -117,16 +117,26 @@ describe("kpis", () => {
       move("delivered", 2),
       move("proposed", 9),
       move("cancelled", 3),
-      move("delivered", 5, "2026-11-12"), // an earlier week
+      move("delivered", 5, "2026-11-26"), // yesterday: not in the coming week
+      move("approved", 7, "2026-12-04"), // eight days out
     ]);
     expect(k.atRiskPaise).toBe(49300);
     expect(k.atRiskLots).toBe(2);
     expect(k.claimLots).toBe(1);
     expect(k.movingUnits).toBe(6);
     expect(k.movingMoves).toBe(2);
-    expect(k.keptPaise).toBe(6 * 24000);
+    expect(k.agreedPaise).toBe(6 * 24000);
+    expect(k.simulatedPaise).toBe(0);
+    expect(k.window).toEqual(["2026-11-27", "2026-12-03"]);
     expect(k.stockOuts).toBe(2);
     expect(k.stockOutShops).toEqual(["Manjunatha Provisions"]);
     expect(k.waiting).toBe(0);
+  });
+
+  it("keeps the rupees that rest on Simulated yeses apart", () => {
+    const k = kpis(twin, [move("approved", 4, "2026-12-01", true), move("approved", 2), move("proposed", 9, "2026-12-01", true)]);
+    expect(k.agreedPaise).toBe(6 * 24000);
+    expect(k.simulatedPaise).toBe(4 * 24000);
+    expect(k.simulatedMoves).toBe(1);
   });
 });

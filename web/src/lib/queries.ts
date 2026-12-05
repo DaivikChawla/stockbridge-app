@@ -3,6 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { API_BASE, api, ApiError, idempotencyKey, unwrap } from "@/lib/api/client";
+import type { ConsentStatus } from "@/lib/api/types";
 import { currentToken, sessionStore } from "@/lib/auth";
 import { qk } from "@/lib/live/invalidate";
 import { routeStore } from "@/lib/prefs";
@@ -27,7 +28,7 @@ export function useRoute(routeId: string | null) {
 /** Today's delivery plan for the route (none before the first commit: 404 means "no plan yet", not an error). */
 export function useRoutePlan(routeId: string | null) {
   return useQuery({
-    queryKey: ["route-plan", routeId ?? ""],
+    queryKey: qk.plan(routeId ?? ""),
     enabled: !!routeId,
     retry: false,
     queryFn: async () => {
@@ -208,5 +209,75 @@ export function useEvals() {
     queryKey: ["evals"],
     staleTime: 60 * 60_000,
     queryFn: async () => unwrap(await api.GET("/v1/evals", {})),
+  });
+}
+
+/** The distributor and its twin policy (office roles). */
+export function useDistributor() {
+  return useQuery({
+    queryKey: qk.distributor,
+    staleTime: 5 * 60_000,
+    queryFn: async () => unwrap(await api.GET("/v1/distributor")),
+  });
+}
+
+/**
+ * Each shop's consent on the route, as the distributor may see it: whether each kind is live and since when, nothing
+ * more (admin only). One request per shop; a failed one fails the whole read, so a gap never shows as "Not given".
+ */
+export function useRouteConsents(routeId: string | null, shopIds: string[], enabled: boolean) {
+  return useQuery({
+    queryKey: [...qk.consents(routeId ?? ""), shopIds],
+    enabled: !!routeId && enabled && shopIds.length > 0,
+    queryFn: async () =>
+      Object.fromEntries(
+        await Promise.all(
+          shopIds.map(async (id) => [
+            id,
+            unwrap(await api.GET("/v1/shops/{shop_id}/consent-status", { params: { path: { shop_id: id } } })),
+          ]),
+        ),
+      ) as Record<string, ConsentStatus[]>,
+  });
+}
+
+export type StopFailure = {
+  id: string;
+  at: string;
+  shopId: string;
+  reason: string;
+  runOn: string;
+  nextVisitOn: string | null;
+  rescheduled: number;
+  cancelled: number;
+};
+
+/**
+ * Stops the van could not finish on this route, from the `stop.failed` audit rows (admin and accountant). A failed
+ * stop leaves the re-built plan, so the delivery view lists it here. Rows from before p30 carry no shop and are skipped.
+ */
+export function useStopFailures(routeId: string | null) {
+  return useQuery({
+    queryKey: ["stop-failures", routeId ?? ""],
+    enabled: !!routeId,
+    queryFn: async () => {
+      const page = unwrap(await api.GET("/v1/audit-events", { params: { query: { action: "stop.failed", limit: 50 } } }));
+      return page.items.flatMap((a): StopFailure[] => {
+        const d = a.detail as Record<string, unknown>;
+        if (d.route_id !== routeId || typeof d.shop_id !== "string" || typeof d.run_on !== "string") return [];
+        return [
+          {
+            id: a.id,
+            at: a.at,
+            shopId: d.shop_id,
+            reason: String(d.reason ?? "other"),
+            runOn: d.run_on,
+            nextVisitOn: typeof d.next_visit_on === "string" ? d.next_visit_on : null,
+            rescheduled: Array.isArray(d.rescheduled) ? d.rescheduled.length : 0,
+            cancelled: Array.isArray(d.cancelled) ? d.cancelled.length : 0,
+          },
+        ];
+      });
+    },
   });
 }

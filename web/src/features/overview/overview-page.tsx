@@ -11,7 +11,7 @@ import { useCallback, useMemo } from "react";
 import { CountUp } from "@/components/common/count-up";
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel, PanelHeader } from "@/components/common/panel";
-import { SyntheticTag } from "@/components/common/tag";
+import { SyntheticTag, Tag } from "@/components/common/tag";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AgentCycleDetail, AgentCycleOut, MoveOut, RouteTwinOut, TwinLot } from "@/lib/api/types";
@@ -147,9 +147,21 @@ function KpiStrip({ twin, moves, cycle, locale }: { twin?: RouteTwinOut; moves?:
       value: k.movingUnits,
       fmt: count,
       unit: tc("unitsWord", { count: k.movingUnits }),
-      sub: t("kpiMovingSub", { count: k.movingMoves }),
+      sub: k.simulatedMoves ? t("kpiMovingSubSimulated", { count: k.movingMoves }) : t("kpiMovingSub", { count: k.movingMoves }),
     },
-    { label: t("kpiKept"), value: k.keptPaise, fmt: money, sub: t("kpiKeptSub") },
+    {
+      // Our own data only: the agreed moves' approved quantity at the price the receiving shop pays (ADR-025 flag).
+      label: t("kpiAgreed"),
+      value: k.agreedPaise,
+      fmt: money,
+      sub: t("kpiAgreedSub", { from: shortDate(k.window[0], locale), to: shortDate(k.window[1], locale) }),
+      simulated:
+        k.simulatedPaise === 0
+          ? undefined
+          : k.simulatedPaise === k.agreedPaise
+            ? t("kpiAgreedAllSimulated")
+            : t("kpiAgreedSimulated", { amount: money(k.simulatedPaise) }),
+    },
     { label: t("kpiWaiting"), value: k.waiting, fmt: count, sub: t("kpiWaitingSub", { count: k.waiting }) },
     {
       label: t("kpiStockOuts"),
@@ -177,6 +189,12 @@ function KpiStrip({ twin, moves, cycle, locale }: { twin?: RouteTwinOut; moves?:
                   {c.unit ? <span className="ml-1.5 text-title-medium text-on-surface-variant">{c.unit}</span> : null}
                 </dd>
                 <dd className="text-body-small text-on-surface-variant">{c.sub}</dd>
+                {"simulated" in c && c.simulated ? (
+                  <dd className="flex flex-wrap items-center gap-1.5 text-body-small text-on-surface-variant">
+                    <Tag className="border-dashed">{tc("simulated")}</Tag>
+                    {c.simulated}
+                  </dd>
+                ) : null}
               </>
             )}
           </div>

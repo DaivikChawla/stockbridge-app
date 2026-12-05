@@ -100,24 +100,30 @@ export type Kpis = {
   claimLots: number;
   movingUnits: number;
   movingMoves: number;
-  keptPaise: number;
+  /** What the receiving shops pay for the agreed moves (clearance moves at the clearance price). */
+  agreedPaise: number;
+  /** The part of agreedPaise that rests on Simulated yeses from the demo panel (AGENTS.md §5). */
+  simulatedPaise: number;
+  simulatedMoves: number;
+  /** The van days counted: the route's today and the six days after it (ISO days). */
+  window: [string, string];
   waiting: number;
   stockOuts: number;
   stockOutShops: string[];
 };
 
-/** Monday to Sunday of the route's week (ISO days). */
-export function weekOf(isoDay: string): [string, string] {
-  const d = new Date(`${isoDay}T00:00:00Z`);
-  const monday = new Date(d);
-  monday.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-  const sunday = new Date(monday);
-  sunday.setUTCDate(monday.getUTCDate() + 6);
-  return [monday.toISOString().slice(0, 10), sunday.toISOString().slice(0, 10)];
+/**
+ * The route's coming week: its today and the six days after it (ISO days). Not Monday to Sunday: an agent run on a
+ * Sunday plans for Tuesday's van, and a calendar week would count those moves as next week's.
+ */
+export function nextSevenDays(isoDay: string): [string, string] {
+  const end = new Date(`${isoDay}T00:00:00Z`);
+  end.setUTCDate(end.getUTCDate() + 6);
+  return [isoDay, end.toISOString().slice(0, 10)];
 }
 
 export function kpis(twin: RouteTwinOut, moves: MoveOut[], cycle?: AgentCycleDetail | null): Kpis {
-  const [from, to] = weekOf(twin.today);
+  const [from, to] = nextSevenDays(twin.today);
   const moving = moves.filter((m) => MOVING.has(m.status) && !!m.run_on && m.run_on >= from && m.run_on <= to);
   const names = new Map(twin.shops.map((s) => [s.shop_id, s.name]));
   const outs = twin.cells.filter((c) => c.running_out);
@@ -127,7 +133,10 @@ export function kpis(twin: RouteTwinOut, moves: MoveOut[], cycle?: AgentCycleDet
     claimLots: twin.lots.filter((l) => l.risk === "claim").length,
     movingUnits: moving.reduce((n, m) => n + m.approved_qty, 0),
     movingMoves: moving.length,
-    keptPaise: moving.reduce((n, m) => n + m.approved_qty * m.unit_price_paise, 0),
+    agreedPaise: moving.reduce((n, m) => n + m.approved_qty * m.unit_price_paise, 0),
+    simulatedPaise: moving.filter((m) => m.simulated).reduce((n, m) => n + m.approved_qty * m.unit_price_paise, 0),
+    simulatedMoves: moving.filter((m) => m.simulated).length,
+    window: [from, to],
     waiting: (cycle?.requests ?? []).filter((r) => (r as { status?: string }).status === "pending").length,
     stockOuts: outs.length,
     stockOutShops: [...new Set(outs.map((c) => names.get(c.shop_id) ?? ""))].filter(Boolean),
