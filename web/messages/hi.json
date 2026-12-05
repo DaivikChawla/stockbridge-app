@@ -230,7 +230,7 @@
     "refusedDays": "{days, plural, one {# दिन बाकी} other {# दिन बाकी}}",
     "refusedVan": "{days, plural, one {वैन # दिन में आएगी} other {वैन # दिन में आएगी}}",
     "refusedNeed": "{days, plural, one {किसी दुकान को बेचने के लिए # दिन चाहिए} other {किसी दुकान को बेचने के लिए # दिन चाहिए}}",
-    "refusedHand": "भेजने से बस नुकसान खिसकेगा।",
+    "refusedHand": "भेजने से बस नुकसान खिसकेगा, इसलिए क्लेम।",
     "claimSlip": "ब्रांड क्लेम {number}",
     "claimAmount": "{amount}, अकाउंटेंट ब्रांड को भेजेगा",
     "claimStatus": "ड्राफ़्ट",
@@ -250,7 +250,8 @@
     "simulateFailed": "यह जवाब नहीं गया। ऑफ़र शायद बदल गया।",
     "hiddenRole": "रूट बही में दुकानों की बिक्री दर होती है, इसलिए यह आपकी भूमिका के लिए नहीं दिखती।",
     "simulateAskGive": "{shop}: {qty} × {item} दें",
-    "simulateAskTake": "{shop}: {qty} × {item} लें"
+    "simulateAskTake": "{shop}: {qty} × {item} लें",
+    "claimSlipTitle": "ब्रांड क्लेम"
   },
   "lots": {
     "title": "जोखिम वाले लॉट",

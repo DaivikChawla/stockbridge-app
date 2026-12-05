@@ -228,7 +228,7 @@
     "refusedDays": "{days, plural, one {# day left} other {# days left}}",
     "refusedVan": "{days, plural, one {The van comes in # day} other {The van comes in # days}}",
     "refusedNeed": "{days, plural, one {A shop needs # day to sell it} other {A shop needs # days to sell it}}",
-    "refusedHand": "Moving it only moves the loss.",
+    "refusedHand": "Moving it only moves the loss, so it goes to a claim.",
     "claimSlip": "Brand claim {number}",
     "claimAmount": "{amount} for the accountant to send to the brand",
     "claimStatus": "Draft",
@@ -249,7 +249,8 @@
     "hiddenRole": "The route book quotes shops' selling rates, so it isn't shown for your role.",
     "cartonSub": "{count} won't sell at {holder}",
     "simulateAskGive": "{shop}: give {qty} × {item}",
-    "simulateAskTake": "{shop}: take {qty} × {item}"
+    "simulateAskTake": "{shop}: take {qty} × {item}",
+    "claimSlipTitle": "Brand claim"
   },
   "lots": {
     "title": "At-risk lots",

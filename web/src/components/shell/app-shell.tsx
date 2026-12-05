@@ -4,7 +4,7 @@ import { Menu, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -94,8 +94,10 @@ function TopBar() {
 function MobileMenu() {
   const t = useTranslations("nav");
   const path = usePathname();
+  const [open, setOpen] = useState(false);
   return (
-    <Sheet>
+    // Closes when a page is chosen, so the page (not a modal over it) is what screen readers and taps reach.
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <Button variant="ghost" size="icon" className="md:hidden" aria-label={t("openMenu")}>
           <Menu aria-hidden />
@@ -111,9 +113,10 @@ function MobileMenu() {
               key={href}
               href={href}
               aria-current={path.startsWith(href) ? "page" : undefined}
+              onClick={() => setOpen(false)}
               className={cn(
-                "flex h-touch-target items-center gap-3 rounded-full px-4 text-label-large text-on-surface-variant hover:bg-on-surface/8",
-                path.startsWith(href) && "bg-secondary-container text-on-secondary-container",
+                "flex h-touch-target items-center gap-3 rounded-button px-4 text-label-large text-on-surface-variant hover:bg-on-surface/8",
+                path.startsWith(href) && "bg-primary text-on-primary hover:bg-primary",
               )}
             >
               <Icon aria-hidden className="size-5" />

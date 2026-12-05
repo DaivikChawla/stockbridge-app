@@ -68,9 +68,18 @@ export function BookPage() {
   const book = useMemo(() => (cycle ? buildBook(cycle) : []), [cycle]);
   const wanted = params.get("lot");
   const selected = book.find((l) => l.lotId === wanted) ?? book.find((l) => l.status === "waiting") ?? book[0];
+  const reduce = useReducedMotion();
   const select = useCallback(
-    (lotId: string) => router.replace(`${path}?lot=${lotId}`, { scroll: false }),
-    [router, path],
+    (lotId: string) => {
+      router.replace(`${path}?lot=${lotId}`, { scroll: false });
+      // Below the two-column layout the carton sits under the list: take the eye to it.
+      if (window.matchMedia("(max-width: 1023px)").matches) {
+        requestAnimationFrame(() =>
+          document.getElementById("lot-title")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }),
+        );
+      }
+    },
+    [router, path, reduce],
   );
 
   const failed = a.cycles.isError || a.cycle.isError;
@@ -283,7 +292,7 @@ function LotDetail({ lot, names, twin }: { lot: BookLot; names: Names; twin?: Ro
       <Hand>
         {t("handDies", { count: lot.unsold, holder })}{" "}
         {refused
-          ? t("refusedHand")
+          ? null
           : short <= 0
             ? t("handPlaced")
             : lot.waitingOwners > 0
@@ -360,11 +369,12 @@ function Refusal({ lot, twin }: { lot: BookLot; twin?: RouteTwinOut }) {
         </h3>
         <ul className="mt-2 flex flex-col">
           {rows.map((r) => (
-            <li key={r} className="border-b border-rule py-2 text-body-large text-on-surface last:border-b-0">
+            <li key={r} className="border-b border-rule py-2 text-body-large text-on-surface">
               {r}
             </li>
           ))}
         </ul>
+        <p className="mt-3 text-title-medium text-on-surface">{t("refusedHand")}</p>
       </Panel>
       <section
         aria-label={doc.data ? t("claimSlip", { number: doc.data.number }) : undefined}
@@ -373,7 +383,10 @@ function Refusal({ lot, twin }: { lot: BookLot; twin?: RouteTwinOut }) {
         {doc.data ? (
           <>
             <div className="flex items-start justify-between gap-3">
-              <p className="font-wide text-title-large font-extrabold">{t("claimSlip", { number: doc.data.number })}</p>
+              <p className="flex flex-col">
+                <span className="text-title-medium">{t("claimSlipTitle")}</span>
+                <span className="font-code text-headline-small">{doc.data.number}</span>
+              </p>
               <Tag>{t("claimStatus")}</Tag>
             </div>
             <p className="mt-3 font-wide text-headline-medium font-extrabold tabular-figures">
@@ -419,12 +432,14 @@ function Rounds({ cycle, locale }: { cycle: AgentCycleDetail; locale: Locale }) 
               <span className="w-20 font-code text-label-large text-on-surface-variant">
                 {r.at ? clock(r.at, locale) : ""}
               </span>
-              <span className="min-w-0 flex-1 text-body-large text-on-surface">
+              <span className="order-last min-w-0 basis-full text-body-large text-on-surface sm:order-none sm:basis-0 sm:flex-1">
                 {r.round === 1
                   ? t("roundFirst", { moves: r.moves, asked: r.asked })
-                  : t("roundNext", { answers: r.declined + r.partial, moves: r.moves })}
+                  : t("roundNext", { answers: r.triggers, moves: r.moves })}
               </span>
-              <Hand as="span">{t("roundMs", { ms: format.number(r.solveMs) })}</Hand>
+              <Hand as="span" className="ml-auto">
+                {t("roundMs", { ms: format.number(r.solveMs) })}
+              </Hand>
             </motion.li>
           );
         })}

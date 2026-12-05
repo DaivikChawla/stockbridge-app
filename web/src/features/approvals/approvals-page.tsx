@@ -35,6 +35,8 @@ export function ApprovalsPage() {
     [twin.data],
   );
   const rounds = [...new Set(rows.map((r) => r.round))];
+  const lotOf = new Map((cycle?.requests ?? []).map((q) => [q.id, q.lot_id]));
+  const itemFor = (r: ApprovalRow) => r.item ?? lotItem.get(lotOf.get(r.id) ?? "") ?? "";
   const asked = rows.filter((r) => r.asked);
   const waiting = asked.filter((r) => r.stamp.kind === "waiting").length;
   const answered = asked.filter((r) => r.answeredAt).length;
@@ -66,7 +68,8 @@ export function ApprovalsPage() {
           <p role="status" className="text-title-medium text-on-surface">
             {t("summary", { asked: asked.length, answered, waiting })}
           </p>
-          <Panel className="overflow-x-auto">
+          <PhoneList rounds={rounds} rows={rows} shopName={names.shop} itemOf={(r) => itemFor(r)} locale={locale} />
+          <Panel className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-4xl text-left">
               <thead className="border-b border-outline-variant text-title-small text-on-surface-variant">
                 <tr>
@@ -93,7 +96,7 @@ export function ApprovalsPage() {
                           key={r.id}
                           r={r}
                           shop={names.shop(r.shopId)}
-                          item={r.item ?? lotItem.get(cycle!.requests.find((q) => q.id === r.id)?.lot_id ?? "") ?? ""}
+                          item={itemFor(r)}
                           locale={locale}
                           simulatedLabel={tc("simulated")}
                         />
@@ -169,5 +172,54 @@ function Row({
         ) : null}
       </td>
     </tr>
+  );
+}
+
+/** Phones: one stacked entry per question, so the answer stamp is never off screen. */
+function PhoneList({
+  rounds,
+  rows,
+  shopName,
+  itemOf,
+  locale,
+}: {
+  rounds: number[];
+  rows: ApprovalRow[];
+  shopName: (id: string) => string;
+  itemOf: (r: ApprovalRow) => string;
+  locale: Locale;
+}) {
+  const t = useTranslations("approvals");
+  return (
+    <div className="flex flex-col gap-4 md:hidden">
+      {rounds.map((round) => (
+        <Panel key={round} aria-label={t("round", { round })}>
+          <h2 className="border-b border-outline-variant px-4 py-2 font-wide text-title-medium font-extrabold text-on-surface">
+            {t("round", { round })}
+          </h2>
+          <ul>
+            {rows
+              .filter((r) => r.round === round)
+              .map((r) => (
+                <li key={r.id} className="flex items-center gap-3 border-b border-rule px-4 py-3 last:border-b-0">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-title-medium text-on-surface">{shopName(r.shopId)}</p>
+                    <p className="text-body-medium text-on-surface tabular-figures">
+                      {r.kind === "give" ? t("give", { qty: r.qty, item: itemOf(r) }) : t("take", { qty: r.qty, item: itemOf(r) })}
+                    </p>
+                    <p className="text-body-small text-on-surface-variant tabular-figures">
+                      {r.asked ? (r.whatsapp ? `${t("channelApp")}, ${t("channelWhatsapp")}` : t("channelApp")) : t("notAsked")}
+                      {" · "}
+                      {clock(r.askedAt, locale)}
+                      {r.answeredAt ? `, ${clock(r.answeredAt, locale)}` : ""}
+                    </p>
+                  </div>
+                  <RubberStamp stamp={r.stamp} size="sm" />
+                </li>
+              ))}
+          </ul>
+        </Panel>
+      ))}
+    </div>
   );
 }

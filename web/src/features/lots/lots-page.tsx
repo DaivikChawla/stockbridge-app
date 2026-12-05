@@ -101,14 +101,47 @@ export function LotsPage() {
           <Segmented
             label={t("filterLabel")}
             value={filter}
-            options={FILTERS.map((f) => ({
+            options={FILTERS.filter((f) => f === "all" || f === filter || risky.some((l) => l.risk === f)).map((f) => ({
               value: f,
               label: f === "all" ? t("all") : t(f),
               count: f === "all" ? risky.length : risky.filter((l) => l.risk === f).length,
             }))}
             onChange={(v) => setQuery({ show: v === "all" ? null : v })}
           />
-          <Panel className="overflow-x-auto">
+          <Panel className="md:hidden">
+            <ul>
+              {shown.map((l) => (
+                <li key={l.lot_id} className="border-b border-rule last:border-b-0">
+                  <button
+                    type="button"
+                    onClick={() => setQuery({ lot: l.lot_id })}
+                    className="flex w-full items-start gap-3 px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span className="text-title-medium text-on-surface">
+                        {l.item_name} {l.pack}
+                      </span>
+                      <span className="text-body-small text-on-surface-variant">
+                        <span className="font-code text-label-large text-on-surface">{l.batch_code}</span> · {names.shop(l.shop_id)} ·{" "}
+                        {shortDate(l.expiry_on, locale)}
+                      </span>
+                      <span className="flex flex-wrap items-center gap-2">
+                        <FateTag fate={refused(l.risk) ? "claim" : "expire"} />
+                        <span className="text-label-large text-on-surface">{t(l.risk)}</span>
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 flex-col items-end">
+                      <span className="text-title-large text-on-surface tabular-figures">{rupees(l.value_at_risk_paise, locale)}</span>
+                      <span className="text-body-small text-on-surface-variant tabular-figures">
+                        {t("colUnsold")} {unsoldOf(l)}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+          <Panel className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-4xl text-left">
               <thead className="border-b border-outline-variant text-title-small text-on-surface-variant">
                 <tr>

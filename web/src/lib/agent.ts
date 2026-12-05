@@ -202,6 +202,8 @@ export type RoundRow = {
   partial: number;
   /** Lots whose holder already said yes, so the agent did not ask again this round. */
   carried: number;
+  /** The noes and smaller yeses (answers to the round before) that made the agent plan this round. */
+  triggers: number;
 };
 
 /** "How the plan changed": one row per planning round, from the proposals and the trace. */
@@ -227,6 +229,9 @@ export function roundRows(cycle: AgentCycleDetail): RoundRow[] {
         declined: inRound.filter((t) => t.step === "decline").length,
         partial: inRound.filter((t) => t.step === "partial").length,
         carried: carriedLots.size,
+        triggers: cycle.trace.filter(
+          (t) => t.round === p.round - 1 && (t.step === "decline" || t.step === "partial" || t.step === "expire"),
+        ).length,
       };
     });
 }

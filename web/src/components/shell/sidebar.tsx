@@ -32,8 +32,8 @@ export function Sidebar() {
               href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex h-touch-target items-center gap-3 rounded-full px-4 text-label-large text-on-surface-variant outline-none transition-colors duration-(--sb-duration-short) hover:bg-on-surface/8 focus-visible:ring-2 focus-visible:ring-ring md:justify-center md:px-0 xl:justify-start xl:px-4",
-                active && "bg-secondary-container text-on-secondary-container hover:bg-secondary-container",
+                "flex h-touch-target items-center gap-3 rounded-button px-4 text-label-large text-on-surface-variant outline-none transition-colors duration-(--sb-duration-short) hover:bg-on-surface/8 focus-visible:ring-2 focus-visible:ring-ring md:justify-center md:px-0 xl:justify-start xl:px-4",
+                active && "bg-primary text-on-primary hover:bg-primary",
               )}
             >
               <Icon aria-hidden className="size-5 shrink-0" />
