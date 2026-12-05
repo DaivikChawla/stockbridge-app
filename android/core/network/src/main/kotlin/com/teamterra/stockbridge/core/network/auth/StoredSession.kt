@@ -16,5 +16,5 @@ data class StoredSession(
     val role: String,
     val shopIds: List<String> = emptyList(),
     val routeIds: List<String> = emptyList(),
-    val simulatedOtp: Boolean = false,
+    val simulatedOtp: Boolean = false
 )

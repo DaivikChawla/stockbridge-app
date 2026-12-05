@@ -26,7 +26,7 @@ spotless {
         targetExclude(
             "**/build/**",
             "**/core/designsystem/src/main/kotlin/com/teamterra/stockbridge/core/designsystem/theme/**",
-            "**/core/model/src/main/kotlin/com/teamterra/stockbridge/core/model/api/**",
+            "**/core/model/src/main/kotlin/com/teamterra/stockbridge/core/model/api/**"
         )
         ktlint(libs.versions.ktlint.get())
     }

@@ -6,7 +6,7 @@ import androidx.core.os.LocaleListCompat
 /** The app's own language (Android per-app languages; AppCompat stores it on Android 10 to 12). English first. */
 enum class AppLanguage(val tag: String) {
     English("en"),
-    Hindi("hi"),
+    Hindi("hi")
     ;
 
     companion object {

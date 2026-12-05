@@ -8,6 +8,7 @@ import com.teamterra.stockbridge.core.testing.EventFixtures
 import com.teamterra.stockbridge.core.testing.FakeCursorStore
 import com.teamterra.stockbridge.core.testing.FakeTokenStore
 import com.teamterra.stockbridge.core.testing.testSession
+import java.util.Collections
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -25,7 +26,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.util.Collections
 
 class EventStreamTest {
     private lateinit var server: FakeStreamServer
@@ -53,7 +53,7 @@ class EventStreamTest {
         cursorStore = cursors,
         sessionEvents = sessionEvents,
         backoff = Backoff(baseMs = 20, maxMs = 50),
-        silenceTimeoutMs = silenceMs,
+        silenceTimeoutMs = silenceMs
     )
 
     /** Records what the stream asks the app to do. */

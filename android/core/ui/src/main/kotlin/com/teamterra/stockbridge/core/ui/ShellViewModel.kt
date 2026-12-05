@@ -9,11 +9,11 @@ import com.teamterra.stockbridge.core.data.settings.SettingsRepository
 import com.teamterra.stockbridge.core.data.settings.ThemeMode
 import com.teamterra.stockbridge.core.network.realtime.StreamState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /** App-wide state for the shell: settings (theme), connection, and the live stream. */
 @HiltViewModel
@@ -22,7 +22,7 @@ class ShellViewModel
 constructor(
     private val settingsRepository: SettingsRepository,
     realtime: RealtimeRepository,
-    networkMonitor: NetworkMonitor,
+    networkMonitor: NetworkMonitor
 ) : ViewModel() {
     val settings: StateFlow<AppSettings?> =
         settingsRepository.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)

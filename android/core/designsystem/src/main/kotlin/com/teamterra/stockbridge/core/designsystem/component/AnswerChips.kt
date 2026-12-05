@@ -35,9 +35,13 @@ fun AnswerChips(options: List<String>, selected: Int?, onSelect: (Int) -> Unit, 
                 shape = animatedSelectionShape(isSelected),
                 color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
                 contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.heightIn(min = spacing.touchTarget).semantics { role = Role.RadioButton },
+                modifier = Modifier.heightIn(min = spacing.touchTarget).semantics { role = Role.RadioButton }
             ) {
-                Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = spacing.xl, vertical = spacing.m))
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = spacing.xl, vertical = spacing.m)
+                )
             }
         }
     }

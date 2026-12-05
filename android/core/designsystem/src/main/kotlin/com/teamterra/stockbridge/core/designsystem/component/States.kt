@@ -38,7 +38,7 @@ fun ErrorState(title: String, body: String, modifier: Modifier = Modifier, onRet
         R.drawable.sb_ic_cloud_off,
         MaterialTheme.colorScheme.errorContainer,
         MaterialTheme.colorScheme.onErrorContainer,
-        modifier,
+        modifier
     ) {
         if (onRetry != null) StockbridgeButton(stringResource(R.string.sb_retry), onRetry, kind = ButtonKind.Text)
     }
@@ -62,7 +62,7 @@ private fun StateBlock(
     container: androidx.compose.ui.graphics.Color,
     content: androidx.compose.ui.graphics.Color,
     modifier: Modifier,
-    action: @Composable () -> Unit = {},
+    action: @Composable () -> Unit = {}
 ) {
     val spacing = StockbridgeTheme.spacing
     Surface(color = container, contentColor = content, shape = StockbridgeShapeTokens.card, modifier = modifier.fillMaxWidth()) {

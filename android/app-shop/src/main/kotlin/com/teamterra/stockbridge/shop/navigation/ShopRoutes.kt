@@ -44,5 +44,5 @@ val ShopPlaceholders: List<Placeholder> =
         Placeholder(Manual, R.string.dest_manual, R.string.purpose_manual, 21),
         Placeholder(Khata, R.string.dest_khata, R.string.purpose_khata, 23),
         Placeholder(Reorder, R.string.dest_reorder, R.string.purpose_reorder, 23),
-        Placeholder(Report, R.string.dest_report, R.string.purpose_report, 24),
+        Placeholder(Report, R.string.dest_report, R.string.purpose_report, 24)
     )

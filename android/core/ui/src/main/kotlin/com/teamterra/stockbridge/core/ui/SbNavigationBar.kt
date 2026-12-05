@@ -43,7 +43,7 @@ fun SbNavigationBar(items: List<NavItem>, modifier: Modifier = Modifier) {
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .padding(horizontal = spacing.xs, vertical = spacing.xs)
                     .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
         ) {
             items.forEach { item ->
                 Surface(
@@ -53,19 +53,20 @@ fun SbNavigationBar(items: List<NavItem>, modifier: Modifier = Modifier) {
                     color = if (item.selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
                     contentColor =
                         if (item.selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f).heightIn(min = spacing.touchTarget).semantics { role = Role.Tab },
+                    modifier = Modifier.weight(1f).heightIn(min = spacing.touchTarget).semantics { role = Role.Tab }
                 ) {
                     Column(
                         modifier = Modifier.padding(vertical = spacing.s),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xxs)
                     ) {
                         Icon(painterResource(item.icon), contentDescription = null)
+                        val type = MaterialTheme.typography
                         Text(
                             item.label,
-                            style = if (item.selected) MaterialTheme.typography.labelMediumEmphasized else MaterialTheme.typography.labelMedium,
+                            style = if (item.selected) type.labelMediumEmphasized else type.labelMedium,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }

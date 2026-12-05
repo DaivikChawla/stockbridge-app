@@ -30,7 +30,7 @@ fun StockbridgeButton(
     modifier: Modifier = Modifier,
     kind: ButtonKind = ButtonKind.Filled,
     enabled: Boolean = true,
-    confirms: Boolean = false,
+    confirms: Boolean = false
 ) {
     val haptics = LocalHapticFeedback.current
     val click = {

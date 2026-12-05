@@ -10,6 +10,7 @@ import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -18,7 +19,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.concurrent.atomic.AtomicLong
 
 /**
  * The live event stream for one shop or route (ARCHITECTURE sections 5.1 and 5.4).
@@ -37,7 +37,7 @@ class EventStream(
     private val sessionEvents: SessionEvents,
     private val backoff: Backoff = Backoff(),
     private val silenceTimeoutMs: Long = DEFAULT_SILENCE_TIMEOUT_MS,
-    private val clock: () -> Long = System::currentTimeMillis,
+    private val clock: () -> Long = System::currentTimeMillis
 ) {
     private val mutableState = MutableStateFlow<StreamState>(StreamState.Idle)
     val state: StateFlow<StreamState> = mutableState.asStateFlow()
@@ -110,7 +110,7 @@ class EventStream(
         private val socket: DefaultClientWebSocketSession,
         private val key: String,
         private val target: StreamTarget,
-        private val handler: StreamHandler,
+        private val handler: StreamHandler
     ) {
         private var cursor: StreamCursor? = null
         private var floorSeq = Int.MIN_VALUE

@@ -25,6 +25,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.teamterra.stockbridge.core.data.settings.ThemeMode
+import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.EmptyState
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgePreviews
 import com.teamterra.stockbridge.core.designsystem.component.Wordmark
@@ -39,7 +40,6 @@ import com.teamterra.stockbridge.core.ui.SettingsScreen
 import com.teamterra.stockbridge.core.ui.ShellViewModel
 import com.teamterra.stockbridge.delivery.DebugMenu
 import com.teamterra.stockbridge.delivery.R
-import com.teamterra.stockbridge.core.designsystem.R as DsR
 
 /** The delivery app is one flow, with no bottom bar: Today, Route, Stop. Settings and Day end are in the overflow menu. */
 @Composable
@@ -71,7 +71,7 @@ fun DeliveryApp(shell: ShellViewModel) {
                 onTheme = shell::setTheme,
                 onBack = back,
                 onOpenCatalogue = { nav.navigate(Catalogue) },
-                onOpenDebug = if (DebugMenu != null) ({ nav.navigate(Debug) }) else null,
+                onOpenDebug = if (DebugMenu != null) ({ nav.navigate(Debug) }) else null
             )
         }
         composable<Catalogue> { CatalogueScreen(onBack = back) }
@@ -108,11 +108,11 @@ private fun TodayContent(stream: StreamState, online: Boolean, open: (Any) -> Un
                     })
                 }
             }
-        },
+        }
     ) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(spacing.gutter),
-            verticalArrangement = Arrangement.spacedBy(spacing.m),
+            verticalArrangement = Arrangement.spacedBy(spacing.m)
         ) {
             Wordmark()
             ConnectionStatus(stream, online)

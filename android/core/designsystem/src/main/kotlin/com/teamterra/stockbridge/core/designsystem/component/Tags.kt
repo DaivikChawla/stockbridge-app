@@ -65,7 +65,7 @@ private fun Tag(text: String, @DrawableRes icon: Int, container: Color, content:
         Row(
             modifier = Modifier.padding(horizontal = spacing.s, vertical = spacing.xs),
             horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(TagIconSize))
             Text(text, style = MaterialTheme.typography.labelLarge)

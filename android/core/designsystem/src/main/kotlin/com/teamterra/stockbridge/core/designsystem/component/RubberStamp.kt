@@ -74,13 +74,13 @@ fun RubberStamp(text: String, tone: StampTone, modifier: Modifier = Modifier, la
                             drawRoundRect(
                                 color = ink,
                                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(width * 2),
-                                style = Stroke(width = width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(width * 3, width * 2))),
+                                style = Stroke(width = width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(width * 3, width * 2)))
                             )
                         }
                     } else {
                         Modifier.border(stroke, ink, StockbridgeShapeTokens.badge)
-                    },
-                ).padding(horizontal = StockbridgeTheme.spacing.m, vertical = StockbridgeTheme.spacing.xs),
+                    }
+                ).padding(horizontal = StockbridgeTheme.spacing.m, vertical = StockbridgeTheme.spacing.xs)
     ) {
         Text(text = text.uppercase(), style = StockbridgeTextRoles.stamp, color = ink)
     }

@@ -58,7 +58,7 @@ fun DebugScreen(onBack: () -> Unit, viewModel: DebugViewModel = hiltViewModel())
         LazyColumn(
             modifier = Modifier.padding(padding).fillMaxWidth(),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(spacing.gutter),
-            verticalArrangement = Arrangement.spacedBy(spacing.m),
+            verticalArrangement = Arrangement.spacedBy(spacing.m)
         ) {
             settings?.let { s ->
                 item { EnvironmentSection(s, viewModel::setEnvironment, viewModel::setLocalUrl) }
@@ -78,7 +78,15 @@ fun DebugScreen(onBack: () -> Unit, viewModel: DebugViewModel = hiltViewModel())
                     }
                 }
             }
-            item { Text(stringResource(R.string.debug_event_log), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() }) }
+            item {
+                Text(
+                    stringResource(R.string.debug_event_log),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.semantics {
+                        heading()
+                    }
+                )
+            }
             if (events.isEmpty()) {
                 item { EmptyState(stringResource(R.string.debug_no_events_title), stringResource(R.string.debug_no_events_body)) }
             }
@@ -94,7 +102,7 @@ private fun EnvironmentSection(settings: AppSettings, onEnvironment: (Environmen
         AnswerChips(
             options = listOf(stringResource(R.string.debug_env_local), stringResource(R.string.debug_env_azure)),
             selected = EnvironmentId.entries.indexOf(settings.environment),
-            onSelect = { onEnvironment(EnvironmentId.entries[it]) },
+            onSelect = { onEnvironment(EnvironmentId.entries[it]) }
         )
         if (!settings.azureConfigured) Text(stringResource(R.string.debug_azure_missing), style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(
@@ -103,7 +111,7 @@ private fun EnvironmentSection(settings: AppSettings, onEnvironment: (Environmen
             label = { Text(stringResource(R.string.debug_local_url)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth()
         )
         StockbridgeButton(stringResource(R.string.debug_save_url), { onLocalUrl(url) }, kind = ButtonKind.Outlined)
         Text(stringResource(R.string.debug_using, settings.baseUrl), style = MaterialTheme.typography.bodySmall)
@@ -114,7 +122,11 @@ private fun EnvironmentSection(settings: AppSettings, onEnvironment: (Environmen
 private fun DemoModeSection(on: Boolean, onChange: (Boolean) -> Unit) {
     Section(stringResource(R.string.debug_demo_mode)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.s)) {
-            Text(stringResource(R.string.debug_simulated_payments), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(
+                stringResource(R.string.debug_simulated_payments),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f)
+            )
             SimulatedTag()
             Switch(checked = on, onCheckedChange = onChange)
         }
@@ -129,7 +141,7 @@ private fun SignInSection(session: StoredSession?, step: SignInStep, viewModel: 
         if (session != null) {
             Text(
                 stringResource(R.string.debug_signed_in, session.role, session.shopIds.size, session.routeIds.size),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium
             )
             if (session.simulatedOtp) SimulatedTag()
             StockbridgeButton(stringResource(R.string.debug_sign_out), viewModel::signOut, kind = ButtonKind.Outlined)
@@ -143,7 +155,7 @@ private fun SignInSection(session: StoredSession?, step: SignInStep, viewModel: 
                     label = { Text(stringResource(R.string.debug_code)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
                 )
                 StockbridgeButton(stringResource(R.string.debug_verify), { viewModel.verify(step.phone, code) })
             }
@@ -155,12 +167,12 @@ private fun SignInSection(session: StoredSession?, step: SignInStep, viewModel: 
                     label = { Text(stringResource(R.string.debug_phone)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
                 )
                 StockbridgeButton(
                     stringResource(R.string.debug_send_code),
                     { viewModel.requestCode(phone) },
-                    enabled = step !is SignInStep.Working && phone.isNotBlank(),
+                    enabled = step !is SignInStep.Working && phone.isNotBlank()
                 )
                 if (step is SignInStep.Failed) Text(describe(step.error), color = MaterialTheme.colorScheme.error)
             }
@@ -173,7 +185,7 @@ private fun EventRow(event: EventOut) {
     Column {
         Text(
             stringResource(R.string.debug_event_line, event.seq, event.type.name, event.entity),
-            style = MaterialTheme.typography.bodyMedium.tabularFigures(),
+            style = MaterialTheme.typography.bodyMedium.tabularFigures()
         )
         Text(event.occurredAt, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         HorizontalDivider(color = StockbridgeTheme.colors.rule)

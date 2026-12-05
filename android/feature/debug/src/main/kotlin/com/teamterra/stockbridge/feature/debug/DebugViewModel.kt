@@ -14,13 +14,13 @@ import com.teamterra.stockbridge.core.network.http.ApiError
 import com.teamterra.stockbridge.core.network.http.ApiResult
 import com.teamterra.stockbridge.core.network.realtime.StreamState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /** What the demo sign-in is doing. */
 sealed interface SignInStep {
@@ -40,7 +40,7 @@ constructor(
     private val settingsRepository: SettingsRepository,
     private val sessions: SessionRepository,
     private val realtime: RealtimeRepository,
-    outbox: Outbox,
+    outbox: Outbox
 ) : ViewModel() {
     private val stop = SharingStarted.WhileSubscribed(STOP_MS)
     val settings: StateFlow<AppSettings?> = settingsRepository.settings.stateIn(viewModelScope, stop, null)

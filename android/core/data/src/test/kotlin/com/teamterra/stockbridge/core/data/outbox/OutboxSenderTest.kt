@@ -45,7 +45,11 @@ class OutboxSenderTest {
     private val tokens = FakeTokenStore(testSession(base, userId = "owner-1"))
     private val sentKeys = mutableListOf<String>()
     private val answers = ArrayDeque<ApiResult<Unit>>()
-    private val sender = OutboxSender(dao, { row -> sentKeys += row.idempotencyKey; answers.removeFirstOrNull() ?: ApiResult.Ok(Unit) }, tokens)
+    private val sender =
+        OutboxSender(dao, { row ->
+            sentKeys += row.idempotencyKey
+            answers.removeFirstOrNull() ?: ApiResult.Ok(Unit)
+        }, tokens)
 
     private suspend fun row(kind: OutboxKind = OutboxKind.Sale, user: String = "owner-1", key: String = "k${dao.rows.value.size + 1}") =
         dao.insert(
@@ -59,11 +63,12 @@ class OutboxSenderTest {
                 path = "/v1/sales",
                 bodyJson = "{}",
                 idempotencyKey = key,
-                createdAt = 0,
-            ),
+                createdAt = 0
+            )
         )
 
-    private fun http(status: Int, code: String) = ApiResult.Failure(ApiError.Http(status, Problem(title = code, status = status, code = code)))
+    private fun http(status: Int, code: String) =
+        ApiResult.Failure(ApiError.Http(status, Problem(title = code, status = status, code = code)))
 
     @Test
     fun sendsOnlyTheSignedInUsersRowsInOrder() = runTest {

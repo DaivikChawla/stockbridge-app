@@ -27,6 +27,6 @@ fun SbTopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable R
             }
         },
         actions = actions,
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
     )
 }

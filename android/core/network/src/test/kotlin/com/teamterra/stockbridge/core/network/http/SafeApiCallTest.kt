@@ -15,6 +15,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import java.io.IOException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -23,7 +24,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
 
 class SafeApiCallTest {
     private val json = headersOf(HttpHeaders.ContentType, "application/json")
@@ -33,7 +33,7 @@ class SafeApiCallTest {
         MockEngine { request ->
             seen += request.headers[HttpHeaders.Authorization]
             respond(body, status, json)
-        },
+        }
     ) {
         install(ContentNegotiation) { json(StockbridgeJson) }
         install(AuthPlugin) {

@@ -11,11 +11,8 @@ import dagger.assisted.AssistedInject
 @HiltWorker
 class OutboxWorker
 @AssistedInject
-constructor(
-    @Assisted context: Context,
-    @Assisted params: WorkerParameters,
-    private val outbox: Outbox,
-) : CoroutineWorker(context, params) {
+constructor(@Assisted context: Context, @Assisted params: WorkerParameters, private val outbox: Outbox) :
+    CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val result = outbox.drainOnce()
         return when {

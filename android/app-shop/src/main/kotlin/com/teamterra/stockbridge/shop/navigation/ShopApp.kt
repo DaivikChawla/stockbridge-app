@@ -28,6 +28,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.teamterra.stockbridge.core.data.settings.ThemeMode
+import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.EmptyState
 import com.teamterra.stockbridge.core.designsystem.component.Wordmark
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
@@ -43,7 +44,6 @@ import com.teamterra.stockbridge.core.ui.SettingsScreen
 import com.teamterra.stockbridge.core.ui.ShellViewModel
 import com.teamterra.stockbridge.shop.DebugMenu
 import com.teamterra.stockbridge.shop.R
-import com.teamterra.stockbridge.core.designsystem.R as DsR
 
 private data class TopLevel(val route: Any, val label: Int, val icon: Int)
 
@@ -53,7 +53,7 @@ private val TopLevels =
         TopLevel(Counter, R.string.dest_counter, DsR.drawable.sb_ic_point_of_sale),
         TopLevel(Requests, R.string.dest_requests, DsR.drawable.sb_ic_inbox),
         TopLevel(Stock, R.string.dest_stock, DsR.drawable.sb_ic_inventory_2),
-        TopLevel(Bills, R.string.dest_bills, DsR.drawable.sb_ic_receipt_long),
+        TopLevel(Bills, R.string.dest_bills, DsR.drawable.sb_ic_receipt_long)
     )
 
 /** The shop app: five destinations in the bottom bar; Khata, Reorder, the report and Settings open from Home. */
@@ -74,12 +74,12 @@ fun ShopApp(shell: ShellViewModel) {
                             label = stringResource(top.label),
                             icon = top.icon,
                             selected = destination?.hierarchy?.any { it.hasRoute(top.route::class) } == true,
-                            onClick = { nav.navigateTopLevel(top.route) },
+                            onClick = { nav.navigateTopLevel(top.route) }
                         )
-                    },
+                    }
                 )
             }
-        },
+        }
     ) { padding ->
         ShopNavHost(nav, shell, Modifier.padding(padding).consumeWindowInsets(padding))
     }
@@ -111,7 +111,7 @@ private fun ShopNavHost(nav: NavHostController, shell: ShellViewModel, modifier:
                 onTheme = shell::setTheme,
                 onBack = { nav.popBackStack() },
                 onOpenCatalogue = { nav.navigate(Catalogue) },
-                onOpenDebug = if (DebugMenu != null) ({ nav.navigate(Debug) }) else null,
+                onOpenDebug = if (DebugMenu != null) ({ nav.navigate(Debug) }) else null
             )
         }
         composable<Catalogue> { CatalogueScreen(onBack = { nav.popBackStack() }) }
@@ -142,11 +142,11 @@ private fun HomeContent(stream: StreamState, online: Boolean, open: (Any) -> Uni
                     Icon(painterResource(DsR.drawable.sb_ic_settings), contentDescription = stringResource(R.string.dest_settings))
                 }
             }
-        },
+        }
     ) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(PaddingValues(spacing.gutter)),
-            verticalArrangement = Arrangement.spacedBy(spacing.m),
+            verticalArrangement = Arrangement.spacedBy(spacing.m)
         ) {
             Wordmark()
             ConnectionStatus(stream, online)

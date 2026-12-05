@@ -22,12 +22,12 @@ fun PlaceholderScreen(title: String, purpose: String, prompt: Int, onBack: (() -
     Scaffold(modifier = modifier, topBar = { SbTopBar(title, onBack) }) { padding ->
         Column(
             Modifier.padding(padding).padding(StockbridgeTheme.spacing.gutter),
-            verticalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.m),
+            verticalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.m)
         ) {
             Text(purpose, style = MaterialTheme.typography.bodyLarge)
             EmptyState(
                 title = stringResource(R.string.ui_placeholder_title),
-                body = stringResource(R.string.ui_placeholder_body, prompt),
+                body = stringResource(R.string.ui_placeholder_body, prompt)
             )
         }
     }
@@ -41,7 +41,7 @@ private fun PlaceholderPreview() {
             title = stringResource(R.string.ui_back),
             purpose = stringResource(R.string.ui_placeholder_title),
             prompt = 22,
-            onBack = {},
+            onBack = {}
         )
     }
 }

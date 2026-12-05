@@ -18,6 +18,6 @@ fun Wordmark(modifier: Modifier = Modifier, height: Dp = 28.dp) {
         painter = painterResource(R.drawable.sb_wordmark),
         contentDescription = stringResource(R.string.sb_wordmark),
         tint = StockbridgeTheme.colors.ink,
-        modifier = modifier.height(height),
+        modifier = modifier.height(height)
     )
 }

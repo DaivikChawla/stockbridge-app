@@ -30,11 +30,11 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.Multibinds
 import io.ktor.client.HttpClient
+import javax.inject.Qualifier
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import javax.inject.Qualifier
-import javax.inject.Singleton
 
 /** A scope that lives as long as the process, for work that must outlive a screen (outbox, live stream). */
 @Qualifier
@@ -87,13 +87,13 @@ object DataModule {
         dao: OutboxDao,
         client: HttpClient,
         tokenStore: TokenStore,
-        @ApplicationScope scope: CoroutineScope,
+        @ApplicationScope scope: CoroutineScope
     ): Outbox = Outbox(
         dao = dao,
         sender = OutboxSender(dao, KtorOutboxTransport(client), tokenStore),
         tokenStore = tokenStore,
         workManager = WorkManager.getInstance(context),
-        scope = scope,
+        scope = scope
     )
 
     @Provides
@@ -105,7 +105,7 @@ object DataModule {
         cache: CacheDao,
         networkMonitor: NetworkMonitor,
         loaders: Set<@JvmSuppressWildcards SnapshotLoader>,
-        @ApplicationScope scope: CoroutineScope,
+        @ApplicationScope scope: CoroutineScope
     ): RealtimeRepository = RealtimeRepository(stream, tokenStore, outbox, cache, networkMonitor, loaders, scope, EventLog())
 
     @Provides

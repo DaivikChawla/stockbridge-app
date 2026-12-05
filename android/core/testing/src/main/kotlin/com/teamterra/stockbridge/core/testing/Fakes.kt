@@ -4,9 +4,9 @@ import com.teamterra.stockbridge.core.network.auth.StoredSession
 import com.teamterra.stockbridge.core.network.auth.TokenStore
 import com.teamterra.stockbridge.core.network.realtime.CursorStore
 import com.teamterra.stockbridge.core.network.realtime.StreamCursor
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import java.util.concurrent.ConcurrentHashMap
 
 class FakeTokenStore(initial: StoredSession? = null) : TokenStore {
     private val state = MutableStateFlow(initial)
@@ -44,5 +44,5 @@ fun testSession(baseUrl: String, userId: String = "user-1"): StoredSession = Sto
     baseUrl = baseUrl.trimEnd('/'),
     userId = userId,
     role = "shop_owner",
-    shopIds = listOf("shop-1"),
+    shopIds = listOf("shop-1")
 )

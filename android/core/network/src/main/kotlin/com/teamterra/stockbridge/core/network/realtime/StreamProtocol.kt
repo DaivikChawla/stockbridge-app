@@ -30,13 +30,11 @@ data class AuthMessage(
     @SerialName("token") val token: String,
     @SerialName("last_seq") val lastSeq: Int?,
     @SerialName("route_id") val routeId: String?,
-    @SerialName("type") val type: String = "auth",
+    @SerialName("type") val type: String = "auth"
 )
 
 @Serializable
-data class ClientPing(
-    @SerialName("type") val type: String = "ping",
-)
+data class ClientPing(@SerialName("type") val type: String = "ping")
 
 /** A frame from the server: a control message or an event. */
 sealed interface ServerFrame {
@@ -60,7 +58,7 @@ sealed interface ServerFrame {
 object StreamProtocol {
     fun authMessage(token: String, cursor: StreamCursor?): String = StockbridgeJson.encodeToString(
         AuthMessage.serializer(),
-        AuthMessage(token = token, lastSeq = cursor?.seq, routeId = cursor?.routeId),
+        AuthMessage(token = token, lastSeq = cursor?.seq, routeId = cursor?.routeId)
     )
 
     fun ping(): String = StockbridgeJson.encodeToString(ClientPing.serializer(), ClientPing())
@@ -79,9 +77,13 @@ object StreamProtocol {
         val routeId = obj["route_id"]?.jsonPrimitive?.contentOrNull
         return when {
             type == "ready" && headSeq != null -> ServerFrame.Ready(headSeq, routeId)
+
             type == "resync" && headSeq != null -> ServerFrame.Resync(headSeq, routeId)
+
             type == "ping" && headSeq != null -> ServerFrame.Ping(headSeq, routeId)
+
             type == "pong" -> ServerFrame.Pong
+
             obj.containsKey("seq") && obj.containsKey("entity_id") ->
                 try {
                     ServerFrame.Event(StockbridgeJson.decodeFromJsonElement(EventOut.serializer(), obj))
@@ -90,6 +92,7 @@ object StreamProtocol {
                 } catch (_: IllegalArgumentException) {
                     ServerFrame.Unknown(type)
                 }
+
             else -> ServerFrame.Unknown(type)
         }
     }
@@ -109,8 +112,11 @@ object CloseCodes {
 
     fun action(code: Int?): CloseAction = when (code) {
         SIGN_IN_AGAIN -> CloseAction.SignIn
+
         FORBIDDEN, NOT_FOUND, BAD_FIRST_MESSAGE -> CloseAction.Stop
+
         ACCESS_CHANGED, TOO_SLOW -> CloseAction.ReconnectNow
+
         // 4408 (no auth in time) is usually a slow network: retry with backoff and show it.
         else -> CloseAction.Reconnect
     }

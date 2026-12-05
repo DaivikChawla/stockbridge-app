@@ -34,5 +34,5 @@ internal fun SessionOut.toStored(baseUrl: String) = StoredSession(
     role = me.user.role.name,
     shopIds = me.shops.map { it.id },
     routeIds = me.routes.map { it.id },
-    simulatedOtp = simulatedOtp,
+    simulatedOtp = simulatedOtp
 )

@@ -38,7 +38,7 @@ class RealtimeRepository(
     private val networkMonitor: NetworkMonitor,
     private val snapshotLoaders: Set<SnapshotLoader>,
     private val scope: CoroutineScope,
-    val log: EventLog,
+    val log: EventLog
 ) : DefaultLifecycleObserver {
     private val mutableEvents = MutableSharedFlow<EventOut>(extraBufferCapacity = EVENT_BUFFER)
     val events: SharedFlow<EventOut> = mutableEvents.asSharedFlow()

@@ -18,7 +18,7 @@ enum class OutboxState {
     Rejected,
 
     /** Final error that retrying can't fix (a 4xx, or 422 idempotency_mismatch). */
-    Failed,
+    Failed
 }
 
 /**
@@ -42,5 +42,5 @@ data class OutboxEntity(
     val attempts: Int = 0,
     val state: OutboxState = OutboxState.Pending,
     val lastErrorCode: String? = null,
-    val updatedAt: Long = createdAt,
+    val updatedAt: Long = createdAt
 )

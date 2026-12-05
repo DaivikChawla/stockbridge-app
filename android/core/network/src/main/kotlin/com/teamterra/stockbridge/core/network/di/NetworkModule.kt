@@ -63,7 +63,7 @@ fun stockbridgeHttpClient(
     tokenStore: TokenStore,
     sessionEvents: SessionEvents?,
     connectTimeoutMs: Long = CONNECT_MS,
-    requestTimeoutMs: Long = REQUEST_MS,
+    requestTimeoutMs: Long = REQUEST_MS
 ): HttpClient = HttpClient(OkHttp) {
     expectSuccess = false
     engine {

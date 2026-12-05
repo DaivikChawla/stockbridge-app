@@ -29,7 +29,7 @@ abstract class StockbridgeActivity : AppCompatActivity() {
             val transparent = android.graphics.Color.TRANSPARENT
             enableEdgeToEdge(
                 statusBarStyle = SystemBarStyle.auto(transparent, transparent) { dark },
-                navigationBarStyle = SystemBarStyle.auto(scrimLight, scrimDark) { dark },
+                navigationBarStyle = SystemBarStyle.auto(scrimLight, scrimDark) { dark }
             )
             onDispose {}
         }

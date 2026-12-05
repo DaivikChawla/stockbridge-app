@@ -19,7 +19,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>, private 
                 localUrl = prefs[LOCAL_URL] ?: defaults.localUrl,
                 azureUrl = defaults.azureUrl,
                 demoMode = prefs[DEMO_MODE] ?: false,
-                theme = prefs[THEME]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: defaults.theme,
+                theme = prefs[THEME]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: defaults.theme
             )
         }
 

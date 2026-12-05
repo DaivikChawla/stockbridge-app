@@ -26,10 +26,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.teamterra.stockbridge.core.data.settings.ThemeMode
+import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.AnswerChips
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgePreviews
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
-import com.teamterra.stockbridge.core.designsystem.R as DsR
 
 /** Settings: the app's language and theme, plus links to the component catalogue and (debug builds) the debug menu. */
 @Composable
@@ -39,14 +39,14 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenCatalogue: () -> Unit,
     onOpenDebug: (() -> Unit)?,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier
 ) {
     var language by remember { mutableStateOf(AppLanguage.current()) }
     val spacing = StockbridgeTheme.spacing
     Scaffold(modifier = modifier, topBar = { SbTopBar(stringResource(R.string.ui_settings), onBack) }) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(spacing.gutter),
-            verticalArrangement = Arrangement.spacedBy(spacing.l),
+            verticalArrangement = Arrangement.spacedBy(spacing.l)
         ) {
             Heading(stringResource(R.string.ui_language))
             AnswerChips(
@@ -55,7 +55,7 @@ fun SettingsScreen(
                 onSelect = { index ->
                     language = AppLanguage.entries[index]
                     AppLanguage.set(language)
-                },
+                }
             )
             Heading(stringResource(R.string.ui_theme))
             AnswerChips(
@@ -63,10 +63,10 @@ fun SettingsScreen(
                     listOf(
                         stringResource(R.string.ui_theme_system),
                         stringResource(R.string.ui_theme_light),
-                        stringResource(R.string.ui_theme_dark),
+                        stringResource(R.string.ui_theme_dark)
                     ),
                 selected = ThemeMode.entries.indexOf(theme),
-                onSelect = { onTheme(ThemeMode.entries[it]) },
+                onSelect = { onTheme(ThemeMode.entries[it]) }
             )
             HorizontalDivider(color = StockbridgeTheme.colors.rule)
             LinkRow(stringResource(R.string.ui_catalogue), onOpenCatalogue)
@@ -86,7 +86,7 @@ fun LinkRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(onClick = onClick, color = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxWidth()) {
         Row(
             Modifier.heightIn(min = StockbridgeTheme.spacing.touchTarget).padding(vertical = StockbridgeTheme.spacing.s),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Icon(painterResource(DsR.drawable.sb_ic_chevron_right), contentDescription = null)

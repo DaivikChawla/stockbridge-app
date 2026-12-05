@@ -11,9 +11,9 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import io.ktor.serialization.ContentConvertException
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
-import java.io.IOException
 
 /**
  * Runs one request and maps every outcome to [ApiResult]: 2xx bodies decode to [T]; 401 is [ApiError.Unauthorized];

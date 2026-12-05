@@ -56,13 +56,13 @@ fun ComponentCatalogue(modifier: Modifier = Modifier) {
     val spacing = StockbridgeTheme.spacing
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()).padding(spacing.gutter),
-        verticalArrangement = Arrangement.spacedBy(spacing.l),
+        verticalArrangement = Arrangement.spacedBy(spacing.l)
     ) {
         Wordmark()
         Text(
             stringResource(R.string.sb_catalogue_shop),
             style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.semantics { heading() },
+            modifier = Modifier.semantics { heading() }
         )
         OfferCard()
 
@@ -92,7 +92,7 @@ fun ComponentCatalogue(modifier: Modifier = Modifier) {
             AmountText(paise = 216_000)
             Text(
                 com.teamterra.stockbridge.core.designsystem.component.formatRupees(12_345_650),
-                style = MaterialTheme.typography.titleLarge.tabularFigures(),
+                style = MaterialTheme.typography.titleLarge.tabularFigures()
             )
         }
 
@@ -101,7 +101,7 @@ fun ComponentCatalogue(modifier: Modifier = Modifier) {
             AnswerChips(
                 options = listOf(stringResource(R.string.sb_catalogue_answer_10), stringResource(R.string.sb_catalogue_answer_20)),
                 selected = selected,
-                onSelect = { selected = it },
+                onSelect = { selected = it }
             )
         }
 
@@ -128,7 +128,7 @@ private fun OfferCard() {
     val spacing = StockbridgeTheme.spacing
     Card(
         shape = StockbridgeShapeTokens.card,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
     ) {
         Column(Modifier.padding(spacing.l), verticalArrangement = Arrangement.spacedBy(spacing.m)) {
             FateTag(Fate.CuttingClose)
@@ -150,7 +150,7 @@ private fun Section(title: Int, content: @Composable () -> Unit) {
         Text(
             stringResource(title),
             style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.fillMaxWidth().semantics { heading() },
+            modifier = Modifier.fillMaxWidth().semantics { heading() }
         )
         content()
     }

@@ -24,7 +24,7 @@ class OutboxSender(
     private val dao: OutboxDao,
     private val transport: OutboxTransport,
     private val tokenStore: TokenStore,
-    private val clock: () -> Long = System::currentTimeMillis,
+    private val clock: () -> Long = System::currentTimeMillis
 ) {
     suspend fun drain(): DrainResult {
         val session = tokenStore.current() ?: return DrainResult(sent = 0, retryLater = false, needsSignIn = true)
@@ -70,6 +70,7 @@ class OutboxSender(
 
     private fun classify(result: ApiResult<Unit>): Outcome = when (result) {
         is ApiResult.Ok -> Outcome.Sent
+
         is ApiResult.Failure ->
             when (val e = result.error) {
                 ApiError.Offline -> Outcome.RetryAll("offline")

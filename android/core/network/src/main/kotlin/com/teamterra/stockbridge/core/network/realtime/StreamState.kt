@@ -28,7 +28,7 @@ enum class StopReason {
     NoAccess,
 
     /** 4400: the server did not accept the first message (an app bug). */
-    BadHandshake,
+    BadHandshake
 }
 
 /** Applies what the stream delivers. The cursor moves only after these return, so a crash replays, never skips. */

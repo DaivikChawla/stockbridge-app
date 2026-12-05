@@ -7,13 +7,13 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.teamterra.stockbridge.core.network.auth.TokenStore
+import java.util.UUID
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.util.UUID
-import java.util.concurrent.TimeUnit
 
 /** Where a row belongs: the shop or the route whose session must send it. */
 data class OutboxScope(val kind: String, val id: String) {
@@ -35,7 +35,7 @@ class Outbox(
     private val tokenStore: TokenStore,
     private val workManager: WorkManager?,
     private val scope: CoroutineScope,
-    private val clock: () -> Long = System::currentTimeMillis,
+    private val clock: () -> Long = System::currentTimeMillis
 ) {
     private val drainLock = Mutex()
 
@@ -58,8 +58,8 @@ class Outbox(
                     path = path,
                     bodyJson = bodyJson,
                     idempotencyKey = UUID.randomUUID().toString(),
-                    createdAt = clock(),
-                ),
+                    createdAt = clock()
+                )
             )
         flushNow()
         return id

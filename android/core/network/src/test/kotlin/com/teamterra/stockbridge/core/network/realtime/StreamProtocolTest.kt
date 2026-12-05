@@ -2,10 +2,10 @@ package com.teamterra.stockbridge.core.network.realtime
 
 import com.teamterra.stockbridge.core.model.api.EventType
 import com.teamterra.stockbridge.core.testing.EventFixtures
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.random.Random
 
 class StreamProtocolTest {
     @Test
@@ -36,7 +36,7 @@ class StreamProtocolTest {
     fun authMessageCarriesTheCursor() {
         assertEquals(
             """{"token":"t","last_seq":7,"route_id":"r","type":"auth"}""",
-            StreamProtocol.authMessage("t", StreamCursor(7, "r")),
+            StreamProtocol.authMessage("t", StreamCursor(7, "r"))
         )
         assertEquals("""{"token":"t","type":"auth"}""", StreamProtocol.authMessage("t", null))
     }
@@ -65,7 +65,13 @@ class StreamProtocolTest {
 
     @Test
     fun webSocketUrlSwapsTheScheme() {
-        assertEquals("wss://api.example/v1/ws/shop/1", com.teamterra.stockbridge.core.network.webSocketUrl("https://api.example/", "/v1/ws/shop/1"))
-        assertEquals("ws://10.0.2.2:8000/v1/ws/route/2", com.teamterra.stockbridge.core.network.webSocketUrl("http://10.0.2.2:8000", "/v1/ws/route/2"))
+        assertEquals(
+            "wss://api.example/v1/ws/shop/1",
+            com.teamterra.stockbridge.core.network.webSocketUrl("https://api.example/", "/v1/ws/shop/1")
+        )
+        assertEquals(
+            "ws://10.0.2.2:8000/v1/ws/route/2",
+            com.teamterra.stockbridge.core.network.webSocketUrl("http://10.0.2.2:8000", "/v1/ws/route/2")
+        )
     }
 }

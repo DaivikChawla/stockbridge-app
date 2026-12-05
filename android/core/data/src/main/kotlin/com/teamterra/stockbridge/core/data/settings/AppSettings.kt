@@ -11,7 +11,7 @@ data class AppSettings(
     val azureUrl: String,
     /** Demo mode: payments are simulated, and every simulated input carries the Simulated tag. */
     val demoMode: Boolean,
-    val theme: ThemeMode,
+    val theme: ThemeMode
 ) {
     val baseUrl: String
         get() = when (environment) {
