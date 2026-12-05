@@ -16,6 +16,15 @@ from tests.demo_ids import ACCOUNTANT, ADMIN, SHARMA_OWNER
 pytestmark = pytest.mark.db
 
 
+@pytest.fixture(autouse=True)
+def _fresh_code_limiter():
+    """These tests sign every owner in; earlier tests in the run may have used up a phone's 5 codes a window."""
+    from app.api import auth
+
+    auth._sent.clear()
+    auth._failed.clear()
+
+
 def pdf_text(pdf: bytes) -> str:
     """The PDF's page streams, inflated (fpdf2 compresses them)."""
     out = []
@@ -31,6 +40,30 @@ async def _all_simulated(client, admin, cid) -> None:
     while reqs := await h.pending(cid):
         for r in reqs:
             res = await client.post(f"/v1/demo/requests/{r.id}/answer", headers=admin, json={"accepted_qty": r.qty})
+            assert res.status_code == 200, res.text
+        await h.run()
+
+
+async def _answer_all(client, login, cid, simulate) -> None:
+    """Answer every request until the cycle settles: `simulate(req)` True means the demo panel answers it.
+    Owners' sign-ins are kept, so the per-phone code limiter (5 in 10 minutes) is never hit."""
+    heads: dict[str, dict[str, str]] = {}
+
+    async def as_(phone: str) -> dict[str, str]:
+        if phone not in heads:
+            heads[phone] = await login(phone)
+        return heads[phone]
+
+    for _ in range(30):
+        reqs = await h.pending(cid)
+        if not reqs:
+            return
+        for r in reqs:
+            if simulate(r):
+                url, who = f"/v1/demo/requests/{r.id}/answer", await as_(ADMIN)
+            else:
+                url, who = f"/v1/requests/{r.id}/answer", await as_(await h.owner_phone_of(r.shop_id))
+            res = await client.post(url, headers=who, json={"accepted_qty": r.qty})
             assert res.status_code == 200, res.text
         await h.run()
 
@@ -78,7 +111,7 @@ async def test_drafts_from_simulated_answers_say_simulated(seeded, client, login
 
 async def test_drafts_from_the_owners_answers_are_not_simulated(seeded, client, login):
     cid = await h.start(client, login)
-    await h.answer_all(client, login, cid, lambda r: r.qty)
+    await _answer_all(client, login, cid, lambda r: False)
     admin = await login(ADMIN)
     docs = await _move_docs(client, admin)
     assert docs and all(d["simulated"] is False for d in docs)
@@ -90,19 +123,8 @@ async def test_drafts_from_the_owners_answers_are_not_simulated(seeded, client, 
 async def test_one_simulated_yes_marks_the_move(seeded, client, login):
     """The holder answered for real, the receiver's yes was Simulated: the move's drafts are Simulated."""
     cid = await h.start(client, login)
+    await _answer_all(client, login, cid, lambda r: r.kind != "give")
     admin = await login(ADMIN)
-    for _ in range(20):
-        reqs = await h.pending(cid)
-        if not reqs:
-            break
-        for r in reqs:
-            if r.kind == "give":
-                await h.answer(client, login, r, r.qty)
-            else:
-                res = await client.post(f"/v1/demo/requests/{r.id}/answer", headers=admin,
-                                        json={"accepted_qty": r.qty})
-                assert res.status_code == 200, res.text
-        await h.run()
     docs = await _move_docs(client, admin)
     assert docs and all(d["simulated"] is True for d in docs)
 

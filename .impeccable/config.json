@@ -8,14 +8,6 @@
         "value": "fraunces",
         "createdAt": "2026-11-27T10:40:38.263Z",
         "reason": "BRAND.md §6 (amended prompt 07): Fraunces is kept only for the Stockbridge wordmark; UI text uses Noto"
-      },
-      {
-        "rule": "cream-palette",
-        "value": "*",
-        "files": [
-          "design/brand/og.html"
-        ],
-        "createdAt": "2026-12-05T19:03:49.546Z"
       }
     ]
   }
