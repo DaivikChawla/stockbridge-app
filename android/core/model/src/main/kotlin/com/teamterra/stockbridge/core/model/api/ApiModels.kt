@@ -324,11 +324,50 @@ data class DocumentOut(
     @SerialName("approved_by_user_id") val approvedByUserId: String? = null,
     @SerialName("approved_at") val approvedAt: String? = null,
     @SerialName("created_at") val createdAt: String,
+    /**
+     * A yes behind this draft came from the dashboard's demo panel (Simulated), not from the owner. Shown on every view of it.
+     */
+    @SerialName("simulated") val simulated: Boolean = false,
 )
 
 @Serializable
 data class DocumentPage(
     @SerialName("items") val items: List<DocumentOut>,
+)
+
+@Serializable
+data class EvalMetric(
+    @SerialName("key") val key: String,
+    /**
+     * What was measured, in the eval's own words
+     */
+    @SerialName("label") val label: String,
+    /**
+     * Null when the eval could not measure it
+     */
+    @SerialName("value") val value: Double? = null,
+    @SerialName("unit") val unit: String,
+    @SerialName("source") val source: String,
+    /**
+     * How many cases (lines, conversations, seeds, clips) it was measured on
+     */
+    @SerialName("n") val n: Int? = null,
+)
+
+@Serializable
+data class EvalSection(
+    @SerialName("id") val id: String,
+    @SerialName("status") val status: String,
+    @SerialName("label") val label: String,
+    @SerialName("metrics") val metrics: List<EvalMetric>,
+)
+
+@Serializable
+data class EvalsOut(
+    @SerialName("generated_at") val generatedAt: String,
+    @SerialName("git_sha") val gitSha: String,
+    @SerialName("sources") val sources: Map<String, String>,
+    @SerialName("sections") val sections: List<EvalSection>,
 )
 
 /**
@@ -1167,4 +1206,79 @@ data class UserUpdate(
      * Replaces the user's route assignments
      */
     @SerialName("route_ids") val routeIds: List<String>? = null,
+)
+
+@Serializable
+data class WhatIfIn(
+    /**
+     * Change every shop's selling rate by this percent
+     */
+    @SerialName("demand_pct") val demandPct: Int = 0,
+    /**
+     * The van comes this many days late
+     */
+    @SerialName("delay_days") val delayDays: Int = 0,
+    /**
+     * This shop sells nothing, takes nothing, gives nothing
+     */
+    @SerialName("closed_shop_id") val closedShopId: String? = null,
+)
+
+@Serializable
+data class WhatIfLot(
+    @SerialName("lot_id") val lotId: String,
+    @SerialName("shop_id") val shopId: String,
+    @SerialName("shop_name") val shopName: String,
+    @SerialName("item_id") val itemId: String,
+    @SerialName("item_name") val itemName: String,
+    @SerialName("pack") val pack: String,
+    @SerialName("batch_code") val batchCode: String,
+    @SerialName("expiry_on") val expiryOn: String,
+    @SerialName("days_to_expiry") val daysToExpiry: Int,
+    @SerialName("unit_cost_paise") val unitCostPaise: Int,
+    /**
+     * Still on the shelf at expiry if nothing moves from today
+     */
+    @SerialName("without_qty") val withoutQty: Int,
+    /**
+     * With the agent: moved to shops that sell it in time (already approved + planned)
+     */
+    @SerialName("moved_qty") val movedQty: Int,
+    /**
+     * With the agent: too late to move, a brand claim would be drafted; still expires
+     */
+    @SerialName("claim_qty") val claimQty: Int,
+    /**
+     * With the agent: still expires with nothing done
+     */
+    @SerialName("lost_qty") val lostQty: Int,
+    @SerialName("receivers") val receivers: List<WhatIfReceiver>,
+)
+
+@Serializable
+data class WhatIfOut(
+    @SerialName("route_id") val routeId: String,
+    @SerialName("today") val today: String,
+    @SerialName("horizon_days") val horizonDays: Int,
+    /**
+     * Days until the van, including the scenario's delay
+     */
+    @SerialName("lead_days") val leadDays: Int,
+    @SerialName("scenario") val scenario: WhatIfIn,
+    @SerialName("lots") val lots: List<WhatIfLot>,
+    /**
+     * CP-SAT planner wall time for this dry run
+     */
+    @SerialName("solve_ms") val solveMs: Int,
+    /**
+     * The route's data is synthetic (the demo seed)
+     */
+    @SerialName("synthetic") val synthetic: Boolean,
+)
+
+@Serializable
+data class WhatIfReceiver(
+    @SerialName("shop_id") val shopId: String,
+    @SerialName("name") val name: String,
+    @SerialName("qty") val qty: Int,
 )

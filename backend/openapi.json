@@ -5745,6 +5745,95 @@
         }
       }
     },
+    "/v1/documents/{document_id}/tally": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Document Tally",
+        "description": "The approved draft as the Tally import file (**Simulated**: nothing is sent to Tally). Office only, and only\nonce the accountant has approved the export. Columns: `docs/TALLY_EXPORT.md`.",
+        "operationId": "get_document_tally_export",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Simulated Tally export (CSV)",
+            "content": {
+              "text/csv": {}
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/documents/{document_id}/approve-export": {
       "post": {
         "tags": [
@@ -6580,6 +6669,148 @@
             }
           }
         }
+      }
+    },
+    "/v1/routes/{route_id}/what-if": {
+      "post": {
+        "tags": [
+          "twin"
+        ],
+        "summary": "Route What If",
+        "description": "Dry run: units and ₹ at cost that would expire on the route without the agent and with it. Writes nothing.",
+        "operationId": "route_what_if",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "route_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Route Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatIfIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatIfOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/v1/evals": {
+      "get": {
+        "tags": [
+          "evals"
+        ],
+        "summary": "Get Evals",
+        "description": "The measured results, as committed. Office only.",
+        "operationId": "get_evals",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/v1/demo/reset": {
@@ -8563,6 +8794,12 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated",
+            "description": "A yes behind this draft came from the dashboard's demo panel (Simulated), not from the owner. Shown on every view of it.",
+            "default": false
           }
         },
         "type": "object",
@@ -8595,6 +8832,151 @@
           "items"
         ],
         "title": "DocumentPage"
+      },
+      "EvalMetric": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "What was measured, in the eval's own words"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "Null when the eval could not measure it"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "bills",
+              "ratio",
+              "ms",
+              "INR",
+              "percent",
+              "units",
+              "requests",
+              "taps"
+            ],
+            "title": "Unit"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "synthetic",
+              "team_script_text",
+              "measured_team_clips"
+            ],
+            "title": "Source"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N",
+            "description": "How many cases (lines, conversations, seeds, clips) it was measured on"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "value",
+          "unit",
+          "source"
+        ],
+        "title": "EvalMetric"
+      },
+      "EvalSection": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "measured",
+              "pending"
+            ],
+            "title": "Status"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/EvalMetric"
+            },
+            "type": "array",
+            "title": "Metrics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "label",
+          "metrics"
+        ],
+        "title": "EvalSection"
+      },
+      "EvalsOut": {
+        "properties": {
+          "generated_at": {
+            "type": "string",
+            "title": "Generated At"
+          },
+          "git_sha": {
+            "type": "string",
+            "title": "Git Sha"
+          },
+          "sources": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "synthetic",
+                "team_script_text",
+                "measured_team_clips"
+              ]
+            },
+            "type": "object",
+            "title": "Sources"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/EvalSection"
+            },
+            "type": "array",
+            "title": "Sections"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at",
+          "git_sha",
+          "sources",
+          "sections"
+        ],
+        "title": "EvalsOut"
       },
       "EventOut": {
         "properties": {
@@ -11856,6 +12238,213 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WhatIfIn": {
+        "properties": {
+          "demand_pct": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": -50.0,
+            "title": "Demand Pct",
+            "description": "Change every shop's selling rate by this percent",
+            "default": 0
+          },
+          "delay_days": {
+            "type": "integer",
+            "maximum": 7.0,
+            "minimum": 0.0,
+            "title": "Delay Days",
+            "description": "The van comes this many days late",
+            "default": 0
+          },
+          "closed_shop_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Shop Id",
+            "description": "This shop sells nothing, takes nothing, gives nothing"
+          }
+        },
+        "type": "object",
+        "title": "WhatIfIn"
+      },
+      "WhatIfLot": {
+        "properties": {
+          "lot_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lot Id"
+          },
+          "shop_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Shop Id"
+          },
+          "shop_name": {
+            "type": "string",
+            "title": "Shop Name"
+          },
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "item_name": {
+            "type": "string",
+            "title": "Item Name"
+          },
+          "pack": {
+            "type": "string",
+            "title": "Pack"
+          },
+          "batch_code": {
+            "type": "string",
+            "title": "Batch Code"
+          },
+          "expiry_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Expiry On"
+          },
+          "days_to_expiry": {
+            "type": "integer",
+            "title": "Days To Expiry"
+          },
+          "unit_cost_paise": {
+            "type": "integer",
+            "title": "Unit Cost Paise"
+          },
+          "without_qty": {
+            "type": "integer",
+            "title": "Without Qty",
+            "description": "Still on the shelf at expiry if nothing moves from today"
+          },
+          "moved_qty": {
+            "type": "integer",
+            "title": "Moved Qty",
+            "description": "With the agent: moved to shops that sell it in time (already approved + planned)"
+          },
+          "claim_qty": {
+            "type": "integer",
+            "title": "Claim Qty",
+            "description": "With the agent: too late to move, a brand claim would be drafted; still expires"
+          },
+          "lost_qty": {
+            "type": "integer",
+            "title": "Lost Qty",
+            "description": "With the agent: still expires with nothing done"
+          },
+          "receivers": {
+            "items": {
+              "$ref": "#/components/schemas/WhatIfReceiver"
+            },
+            "type": "array",
+            "title": "Receivers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lot_id",
+          "shop_id",
+          "shop_name",
+          "item_id",
+          "item_name",
+          "pack",
+          "batch_code",
+          "expiry_on",
+          "days_to_expiry",
+          "unit_cost_paise",
+          "without_qty",
+          "moved_qty",
+          "claim_qty",
+          "lost_qty",
+          "receivers"
+        ],
+        "title": "WhatIfLot"
+      },
+      "WhatIfOut": {
+        "properties": {
+          "route_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Route Id"
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          },
+          "horizon_days": {
+            "type": "integer",
+            "title": "Horizon Days"
+          },
+          "lead_days": {
+            "type": "integer",
+            "title": "Lead Days",
+            "description": "Days until the van, including the scenario's delay"
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/WhatIfIn"
+          },
+          "lots": {
+            "items": {
+              "$ref": "#/components/schemas/WhatIfLot"
+            },
+            "type": "array",
+            "title": "Lots"
+          },
+          "solve_ms": {
+            "type": "integer",
+            "title": "Solve Ms",
+            "description": "CP-SAT planner wall time for this dry run"
+          },
+          "synthetic": {
+            "type": "boolean",
+            "title": "Synthetic",
+            "description": "The route's data is synthetic (the demo seed)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "route_id",
+          "today",
+          "horizon_days",
+          "lead_days",
+          "scenario",
+          "lots",
+          "solve_ms",
+          "synthetic"
+        ],
+        "title": "WhatIfOut"
+      },
+      "WhatIfReceiver": {
+        "properties": {
+          "shop_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Shop Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "qty": {
+            "type": "integer",
+            "title": "Qty"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shop_id",
+          "name",
+          "qty"
+        ],
+        "title": "WhatIfReceiver"
       }
     },
     "securitySchemes": {

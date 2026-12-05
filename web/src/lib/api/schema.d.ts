@@ -1057,6 +1057,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/documents/{document_id}/tally": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Document Tally
+         * @description The approved draft as the Tally import file (**Simulated**: nothing is sent to Tally). Office only, and only
+         *     once the accountant has approved the export. Columns: `docs/TALLY_EXPORT.md`.
+         */
+        get: operations["get_document_tally_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/documents/{document_id}/approve-export": {
         parameters: {
             query?: never;
@@ -1195,6 +1216,46 @@ export interface paths {
          * @description The route twin as the agent sees it now (office only).
          */
         get: operations["get_route_twin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/routes/{route_id}/what-if": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Route What If
+         * @description Dry run: units and ₹ at cost that would expire on the route without the agent and with it. Writes nothing.
+         */
+        post: operations["route_what_if"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/evals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Evals
+         * @description The measured results, as committed. Office only.
+         */
+        get: operations["get_evals"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1897,11 +1958,74 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Simulated
+             * @description A yes behind this draft came from the dashboard's demo panel (Simulated), not from the owner. Shown on every view of it.
+             * @default false
+             */
+            simulated: boolean;
         };
         /** DocumentPage */
         DocumentPage: {
             /** Items */
             items: components["schemas"]["DocumentOut"][];
+        };
+        /** EvalMetric */
+        EvalMetric: {
+            /** Key */
+            key: string;
+            /**
+             * Label
+             * @description What was measured, in the eval's own words
+             */
+            label: string;
+            /**
+             * Value
+             * @description Null when the eval could not measure it
+             */
+            value: number | null;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "bills" | "ratio" | "ms" | "INR" | "percent" | "units" | "requests" | "taps";
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "synthetic" | "team_script_text" | "measured_team_clips";
+            /**
+             * N
+             * @description How many cases (lines, conversations, seeds, clips) it was measured on
+             */
+            n?: number | null;
+        };
+        /** EvalSection */
+        EvalSection: {
+            /** Id */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "measured" | "pending";
+            /** Label */
+            label: string;
+            /** Metrics */
+            metrics: components["schemas"]["EvalMetric"][];
+        };
+        /** EvalsOut */
+        EvalsOut: {
+            /** Generated At */
+            generated_at: string;
+            /** Git Sha */
+            git_sha: string;
+            /** Sources */
+            sources: {
+                [key: string]: string;
+            };
+            /** Sections */
+            sections: components["schemas"]["EvalSection"][];
         };
         /**
          * EventOut
@@ -3320,6 +3444,125 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WhatIfIn */
+        WhatIfIn: {
+            /**
+             * Demand Pct
+             * @description Change every shop's selling rate by this percent
+             * @default 0
+             */
+            demand_pct: number;
+            /**
+             * Delay Days
+             * @description The van comes this many days late
+             * @default 0
+             */
+            delay_days: number;
+            /**
+             * Closed Shop Id
+             * @description This shop sells nothing, takes nothing, gives nothing
+             */
+            closed_shop_id?: string | null;
+        };
+        /** WhatIfLot */
+        WhatIfLot: {
+            /**
+             * Lot Id
+             * Format: uuid
+             */
+            lot_id: string;
+            /**
+             * Shop Id
+             * Format: uuid
+             */
+            shop_id: string;
+            /** Shop Name */
+            shop_name: string;
+            /** Item Id */
+            item_id: string;
+            /** Item Name */
+            item_name: string;
+            /** Pack */
+            pack: string;
+            /** Batch Code */
+            batch_code: string;
+            /**
+             * Expiry On
+             * Format: date
+             */
+            expiry_on: string;
+            /** Days To Expiry */
+            days_to_expiry: number;
+            /** Unit Cost Paise */
+            unit_cost_paise: number;
+            /**
+             * Without Qty
+             * @description Still on the shelf at expiry if nothing moves from today
+             */
+            without_qty: number;
+            /**
+             * Moved Qty
+             * @description With the agent: moved to shops that sell it in time (already approved + planned)
+             */
+            moved_qty: number;
+            /**
+             * Claim Qty
+             * @description With the agent: too late to move, a brand claim would be drafted; still expires
+             */
+            claim_qty: number;
+            /**
+             * Lost Qty
+             * @description With the agent: still expires with nothing done
+             */
+            lost_qty: number;
+            /** Receivers */
+            receivers: components["schemas"]["WhatIfReceiver"][];
+        };
+        /** WhatIfOut */
+        WhatIfOut: {
+            /**
+             * Route Id
+             * Format: uuid
+             */
+            route_id: string;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Horizon Days */
+            horizon_days: number;
+            /**
+             * Lead Days
+             * @description Days until the van, including the scenario's delay
+             */
+            lead_days: number;
+            scenario: components["schemas"]["WhatIfIn"];
+            /** Lots */
+            lots: components["schemas"]["WhatIfLot"][];
+            /**
+             * Solve Ms
+             * @description CP-SAT planner wall time for this dry run
+             */
+            solve_ms: number;
+            /**
+             * Synthetic
+             * @description The route's data is synthetic (the demo seed)
+             */
+            synthetic: boolean;
+        };
+        /** WhatIfReceiver */
+        WhatIfReceiver: {
+            /**
+             * Shop Id
+             * Format: uuid
+             */
+            shop_id: string;
+            /** Name */
+            name: string;
+            /** Qty */
+            qty: number;
         };
     };
     responses: never;
@@ -7119,6 +7362,77 @@ export interface operations {
             };
         };
     };
+    get_document_tally_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Simulated Tally export (CSV) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     approve_document_export: {
         parameters: {
             query?: never;
@@ -7666,6 +7980,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    route_what_if: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                route_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatIfIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatIfOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_evals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalsOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };
