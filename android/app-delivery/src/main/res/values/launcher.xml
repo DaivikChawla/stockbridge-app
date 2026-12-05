@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher and splash colours from design/tokens.json v2 (ADR-021): the delivery icon is ink "st" on a white tile. -->
+<resources>
+    <color name="launcher_tile">#FFFFFFFF</color>
+    <color name="launcher_ink">#FF1E2230</color>
+    <color name="splash_ground">#FFF7F3EA</color>
+</resources>

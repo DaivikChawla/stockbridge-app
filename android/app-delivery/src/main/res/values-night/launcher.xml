@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dark splash ground: the carbon-sheet ink (tokens.json v2). -->
+<resources>
+    <color name="splash_ground">#FF1E2230</color>
+</resources>
