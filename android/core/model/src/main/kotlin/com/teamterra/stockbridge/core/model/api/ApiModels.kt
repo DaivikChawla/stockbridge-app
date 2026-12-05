@@ -489,7 +489,6 @@ data class KhataHeard(
 enum class Locale {
     @SerialName("en") EN,
     @SerialName("hi") HI,
-    @SerialName("pa") PA,
 }
 
 @Serializable
@@ -560,7 +559,7 @@ data class MessageOut(
     @SerialName("locale") val locale: Locale,
     @SerialName("text") val text: String,
     /**
-     * Hindi or Punjabi wording not yet checked by a native speaker
+     * Hindi wording not yet checked by a native speaker
      */
     @SerialName("needs_native_review") val needsNativeReview: Boolean,
     /**

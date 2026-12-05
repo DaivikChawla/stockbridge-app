@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Anek_Devanagari, Anek_Gurmukhi, Anek_Latin, Kalam } from "next/font/google";
+import { Anek_Devanagari, Anek_Latin, Kalam } from "next/font/google";
 
 import { Providers } from "@/components/providers";
 import { THEME_SCRIPT } from "@/lib/theme-script";
@@ -23,14 +23,6 @@ const anekDevanagari = Anek_Devanagari({
   display: "swap",
   preload: false,
 });
-// Punjabi is still in the language menu until the ADR-020 cleanup removes it; keep its script covered.
-const anekGurmukhi = Anek_Gurmukhi({
-  subsets: ["gurmukhi"],
-  axes: ["wdth"],
-  variable: "--font-anek-gurmukhi",
-  display: "swap",
-  preload: false,
-});
 const kalam = Kalam({ subsets: ["latin"], weight: "700", variable: "--font-kalam", display: "swap" });
 
 export const metadata: Metadata = {
@@ -46,7 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${anekLatin.variable} ${anekDevanagari.variable} ${anekGurmukhi.variable} ${kalam.variable} h-full antialiased`}
+      className={`${anekLatin.variable} ${anekDevanagari.variable} ${kalam.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />

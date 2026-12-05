@@ -103,7 +103,7 @@
   --sb-chart-4: #B83518;
   --sb-chart-5: #8A5A00;
   --sb-chart-6: #545A6E;
-  --sb-font-sans: var(--font-anek-latin, "Anek Latin"), var(--font-anek-devanagari, "Anek Devanagari"), var(--font-anek-gurmukhi, "Anek Gurmukhi"), system-ui, sans-serif;
+  --sb-font-sans: var(--font-anek-latin, "Anek Latin"), var(--font-anek-devanagari, "Anek Devanagari"), system-ui, sans-serif;
   --sb-font-hand: var(--font-kalam, "Kalam"), cursive;
   --sb-font-code: "tnum" 1, "zero" 1;
   --sb-font-numeric: "tnum" 1, "lnum" 1;
@@ -550,9 +550,8 @@
   --ease-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
 }
 
-/* Hindi and Punjabi: nothing below 14px, line height at least 1.5x (1.3x for headings), no letter spacing. */
-:lang(hi),
-:lang(pa) {
+/* Hindi: nothing below 14px, line height at least 1.5x (1.3x for headings), no letter spacing. */
+:lang(hi) {
   --text-display-large--letter-spacing: 0;
   --text-display-large--line-height: 6.1875rem;
   --text-display-medium--letter-spacing: 0;

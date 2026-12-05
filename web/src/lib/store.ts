@@ -1,7 +1,11 @@
 import { useSyncExternalStore } from "react";
 
-/** A tiny external store: one value, subscribers, optional localStorage persistence (prototype-only settings). */
-export function createStore<T>(initial: T, storageKey?: string) {
+/**
+ * A tiny external store: one value, subscribers, optional localStorage persistence (prototype-only settings).
+ * `isValid` guards what comes back from storage: a value an older build saved (say a language that was removed)
+ * falls back to `initial`.
+ */
+export function createStore<T>(initial: T, storageKey?: string, isValid?: (v: unknown) => v is T) {
   let value = initial;
   let loaded = !storageKey;
   const listeners = new Set<() => void>();
@@ -11,7 +15,10 @@ export function createStore<T>(initial: T, storageKey?: string) {
     loaded = true;
     try {
       const raw = window.localStorage.getItem(storageKey!);
-      if (raw !== null) value = JSON.parse(raw) as T;
+      if (raw !== null) {
+        const parsed: unknown = JSON.parse(raw);
+        if (!isValid || isValid(parsed)) value = parsed as T;
+      }
     } catch {
       // Storage blocked or corrupt: keep the default.
     }

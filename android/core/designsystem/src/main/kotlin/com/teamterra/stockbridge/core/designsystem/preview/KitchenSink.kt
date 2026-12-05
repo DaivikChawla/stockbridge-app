@@ -33,7 +33,7 @@ import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 
 // Kitchen sink for the design system: the theme on a few real pieces before screens exist.
 // The text below is preview sample data from BRAND.md section 8, not UI copy: app screens take
-// every string from resources in en, hi and pa.
+// every string from resources in en and hi.
 private data class Sample(
     val title: String,
     val body: String,
@@ -67,18 +67,6 @@ private val Hindi =
         answers = listOf("₹10 वाला", "₹20 वाला"),
         expiring = "6 अमूल ताज़ा 1 लीटर 2 दिन में एक्सपायर होंगे",
         saved = "₹50 का बिल सेव: 3 पारले-जी, 1 सर्फ़ एक्सेल",
-    )
-
-private val Punjabi =
-    Sample(
-        title = "ਕੌਰ ਪ੍ਰੋਵੀਜ਼ਨ ਸਟੋਰ",
-        body = "9 ਹੌਰਲਿਕਸ 500 ਗ੍ਰਾਮ 12 ਦਸੰਬਰ ਨੂੰ ਐਕਸਪਾਇਰ, ਇੱਥੇ ਸ਼ਾਇਦ ਨਾ ਵਿਕਣ। ਮੰਗਲਵਾਰ ਦੀ ਗੱਡੀ ਨਾਲ ਵਾਪਸ ਭੇਜੀਏ?",
-        amount = "₹2,160",
-        yes = "ਹਾਂ, ਭੇਜੋ",
-        no = "ਹਾਲੇ ਨਹੀਂ",
-        answers = listOf("₹10 ਵਾਲਾ", "₹20 ਵਾਲਾ"),
-        expiring = "6 ਅਮੂਲ ਤਾਜ਼ਾ 1 ਲੀਟਰ 2 ਦਿਨਾਂ ਵਿੱਚ ਐਕਸਪਾਇਰ ਹੋਣਗੇ",
-        saved = "₹50 ਦਾ ਬਿੱਲ ਸੇਵ: 3 ਪਾਰਲੇ-ਜੀ, 1 ਸਰਫ਼ ਐਕਸਲ",
     )
 
 @Composable
@@ -206,15 +194,15 @@ private fun KitchenSinkHindi() {
 }
 
 @Preview(
-    name = "Dark, Punjabi",
+    name = "Dark, Hindi",
     showBackground = true,
     widthDp = 360,
-    locale = "pa",
+    locale = "hi",
     uiMode = Configuration.UI_MODE_NIGHT_YES,
 )
 @Composable
-private fun KitchenSinkPunjabi() {
-    StockbridgeTheme(darkTheme = true) { KitchenSink(Punjabi) }
+private fun KitchenSinkHindiDark() {
+    StockbridgeTheme(darkTheme = true) { KitchenSink(Hindi) }
 }
 
 @Preview(name = "Font scale 200%, Hindi", showBackground = true, widthDp = 360, locale = "hi", fontScale = 2f)

@@ -1,7 +1,8 @@
 /** Money and dates for the screens. Money from the API is paise; dates are IST. */
-export type Locale = "en" | "hi" | "pa";
-export const LOCALES: readonly Locale[] = ["en", "hi", "pa"];
-export const LOCALE_NAMES: Record<Locale, string> = { en: "English", hi: "हिन्दी", pa: "ਪੰਜਾਬੀ" };
+export type Locale = "en" | "hi";
+export const LOCALES: readonly Locale[] = ["en", "hi"];
+export const LOCALE_NAMES: Record<Locale, string> = { en: "English", hi: "हिन्दी" };
+export const isLocale = (v: unknown): v is Locale => (LOCALES as readonly unknown[]).includes(v);
 export const TIME_ZONE = "Asia/Kolkata";
 
 /** Intl tag: Indian grouping (₹5,018; ₹1,23,456) with Western digits in every language. */
