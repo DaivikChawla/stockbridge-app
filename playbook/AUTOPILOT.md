@@ -84,7 +84,7 @@ Two autopilots run at the same time, each on its owner's own laptop and accounts
 | 28 | Dashboard: at-risk, planner, approvals, trace, in the v2 look (master book, carton unfold, stamps) | W | none | c2 | waiting |
 | 29 | Dashboard: documents, what-if, impact, evals | W | none | 28 | waiting |
 | 30 | Dashboard polish, plus restyling the p27 shell, sign-in and OG image to v2 | W | none | 29 | waiting |
-| 18 | Android foundation: bundle Anek and Kalam, launcher icons (shop haldi tile, delivery white tile) | A | Parv's laptop set up (HUMAN_NEEDED) | none | ready |
+| 18 | Android foundation: bundle Anek and Kalam, launcher icons (shop haldi tile, delivery white tile) | A | Parv's laptop set up (HUMAN_NEEDED) | none | running (Parv Dua) |
 | 19 | Shop: onboarding, consent, language | A | emulator; S24 for the final check | 18 | waiting |
 | 20 | Shop: Auto counter mode | A | emulator; S24 for the final check | 19 | waiting |
 | 21 | Shop: Manual mode, checksum, bills | A | emulator; S24 for the final check | 20 | waiting |
