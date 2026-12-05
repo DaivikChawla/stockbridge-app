@@ -34,8 +34,9 @@ export function invalidationsFor(type: EventType | "resync", routeId: string): I
     case "request.created":
     case "request.answered":
     case "request.updated":
-    case "document.drafted":
       return [qk.cycles(routeId), ["cycle"]];
+    case "document.drafted":
+      return [qk.cycles(routeId), ["cycle"], ["documents"], ["document"]];
     case "move.committed":
     case "move.updated":
       return [qk.moves(routeId), qk.twin(routeId), qk.cycles(routeId), ["cycle"]];
