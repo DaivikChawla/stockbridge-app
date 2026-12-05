@@ -441,6 +441,10 @@ data class ImportResult(
     @SerialName("batches_reused") val batchesReused: Int,
     @SerialName("lots_created") val lotsCreated: Int,
     @SerialName("lots_topped_up") val lotsToppedUp: Int,
+    /**
+     * Sample bill only: this shop had already loaded it; nothing changed
+     */
+    @SerialName("already_loaded") val alreadyLoaded: Boolean = false,
 )
 
 @Serializable

@@ -290,6 +290,7 @@ class ImportResult(BaseModel):
     batches_reused: int
     lots_created: int
     lots_topped_up: int
+    already_loaded: bool = Field(False, description="Sample bill only: this shop had already loaded it; nothing changed")
 
 
 # ---------------------------------------------------------------- sales (read only in prompt 12)

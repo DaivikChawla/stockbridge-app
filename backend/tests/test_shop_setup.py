@@ -102,3 +102,47 @@ async def test_setup_permissions_and_validation(seeded, client, login):
     assert (await client.post(f"/v1/shops/{SHARMA}/setup", headers=h, json={})).status_code == 422
     r = await client.post(f"/v1/shops/{SHARMA}/setup", headers=h, json=body)
     assert r.status_code == 200 and r.json()["weekly_budget_paise"] == 100000
+
+
+async def test_concurrent_setup_retries_both_get_the_first_answer(seeded, client, login):
+    import asyncio
+
+    shop_id, helper, _ = await _new_shop(client, login)
+    await client.post(f"/v1/shops/{shop_id}/consents", headers=helper,
+                      json={"kind": "data_use", "text_version": "data-v1", "locale": "en"})
+    h = {**helper, "Idempotency-Key": "5d0c7f43-0f6b-4a4e-8b55-6d2b8c1e9a01"}
+    body = {"weekly_budget_paise": 450000}
+    a, b = await asyncio.gather(client.post(f"/v1/shops/{shop_id}/setup", headers=h, json=body),
+                                client.post(f"/v1/shops/{shop_id}/setup", headers=h, json=body))
+    assert a.status_code == b.status_code == 200, (a.text, b.text)
+    assert a.json() == b.json()
+
+
+SAMPLE = b"item_id,batch_code,expiry_on,mfg_on,qty\nparle_g_10,JC2611PG,2027-05-20,,48\nmaggi_14,JC2611MG,2027-08-15,,24\n"
+
+
+async def test_sample_bill_loads_once_per_shop(seeded, client, login):
+    shop_id, helper, _ = await _new_shop(client, login)
+    files = {"file": ("bill.csv", SAMPLE, "text/csv")}
+    first = await client.post(f"/v1/shops/{shop_id}/imports/sample-bill", headers=helper, files=files)
+    assert first.status_code == 201, first.text
+    assert first.json()["lots_created"] == 2 and first.json()["already_loaded"] is False
+    lots = (await client.get(f"/v1/shops/{shop_id}/lots", headers=await login(ADMIN))).json()
+    before = sorted(lot["qty"] for lot in lots)
+    # Another tap, a new key, even another person: nothing is topped up.
+    again = await client.post(f"/v1/shops/{shop_id}/imports/sample-bill", headers=await login(ADMIN), files=files)
+    assert again.status_code == 201 and again.json()["already_loaded"] is True and again.json()["rows"] == 0
+    lots = (await client.get(f"/v1/shops/{shop_id}/lots", headers=await login(ADMIN))).json()
+    assert sorted(lot["qty"] for lot in lots) == before
+    acts = await _audits("import.sample_bill")
+    assert len(acts) == 1 and acts[0].detail["simulated"] is True
+
+
+async def test_sample_bill_is_demo_only(seeded, client, login, monkeypatch):
+    from app.config import get_settings
+
+    shop_id, helper, _ = await _new_shop(client, login)
+    monkeypatch.setattr(get_settings(), "demo_mode", False)
+    r = await client.post(f"/v1/shops/{shop_id}/imports/sample-bill", headers=helper,
+                          files={"file": ("bill.csv", SAMPLE, "text/csv")})
+    assert r.status_code == 404

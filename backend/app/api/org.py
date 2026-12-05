@@ -27,7 +27,16 @@ from app.schemas import (
     UserDetail,
     UserUpdate,
 )
-from app.writes import IdempotencyKey, audit, begin_idempotent, body_hash, commit_idempotent, replay_after_clash
+from app.writes import (
+    IdempotencyKey,
+    IdempotentReplay,
+    audit,
+    begin_idempotent,
+    body_hash,
+    commit_idempotent,
+    replay_after_clash,
+    stored_response,
+)
 
 router = APIRouter(prefix="/v1")
 
@@ -168,6 +177,10 @@ async def complete_shop_setup(request: Request, shop_id: uuid.UUID, body: ShopSe
     idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
     # Lock the row: reorders spend the budget with a conditional update on the same row.
     await p.session.refresh(shop, with_for_update=True)
+    # A retry of this same request may have waited on the lock while the first one committed: answer it with the
+    # first one's response, not a 403 for "already set up".
+    if idem is not None and (stored := await stored_response(p, idem)) is not None:
+        raise IdempotentReplay(stored)
     if p.role == HELPER and shop.onboarded_at is not None:
         raise forbidden("This shop is already set up. The owner changes the budget from the shop app.")
     data_use = (await p.session.exec(select(Consent).where(

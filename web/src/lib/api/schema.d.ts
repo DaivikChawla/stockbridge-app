@@ -339,6 +339,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/shops/{shop_id}/imports/sample-bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Sample Bill
+         * @description **Simulated, demo mode only** (404 otherwise): the shop app's "read a bill photo" during JanAI Café setup.
+         *     No photo is read; the app sends the sample bill's lines in the Tally CSV format. Once per shop: a second call
+         *     for a shop that already loaded its sample bill changes nothing and answers `already_loaded: true`.
+         */
+        post: operations["import_sample_bill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/stock-counts": {
         parameters: {
             query?: never;
@@ -1492,6 +1514,11 @@ export interface components {
             /** Mfg On */
             mfg_on: string | null;
         };
+        /** Body_import_sample_bill */
+        Body_import_sample_bill: {
+            /** File */
+            file: string;
+        };
         /** Body_import_tally_csv */
         Body_import_tally_csv: {
             /** File */
@@ -2019,6 +2046,12 @@ export interface components {
             lots_created: number;
             /** Lots Topped Up */
             lots_topped_up: number;
+            /**
+             * Already Loaded
+             * @description Sample bill only: this shop had already loaded it; nothing changed
+             * @default false
+             */
+            already_loaded: boolean;
         };
         /** KhataBalance */
         KhataBalance: {
@@ -4577,6 +4610,85 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": components["schemas"]["Body_import_tally_csv"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    import_sample_bill: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_sample_bill"];
             };
         };
         responses: {
