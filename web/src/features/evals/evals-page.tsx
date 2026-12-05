@@ -97,15 +97,25 @@ function SourceTag({ m }: { m: EvalMetric }) {
   return <Tag icon={FlaskConical}>{t(`source_${m.source}`, { n: m.n ?? 0 })}</Tag>;
 }
 
+/** The backtest's headline figures are drawn as bars above; the section lists the rest. */
+const HEADLINE = new Set(["expired_value_baseline", "expired_value_agent", "expired_value_change"]);
+
 function SectionPanel({ section }: { section: Section }) {
   const t = useTranslations("evals");
   const code = EVAL_CODE[section.id];
+  const metrics = section.metrics.filter((m) => !HEADLINE.has(m.key));
+  const source = section.metrics[0]?.source;
   return (
     <Panel aria-labelledby={`sec-${section.id}`}>
       <PanelHeader
         id={`sec-${section.id}`}
         title={t.has(`section_${section.id}`) ? t(`section_${section.id}`) : section.id}
-        subtitle={section.label}
+        subtitle={
+          <span className="flex flex-col items-start gap-1">
+            {section.label}
+            {source ? <Tag icon={FlaskConical}>{t(`sourceOnly_${source}`)}</Tag> : null}
+          </span>
+        }
         action={
           code ? (
             <a
@@ -121,18 +131,18 @@ function SectionPanel({ section }: { section: Section }) {
         }
       />
       {section.status === "pending" ? (
-        <EmptyState icon={Hourglass} title={t("pending")} body={section.label} />
+        <EmptyState icon={Hourglass} title={t("pending")} body={t("pendingBody")} />
       ) : (
         <dl>
-          {section.metrics.map((m) => {
+          {metrics.map((m) => {
             const p = metricParts(m);
             return (
               <div key={m.key} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-rule px-5 py-3">
-                <dt className="flex min-w-0 flex-1 flex-col gap-1">
+                <dt className="flex min-w-0 flex-1 flex-col">
                   <span className="text-body-large text-on-surface">{m.label}</span>
-                  <span>
-                    <SourceTag m={m} />
-                  </span>
+                  {m.unit !== "bills" && m.n != null ? (
+                    <span className="text-body-small text-on-surface-variant tabular-figures">{t("nCases", { n: m.n })}</span>
+                  ) : null}
                 </dt>
                 <dd className="text-right">
                   {p ? (

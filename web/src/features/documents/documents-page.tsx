@@ -89,7 +89,7 @@ export function DocumentsPage() {
           />
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
             <DocList docs={shown} selected={selected?.id} names={names} onSelect={(id) => setQuery({ doc: id })} />
-            <div className="hidden lg:block">{selected ? <DocSlip doc={selected} names={names} /> : null}</div>
+            <div className="hidden lg:sticky lg:top-6 lg:block">{selected ? <DocSlip doc={selected} names={names} /> : null}</div>
           </div>
           <Sheet open={!!params.get("doc") && !!selected} onOpenChange={(o) => !o && setQuery({ doc: null })}>
             <SheetContent side="right" className="w-full overflow-y-auto bg-surface-container-low sm:max-w-lg lg:hidden">

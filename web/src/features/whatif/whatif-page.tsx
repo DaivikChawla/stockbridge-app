@@ -252,7 +252,7 @@ function LotLedger({ lots, view }: { lots: WhatIfLot[]; view: View }) {
                 ) : null}
               </span>
               <span className="flex shrink-0 flex-col items-end gap-0.5 text-right">
-                {view === "without" ? (
+                {view === "without" || l.moved_qty === 0 ? (
                   <span className="text-title-large text-munim tabular-figures">{rupees(without, locale)}</span>
                 ) : (
                   <StrikeRewrite
@@ -294,6 +294,12 @@ function Totals({ lots, view, solveMs, leadDays }: { lots: WhatIfLot[]; view: Vi
         {view === "without" ? t("totalsWithout") : t("totalsWith")}
       </h2>
       <dl className="flex flex-col">
+        {view === "with" ? (
+          <div className="flex items-baseline justify-between gap-4 border-b border-rule py-3">
+            <dt className="text-body-large text-on-surface-variant">{t("totalWithoutIt")}</dt>
+            <dd className="text-title-large text-on-surface-variant line-through decoration-munim tabular-figures">{rupees(paise.without, locale)}</dd>
+          </div>
+        ) : null}
         {rows.map((r) => (
           <div key={r.k} className="flex items-baseline justify-between gap-4 border-b border-rule py-3 last:border-b-0">
             <dt className="flex flex-col">

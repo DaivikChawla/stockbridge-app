@@ -447,7 +447,8 @@
     "units": "{count, plural, one {# unit} other {# units}}",
     "solved": "Planned in {s} s.",
     "withNote": "The van comes in {days, plural, =0 {today} one {# day} other {# days}}. A brand claim's stock still expires; the brand may pay it back.",
-    "withoutNote": "At cost. No moves, not even ones already approved."
+    "withoutNote": "At cost. No moves, not even ones already approved.",
+    "totalWithoutIt": "Would expire without it"
   },
   "evals": {
     "title": "Impact and evals",
@@ -473,6 +474,11 @@
     "unit_units": "units",
     "unit_requests": "",
     "unit_taps": "taps",
-    "generated": "From backend/evals/results/evals.json, generated {at} at commit {sha}."
+    "generated": "From backend/evals/results/evals.json, generated {at} at commit {sha}.",
+    "sourceOnly_synthetic": "Synthetic",
+    "sourceOnly_team_script_text": "Team-written script text",
+    "sourceOnly_measured_team_clips": "Measured on team-recorded clips",
+    "nCases": "N = {n}",
+    "pendingBody": "Nothing is claimed until it is measured."
   }
 }

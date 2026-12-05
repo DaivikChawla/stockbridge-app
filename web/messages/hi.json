@@ -448,7 +448,8 @@
     "units": "{count, plural, one {# पीस} other {# पीस}}",
     "solved": "{s} सेकंड में योजना बनी।",
     "withNote": "गाड़ी {days, plural, =0 {आज} one {# दिन में} other {# दिन में}} आती है। ब्रांड क्लेम का स्टॉक फिर भी एक्सपायर होता है; ब्रांड पैसा लौटा सकता है।",
-    "withoutNote": "लागत पर। कोई मूव नहीं, पहले से मंज़ूर भी नहीं।"
+    "withoutNote": "लागत पर। कोई मूव नहीं, पहले से मंज़ूर भी नहीं।",
+    "totalWithoutIt": "इसके बिना एक्सपायर होता"
   },
   "evals": {
     "title": "असर और जाँच",
@@ -474,6 +475,11 @@
     "unit_units": "पीस",
     "unit_requests": "",
     "unit_taps": "टैप",
-    "generated": "backend/evals/results/evals.json से, {at} को कमिट {sha} पर बना।"
+    "generated": "backend/evals/results/evals.json से, {at} को कमिट {sha} पर बना।",
+    "sourceOnly_synthetic": "सिंथेटिक",
+    "sourceOnly_team_script_text": "टीम की लिखी स्क्रिप्ट",
+    "sourceOnly_measured_team_clips": "टीम की रिकॉर्डिंग पर मापा",
+    "nCases": "N = {n}",
+    "pendingBody": "मापे बिना कुछ दावा नहीं किया जाता।"
   }
 }
