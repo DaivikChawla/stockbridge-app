@@ -21,4 +21,7 @@
     <string name="ui_status_cant_connect">Can\'t connect. Update the app</string>
     <string name="ui_status_no_access">No access to this stream</string>
     <string name="ui_status_not_signed_in">Not signed in</string>
+    <string name="ui_local_network_why">This test build talks to a server on this Wi-Fi. Android asks next for nearby devices to allow that.</string>
+    <string name="ui_local_network_continue">Continue</string>
+    <string name="ui_local_network_not_now">Not now</string>
 </resources>

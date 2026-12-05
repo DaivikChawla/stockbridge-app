@@ -12,10 +12,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
 from app.authz import ADMIN, HELPER, OFFICE, OWNER, SHOP_ROLES, Principal, get_shop, principal
+from app.config import get_settings
 from app.errors import ApiError, forbidden, not_found, responses
 from app.models.base import utcnow
 from app.models.enums import Role
-from app.models.tables import Batch, CatalogueItem, Lot, Route, StockCount
+from app.models.tables import AuditEvent, Batch, CatalogueItem, Lot, Route, StockCount
 from app.schemas import (
     BatchCreate,
     BatchOut,
@@ -237,6 +238,25 @@ async def import_tally_csv(request: Request, shop_id: uuid.UUID, file: UploadFil
     returns 422 with every error and changes nothing. An existing batch keeps its dates; a row that disagrees
     is an error. Re-importing a batch tops up the shop's lot.
     """
+    return await _import(request, shop_id, file, idempotency_key, p, sample_bill=False)
+
+
+@router.post("/shops/{shop_id}/imports/sample-bill", response_model=ImportResult,
+             status_code=status.HTTP_201_CREATED, tags=["catalogue"], operation_id="import_sample_bill",
+             responses=responses(401, 403, 404, 409, 422))
+async def import_sample_bill(request: Request, shop_id: uuid.UUID, file: UploadFile = File(...),
+                             idempotency_key: IdempotencyKey = None,
+                             p: Principal = Depends(principal)) -> ImportResult:
+    """**Simulated, demo mode only** (404 otherwise): the shop app's "read a bill photo" during JanAI Café setup.
+    No photo is read; the app sends the sample bill's lines in the Tally CSV format. Once per shop: a second call
+    for a shop that already loaded its sample bill changes nothing and answers `already_loaded: true`."""
+    if not get_settings().demo_mode:
+        raise not_found("route")
+    return await _import(request, shop_id, file, idempotency_key, p, sample_bill=True)
+
+
+async def _import(request: Request, shop_id: uuid.UUID, file: UploadFile, idempotency_key: uuid.UUID | None,
+                  p: Principal, sample_bill: bool) -> ImportResult:
     shop = await get_shop(p, shop_id, ADMIN, HELPER)
     if p.role == HELPER and not p.is_cafe_helper:
         raise forbidden("Only the distributor or a JanAI Café helper can load stock files.")
@@ -250,6 +270,13 @@ async def import_tally_csv(request: Request, shop_id: uuid.UUID, file: UploadFil
         await p.session.refresh(shop)
         if shop.route_id != route.id:
             raise ApiError(409, "route_changed", "The shop moved to another route; try again")
+        # Under the route lock: a shop loads its sample bill once, so a repeat (another tap, another helper,
+        # a retry with a new key) never tops up the stock again.
+        if sample_bill and (await p.session.exec(select(AuditEvent.id).where(
+                AuditEvent.distributor_id == p.distributor_id, AuditEvent.action == SAMPLE_BILL_ACTION,
+                AuditEvent.entity_id == str(shop.id)))).first() is not None:
+            return ImportResult(shop_id=shop.id, rows=0, batches_created=0, batches_reused=0, lots_created=0,
+                                lots_topped_up=0, already_loaded=True), []
         items = {i.id for i in (await p.session.exec(
             select(CatalogueItem).where(CatalogueItem.distributor_id == p.distributor_id))).all()}
         batches = {(b.item_id, b.batch_code): b for b in (await p.session.exec(
@@ -303,8 +330,8 @@ async def import_tally_csv(request: Request, shop_id: uuid.UUID, file: UploadFil
                 res.lots_topped_up += 1
             changed.append(lot)
         await p.session.flush()
-        audit(p.session, p.distributor_id, p.id, "import.simulated_tally", "shop", shop.id,
-              {"rows": res.rows, "simulated": True})
+        audit(p.session, p.distributor_id, p.id, SAMPLE_BILL_ACTION if sample_bill else "import.simulated_tally",
+              "shop", shop.id, {"rows": res.rows, "simulated": True})
         lot_ids = sorted({str(lot.id) for lot in changed})
         ev = EventDraft(type="stock.changed", entity="shop", entity_id=str(shop.id),
                         audiences=[f"route:{shop.route_id}", f"shop:{shop.id}"],
@@ -312,6 +339,9 @@ async def import_tally_csv(request: Request, shop_id: uuid.UUID, file: UploadFil
         return res, [ev]
 
     return await route_write(request, p, shop.route_id, mutate, idem, status_code=201)
+
+
+SAMPLE_BILL_ACTION = "import.sample_bill"
 
 
 # ---------------------------------------------------------------- stock counts

@@ -1,5 +1,6 @@
 package com.teamterra.stockbridge.core.data.session
 
+import com.teamterra.stockbridge.core.model.api.Me
 import com.teamterra.stockbridge.core.model.api.OtpRequested
 import com.teamterra.stockbridge.core.model.api.SessionOut
 import com.teamterra.stockbridge.core.network.ApiEndpoint
@@ -9,24 +10,45 @@ import com.teamterra.stockbridge.core.network.auth.TokenStore
 import com.teamterra.stockbridge.core.network.http.ApiResult
 import com.teamterra.stockbridge.core.network.http.map
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+
+/** Phone + OTP sign-in, as screens use it (a fake in tests). */
+interface Sessions {
+    val session: Flow<StoredSession?>
+
+    suspend fun currentUserId(): String? = session.first()?.userId
+
+    suspend fun signInServer(): String
+
+    suspend fun requestOtp(phone: String, baseUrl: String): ApiResult<OtpRequested>
+
+    suspend fun verifyOtp(phone: String, code: String, baseUrl: String): ApiResult<StoredSession>
+
+    /** Who is signed in now, with their shops: `/v1/me` is the source of current assignments. */
+    suspend fun me(): ApiResult<Me>
+
+    suspend fun signOut()
+}
 
 /** Phone + OTP sign-in. The token is kept only for the server that issued it. */
-class SessionRepository(private val authApi: AuthApi, private val tokenStore: TokenStore, private val endpoint: ApiEndpoint) {
-    val session: Flow<StoredSession?> = tokenStore.session
+class SessionRepository(private val authApi: AuthApi, private val tokenStore: TokenStore, private val endpoint: ApiEndpoint) : Sessions {
+    override val session: Flow<StoredSession?> = tokenStore.session
 
     /** The server a new sign-in goes to. Read it once and pass it to both steps. */
-    suspend fun signInServer(): String = endpoint.baseUrl().trimEnd('/')
+    override suspend fun signInServer(): String = endpoint.baseUrl().trimEnd('/')
 
-    suspend fun requestOtp(phone: String, baseUrl: String): ApiResult<OtpRequested> = authApi.requestOtp(phone, baseUrl)
+    override suspend fun requestOtp(phone: String, baseUrl: String): ApiResult<OtpRequested> = authApi.requestOtp(phone, baseUrl)
 
-    suspend fun verifyOtp(phone: String, code: String, baseUrl: String): ApiResult<StoredSession> =
+    override suspend fun verifyOtp(phone: String, code: String, baseUrl: String): ApiResult<StoredSession> =
         authApi.verifyOtp(phone, code, baseUrl).map { out ->
             out.toStored(baseUrl)
         }.also { result ->
             if (result is ApiResult.Ok) tokenStore.save(result.value)
         }
 
-    suspend fun signOut() = tokenStore.clear()
+    override suspend fun me(): ApiResult<Me> = authApi.me()
+
+    override suspend fun signOut() = tokenStore.clear()
 
     /** After a server switch: a session issued by another server can't be used here, so it ends. */
     suspend fun endIfNotFrom(baseUrl: String) {

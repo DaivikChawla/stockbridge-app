@@ -34,6 +34,7 @@ android {
         maybeCreate("demo").apply {
             kotlin.srcDir("src/debug/kotlin")
             res.srcDir("src/debug/res")
+            manifest.srcFile("src/debug/AndroidManifest.xml")
         }
     }
 
@@ -55,6 +56,7 @@ android {
 
 dependencies {
     implementation(projects.core.ui)
+    implementation(projects.feature.onboarding)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.compose)

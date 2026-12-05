@@ -15,8 +15,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object Bills
 
-@Serializable data object Onboarding
-
 @Serializable data object Manual
 
 @Serializable data object Khata
@@ -31,6 +29,11 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object Debug
 
+@Serializable data object About
+
+/** Settings: turn one consent back on, on its full page. [kind] is a ConsentKind name. */
+@Serializable data class ConsentAgain(val kind: String)
+
 /** A screen that is still a placeholder: its name, what it is for, and the prompt that builds it. */
 data class Placeholder(val route: Any, @StringRes val title: Int, @StringRes val purpose: Int, val prompt: Int)
 
@@ -40,7 +43,6 @@ val ShopPlaceholders: List<Placeholder> =
         Placeholder(Requests, R.string.dest_requests, R.string.purpose_requests, 22),
         Placeholder(Stock, R.string.dest_stock, R.string.purpose_stock, 23),
         Placeholder(Bills, R.string.dest_bills, R.string.purpose_bills, 21),
-        Placeholder(Onboarding, R.string.dest_onboarding, R.string.purpose_onboarding, 19),
         Placeholder(Manual, R.string.dest_manual, R.string.purpose_manual, 21),
         Placeholder(Khata, R.string.dest_khata, R.string.purpose_khata, 23),
         Placeholder(Reorder, R.string.dest_reorder, R.string.purpose_reorder, 23),

@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Language -->
+    <string name="ob_lang_title">Choose your language</string>
+    <string name="ob_lang_title_other" translatable="false">अपनी भाषा चुनें</string>
+    <string name="ob_lang_english" translatable="false">English</string>
+    <string name="ob_lang_hindi" translatable="false">हिंदी</string>
+    <string name="ob_lang_english_hint">Bills, offers and the counter in English</string>
+    <string name="ob_lang_hindi_hint" translatable="false">बिल, ऑफ़र और काउंटर हिंदी में</string>
+    <string name="ob_lang_change_later">You can change this later in Settings.</string>
+    <string name="ob_lang_speak">Read %1$s out loud</string>
+    <string name="ob_lang_spoken_en" translatable="false">Choose your language. Tap English.</string>
+    <string name="ob_lang_spoken_hi" translatable="false">अपनी भाषा चुनें। हिंदी पर टैप करें।</string>
+
+    <!-- Common -->
+    <string name="ob_step">Step %1$d of %2$d</string>
+    <string name="ob_listen">Listen</string>
+    <string name="ob_no_voice">This phone has no voice for this language. The words are on the screen.</string>
+    <string name="ob_next">Next</string>
+    <string name="ob_back">Back</string>
+    <string name="ob_sign_out">Sign out</string>
+    <string name="ob_try_again">Try again</string>
+
+    <!-- Sign in -->
+    <string name="ob_signin_title">Sign in with your phone</string>
+    <string name="ob_signin_body">We send a code to this number. Shop owners and JanAI Café helpers sign in here.</string>
+    <string name="ob_signin_phone">Phone number</string>
+    <string name="ob_signin_phone_hint">10 digits, like 98450 12345</string>
+    <string name="ob_signin_prefix" translatable="false">+91 </string>
+    <string name="ob_signin_send">Send code</string>
+    <string name="ob_signin_code_title">Enter the code</string>
+    <string name="ob_signin_code_sent">Sent to %1$s</string>
+    <string name="ob_signin_code">Code</string>
+    <string name="ob_signin_verify">Sign in</string>
+    <string name="ob_signin_change_number">Change number</string>
+    <string name="ob_signin_simulated">Demo mode: no SMS is sent. The code is 123456.</string>
+    <string name="ob_signin_owner_next">Owner, sign in with your own phone number.</string>
+    <string name="ob_err_phone">Check the number: 10 digits, starting with 6, 7, 8 or 9.</string>
+    <string name="ob_err_code">That code didn\'t work. Check it and try again.</string>
+    <string name="ob_err_too_many">Too many tries. Wait a few minutes, then try again.</string>
+    <string name="ob_err_no_sms">SMS sign-in is not set up on this server. Ask your distributor.</string>
+    <string name="ob_err_offline">No internet. Check the connection and try again.</string>
+    <string name="ob_err_generic">Something went wrong on our side. Try again.</string>
+    <string name="ob_loading_shop">Getting your shop</string>
+
+    <!-- Consent: microphone -->
+    <string name="ob_mic_title">Let the phone listen at the counter?</string>
+    <string name="ob_mic_body">To make bills by itself, this phone listens at the counter. Voices become text. The audio is never stored.</string>
+    <string name="ob_mic_fact1">It listens only while Auto mode is on. You see a green mic when it does.</string>
+    <string name="ob_mic_fact2">Audio is turned into text and deleted.</string>
+    <string name="ob_mic_fact3">Turn it off any time from Settings.</string>
+    <string name="ob_mic_yes">Yes, allow the microphone</string>
+    <string name="ob_mic_no">No, add items by hand</string>
+
+    <!-- Consent: payment alerts -->
+    <string name="ob_alerts_title">Read UPI payment alerts?</string>
+    <string name="ob_alerts_body">When a customer pays by UPI, your PhonePe, Google Pay, Paytm or BHIM app shows an alert. We read only the amount, to close the bill.</string>
+    <string name="ob_alerts_fact1">Only payment alerts. No chats, no OTPs, no other apps.</string>
+    <string name="ob_alerts_fact2">Android opens a settings page next. Turn on Stockbridge there, then come back.</string>
+    <string name="ob_alerts_fact3">Turn it off any time from Settings.</string>
+    <string name="ob_alerts_yes">Yes, open settings</string>
+    <string name="ob_alerts_no">No, type the amount by hand</string>
+    <string name="ob_alerts_open_again">Open settings again</string>
+
+    <!-- Consent: data use -->
+    <string name="ob_data_title">What we keep, and who sees it</string>
+    <string name="ob_data_body">Stockbridge keeps your bills, stock and khata on its server, so the app works on any phone.</string>
+    <string name="ob_data_fact1">You and your distributor, %1$s, see your stock.</string>
+    <string name="ob_data_fact2">No other shop ever sees your sales. You never see theirs.</string>
+    <string name="ob_data_fact3">Voices are never stored. Ask your distributor to delete your data any time.</string>
+    <string name="ob_data_yes">OK, continue</string>
+    <string name="ob_data_no">Not now</string>
+
+    <!-- Consent outcomes -->
+    <string name="ob_stamp_yes">Yes</string>
+    <string name="ob_stamp_no">No</string>
+    <string name="ob_hand_mic">Saved. It listens only in Auto mode.</string>
+    <string name="ob_hand_alerts">Saved. Turn on Stockbridge in the list.</string>
+    <string name="ob_hand_data">Saved. Only you and your distributor see it.</string>
+    <string name="ob_hand_saved_assisted">Recorded with the owner present.</string>
+    <string name="ob_grant_failed">Not saved yet. %1$s</string>
+    <string name="ob_owner_missing">This shop has no owner account yet. Ask the distributor to add the owner, then try again.</string>
+
+    <string name="ob_manual_title">Manual mode it is</string>
+    <string name="ob_manual_body">Without the microphone, you add items by tapping or typing. Payments still close the bill.</string>
+    <string name="ob_manual_later">You can turn on Auto mode later in Settings.</string>
+    <string name="ob_data_no_title">Planning stays off</string>
+    <string name="ob_data_no_body">Without this, the agent can\'t plan stock moves or a weekly order for your shop. Bills, khata and the counter still work.</string>
+    <string name="ob_data_no_later">You can agree later in Settings.</string>
+    <string name="ob_continue">Continue</string>
+
+    <!-- Owner checks what a helper recorded -->
+    <string name="ob_review_title">Check what was agreed</string>
+    <string name="ob_review_body">Your helper recorded these with you. Turn off anything you don\'t want.</string>
+    <string name="ob_review_ok">That\'s right</string>
+    <string name="ob_review_by_helper">Recorded by your helper, %1$s</string>
+
+    <!-- Consent kind names (settings and review) -->
+    <string name="ob_kind_mic">Microphone at the counter</string>
+    <string name="ob_kind_alerts">UPI payment alerts</string>
+    <string name="ob_kind_data">Data use</string>
+    <string name="ob_status_on">On since %1$s</string>
+    <string name="ob_status_off">Off</string>
+    <string name="ob_turn_off">Turn off</string>
+    <string name="ob_turn_on">Turn on</string>
+    <string name="ob_owner_only">Only the owner can change this.</string>
+
+    <!-- Wrong person or no shop -->
+    <string name="ob_wrong_role_title">This app is for shops</string>
+    <string name="ob_wrong_role_body">You signed in as distributor or delivery staff. Use the dashboard or the delivery app.</string>
+    <string name="ob_no_shop_title">No shop yet</string>
+    <string name="ob_no_shop_body">Your account has no shop. Ask your distributor to add you to one.</string>
+    <string name="ob_needs_owner_title">The owner signs in first</string>
+    <string name="ob_needs_owner_body">Only the owner can agree to the microphone, payment alerts and data use. Ask them to sign in once on this phone.</string>
+
+    <!-- Helper mode -->
+    <string name="ob_helper_badge">Helper from %1$s</string>
+    <string name="ob_helper_shop_title">Which shop are you setting up?</string>
+    <string name="ob_helper_shop_body">These shops are assigned to you by the distributor.</string>
+    <string name="ob_helper_done_title">%1$s is already set up</string>
+    <string name="ob_helper_done_body">The owner changes the budget and consent from their own phone now. A weekly stock check opens from Stock.</string>
+    <string name="ob_helper_owner_title">Is the owner with you?</string>
+    <string name="ob_helper_owner_body">The next three pages ask the owner. Read them out or tap Listen. The owner decides; you tap their answer.</string>
+    <string name="ob_helper_owner_yes">Yes, the owner is here</string>
+    <string name="ob_helper_owner_no">Not now</string>
+    <string name="ob_helper_owner_later">Come back when the owner can sit with you. Nothing has been recorded.</string>
+    <string name="ob_helper_sign_out_note">You are signed in as %1$s.</string>
+
+    <string name="ob_cat_title">Load the shop\'s items</string>
+    <string name="ob_cat_body">Take a photo of one bill from the distributor. We read the items and quantities from it.</string>
+    <string name="ob_cat_sim_note">Demo: reads a sample bill instead of the photo.</string>
+    <string name="ob_cat_shoot">Read a bill photo</string>
+    <string name="ob_cat_needs_data">The owner said not now to data use, so no stock is loaded. Skip this step.</string>
+    <string name="ob_cat_check">Check the list with the owner, then load it.</string>
+    <string name="ob_cat_load">Load these items</string>
+    <string name="ob_cat_best_before">Best before %1$s</string>
+    <string name="ob_cat_row_error">Line %1$d: %2$s</string>
+    <string name="ob_cat_errors">The bill has errors. Nothing was loaded.</string>
+    <string name="ob_cat_skip">Skip for now</string>
+
+    <string name="ob_budget_title">Weekly reorder budget</string>
+    <string name="ob_budget_body">The most the agent may suggest ordering in one week. The owner approves every order.</string>
+    <string name="ob_budget_less">₹500 less</string>
+    <string name="ob_budget_more">₹500 more</string>
+    <string name="ob_budget_save">Save budget</string>
+    <string name="ob_budget_needs_data">The owner said not now to data use, so there is no weekly order. Skip this step.</string>
+    <string name="ob_budget_skip">Skip</string>
+
+    <string name="ob_handoff_title">Hand the phone to the owner</string>
+    <string name="ob_handoff_body">%1$s is set up. You will be signed out, and the owner signs in with their own number.</string>
+    <string name="ob_handoff_items">Items loaded</string>
+    <string name="ob_handoff_budget">Weekly budget</string>
+    <string name="ob_handoff_not_set">Not set</string>
+    <string name="ob_handoff_go">Hand over</string>
+
+    <!-- Settings (shop) -->
+    <string name="ob_set_counter">Counter starts in</string>
+    <string name="ob_set_auto">Auto</string>
+    <string name="ob_set_manual">Manual</string>
+    <string name="ob_set_auto_needs_mic">Auto needs the microphone. Turn it on below.</string>
+    <string name="ob_set_consent">What the owner agreed to</string>
+    <string name="ob_set_helper">Set up with a JanAI Café helper</string>
+    <string name="ob_set_helper_body">Signs you out so the helper can sign in on this phone.</string>
+    <string name="ob_set_about">About and what is simulated</string>
+    <string name="ob_set_signed_in">Signed in as %1$s, %2$s</string>
+    <string name="ob_about_body">Stockbridge by Team Terra. A prototype for the Tech4Bharat GAVS Hackathon 2026, problem 5.1.</string>
+    <string name="ob_about_sim_title">Simulated in this prototype</string>
+    <string name="ob_sim_otp">Sign-in code: no SMS is sent in demo mode.</string>
+    <string name="ob_sim_upi">UPI payments in demo mode.</string>
+    <string name="ob_sim_photo">Reading a bill photo: a sample bill is used.</string>
+    <string name="ob_sim_tally">Tally or Busy import of opening stock.</string>
+    <string name="ob_sim_whatsapp">WhatsApp messages to owners.</string>
+    <string name="ob_sim_answers">Owner answers given from the dashboard in demo mode.</string>
+    <string name="ob_synthetic">Shop, product and sales data are synthetic.</string>
+    <plurals name="ob_cat_found">
+        <item quantity="one">%1$d item found</item>
+        <item quantity="other">%1$d items found</item>
+    </plurals>
+    <plurals name="ob_cat_loaded">
+        <item quantity="one">%1$d item loaded as opening stock</item>
+        <item quantity="other">%1$d items loaded as opening stock</item>
+    </plurals>
+    <plurals name="ob_cat_qty">
+        <item quantity="one">%1$d pack</item>
+        <item quantity="other">%1$d packs</item>
+    </plurals>
+    <string name="ob_cat_already">Already loaded for this shop. Nothing changed.</string>
+    <string name="ob_status_withdrawing">Turning off. Not confirmed yet.</string>
+    <string name="ob_stamp_waiting">Waiting</string>
+</resources>

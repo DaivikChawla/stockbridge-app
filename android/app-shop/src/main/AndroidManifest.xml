@@ -4,6 +4,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Asked only after the owner's microphone consent is saved (prompt 19); the counter service uses it (prompt 20). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
         android:name=".ShopApplication"
@@ -25,6 +27,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+            The UPI payment-alert listener. Declared now so Stockbridge appears in Android's notification-access list
+            when the owner agrees during onboarding. It reads nothing until prompt 20 fills it in, and then only with
+            the owner's live consent.
+        -->
+        <service
+            android:name=".alerts.PaymentAlertListener"
+            android:exported="false"
+            android:label="@string/alerts_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <!-- Keeps the per-app language on Android 10 to 12 (AppCompat stores it). -->
         <service

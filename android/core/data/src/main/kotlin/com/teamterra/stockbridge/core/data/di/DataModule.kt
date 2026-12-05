@@ -7,7 +7,12 @@ import androidx.room.Room
 import androidx.work.WorkManager
 import com.teamterra.stockbridge.core.data.StockbridgeDatabase
 import com.teamterra.stockbridge.core.data.cache.CacheDao
+import com.teamterra.stockbridge.core.data.consent.ApiConsentRepository
+import com.teamterra.stockbridge.core.data.consent.ConsentEventApplier
+import com.teamterra.stockbridge.core.data.consent.ConsentRepository
 import com.teamterra.stockbridge.core.data.network.NetworkMonitor
+import com.teamterra.stockbridge.core.data.onboarding.DataStoreOnboardingStore
+import com.teamterra.stockbridge.core.data.onboarding.OnboardingStore
 import com.teamterra.stockbridge.core.data.outbox.KtorOutboxTransport
 import com.teamterra.stockbridge.core.data.outbox.Outbox
 import com.teamterra.stockbridge.core.data.outbox.OutboxDao
@@ -17,19 +22,24 @@ import com.teamterra.stockbridge.core.data.realtime.EventLog
 import com.teamterra.stockbridge.core.data.realtime.RealtimeRepository
 import com.teamterra.stockbridge.core.data.realtime.SnapshotLoader
 import com.teamterra.stockbridge.core.data.session.SessionRepository
+import com.teamterra.stockbridge.core.data.session.Sessions
 import com.teamterra.stockbridge.core.data.settings.AppDefaults
 import com.teamterra.stockbridge.core.data.settings.SettingsRepository
+import com.teamterra.stockbridge.core.data.setup.ApiShopSetupRepository
+import com.teamterra.stockbridge.core.data.setup.ShopSetupRepository
 import com.teamterra.stockbridge.core.network.ApiEndpoint
 import com.teamterra.stockbridge.core.network.auth.AuthApi
 import com.teamterra.stockbridge.core.network.auth.SessionEvents
 import com.teamterra.stockbridge.core.network.auth.TokenStore
 import com.teamterra.stockbridge.core.network.realtime.EventStream
+import com.teamterra.stockbridge.core.network.shop.ShopApi
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import dagger.multibindings.Multibinds
 import io.ktor.client.HttpClient
 import javax.inject.Qualifier
@@ -37,6 +47,10 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /** A scope that lives as long as the process, for work that must outlive a screen (outbox, live stream). */
 @Qualifier
@@ -131,4 +145,29 @@ object DataModule {
     @Singleton
     fun sessions(authApi: AuthApi, tokenStore: TokenStore, endpoint: ApiEndpoint): SessionRepository =
         SessionRepository(authApi, tokenStore, endpoint)
+
+    @Provides
+    @Singleton
+    fun sessionsApi(repo: SessionRepository): Sessions = repo
+
+    @Provides
+    @Singleton
+    fun consents(api: ShopApi, tokenStore: TokenStore, @ApplicationScope scope: CoroutineScope): ConsentRepository =
+        ApiConsentRepository(api).also { repo ->
+            // Any end of the session (sign-out, hand-off, a 401 anywhere) forgets the shop's consents.
+            scope.launch { tokenStore.session.map { it == null }.distinctUntilChanged().filter { it }.collect { repo.clear() } }
+        }
+
+    @Provides
+    @IntoSet
+    fun consentApplier(consents: ConsentRepository): EventApplier = ConsentEventApplier(consents)
+
+    @Provides
+    @Singleton
+    fun onboardingStore(@ApplicationContext context: Context): OnboardingStore =
+        DataStoreOnboardingStore(PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("onboarding") })
+
+    @Provides
+    @Singleton
+    fun shopSetup(api: ShopApi): ShopSetupRepository = ApiShopSetupRepository(api)
 }

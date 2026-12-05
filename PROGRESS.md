@@ -16,6 +16,71 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-05 22:00 · p19 shop onboarding, consent, helper mode · Parv's Mac (Claude Code, autopilot A)
+**Branch / PR:** p19-shop-onboarding · #62 (open, not merged)
+**Done:**
+- **Backend (additive, no migration):**
+  - `POST /v1/shops/{id}/setup` sets the weekly budget. The owner can call it any time. A JanAI Café helper can call it once, before the shop is onboarded. Both need a live `data_use` consent. The call locks the row, marks the shop onboarded and records the assisting helper.
+  - Only café helpers can record assisted consent.
+  - Contract and clients regenerated.
+  - Tests: `backend/tests/test_shop_setup.py` (5, Postgres).
+- **Android, new `feature:onboarding`:**
+  - Language page: English and Hindi tiles, read out by the phone's TTS, with a shared element into the next header; the locale is applied after the transition.
+  - Phone + OTP sign-in (Simulated OTP tag).
+  - Three consent chits. The Yes stamp lands only after the server saves the grant; only then does Android's mic dialog or notification-access list open. Decline pages: Manual mode, and planning stays off.
+  - "Check what was agreed": the owner's review after a helper hand-off.
+  - Helper flow: shop, owner present, assisted consent, Simulated bill photo into the Simulated Tally import, weekly budget, hand-off.
+  - Error and dead-end states: no shop, wrong role, needs owner, offline.
+  - Shop Settings: counter mode (Auto needs mic consent), consent status with Turn off, and Turn on via the full consent page; helper hand-off; About with the Simulated list; sign out.
+- **Android, data and design system:**
+  - `core:data`: `ConsentRepository` (server truth, in memory, cleared on any sign-out, refreshed on `consent.changed`), `OnboardingStore`, `ShopSetupRepository`, `Sessions`.
+  - `core:network`: `ShopApi`.
+  - `core:designsystem`: `ledgerPaper` (rules and one munim margin), `PaperChit`, 8 Material Symbols.
+- **Android 17 fix (affects every live check):** apps targeting API 37 can't reach a LAN or emulator-host API without `ACCESS_LOCAL_NETWORK`. Debug and demo builds of both apps declare it and ask once; release doesn't. ADR-024.
+- **App shell:**
+  - a stub `PaymentAlertListener`, so Stockbridge shows in the notification-access list (prompt 20 fills it in);
+  - `RECORD_AUDIO` declared;
+  - the onboarding gate sits in front of the main shell.
+- **Tests:** 34 in `feature:onboarding` (26 onboarding VM, 3 settings VM, 5 Robolectric Compose consent-gating tests: no mic dialog and no notification settings before the grant is saved; Auto stays Manual without mic consent).
+- **Live check:**
+  - Emulator against a local API on a **throwaway local Postgres** with the demo seed; nothing was written to Supabase.
+  - A helper onboarded "A-test Vinayaka Stores" end to end (consents, 8-line Simulated import 201, budget ₹3,500 200, hand-off). The owner reviewed and turned off alerts (revoke 200), turned the mic off and on from Settings, and checked dark, Hindi and 200% font.
+  - Screens: `docs/screens/android/shop/` (00 to 29).
+- **README:** bill-photo reading added to the Simulated list.
+- **Reviews:**
+  - plan: `docs/reviews/2026-12-05-p19-plan*.md`;
+  - PR: `docs/reviews/2026-12-05-p19-pr-*.md` (Codex plus a fresh reviewer subagent; agy headless has no tool permission).
+
+**Not done / next step:**
+- Parent: merge once CI is green.
+- Prompt 20:
+  - fill `PaymentAlertListener`;
+  - gate capture on `ConsentRepository.micAllowed` / `alertsAllowed` plus Android's permission and listener access.
+- Prompt 23: the owner sets the weekly budget from Reorder (a helper visit where the owner refused data use leaves it unset).
+- Follow-ups:
+  - a live event for `/setup`;
+  - localised import row errors;
+  - `ksp.incremental` flakes locally after an upstream classpath change (clean, or `-Pksp.incremental=false`).
+
+**Decisions:** ADR-024 (setup endpoint, consent truth, local network on Android 17).
+**Gates:** see the PR body (backend ruff + pytest on throwaway Postgres; android spotlessCheck lint testDebugUnitTest assembleDebug; web lint/typecheck/test/build for the regenerated schema) · reviewed by codex ✓, agy ✗ (headless permission), reviewer subagent ✓
+**S24 results (Amogh, 5 Dec night, Galaxy S24, Android 17, debug build, local API over adb reverse):**
+- A first-time user finished the helper onboarding in about 1 min 45 s (target: under 2).
+- The mic and notification-access consents were saved on the server before Android's mic permission and Samsung's notification-access page were granted.
+- Sign-in, the Simulated OTP, the sample bill and setup all worked.
+- Fixed after the run:
+  - sign-in showed "Check the number" before anything was typed;
+  - the local-network prompt appeared with no explanation.
+- Review rounds 2 and 3 (consent binding, withdrawals, the once-per-shop sample bill, the setup retry) are in `docs/reviews/2026-12-05-p19-pr-decision.md`.
+
+**Blockers / questions for Daivik:**
+- HUMAN (Amogh/Parv): still pending on the S24:
+  - 120 Hz (the phone was on Motion smoothness Standard, 60 Hz; the debug build showed 8% janky frames, so measure with the demo build);
+  - haptics confirmation;
+  - the launcher icon on the Samsung mask.
+
+---
+
 ## 2026-12-05 20:45 · c3 repo audit (design v2 everywhere) · Daivik's Mac (Claude Code)
 **Branch / PR:** c3-repo-audit · PR (see below), not merged
 **Done:**

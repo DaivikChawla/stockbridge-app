@@ -13,6 +13,7 @@ import com.teamterra.stockbridge.core.network.auth.TokenStore
 import com.teamterra.stockbridge.core.network.realtime.CursorStore
 import com.teamterra.stockbridge.core.network.realtime.DataStoreCursorStore
 import com.teamterra.stockbridge.core.network.realtime.EventStream
+import com.teamterra.stockbridge.core.network.shop.ShopApi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -51,6 +52,10 @@ object NetworkModule {
     @Provides
     @Singleton
     fun authApi(client: HttpClient, endpoint: ApiEndpoint): AuthApi = AuthApi(client, endpoint)
+
+    @Provides
+    @Singleton
+    fun shopApi(client: HttpClient, endpoint: ApiEndpoint): ShopApi = ShopApi(client, endpoint)
 
     @Provides
     @Singleton
