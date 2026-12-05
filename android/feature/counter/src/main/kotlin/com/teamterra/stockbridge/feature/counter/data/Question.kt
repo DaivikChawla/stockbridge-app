@@ -82,34 +82,72 @@ data class Basket(val answerItemId: String?, val lines: List<BasketLine>) {
 
 /**
  * The baskets to draw for [q], or null when they can't be drawn whole: then the question shows as answer chips.
- * A pack question gives one basket per option, but only when every other line has a single pack.
+ *
+ * A pack question asks about one line, but other lines can be unclear too ("one Good Day and one Surf" for ₹30:
+ * Good Day ₹10 with Surf ₹20, or Good Day ₹20 with Surf ₹10). With the amount paid, each option fixes the rest of the
+ * bill when exactly one choice of the other lines adds up to it; then that option is a whole basket. Without an amount
+ * (cash), every other line must already have one pack.
  */
 fun baskets(q: Question, priceOf: (String) -> Long?): List<Basket>? = when (q.kind) {
     Question.Kind.Confirm ->
         listOf(Basket(null, q.bill.map { BasketLine(it.itemId, it.qty, it.pricePaise, differs = false) })).takeIf { q.bill.isNotEmpty() }
 
-    Question.Kind.Pack -> {
-        val asked = q.line
-        val others = q.lines.withIndex().filter { it.index != asked }
-        if (asked == null || asked !in q.lines.indices || q.options.size < 2 || others.any { it.value.candidates.size != 1 }) {
-            null
-        } else {
-            q.options.map { option ->
-                Basket(
-                    option.itemId,
-                    q.lines.mapIndexed { i, l ->
-                        if (i == asked) {
-                            BasketLine(option.itemId, l.qty, option.pricePaise, differs = true)
-                        } else {
-                            val id = l.candidates.first()
-                            BasketLine(id, l.qty, priceOf(id), differs = false)
-                        }
+    Question.Kind.Pack -> packBaskets(q, priceOf)
+}
+
+private fun packBaskets(q: Question, priceOf: (String) -> Long?): List<Basket>? {
+    val asked = q.line ?: return null
+    if (asked !in q.lines.indices || q.options.size < 2) return null
+    val others = q.lines.indices.filter { it != asked }
+    val baskets =
+        q.options.map { option ->
+            val choices = pick(q, others, option, priceOf) ?: return null
+            Basket(
+                option.itemId,
+                q.lines.mapIndexed { i, l ->
+                    if (i == asked) {
+                        BasketLine(option.itemId, l.qty, option.pricePaise, differs = true)
+                    } else {
+                        val id = choices.getValue(i)
+                        BasketLine(id, l.qty, priceOf(id), differs = q.lines[i].candidates.size > 1)
                     }
-                )
+                }
+            )
+        }
+    return baskets
+}
+
+/** The one pack per other line that, with [option], adds up to what was paid; null if none or more than one. */
+private fun pick(q: Question, others: List<Int>, option: Question.Option, priceOf: (String) -> Long?): Map<Int, String>? {
+    val paid = q.paidPaise
+    if (paid == null || others.all { q.lines[it].candidates.size == 1 }) {
+        return if (others.all { q.lines[it].candidates.size == 1 }) others.associateWith { q.lines[it].candidates.first() } else null
+    }
+    val asked = requireNotNull(q.line)
+    var fits: Map<Int, String>? = null
+    var count = 0
+    var tried = 0
+    fun walk(k: Int, chosen: Map<Int, String>, total: Long) {
+        if (count > 1 || tried > MAX_COMBOS) return
+        if (k == others.size) {
+            tried++
+            if (total == paid) {
+                count++
+                fits = chosen
             }
+            return
+        }
+        val i = others[k]
+        for (id in q.lines[i].candidates) {
+            val price = priceOf(id) ?: continue
+            walk(k + 1, chosen + (i to id), total + price * q.lines[i].qty)
         }
     }
+    walk(0, emptyMap(), option.pricePaise * q.lines[asked].qty)
+    return if (count == 1 && tried <= MAX_COMBOS) fits else null
 }
+
+private const val MAX_COMBOS = 2_000
 
 private fun JsonElement?.prim(): JsonPrimitive? = (this as? JsonPrimitive)?.takeIf { this !is JsonNull }
 

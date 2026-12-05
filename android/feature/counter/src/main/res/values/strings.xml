@@ -56,6 +56,8 @@
     <string name="counter_stamp_paid">Paid</string>
     <string name="counter_stamp_cash">Cash</string>
     <string name="counter_stamp_check">Check</string>
+    <string name="counter_stamp_waiting">Waiting</string>
+    <string name="counter_bill">Bill</string>
     <string name="counter_saved_note">Saved. The shelf is updated.</string>
     <string name="counter_next">Next customer</string>
 

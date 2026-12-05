@@ -20,13 +20,28 @@ class BasketsTest {
     }
 
     @Test
-    fun noBasketsWhenAnotherLineIsAlsoUnclear() {
+    fun theAmountPaidFixesTheOtherUnclearLine() {
+        // "one Good Day and one Surf" for ₹30: Good Day ₹10 goes with Surf ₹20, Good Day ₹20 with Surf ₹10.
+        val json =
+            StockbridgeJson.parseToJsonElement(
+                """{"kind":"pack","line":0,"options":[{"item_id":"goodday_10","label":"Good Day","price":1000},{"item_id":"goodday_20","label":"Good Day","price":2000}],
+                   "lines":[{"qty":1,"candidates":["goodday_10","goodday_20"]},{"qty":1,"candidates":["surf_10","surf_20"]}],"paid":3000}"""
+            ).jsonObject
+        val prices = mapOf("goodday_10" to 1000L, "goodday_20" to 2000L, "surf_10" to 1000L, "surf_20" to 2000L)
+        val drawn = requireNotNull(baskets(requireNotNull(parseQuestion(json)), prices::get))
+        assertEquals(listOf("surf_20", "surf_10"), drawn.map { it.lines[1].itemId })
+        assertEquals(listOf(3000L, 3000L), drawn.map { it.totalPaise })
+    }
+
+    @Test
+    fun noBasketsWhenAnOptionStillLeavesTwoWays() {
         val json =
             StockbridgeJson.parseToJsonElement(
                 """{"kind":"pack","line":0,"options":[{"item_id":"surf_10","label":"Surf","price":1000},{"item_id":"surf_20","label":"Surf","price":2000}],
-                   "lines":[{"qty":1,"candidates":["surf_10","surf_20"]},{"qty":1,"candidates":["parle_g_10","parle_g_50"]}],"paid":3000}"""
+                   "lines":[{"qty":1,"candidates":["surf_10","surf_20"]},{"qty":1,"candidates":["parle_g_10","goodday_10"]}],"paid":3000}"""
             ).jsonObject
-        assertNull(baskets(requireNotNull(parseQuestion(json)), Samples.prices::get))
+        val prices = mapOf("surf_10" to 1000L, "surf_20" to 2000L, "parle_g_10" to 1000L, "goodday_10" to 1000L)
+        assertNull(baskets(requireNotNull(parseQuestion(json)), prices::get))
     }
 
     @Test

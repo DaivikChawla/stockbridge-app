@@ -69,26 +69,26 @@ class UpiParserTest {
 
     @Test
     fun thePayersNameNeverComesBack() {
-        val got = requireNotNull(UpiParser.parse(UpiAlert(GPAY, "Ravi Kumar paid you ₹313.00", text = "Sent using Paytm UPI")))
-        assertFalse(got.toString().contains("Ravi"))
-        assertFalse(got.toString().contains("Kumar"))
+        val got = requireNotNull(UpiParser.parse(UpiAlert(GPAY, "Meena Rao paid you ₹313.00", text = "Sent using Paytm UPI")))
+        assertFalse(got.toString().contains("Meena"))
+        assertFalse(got.toString().contains("Rao"))
     }
 
     @Test
     fun anAlertNeverPrintsItsText() {
-        val alert = UpiAlert(GPAY, "Ravi Kumar paid you ₹313.00", text = "Sent using Paytm UPI")
-        assertFalse(alert.toString().contains("Ravi"))
+        val alert = UpiAlert(GPAY, "Meena Rao paid you ₹313.00", text = "Sent using Paytm UPI")
+        assertFalse(alert.toString().contains("Meena"))
     }
 
     @Test
     fun narrowAndPlainNoBreakSpacesAreRead() {
-        val got = UpiParser.parse(UpiAlert(GPAY, "Ravi\u00A0Kumar paid you\u202F₹45.00", text = "Sent using Paytm UPI"))
+        val got = UpiParser.parse(UpiAlert(GPAY, "Meena\u00A0Rao paid you\u202F₹45.00", text = "Sent using Paytm UPI"))
         assertEquals(4500L, got?.amountPaise)
     }
 
     @Test
     fun theShellPackageIsReadOnlyOnADebugBuildAndIsSimulated() {
-        val alert = UpiAlert(UpiParser.SHELL_PACKAGE, "Ravi Kumar paid you ₹313.00", text = "Sent using Paytm UPI")
+        val alert = UpiAlert(UpiParser.SHELL_PACKAGE, "Meena Rao paid you ₹313.00", text = "Sent using Paytm UPI")
         assertNull(UpiParser.parse(alert, allowShell = false))
         val got = requireNotNull(UpiParser.parse(alert, allowShell = true))
         assertEquals(UpiApp.Simulated, got.app)

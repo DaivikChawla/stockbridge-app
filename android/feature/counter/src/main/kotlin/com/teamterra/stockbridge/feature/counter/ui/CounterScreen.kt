@@ -151,6 +151,7 @@ fun CounterRoute(nav: CounterNav, vm: CounterViewModel = hiltViewModel()) {
         )
     val controls =
         ListenControls(
+            canStart = canListen,
             pause = { CounterService.send(context, CounterService.ACTION_PAUSE) },
             resume = { CounterService.send(context, CounterService.ACTION_RESUME) },
             stop = {
@@ -184,6 +185,8 @@ data class Gates(
 )
 
 data class ListenControls(
+    /** False while Android's mic permission is missing: the gate card asks for it instead. */
+    val canStart: Boolean = true,
     val pause: () -> Unit = {},
     val resume: () -> Unit = {},
     val stop: () -> Unit = {},
@@ -415,8 +418,8 @@ private fun OutcomeSection(ui: CounterUi, actions: CounterActions, nav: CounterN
                     is Outcome.Saved -> Saved(ui, outcome.sale, asked[outcome.sale.id], actions)
                     is Outcome.Ask -> Ask(ui, outcome.sale, outcome.question, actions) { asked[outcome.sale.id] = it }
                     is Outcome.Mismatch -> Mismatch(ui, outcome.sale, actions, nav)
-                    is Outcome.WaitingForWords -> Waiting(outcome.payment, expired = false, nav)
-                    is Outcome.NothingHeard -> Waiting(outcome.payment, expired = true, nav)
+                    is Outcome.WaitingForWords -> Waiting(outcome.payment, expired = false, actions, nav)
+                    is Outcome.NothingHeard -> Waiting(outcome.payment, expired = true, actions, nav)
                     is Outcome.ConfirmPayment -> ConfirmPayment(outcome.payment.amountPaise, appName(outcome.payment.app.wire), actions)
                     is Outcome.Queued -> Queued(outcome.sale.amountPaise, outcome.sale.cash, actions)
                 }
@@ -657,7 +660,7 @@ private fun Saved(ui: CounterUi, sale: SaleOut, asked: List<Basket>?, actions: C
     } else {
         val cash = sale.paymentSource == "cash"
         BasketChit(
-            stringResource(R.string.counter_total),
+            stringResource(R.string.counter_bill),
             sale.lines.map { BasketLine(it.itemId, it.qty, it.unitPricePaise.toLong(), differs = false) },
             { label(ui, it) },
             if (cash) ChitState.Open else ChitState.Paid,
@@ -678,7 +681,7 @@ private fun Mismatch(ui: CounterUi, sale: SaleOut, actions: CounterActions, nav:
     )
     if (sale.lines.isNotEmpty()) {
         BasketChit(
-            stringResource(R.string.counter_total),
+            stringResource(R.string.counter_bill),
             sale.lines.map { BasketLine(it.itemId, it.qty, it.unitPricePaise.toLong(), differs = false) },
             { label(ui, it) },
             ChitState.Open,
@@ -702,14 +705,15 @@ private fun Mismatch(ui: CounterUi, sale: SaleOut, actions: CounterActions, nav:
 }
 
 @Composable
-private fun Waiting(p: PaymentView, expired: Boolean, nav: CounterNav) {
+private fun Waiting(p: PaymentView, expired: Boolean, actions: CounterActions, nav: CounterNav) {
     if (!expired) {
         RedHand(stringResource(R.string.counter_waiting_note, formatRupees(p.amountPaise)))
-        RubberStamp(stringResource(R.string.counter_saving), StampTone.Waiting)
+        RubberStamp(stringResource(R.string.counter_stamp_waiting), StampTone.Waiting)
         Text(stringResource(R.string.counter_waiting_body), style = MaterialTheme.typography.bodyMedium)
     } else {
         RedHand(stringResource(R.string.counter_nothing_heard, formatRupees(p.amountPaise)))
         StockbridgeButton(stringResource(R.string.counter_enter_by_hand), nav.openManual)
+        StockbridgeButton(stringResource(R.string.counter_next), actions::nextCustomer, kind = ButtonKind.Text)
     }
 }
 
