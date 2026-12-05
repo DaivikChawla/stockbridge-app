@@ -148,6 +148,9 @@ class FakeStore(initial: OnboardingPrefs = OnboardingPrefs(languageChosen = true
     override suspend fun setReviewed(userId: String, shopId: String) = state.update { it.copy(reviewed = it.reviewed + "$userId:$shopId") }
 
     override suspend fun setCounterMode(mode: CounterMode) = state.update { it.copy(counterMode = mode) }
+
+    override suspend fun setSpeechEngine(engine: com.teamterra.stockbridge.core.data.onboarding.SpeechEngineChoice) =
+        state.update { it.copy(speechEngine = engine) }
 }
 
 class FakeSetup(var onboardedAt: String? = null) : ShopSetupRepository {

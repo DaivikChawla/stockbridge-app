@@ -25,6 +25,7 @@ import androidx.lifecycle.viewModelScope
 import com.teamterra.stockbridge.core.data.consent.ConsentRepository
 import com.teamterra.stockbridge.core.data.consent.ConsentState
 import com.teamterra.stockbridge.core.data.onboarding.CounterMode
+import com.teamterra.stockbridge.core.data.onboarding.SpeechEngineChoice
 import com.teamterra.stockbridge.core.data.onboarding.OnboardingStore
 import com.teamterra.stockbridge.core.data.session.Sessions
 import com.teamterra.stockbridge.core.designsystem.R as DsR
@@ -54,6 +55,7 @@ data class ShopSettingsUi(
     val me: Me? = null,
     val consents: ConsentState = ConsentState(),
     val counterMode: CounterMode = CounterMode.Manual,
+    val speechEngine: SpeechEngineChoice = SpeechEngineChoice.Device,
     /** The kind just turned on: its effect (microphone dialog, notification list) runs once. */
     val justGranted: ConsentKind? = null,
     val error: ApiError? = null,
@@ -80,7 +82,7 @@ constructor(
 
     val state: StateFlow<ShopSettingsUi> =
         combine(localFlow, meState, consents.state, store.prefs) { l, me, c, p ->
-            l.copy(me = me, consents = c, counterMode = p.counterMode)
+            l.copy(me = me, consents = c, counterMode = p.counterMode, speechEngine = p.speechEngine)
         }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), ShopSettingsUi())
 
@@ -96,6 +98,10 @@ constructor(
     fun setCounterMode(mode: CounterMode) {
         if (mode == CounterMode.Auto && !consents.state.value.micAllowed) return
         viewModelScope.launch { store.setCounterMode(mode) }
+    }
+
+    fun setSpeechEngine(engine: SpeechEngineChoice) {
+        viewModelScope.launch { store.setSpeechEngine(engine) }
     }
 
     fun turnOff(kind: ConsentKind) {
@@ -160,7 +166,8 @@ fun ColumnScope.ShopSettingsSections(vm: ShopSettingsViewModel, onOpenAbout: () 
         onAskConsent,
         signOutForHelper = vm::signOut,
         signOut = vm::signOut,
-        onOpenAbout = onOpenAbout
+        onOpenAbout = onOpenAbout,
+        onEngine = vm::setSpeechEngine
     )
 }
 
@@ -203,7 +210,8 @@ fun ColumnScope.ShopSettingsContent(
     onTurnOn: (ConsentKind) -> Unit,
     signOutForHelper: () -> Unit,
     signOut: () -> Unit,
-    onOpenAbout: () -> Unit
+    onOpenAbout: () -> Unit,
+    onEngine: (SpeechEngineChoice) -> Unit = {}
 ) {
     val spacing = StockbridgeTheme.spacing
     Heading(stringResource(R.string.ob_set_counter))
@@ -219,6 +227,16 @@ fun ColumnScope.ShopSettingsContent(
             TagTone.Neutral,
             DsR.drawable.sb_ic_info,
             Modifier.testTag("auto-needs-mic")
+        )
+    }
+    if (ui.effectiveMode == CounterMode.Auto) {
+        // Which engine hears the counter (prompt 20). The phone's own is free; Sarvam sends speech to our server.
+        Text(stringResource(R.string.ob_set_engine), style = MaterialTheme.typography.titleSmall)
+        AnswerChips(
+            options = listOf(stringResource(R.string.ob_set_engine_device), stringResource(R.string.ob_set_engine_sarvam)),
+            selected = if (ui.speechEngine == SpeechEngineChoice.Device) 0 else 1,
+            onSelect = { onEngine(if (it == 0) SpeechEngineChoice.Device else SpeechEngineChoice.Sarvam) },
+            modifier = Modifier.testTag("speech-engine")
         )
     }
 

@@ -1,0 +1,239 @@
+package com.teamterra.stockbridge.feature.counter
+
+import android.Manifest
+import android.app.ForegroundServiceStartNotAllowedException
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import com.teamterra.stockbridge.core.data.consent.ConsentRepository
+import com.teamterra.stockbridge.core.data.onboarding.CounterMode
+import com.teamterra.stockbridge.core.data.onboarding.OnboardingStore
+import com.teamterra.stockbridge.core.data.onboarding.SpeechEngineChoice
+import com.teamterra.stockbridge.core.designsystem.R as DsR
+import com.teamterra.stockbridge.feature.counter.data.CounterRepository
+import com.teamterra.stockbridge.feature.counter.speech.EngineLabel
+import com.teamterra.stockbridge.feature.counter.speech.ListenStatus
+import com.teamterra.stockbridge.feature.counter.speech.SpeechEvent
+import com.teamterra.stockbridge.feature.counter.speech.StopReason
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.launch
+
+/**
+ * The counter's foreground service, type `microphone` (prompt 20). Started only from the visible Counter screen
+ * (Android's while-in-use rule), and only with Auto mode, the owner's live microphone consent saved on the server and
+ * Android's mic permission. It stops itself the moment any of those goes away. Pause frees the mic and the socket but
+ * keeps the service; Stop ends it, and only the Counter screen can start it again. Never restarted by the system.
+ * Audio stays in memory and is never written anywhere.
+ */
+@AndroidEntryPoint
+class CounterService : Service() {
+    @Inject lateinit var repository: CounterRepository
+
+    @Inject lateinit var consents: ConsentRepository
+
+    @Inject lateinit var store: OnboardingStore
+
+    @Inject lateinit var engines: SpeechEngines
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var engine: Job? = null
+    private var gates: Job? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_START -> if (promote()) {
+                watchGates()
+                resume()
+            }
+
+            ACTION_PAUSE -> pause()
+
+            ACTION_RESUME -> if (engine == null && repository.listen.value != ListenStatus.Off) resume()
+
+            else -> stop(null)
+        }
+        return START_NOT_STICKY
+    }
+
+    /** Foreground first, with the microphone type, before the mic is opened. */
+    private fun promote(): Boolean {
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
+        return try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(paused = false), type)
+            true
+        } catch (e: SecurityException) {
+            stop(StopReason.NoPermission)
+            false
+        } catch (e: IllegalStateException) {
+            // ForegroundServiceStartNotAllowedException (Android 12+) is an IllegalStateException.
+            val reason = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && e is ForegroundServiceStartNotAllowedException) {
+                StopReason.StartNotAllowed
+            } else {
+                StopReason.Failing
+            }
+            stop(reason)
+            false
+        }
+    }
+
+    /** Consent off, Manual mode, sign-out or a lost permission: stop at once. */
+    private fun watchGates() {
+        if (gates?.isActive == true) return
+        gates =
+            scope.launch {
+                combine(consents.state, store.prefs, repository.state) { c, p, s ->
+                    when {
+                        s.shopId == null -> StopReason.SignedOut
+                        !c.micAllowed -> StopReason.NoConsent
+                        p.counterMode != CounterMode.Auto -> StopReason.NoConsent
+                        !hasMic() -> StopReason.NoPermission
+                        else -> null
+                    }
+                }.distinctUntilChanged().collect { reason -> if (reason != null) stop(reason) }
+            }
+    }
+
+    private fun resume() {
+        engine?.cancel()
+        repository.listen.value = ListenStatus.Starting
+        engine = scope.launch { run(store.prefs.first().speechEngine) }
+        update(paused = false)
+    }
+
+    private suspend fun run(choice: SpeechEngineChoice) {
+        val shopId = repository.state.value.shopId ?: return stop(StopReason.SignedOut)
+        var fellBack = false
+        val sarvam = choice == SpeechEngineChoice.Sarvam
+        var next = if (sarvam) engines.sarvam(shopId) else engines.device()
+        while (true) {
+            var fallback = false
+            var stopped: StopReason? = null
+            next.events().takeWhile { e ->
+                when (e) {
+                    is SpeechEvent.Ready -> repository.listen.value = ListenStatus.Listening(e.label, fellBack = fellBack)
+                    is SpeechEvent.Speaking -> (repository.listen.value as? ListenStatus.Listening)?.let { repository.listen.value = it.copy(speaking = e.on) }
+                    is SpeechEvent.Partial -> repository.onPartial(e.text)
+                    is SpeechEvent.Final -> repository.onFinal(e.text)
+                    is SpeechEvent.SocketFinal -> repository.onSocketFinal(e.text, e.utteranceId)
+                    is SpeechEvent.Parsed -> repository.onSocketParsed(e.out)
+                    is SpeechEvent.Fallback -> fallback = true
+                    is SpeechEvent.Stopped -> stopped = e.reason
+                }
+                !fallback && stopped == null
+            }.collect()
+            stopped?.let {
+                stop(it)
+                return
+            }
+            if (!fallback || fellBack) break
+            // Sarvam is not there: the phone's own recognizer takes over, and the screen says so.
+            fellBack = true
+            next = engines.device()
+        }
+        // The engine ended on its own (no recognizer left to try): say so rather than look like listening.
+        stop(StopReason.Failing)
+    }
+
+    private fun pause() {
+        engine?.cancel()
+        engine = null
+        repository.onPartial(null)
+        repository.listen.value = ListenStatus.Paused
+        update(paused = true)
+    }
+
+    private fun stop(reason: StopReason?) {
+        engine?.cancel()
+        engine = null
+        gates?.cancel()
+        gates = null
+        repository.onPartial(null)
+        repository.listen.value = reason?.let { ListenStatus.Stopped(it) } ?: ListenStatus.Off
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        if (repository.listen.value !is ListenStatus.Stopped) repository.listen.value = ListenStatus.Off
+        super.onDestroy()
+    }
+
+    private fun hasMic() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    private fun update(paused: Boolean) {
+        val manager = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            manager.notify(NOTIFICATION_ID, notification(paused))
+        }
+    }
+
+    private fun notification(paused: Boolean): Notification {
+        val manager = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL, getString(R.string.counter_channel), NotificationManager.IMPORTANCE_LOW).apply {
+                    setShowBadge(false)
+                }
+            )
+        }
+        val open = packageManager.getLaunchIntentForPackage(packageName)?.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val toggle = if (paused) ACTION_RESUME else ACTION_PAUSE
+        return NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(DsR.drawable.sb_ic_mic)
+            .setContentTitle(getString(if (paused) R.string.counter_note_paused else R.string.counter_note_listening))
+            .setContentText(getString(R.string.counter_note_body))
+            .setOngoing(true)
+            .setSilent(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setContentIntent(open?.let { PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE) })
+            .addAction(0, getString(if (paused) R.string.counter_resume else R.string.counter_pause), action(toggle))
+            .addAction(0, getString(R.string.counter_stop), action(ACTION_STOP))
+            .build()
+    }
+
+    private fun action(name: String): PendingIntent =
+        PendingIntent.getService(this, name.hashCode(), Intent(this, CounterService::class.java).setAction(name), PendingIntent.FLAG_IMMUTABLE)
+
+    companion object {
+        private const val CHANNEL = "counter"
+        private const val NOTIFICATION_ID = 2001
+        const val ACTION_START = "com.teamterra.stockbridge.counter.START"
+        const val ACTION_PAUSE = "com.teamterra.stockbridge.counter.PAUSE"
+        const val ACTION_RESUME = "com.teamterra.stockbridge.counter.RESUME"
+        const val ACTION_STOP = "com.teamterra.stockbridge.counter.STOP"
+
+        /** Call only from the visible Counter screen. */
+        fun start(context: Context) {
+            context.startForegroundService(Intent(context, CounterService::class.java).setAction(ACTION_START))
+        }
+
+        fun send(context: Context, action: String) {
+            context.startService(Intent(context, CounterService::class.java).setAction(action))
+        }
+
+    }
+}

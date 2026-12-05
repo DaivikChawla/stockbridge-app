@@ -105,7 +105,8 @@ object UpiParser {
 
     private fun findRef(text: String): String? = ref.find(text.lowercase())?.groupValues?.get(1)
 
-    private fun normalise(s: String) = Normalizer.normalize(s, Normalizer.Form.NFC).replace(' ', ' ')
+    private fun normalise(s: String) =
+        Normalizer.normalize(s, Normalizer.Form.NFC).replace('\u00A0', ' ').replace('\u202F', ' ')
 
     /** ₹ text to paise; a counter sale is at most ₹1 lakh. */
     internal fun paise(raw: String): Long? {

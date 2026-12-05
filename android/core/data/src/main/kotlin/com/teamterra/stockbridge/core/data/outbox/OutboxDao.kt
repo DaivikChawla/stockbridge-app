@@ -17,6 +17,10 @@ interface OutboxDao {
     @Query("UPDATE outbox SET state = :state, attempts = :attempts, lastErrorCode = :errorCode, updatedAt = :now WHERE id = :id")
     suspend fun update(id: Long, state: OutboxState, attempts: Int, errorCode: String?, now: Long)
 
+    /** Once the server has a row, its body (which can hold heard words) is not kept on the phone. */
+    @Query("UPDATE outbox SET bodyJson = '' WHERE id = :id")
+    suspend fun clearBody(id: Long)
+
     @Query("SELECT * FROM outbox WHERE scopeKind = :scopeKind AND scopeId = :scopeId ORDER BY id DESC")
     fun observe(scopeKind: String, scopeId: String): Flow<List<OutboxEntity>>
 

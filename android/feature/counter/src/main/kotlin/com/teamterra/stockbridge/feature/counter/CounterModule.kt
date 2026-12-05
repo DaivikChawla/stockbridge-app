@@ -1,0 +1,73 @@
+package com.teamterra.stockbridge.feature.counter
+
+import android.content.Context
+import com.teamterra.stockbridge.core.data.consent.ConsentRepository
+import com.teamterra.stockbridge.core.data.di.ApplicationScope
+import com.teamterra.stockbridge.core.data.outbox.Outbox
+import com.teamterra.stockbridge.core.data.realtime.RealtimeRepository
+import com.teamterra.stockbridge.core.model.api.Locale
+import com.teamterra.stockbridge.core.network.ApiEndpoint
+import com.teamterra.stockbridge.core.network.auth.TokenStore
+import com.teamterra.stockbridge.core.network.shop.ShopApi
+import com.teamterra.stockbridge.core.ui.AppLanguage
+import com.teamterra.stockbridge.feature.counter.data.CounterApi
+import com.teamterra.stockbridge.feature.counter.data.CounterRepository
+import com.teamterra.stockbridge.feature.counter.speech.DeviceSpeechEngine
+import com.teamterra.stockbridge.feature.counter.speech.MicAudioSource
+import com.teamterra.stockbridge.feature.counter.speech.SarvamSpeechEngine
+import com.teamterra.stockbridge.feature.counter.speech.SpeechEngine
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import io.ktor.client.HttpClient
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+
+/** Builds the counter's speech engines for the current language and shop. */
+class SpeechEngines
+@Inject
+constructor(
+    @param:ApplicationContext private val context: Context,
+    private val client: HttpClient,
+    private val endpoint: ApiEndpoint,
+    private val tokens: TokenStore
+) {
+    private val hindi get() = AppLanguage.current() == AppLanguage.Hindi
+
+    fun device(): SpeechEngine = DeviceSpeechEngine(context, if (hindi) "hi-IN" else "en-IN")
+
+    fun sarvam(shopId: String): SpeechEngine =
+        SarvamSpeechEngine(client, endpoint, tokens, shopId, if (hindi) "hi" else "en", MicAudioSource(context))
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+object CounterModule {
+    @Provides
+    @Singleton
+    fun counterApi(client: HttpClient, endpoint: ApiEndpoint): CounterApi = CounterApi(client, endpoint)
+
+    @Provides
+    @Singleton
+    fun counterRepository(
+        api: CounterApi,
+        shopApi: ShopApi,
+        tokens: TokenStore,
+        consents: ConsentRepository,
+        outbox: Outbox,
+        realtime: RealtimeRepository,
+        @ApplicationScope scope: CoroutineScope
+    ): CounterRepository = CounterRepository(
+        api = api,
+        shopApi = shopApi,
+        tokens = tokens,
+        consents = consents,
+        outbox = outbox,
+        scope = scope,
+        events = realtime.events,
+        locale = { if (AppLanguage.current() == AppLanguage.Hindi) Locale.HI else Locale.EN }
+    )
+}

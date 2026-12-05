@@ -45,6 +45,8 @@ import com.teamterra.stockbridge.core.ui.SbNavigationBar
 import com.teamterra.stockbridge.core.ui.SbTopBar
 import com.teamterra.stockbridge.core.ui.SettingsScreen
 import com.teamterra.stockbridge.core.ui.ShellViewModel
+import com.teamterra.stockbridge.feature.counter.ui.CounterNav
+import com.teamterra.stockbridge.feature.counter.ui.CounterRoute
 import com.teamterra.stockbridge.feature.onboarding.AboutContent
 import com.teamterra.stockbridge.feature.onboarding.ConsentAgainScreen
 import com.teamterra.stockbridge.feature.onboarding.OnboardingHost
@@ -114,7 +116,15 @@ private fun ShopNavHost(nav: NavHostController, shell: ShellViewModel, modifier:
             val isTop = TopLevels.any { it.route == spec.route }
             val back: (() -> Unit)? = if (isTop) null else ({ nav.popBackStack() })
             when (spec.route) {
-                Counter -> composable<Counter> { Placeholder(spec, back) }
+                Counter -> composable<Counter> {
+                    CounterRoute(
+                        CounterNav(
+                            openSettings = { nav.navigate(Settings) },
+                            openBills = { nav.navigateTopLevel(Bills) },
+                            openManual = { nav.navigate(Manual) }
+                        )
+                    )
+                }
                 Requests -> composable<Requests> { Placeholder(spec, back) }
                 Stock -> composable<Stock> { Placeholder(spec, back) }
                 Bills -> composable<Bills> { Placeholder(spec, back) }

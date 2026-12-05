@@ -44,8 +44,18 @@ class Outbox(
 
     fun observe(scope: OutboxScope): Flow<List<OutboxEntity>> = dao.observe(scope.kind, scope.id)
 
-    /** Saves a write for the signed-in session. Returns the row id, or null when nobody is signed in. */
-    suspend fun enqueue(kind: OutboxKind, path: String, bodyJson: String, scope: OutboxScope, method: String = "POST"): Long? {
+    /**
+     * Saves a write for the signed-in session. Returns the row id, or null when nobody is signed in. Pass the
+     * [idempotencyKey] of an online try that may have reached the server, so the replay can't apply twice.
+     */
+    suspend fun enqueue(
+        kind: OutboxKind,
+        path: String,
+        bodyJson: String,
+        scope: OutboxScope,
+        method: String = "POST",
+        idempotencyKey: String = UUID.randomUUID().toString()
+    ): Long? {
         val session = tokenStore.current() ?: return null
         val id =
             dao.insert(
@@ -58,7 +68,7 @@ class Outbox(
                     method = method,
                     path = path,
                     bodyJson = bodyJson,
-                    idempotencyKey = UUID.randomUUID().toString(),
+                    idempotencyKey = idempotencyKey,
                     createdAt = clock()
                 )
             )
