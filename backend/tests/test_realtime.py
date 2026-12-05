@@ -287,7 +287,7 @@ async def test_scope_change_ends_the_stream_at_once(live):
     s = await live.ws(SHOP_BANSAL, BANSAL_OWNER)
     async with sessionmaker()() as ses:
         owner = (await ses.exec(select(AppUser).where(AppUser.phone == BANSAL_OWNER))).one()
-    r = await live.http.patch(f"/v1/users/{owner.id}", headers=await live.h(ADMIN), json={"locale": "pa"})
+    r = await live.http.patch(f"/v1/users/{owner.id}", headers=await live.h(ADMIN), json={"locale": "en"})
     assert r.status_code == 200
     assert await s.closed_with(1.0) == 4001          # evicted, not after the next heartbeat
     s = await live.ws(SHOP_BANSAL, BANSAL_OWNER)      # same scope: may reconnect

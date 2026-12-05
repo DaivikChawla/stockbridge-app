@@ -23,7 +23,7 @@ log = logging.getLogger("stockbridge.tts")
 
 # Tests swap this for an httpx.MockTransport, so no test ever calls the live API.
 transport: httpx.BaseTransport | None = None
-LANG = {"en": "en-IN", "hi": "hi-IN", "pa": "pa-IN"}
+LANG = {"en": "en-IN", "hi": "hi-IN"}
 MAX_CHARS = 500
 _locks: dict[str, asyncio.Lock] = {}
 

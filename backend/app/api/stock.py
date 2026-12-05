@@ -49,7 +49,7 @@ router = APIRouter(prefix="/v1")
 @router.get("/catalogue", response_model=list[CatalogueItemOut], tags=["catalogue"], operation_id="list_catalogue",
             responses=responses(401, 403))
 async def list_catalogue(include_inactive: bool = False, p: Principal = Depends(principal)) -> list[CatalogueItem]:
-    """The distributor's items with MRPs, spoken aliases and local names (en/hi/pa). Drivers never see prices."""
+    """The distributor's items with MRPs, spoken aliases and local names (en/hi). Drivers never see prices."""
     p.require(*OFFICE, *SHOP_ROLES)
     q = select(CatalogueItem).where(CatalogueItem.distributor_id == p.distributor_id)
     if not include_inactive:

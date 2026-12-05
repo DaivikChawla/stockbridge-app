@@ -82,8 +82,45 @@ async def test_one_live_consent_per_kind(seeded):
     from tests.demo_ids import DISTRIBUTOR_ID, SHARMA
 
     eng = _sync_engine()
-    with pytest.raises(IntegrityError), eng.begin() as c:
+    with pytest.raises(IntegrityError) as e, eng.begin() as c:
         c.execute(text("INSERT INTO consent (id, distributor_id, shop_id, user_id, kind, text_version, locale, "
-                       "granted_at) VALUES (:i, :d, :s, :u, 'microphone', 'mic-v1', 'pa', now())"),
+                       "granted_at) VALUES (:i, :d, :s, :u, 'microphone', 'mic-v1', 'hi', now())"),
                   {"i": uuid.uuid4(), "d": DISTRIBUTOR_ID, "s": SHARMA, "u": sid("user", "sharma")})
     eng.dispose()
+    assert "uq_consent_live" in str(e.value)  # the live-consent rule, not the locale CHECK
+
+
+async def test_0005_moves_punjabi_rows_and_narrows_the_locale_checks(seeded):
+    """ADR-020: rows written as 'pa' before 0005 survive the upgrade in a form the API can read back."""
+    from alembic import command
+
+    from app.seed.load import sid
+    from tests.conftest import alembic_config
+    from tests.demo_ids import SHARMA
+
+    cfg = alembic_config()
+    command.downgrade(cfg, "0004")
+    gill, owner = sid("shop", "gill"), sid("user", "sharma")
+    eng = _sync_engine()
+    with eng.begin() as c:
+        c.execute(text("UPDATE app_user SET locale = 'pa' WHERE id = :u"), {"u": owner})
+        c.execute(text("UPDATE consent SET locale = 'pa' WHERE shop_id = :s"), {"s": SHARMA})
+        c.execute(text("UPDATE shop SET languages = ARRAY['pa', 'hi'] WHERE id = :s"), {"s": SHARMA})
+        c.execute(text("UPDATE shop SET languages = ARRAY['pa'] WHERE id = :s"), {"s": gill})
+        c.execute(text("UPDATE catalogue_item SET local_names = local_names || '{\"pa\": [\"x\"]}'::jsonb"))
+    command.upgrade(cfg, "head")
+    try:
+        with eng.connect() as c:
+            assert c.execute(text("SELECT locale FROM app_user WHERE id = :u"), {"u": owner}).scalar() == "en"
+            assert c.execute(text("SELECT count(*) FROM consent WHERE locale = 'pa'")).scalar() == 0
+            assert c.execute(text("SELECT languages FROM shop WHERE id = :s"), {"s": SHARMA}).scalar() == ["hi"]
+            assert c.execute(text("SELECT languages FROM shop WHERE id = :s"), {"s": gill}).scalar() == ["en", "hi"]
+            assert c.execute(text("SELECT count(*) FROM catalogue_item WHERE (local_names -> 'pa') IS NOT NULL")).scalar() == 0
+            assert c.execute(text("SELECT count(*) FROM catalogue_item WHERE (local_names -> 'hi') IS NOT NULL")).scalar() > 0
+        for table, key in (("app_user", "id"), ("consent", "shop_id")):
+            with pytest.raises(IntegrityError) as e, eng.begin() as c:
+                c.execute(text(f"UPDATE {table} SET locale = 'pa' WHERE {key} = :k"),
+                          {"k": owner if table == "app_user" else SHARMA})
+            assert f"ck_{table}_locale_valid" in str(e.value)
+    finally:
+        eng.dispose()

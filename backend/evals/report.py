@@ -131,8 +131,9 @@ def capture_section(rules: dict, llm_res: dict | None) -> list[str]:
         ("Cash sales confirmed by the owner: correct / wrong / nothing heard", None, ""),
     ]
     out = [f"### Sale capture: {rules['n']} synthetic counter conversations ({SYN})", "",
-           f"Seed {rules['seed']}: {upi} paid by UPI, {rules['cash_sales']} in cash. Code-mixed Hindi, Punjabi and English, "
-           "filler words, background chatter, 8% of item words with a letter dropped. The sentences are built from the "
+           f"Seed {rules['seed']}: {upi} paid by UPI, {rules['cash_sales']} in cash. Romanised Hindi and English, "
+           "with a few Punjabi filler words (\"veerji\", \"te\") left from the first generator so the LLM column stays "
+           "comparable until it is re-run, filler words, background chatter, 8% of item words with a letter dropped. The sentences are built from the "
            "same names the parsers know, so this measures parsing and the checksum, **not speech recognition**.", "",
            "| | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
     for label, k, suffix in rows:
@@ -157,7 +158,8 @@ def capture_section(rules: dict, llm_res: dict | None) -> list[str]:
                 "there reaches the owner's confirm screen as a wrong bill; the owner must catch it."]
         if llm_res.get("kept_from_last_run"):
             out += ["", f"_LLM column kept from the last run with a key ({llm_res.get('measured_at', 'date unknown')}); "
-                    "no NVIDIA_API_KEY this run._"]
+                    "no NVIDIA_API_KEY this run. It was measured with the parser prompt and code of that date, so "
+                    "later parser changes are not in it._"]
     else:
         out += ["", "LLM parser: not run (no NVIDIA_API_KEY). No numbers claimed."]
     return out
@@ -184,9 +186,10 @@ def script_section(st: dict) -> list[str]:
             b = a["by_language"][lang]
             cells.append(f"{p} {b['saved_auto_correct'] + b['saved_after_taps_correct']}/{b['clips']}")
         out.append(f"- {lang}: " + ", ".join(cells))
-    out += ["", "What it shows: on Devanagari and Gurmukhi lines the rule parser misses names the catalogue doesn't "
-            "list in that word order or script (\"सर्फ़ बड़ा\" is listed only as \"बड़ा सर्फ़\"). The fix is more local names from "
-            "field notes, not from these lines. A correction (\"ek... nahi, do\") is still added up, not replaced."]
+    out += ["", "What it shows: on Devanagari lines the rule parser misses names the catalogue doesn't list in that "
+            "word order (\"सर्फ़ बड़ा\" is listed only as \"बड़ा सर्फ़\"); on English lines it misses \"Lay's\" written with "
+            "an apostrophe (the catalogue says \"lays\"). The fix is more names from field notes, not from these lines. "
+            "A correction (\"ek... nahi, do\") is still added up, not replaced."]
     return out
 
 

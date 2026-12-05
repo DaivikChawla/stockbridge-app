@@ -2,7 +2,7 @@
 
 Two parsers produce the same output shape: a list of Line(qty, candidates).
 - llm_parse: an LLM (NVIDIA NIM) constrained by a JSON schema to this shop's catalogue ids.
-- rule_parse: a deterministic alias matcher with Hindi/Punjabi number words (romanised, Devanagari, Gurmukhi).
+- rule_parse: a deterministic alias matcher with English and Hindi number words (romanised or Devanagari).
 
 Neither parser decides prices or pack sizes on its own when the words are ambiguous:
 it returns every candidate, and checksum.reconcile() uses the amount paid to decide,
@@ -22,16 +22,16 @@ from speech import llm
 MAX_QTY = 50
 
 NUMBER_WORDS = {
-    "ek": 1, "ik": 1, "one": 1, "1": 1, "एक": 1, "ਇੱਕ": 1, "ਇਕ": 1,
-    "do": 2, "dou": 2, "two": 2, "2": 2, "दो": 2, "ਦੋ": 2,
-    "teen": 3, "tin": 3, "three": 3, "3": 3, "तीन": 3, "ਤਿੰਨ": 3,
-    "char": 4, "chaar": 4, "four": 4, "4": 4, "चार": 4, "ਚਾਰ": 4,
-    "paanch": 5, "panch": 5, "five": 5, "5": 5, "पांच": 5, "ਪੰਜ": 5,
-    "chhe": 6, "che": 6, "six": 6, "6": 6, "छह": 6, "छः": 6, "ਛੇ": 6,
-    "saat": 7, "seven": 7, "7": 7, "सात": 7, "ਸੱਤ": 7,
-    "aath": 8, "eight": 8, "8": 8, "आठ": 8, "ਅੱਠ": 8,
-    "nau": 9, "nine": 9, "9": 9, "नौ": 9, "ਨੌਂ": 9, "ਨੌ": 9,
-    "das": 10, "ten": 10, "10": 10, "दस": 10, "ਦਸ": 10,
+    "ek": 1, "one": 1, "1": 1, "एक": 1,
+    "do": 2, "dou": 2, "two": 2, "2": 2, "दो": 2,
+    "teen": 3, "tin": 3, "three": 3, "3": 3, "तीन": 3,
+    "char": 4, "chaar": 4, "four": 4, "4": 4, "चार": 4,
+    "paanch": 5, "panch": 5, "five": 5, "5": 5, "पांच": 5,
+    "chhe": 6, "che": 6, "six": 6, "6": 6, "छह": 6, "छः": 6,
+    "saat": 7, "seven": 7, "7": 7, "सात": 7,
+    "aath": 8, "eight": 8, "8": 8, "आठ": 8,
+    "nau": 9, "nine": 9, "9": 9, "नौ": 9,
+    "das": 10, "ten": 10, "10": 10, "दस": 10,
 }
 for _n in range(11, MAX_QTY + 1):
     NUMBER_WORDS[str(_n)] = _n
@@ -39,7 +39,7 @@ for _n in range(11, MAX_QTY + 1):
 # Said right after an item, these take it back ("ek maggi... nahi, rehne do").
 CANCEL_PHRASES = {
     "rehne do", "rahne do", "nahi chahiye", "nahin chahiye", "cancel", "hata do", "hatao", "mat do", "chhod do",
-    "रहने दो", "नहीं चाहिए", "हटा दो", "मत दो", "छोड़ दो", "ਰਹਿਣ ਦਿਓ", "ਨਹੀਂ ਚਾਹੀਦਾ", "ਹਟਾ ਦਿਓ",
+    "रहने दो", "नहीं चाहिए", "हटा दो", "मत दो", "छोड़ दो",
 }
 _CANCEL = {" ".join(tokens(p)) for p in CANCEL_PHRASES}
 _CANCEL_MAX = max(len(p.split()) for p in _CANCEL)
@@ -120,7 +120,7 @@ def _merge(lines: list[Line]) -> list[Line]:
 
 SYSTEM_PROMPT = (
     "You read a short transcript of a customer ordering at an Indian kirana counter "
-    "(Hindi, Punjabi and English mixed; romanised, Devanagari or Gurmukhi). Return ONLY JSON: "
+    "(Hindi and English mixed; romanised or Devanagari). Return ONLY JSON: "
     '{"lines": [{"op": "add", "qty": <int>, "candidates": [<item ids>], "heard": "<words>"}]}. '
     "Use ONLY item ids from the catalogue given. If the words could mean more than one "
     "pack size, list every possible id in candidates; never guess a single pack. "

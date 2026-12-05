@@ -1,4 +1,4 @@
-"""Owner message templates in English, Hindi and Punjabi (prompt 16).
+"""Owner message templates in English and Hindi (prompt 16; Punjabi removed by ADR-020).
 
 `templates.json` holds every request and notification the agent sends an owner. Filling is safe by design:
 - placeholders are `{name}` only, replaced in one regex pass (never `str.format`, so no attribute or index
@@ -21,21 +21,18 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-LOCALES = ("en", "hi", "pa")
+LOCALES = ("en", "hi")
 PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
 MAX_TEXT = 60
 
 WEEKDAYS = {
     "en": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
     "hi": ["सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"],
-    "pa": ["ਸੋਮਵਾਰ", "ਮੰਗਲਵਾਰ", "ਬੁੱਧਵਾਰ", "ਵੀਰਵਾਰ", "ਸ਼ੁੱਕਰਵਾਰ", "ਸ਼ਨੀਵਾਰ", "ਐਤਵਾਰ"],
 }
 MONTHS = {
     "en": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
     "hi": ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर",
            "दिसंबर"],
-    "pa": ["ਜਨਵਰੀ", "ਫ਼ਰਵਰੀ", "ਮਾਰਚ", "ਅਪ੍ਰੈਲ", "ਮਈ", "ਜੂਨ", "ਜੁਲਾਈ", "ਅਗਸਤ", "ਸਤੰਬਰ", "ਅਕਤੂਬਰ", "ਨਵੰਬਰ",
-           "ਦਸੰਬਰ"],
 }
 # Keys a receiving shop reads. Their params must never name or describe the giving shop.
 RECEIVER_PREFIXES = ("request.take.", "explain.why.take.")

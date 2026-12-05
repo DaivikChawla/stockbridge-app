@@ -67,7 +67,7 @@ def test_keyterms_never_come_from_the_clips():
 
 def test_skeleton_matches_across_scripts():
     sk = eval_speech.skeleton
-    assert sk("maggi") == sk("मैगी") == sk("ਮੈਗੀ")
+    assert sk("maggi") == sk("मैगी")
     assert sk("colgate") == sk("कोलगेट")
     assert sk("paanch") == sk("पांच")
     assert sk("surf") == sk("सर्फ़")

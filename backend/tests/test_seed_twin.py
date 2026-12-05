@@ -33,7 +33,7 @@ async def test_seed_counts_and_labels(seeded):
     async with sessionmaker()() as s:
         items = (await s.exec(select(CatalogueItem))).all()
         assert len(items) == 44
-        assert all(i.local_names.get("hi") and i.local_names.get("pa") and i.local_names.get("en") for i in items)
+        assert all(i.local_names.get("hi") and i.local_names.get("en") and "pa" not in i.local_names for i in items)
         assert all(i.mrp_paise > 0 and i.unit_cost_paise <= i.mrp_paise for i in items)
         assert (await s.exec(select(func.count()).select_from(Lot))).one() == 24
         assert (await s.exec(select(func.count()).select_from(Consent))).one() == 16

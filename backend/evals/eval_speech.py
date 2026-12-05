@@ -78,7 +78,7 @@ PENDING = "real-clip results pending: no team clips recorded yet"
 LABEL = "measured on {n} team-recorded clips (not real shop counters)"
 CLIP_RE = re.compile(r"^(c\d{2})_([PDA])_(quiet|noisy)\.([A-Za-z0-9]+)$")
 AUDIO_EXT = {"m4a", "aac", "wav", "ogg", "mp3", "opus", "amr", "3gp", "caf", "flac", "webm"}
-LANG_CODE = {"Hindi": "hi", "Punjabi": "pa", "Hindi-English mix": "hi"}
+LANG_CODE = {"Hindi": "hi", "English": "en", "Hindi-English mix": "hi"}
 RATE = 16000
 
 
@@ -175,20 +175,17 @@ def production_catalogue() -> tuple[Catalogue, list[str]]:
 _DEVA = dict(zip("कखगघङचछजझञटठडढणतथदधनपफबभमयरलवशषसह",
                  ["k", "k", "g", "g", "n", "C", "C", "j", "j", "n", "t", "t", "d", "d", "n", "t", "t", "d", "d", "n",
                   "p", "f", "b", "b", "m", "", "r", "l", "v", "s", "s", "s", "h"], strict=True))
-_GURU = dict(zip("ਕਖਗਘਙਚਛਜਝਞਟਠਡਢਣਤਥਦਧਨਪਫਬਭਮਯਰਲਵਸਹੜ",
-                 ["k", "k", "g", "g", "n", "C", "C", "j", "j", "n", "t", "t", "d", "d", "n", "t", "t", "d", "d", "n",
-                  "p", "f", "b", "b", "m", "", "r", "l", "v", "s", "h", "r"], strict=True))
-_NASAL = {"ं": "n", "ँ": "n", "ਂ": "n", "ੰ": "n"}  # anusvara, chandrabindu, bindi, tippi: "पांच" ~ "paanch"
+_NASAL = {"ं": "n", "ँ": "n"}  # anusvara, chandrabindu: "पांच" ~ "paanch"
 _LATIN = [("chh", "C"), ("ch", "C"), ("sh", "s"), ("kh", "k"), ("gh", "g"), ("th", "t"), ("dh", "d"), ("bh", "b"),
           ("ph", "f"), ("jh", "j"), ("ck", "k"), ("ce", "se"), ("ci", "si"), ("c", "k"), ("q", "k"), ("w", "v"),
           ("z", "j"), ("x", "ks")]
 
 
 def skeleton(token: str) -> str:
-    """A rough consonant skeleton that is the same for 'maggi', 'मैगी' and 'ਮੈਗੀ'. Digits are kept."""
+    """A rough consonant skeleton that is the same for 'maggi' and 'मैगी'. Digits are kept."""
     t = unicodedata.normalize("NFD", token.lower())
-    if any("ऀ" <= ch <= "ॿ" or "਀" <= ch <= "੿" for ch in t):
-        out = "".join(ch if ch.isdigit() else _DEVA.get(ch) or _GURU.get(ch) or _NASAL.get(ch, "") for ch in t)
+    if any("ऀ" <= ch <= "ॿ" for ch in t):
+        out = "".join(ch if ch.isdigit() else _DEVA.get(ch) or _NASAL.get(ch, "") for ch in t)
     else:
         for a, b in _LATIN:
             t = t.replace(a, b)

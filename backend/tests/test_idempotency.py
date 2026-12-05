@@ -109,12 +109,12 @@ async def test_retries_of_every_write_happen_once(seeded, client, login):
     await _retry(client, "POST", f"/v1/consents/{mic['id']}/revoke", owner)
     assert await _count(Event) == before + 1                     # one consent.changed, not two
     g = await _retry(client, "POST", f"/v1/shops/{SHARMA}/consents", owner,
-                     {"kind": "microphone", "text_version": "mic-v2", "locale": "pa"})
+                     {"kind": "microphone", "text_version": "mic-v2", "locale": "hi"})
     assert g.status_code == 201
     assert await _count(Consent, Consent.shop_id == SHARMA, Consent.kind == "microphone") == 2
     # Granting a live kind answers 200; its replay is 200 too (the status the client actually got).
     g2 = await _retry(client, "POST", f"/v1/shops/{SHARMA}/consents", owner,
-                      {"kind": "microphone", "text_version": "mic-v2", "locale": "pa"})
+                      {"kind": "microphone", "text_version": "mic-v2", "locale": "hi"})
     assert g2.status_code == 200 and g2.json()["id"] == g.json()["id"]
 
     before = await _count(Event)
