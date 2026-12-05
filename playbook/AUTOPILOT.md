@@ -10,6 +10,8 @@ One **parent** Claude Code session runs the queue below. For each task it starts
 It asks a human only for the items in `HUMAN_NEEDED.md`.
 
 ## Start it (once per sitting)
+On a new or wiped machine, do `playbook/NEW_MACHINE.md` first. It ends by starting autopilot.
+
 1. Keep the Mac awake and plugged in. In a separate terminal: `caffeinate -dims`.
 2. In the repo: `claude`, then `/model opus`, then **`/loop /autopilot W`** (Daivik) or **`/loop /autopilot A`** (Parv).
    - `/loop` makes it wake itself up and continue.
