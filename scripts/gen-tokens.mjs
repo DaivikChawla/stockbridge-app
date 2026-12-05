@@ -161,39 +161,80 @@ internal val LocalStockbridgeColors = staticCompositionLocalOf { StockbridgeLigh
 }
 
 {
+  // Each role takes the Anek family for its token width: wide (display, headline) or normal text.
+  const fam = (s) => (s.width >= tokens.type.width.wide ? "wide" : "text");
   const style = (s, weight) =>
-    `TextStyle(fontFamily = family, fontWeight = FontWeight(${weight}), fontSize = ${s.size}.sp, lineHeight = ${s.lineHeight}.sp, letterSpacing = ${spNum(s.tracking)})`;
+    `TextStyle(fontFamily = ${fam(s)}, fontWeight = FontWeight(${weight}), fontSize = ${s.size}.sp, lineHeight = ${s.lineHeight}.sp, letterSpacing = ${spNum(s.tracking)})`;
   const typo = (fn) =>
     Object.entries(scale)
       .map(([name, s]) => {
-        const t = fn(name, s);
+        const t = { ...fn(name, s), width: s.width };
         return `        ${name} = ${style(t, t.weight)},\n        ${name}Emphasized = ${style(t, t.emphasisWeight)},`;
       })
       .join("\n");
+  const roles = tokens.type.roles;
+  const weights = Object.values(tokens.type.weight).sort((a, b) => a - b);
   kt["Type.kt"] =
     ktHead([
       "androidx.compose.material3.Typography",
       "androidx.compose.ui.text.TextStyle",
+      "androidx.compose.ui.text.font.Font",
       "androidx.compose.ui.text.font.FontFamily",
+      "androidx.compose.ui.text.font.FontVariation",
       "androidx.compose.ui.text.font.FontWeight",
       "androidx.compose.ui.unit.sp",
+      "com.teamterra.stockbridge.core.designsystem.R",
     ]) +
     `
-/**
- * Font families. Tokens name ${tokens.type.family.latin} (and ${tokens.type.family.devanagari}) for everything printed, and
- * ${tokens.type.family.hand} for the agent's red hand. Until the font files are bundled in res/font (prompt 18), these
- * are system fallbacks. Swap them here only. Anek's width axis needs the variable font file.
- */
-object StockbridgeFonts {
-    val text: FontFamily = FontFamily.SansSerif
-    val hand: FontFamily = FontFamily.Cursive
-}
-
 /** Anek's wdth axis values: wide headlines and big numbers, normal text, condensed lot codes. */
 object StockbridgeFontWidth {
     const val WIDE: Float = ${fl(tokens.type.width.wide)}
     const val NORMAL: Float = ${fl(tokens.type.width.normal)}
     const val CONDENSED: Float = ${fl(tokens.type.width.condensed)}
+}
+
+/** One Anek width as a family: the variable font pinned to each token weight on the wght and wdth axes. */
+private fun anek(resource: Int, width: Float): FontFamily =
+    FontFamily(
+        listOf(${weights.join(", ")}).map { weight ->
+            Font(
+                resource,
+                FontWeight(weight),
+                variationSettings = FontVariation.Settings(FontVariation.weight(weight), FontVariation.width(width)),
+            )
+        },
+    )
+
+/**
+ * Font families, bundled in res/font (OFL, licences beside them). ${tokens.type.family.latin} for everything printed at
+ * three widths; ${tokens.type.family.devanagari} for the same roles in Hindi; ${tokens.type.family.hand} ${roles.hand.weight} for
+ * the agent's red hand (it has Devanagari too).
+ */
+object StockbridgeFonts {
+    val text: FontFamily = anek(R.font.anek_latin, StockbridgeFontWidth.NORMAL)
+    val wide: FontFamily = anek(R.font.anek_latin, StockbridgeFontWidth.WIDE)
+    val condensed: FontFamily = anek(R.font.anek_latin, StockbridgeFontWidth.CONDENSED)
+    val textDevanagari: FontFamily = anek(R.font.anek_devanagari, StockbridgeFontWidth.NORMAL)
+    val wideDevanagari: FontFamily = anek(R.font.anek_devanagari, StockbridgeFontWidth.WIDE)
+    val condensedDevanagari: FontFamily = anek(R.font.anek_devanagari, StockbridgeFontWidth.CONDENSED)
+    val hand: FontFamily = FontFamily(Font(R.font.kalam_bold, FontWeight(${roles.hand.weight})))
+}
+
+/** v2 roles M3 has no slot for (tokens type.roles). Sizes are the phone sizes. */
+object StockbridgeTextRoles {
+    /** The agent's voice: ${tokens.type.family.hand}, munim red, ${roles.hand.maxWords} words at most. Never below ${roles.hand.minSize} sp. */
+    val hand: TextStyle = TextStyle(fontFamily = StockbridgeFonts.hand, fontWeight = FontWeight(${roles.hand.weight}), fontSize = ${roles.hand.phone.size}.sp, lineHeight = ${roles.hand.phone.lineHeight}.sp)
+
+    /** Lot and fold codes (GD-41/A): condensed, tabular, slashed zero. */
+    val code: TextStyle = TextStyle(fontFamily = StockbridgeFonts.condensed, fontWeight = FontWeight(${roles.code.weight}), fontSize = ${roles.code.size}.sp, lineHeight = ${roles.code.lineHeight}.sp, fontFeatureSettings = ${JSON.stringify(roles.code.fontFeatureSettings)})
+
+    /** The hero number (a huge quantity on the delivery label). */
+    val numberHero: TextStyle = TextStyle(fontFamily = StockbridgeFonts.wide, fontWeight = FontWeight(${roles.numberHero.weight}), fontSize = ${roles.numberHero.size}.sp, lineHeight = ${roles.numberHero.lineHeight}.sp, fontFeatureSettings = ${JSON.stringify(tokens.type.numeric.fontFeatureSettings)})
+
+    /** Rubber-stamp words: wide and heavy, the only capitals in the system. */
+    val stamp: TextStyle = TextStyle(fontFamily = StockbridgeFonts.wide, fontWeight = FontWeight(${roles.stamp.weight}), fontSize = ${roles.stamp.minSize + 4}.sp, lineHeight = ${roles.stamp.minSize + 8}.sp)
+    const val STAMP_MIN_SP: Int = ${roles.stamp.minSize}
+    const val STAMP_MAX_SP: Int = ${roles.stamp.maxSize}
 }
 
 /** Tabular figures with slashed zero, for lot and fold codes (GD-41/A). */
@@ -206,7 +247,7 @@ const val NumericFontFeatures: String = ${JSON.stringify(tokens.type.numeric.fon
 fun TextStyle.tabularFigures(): TextStyle = copy(fontFeatureSettings = NumericFontFeatures)
 
 /** Shop and delivery apps, English. Body text starts at 16 sp. */
-fun stockbridgeTypography(family: FontFamily = StockbridgeFonts.text): Typography =
+fun stockbridgeTypography(text: FontFamily = StockbridgeFonts.text, wide: FontFamily = StockbridgeFonts.wide): Typography =
     Typography(
 ${typo(shopStyle)}
     )
@@ -215,7 +256,10 @@ ${typo(shopStyle)}
  * Shop and delivery apps, Hindi: nothing below ${indic.minSize} sp, line height at least
  * ${indic.lineHeightRatio}x (${indic.headingLineHeightRatio}x for display and headline), and no letter spacing (it breaks the headline bar that joins letters).
  */
-fun stockbridgeIndicTypography(family: FontFamily = StockbridgeFonts.text): Typography =
+fun stockbridgeIndicTypography(
+    text: FontFamily = StockbridgeFonts.textDevanagari,
+    wide: FontFamily = StockbridgeFonts.wideDevanagari,
+): Typography =
     Typography(
 ${typo((n, s) => indicStyle(n, shopStyle(n, s)))}
     )

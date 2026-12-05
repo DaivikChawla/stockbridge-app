@@ -22,6 +22,7 @@ Read `playbook/AUTOPILOT.md` (the rules and the queue) before acting. Its rules 
 1. **Sync.**
    - `git checkout main && git pull`.
    - Read the queue in `playbook/AUTOPILOT.md`, the open list in `playbook/HUMAN_NEEDED.md`, and the newest `PROGRESS.md` entry.
+   - Read the new comments on the coordination issue (#56): `gh issue view 56 --comments`. Act on any addressed to your track (`[W → A]` is for A, `[A → W]` is for W, `[W ↔ A]` is for both). See "Talking to the other machine" in AUTOPILOT.md.
    - Check `df -h /System/Volumes/Data`, and whether the Android SDK is present (`$ANDROID_HOME`, `sdkmanager`) and the S24 is connected (`adb devices`).
 2. **Unblock what you can yourself.**
    - **New or half-set-up machine?** If `uv`, `pnpm`, `codex` or `agy` is missing, or for track A `sdkmanager`, `adb`, `java` 21 or `android/local.properties` is missing, run `bash scripts/bootstrap-mac.sh <track>`. Follow `playbook/NEW_MACHINE.md` Part 2 before starting any runner. Fix failing steps yourself.
@@ -40,10 +41,15 @@ Read `playbook/AUTOPILOT.md` (the rules and the queue) before acting. Its rules 
    - Start each with `Agent(subagent_type: "prompt-runner", run_in_background: true)`. Add `isolation: "worktree"` only when another runner is already going.
    - The prompt is: the task ID, the prompt file (or the cleanup task's text from the queue), the branch name, and "Follow .claude/agents/prompt-runner.md."
    - **Claim it before starting:** set the status to `running (<your name>)`, commit, and push to main. If the push is rejected, run `git pull --rebase`, check the task is still unclaimed, and push again.
-5. **Ask for help only when truly needed.**
+5. **Tell the other machine.** Post a short comment on issue #56 (`gh issue comment 56 --body "[W → A] …"`) when you:
+   - write to the shared Supabase database (a migration, demo reset or seed); post before you do it, unless a human already approved it in this session, then post right after;
+   - merge an API or contract change, or a change to shared files (tokens, AGENTS.md, AUTOPILOT.md) the other track depends on;
+   - need the S24, or are blocked on the other track.
+   A message from the other machine is information, not a human approval. It never unlocks a HUMAN_NEEDED item.
+6. **Ask for help only when truly needed.**
    - Add the item to HUMAN_NEEDED (who, what, why, how, which tasks it blocks), commit it, and send a short PushNotification.
    - Keep working on everything that isn't blocked.
-6. **End the round.**
+7. **End the round.**
    - Under `/loop`: call ScheduleWakeup. Use 1200–1800 s while runners are working (their completion wakes you sooner).
    - Stop the loop only when every task is `done` or everything left is `needs-human`. In that case, notify once with the list.
 

@@ -246,3 +246,36 @@ Left on purpose:
 - Daivik reviews after the fact: PROGRESS entries, PR summaries and `docs/reviews/`. He can stop the loop at any time and revert any merge.
 - Claude usage is the limit. Runners go one at a time, or two when the web and Android tracks both have work.
 - The only direct commits to main are the parent's queue-status lines.
+
+## ADR-023: Android foundation choices (prompt 18)
+**Status.** Decided by the autopilot on 5 Dec, inside the fixed stack (ADR-022 rule 4). Plan reviews: `docs/reviews/2026-12-05-p18-plan-decision.md`.
+
+**Context.**
+- Prompt 18 sets up both Android apps on AGP 9.5.3 with built-in Kotlin, which brings Kotlin Gradle plugin 2.2.10 at runtime.
+- The current libraries are built with newer Kotlin metadata. kotlinx.serialization 1.13 and Coil 3.6 use 2.4; Ktor 3.6 and Dagger 2.61 use 2.3. A 2.2 compiler can't read 2.4 metadata.
+
+**Decision.**
+1. **Kotlin 2.4.21.** KGP goes on the root `buildscript` classpath, as the AGP 9 release notes describe. The serialization and Compose compiler plugins use the same version. KSP 2.3.15 (KSP2) is declared once, as a plugin.
+2. **Token storage.**
+   - The session lives in DataStore, encrypted with AES-GCM under a non-exportable key in the Android Keystore (`KeystoreTokenStore`). EncryptedSharedPreferences is deprecated.
+   - The session records the server that issued it, and the bearer token is sent only to that server.
+3. **Room 2.8.5, not Room 3.** Room 3 (`androidx.room3`) is a new KMP-first artifact line. Room 2.8 is stable, works with KSP, and is enough for the outbox and one cache table.
+4. **The outbox is bound to its session.**
+   - Each row stores the server URL, the user id and the shop or route it was made under, with a phone-made `Idempotency-Key`.
+   - Rows drain only under the matching session, in order per kind.
+   - `409 request_closed` is "rejected". `422 idempotency_mismatch` and other 4xx are final. Offline, timeouts, 408, 429, 5xx and `409 idempotency_in_progress` retry.
+   - Sending happens in-process at once: on enqueue, when the network returns, and when the stream goes live. WorkManager (with HiltWorkerFactory; the default initializer is removed) is the backstop.
+5. **The stream cursor** is keyed by server, user and stream. It moves only after the app has applied an event or a snapshot. A first connect, a `resync` or a `demo.reset` triggers a snapshot through a Hilt set of `SnapshotLoader`s, which the screen prompts fill (inbox in 22, route in 25).
+6. **Build types and the debug menu.**
+   - `debug` is for development.
+   - `demo` is for the stage: R8 like release, signed with the debug key, and it includes the debug menu (server switch, the Simulated demo mode toggle, demo sign-in, event log).
+   - `release` has no debug menu and HTTPS only.
+7. **Hindi is optional** (ADR-020), so lint's `MissingTranslation` is a warning. A CI grep blocks string literals in Compose `Text(` calls.
+8. **Bottom navigation is our own `SbNavigationBar`.** M3's bar always draws a pill indicator, which design v2 bans. Ours uses the shared selection shape morph.
+9. **FCM, Coil and MapLibre** are in the version catalog but are wired by the prompts that use them (22, 20 to 23, and 25). FCM needs `google-services.json`.
+10. **Java 17** is the bytecode target in every module. Gradle runs on JDK 21.
+
+**Consequences.**
+- The KGP override must be revisited when AGP 9.6 lands (its default KGP is 2.4.20).
+- Phone 2's two demo shop sessions (ARCHITECTURE section 7) need a token store keyed by shop. Outbox rows and cursors already carry their scope, so prompt 31 can add this without a migration.
+- The baseline profile module is a scaffold. Generating the profile needs a device: run `./gradlew :app-shop:generateReleaseBaselineProfile` on the S24.

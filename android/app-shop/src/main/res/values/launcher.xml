@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher and splash colours from design/tokens.json v2 (ADR-021): the shop icon is ink "st" on a haldi tile. -->
+<resources>
+    <color name="launcher_tile">#FFD99A1E</color>
+    <color name="launcher_ink">#FF1E2230</color>
+    <color name="splash_ground">#FFF7F3EA</color>
+</resources>

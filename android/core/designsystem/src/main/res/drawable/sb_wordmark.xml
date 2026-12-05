@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The st-bridge wordmark, from design/brand/logo/wordmark.svg. Tinted by the caller (ink, or paper on dark). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="151.55dp"
+    android:height="32dp"
+    android:viewportWidth="1004.0"
+    android:viewportHeight="212.0">
+    <group android:translateX="6.0" android:translateY="158.0">
+        <path android:pathData="M 11,-27 C 13,-16 23,-10 39,-10 C 55,-10 67,-16 67,-29 C 67,-42 55,-47.5 40,-51 C 26,-54 13,-58 13,-71 C 13,-82 23,-90 39,-90 C 58,-90 66,-139 88,-139 C 100,-139 108,-131 108,-114 L 108,-30 C 108,-16 115,-11 128,-11 L 138,-11" android:strokeColor="#FF000000" android:strokeWidth="22" android:strokeLineCap="butt" android:strokeLineJoin="round" />
+        <path android:pathData="M 86,-89 L 136,-89" android:strokeColor="#FF000000" android:strokeWidth="22" android:strokeLineCap="butt" android:strokeLineJoin="round" />
+        <group android:translateX="143" android:translateY="0">
+            <path android:pathData="M11.0,-50.0 A40.0,40.5 0 1,0 91.0,-50.0 A40.0,40.5 0 1,0 11.0,-50.0 Z" android:strokeColor="#FF000000" android:strokeWidth="22" />
+        </group>
+        <group android:translateX="254" android:translateY="0">
+            <path android:pathData="M 77.24,-77.1 A 38 40.5 0 1 0 77.24,-22.9" android:strokeColor="#FF000000" android:strokeWidth="22" android:strokeLineCap="butt" android:strokeLineJoin="round" />
+        </group>
+        <group android:translateX="352" android:translateY="0">
+            <path android:pathData="M 11,-150 L 11,0" android:strokeColor="#FF000000" android:strokeWidth="22" android:strokeLineCap="butt" android:strokeLineJoin="round" />
+            <path android:pathData="M 11,-16.55 L 86.87,-100 L 57.13,-100 L 11,-49.25 Z" android:fillColor="#FF000000" />
+            <path android:pathData="M 30.64,-59.02 L 67.07,0 L 92.93,0 L 49.36,-70.58 Z" android:fillColor="#FF000000" />
+        </group>
+        <group android:translateX="457" android:translateY="0">
+            <path android:pathData="M 11,-150 L 11,0" android:strokeColor="#FF000000" android:strokeWidth="22" android:strokeLineCap="butt" android:strokeLineJoin="round" />
+            <path android:pathData="M11.0,-50.0 A39.0,40.5 0 1,0 89.0,-50.0 A39.0,40.5 0 1,0 11.0,-50.0 Z" android:strokeColor="#FF000000" android:strokeWidth="22" />
+        </group>
+        <group android:translateX="571" android:translateY="0">
+            <path android:pathData="M 11,-100 L 11,0" android:strokeColor="#FF000000" android:strokeWidth="22" android:strokeLineCap="butt" android:strokeLineJoin="round" />
+            <path android:pathData="M 11,-56 C 11,-80 24,-89 44,-89 L 54,-89" android:strokeColor="#FF000000" android:strokeWidth="22" android:strokeLineCap="butt" android:strokeLineJoin="round" />
+        </group>
+        <group android:translateX="635" android:translateY="0">
+            <path android:pathData="M 11,-100 L 11,0" android:strokeColor="#FF000000" android:strokeWidth="22" android:strokeLineCap="butt" android:strokeLineJoin="round" />
+            <path android:pathData="M-1.5,-128.0 A12.5,12.5 0 1,0 23.5,-128.0 A12.5,12.5 0 1,0 -1.5,-128.0 Z" android:fillColor="#FF000000" />
+        </group>
+        <group android:translateX="671" android:translateY="0">
+            <path android:pathData="M11.0,-50.0 A39.0,40.5 0 1,0 89.0,-50.0 A39.0,40.5 0 1,0 11.0,-50.0 Z" android:strokeColor="#FF000000" android:strokeWidth="22" />
+            <path android:pathData="M 89,-150 L 89,0" android:strokeColor="#FF000000" android:strokeWidth="22" android:strokeLineCap="butt" android:strokeLineJoin="round" />
+        </group>
+        <group android:translateX="783" android:translateY="0">
+            <path android:pathData="M11.0,-50.0 A39.0,40.5 0 1,0 89.0,-50.0 A39.0,40.5 0 1,0 11.0,-50.0 Z" android:strokeColor="#FF000000" android:strokeWidth="22" />
+            <path android:pathData="M 89,-100 L 89,8 C 89,30 73,37 50,37 C 32,37 19,32 13,22" android:strokeColor="#FF000000" android:strokeWidth="22" android:strokeLineCap="butt" android:strokeLineJoin="round" />
+        </group>
+        <group android:translateX="893" android:translateY="0">
+            <path android:pathData="M 11,-50 L 87,-50" android:strokeColor="#FF000000" android:strokeWidth="22" android:strokeLineCap="butt" android:strokeLineJoin="round" />
+            <path android:pathData="M 87,-50 A 38 40.5 0 1 0 78.94,-25.07" android:strokeColor="#FF000000" android:strokeWidth="22" android:strokeLineCap="butt" android:strokeLineJoin="round" />
+        </group>
+    </group>
+</vector>

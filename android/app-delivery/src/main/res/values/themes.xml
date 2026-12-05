@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose draws everything; this theme only sets the window. Paper ground, no action bar. -->
+    <style name="Theme.Stockbridge" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/splash_ground</item>
+    </style>
+
+    <!-- The splash: the launcher icon on its tile, on paper (ink in dark). -->
+    <style name="Theme.Stockbridge.Splash" parent="Theme.SplashScreen.IconBackground">
+        <item name="windowSplashScreenBackground">@color/splash_ground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/launcher_tile</item>
+        <item name="postSplashScreenTheme">@style/Theme.Stockbridge</item>
+    </style>
+</resources>

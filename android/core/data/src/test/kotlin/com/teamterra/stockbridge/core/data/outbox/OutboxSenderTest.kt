@@ -1,0 +1,165 @@
+package com.teamterra.stockbridge.core.data.outbox
+
+import com.teamterra.stockbridge.core.model.api.Problem
+import com.teamterra.stockbridge.core.network.http.ApiError
+import com.teamterra.stockbridge.core.network.http.ApiResult
+import com.teamterra.stockbridge.core.testing.FakeTokenStore
+import com.teamterra.stockbridge.core.testing.testSession
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private class FakeOutboxDao : OutboxDao {
+    val rows = MutableStateFlow<List<OutboxEntity>>(emptyList())
+
+    override suspend fun insert(row: OutboxEntity): Long {
+        val id = (rows.value.maxOfOrNull { it.id } ?: 0) + 1
+        rows.value = rows.value + row.copy(id = id)
+        return id
+    }
+
+    override suspend fun pending(baseUrl: String, userId: String) =
+        rows.value.filter { it.baseUrl == baseUrl && it.userId == userId && it.state == OutboxState.Pending }.sortedBy { it.id }
+
+    override suspend fun update(id: Long, state: OutboxState, attempts: Int, errorCode: String?, now: Long) {
+        rows.value = rows.value.map { if (it.id == id) it.copy(state = state, attempts = attempts, lastErrorCode = errorCode) else it }
+    }
+
+    override fun observe(scopeKind: String, scopeId: String): Flow<List<OutboxEntity>> = rows
+
+    override fun pendingCount(): Flow<Int> = rows.map { r -> r.count { it.state == OutboxState.Pending } }
+
+    override suspend fun deleteSentBefore(before: Long) = Unit
+
+    fun state(id: Long) = rows.value.first { it.id == id }.state
+}
+
+class OutboxSenderTest {
+    private val base = "https://api.test"
+    private val dao = FakeOutboxDao()
+    private val tokens = FakeTokenStore(testSession(base, userId = "owner-1"))
+    private val sentKeys = mutableListOf<String>()
+    private val answers = ArrayDeque<ApiResult<Unit>>()
+    private var onSend: suspend () -> Unit = {}
+    private val sender =
+        OutboxSender(dao, { row, _ ->
+            sentKeys += row.idempotencyKey
+            onSend()
+            answers.removeFirstOrNull() ?: ApiResult.Ok(Unit)
+        }, tokens)
+
+    private suspend fun row(kind: OutboxKind = OutboxKind.Sale, user: String = "owner-1", key: String = "k${dao.rows.value.size + 1}") =
+        dao.insert(
+            OutboxEntity(
+                baseUrl = base,
+                userId = user,
+                scopeKind = "shop",
+                scopeId = "shop-1",
+                kind = kind,
+                method = "POST",
+                path = "/v1/sales",
+                bodyJson = "{}",
+                idempotencyKey = key,
+                createdAt = 0
+            )
+        )
+
+    private fun http(status: Int, code: String) =
+        ApiResult.Failure(ApiError.Http(status, Problem(title = code, status = status, code = code)))
+
+    @Test
+    fun sendsOnlyTheSignedInUsersRowsInOrder() = runTest {
+        val a = row()
+        val other = row(user = "owner-2")
+        val b = row()
+        val result = sender.drain()
+        assertEquals(2, result.sent)
+        assertEquals(listOf("k1", "k3"), sentKeys)
+        assertEquals(OutboxState.Sent, dao.state(a))
+        assertEquals(OutboxState.Sent, dao.state(b))
+        assertEquals(OutboxState.Pending, dao.state(other))
+    }
+
+    @Test
+    fun aLostResponseIsRetriedWithTheSameKey() = runTest {
+        val a = row(key = "sale-uuid")
+        answers += ApiResult.Failure(ApiError.Timeout)
+        assertTrue(sender.drain().retryLater)
+        assertEquals(OutboxState.Pending, dao.state(a))
+        sender.drain()
+        assertEquals(listOf("sale-uuid", "sale-uuid"), sentKeys)
+        assertEquals(OutboxState.Sent, dao.state(a))
+    }
+
+    @Test
+    fun aClosedOfferIsRejectedAndTheNextRowStillGoes() = runTest {
+        val answer = row(kind = OutboxKind.Answer)
+        val next = row(kind = OutboxKind.Answer)
+        answers += http(409, "request_closed")
+        val result = sender.drain()
+        assertEquals(OutboxState.Rejected, dao.state(answer))
+        assertEquals(OutboxState.Sent, dao.state(next))
+        assertFalse(result.retryLater)
+    }
+
+    @Test
+    fun aBusyKindWaitsButOtherKindsGo() = runTest {
+        val sale1 = row(kind = OutboxKind.Sale)
+        val sale2 = row(kind = OutboxKind.Sale)
+        val count = row(kind = OutboxKind.StockCount)
+        answers += http(409, "idempotency_in_progress")
+        val result = sender.drain()
+        assertTrue(result.retryLater)
+        assertEquals(OutboxState.Pending, dao.state(sale1))
+        assertEquals(OutboxState.Pending, dao.state(sale2))
+        assertEquals(OutboxState.Sent, dao.state(count))
+    }
+
+    @Test
+    fun mismatchAndOther4xxAreFinal() = runTest {
+        val a = row()
+        val b = row(kind = OutboxKind.DeliveryCount)
+        answers += http(422, "idempotency_mismatch")
+        answers += http(404, "not_found")
+        val result = sender.drain()
+        assertEquals(OutboxState.Failed, dao.state(a))
+        assertEquals(OutboxState.Failed, dao.state(b))
+        assertFalse(result.retryLater)
+    }
+
+    @Test
+    fun offlineStopsEverythingAndUnauthorizedAsksForSignIn() = runTest {
+        row()
+        row(kind = OutboxKind.Answer)
+        answers += ApiResult.Failure(ApiError.Offline)
+        assertTrue(sender.drain().retryLater)
+        assertEquals(1, sentKeys.size)
+        answers += ApiResult.Failure(ApiError.Unauthorized(null))
+        assertTrue(sender.drain().needsSignIn)
+    }
+
+    @Test
+    fun noSessionSendsNothing() = runTest {
+        row()
+        tokens.clear()
+        assertTrue(sender.drain().needsSignIn)
+        assertTrue(sentKeys.isEmpty())
+    }
+
+    @Test
+    fun anotherAccountSigningInStopsTheDrain() = runTest {
+        val a = row()
+        val b = row()
+        onSend = { tokens.save(testSession(base, userId = "owner-2")) }
+        val result = sender.drain()
+        assertTrue(result.retryLater)
+        assertEquals(listOf("k1"), sentKeys)
+        assertEquals(OutboxState.Sent, dao.state(a))
+        assertEquals(OutboxState.Pending, dao.state(b))
+    }
+}
