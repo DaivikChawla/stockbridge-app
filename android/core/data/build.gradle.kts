@@ -18,7 +18,7 @@ dependencies {
     api(projects.core.network)
     implementation(libs.androidx.room.runtime)
     ksp(libs.androidx.room.compiler)
-    implementation(libs.androidx.datastore.preferences)
+    api(libs.androidx.datastore.preferences)
     api(libs.androidx.work.runtime.ktx)
     api(libs.androidx.lifecycle.process)
     implementation(libs.androidx.hilt.work)

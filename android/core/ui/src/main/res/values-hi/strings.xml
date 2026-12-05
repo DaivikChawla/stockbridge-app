@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_back">वापस</string>
+    <string name="ui_more">और</string>
+    <string name="ui_settings">सेटिंग</string>
+    <string name="ui_language">भाषा</string>
+    <string name="ui_language_english">English</string>
+    <string name="ui_language_hindi">हिन्दी</string>
+    <string name="ui_theme">थीम</string>
+    <string name="ui_theme_system">फ़ोन जैसा</string>
+    <string name="ui_theme_light">हल्की</string>
+    <string name="ui_theme_dark">गहरी</string>
+    <string name="ui_catalogue">कंपोनेंट सूची</string>
+    <string name="ui_debug_menu">डीबग मेन्यू</string>
+    <string name="ui_placeholder_title">अभी बना नहीं</string>
+    <string name="ui_placeholder_body">यह स्क्रीन प्रॉम्प्ट %1$d में बनेगी।</string>
+    <string name="ui_status_live">लाइव</string>
+    <string name="ui_status_offline">ऑफ़लाइन</string>
+    <string name="ui_status_connecting">जुड़ रहा है</string>
+    <string name="ui_status_sign_in">फिर से साइन इन करें</string>
+    <string name="ui_status_no_access">इस स्ट्रीम की अनुमति नहीं</string>
+    <string name="ui_status_not_signed_in">साइन इन नहीं</string>
+</resources>

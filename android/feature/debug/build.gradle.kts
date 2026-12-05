@@ -1,5 +1,5 @@
 // The debug menu: environment switch, demo mode (Simulated), demo sign-in and the event log.
-// Apps add it as debugImplementation only, so release builds never contain it.
+// Apps add it to debug and demo builds only (debugImplementation, demoImplementation); release never contains it.
 plugins {
     alias(libs.plugins.stockbridge.android.library)
     alias(libs.plugins.stockbridge.android.compose)
@@ -11,8 +11,7 @@ android {
 }
 
 dependencies {
-    implementation(projects.core.designsystem)
-    implementation(projects.core.data)
+    implementation(projects.core.ui)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
 }

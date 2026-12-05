@@ -27,6 +27,7 @@ include(":core:model")
 include(":core:network")
 include(":core:data")
 include(":core:testing")
+include(":core:ui")
 // Debug builds only: the debug menu (environment, demo mode, event log).
 include(":feature:debug")
 // Baseline profile generator for the shop app. Needs a device; not run in CI.

@@ -12,6 +12,10 @@ android {
         applicationId = "com.teamterra.stockbridge.delivery"
         versionCode = 1
         versionName = "0.1.0"
+        // The local API for the emulator (the host machine). The debug menu can change it, for a laptop on the LAN.
+        buildConfigField("String", "LOCAL_URL", "\"http://10.0.2.2:8000\"")
+        // The deployed API, from `-Pstockbridge.azureUrl=https://...` or gradle.properties. Empty means not set.
+        buildConfigField("String", "AZURE_URL", "\"${providers.gradleProperty("stockbridge.azureUrl").getOrElse("")}\"")
     }
 
     androidResources {
@@ -22,6 +26,14 @@ android {
 
     buildFeatures {
         buildConfig = true
+    }
+
+    // The demo build shares the debug-only sources and resources (debug menu, cleartext to a local server).
+    sourceSets {
+        maybeCreate("demo").apply {
+            kotlin.srcDir("src/debug/kotlin")
+            res.srcDir("src/debug/res")
+        }
     }
 
     buildTypes {
@@ -41,8 +53,7 @@ android {
 }
 
 dependencies {
-    implementation(projects.core.designsystem)
-    implementation(projects.core.data)
+    implementation(projects.core.ui)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.compose)

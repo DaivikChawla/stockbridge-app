@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="debug_title">डीबग मेन्यू</string>
+    <string name="debug_environment">सर्वर</string>
+    <string name="debug_env_local">लोकल</string>
+    <string name="debug_env_azure">Azure</string>
+    <string name="debug_azure_missing">इस बिल्ड में Azure सेट नहीं है (Gradle प्रॉपर्टी stockbridge.azureUrl), इसलिए लोकल चल रहा है।</string>
+    <string name="debug_local_url">लोकल सर्वर का पता</string>
+    <string name="debug_save_url">पता सेव करें</string>
+    <string name="debug_using">चल रहा है: %1$s</string>
+    <string name="debug_demo_mode">डेमो मोड</string>
+    <string name="debug_simulated_payments">सिम्युलेटेड भुगतान</string>
+    <string name="debug_sign_in">डेमो साइन-इन</string>
+    <string name="debug_phone">फ़ोन नंबर</string>
+    <string name="debug_send_code">कोड भेजें</string>
+    <string name="debug_code">कोड</string>
+    <string name="debug_verify">साइन इन</string>
+    <string name="debug_sign_out">साइन आउट</string>
+    <string name="debug_signed_in">%1$s के रूप में साइन इन · %2$d दुकानें · %3$d रूट</string>
+    <string name="debug_stream">लाइव स्ट्रीम</string>
+    <string name="debug_outbox_pending">भेजना बाकी: %1$d</string>
+    <string name="debug_reconnect">फिर से जोड़ें</string>
+    <string name="debug_clear_log">लॉग साफ़ करें</string>
+    <string name="debug_event_log">इवेंट लॉग</string>
+    <string name="debug_no_events_title">अभी कोई इवेंट नहीं</string>
+    <string name="debug_no_events_body">सर्वर से आए इवेंट यहाँ दिखेंगे, नए सबसे ऊपर।</string>
+    <string name="debug_event_line">#%1$d · %2$s · %3$s</string>
+    <string name="debug_stream_idle">बंद है</string>
+    <string name="debug_stream_connecting">जुड़ रहा है (कोशिश %1$d)</string>
+    <string name="debug_stream_syncing">#%1$d तक की स्थिति ले रहे हैं</string>
+    <string name="debug_stream_live">#%1$d से लाइव</string>
+    <string name="debug_stream_waiting">%1$d सेकंड में फिर कोशिश (कोड %2$d)</string>
+    <string name="debug_stream_stopped">रुका: %1$s</string>
+    <string name="debug_error_offline">नेटवर्क नहीं है।</string>
+    <string name="debug_error_timeout">सर्वर ने बहुत देर लगाई।</string>
+    <string name="debug_error_code">यह कोड नहीं चला।</string>
+    <string name="debug_error_http">सर्वर ने %1$d कहा।</string>
+    <string name="debug_error_unknown">कुछ गड़बड़ हो गई।</string>
+</resources>
