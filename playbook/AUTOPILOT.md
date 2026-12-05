@@ -1,0 +1,98 @@
+# Autopilot: Claude Code finishes the project on its own (ADR-022)
+
+One **parent** Claude Code session runs the queue below. For each task it starts a **runner** subagent (`.claude/agents/prompt-runner.md`) with a clean context. The runner plans, gets a Codex and Gemini review instead of a human approval, builds, runs the gates, and opens a PR. The parent then:
+- checks CI;
+- has a fresh reviewer read the diff;
+- merges;
+- records the result;
+- starts the next task.
+
+It asks a human only for the items in `HUMAN_NEEDED.md`.
+
+## Start it (once per sitting)
+1. Keep the Mac awake and plugged in. In a separate terminal: `caffeinate -dims`.
+2. In the repo: `claude`, then `/model opus`, then **`/loop /autopilot`**.
+   - `/loop` makes it wake itself up and continue.
+   - If you want one round only, type `/autopilot`.
+3. Walk away. When it needs you:
+   - you get a notification;
+   - a line is added to `playbook/HUMAN_NEEDED.md`.
+   - Do the item, then tell the session "done: <item>".
+4. If a Claude usage limit stops it, open the session again after the reset and type `/loop /autopilot`. It resumes from this file and `PROGRESS.md`; nothing is lost.
+
+## Rules the parent follows
+- **One task per runner, one branch per task** (`p<NN>-slug` or `c<N>-slug`).
+- **Concurrency:**
+  - one runner at a time;
+  - two only when the web track and the Android track both have a ready task and the disk has 8 GB or more free.
+  - With two, the second runner gets its own git worktree.
+- **Disk guard:** below 2.5 GB free, start nothing and ask (HUMAN_NEEDED).
+- **Merge** only when all of these hold:
+  1. every CI check on the PR has finished green;
+  2. the runner's gate output is in the PR;
+  3. a second-opinion record exists in `docs/reviews/`;
+  4. a fresh reviewer subagent found no blocking issue, or its issues are fixed.
+
+  Use merge commits (`gh pr merge --merge`), as before. Never merge with checks pending.
+- **After a merge:**
+  - pull main;
+  - make sure the PROGRESS entry landed;
+  - set the task's status below to `done (#PR)`;
+  - commit that status line straight to main (`chore(autopilot): …`). This is the only direct commit to main allowed.
+- **Failures:**
+  - If CI or review fails, send the runner back (SendMessage), or start a new runner on the same branch.
+  - After two failed attempts at the same problem, run the `second-opinion` skill on the bug.
+  - After a third, mark the task `blocked` and ask a human.
+- **Decisions:**
+  - Additive API changes (new endpoints or fields) and choices inside the fixed stack are the autopilot's own call, recorded as ADRs.
+  - Stack changes, removing a feature, spending money, and anything the judges' product rules forbid go to HUMAN_NEEDED.
+
+## The queue
+**Status values:**
+- `ready`: dependencies are merged;
+- `waiting`: dependencies are not merged yet;
+- `needs-human`: see HUMAN_NEEDED;
+- `running`, `pr #N`, `done (#N)`, `blocked`.
+
+**Tracks:**
+- **W** (web and backend): no Android tools needed.
+- **A** (Android): needs the Android SDK and the S24.
+- **F** (finish).
+
+| ID | Task | Track | Needs before it can start | Depends on | Status |
+|---|---|---|---|---|---|
+| c1 | **Remove Punjabi (ADR-020).** Backend message templates, speech and evals; web `pa.json`, the language picker, the Gurmukhi font and the `:lang(pa)` tokens rule; Android `values-pa` and `IndicLanguages`; docs (PRD, CRITERIA C1, DEMO_SCRIPT, README, MASTER_WORKFLOW). Hindi stays. | W | none | none | ready |
+| c2 | **Bengaluru demo (ADR-021).** Move the demo seed's shops, route and owner names to Jayanagar to JP Nagar; update AGENTS.md §6, PRD, DEMO_SCRIPT (and remove its projector lines) and README. Keep the products, prices and numbers' sources. | W | `backend/.env` for a local seed check (CI covers tests) | c1 | waiting |
+| 28 | Dashboard: at-risk, planner, approvals, trace, in the v2 look (master book, carton unfold, stamps) | W | none | c2 | waiting |
+| 29 | Dashboard: documents, what-if, impact, evals | W | none | 28 | waiting |
+| 30 | Dashboard polish, plus restyling the p27 shell, sign-in and OG image to v2 | W | none | 29 | waiting |
+| 18 | Android foundation: bundle Anek and Kalam, launcher icons (shop haldi tile, delivery white tile) | A | Android SDK installed; 8 GB free | none | needs-human |
+| 19 | Shop: onboarding, consent, language | A | S24 on USB | 18 | waiting |
+| 20 | Shop: Auto counter mode | A | S24 | 19 | waiting |
+| 21 | Shop: Manual mode, checksum, bills | A | S24 | 20 | waiting |
+| 22 | Shop: approvals inbox, push, clearance | A | S24; FCM credentials | 18 | waiting |
+| 23 | Shop: stock, expiry, khata, reorder, report | A | S24 | 22 | waiting |
+| 25 | Delivery: route and stops | A | S24 | 18 | waiting |
+| 26 | Delivery: confirm and live re-plan | A | S24 | 25 | waiting |
+| 24 | Shop polish | A | S24 | 19–23 | waiting |
+| 31 | Integration, demo seed, failure drills | F | S24; `backend/.env` | 24, 26, 30 | waiting |
+| 32 | QA, performance, crash sweep | F | S24 | 31 | waiting |
+| 33 | Submission pack: video and deck | F | human: voice-over and portal upload | 32 | waiting |
+| 34 | Finale prep | F | human | 33 | waiting |
+
+**Order when only one runner is going:**
+1. the next ready W task;
+2. once Android is ready, alternate A and W, with A first, because Android is the long pole;
+3. F at the end.
+
+**Dates:**
+- Demo freeze: **12 Dec**. Submit: **14 Dec**.
+- If on 10 Dec the Android track still isn't past 22, the parent tells Daivik which A prompts to cut or merge into one.
+
+## Done before autopilot (for reference)
+- **Merged:** prompts 00–17, 27, and p11b (design v2 final, #50).
+- **Prompt 11** (design critique and hand-off) was replaced by the design v2 work.
+- **Still open from earlier sessions:**
+  - Parv's speech-eval re-run on the team clips (HUMAN_NEEDED);
+  - the Vercel deploy (Amogh's account, HUMAN_NEEDED);
+  - a Hindi native review before the demo.

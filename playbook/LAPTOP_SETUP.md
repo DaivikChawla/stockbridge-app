@@ -19,7 +19,14 @@ Checked on 5 Dec 2026 on Daivik's MacBook: what is already set up, what is missi
 | Web dependencies (`web/node_modules`) | ok |
 
 ## 2. Still to do (in this order)
-1. **Android Studio** (latest stable): https://developer.android.com/studio
+1. **Android SDK.** The command-line SDK is enough. Autopilot builds with Gradle and tests on the S24, so it never needs the Studio window. It needs about 8 GB free (see `HUMAN_NEEDED.md`), and autopilot installs it itself:
+   ```
+   brew install --cask android-commandlinetools
+   sdkmanager "platform-tools" "platforms;android-37.1"   # compileSdk 37.1 (android/gradle/libs.versions.toml); AGP fetches build-tools itself
+   ```
+   Android Studio is optional, if you want previews and the layout inspector in a window. The Studio steps follow.
+
+   **Android Studio** (latest stable): https://developer.android.com/studio
    - Open it once and let it install the SDK, platform tools and an emulator image.
    - Then add these to `~/.zshrc`:
      ```
@@ -54,15 +61,18 @@ Checked on 5 Dec 2026 on Daivik's MacBook: what is already set up, what is missi
 - `cd web && pnpm dev`, then open http://localhost:3000/login. The st-bridge logo and the paper colours should show.
 - `cd android && ./gradlew assembleDebug` (after step 1).
 
-## 4. How to resume, every session
+## 4. Autopilot (the default from 5 Dec)
+`claude` → `/model opus` → `/loop /autopilot`. See `AUTOPILOT.md`. It asks you only for items in `HUMAN_NEEDED.md`.
+
+## 5. How to resume by hand, every session
 1. `git checkout main && git pull`, then read the newest entry in `PROGRESS.md`.
 2. Read `design/v2/README.md` once: it is the look to build (ADR-021).
 3. Open the next prompt in `playbook/prompts/`, start Claude Code in plan mode, and paste its block. Work on `p<NN>-slug`, run the gates (AGENTS.md §7), add a PROGRESS entry, push and open a PR. You merge.
 4. `/clear` between prompts.
 
-## 5. Where the project stands (5 Dec)
+## 6. Where the project stands (5 Dec)
 - **Merged:** prompts 01–17 (plan, architecture, research, brand v1, design system, screen designs, the whole backend and agent, evals) and 27 (dashboard shell and live twin).
-- **This PR:** design v2 final, the st-bridge logo and the v2 tokens (ADR-021).
+- **Merged on 5 Dec:** design v2 final, the st-bridge logo and the v2 tokens (ADR-021, #50).
 - **Next:** **prompt 18, Android foundation.**
   - It blocks your shop prompts 19–24 and Amogh's delivery prompts 25–26.
   - It bundles Anek Latin and Kalam and builds the launcher icons from `design/brand/app-icons/`.

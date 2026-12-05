@@ -16,6 +16,29 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-05 06:00 · p00 autopilot setup · Daivik (Claude Code)
+**Branch / PR:** p00-autopilot · PR link in the PR list
+**Done:**
+- **Autopilot (ADR-022).**
+  - `playbook/AUTOPILOT.md`: the rules and a queue of every remaining task with its dependencies and status.
+  - `.claude/skills/autopilot/`: the parent loop (`/loop /autopilot`).
+  - `.claude/agents/prompt-runner.md`: one task end to end, up to an open PR.
+  - `playbook/HUMAN_NEEDED.md`: the only things a person must do.
+- **AGENTS.md §2:** the autopilot override (second-opinion plan approval; the parent merges once CI is green and the review is clean).
+- PR #50 (design v2) merged. CI on main is green.
+- **LAPTOP_SETUP:** the command-line Android SDK route (no Android Studio needed); autopilot section.
+
+**Not done / next step:**
+- Start autopilot in a fresh session: `claude` → `/model opus` → `/loop /autopilot`.
+- First tasks: c1 (remove Punjabi), then c2 (Bengaluru seed), then 28–30.
+- The Android track waits for disk space (HUMAN_NEEDED).
+
+**Decisions:** ADR-022 (autopilot; decided by Daivik on 5 Dec).
+**Gates:** docs and config only. The PR's CI runs.
+**Blockers / questions for Daivik:** see `playbook/HUMAN_NEEDED.md`: disk space for Android, secrets from Parv, the S24.
+
+---
+
 ## 2026-12-05 05:00 · p11b design v2 final + tokens · Daivik (Claude Code)
 **Branch / PR:** p11b-design-v2 · #50
 **Done:**
