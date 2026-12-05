@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-06 01:00 · p29 dashboard documents, what-if, impact and evals · Daivik's Mac (Claude Code, autopilot W)
-**Branch / PR:** p29-dashboard-docs-whatif · PR (see below)
+**Branch / PR:** p29-dashboard-docs-whatif · #64
 **Done:**
 - **Issue #60:** a draft resting on a Simulated answer now says so.
   - The flag comes from the write-time `move.approved` audit row (`simulated_moves`), with no new column (ADR-025).
