@@ -29,7 +29,7 @@ On branch p22-approvals:
 5. Live updates over the shop WebSocket: a new request slides in, a withdrawn request animates out, and a "plan changed" note appears.
 6. History: past requests, answers and resulting documents (view the credit note / clearance bill PDF).
 7. Tests: answer flows, offline answer, notification action, privacy (no giver data in the receiver's view model).
-8. Two-device test: the S24 as Bansal Kirana and an emulator as Sharma General Store. Run the agent from the dashboard (or curl). Both receive requests; answers re-plan live. Record a short video.
+8. Two-device test: the S24 as Manjunatha Provisions and an emulator as Sri Sai Super Mart. Run the agent from the dashboard (or curl). Both receive requests; answers re-plan live. Record a short video.
 Plan first, build, run the gates, update PROGRESS.md, push, open a PR.
 ```
 

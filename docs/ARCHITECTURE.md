@@ -237,7 +237,7 @@ The server is the source of truth and every screen is live. Room on Android hold
 
 - Each row gets a UUID **`Idempotency-Key`** when it is created on the phone, and is sent in order per kind with backoff.
 - Server: `idempotency_record` unique on (actor, endpoint, key) with a body hash. Same key and body → stored response. Same key, different body → `422 idempotency_mismatch`. Still running → `409 idempotency_in_progress`.
-- Room rows are keyed by `shop_id`, and each outbox row is sent with that shop's session. On phone 2 (Bansal and School Road via the Demo picker) one shop's items never go out under the other.
+- Room rows are keyed by `shop_id`, and each outbox row is sent with that shop's session. On phone 2 (Manjunatha and New Hira via the Demo picker) one shop's items never go out under the other.
 - **Offline sales are Manual mode only.** Tiles name exact packs, so the phone totals them for instant feedback; cash bills are owner-confirmed. The server always re-runs `checksum.reconcile()` when the sale arrives. Auto mode needs the network (Sarvam), so offline it shows "Switch to Manual". There is no Kotlin port of the checksum.
 
 ## 8. Privacy and consent
@@ -259,7 +259,7 @@ The server is the source of truth and every screen is live. Room on Android hold
 | Audio | Never stored anywhere | | | | |
 | Raw transcripts | Never stored anywhere | | | | |
 
-Enforcement: tenant filter (`distributor_id`) on every query, then the role scope from `user_scope`, in one repository layer, **plus** the per-audience projection for events (§5.3). Prompt 12 adds a pytest privacy suite that logs in as Bansal and tries REST (`/sales?shop_id=sharma`, guessed UUIDs, cursors, snapshots) and asserts nothing about Sharma's sales or rates comes back; prompt 13 adds the same for streams (`/v1/ws/shop/{sharma}` → 4404, and none of Sharma's events reach Bansal's stream, live or replayed).
+Enforcement: tenant filter (`distributor_id`) on every query, then the role scope from `user_scope`, in one repository layer, **plus** the per-audience projection for events (§5.3). Prompt 12 adds a pytest privacy suite that logs in as Manjunatha and tries REST (`/sales?shop_id=sharma`, guessed UUIDs, cursors, snapshots) and asserts nothing about Sri Sai's sales or rates comes back; prompt 13 adds the same for streams (`/v1/ws/shop/{sharma}` → 4404, and none of Sri Sai's events reach Manjunatha's stream, live or replayed).
 
 ### 8.2 Audio, transcripts, notifications
 - **Audio** is captured only while the foreground mic service runs (visible indicator) and only after VAD detects speech. Frames go from memory to Sarvam through the proxy and are dropped. Nothing is written to disk, the database or logs.
@@ -285,7 +285,7 @@ Enforcement: tenant filter (`distributor_id`) on every query, then the role scop
 - The token (JWT, 12 h) holds only `sub`, `distributor_id` and `role`. Which shops or routes a user can reach is read from `user_scope` on every request and when a stream opens; an admin's change ends the user's streams at once (§5.1).
 - Roles: `shop_owner`, `helper` (a shop's counter helper, or a JanAI Café helper with `helper_org`, limited to onboarding and stock counts for assigned shops), `distributor_admin`, `accountant`, `delivery_partner`.
 - Multi-tenant by distributor: every tenant table has `distributor_id`; cross-tenant ids return `404`, not `403`, so ids can't be probed.
-- **Demo shop picker** on phone 2 keeps two signed-in sessions (Bansal, School Road), tagged "Demo".
+- **Demo shop picker** on phone 2 keeps two signed-in sessions (Manjunatha, New Hira), tagged "Demo".
 
 ## 10. Journeys: requests and events
 
@@ -355,9 +355,9 @@ sequenceDiagram
   participant D as Dashboard
   participant API
   participant W as Agent worker
-  participant SH as Sharma (S24)
-  participant B as Bansal (phone 2)
-  participant SR as School Road (phone 2, Demo picker)
+  participant SH as Sri Sai (S24)
+  participant B as Manjunatha (phone 2)
+  participant SR as New Hira (phone 2, Demo picker)
   participant V as Delivery app
   D->>API: POST /v1/routes/{id}/agent-cycles
   API-->>D: 202 cycle (pending) ⇒ agent.cycle_started [route:]
@@ -365,27 +365,27 @@ sequenceDiagram
   W-->>D: ⇒ agent.step (detect, refuse), document.drafted (CLM) [route:]
   W->>W: plan round 1 (CP-SAT, outside the lock), re-check lot versions, write
   W-->>SH: ⇒ request.created give 9 Horlicks [shop:sharma]
-  W-->>B: ⇒ request.created take 7 Horlicks, quotes only Bansal's rate [shop:bansal]
+  W-->>B: ⇒ request.created take 7 Horlicks, quotes only Manjunatha's rate [shop:bansal]
   W-->>SR: ⇒ request.created take 2 Horlicks [shop:school]
   SH->>API: POST /v1/requests/{give}/answer {accepted_qty: 9}
   B->>API: POST /v1/requests/{take}/answer {accepted_qty: 3}
   SR->>API: POST /v1/requests/{take}/answer {accepted_qty: 2}
-  API->>API: lot L1 resolved: 3 to Bansal, 2 to School Road → moves approved, 5 reserved, drafts
+  API->>API: lot L1 resolved: 3 to Manjunatha, 2 to New Hira → moves approved, 5 reserved, drafts
   API-->>D: ⇒ request.answered, move.committed, document.drafted (CN, INV ×2), route.updated v1
-  API->>W: re-plan job (Bansal was partial)
-  W->>W: round 2: 4 left, School Road can sell 4 more, Sharma already agreed → memory, not asked
+  API->>W: re-plan job (Manjunatha was partial)
+  W->>W: round 2: 4 left, New Hira can sell 4 more, Sri Sai already agreed → memory, not asked
   W-->>D: ⇒ agent.step (replan, memory)
   W-->>SR: ⇒ request.created take 4 Horlicks [shop:school]
   SR->>API: POST /v1/requests/{take2}/answer {accepted_qty: 4}
   API-->>D: ⇒ move.committed, document.drafted, route.updated v2
-  API-->>V: ⇒ route.updated v2 [delivery:] (Sharma pick-up 9, School Road drop 6)
+  API-->>V: ⇒ route.updated v2 [delivery:] (Sri Sai pick-up 9, New Hira drop 6)
 ```
-Same shape for Bournvita (Arora declines → `decline` remembered → round 2 asks Kaur) and Dettol. A holder's decline cancels that lot's `take` requests (`request.updated`, reason `holder_declined`).
+Same shape for Bournvita (Mahaveer declines → `decline` remembered → round 2 asks Raghavendra) and Dettol. A holder's decline cancels that lot's `take` requests (`request.updated`, reason `holder_declined`).
 
 ### f. Clearance shop to shop (SHOULD for its UI)
 | Step | Call | Event |
 |---|---|---|
-| Agent offers Sharma's 13 × Good Day ₹20 (past the return window) at ₹10 each | worker | `request.created` (give, mode clearance) [shop:sharma]; `take` at the clearance price to Bansal and Arora [their shops] |
+| Agent offers Sri Sai's 13 × Good Day ₹20 (past the return window) at ₹10 each | worker | `request.created` (give, mode clearance) [shop:sharma]; `take` at the clearance price to Manjunatha and Mahaveer [their shops] |
 | All approve | `POST /v1/requests/{id}/answer` ×3 | `move.committed`, `document.drafted` (clearance bill), `route.updated` |
 
 ### g. Delivery day with a live re-plan (MUST)
@@ -394,11 +394,11 @@ Same shape for Bournvita (Arora declines → `decline` remembered → round 2 as
 sequenceDiagram
   participant V as Delivery app
   participant API
-  participant SH as Sharma (S24)
+  participant SH as Sri Sai (S24)
   participant D as Dashboard
   V->>API: WS /v1/ws/route/{id} (delivery: projection), GET /v1/routes/{id}/plan/today (as_of_seq)
-  Note over V: School Road approves 4 more (journey e) while the van is out
-  API-->>V: ⇒ route.updated v2, changed_stop_ids [Sharma, School Road]
+  Note over V: New Hira approves 4 more (journey e) while the van is out
+  API-->>V: ⇒ route.updated v2, changed_stop_ids [Sri Sai, New Hira]
   Note over V: List re-orders in place, changed stops highlighted
   V->>API: POST /v1/stops/{sharma}/deliveries {move, kind: pick_up, counted 9, plan v2}
   API-->>SH: ⇒ delivery.updated (submitted) [shop:sharma] "Driver counted 9 Horlicks. Confirm?"
@@ -439,7 +439,7 @@ sequenceDiagram
 ### j. Reorder within the budget (SHOULD, `deferred`)
 | Step | Call | Event |
 |---|---|---|
-| Suggestion for Thursday (Bansal: ₹6,240 of ₹8,000 spent) | `GET /v1/shops/{id}/reorder-suggestions` | — |
+| Suggestion for Thursday (Manjunatha: ₹6,240 of ₹8,000 spent) | `GET /v1/shops/{id}/reorder-suggestions` | — |
 | Owner trims a line and sends | `POST /v1/reorder-suggestions/{id}/send` | `request.created`-style item on `route:` for the distributor; nothing invoiced before the owner's yes |
 
 ## 11. Where the existing code goes

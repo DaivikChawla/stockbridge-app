@@ -82,7 +82,7 @@ async def test_retries_of_every_write_happen_once(seeded, client, login):
 
     shops = await _count(Shop)
     shop = {"route_id": str(ROUTE_ID), "name": "Bedi Provision Store", "shop_type": "provision store",
-            "address": "Lahori Gate, Patiala", "lat": 30.335, "lng": 76.40}
+            "address": "Jayanagar 9th Block, Bengaluru", "lat": 12.921, "lng": 77.594}
     r = await _retry(client, "POST", "/v1/shops", admin, shop, other={**shop, "name": "Other"})
     assert await _count(Shop) == shops + 1
     await _retry(client, "PATCH", f"/v1/shops/{r.json()['id']}", admin, {"name": "Bedi Store"})
@@ -135,8 +135,8 @@ async def test_retries_of_every_write_happen_once(seeded, client, login):
 async def test_concurrent_duplicates_run_once(seeded, client, login):
     admin = await login(ADMIN)
     key = str(uuid.uuid4())
-    shop = {"route_id": str(ROUTE_ID), "name": "Twin Store", "shop_type": "kirana", "address": "Tripuri, Patiala",
-            "lat": 30.34, "lng": 76.39}
+    shop = {"route_id": str(ROUTE_ID), "name": "Twin Store", "shop_type": "kirana", "address": "JP Nagar 5th Phase, Bengaluru",
+            "lat": 12.905, "lng": 77.578}
     a, b = await asyncio.gather(*(client.post("/v1/shops", headers={**admin, "Idempotency-Key": key}, json=shop)
                                   for _ in range(2)))
     assert a.status_code == b.status_code == 201 and a.json() == b.json()
@@ -197,8 +197,8 @@ async def test_clash_inside_the_transaction_returns_the_stored_response(seeded, 
 
     monkeypatch.setattr(org, "begin_idempotent", no_early_check)
     h = {**await login(ADMIN), "Idempotency-Key": str(uuid.uuid4())}
-    shop = {"route_id": str(ROUTE_ID), "name": "Race Store", "shop_type": "kirana", "address": "Sanauri Adda",
-            "lat": 30.33, "lng": 76.41}
+    shop = {"route_id": str(ROUTE_ID), "name": "Race Store", "shop_type": "kirana", "address": "JP Nagar 1st Phase",
+            "lat": 12.913, "lng": 77.583}
     a = await client.post("/v1/shops", headers=h, json=shop)
     b = await client.post("/v1/shops", headers=h, json=shop)
     assert a.status_code == b.status_code == 201 and a.json() == b.json()

@@ -123,7 +123,7 @@ scripts/                 setup-tools.sh, ask-codex.sh, ask-gemini.sh, dev helper
   - lorem ipsum;
   - placeholder avatars;
   - em dashes in UI copy.
-- **Real content:** real Indian product names and MRPs, real Patiala-area shop types, realistic numbers. Every screen designed for its empty, loading, error and success states.
+- **Real content:** real Indian product names and MRPs, real Bengaluru shop types and places (the demo route runs Jayanagar to JP Nagar), realistic numbers. Every screen designed for its empty, loading, error and success states.
 - **Accessibility:** 48 dp touch targets, contrast AA, TalkBack labels, font scaling to 200% without breaking.
 
 ## 7. Quality gates (run before saying "done")

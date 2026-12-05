@@ -179,7 +179,7 @@ CREDITS = [
     (None, "BHIM", "Rs 10 credited to your account", 1000, "bhim"),
 ]
 NOT_CREDITS = [
-    ("com.phonepe.app", "", "Paid ₹50 to Sharma General Store"),
+    ("com.phonepe.app", "", "Paid ₹50 to Sri Sai Super Mart"),
     ("com.google.android.apps.nbu.paisa.user", "", "You paid ₹38 to Rahul"),
     ("com.google.android.apps.nbu.paisa.user", "", "Rahul requested ₹200 from you"),
     ("net.one97.paytm", "", "Cashback of ₹10 received"),

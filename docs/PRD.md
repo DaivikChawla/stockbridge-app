@@ -7,7 +7,7 @@
 **Inputs:** `AGENTS.md` §1 and §5 (the official booklet text, `docs/round2_requirements.md`, is not in the repo yet; see §7 open questions), `playbook/CRITERIA.md`, `playbook/MASTER_WORKFLOW.md`, `docs/research/MARKET.md`, the current agent in `stockbridge/` and its evals.
 **Reviews:** `docs/reviews/2026-11-26-p01-plan-decision.md`.
 
-**What already works** (Python at the repo root, synthetic data): speech text to catalogue items (rule parser + LLM on NVIDIA NIM), the amount checksum with one-tap questions, the route twin (batches, FEFO, selling rates, at-risk, what-if), the CP-SAT planner with a greedy fallback, the full agent loop with a trace, an 8-shop Patiala seed, a 300-conversation capture eval, a 90-day backtest and 15 tests. Nothing Android or web exists yet.
+**What already works** (Python at the repo root, synthetic data): speech text to catalogue items (rule parser + LLM on NVIDIA NIM), the amount checksum with one-tap questions, the route twin (batches, FEFO, selling rates, at-risk, what-if), the CP-SAT planner with a greedy fallback, the full agent loop with a trace, an 8-shop demo seed (moved from Patiala to Bengaluru on 5 Dec, task c2), a 300-conversation capture eval, a 90-day backtest and 15 tests. Nothing Android or web exists yet.
 
 ---
 
@@ -15,12 +15,12 @@
 
 Before **any** SHOULD item is started on **any** surface, this one chain must work end to end on real devices, 5 rehearsals in a row with no crash:
 
-1. A customer speaks at the Sharma counter (S24, Auto mode).
+1. A customer speaks at the Sri Sai counter (S24, Auto mode).
 2. A UPI payment notification arrives; the checksum saves the bill, or asks one tap.
-3. The dashboard shows Sharma's selling rate change.
+3. The dashboard shows Sri Sai's selling rate change.
 4. The agent detects at-risk lots and **refuses** Bread (2 days left), drafting a brand claim.
-5. The plan asks Sharma (give) and Bansal and School Road (take) on two phones.
-6. Bansal answers **Only 3**. The agent re-plans in under a second and asks School Road for 4 more. Sharma is **not** asked again.
+5. The plan asks Sri Sai (give) and Manjunatha and New Hira (take) on two phones.
+6. Manjunatha answers **Only 3**. The agent re-plans in under a second and asks New Hira for 4 more. Sri Sai is **not** asked again.
 7. Approvals commit a draft credit note and a fresh invoice.
 8. The route reaches the delivery app; the driver confirms a drop with count + owner tap.
 9. The dashboard twin and trace update.
@@ -41,9 +41,9 @@ The root cause is data. Shops don't record item-level sales because typing is sl
 
 | Persona | Goal | Context (phone, literacy, language) | Top 3 jobs |
 |---|---|---|---|
-| **Kirana owner** (e.g. Sharma General Store, Patiala) | Sell more, write off less, without extra work at the counter | Mid-range Android, sometimes an old phone kept at the counter. Reads numbers well, reads text slowly. Speaks Hindi, code-mixed with English product names | 1. Get each sale recorded with no typing. 2. Know what will expire before it does. 3. Approve or decline an offer in one tap |
+| **Kirana owner** (e.g. Sri Sai Super Mart, JP Nagar, Bengaluru) | Sell more, write off less, without extra work at the counter | Mid-range Android, sometimes an old phone kept at the counter. Reads numbers well, reads text slowly. Speaks Kannada and English, often Hindi too, with English product names | 1. Get each sale recorded with no typing. 2. Know what will expire before it does. 3. Approve or decline an offer in one tap |
 | **Counter helper** (son, nephew or hired boy) | Keep the queue moving | Uses the owner's counter phone. Fair literacy, young, comfortable with apps. Hindi/English | 1. Switch to Manual mode when it's noisy or busy. 2. Record cash sales. 3. Answer the one-tap question ("Surf ₹10 ya ₹20?") |
-| **Distributor owner** (e.g. Gupta Distributors, Patiala Route 4) | Cut expiry losses and keep shops stocked on 25–40-shop routes | Laptop in the office plus phone. Literate. English and Hindi | 1. See at-risk lots across the route. 2. Approve the agent's plan and see owners' answers. 3. See rupees saved this week |
+| **Distributor owner** (e.g. Nandi Distributors, Route 4: Jayanagar to JP Nagar) | Cut expiry losses and keep shops stocked on 25–40-shop routes | Laptop in the office plus phone. Literate. English and Hindi | 1. See at-risk lots across the route. 2. Approve the agent's plan and see owners' answers. 3. See rupees saved this week |
 | **Distributor accountant** | Post correct documents | Desktop with Tally or Marg. Literate. English | 1. Get draft credit notes, invoices and clearance bills. 2. Export them to Tally (simulated in the prototype). 3. Check brand claims for expired stock |
 | **Delivery partner** | Finish the route without wasted stops | Entry-level Android, mobile data. Low literacy. Hindi/English | 1. Follow today's stops in order. 2. Confirm each pick-up and drop with a count and the owner's tap. 3. See changes live when the plan changes |
 | **JanAI Café helper** (assisted-digital operator) | Earn per shop onboarded and kept active | Own phone or the café's PC. Literate. Hindi/English | 1. Onboard a shop with the owner's consent. 2. Import its catalogue. 3. Do a weekly stock check |
@@ -122,7 +122,7 @@ Columns: **Actor · Screen · System event · If it fails**.
 | 2 | Customer | Counter: chips appear: Parle-G ×3, Surf Excel ×1 | Transcript "bhaiya teen parle g ek surf dena" → LLM parse → catalogue check | LLM down → rule parser, silently |
 | 3 | Customer | (pays ₹50 by UPI on their own phone) | Shop's UPI app posts a notification; listener parses ₹50 | Notification not parsed → bill waits; owner can enter the amount or tap Cash |
 | 4 | System | Bill card "Saved ₹50" with items | Checksum: exactly one combination fits (3 × Parle-G ₹10 + Surf ₹20) → `POST /sales` | No network → saved to outbox, "Waiting to send" |
-| 5 | System | Dashboard: Sharma's selling rates tick | Twin records the sale; WebSocket event to dashboard | — |
+| 5 | System | Dashboard: Sri Sai's selling rates tick | Twin records the sale; WebSocket event to dashboard | — |
 
 Target: notification to saved bill under 3 s (§5). Audio is deleted after transcription.
 
@@ -161,16 +161,16 @@ Numbers from running the seed on 26 Nov.
 | # | Actor | Screen | System event | If it fails |
 |---|---|---|---|---|
 | 1 | Distributor | Dashboard: **Run agent** | `detect`: 5 lots won't sell before expiry, ₹5,018 at risk | — |
-| 2 | Agent | **Refusal card**: Bread 400 g at Sharma, 2 days left | `refuse`: would expire on the next shelf too; brand claim drafted | — |
-| 3 | Agent | Planner shows moves | `plan` (CP-SAT, within each shop's weekly budget and selling speed): Horlicks 9 from Sharma → 7 Bansal + 2 School Road; Bournvita 7 from Gill → Arora; Dettol 19 from Verma → Sethi; Good Day ₹20 13 from Sharma → 8 Bansal + 5 Arora (clearance) | CP-SAT unavailable → greedy planner, noted in trace |
-| 4 | Agent | Shop app inboxes on both phones | `ask`: Sharma: "9 × Horlicks 500 g (batch B2307, expiry 17 Jan) won't sell here before expiry. Return them on Tuesday's visit? Credit note ₹2,160." Bansal: "7 × Horlicks 500 g, expiry 17 Jan. You sell about 3 a week. Add to Thursday's order at ₹240 each?" | Phone offline → answer goes to outbox |
-| 5 | Sharma | Taps **Approve** | `approve` | — |
-| 6 | Bansal | Taps **Only N**, enters 3 | `partial`: cap remembered; 3 committed | — |
-| 7 | Arora | Taps **Decline** on Bournvita | `decline`: remembered, not offered again this cycle | — |
-| 8 | Agent | Planner: round 2 | `replan` in under a second: asks **School Road** for 4 more Horlicks and **Kaur** for 4 Bournvita. `memory`: Sharma and Gill already agreed, **not asked again** | — |
-| 9 | School Road | Taps **Approve** | Commit | Declines → stock stays; flagged for next week |
-| 10 | Agent | Documents tab | `commit`: draft credit note to Sharma + fresh invoice to each receiver | — |
-| 11 | Agent | Delivery app | Route: pick-ups first (Sharma, Verma), then drops | — |
+| 2 | Agent | **Refusal card**: Bread 400 g at Sri Sai, 2 days left | `refuse`: would expire on the next shelf too; brand claim drafted | — |
+| 3 | Agent | Planner shows moves | `plan` (CP-SAT, within each shop's weekly budget and selling speed): Horlicks 9 from Sri Sai → 7 Manjunatha + 2 New Hira; Bournvita 7 from Sri Lakshmi → Mahaveer; Dettol 19 from Basava → Ganesh; Good Day ₹20 13 from Sri Sai → 8 Manjunatha + 5 Mahaveer (clearance) | CP-SAT unavailable → greedy planner, noted in trace |
+| 4 | Agent | Shop app inboxes on both phones | `ask`: Sri Sai: "9 × Horlicks 500 g (batch B2307, expiry 17 Jan) won't sell here before expiry. Return them on Tuesday's visit? Credit note ₹2,160." Manjunatha: "7 × Horlicks 500 g, expiry 17 Jan. You sell about 3 a week. Add to Thursday's order at ₹240 each?" | Phone offline → answer goes to outbox |
+| 5 | Sri Sai | Taps **Approve** | `approve` | — |
+| 6 | Manjunatha | Taps **Only N**, enters 3 | `partial`: cap remembered; 3 committed | — |
+| 7 | Mahaveer | Taps **Decline** on Bournvita | `decline`: remembered, not offered again this cycle | — |
+| 8 | Agent | Planner: round 2 | `replan` in under a second: asks **New Hira** for 4 more Horlicks and **Raghavendra** for 4 Bournvita. `memory`: Sri Sai and Sri Lakshmi already agreed, **not asked again** | — |
+| 9 | New Hira | Taps **Approve** | Commit | Declines → stock stays; flagged for next week |
+| 10 | Agent | Documents tab | `commit`: draft credit note to Sri Sai + fresh invoice to each receiver | — |
+| 11 | Agent | Delivery app | Route: pick-ups first (Sri Sai, Basava), then drops | — |
 
 Every receiving shop approves its own stock; nothing moves on one owner's word. A receiver sees only its own selling rate, never the giver's sales.
 
@@ -178,19 +178,19 @@ Every receiving shop approves its own stock; nothing moves on one owner's word. 
 
 | # | Actor | Screen | System event |
 |---|---|---|---|
-| 1 | Agent | Sharma inbox | Good Day ₹20 (expiry in 25 days) is past the return window: "13 × Good Day ₹20 pack is past the return window. A nearby shop needs it. Sell at ₹10 each (₹130)?" |
-| 2 | Bansal, Arora | Inbox | "8 (5) × Good Day ₹20 pack at clearance price ₹10 (distributor ₹17). You sell about 12 (4) a week. Accept for Thursday?" |
+| 1 | Agent | Sri Sai inbox | Good Day ₹20 (expiry in 25 days) is past the return window: "13 × Good Day ₹20 pack is past the return window. A nearby shop needs it. Sell at ₹10 each (₹130)?" |
+| 2 | Manjunatha, Mahaveer | Inbox | "8 (5) × Good Day ₹20 pack at clearance price ₹10 (distributor ₹17). You sell about 12 (4) a week. Accept for Thursday?" |
 | 3 | All | Approve | Clearance bill drafted; units added to the route |
 
 ### g. Delivery day with a live re-plan (MUST)
 
 | # | Actor | Screen | System event | If it fails |
 |---|---|---|---|---|
-| 1 | Driver | Route list: 6 stops in order (pick-ups Sharma, Verma; drops Sethi, School Road, Bansal, Arora) | `GET /route/today` after round 1 commits | Offline at start → cached route from Room |
-| 2 | Agent | School Road approves 4 more Horlicks (journey e, step 9) while the driver is on the way | Plan change → WebSocket `route.updated` | Driver offline → change arrives on reconnect |
-| 3 | Driver | List updates in place: Sharma pick-up 5 → **9** Horlicks, School Road drop 2 → **6**; changed stops highlighted | Delivery app animates the change | — |
-| 4 | Driver | Stop 1 Sharma: enters count 9 → Sharma taps **Confirm** on the shop app | Confirmation event; twin moves units | Counts differ → flagged on the dashboard |
-| 5 | Driver | Drop at Bansal: count 3 → Bansal confirms | Dashboard twin updates live | Owner not there → stop marked "retry", stock stays on the van |
+| 1 | Driver | Route list: 6 stops in order (pick-ups Sri Sai, Basava; drops Ganesh, New Hira, Manjunatha, Mahaveer) | `GET /route/today` after round 1 commits | Offline at start → cached route from Room |
+| 2 | Agent | New Hira approves 4 more Horlicks (journey e, step 9) while the driver is on the way | Plan change → WebSocket `route.updated` | Driver offline → change arrives on reconnect |
+| 3 | Driver | List updates in place: Sri Sai pick-up 5 → **9** Horlicks, New Hira drop 2 → **6**; changed stops highlighted | Delivery app animates the change | — |
+| 4 | Driver | Stop 1 Sri Sai: enters count 9 → Sri Sai taps **Confirm** on the shop app | Confirmation event; twin moves units | Counts differ → flagged on the dashboard |
+| 5 | Driver | Drop at Manjunatha: count 3 → Manjunatha confirms | Dashboard twin updates live | Owner not there → stop marked "retry", stock stays on the van |
 
 ### h. Onboarding a shop through a JanAI Café helper (MUST, minimal)
 
@@ -217,7 +217,7 @@ Approvals and delivery confirmations use the same outbox.
 
 | # | Actor | Screen | System event |
 |---|---|---|---|
-| 1 | Agent | Shop app: "Suggested order for Thursday" | Items low on cover, sized to selling rate, capped by the shop's weekly budget (Bansal ₹8,000, ₹6,240 already spent) |
+| 1 | Agent | Shop app: "Suggested order for Thursday" | Items low on cover, sized to selling rate, capped by the shop's weekly budget (Manjunatha ₹8,000, ₹6,240 already spent) |
 | 2 | Owner | Trims a line, taps **Send to distributor** | Draft order to the distributor |
 | 3 | Distributor | Dashboard order list | Owner approval recorded before anything is invoiced |
 
@@ -245,7 +245,7 @@ Strength: **strong** = shown live with evidence; **ok** = shown, thin evidence; 
 | **A1** Multi-step goal | Detect → refuse → plan → ask → re-plan → commit → route | L2–L3, C-3 | Trace page | strong |
 | **A2** Plan | CP-SAT with budgets, selling speed, expiry | L2 | Plan time in trace (< 2 s for 40 shops) | strong |
 | **A3** Act in external systems | Push to phones, route to delivery app, draft documents, Tally import (simulated), Lyzr | L3, F7 (documents), C-5 | Delivery app update; documents tab | ok: WhatsApp simulated, Lyzr depends on credits |
-| **A4** Memory | Per-shop declines, caps, past consent | L3 ("Sharma not asked again"), C-4 | Trace `memory` lines | strong |
+| **A4** Memory | Per-shop declines, caps, past consent | L3 ("Sri Sai not asked again"), C-4 | Trace `memory` lines | strong |
 | **A5** Recover | Owner no → re-plan; bill doesn't add up → one tap; network drop → outbox; STT fails → Manual; LLM down → rule parser | L1 (one tap), L3, F6, C-2, C-4, C-6 | Failure drills in prompt 31 | strong |
 | **A6** Human approval | Both owners approve every move; documents are drafts; consent screens | L2–L3, F8 (onboarding consent) | Approvals inbox; "Draft" labels | strong |
 | **A7** Beyond answering questions | It acts, with a person approving | whole demo | — | strong |
@@ -278,7 +278,7 @@ Strength: **strong** = shown live with evidence; **ok** = shown, thin evidence; 
 | C-1 Spoken sale + UPI saves the bill | L1, F1 | yes |
 | C-2 Ambiguous bill, one tap | L1, F2 | yes |
 | C-3 Refuses bread, drafts brand claim | L2, F3 | yes |
-| C-4 Bansal "only 3", re-plan without re-asking Sharma | L3, F4 | yes |
+| C-4 Manjunatha "only 3", re-plan without re-asking Sri Sai | L3, F4 | yes |
 | C-5 Delivery re-orders live; driver confirms; dashboard updates | L3, F4 | yes |
 | C-6 Airplane mode, sale, sync | F6 | yes |
 | C-7 Impact page + eval results | L3 close (one line), F9 | eval page MUST; impact page SHOULD |
@@ -366,3 +366,4 @@ No interviews are planned (team decision, 26 Nov). These stay open; answer any f
 | 26 Nov 2026 | v1 from prompt 01, after the Codex and Gemini plan review | Parv's session |
 | 26 Nov 2026 | No field interviews: E1 and E3 rest on desk research; speech clips team-recorded | Parv |
 | 5 Dec 2026 | Punjabi removed from personas, scope, criteria and languages (ADR-020, task c1) | autopilot c1 |
+| 5 Dec 2026 | Demo route moved to Bengaluru (Jayanagar to JP Nagar): shop and owner names only, same story and numbers (ADR-021, task c2) | autopilot c2 |

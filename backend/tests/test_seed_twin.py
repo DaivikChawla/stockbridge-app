@@ -51,6 +51,29 @@ async def test_seed_is_repeatable(seeded):
     assert again == seeded
 
 
+async def test_reset_moves_an_old_patiala_seed_to_bengaluru_in_place(seeded):
+    """c2: a database seeded before the move gets the new names under the same ids (no second demo tenant)."""
+    from app.db import sessionmaker
+    from app.models.tables import Distributor, Route
+    from app.seed.load import DISTRIBUTOR_ID, ROUTE_NAME, load_demo
+    from tests.conftest import DEMO_TODAY
+    from tests.demo_ids import SHARMA
+
+    async with sessionmaker()() as s:
+        dist, route = await s.get(Distributor, DISTRIBUTOR_ID), await s.get(Route, ROUTE_ID)
+        dist.name, dist.city, route.name = "Gupta Distributors (synthetic)", "Patiala", "Patiala Route 4"
+        await s.commit()
+    async with sessionmaker()() as s:
+        await load_demo(s, DEMO_TODAY)
+        await s.commit()
+    async with sessionmaker()() as s:
+        assert (await s.exec(select(func.count()).select_from(Distributor))).one() == 1
+        dist, route = await s.get(Distributor, DISTRIBUTOR_ID), await s.get(Route, ROUTE_ID)
+        assert (dist.name, dist.city, route.name) == ("Nandi Distributors (synthetic)", "Bengaluru", ROUTE_NAME)
+        shop = await s.get(Shop, SHARMA)
+        assert shop.name == "Sri Sai Super Mart" and shop.address.endswith("Bengaluru") and 12.89 < shop.lat < 12.95
+
+
 async def test_db_twin_tells_the_prototype_story(seeded):
     twin = await _twin()
     assert sum(r["value_at_risk"] for r in twin.at_risk()) == 5018  # the number in DEMO_SCRIPT (synthetic)
@@ -63,7 +86,7 @@ async def test_persist_lots_writes_back(seeded):
 
     async with sessionmaker()() as s:
         twin = await load_twin(s, ROUTE_ID)
-        sharma = next(k for k, v in twin.shops.items() if v.name == "Sharma General Store")
+        sharma = next(k for k, v in twin.shops.items() if v.name == "Sri Sai Super Mart")
         twin.record_sale(sharma, "parle_g_10", 3)
         from tests.demo_ids import DISTRIBUTOR_ID
         assert await persist_lots(s, DISTRIBUTOR_ID, twin) == 1

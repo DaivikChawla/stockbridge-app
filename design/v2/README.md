@@ -13,7 +13,7 @@
 
 **Two things in the export are out of date:**
 - **The logo.** The arch-on-a-stamp logo on the system sheet and in the dashboard header is superseded. Use the st-bridge logo in `design/brand/logo/`.
-- **Place names and shop names** (Jayanagar, JP Nagar and so on). They are sample content, not a decision about where the demo is set.
+- **Place names and shop names** (Jayanagar, JP Nagar and so on). Since c2 they are the demo's setting too: the seed (`backend/app/seed/`) reuses these shop names on a Jayanagar to JP Nagar route. The roles in the seed's story (who gives, who takes) come from the seed, not from the boards.
 
 **The exploration is not in the tree** (19 directions, the review panels, the logo rounds, the first render). It is kept under the git tag `design-v2-exploration`:
 - see it with `git checkout design-v2-exploration -- design/v2`;

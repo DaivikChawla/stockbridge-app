@@ -170,7 +170,7 @@ Phases (GitHub milestones): **A** plan and research 00–05 · **B** design 06�
 
 ## 8. Definition of done for the submission (14 Dec)
 - [ ] Both APKs install and run on the S24 with no crash through the full demo script (`docs/DEMO_SCRIPT.md`).
-- [ ] Dashboard live on the `.tech` domain; backend on Azure; seeded Patiala demo route.
+- [ ] Dashboard live on the `.tech` domain; backend on Azure; seeded Bengaluru demo route (Jayanagar to JP Nagar).
 - [ ] Demo video (Remotion, ≤ length required) uploaded; deck PDF; README updated with setup, architecture, evals, guardrails, "Simulated" list and AI tools used.
 - [ ] `playbook/CRITERIA.md` self-score: no line at 0, most at 2.
 - [ ] Team voice clips and truth CSV per `docs/field/`; every number in the deck has a source or a "synthetic" or "indicative" label.

@@ -163,7 +163,7 @@ The pure-core tests cover:
 - documents and route;
 - conservation of stock.
 
-The privacy suite signs in as Bansal Kirana and tries to read Sharma General Store's sales and stock every way it can
+The privacy suite signs in as Manjunatha Provisions and tries to read Sri Sai Super Mart's sales and stock every way it can
 (direct ids, guessed ids, paging cursors, writes); every attempt must return 404.
 
 ## Guardrails
@@ -253,7 +253,7 @@ CI (`.github/workflows/`) runs per folder: backend (ruff, migrations and pytest 
 | `backend/app/authz.py`, `backend/app/db.py` | Sign-in, role and scope checks; the tenant guard on every query |
 | `backend/app/writes.py` | The single write path: per-route lock, outbox events, idempotent retries |
 | `backend/twin/store.py` | Loads the twin from the database and writes stock back |
-| `backend/app/seed/load.py` | The Patiala demo route seed: 10 shops, 44 SKUs (synthetic) |
+| `backend/app/seed/load.py` | The Bengaluru demo route seed, Jayanagar to JP Nagar: 10 shops, 44 SKUs (synthetic) |
 | `backend/openapi.json` | The API contract, generated (`scripts/gen-api-clients.sh`) |
 | `backend/app/seed/catalogue.py`, `demo_data.py` | The evals' fixed catalogue and the prototype's 8-shop route (synthetic) |
 | `backend/app/legacy.py`, `backend/app/static/index.html` | The prototype's in-memory three-screen demo page |

@@ -1,17 +1,19 @@
 # DEMO_SCRIPT: 3-minute live demo and 5-minute finale
 
-**Status:** v1, 26 Nov 2026 (prompt 01). Scope and numbers come from `docs/PRD.md`. Criteria ids are from `playbook/CRITERIA.md`; **C-1…C-7** are its section C demo moments.
+**Status:** v1, 26 Nov 2026 (prompt 01); set in Bengaluru (Jayanagar to JP Nagar) and the projector removed on 5 Dec (task c2). Scope and numbers come from `docs/PRD.md`. Criteria ids are from `playbook/CRITERIA.md`; **C-1…C-7** are its section C demo moments.
 Numbers on screen come from the seed (`backend/app/seed/demo_data.py`) and are labelled **Synthetic** where the UI shows them.
 
 ## Devices and people
 
-| Device | Runs | Held by | Mirrored |
-|---|---|---|---|
-| **Samsung Galaxy S24** | Shop app as **Sharma General Store** (counter) | Daivik (presenter), on a stand at the "counter" | **USB scrcpy** to the projector (never Wi-Fi ADB: airplane mode would drop it) |
-| **Phone 2** | Shop app as **Bansal Kirana**; demo drawer shop picker switches to **School Road Store** (picker tagged "Demo") | Parv | USB scrcpy, second window |
-| **Phone 3** | Delivery app (driver) | Amogh, after he plays the customer | USB scrcpy, third window |
-| **Laptop** | Dashboard (deployed URL) on the projector | Parv drives; Daivik points | — |
-| **Customer's phone** | Any UPI app, unlocked, payee saved, ₹50 ready | Amogh (customer) | not mirrored |
+There is no projector. The judges stand at the table and look at the phones and the laptop themselves.
+
+| Device | Runs | Held by |
+|---|---|---|
+| **Samsung Galaxy S24** | Shop app as **Sri Sai Super Mart** (counter) | Daivik (presenter), on a stand at the "counter" |
+| **Phone 2** | Shop app as **Manjunatha Provisions**; demo drawer shop picker switches to **New Hira Provisions** (picker tagged "Demo") | Parv |
+| **Phone 3** | Delivery app (driver) | Amogh, after he plays the customer |
+| **Laptop** | Dashboard (deployed URL), turned towards the judges | Parv drives; Daivik points |
+| **Customer's phone** | Any UPI app, unlocked, payee saved, ₹50 ready | Amogh (customer) |
 
 **Before the judges arrive:** seed reset; all phones charged, on the venue Wi-Fi plus a hotspot as backup; UPI app unlocked; the S24 in Auto mode with the mic indicator on; the dashboard open on the Route tab.
 **Every fallback is labelled.** If the real UPI payment doesn't arrive in 5 s, Daivik opens the demo drawer and taps **Simulated payment ₹50**; the bill shows the "Simulated" tag. Say so out loud.
@@ -26,32 +28,32 @@ Three acts. Times are cumulative. The whole script proves **A7**: the agent acts
 
 | Time | Who / device | What is said | What appears on screen | Criteria |
 |---|---|---|---|---|
-| 0:00 | Daivik | "Patiala has thousands of kiranas. Each sits on stock that will expire while the shop 1 km away runs out. Nobody sees both shelves. Stockbridge does, starting at the counter." | S24: counter, Auto mode, mic indicator | E1 |
+| 0:00 | Daivik | "Walk down any road in Jayanagar and you pass kiranas. Each sits on stock that will expire while the shop 1 km away runs out. Nobody sees both shelves. Stockbridge does, starting at the counter." | S24: counter, Auto mode, mic indicator | E1 |
 | 0:12 | Amogh (customer) → S24 | "Bhaiya, teen Parle-G ek Surf dena." | Chips appear live: Parle-G ×3, Surf Excel ×1 | C1, T2, C-1 |
 | 0:20 | Amogh pays ₹50 by UPI | Daivik: "No typing. The UPI payment is the checksum." | Notification lands; bill card **Saved ₹50**: 3 × Parle-G ₹10 + Surf Excel ₹20 | T2, T3, T4, C-1 |
-| 0:30 | Parv, laptop | "And the distributor sees it at once." | Dashboard: Sharma's Parle-G selling rate ticks | T1 |
-| 0:38 | Amogh → S24 | "Ek Surf, ek Good Day de do." Pays ₹30 | Two fits. One question: **"Surf ₹10 ya ₹20?"** with two large buttons | T2, A5, C2, C-2 |
+| 0:30 | Parv, laptop | "And the distributor sees it at once." | Dashboard: Sri Sai's Parle-G selling rate ticks | T1 |
+| 0:38 | Amogh → S24 | "Ek Surf, ek Good Day de do." Pays ₹30 | Two fits. One question: **"Surf ₹10 or ₹20?"** with two large buttons | T2, A5, C2, C-2 |
 | 0:48 | Daivik taps **₹20** | "Two combinations add up to ₹30, so it asks one tap instead of guessing. On 224 test bills the checksum cut silently wrong bills from 56 to 1. That's synthetic data; real-clip results are on our eval page." | **Saved ₹30** | T2, A5, C-2 |
 
 ### Act 2: the agent (1:00–1:50)
 
 | Time | Who / device | What is said | What appears on screen | Criteria |
 |---|---|---|---|---|
-| 1:00 | Parv, laptop | "Now the route. Eight shops, one distributor." Clicks **Run agent** | Twin by batch and expiry; "5 lots won't sell before expiry, ₹5,018 at risk" (Synthetic) | A1, T1 |
-| 1:10 | Daivik | "First, what it refuses to do. Sharma's bread has 2 days left. Moving it just moves the loss. So it refuses, and drafts a claim to the brand instead." | **Refusal card**: "Refused: 2 days left, would expire on the next shelf. Brand claim drafted." | A1, A5, T4, C-3 |
-| 1:25 | Parv | "It plans the rest with an optimiser: each shop's budget, selling speed and expiry." | Planner: 9 Horlicks from Sharma → 7 Bansal, 2 School Road (and 3 other lots) | A2, T2 |
-| 1:35 | S24 and phone 2 | Daivik: "Both owners are asked on their own phones. Bansal only sees his own sales, never Sharma's." | S24 inbox: "9 × Horlicks 500 g won't sell here before expiry. Return them on Tuesday's visit? Credit note ₹2,160." Phone 2: "7 × Horlicks 500 g… You sell about 3 a week." | A6, C5, A3 |
-| 1:45 | Daivik taps **Approve** on the S24 | — | Trace: "Sharma General Store agreed to give 9 × Horlicks 500 g." | A6 |
+| 1:00 | Parv, laptop | "Now the route. Ten shops from Jayanagar to JP Nagar, one distributor." Clicks **Run agent** | Twin by batch and expiry; "5 lots won't sell before expiry, ₹5,018 at risk" (Synthetic) | A1, T1 |
+| 1:10 | Daivik | "First, what it refuses to do. Sri Sai's bread has 2 days left. Moving it just moves the loss. So it refuses, and drafts a claim to the brand instead." | **Refusal card**: "Refused: 2 days left, would expire on the next shelf. Brand claim drafted." | A1, A5, T4, C-3 |
+| 1:25 | Parv | "It plans the rest with an optimiser: each shop's budget, selling speed and expiry." | Planner: 9 Horlicks from Sri Sai → 7 Manjunatha, 2 New Hira (and 3 other lots) | A2, T2 |
+| 1:35 | S24 and phone 2 | Daivik: "Both owners are asked on their own phones. Manjunatha only sees his own sales, never Sri Sai's." | S24 inbox: "9 × Horlicks 500 g won't sell here before expiry. Return them on Tuesday's visit? Credit note ₹2,160." Phone 2: "7 × Horlicks 500 g… You sell about 3 a week." | A6, C5, A3 |
+| 1:45 | Daivik taps **Approve** on the S24 | — | Trace: "Sri Sai Super Mart agreed to give 9 × Horlicks 500 g." | A6 |
 
 ### Act 3: the answer, the re-plan, the van (1:50–3:00)
 
 | Time | Who / device | What is said | What appears on screen | Criteria |
 |---|---|---|---|---|
-| 1:50 | Parv on phone 2 taps **Only N**, enters 3 | Parv (as Bansal): "Sirf teen." | Phone 2: "Accepted 3" | A4 |
-| 1:58 | Laptop | Daivik: "It re-plans in under a second. School Road can sell 4 more. And it does **not** ask Sharma again; it remembers he already agreed." | Planner round 2; trace: "Re-planned in 0.0x s", "Sharma General Store already agreed… not asking again." Request to School Road | A4, A5, A1, C-4 |
-| 2:10 | Parv switches phone 2 to School Road (Demo picker), taps **Approve** | "School Road says yes, so nothing moves without the receiver's yes either." | Commit: draft credit note + fresh invoices in the Documents tab | A6, A3 |
-| 2:22 | Phone 3 (Amogh) | Daivik: "The route goes to the driver, and it changes live." | Delivery app: stop list re-orders; School Road drop highlighted | T1, A3, C-5 |
-| 2:35 | Amogh at stop 1 (Sharma): enters **9** Horlicks (3 + 2 + 4 after the re-plan); Daivik taps **Confirm** on the S24 | "Count on the driver's phone, tap from the owner." | Dashboard twin: Sharma's Horlicks lot drops; trace "picked up" | T3, T1, C-5 |
+| 1:50 | Parv on phone 2 taps **Only N**, enters 3 | Parv (as Manjunatha): "Only three." | Phone 2: "Accepted 3" | A4 |
+| 1:58 | Laptop | Daivik: "It re-plans in under a second. New Hira can sell 4 more. And it does **not** ask Sri Sai again; it remembers he already agreed." | Planner round 2; trace: "Re-planned in 0.0x s", "Sri Sai Super Mart already agreed… not asking again." Request to New Hira | A4, A5, A1, C-4 |
+| 2:10 | Parv switches phone 2 to New Hira (Demo picker), taps **Approve** | "New Hira says yes, so nothing moves without the receiver's yes either." | Commit: draft credit note + fresh invoices in the Documents tab | A6, A3 |
+| 2:22 | Phone 3 (Amogh) | Daivik: "The route goes to the driver, and it changes live." | Delivery app: stop list re-orders; New Hira drop highlighted | T1, A3, C-5 |
+| 2:35 | Amogh at stop 1 (Sri Sai): enters **9** Horlicks (3 + 2 + 4 after the re-plan); Daivik taps **Confirm** on the S24 | "Count on the driver's phone, tap from the owner." | Dashboard twin: Sri Sai's Horlicks lot drops; trace "picked up" | T3, T1, C-5 |
 | 2:48 | Daivik | "Across a 90-day simulated route, this cut expired stock by 83% (synthetic backtest). The distributor pays per active shop; shops use it free. Stockbridge." | Impact line on the dashboard, **Synthetic** label | T2, E3, C-7 |
 | 3:00 | — | end | — | — |
 
@@ -66,24 +68,24 @@ Same cast and devices. Beats F1–F4 are acts 1–3 above, slightly faster (abou
 | Beat | Time | Who / device | What is said | What appears on screen | Criteria |
 |---|---|---|---|---|---|
 | **F1** | 0:00–0:35 | Amogh → S24 | Hook, then the spoken sale with real UPI (Act 1, 0:00–0:30) | Saved ₹50; dashboard tick | C1, T2, T3, T4, C-1 |
-| **F2** | 0:35–0:55 | Amogh → S24 | "Surf ₹10 ya ₹20?" one tap | Saved ₹30 | T2, A5, C2, C-2 |
+| **F2** | 0:35–0:55 | Amogh → S24 | "Surf ₹10 or ₹20?" one tap | Saved ₹30 | T2, A5, C2, C-2 |
 | **F3** | 0:55–1:30 | Parv, laptop | Run agent, refusal card, plan, owners asked | Refusal card; inboxes on S24 and phone 2 | A1, A2, A5, A6, T4, C5, C-3 |
-| **F4** | 1:30–2:30 | Phone 2, laptop, phone 3 | "Only 3" → re-plan → School Road approves → driver re-order and confirm | Planner round 2; delivery re-order; twin update | A3, A4, A5, T1, T3, C-4, C-5 |
+| **F4** | 1:30–2:30 | Phone 2, laptop, phone 3 | "Only 3" → re-plan → New Hira approves → driver re-order and confirm | Planner round 2; delivery re-order; twin update | A3, A4, A5, T1, T3, C-4, C-5 |
 | **F5** | 2:30–2:50 | Daivik on S24 | "Every screen is in Hindi too." Switches language in settings | Counter and inbox in हिन्दी | C1, C2 |
 | **F6** | 2:50–3:25 | Amogh (now the counter helper) on S24 | "The network drops. The shop doesn't stop." Turns airplane mode on, switches to **Manual**, taps Tata Salt, **Cash ₹28**, confirms. Then airplane mode off | "Offline" banner; bill "Waiting to send"; then "Sent"; dashboard shows the sale | C3, A5, T1, C-6 |
-| **F7** | 3:25–3:45 | Parv, laptop | "The accountant gets drafts, never automatic postings." | Documents tab: credit note to Sharma, invoices to Bansal and School Road, brand claim for the bread, each "Draft for the accountant"; Tally export tagged Simulated (if built) | A3, A6, C6 |
+| **F7** | 3:25–3:45 | Parv, laptop | "The accountant gets drafts, never automatic postings." | Documents tab: credit note to Sri Sai, invoices to Manjunatha and New Hira, brand claim for the bread, each "Draft for the accountant"; Tally export tagged Simulated (if built) | A3, A6, C6 |
 | **F8** | 3:45–4:10 | Parv on phone 2 (new shop) | "A JanAI Café helper can set a shop up." Assisted setup toggle, consent screens, **Load catalogue** (Simulated), then a weekly stock check on one batch | Consent screens with "audio is never stored"; stock check corrects the twin | C4, C5, A6, E5, C6 |
 | **F9** | 4:10–4:35 | Parv, laptop | "How good is it? We measured." | Eval page: real-clip speech results (item F1, silent-wrong rate, sample size) beside the synthetic capture eval and backtest, each labelled | T2, C-7 |
-| **F10** | 4:35–5:00 | Daivik | "Distributors above ₹10 crore pay per active shop; helpers earn per shop they onboard." (problem and price lines from `docs/research/MARKET.md`, each cited) | Impact page (Synthetic); one market line: ₹702 Cr India, ~₹15 Cr Punjab a year (our estimate) | E1, E2, E3, E4, E5, C-7 |
+| **F10** | 4:35–5:00 | Daivik | "Our proposed pricing: distributors above ₹10 crore pay per active shop; helpers earn per shop they onboard." (problem and price lines from `docs/research/MARKET.md`, each cited) | Impact page (Synthetic); one market line: ₹702 Cr a year across India (our estimate, MARKET.md §8) | E1, E2, E3, E4, E5, C-7 |
 
-**Finale rules:** USB scrcpy for all three phones (airplane mode in F6 must not kill mirroring; rehearse it). Reset the seed between runs. If Lyzr or Bulbul were cut, don't mention them.
+**Finale rules:** reset the seed between runs. If Lyzr or Bulbul were cut, don't mention them.
 
 ---
 
 ## Rehearsal checklist (for prompts 31, 32 and 34)
-- [ ] Seed reset script brings back the exact state above (bread with 2 days left, Bansal budget ₹6,240 of ₹8,000 spent).
+- [ ] Seed reset script brings back the exact state above (bread with 2 days left, Manjunatha budget ₹6,240 of ₹8,000 spent).
 - [ ] The demo sale transcripts use "ek surf ek good day" word order, so the one-tap question is about Surf (the current `SAMPLE_SALES` has Good Day first, which asks about Good Day).
 - [ ] A real UPI notification run on the S24 recorded with scrcpy, kept for the video as proof the listener is real.
 - [ ] 5 runs of the 3-minute script in a row with no crash (PRD §0).
-- [ ] Airplane-mode beat tested with USB scrcpy on.
-- [ ] Every "Simulated" and "Synthetic" tag visible on the projector at readable size.
+- [ ] Airplane-mode beat tested on the S24 (the bill waits, then sends).
+- [ ] Every "Simulated" and "Synthetic" tag readable on the phones and the laptop from where the judges stand.

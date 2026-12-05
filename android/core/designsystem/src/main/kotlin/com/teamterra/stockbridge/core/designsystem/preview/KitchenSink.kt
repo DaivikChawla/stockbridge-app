@@ -47,7 +47,7 @@ private data class Sample(
 
 private val English =
     Sample(
-        title = "Kaur Provision Store",
+        title = "Raghavendra Stores",
         body = "9 Horlicks 500 g expire on 12 Dec and may not sell here. Return them with Tuesday's van?",
         amount = "₹2,160",
         yes = "Yes, return",

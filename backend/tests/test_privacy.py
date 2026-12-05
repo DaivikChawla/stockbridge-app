@@ -1,6 +1,6 @@
 """Privacy: a shop can never read another shop's sales or stock (ARCHITECTURE §8.1).
 
-Signed in as Bansal Kirana, every attempt to reach Sharma General Store must fail with 404 (not 403, so the
+Signed in as Manjunatha Provisions (key bansal), every attempt to reach Sri Sai Super Mart (key sharma) must fail with 404 (not 403, so the
 ids can't even be confirmed). Other roles get only what their row in §8.1 allows; response bodies are walked
 for keys that role must never receive.
 """
@@ -67,7 +67,7 @@ async def test_bansal_cannot_reach_sharma(seeded, client, login):
     for method, url, body in attempts:
         r = await client.request(method, url, headers=h, json=body)
         assert r.status_code == 404, (method, url, r.status_code, r.text)
-        assert str(SHARMA_LOT) not in r.text and "Sharma" not in r.text
+        assert str(SHARMA_LOT) not in r.text and "Sri Sai" not in r.text
     r = await client.post(f"/v1/shops/{SHARMA}/imports/tally", headers=h,
                           files={"file": ("s.csv", io.BytesIO(b"item_id,batch_code,expiry_on,mfg_on,qty\n"))})
     assert r.status_code == 404

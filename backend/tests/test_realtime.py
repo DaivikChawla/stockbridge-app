@@ -1,6 +1,6 @@
 """Live streams over a real server: role filtering, resume without gaps, ordering, SSE, eviction (prompt 13).
 
-Signed in as Bansal Kirana, nothing about Sharma General Store may arrive, live or replayed.
+Signed in as Manjunatha Provisions (key bansal), nothing about Sri Sai Super Mart (key sharma) may arrive, live or replayed.
 """
 from __future__ import annotations
 
@@ -152,10 +152,10 @@ async def test_projection_on_the_wire(live):
     plan = {"plan_id": "p1", "version": 3, "date": "2026-12-12", "changed_stop_ids": ["s2"],
             "office": {"value_at_risk_paise": 501800},
             "stops": [
-                {"stop_id": "s1", "shop_id": str(SHARMA), "shop_name": "Sharma General Store", "order": 1,
+                {"stop_id": "s1", "shop_id": str(SHARMA), "shop_name": "Sri Sai Super Mart", "order": 1,
                  "items": [{"item_id": "horlicks_500", "qty": 3, "mrp_paise": 28500, "selling_rate": 0.2}],
                  "value_paise": 85500, "by_shop": {str(SHARMA): {"note": "x"}}},
-                {"stop_id": "s2", "shop_id": str(BANSAL), "shop_name": "Bansal Kirana", "order": 2,
+                {"stop_id": "s2", "shop_id": str(BANSAL), "shop_name": "Manjunatha Provisions", "order": 2,
                  "items": [{"item_id": "horlicks_500", "qty": 3, "price": {"paise": 28500}}]}]}
     await live.emit([EventDraft("route.updated", "route_plan", "p1", [route, delivery, f"shop:{SHARMA}",
                                                                        f"shop:{BANSAL}"], plan, 3)])
@@ -344,8 +344,8 @@ async def test_a_shop_that_moves_route_resyncs_and_ignores_the_old_route(live):
     other = uuid.uuid4()
     async with sessionmaker()() as ses:
         old = await ses.get(Route, ROUTE_ID)
-        ses.add(Route(id=other, distributor_id=old.distributor_id, name="Patiala Route 5", depot_lat=30.34,
-                      depot_lng=76.38))
+        ses.add(Route(id=other, distributor_id=old.distributor_id, name="Route 5, Banashankari", depot_lat=12.92,
+                      depot_lng=77.55))
         await ses.commit()
     await live.count(BANSAL_OWNER, BANSAL_LOT, 4)
     s = await live.ws(SHOP_BANSAL, BANSAL_OWNER)

@@ -23,7 +23,7 @@ On branch p31-integration:
    - point both apps' release builds at production.
    Write docs/DEPLOY.md.
 2. Demo seed v2.
-   - The Patiala route exactly as DEMO_SCRIPT.md needs, so every demo moment happens on cue: Horlicks at Sharma, Bansal taking only 3, bread too short-dated (brand claim), Good Day past the return window (clearance), Arora declining.
+   - The Patiala route exactly as DEMO_SCRIPT.md needs, so every demo moment happens on cue: Horlicks at Sri Sai, Manjunatha taking only 3, bread too short-dated (brand claim), Good Day past the return window (clearance), Mahaveer declining.
    - A one-command reset: `scripts/demo-reset.sh` (backend endpoint + script).
 3. Run DEMO_SCRIPT.md end to end on real devices:
    - S24 = shop (Auto mode, real UPI ₹1);
