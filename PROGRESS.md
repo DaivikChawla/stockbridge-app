@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-05 16:20 · c2 Bengaluru demo (ADR-021) + eval re-run · Daivik's Mac (Claude Code, autopilot W)
-**Branch / PR:** c2-bengaluru-demo · PR link in the PR list
+**Branch / PR:** c2-bengaluru-demo · #55
 **Done:**
 - **Seed:** the demo route is "Route 4, Jayanagar to JP Nagar" of Nandi Distributors (synthetic), with the depot in JP Nagar 6th Phase. Shop names come from the design v2 boards:
   - Sri Sai Super Mart (the S24 counter);
