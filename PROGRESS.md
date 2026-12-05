@@ -25,7 +25,8 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - **Day book** (`/daybook`): the trace grouped by round with a family filter (Saw, Refused, Planned, Asked, Heard, Remembered, Re-planned, Committed, Routed) and readable facts.
 - **Answer for owners (Simulated, demo mode, demo admin only):** `POST /v1/demo/requests/{id}/answer`. The answer is recorded as the admin's, never the owner's: audit `demo.answer_simulated`, trace lines and commit lines say "Simulated", the agent does not learn habits from it. `RequestOut` gains `accepted_qty`, `answered_at`, `simulated`, `reminded_at`, `whatsapp_at`.
 - **Paper components:** `web/src/components/paper/` (stamp, strike, carton, fate tag, hand, segmented). Pure derivations in `web/src/lib/agent.ts` with tests on real captured cycles.
-- **Shell:** the nav is book, lots, approvals, day book, overview, twin; the phone menu closes on navigation; the overview links to the book.
+- **Shell:** ruled ledger paper with one munim margin rule; four main pages (book, lots, approvals, day book) with the overview and twin under "More"; the phone menu closes on navigation; the overview links to the book. Lot rows show the approved pack pictures; the book has Unfold again and Replay v1 to vN, and names today's driver.
+- **Review fixes:** the owner's message after a demo answer says Simulated; simulated noes are not kept as memory; carried yeses keep the label; see `docs/reviews/2026-12-05-p28-pr-decision.md`.
 - **Tests:** `backend/tests/test_demo_answer.py` (3 Postgres); `web/src/lib/agent.test.ts` (11); `web/e2e/agent.spec.ts` runs a full cycle with simulated answers and checks every family (only with `E2E_THROWAWAY_DB=1`; it writes).
 - **Screens:** `docs/screens/p28/` (4 pages at 1440 and 390, light and dark, plus the answer sheet, a refused lot and the lots drawer).
 - README lists the new simulation; HUMAN_NEEDED: the Supabase demo reset is Done.
@@ -33,10 +34,11 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 **Not done / next step:**
 - Documents and the delivery app do not yet label moves that came from simulated answers (prompt 29 and the A track).
 - Android models were regenerated but not built here (no SDK); CI builds them.
+- Follow-up: persist an answer's source at write time (needs a migration; see the PR decision).
 
 **Decisions:** no new ADR. The simulate endpoint is additive and demo-only; the admin lands on the route book.
 **Gates:**
-- backend: ruff ✓ · pytest 132 passed, 140 skipped; with a local throwaway Postgres all 272 passed
+- backend: ruff ✓ · pytest (no DB) passes; with a local throwaway Postgres all 273 passed
 - contract: `gen-api-clients.sh --check` up to date
 - web: lint ✓ · typecheck ✓ · vitest 33 ✓ · build ✓ · Playwright smoke 5 ✓ and agent 2 ✓ (local API on a throwaway Postgres, never Supabase)
 - android: no SDK here, so CI only
