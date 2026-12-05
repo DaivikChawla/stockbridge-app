@@ -25,7 +25,7 @@ Prices were checked on 25 Nov 2026 from the sources linked. **Verify at checkout
 
 | Item | Cost | When | Why it pays back |
 |---|---|---|---|
-| **Sarvam credit top-up** | **₹500** (~1,000 minutes at ₹0.49/min) | Only after prompt 14 shows Sarvam beats on-device on our recorded clips | Better code-mixed Hindi and Punjabi accuracy is the core of "Quality of AI" and the live demo |
+| **Sarvam credit top-up** | **₹500** (~1,000 minutes at ₹0.49/min) | Only after prompt 14 shows Sarvam beats on-device on our recorded clips | Better code-mixed Hindi-English accuracy is the core of "Quality of AI" and the live demo |
 | **Claude Pro usage credits** (reserve) | **Up to ₹1,000–1,500**, opt-in, pay-as-you-go at API rates | Only if the weekly limit blocks work in the last week (11–14 Dec) | Cheapest way to protect the deadline; no plan upgrade |
 
 ## Don't buy

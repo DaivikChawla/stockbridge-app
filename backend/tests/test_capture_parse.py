@@ -1,4 +1,4 @@
-"""Pure capture tests (no database, no network): parsing in three scripts, cancellations, guardrails, the
+"""Pure capture tests (no database, no network): parsing in Latin and Devanagari script, cancellations, guardrails, the
 constrained LLM call (with a fake HTTP transport), optional lines in the checksum, keyterms, UPI notifications."""
 from __future__ import annotations
 

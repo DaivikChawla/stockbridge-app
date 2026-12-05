@@ -149,7 +149,7 @@ don't answer 5%. Demand shifts suddenly on day 30. These are simulation results,
 
 ### Tests
 
-`pytest` runs 258 tests. The 132 database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
+`pytest` runs 264 tests. The 136 database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
 streams, push, idempotency) need a
 disposable Postgres in `TEST_DATABASE_URL` and are skipped without one (see [`backend/README.md`](backend/README.md)).
 The pure-core tests cover:
@@ -236,7 +236,7 @@ Without an `NVIDIA_API_KEY`, everything still runs on the rule parser.
 | `playbook/` | Team workflow and the numbered build prompts |
 | `scripts/` | Dev helpers and second-opinion review scripts |
 
-CI (`.github/workflows/`) runs per folder: backend (ruff, migrations and pytest on a Postgres service container, eval smoke run, and a check that `openapi.json` and the generated clients are current), web (lint, typecheck, build) and android (lint, unit tests, assembleDebug).
+CI (`.github/workflows/`) runs per folder: backend (ruff, migrations and pytest on a Postgres service container, eval smoke run, and a check that `openapi.json` and the generated clients are current), web (lint, typecheck, vitest, build) and android (lint, unit tests, assembleDebug).
 
 ## Code map
 

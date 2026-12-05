@@ -99,28 +99,36 @@ async def test_0005_moves_punjabi_rows_and_narrows_the_locale_checks(seeded):
     from tests.demo_ids import SHARMA
 
     cfg = alembic_config()
-    command.downgrade(cfg, "0004")
     gill, owner = sid("shop", "gill"), sid("user", "sharma")
     eng = _sync_engine()
-    with eng.begin() as c:
-        c.execute(text("UPDATE app_user SET locale = 'pa' WHERE id = :u"), {"u": owner})
-        c.execute(text("UPDATE consent SET locale = 'pa' WHERE shop_id = :s"), {"s": SHARMA})
-        c.execute(text("UPDATE shop SET languages = ARRAY['pa', 'hi'] WHERE id = :s"), {"s": SHARMA})
-        c.execute(text("UPDATE shop SET languages = ARRAY['pa'] WHERE id = :s"), {"s": gill})
-        c.execute(text("UPDATE catalogue_item SET local_names = local_names || '{\"pa\": [\"x\"]}'::jsonb"))
-    command.upgrade(cfg, "head")
     try:
+        command.downgrade(cfg, "0004")
+        with eng.begin() as c:
+            c.execute(text("UPDATE app_user SET locale = 'pa' WHERE id = :u"), {"u": owner})
+            consent_ids = c.execute(text("UPDATE consent SET locale = 'pa' WHERE shop_id = :s RETURNING id"),
+                                    {"s": SHARMA}).scalars().all()
+            c.execute(text("UPDATE shop SET languages = ARRAY['pa', 'hi'] WHERE id = :s"), {"s": SHARMA})
+            c.execute(text("UPDATE shop SET languages = ARRAY['pa'] WHERE id = :s"), {"s": gill})
+            c.execute(text("UPDATE catalogue_item SET local_names = local_names || '{\"pa\": [\"x\"]}'::jsonb"))
+            v_before = c.execute(text("SELECT version FROM app_user WHERE id = :u"), {"u": owner}).scalar()
+        command.upgrade(cfg, "head")
+        assert consent_ids
         with eng.connect() as c:
-            assert c.execute(text("SELECT locale FROM app_user WHERE id = :u"), {"u": owner}).scalar() == "en"
-            assert c.execute(text("SELECT count(*) FROM consent WHERE locale = 'pa'")).scalar() == 0
-            assert c.execute(text("SELECT languages FROM shop WHERE id = :s"), {"s": SHARMA}).scalar() == ["hi"]
-            assert c.execute(text("SELECT languages FROM shop WHERE id = :s"), {"s": gill}).scalar() == ["en", "hi"]
-            assert c.execute(text("SELECT count(*) FROM catalogue_item WHERE (local_names -> 'pa') IS NOT NULL")).scalar() == 0
-            assert c.execute(text("SELECT count(*) FROM catalogue_item WHERE (local_names -> 'hi') IS NOT NULL")).scalar() > 0
+            assert c.execute(text("SELECT locale, version FROM app_user WHERE id = :u"),
+                             {"u": owner}).one() == ("en", v_before + 1)
+            moved = c.execute(text("SELECT id, locale FROM consent WHERE id = ANY(:ids)"), {"ids": consent_ids}).all()
+            assert {r.id for r in moved} == set(consent_ids) and {r.locale for r in moved} == {"en"}
+            assert c.execute(text("SELECT languages FROM shop WHERE id = :s"), {"s": SHARMA}).scalar() == ["en", "hi"]
+            assert c.execute(text("SELECT languages FROM shop WHERE id = :s"), {"s": gill}).scalar() == ["en"]
+            assert c.execute(text("SELECT count(*) FROM catalogue_item "
+                                  "WHERE (local_names -> 'pa') IS NOT NULL")).scalar() == 0
+            assert c.execute(text("SELECT count(*) FROM catalogue_item "
+                                  "WHERE (local_names -> 'hi') IS NOT NULL")).scalar() > 0
         for table, key in (("app_user", "id"), ("consent", "shop_id")):
             with pytest.raises(IntegrityError) as e, eng.begin() as c:
                 c.execute(text(f"UPDATE {table} SET locale = 'pa' WHERE {key} = :k"),
                           {"k": owner if table == "app_user" else SHARMA})
             assert f"ck_{table}_locale_valid" in str(e.value)
     finally:
+        command.upgrade(cfg, "head")  # never leave the shared test database on 0004
         eng.dispose()

@@ -4,7 +4,8 @@ Task c1. Not additive, unlike 0004: the locale CHECKs narrow from ('en', 'hi', '
 Rows that still say 'pa' are moved first, so the new CHECKs hold and the API (whose Locale enum no longer has
 'pa') can read every row back:
 - app_user.locale and consent.locale: 'pa' becomes 'en' (English is the main language);
-- shop.languages: 'pa' is removed; a shop left with no language gets {en, hi};
+- shop.languages: 'pa' becomes 'en' in place ({pa,hi} -> {en,hi}), or is dropped if 'en' is already there;
+  this is what the seed now writes for the same shops;
 - catalogue_item.local_names: the 'pa' key is removed.
 
 Downgrade widens the CHECKs again. The moved data is not restored (nothing says which rows were 'pa').
@@ -24,11 +25,14 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.execute("UPDATE app_user SET locale = 'en' WHERE locale = 'pa'")
+    # Mutable rows get a new version, so clients that cache by version see the change.
+    bump = "version = version + 1, updated_at = now()"
+    op.execute(f"UPDATE app_user SET locale = 'en', {bump} WHERE locale = 'pa'")
     op.execute("UPDATE consent SET locale = 'en' WHERE locale = 'pa'")
-    op.execute("UPDATE shop SET languages = CASE WHEN cardinality(array_remove(languages, 'pa')) = 0 "
-               "THEN ARRAY['en', 'hi']::text[] ELSE array_remove(languages, 'pa') END WHERE 'pa' = ANY(languages)")
-    op.execute("UPDATE catalogue_item SET local_names = local_names - 'pa' WHERE local_names -> 'pa' IS NOT NULL")
+    op.execute(f"UPDATE shop SET languages = CASE WHEN 'en' = ANY(languages) THEN array_remove(languages, 'pa') "
+               f"ELSE array_replace(languages, 'pa', 'en') END, {bump} WHERE 'pa' = ANY(languages)")
+    op.execute(f"UPDATE catalogue_item SET local_names = local_names - 'pa', {bump} "
+               "WHERE local_names -> 'pa' IS NOT NULL")
     for table in ('app_user', 'consent'):
         op.drop_constraint(op.f(f'ck_{table}_locale_valid'), table, type_='check')
         op.create_check_constraint(op.f(f'ck_{table}_locale_valid'), table, "locale IN ('en', 'hi')")

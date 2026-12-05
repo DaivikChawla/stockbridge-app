@@ -61,6 +61,8 @@ def collect(out: Path, only_speech: bool, use_llm: bool, offline: bool) -> dict:
         for k, f in (("capture_rules", "capture_rules.json"), ("capture_llm", "capture_llm.json"),
                      ("backtest", "backtest.json")):
             res[k] = _load(out / f) or _load(RESULTS / f)
+        if res.get("capture_llm"):  # reused, not re-measured: say so (and keep its original date)
+            res["capture_llm"]["kept_from_last_run"] = True
     else:
         print("capture eval, rule parser ...", flush=True)
         res["capture_rules"] = eval_capture.run(300, 7, False)
@@ -131,10 +133,11 @@ def capture_section(rules: dict, llm_res: dict | None) -> list[str]:
         ("Cash sales confirmed by the owner: correct / wrong / nothing heard", None, ""),
     ]
     out = [f"### Sale capture: {rules['n']} synthetic counter conversations ({SYN})", "",
-           f"Seed {rules['seed']}: {upi} paid by UPI, {rules['cash_sales']} in cash. Romanised Hindi and English, "
-           "with a few Punjabi filler words (\"veerji\", \"te\") left from the first generator so the LLM column stays "
-           "comparable until it is re-run, filler words, background chatter, 8% of item words with a letter dropped. The sentences are built from the "
-           "same names the parsers know, so this measures parsing and the checksum, **not speech recognition**.", "",
+           f"Seed {rules['seed']}: {upi} paid by UPI, {rules['cash_sales']} in cash. Romanised Hindi and English with "
+           "filler words, background chatter and 8% of item words with a letter dropped (a few Punjabi filler words, "
+           "\"veerji\" and \"te\", stay from the first generator so the LLM column stays comparable until it is "
+           "re-run). The sentences are built from the same names the parsers know, so this measures parsing and the "
+           "checksum, **not speech recognition**.", "",
            "| | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
     for label, k, suffix in rows:
         cells = []

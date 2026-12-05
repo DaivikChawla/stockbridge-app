@@ -59,7 +59,14 @@ def _amount(tokens: list[str]) -> tuple[int | None, set[int]]:
     return (int(total), used) if used and total > 0 else (None, set())
 
 
+# Scripts the parser has no words for (Gurmukhi, since ADR-020). A line in one of them could carry a "paid back"
+# word it can't see, so it is asked again instead of being saved as new credit.
+_UNREAD_SCRIPT = re.compile(r"[\u0A00-\u0A7F]")
+
+
 def parse(text: str) -> KhataLine | None:
+    if _UNREAD_SCRIPT.search(text):
+        return None
     tokens = [t for t in re.split(r"[\s,]+", text.strip().lower()) if t]
     amount, used = _amount(tokens)
     if amount is None:
