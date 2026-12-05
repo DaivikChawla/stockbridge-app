@@ -6,6 +6,7 @@ import com.teamterra.stockbridge.core.model.api.HeardIn
 import com.teamterra.stockbridge.core.model.api.HeardOut
 import com.teamterra.stockbridge.core.model.api.Locale
 import com.teamterra.stockbridge.core.model.api.LotView
+import com.teamterra.stockbridge.core.model.api.ManualSaleIn
 import com.teamterra.stockbridge.core.model.api.PaymentIn
 import com.teamterra.stockbridge.core.model.api.PaymentOut
 import com.teamterra.stockbridge.core.model.api.SaleAnswer
@@ -53,6 +54,15 @@ class CounterApi(private val client: HttpClient, private val endpoint: ApiEndpoi
 
     suspend fun closeCash(shopId: String, body: CounterClose, key: String): ApiResult<SaleOut> = safeApiCall {
         client.post(url("/counter/$shopId/close")) {
+            header(IDEMPOTENCY_KEY, key)
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+    }
+
+    /** Manual-mode bill; the counter uses it only for the demo's Simulated sale (`simulated_upi`). */
+    suspend fun createSale(body: ManualSaleIn, key: String): ApiResult<SaleOut> = safeApiCall {
+        client.post(url("/sales")) {
             header(IDEMPOTENCY_KEY, key)
             contentType(ContentType.Application.Json)
             setBody(body)

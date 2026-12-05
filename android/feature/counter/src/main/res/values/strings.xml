@@ -108,7 +108,7 @@
     <string name="counter_simulate">Simulate payment</string>
     <string name="counter_simulate_amount">Amount in ₹</string>
     <string name="counter_said">Type what was said</string>
-    <string name="counter_send_said">Send words</string>
+    <string name="counter_send_said">Simulate this sale</string>
 
     <string name="counter_app_phonepe">PhonePe</string>
     <string name="counter_app_gpay">Google Pay</string>
@@ -117,4 +117,5 @@
     <string name="counter_app_simulated">Simulated</string>
     <string name="counter_basket_letters">A B C D E F G H</string>
     <string name="counter_stopped_recognizer_permission">The phone\'s speech service has no microphone access. Check it in Android settings, then Start.</string>
+    <string name="counter_stopped_unverified">Can\'t check the owner\'s consent with the server, so listening stopped. Start again when online.</string>
 </resources>

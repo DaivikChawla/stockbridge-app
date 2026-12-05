@@ -13,6 +13,9 @@ enum class StopReason {
     /** The speech service itself was refused the mic (not our permission): waits for the owner's Start. */
     RecognizerPermission,
     NoConsent,
+
+    /** The consent could not be checked with the server for too long: fail closed until the owner starts again. */
+    ConsentUnverified,
     SignedOut,
     NoRecognizer,
     Failing,

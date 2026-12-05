@@ -32,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -64,10 +65,14 @@ class CounterService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_START -> if (promote()) {
-                watchGates()
-                resume()
-            }
+            ACTION_START ->
+                // The owner's Stop holds: only their Start (which clears it first) may start listening again.
+                if (repository.stoppedByOwner.value) {
+                    if (engine == null) stopSelf()
+                } else if (promote()) {
+                    watchGates()
+                    resume()
+                }
 
             ACTION_PAUSE -> pause()
 
@@ -110,6 +115,7 @@ class CounterService : Service() {
         if (gates?.isActive == true) return
         gates =
             scope.launch {
+                launch { consentTimer() }
                 combine(consents.state, store.prefs, repository.state) { c, p, s ->
                     when {
                         s.shopId == null -> StopReason.SignedOut
@@ -120,6 +126,21 @@ class CounterService : Service() {
                     }
                 }.distinctUntilChanged().collect { reason -> if (reason != null) stop(reason) }
             }
+    }
+
+    /**
+     * The live stream that carries consent changes stops in the background: while listening, check with the server
+     * on a timer, and fail closed if it can't be checked for longer than the grace window.
+     */
+    private suspend fun consentTimer() {
+        while (true) {
+            delay(CONSENT_CHECK_MS)
+            if (engine == null) continue
+            if (!repository.micVerified()) {
+                stop(if (consents.state.value.micAllowed) StopReason.ConsentUnverified else StopReason.NoConsent)
+                return
+            }
+        }
     }
 
     private fun resume() {
@@ -243,6 +264,7 @@ class CounterService : Service() {
     companion object {
         private const val CHANNEL = "counter"
         private const val NOTIFICATION_ID = 2001
+        private const val CONSENT_CHECK_MS = 30_000L
         const val ACTION_START = "com.teamterra.stockbridge.counter.START"
         const val ACTION_PAUSE = "com.teamterra.stockbridge.counter.PAUSE"
         const val ACTION_RESUME = "com.teamterra.stockbridge.counter.RESUME"

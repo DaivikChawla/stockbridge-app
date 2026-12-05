@@ -61,7 +61,7 @@ class CounterOutcomesTest {
 
         override fun simulatePayment(rupees: String) = Unit
 
-        override fun sendWords(text: String) = Unit
+        override fun simulateSale(text: String, rupees: String) = Unit
 
         override fun switchToManual() {
             manual++

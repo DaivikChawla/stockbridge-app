@@ -53,7 +53,8 @@ interface CounterActions {
 
     fun simulatePayment(rupees: String)
 
-    fun sendWords(text: String)
+    /** Demo mode: typed words with a Simulated amount make one Simulated bill; they never join the live pool. */
+    fun simulateSale(text: String, rupees: String)
 
     fun switchToManual()
 
@@ -79,13 +80,9 @@ constructor(
         }
 
     val ui: StateFlow<CounterUi> =
-        combine(
-            base,
-            settings.settings.map {
-                it.demoMode
-            },
-            outbox.pendingCount
-        ) { u, demo, pending -> u.copy(demo = demo, waitingToSend = pending) }
+        combine(base, settings.settings.map { it.demoMode }, outbox.pendingCount, repository.stoppedByOwner) { u, demo, pending, stopped ->
+            u.copy(demo = demo, waitingToSend = pending, stoppedByOwner = stopped)
+        }
             .stateIn(viewModelScope, stop, CounterUi())
 
     init {
@@ -113,8 +110,9 @@ constructor(
         repository.simulatePayment(paise)
     }
 
-    override fun sendWords(text: String) {
-        if (text.isNotBlank()) repository.onFinal(text.trim())
+    override fun simulateSale(text: String, rupees: String) {
+        val paise = rupeesToPaise(rupees) ?: return
+        if (text.isNotBlank()) repository.simulateSale(text.trim(), paise)
     }
 
     override fun switchToManual() {

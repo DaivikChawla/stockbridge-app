@@ -5,6 +5,7 @@ import com.teamterra.stockbridge.core.data.outbox.Outbox
 import com.teamterra.stockbridge.core.data.outbox.OutboxKind
 import com.teamterra.stockbridge.core.data.outbox.OutboxScope
 import com.teamterra.stockbridge.core.model.api.CatalogueItemOut
+import com.teamterra.stockbridge.core.model.api.ConsentKind
 import com.teamterra.stockbridge.core.model.api.CounterClose
 import com.teamterra.stockbridge.core.model.api.EventOut
 import com.teamterra.stockbridge.core.model.api.EventType
@@ -22,6 +23,7 @@ import com.teamterra.stockbridge.core.network.shop.ShopApi
 import com.teamterra.stockbridge.feature.counter.speech.ListenStatus
 import com.teamterra.stockbridge.feature.counter.upi.UpiApp
 import com.teamterra.stockbridge.feature.counter.upi.UpiCredit
+import com.teamterra.stockbridge.feature.counter.upi.notificationHash
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +43,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the listener or the service needs to know before it captures anything. */
 enum class Gate { Allowed, SignedOut, NoConsent }
+
+/** Who was signed in, for which shop, when an alert's consent was verified. The alert is used under it only. */
+data class AlertTicket(val userId: String, val shopId: String, val baseUrl: String)
 
 /** The counter's shelf and names: the shop, its catalogue and its packs left per item. */
 data class CounterShop(
@@ -88,6 +93,9 @@ class CounterRepository(
     val listenerConnected = MutableStateFlow(false)
 
     private val pairing = Mutex()
+    private val verifiedAt = mutableMapOf<String, Long>()
+    private var closing = false
+    private val alertIds = LinkedHashMap<String, Pair<Long, String>>()
     private val waitingToAsk = ArrayDeque<UnverifiedPayment>()
     private val undoLock = Any()
     private var undoSending = false
@@ -139,18 +147,54 @@ class CounterRepository(
     // ---------------------------------------------------------------- gates
 
     /** Payment alerts may be read only with the owner's live notification consent, checked on the server. */
-    suspend fun alertsGate(): Gate = gate { it.alertsAllowed }
+    suspend fun alertsGate(): Gate {
+        val session = tokens.current() ?: return Gate.SignedOut
+        val shop = session.shopIds.firstOrNull() ?: return Gate.SignedOut
+        return if (verify(shop, ConsentKind.NOTIFICATION_ACCESS)) Gate.Allowed else Gate.NoConsent
+    }
 
-    /** The shop the last [Gate.Allowed] answer was for: an alert is posted for that shop only. */
-    suspend fun alertsShop(): String? = if (alertsGate() == Gate.Allowed) tokens.current()?.shopIds?.firstOrNull() else null
+    /**
+     * One snapshot of who is signed in and for which shop, taken before the alert's text is read, with the alerts
+     * consent verified for that shop. The alert is parsed and posted under this ticket only; if the session or the
+     * shop changes in between, it is dropped.
+     */
+    suspend fun alertTicket(): AlertTicket? {
+        val session = tokens.current() ?: return null
+        val shop = session.shopIds.firstOrNull() ?: return null
+        if (!verify(shop, ConsentKind.NOTIFICATION_ACCESS)) return null
+        return AlertTicket(session.userId, shop, session.baseUrl)
+    }
 
-    private suspend fun gate(allowed: (com.teamterra.stockbridge.core.data.consent.ConsentState) -> Boolean): Gate {
-        val shop = tokens.current()?.shopIds?.firstOrNull() ?: return Gate.SignedOut
-        val now = consents.state.value
-        if (now.loaded && now.shopId == shop) return if (allowed(now)) Gate.Allowed else Gate.NoConsent
-        // Cold start (the listener woke the process): read once, briefly. Unknown, slow or offline means no.
+    private suspend fun still(ticket: AlertTicket): Boolean {
+        val now = tokens.current() ?: return false
+        return now.userId == ticket.userId && now.baseUrl == ticket.baseUrl && now.shopIds.firstOrNull() == ticket.shopId &&
+            shopId == ticket.shopId
+    }
+
+    /** The microphone consent, verified as for alerts: the counter service calls this on a timer while it listens. */
+    suspend fun micVerified(): Boolean {
+        val shop = tokens.current()?.shopIds?.firstOrNull() ?: return false
+        return verify(shop, ConsentKind.MICROPHONE)
+    }
+
+    /**
+     * Consent checked with the server, not a cached copy: a read younger than [CONSENT_FRESH_MS] is trusted, else the
+     * server is asked again. If the server can't be reached, a grant verified within [CONSENT_GRACE_MS] (the matching
+     * window) still counts; after that it fails closed. A read that says off clears the grant at once.
+     */
+    private suspend fun verify(shop: String, kind: ConsentKind): Boolean {
+        val now = clock()
+        val key = "$shop:${kind.name}"
+        val last = synchronized(verifiedAt) { verifiedAt[key] }
+        val held = consents.state.value.let { it.shopId == shop && it.isLive(kind) }
+        if (last != null && now - last <= CONSENT_FRESH_MS && held) return true
         val read = withTimeoutOrNull(GATE_TIMEOUT_MS) { consents.refresh(shop) }
-        return if (read is ApiResult.Ok && allowed(read.value)) Gate.Allowed else Gate.NoConsent
+        if (read is ApiResult.Ok) {
+            val live = read.value.shopId == shop && read.value.isLive(kind)
+            synchronized(verifiedAt) { if (live) verifiedAt[key] = clock() else verifiedAt.remove(key) }
+            return live
+        }
+        return last != null && now - last <= CONSENT_GRACE_MS && held
     }
 
     // ---------------------------------------------------------------- speech
@@ -160,18 +204,50 @@ class CounterRepository(
     /** A final result from the phone's own recognizer: the server parses and matches it. */
     fun onFinal(text: String, utteranceId: String = newUtteranceId()) {
         val shop = shopId ?: return
-        dispatch(CounterEvent.WordsHeard(HeardWords(text, clock(), utteranceId)))
+        val at = clock()
+        dispatch(CounterEvent.WordsHeard(HeardWords(text, at, utteranceId)))
         scope.launch {
             val key = UUID.nameUUIDFromBytes("heard|$shop|$utteranceId".toByteArray()).toString()
             when (val r = api.heard(shop, text, utteranceId, locale(), key)) {
                 is ApiResult.Ok -> applied(utteranceId, r.value)
-                is ApiResult.Failure -> if (r.error.isNetwork()) pairOffline() else problem(r.error)
+
+                is ApiResult.Failure ->
+                    when (r.error) {
+                        // Never reached the server: these words may go on a bill made on the phone.
+                        ApiError.Offline -> {
+                            dispatch(CounterEvent.Delivered(setOf(utteranceId), Delivery.NotDelivered))
+                            pairOffline()
+                        }
+
+                        // A timeout may have landed: never paired; sent again with the same key and utterance id
+                        // (the server ignores a repeat) until the server answers either way.
+                        ApiError.Timeout -> {
+                            dispatch(CounterEvent.Delivered(setOf(utteranceId), Delivery.Uncertain))
+                            reconcile(shop, text, utteranceId, key, at)
+                        }
+
+                        else -> {
+                            dispatch(CounterEvent.Delivered(setOf(utteranceId), Delivery.NotDelivered))
+                            problem(r.error)
+                        }
+                    }
+            }
+        }
+    }
+
+    private suspend fun reconcile(shop: String, text: String, utteranceId: String, key: String, at: Long) {
+        while (clock() - at <= CounterRules.POOL_MS && shopId == shop) {
+            delay(HELD_RETRY_MS)
+            when (val r = api.heard(shop, text, utteranceId, locale(), key)) {
+                is ApiResult.Ok -> return applied(utteranceId, r.value)
+                is ApiResult.Failure -> if (!r.error.isNetwork()) return problem(r.error)
             }
         }
     }
 
     /** Sarvam path: the socket's final transcript; it counts as on the server once its `items.parsed` arrives. */
-    fun onSocketFinal(text: String, utteranceId: String) = dispatch(CounterEvent.WordsHeard(HeardWords(text, clock(), utteranceId)))
+    fun onSocketFinal(text: String, utteranceId: String) =
+        dispatch(CounterEvent.WordsHeard(HeardWords(text, clock(), utteranceId, Delivery.Sent)))
 
     fun onSocketParsed(utteranceId: String?, out: HeardOut) = applied(utteranceId, out)
 
@@ -183,27 +259,32 @@ class CounterRepository(
     // ---------------------------------------------------------------- payments
 
     /**
-     * From the listener, already parsed (only app, amount, time and digest leave the callback). A verified shape is
-     * posted at once; any other waits for the owner's Yes.
+     * The same notification (an update that adds a UPI reference, a re-post) keeps the identity it had first: within
+     * the alert window, the same Android key and amount give back the first digest.
      */
-    fun onAlert(credit: UpiCredit, postedAtMillis: Long, hash: String, forShop: String? = shopId) {
-        if (forShop == null || forShop != shopId) return // the session changed while the alert was checked
+    fun alertHash(app: UpiApp, amountPaise: Long, key: String, whenMillis: Long): String = synchronized(alertIds) {
+        val now = clock()
+        alertIds.entries.removeAll { now - it.value.first > CounterRules.STALE_ALERT_MS }
+        val id = "$key|${app.wire}|$amountPaise"
+        alertIds[id]?.second ?: notificationHash(app, amountPaise, key, whenMillis).also { alertIds[id] = now to it }
+    }
+
+    /**
+     * From the listener, already parsed under [ticket] (only app, amount, time and digest leave the callback). A
+     * verified shape is posted at once; any other waits for the owner's Yes.
+     */
+    fun onAlert(credit: UpiCredit, postedAtMillis: Long, hash: String, ticket: AlertTicket) {
+        if (ticket.shopId != shopId) return // the session changed while the alert was checked
         if (!remember(hash)) return
         if (!credit.verified) {
             val u = UnverifiedPayment(credit.amountPaise, credit.app, postedAtMillis, hash)
             // One question at a time; a second unverified credit waits for the owner's answer to the first.
             synchronized(waitingToAsk) {
-                if (mutable.value.unverified ==
-                    null
-                ) {
-                    dispatch(CounterEvent.UnverifiedArrived(u))
-                } else {
-                    waitingToAsk.addLast(u)
-                }
+                if (mutable.value.unverified == null) dispatch(CounterEvent.UnverifiedArrived(u)) else waitingToAsk.addLast(u)
             }
             return
         }
-        post(PaymentView(credit.amountPaise, credit.app.wire, credit.app == UpiApp.Simulated, postedAtMillis, hash))
+        post(PaymentView(credit.amountPaise, credit.app.wire, credit.app == UpiApp.Simulated, postedAtMillis, hash), ticket)
     }
 
     fun answerUnverified(yes: Boolean) {
@@ -212,18 +293,61 @@ class CounterRepository(
             dispatch(CounterEvent.UnverifiedDismissed)
             waitingToAsk.removeFirstOrNull()?.let { dispatch(CounterEvent.UnverifiedArrived(it)) }
         }
-        if (yes) post(PaymentView(u.amountPaise, u.app.wire, simulated = false, atMillis = u.postedAtMillis, hash = u.hash))
+        if (!yes) return
+        // Time has passed since the alert: verify the consent and the session again before it is posted.
+        scope.launch {
+            val ticket = alertTicket() ?: return@launch
+            post(PaymentView(u.amountPaise, u.app.wire, simulated = false, atMillis = u.postedAtMillis, hash = u.hash), ticket)
+        }
     }
 
     /** Demo mode only, behind the Simulated tag: a payment that no UPI app sent. */
     fun simulatePayment(amountPaise: Long) {
         val hash = UUID.randomUUID().toString().replace("-", "")
-        post(PaymentView(amountPaise, UpiApp.Simulated.wire, simulated = true, atMillis = clock(), hash = hash))
+        scope.launch {
+            val session = tokens.current() ?: return@launch
+            val shop = session.shopIds.firstOrNull() ?: return@launch
+            post(
+                PaymentView(amountPaise, UpiApp.Simulated.wire, simulated = true, atMillis = clock(), hash = hash),
+                AlertTicket(session.userId, shop, session.baseUrl)
+            )
+        }
     }
 
-    private fun post(view: PaymentView) {
+    /**
+     * Demo mode only: typed words and a Simulated amount become one Simulated bill (`simulated_upi`) on the server.
+     * Typed words never enter the live speech pool, so they can't close against a real UPI payment.
+     */
+    fun simulateSale(text: String, amountPaise: Long) {
         val shop = shopId ?: return
         scope.launch {
+            val created = iso(clock())
+            val hash = UUID.randomUUID().toString().replace("-", "")
+            val body =
+                ManualSaleIn(
+                    shopId = shop,
+                    text = text.take(MAX_TEXT),
+                    paidPaise = amountPaise.toInt(),
+                    paymentSource = "simulated_upi",
+                    notificationHash = hash,
+                    upiApp = UpiApp.Simulated.wire,
+                    clientCreatedAt = created
+                )
+            when (val r = api.createSale(body, UUID.randomUUID().toString())) {
+                is ApiResult.Ok -> {
+                    dispatch(CounterEvent.SimulatedSale(PaymentView(amountPaise, UpiApp.Simulated.wire, true, clock(), hash), r.value))
+                    if (r.value.status in SAVED) loadShelf(shop)
+                }
+
+                is ApiResult.Failure -> problem(r.error)
+            }
+        }
+    }
+
+    private fun post(view: PaymentView, ticket: AlertTicket) {
+        val shop = ticket.shopId
+        scope.launch {
+            if (!still(ticket)) return@launch
             sendChosenNow() // a new customer is paying: the last tap is final
             val key = UUID.nameUUIDFromBytes("pay|$shop|${view.hash}".toByteArray()).toString()
             val body = PaymentIn(shop, view.amountPaise.toInt(), view.app, postedAt = iso(view.atMillis), notificationHash = view.hash)
@@ -291,10 +415,12 @@ class CounterRepository(
         val pay = s.payment?.takeIf { it.paymentId == null && s.sale == null && s.queued == null } ?: return@withLock
         val words =
             s.words.filter {
-                !it.sent && it.atMillis >= pay.atMillis - CounterRules.POOL_MS &&
+                it.delivery == Delivery.NotDelivered && it.atMillis >= pay.atMillis - CounterRules.POOL_MS &&
                     it.atMillis <= pay.atMillis + CounterRules.WORDS_AFTER_PAYMENT_MS
             }
         if (words.isEmpty()) return@withLock
+        // Words heard offline were never checked by the server: the mic consent must still verify (fail closed).
+        if (!verify(shop, ConsentKind.MICROPHONE)) return@withLock
         val text = words.joinToString(", ") { it.text }.take(MAX_TEXT)
         val created = iso(pay.atMillis)
         val body =
@@ -309,7 +435,10 @@ class CounterRepository(
             )
         val key = UUID.nameUUIDFromBytes("sale|$shop|${pay.hash}".toByteArray()).toString()
         val row = outbox.enqueue(OutboxKind.Sale, CounterApi.SALES_PATH, json(body), OutboxScope.shop(shop), idempotencyKey = key)
-        if (row != null) dispatch(CounterEvent.SaleQueued(QueuedSale(pay.amountPaise, text, cash = false, createdAt = created)))
+        if (row != null) {
+            dispatch(CounterEvent.Delivered(words.map { it.utteranceId }.toSet(), Delivery.Paired))
+            dispatch(CounterEvent.SaleQueued(QueuedSale(pay.amountPaise, text, cash = false, createdAt = created)))
+        }
     }
 
     // ---------------------------------------------------------------- the owner's taps
@@ -386,20 +515,32 @@ class CounterRepository(
 
     /** Words with no payment: the owner says it was cash, at the total the screen showed. */
     fun closeCash() {
+        scope.launch { pairing.withLock { closeCashLocked() } }
+    }
+
+    /**
+     * One cash close at a time, claimed under the pairing lock: a second tap while one is on its way does nothing.
+     * The server's lines are closed with one key made from the lines themselves, so a repeat of the same basket
+     * (a second tap, a replay after a lost answer) returns the first bill. Words the server never got become one
+     * owner-confirmed cash bill in the outbox and are marked as on it, so they can't be billed again.
+     */
+    private suspend fun closeCashLocked() {
+        if (closing) return
         val s = mutable.value
         val shop = s.shopId ?: return
-        scope.launch {
-            val lines = s.counter?.lines.orEmpty()
-            val total = s.counter?.cashTotalPaise
-            val unsent = s.unsentWords(clock())
+        val lines = s.counter?.lines.orEmpty()
+        val total = s.counter?.cashTotalPaise
+        val unsent = s.unsentWords(clock())
+        closing = true
+        try {
             if (unsent.isEmpty() && lines.isNotEmpty() && total != null) {
-                // The server's own lines: close them, and on a lost answer replay the same call with the same key,
-                // so a close that landed is never billed twice.
-                val key = UUID.randomUUID().toString()
-                val body = CounterClose(true, lines.map { it.id }, total)
+                val ids = lines.map { it.id }
+                val key = UUID.nameUUIDFromBytes("close|$shop|${ids.sorted().joinToString(",")}|$total".toByteArray()).toString()
+                val body = CounterClose(true, ids, total)
                 when (val r = api.closeCash(shop, body, key)) {
                     is ApiResult.Ok -> {
                         dispatch(CounterEvent.SaleShown(r.value))
+                        (api.counter(shop) as? ApiResult.Ok)?.let { dispatch(CounterEvent.CounterLoaded(it.value)) }
                         loadShelf(shop)
                     }
 
@@ -410,7 +551,6 @@ class CounterRepository(
                                 (api.counter(shop) as? ApiResult.Ok)?.let { dispatch(CounterEvent.CounterLoaded(it.value)) }
 
                             e.isNetwork() -> {
-                                val created = iso(clock())
                                 val row =
                                     outbox.enqueue(
                                         OutboxKind.Sale,
@@ -419,26 +559,32 @@ class CounterRepository(
                                         OutboxScope.shop(shop),
                                         idempotencyKey = key
                                     )
-                                if (row != null) dispatch(CounterEvent.SaleQueued(QueuedSale(null, "", cash = true, createdAt = created)))
+                                if (row != null) {
+                                    // These lines are now on a queued close: drop them from the screen's counter.
+                                    dispatch(CounterEvent.CounterLoaded(s.counter!!.copy(lines = emptyList(), cashTotalPaise = null)))
+                                    dispatch(CounterEvent.SaleQueued(QueuedSale(null, "", cash = true, createdAt = iso(clock()))))
+                                }
                             }
 
                             else -> problem(e)
                         }
                     }
                 }
-            } else if (unsent.isNotEmpty()) {
-                queueCash(shop, unsent)
+            } else if (unsent.isNotEmpty() && verify(shop, ConsentKind.MICROPHONE)) {
+                val text = unsent.joinToString(", ") { it.text }.take(MAX_TEXT)
+                val created = iso(clock())
+                val body =
+                    ManualSaleIn(shopId = shop, text = text, paymentSource = "cash", ownerConfirmed = true, clientCreatedAt = created)
+                val key = UUID.nameUUIDFromBytes("cash|$shop|${unsent.joinToString(",") { it.utteranceId }}".toByteArray()).toString()
+                val row = outbox.enqueue(OutboxKind.Sale, CounterApi.SALES_PATH, json(body), OutboxScope.shop(shop), idempotencyKey = key)
+                if (row != null) {
+                    dispatch(CounterEvent.Delivered(unsent.map { it.utteranceId }.toSet(), Delivery.Paired))
+                    dispatch(CounterEvent.SaleQueued(QueuedSale(null, text, cash = true, createdAt = created)))
+                }
             }
+        } finally {
+            closing = false
         }
-    }
-
-    /** Words the server never got, said to be cash: one owner-confirmed cash bill in the outbox. */
-    private suspend fun queueCash(shop: String, words: List<HeardWords>) = pairing.withLock {
-        val text = words.joinToString(", ") { it.text }.take(MAX_TEXT)
-        val created = iso(clock())
-        val body = ManualSaleIn(shopId = shop, text = text, paymentSource = "cash", ownerConfirmed = true, clientCreatedAt = created)
-        val row = outbox.enqueue(OutboxKind.Sale, CounterApi.SALES_PATH, json(body), OutboxScope.shop(shop))
-        if (row != null) dispatch(CounterEvent.SaleQueued(QueuedSale(null, text, cash = true, createdAt = created)))
     }
 
     fun nextCustomer() {
@@ -508,6 +654,8 @@ class CounterRepository(
         private const val MAX_TEXT = 500
         private const val PRUNE_MS = 30_000L
         private const val HELD_RETRY_MS = 5_000L
+        private const val CONSENT_FRESH_MS = 30_000L
+        private const val CONSENT_GRACE_MS = 120_000L
         private const val GATE_TIMEOUT_MS = 5_000L
 
         fun newUtteranceId(): String = "dv-" + UUID.randomUUID().toString().replace("-", "").take(UTTERANCE_CHARS)

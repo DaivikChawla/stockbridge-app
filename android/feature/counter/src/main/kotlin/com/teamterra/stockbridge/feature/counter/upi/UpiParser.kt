@@ -71,7 +71,11 @@ object UpiParser {
     private val gpayReceived = Regex("^.+\\s+paid you\\s+₹\\s?$NUMBER\\s*$", RegexOption.IGNORE_CASE)
 
     private val amountBefore = Regex("(?:₹|rs\\.?|inr|रु\\.?|रुपये)\\s*$NUMBER")
-    private val amountAfter = Regex("$NUMBER\\s*(?:₹|rs\\.?|रुपये|रु\\.?)")
+    private val amountAfter = Regex("$NUMBER\\s*(?:₹|rs\\.?|inr|रुपये|रु\\.?)")
+
+    // Clause breaks: a new line, "|", ";", or a full stop followed by a space (not "Rs. 50" or "No. 4123").
+    private val clauseBreak = Regex("[\\n|;]+|(?<!rs)(?<!no)\\.\\s+")
+    private val balance = Regex("balance|\\bbal\\b|बैलेंस|शेष")
     private val credit = Regex("received|paid you|credited|has sent you|sent you|प्राप्त|मिले|मिला|जमा")
     private val notCredit =
         Regex(
@@ -96,11 +100,26 @@ object UpiParser {
                 return paise(m.groupValues[1])?.let { UpiCredit(it, app, findRef(body), verified = true) }
             }
         }
-        val full = normalise("$title $body").lowercase()
+        val full = normalise("$title. $body").lowercase()
         if (notCredit.containsMatchIn(full) || !credit.containsMatchIn(full)) return null
-        val raw = (amountBefore.find(full) ?: amountAfter.find(full))?.groupValues?.get(1) ?: return null
-        return paise(raw)?.let { UpiCredit(it, app, findRef(full)) }
+        val amount = creditAmount(full) ?: return null
+        return UpiCredit(amount, app, findRef(full))
     }
+
+    /**
+     * The amount of the credit itself, never a balance: from the clause that says received or credited; else the only
+     * amount outside balance clauses. Two different amounts where it matters means the alert is ambiguous: null, so
+     * it never closes a bill (the owner enters it by hand).
+     */
+    private fun creditAmount(full: String): Long? {
+        val clauses = full.split(clauseBreak).map { it.trim() }.filter { it.isNotEmpty() && !balance.containsMatchIn(it) }
+        val creditClause = clauses.firstOrNull { credit.containsMatchIn(it) && amountsIn(it).isNotEmpty() }
+        val candidates = if (creditClause != null) amountsIn(creditClause) else clauses.flatMap { amountsIn(it) }.toSet()
+        return candidates.singleOrNull()
+    }
+
+    private fun amountsIn(text: String): Set<Long> =
+        (amountBefore.findAll(text) + amountAfter.findAll(text)).mapNotNull { paise(it.groupValues[1]) }.toSet()
 
     private fun findRef(text: String): String? = ref.find(text.lowercase())?.groupValues?.get(1)
 

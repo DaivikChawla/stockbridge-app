@@ -123,6 +123,7 @@ class CounterReducerTest {
         val s =
             fold(
                 words("one Bournvita", "u1"),
+                CounterEvent.Delivered(setOf("u1"), com.teamterra.stockbridge.feature.counter.data.Delivery.NotDelivered),
                 CounterEvent.PaymentHeld(view()),
                 CounterEvent.SaleQueued(QueuedSale(31300, "one Bournvita", cash = false))
             )

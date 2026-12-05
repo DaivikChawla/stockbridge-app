@@ -19,6 +19,7 @@ import com.teamterra.stockbridge.core.network.http.ApiResult
 import com.teamterra.stockbridge.core.network.shop.ShopApi
 import com.teamterra.stockbridge.core.testing.FakeTokenStore
 import com.teamterra.stockbridge.core.testing.testSession
+import com.teamterra.stockbridge.feature.counter.data.AlertTicket
 import com.teamterra.stockbridge.feature.counter.data.CounterApi
 import com.teamterra.stockbridge.feature.counter.data.CounterRepository
 import com.teamterra.stockbridge.feature.counter.data.Gate
@@ -52,6 +53,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -79,9 +82,9 @@ class CounterRepositoryTest {
         override suspend fun deleteSentBefore(before: Long) = Unit
     }
 
-    private class Consents(live: Boolean) : ConsentRepository {
+    private class Consents(var live: Boolean) : ConsentRepository {
         private val record = ConsentRecord(ConsentKind.NOTIFICATION_ACCESS, "c1", "2026-12-05T09:00:00Z", null)
-        private val all = if (live) {
+        private val all get() = if (live) {
             mapOf(
                 ConsentKind.NOTIFICATION_ACCESS to record,
                 ConsentKind.MICROPHONE to record.copy(kind = ConsentKind.MICROPHONE)
@@ -90,11 +93,17 @@ class CounterRepositoryTest {
             emptyMap()
         }
         var refreshed = 0
-        override val state: StateFlow<ConsentState> = MutableStateFlow(ConsentState())
+
+        /** The server can't be reached: refresh fails and the last state stays. */
+        var unreachable = false
+        private val current = MutableStateFlow(ConsentState())
+        override val state: StateFlow<ConsentState> = current
 
         override suspend fun refresh(shopId: String): ApiResult<ConsentState> {
             refreshed++
-            return ApiResult.Ok(ConsentState(shopId, loaded = true, live = all))
+            if (unreachable) return ApiResult.Failure(ApiError.Offline)
+            current.value = ConsentState(shopId, loaded = true, live = all)
+            return ApiResult.Ok(current.value)
         }
 
         override suspend fun refreshStatus(shopId: String) = refresh(shopId)
@@ -112,6 +121,7 @@ class CounterRepositoryTest {
     private val tokens = FakeTokenStore(testSession(base))
     private val requests = mutableListOf<HttpRequestData>()
     private var offline = false
+    private var timeout = false
     private var answer: MockRequestHandleScope.(HttpRequestData) -> HttpResponseData = { respondJson("{}") }
 
     private fun MockRequestHandleScope.respondJson(body: String, status: HttpStatusCode = HttpStatusCode.OK) =
@@ -128,6 +138,7 @@ class CounterRepositoryTest {
                 addHandler { req ->
                     requests += req
                     if (offline) throw IOException("no network")
+                    if (timeout) throw io.ktor.client.network.sockets.SocketTimeoutException("slow")
                     answer(req)
                 }
             }
@@ -160,6 +171,8 @@ class CounterRepositoryTest {
         runCurrent()
     }
 
+    private val ticket = AlertTicket("user-1", "shop-1", base)
+
     private val gpay = UpiCredit(31300, UpiApp.GooglePay, verified = true)
 
     @Test
@@ -169,7 +182,7 @@ class CounterRepositoryTest {
         offline = true
         repo.onFinal("one Bournvita, one Tata salt, forty rupees of biscuits", "dv-1")
         runCurrent()
-        repo.onAlert(gpay, testScheduler.currentTime, "hash-aaaaaaaaaaaaaaaa")
+        repo.onAlert(gpay, testScheduler.currentTime, "hash-aaaaaaaaaaaaaaaa", ticket)
         runCurrent()
         val row = dao.rows.value.single()
         assertEquals(OutboxKind.Sale, row.kind)
@@ -188,7 +201,7 @@ class CounterRepositoryTest {
         repo.onFinal("one Horlicks", "dv-1")
         runCurrent()
         advanceTimeBy(130_000)
-        repo.onAlert(gpay, testScheduler.currentTime, "hash-bbbbbbbbbbbbbbbb")
+        repo.onAlert(gpay, testScheduler.currentTime, "hash-bbbbbbbbbbbbbbbb", ticket)
         runCurrent()
         assertTrue(dao.rows.value.isEmpty())
         assertTrue(repo.state.value.outcome is Outcome.WaitingForWords)
@@ -200,8 +213,8 @@ class CounterRepositoryTest {
         runCurrent()
         answer = { respondJson("""{"status":"waiting","payment_id":"p1","amount_paise":31300,"upi_app":"gpay"}""") }
         requests.clear()
-        repo.onAlert(gpay, 0, "hash-cccccccccccccccc")
-        repo.onAlert(gpay, 0, "hash-cccccccccccccccc")
+        repo.onAlert(gpay, 0, "hash-cccccccccccccccc", ticket)
+        repo.onAlert(gpay, 0, "hash-cccccccccccccccc", ticket)
         settle()
         assertEquals(1, requests.count { it.url.encodedPath == "/v1/payments/notification" })
         val body = (requests.first { it.url.encodedPath == "/v1/payments/notification" }.body as TextContent).text
@@ -214,7 +227,7 @@ class CounterRepositoryTest {
         val repo = repository()
         runCurrent()
         requests.clear()
-        repo.onAlert(UpiCredit(24000, UpiApp.PhonePe), 0, "hash-dddddddddddddddd")
+        repo.onAlert(UpiCredit(24000, UpiApp.PhonePe), 0, "hash-dddddddddddddddd", ticket)
         runCurrent()
         assertTrue(repo.state.value.outcome is Outcome.ConfirmPayment)
         assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" })
@@ -265,7 +278,7 @@ class CounterRepositoryTest {
         repo.onFinal("one Bournvita", "dv-1")
         runCurrent()
         offline = true
-        repo.onAlert(gpay, testScheduler.currentTime, "hash-eeeeeeeeeeeeeeee")
+        repo.onAlert(gpay, testScheduler.currentTime, "hash-eeeeeeeeeeeeeeee", ticket)
         runCurrent()
         assertTrue(dao.rows.value.isEmpty())
         assertTrue(repo.state.value.outcome is Outcome.WaitingForWords)
@@ -276,7 +289,7 @@ class CounterRepositoryTest {
         val repo = repository()
         runCurrent()
         offline = true
-        repo.onAlert(gpay, testScheduler.currentTime, "hash-ffffffffffffffff")
+        repo.onAlert(gpay, testScheduler.currentTime, "hash-ffffffffffffffff", ticket)
         runCurrent()
         offline = false
         answer = { respondJson("""{"status":"waiting","payment_id":"p9","amount_paise":31300,"upi_app":"gpay"}""") }
@@ -309,5 +322,120 @@ class CounterRepositoryTest {
         assertEquals(requests.last { it.url.encodedPath.endsWith("/close") }.headers["Idempotency-Key"], row.idempotencyKey)
         assertTrue(row.bodyJson.contains("\"line_ids\":[\"l1\"]"))
         assertTrue(repo.state.value.outcome is Outcome.Queued)
+    }
+
+    @Test
+    fun alertsFailClosedWhenConsentCantBeVerifiedPastTheGraceWindow() = runTest {
+        val consents = Consents(live = true)
+        val repo = repository(consents)
+        runCurrent()
+        assertEquals(ticket, repo.alertTicket())
+        consents.unreachable = true
+        advanceTimeBy(60_000)
+        assertEquals("inside the grace window a verified grant still counts", ticket, repo.alertTicket())
+        advanceTimeBy(61_000)
+        assertNull("past it, fail closed", repo.alertTicket())
+    }
+
+    @Test
+    fun aWithdrawalSeenOnTheServerStopsAlertsAtOnce() = runTest {
+        val consents = Consents(live = true)
+        val repo = repository(consents)
+        runCurrent()
+        assertEquals(ticket, repo.alertTicket())
+        consents.live = false
+        advanceTimeBy(31_000)
+        assertNull(repo.alertTicket())
+    }
+
+    @Test
+    fun anAlertCheckedForOneSessionIsDroppedIfTheSessionChanged() = runTest {
+        val repo = repository()
+        runCurrent()
+        val checked = requireNotNull(repo.alertTicket())
+        tokens.save(testSession(base, userId = "someone-else"))
+        runCurrent()
+        requests.clear()
+        repo.onAlert(gpay, testScheduler.currentTime, "hash-gggggggggggggggg", checked)
+        settle()
+        assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" })
+    }
+
+    @Test
+    fun wordsThatTimedOutAreNeverPairedAndAreSentAgainWithTheSameKey() = runTest {
+        val repo = repository()
+        runCurrent()
+        timeout = true
+        repo.onFinal("one Bournvita", "dv-7")
+        runCurrent()
+        timeout = false
+        offline = true
+        repo.onAlert(gpay, testScheduler.currentTime, "hash-hhhhhhhhhhhhhhhh", ticket)
+        runCurrent()
+        assertTrue("a timeout may have landed: not paired", dao.rows.value.isEmpty())
+        offline = false
+        answer = { req ->
+            if (req.url.encodedPath.endsWith(
+                    "/heard"
+                )
+            ) {
+                respondJson("""{"counter":{"lines":[]},"parser":"llm","timings_ms":{}}""")
+            } else {
+                respondJson("{}")
+            }
+        }
+        advanceTimeBy(6_000)
+        runCurrent()
+        val keys = requests.filter { it.url.encodedPath.endsWith("/heard") }.map { it.headers["Idempotency-Key"] }.toSet()
+        assertEquals(1, keys.size)
+        assertTrue(repo.state.value.words.single().sent)
+    }
+
+    @Test
+    fun twoCashTapsCloseTheBasketOnce() = runTest {
+        answer = { req ->
+            when (req.url.encodedPath) {
+                "/v1/counter/shop-1" ->
+                    respondJson(
+                        """{"session_id":"cs","status":"open","cash_total_paise":2800,
+                           "lines":[{"id":"l1","qty":1,"candidates":["tata_salt_1kg"],"parser":"llm","heard_at":"2026-12-05T10:00:00Z"}]}"""
+                    )
+
+                else -> respondJson("{}")
+            }
+        }
+        val repo = repository()
+        runCurrent()
+        requests.clear()
+        repo.closeCash()
+        repo.closeCash()
+        runCurrent()
+        val keys = requests.filter { it.url.encodedPath.endsWith("/close") }.map { it.headers["Idempotency-Key"] }
+        assertTrue(keys.isNotEmpty())
+        assertEquals("one key per basket, so a repeat returns the first bill", 1, keys.toSet().size)
+    }
+
+    @Test
+    fun anUpdateThatAddsAReferenceKeepsTheFirstIdentity() = runTest {
+        val repo = repository()
+        val first = repo.alertHash(UpiApp.PhonePe, 24000, "0|com.phonepe.app|7|null|10123", 1_000)
+        val update = repo.alertHash(UpiApp.PhonePe, 24000, "0|com.phonepe.app|7|null|10123", 2_000)
+        assertEquals(first, update)
+        val another = repo.alertHash(UpiApp.PhonePe, 24000, "0|com.phonepe.app|8|null|10123", 3_000)
+        assertNotEquals(first, another)
+    }
+
+    @Test
+    fun typedDemoWordsMakeOneSimulatedBillAndNeverJoinTheLivePool() = runTest {
+        val repo = repository()
+        runCurrent()
+        requests.clear()
+        repo.simulateSale("one Bournvita", 24500)
+        runCurrent()
+        assertTrue(requests.none { it.url.encodedPath.endsWith("/heard") })
+        val sale = requests.single { it.url.encodedPath == "/v1/sales" }
+        val body = (sale.body as TextContent).text
+        assertTrue(body.contains("\"payment_source\":\"simulated_upi\""))
+        assertTrue(repo.state.value.words.isEmpty())
     }
 }

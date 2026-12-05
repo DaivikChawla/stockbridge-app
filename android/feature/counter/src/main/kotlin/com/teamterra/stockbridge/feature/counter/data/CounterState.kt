@@ -7,7 +7,16 @@ import com.teamterra.stockbridge.core.model.api.SaleOut
 import com.teamterra.stockbridge.feature.counter.upi.UpiApp
 
 /** One final result from the speech engine. Kept in memory only, for at most [CounterRules.POOL_MS]. */
-data class HeardWords(val text: String, val atMillis: Long, val utteranceId: String, val sent: Boolean = false)
+data class HeardWords(val text: String, val atMillis: Long, val utteranceId: String, val delivery: Delivery = Delivery.InFlight) {
+    val sent: Boolean get() = delivery == Delivery.Sent
+}
+
+/**
+ * Where one final result is. Only [NotDelivered] words (the request never reached the server) may be paired with a
+ * payment on the phone; [InFlight] and [Uncertain] (a timeout: it may have landed) never are, so speech the server
+ * already holds is never billed twice. [Paired] words are on a queued bill already.
+ */
+enum class Delivery { InFlight, Sent, NotDelivered, Uncertain, Paired }
 
 /** A UPI payment as the counter shows it. [paymentId] is null while it is held on the phone (offline). */
 data class PaymentView(
@@ -96,7 +105,10 @@ data class CounterState(
         }
 
     /** Words heard on the phone and not yet on the server, newer than [now] minus the pool window. */
-    fun unsentWords(now: Long): List<HeardWords> = words.filter { !it.sent && now - it.atMillis <= CounterRules.POOL_MS }
+    fun unsentWords(now: Long): List<HeardWords> = words.filter {
+        it.delivery == Delivery.NotDelivered &&
+            now - it.atMillis <= CounterRules.POOL_MS
+    }
 
     companion object {
         const val STATUS_ASK = "needs_answer"
@@ -153,6 +165,12 @@ sealed interface CounterEvent {
     /** The owner starts the next customer (or the bill on screen is finished). */
     data object NextCustomer : CounterEvent
 
+    /** The result of sending one final result (or of pairing it onto a queued bill). */
+    data class Delivered(val utteranceIds: Set<String>, val delivery: Delivery) : CounterEvent
+
+    /** Demo mode: typed words and a Simulated amount made one Simulated bill on the server, outside the live pool. */
+    data class SimulatedSale(val view: PaymentView, val sale: SaleOut) : CounterEvent
+
     /** Words are kept on the phone for the pool window only (privacy and the server's matching window). */
     data class Prune(val now: Long) : CounterEvent
 }
@@ -169,7 +187,7 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
     }
 
     is CounterEvent.HeardApplied -> {
-        val words = state.words.map { if (it.utteranceId == event.utteranceId) it.copy(sent = true) else it }
+        val words = state.words.map { if (it.utteranceId == event.utteranceId) it.copy(delivery = Delivery.Sent) else it }
         val sale = event.out.sale
         state.copy(
             words = words,
@@ -206,6 +224,21 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
         } else {
             state
         }
+
+    is CounterEvent.Delivered ->
+        state.copy(
+            words = state.words.map {
+                if (it.utteranceId in event.utteranceIds &&
+                    it.delivery != Delivery.Sent
+                ) {
+                    it.copy(delivery = event.delivery)
+                } else {
+                    it
+                }
+            }
+        )
+
+    is CounterEvent.SimulatedSale -> state.nextCustomer().copy(payment = event.view, sale = event.sale)
 
     is CounterEvent.Prune -> {
         val kept = state.words.filter { event.now - it.atMillis <= CounterRules.POOL_MS }

@@ -9,7 +9,6 @@ import com.teamterra.stockbridge.feature.counter.data.CounterRepository
 import com.teamterra.stockbridge.feature.counter.data.CounterRules
 import com.teamterra.stockbridge.feature.counter.upi.UpiAlert
 import com.teamterra.stockbridge.feature.counter.upi.UpiParser
-import com.teamterra.stockbridge.feature.counter.upi.notificationHash
 import com.teamterra.stockbridge.shop.BuildConfig
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -48,8 +47,9 @@ class PaymentAlertListener : NotificationListenerService() {
         if (!UpiParser.watches(sbn.packageName, ALLOW_SHELL)) return
         if (System.currentTimeMillis() - sbn.postTime > CounterRules.STALE_ALERT_MS) return // a re-post, not a sale now
         scope.launch {
-            // Bound to the shop the consent was checked for; the session can't change between check and post.
-            val shop = counter.alertsShop() ?: return@launch
+            // One snapshot of session and shop, with the alerts consent verified with the server for it. Parsing and
+            // posting happen under this ticket only; a change of session or shop in between drops the alert.
+            val ticket = counter.alertTicket() ?: return@launch
             val n = sbn.notification ?: return@launch
             val extras = n.extras
             val alert =
@@ -62,8 +62,9 @@ class PaymentAlertListener : NotificationListenerService() {
                     isGroupSummary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0
                 )
             val credit = UpiParser.parse(alert, ALLOW_SHELL) ?: return@launch
-            val hash = notificationHash(credit.app, credit.amountPaise, credit.ref ?: sbn.key, if (credit.ref != null) 0 else n.`when`)
-            counter.onAlert(credit, sbn.postTime, hash, forShop = shop)
+            // The notification's own identity (Android key, first `when`), kept across updates that add a UPI reference.
+            val hash = counter.alertHash(credit.app, credit.amountPaise, sbn.key, n.`when`)
+            counter.onAlert(credit, sbn.postTime, hash, ticket)
         }
     }
 

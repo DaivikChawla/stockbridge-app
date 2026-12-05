@@ -45,3 +45,53 @@ The diff was reviewed without screenshots and pack images.
 ## Gates after the fixes
 - `./gradlew spotlessCheck lint testDebugUnitTest assembleDebug`: BUILD SUCCESSFUL, 125 unit tests, 0 failures.
 - Emulator re-check after the fixes: a payment first through the listener (adb notification in the captured Google Pay shape), then the words, saved the bill with the PAID stamp (`docs/screens/android/shop/43-counter-payment-first-saved-light.png`).
+
+## Parent pre-merge review (Codex), round 2 (head f5b9321)
+- **CI "No string literals in Text()".**
+  - The grep flagged `Frame.Text("""{"type":"flush"}""")`, a WebSocket frame, not UI.
+  - The CI pattern is now `(^|[^.[:alnum:]_])Text\(\s*"`: a bare `Text("…")` still fails, a qualified `.Text(` call doesn't.
+  - Run locally before pushing; clean.
+- **P0-1 Consent trusted after the stream stops (fixed).**
+  - `CounterRepository.verify` asks the server whenever its last check is over 30 s old.
+  - If the server can't be reached, a grant verified within 120 s (the matching window) still counts; after that it fails closed. A read that says off clears it at once.
+  - When it runs:
+    - every alert, before its text is read (`alertTicket`);
+    - every offline pairing and offline cash bill (the mic consent);
+    - every 30 s while the service listens. That stops the service with "Can't check the owner's consent…", which never restarts by itself.
+  - Tests: `alertsFailClosedWhenConsentCantBeVerifiedPastTheGraceWindow`, `aWithdrawalSeenOnTheServerStopsAlertsAtOnce`.
+- **P0-2 Session resolved again after the consent check (fixed).**
+  - `alertTicket()` takes one snapshot (user, shop, server) and verifies consent for that shop. The listener parses and posts under it.
+  - `post` drops the alert if the session or the shop changed.
+  - Test: `anAlertCheckedForOneSessionIsDroppedIfTheSessionChanged`.
+- **P0-3 `stoppedByOwner` never reached the screen (fixed; a real bug).**
+  - The view model's combine had lost it. It is now in `CounterUi`.
+  - Auto-start is the pure `shouldAutoStart`.
+  - The service's start handler ignores START while the owner's Stop holds (Start in the screen clears it first).
+  - Test: `CounterViewModelTest.theOwnersStopReachesTheScreenAndHoldsUntilStart`. It hangs without the fix.
+- **P1-1 Speech already committed could be paired (fixed).**
+  - Each final result has a `Delivery`: InFlight, Sent, NotDelivered, Uncertain or Paired.
+  - Only NotDelivered words (the request never reached the server) are paired.
+  - A timeout is Uncertain: never paired, and sent again with the same key and utterance id (the server ignores a repeat) until the server answers.
+  - Paired words are marked, so they can't be billed again.
+  - Test: `wordsThatTimedOutAreNeverPairedAndAreSentAgainWithTheSameKey`.
+- **P1-2 Two cash taps (fixed).**
+  - The close is claimed under the pairing lock; a second tap while one is on its way does nothing.
+  - The idempotency key is derived from the basket (line ids and total), so any repeat returns the first bill.
+  - Offline cash bills take one key per set of words and mark them Paired.
+  - Test: `twoCashTapsCloseTheBasketOnce`.
+- **P1-3 An update that adds a UPI reference changed the digest (fixed).** The digest is built from the notification's identity (Android key, app, amount) and the first `when`, and kept for the alert window; the reference is no longer part of it. Test: `anUpdateThatAddsAReferenceKeepsTheFirstIdentity`.
+- **P1-4 "Payment received: 240 INR. Available balance: ₹1,240" read ₹1,240 (fixed).**
+  - The amount comes from the clause that says received or credited; balance clauses are ignored.
+  - Two amounts in the credit clause means null (never closes a bill).
+  - `INR` after the number is read.
+  - Fixtures added (synthetic): balance after the credit, balance first, two amounts in one clause.
+- **P1-5 Typed demo words joined the live pool (fixed).**
+  - Demo tools' typed words and amount make one Simulated bill (`POST /sales`, `payment_source: simulated_upi`). The words never go to `/heard`, so they can't close against a real UPI payment.
+  - "Simulate payment" (amount only) stays: it is labelled Simulated on the server (`upi_app: simulated`).
+  - Test: `typedDemoWordsMakeOneSimulatedBillAndNeverJoinTheLivePool`.
+- **Not a fix:** the S24 acceptance check (a real spoken sale plus a real UPI payment in under 3 s) stays a HUMAN item in the PR.
+- **Tab bar:** the app keeps its 5 tabs; the parent will ask Daivik on #56.
+- **Gates after round 2:**
+  - the CI grep is clean;
+  - `./gradlew spotlessCheck lint testDebugUnitTest assembleDebug`: BUILD SUCCESSFUL, 133 unit tests, 0 failures;
+  - no emulator re-run this round (no screen changed beyond the demo tools' one button).

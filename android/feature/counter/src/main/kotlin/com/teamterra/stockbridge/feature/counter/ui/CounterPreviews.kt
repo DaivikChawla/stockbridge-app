@@ -13,6 +13,7 @@ import com.teamterra.stockbridge.feature.counter.data.Chosen
 import com.teamterra.stockbridge.feature.counter.data.CounterEvent
 import com.teamterra.stockbridge.feature.counter.data.CounterShop
 import com.teamterra.stockbridge.feature.counter.data.CounterState
+import com.teamterra.stockbridge.feature.counter.data.Delivery
 import com.teamterra.stockbridge.feature.counter.data.HeardWords
 import com.teamterra.stockbridge.feature.counter.data.PaymentView
 import com.teamterra.stockbridge.feature.counter.data.reduce
@@ -50,7 +51,7 @@ private val previewPayment = PaymentView(31300, "gpay", simulated = true, atMill
 
 private fun previewState(vararg events: CounterEvent) = (
     listOf<CounterEvent>(
-        CounterEvent.WordsHeard(HeardWords("One Bournvita, one Tata salt, and forty rupees of biscuits.", heardAt, "u1", sent = true))
+        CounterEvent.WordsHeard(HeardWords("One Bournvita, one Tata salt, and forty rupees of biscuits.", heardAt, "u1", Delivery.Sent))
     ) +
         events
     )
@@ -69,7 +70,7 @@ private object PreviewActions : CounterActions {
 
     override fun simulatePayment(rupees: String) = Unit
 
-    override fun sendWords(text: String) = Unit
+    override fun simulateSale(text: String, rupees: String) = Unit
 
     override fun switchToManual() = Unit
 

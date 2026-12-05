@@ -138,8 +138,7 @@ fun CounterRoute(nav: CounterNav, vm: CounterViewModel = hiltViewModel()) {
     LaunchedEffect(resumed, canListen, ui.listen, ui.stoppedByOwner) {
         // Off, or stopped by a gate that has since opened again (Manual back to Auto, consent back on). A stop for
         // a failing recognizer, and the owner's own Stop (screen or drawer), wait for Start, so nothing loops.
-        val stale = (ui.listen as? ListenStatus.Stopped)?.reason in RESTARTABLE
-        if (resumed && canListen && !ui.stoppedByOwner && (ui.listen == ListenStatus.Off || stale)) {
+        if (shouldAutoStart(resumed, canListen, ui.stoppedByOwner, ui.listen)) {
             if (!CounterService.start(context)) vm.startRefused()
         }
     }
@@ -173,6 +172,15 @@ fun CounterRoute(nav: CounterNav, vm: CounterViewModel = hiltViewModel()) {
             openAlerts = { context.openListenerSettings() }
         )
     CounterContent(ui, gates, controls, vm, nav)
+}
+
+/**
+ * Whether the visible Counter starts listening by itself: on screen, allowed, not stopped by the owner, and either off
+ * or stopped by a gate that has opened again. A failing recognizer and the owner's Stop wait for Start.
+ */
+internal fun shouldAutoStart(resumed: Boolean, canListen: Boolean, stoppedByOwner: Boolean, listen: ListenStatus): Boolean {
+    val stale = (listen as? ListenStatus.Stopped)?.reason in RESTARTABLE
+    return resumed && canListen && !stoppedByOwner && (listen == ListenStatus.Off || stale)
 }
 
 /** What stands between the owner and Auto mode right now. */
@@ -534,7 +542,7 @@ private fun Listening(ui: CounterUi, actions: CounterActions) {
         }
     }
     val cash = ui.counter.counter?.cashTotalPaise
-    val offlineWords = ui.counter.words.any { !it.sent }
+    val offlineWords = ui.counter.words.any { it.delivery == com.teamterra.stockbridge.feature.counter.data.Delivery.NotDelivered }
     if ((cash != null && lines.isNotEmpty()) || offlineWords) {
         StockbridgeButton(
             if (cash != null &&
@@ -826,15 +834,6 @@ private fun DemoTools(ui: CounterUi, actions: CounterActions) {
             label = { Text(stringResource(R.string.counter_said)) },
             modifier = Modifier.fillMaxWidth()
         )
-        StockbridgeButton(
-            stringResource(R.string.counter_send_said),
-            {
-                actions.sendWords(said)
-                said = ""
-            },
-            kind = ButtonKind.Text,
-            enabled = said.isNotBlank()
-        )
         OutlinedTextField(
             value = amount,
             onValueChange = { amount = it },
@@ -843,6 +842,18 @@ private fun DemoTools(ui: CounterUi, actions: CounterActions) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("simulate-amount")
+        )
+        // Typed words and the amount make one Simulated bill; typed words never join what the mic hears.
+        StockbridgeButton(
+            stringResource(R.string.counter_send_said),
+            {
+                actions.simulateSale(said, amount)
+                said = ""
+                amount = ""
+            },
+            kind = ButtonKind.Text,
+            enabled = said.isNotBlank() && rupeesToPaise(amount) != null,
+            modifier = Modifier.testTag("simulate-sale")
         )
         StockbridgeButton(
             stringResource(R.string.counter_simulate),
@@ -883,6 +894,7 @@ private fun stopText(r: StopReason): Int = when (r) {
     StopReason.NoPermission -> R.string.counter_stopped_permission
     StopReason.RecognizerPermission -> R.string.counter_stopped_recognizer_permission
     StopReason.NoConsent -> R.string.counter_stopped_consent
+    StopReason.ConsentUnverified -> R.string.counter_stopped_unverified
     StopReason.SignedOut -> R.string.counter_stopped_signed_out
     StopReason.NoRecognizer -> R.string.counter_stopped_no_recognizer
     StopReason.Failing -> R.string.counter_stopped_failing
