@@ -46,7 +46,13 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - If documents must ever outlive their audit rows, add a `document.simulated` column with a backfill (ADR-025).
 
 **Decisions:** ADR-025 (the Simulated flag from the audit row; Tally CSV; what-if dry run; evals endpoint).
-**Gates:** see the PR body (backend ruff + 297 passed on a local throwaway Postgres; contract `--check`; web lint, typecheck, vitest, build; Playwright p29 3/3 on a local API and throwaway DB, never Supabase).
+- **Parent review round (6 Dec):**
+  - **Blocking, fixed:** the what-if no longer counts Simulated approvals as unlabelled savings. `WhatIfLot` gains `approved_qty` and `simulated_approved_qty` (additive), read from the `approved` moves behind each lot's reservation through `simulated_moves`. The ledger line and the "Kept from expiry" total carry a Simulated tag and say how many rupees rest on Simulated yeses.
+  - An exported draft whose move was later cancelled now shows a Reversal stamp and note, with no Download. `DocumentOut.reversal_needed` is additive; the 409 maps to the same note; move events refresh the documents.
+  - Also fixed: the what-if's no-route empty state; the red hand back at its 24 px minimum; ADR-025's citation.
+  - Tests are 300 now; new screen `docs/screens/p29/documents-reversal-1440-light.png`.
+
+**Gates:** see the PR body (backend ruff + 300 passed on a local throwaway Postgres; contract `--check`; web lint, typecheck, vitest 43, build; Playwright p29 3/3 on a local API and throwaway DB, never Supabase).
 **Blockers / questions for Daivik:** none. No migration needed.
 
 ---

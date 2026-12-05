@@ -37,3 +37,23 @@ Reviewers:
 - **Codex 11 (weekly route impact):** the route book already shows this cycle's figures. A sourced weekly comparison is a follow-up, together with the deferred delivery view and settings.
 - **Codex 12, the rest (sheet close button size and label):** it is the shared shadcn sheet from p27. Left for p30 polish.
 - **Subagent 6, the rest (translate eval labels):** the labels are the eval's own definitions and are shown verbatim so they never drift from `evals.json`. Hindi is optional (ADR-020).
+
+## Parent review round (6 Dec)
+A fresh review of PR #64 by the autopilot parent found one blocking issue and four small ones. All were taken.
+
+- **Blocking: Simulated approvals counted as savings with no label (AGENTS.md §5).** `what_if` credited `min(reserved, unsold)` from existing approvals, and nothing said those approvals were Simulated. In the demo run, the whole "Kept from expiry ₹4,746" rested on Simulated yeses.
+  - **Engine:** `LotOutcome` gains `approved` (the credit for already-approved units) and `simulated_approved`. Simulated units are counted first, so where a lot holds both real and Simulated reservations the label never undercounts.
+  - **Endpoint:** it sums `approved_qty` of the `approved` moves on each lot whose `move.approved` audit row is Simulated (`simulated_moves`, ADR-025). Only `approved` moves hold a reservation; no code moves one to `picked_up` yet.
+  - **API (additive):** `WhatIfLot.approved_qty` and `simulated_approved_qty`.
+  - **Web:** the ledger line reads "N approved to move on a Simulated yes", with a Simulated tag. The "Kept from expiry" total carries a tag and one line giving the rupee amount that rests on Simulated yeses.
+  - **Tests:** pure (`approved + receivers == moved`, `simulated <= approved`, the mixed case, a late van), DB (all Simulated vs all owners), vitest and e2e.
+- **Exported, then cancelled.**
+  - `DocumentOut.reversal_needed` is additive: exported, and the move is cancelled.
+  - A new `reversal` stage: a red Reversal stamp, a note to post a reversal in Tally, and no Download.
+  - `fetchFile` now keeps the API's error code, so a stale list that hits the 409 shows the same note, not "try again".
+  - `move.updated` and `move.committed` now refresh the documents, because cancelling a move after export changes no document row.
+- **What-if with no route:** an empty state, as on Documents, instead of an endless skeleton.
+- **ADR-025** cites `2026-12-06-p29-pr-decision.md`.
+- **The red hand on the slip** keeps the component's 24 px minimum (the override is removed).
+- **Left as is, on purpose:** the private-repo link in `web/src/lib/insights.ts` (`REPO_URL`). Prompt 33 decides publishing. This is noted in the PR body.
+- **Screenshot note:** for `documents-reversal-1440-light.png`, I cancelled the move with a direct update on the local throwaway DB, since no endpoint cancels an approved move by hand. That is why its paired credit note still reads "Waiting"; a real cancel voids drafts through `cancel_move`.
