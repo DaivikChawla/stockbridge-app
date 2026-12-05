@@ -24,6 +24,7 @@ Read `playbook/AUTOPILOT.md` (the rules and the queue) before acting. Its rules 
    - Read the queue in `playbook/AUTOPILOT.md`, the open list in `playbook/HUMAN_NEEDED.md`, and the newest `PROGRESS.md` entry.
    - Check `df -h /System/Volumes/Data`, and whether the Android SDK is present (`$ANDROID_HOME`, `sdkmanager`) and the S24 is connected (`adb devices`).
 2. **Unblock what you can yourself.**
+   - **New or half-set-up machine?** If `uv`, `pnpm`, `codex` or `agy` is missing, or for track A `sdkmanager`, `adb`, `java` 21 or `android/local.properties` is missing, run `bash scripts/bootstrap-mac.sh <track>`. Follow `playbook/NEW_MACHINE.md` Part 2 before starting any runner. Fix failing steps yourself.
    - If a human item is done (the user said so, or you can verify it: a file exists, a device shows up, disk is freed), tick it in HUMAN_NEEDED and flip the tasks it blocked.
    - Install tools, skills and MCP servers yourself when a task needs them (brew, npx skills, `claude mcp add`). Ask only when a password, a login or a paid plan is involved.
    - If Daivik said "clear caches", run exactly the two cache clean-ups that HUMAN_NEEDED lists, and nothing else.

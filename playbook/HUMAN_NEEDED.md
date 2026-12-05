@@ -5,18 +5,14 @@ Autopilot adds items here and sends a notification. It removes an item once it's
 **Format:** `- [ ] (who) what is needed · why · how · blocks: <task IDs>`
 
 ## Open
-- [ ] **(Parv) Set up the A track on his laptop.**
-  1. Install Android Studio. Then `git clone` the repo, or `git pull` it.
-  2. Follow `playbook/LAPTOP_SETUP.md` §2–3 and run `bash scripts/setup-tools.sh`.
-  3. Sign in to his own Claude, Codex (free is fine) and agy.
-  4. Put the secrets in `backend/.env` and `web/.env.local`, and add `google-services.json`.
-  5. Create an emulator with Google Play (API 37).
-  6. Run `claude`, then `/model opus`, then `/loop /autopilot A`.
+- [ ] **(Parv) Start the A track on his laptop (he starts fresh).**
+  - Do `playbook/NEW_MACHINE.md` Part 1: Homebrew, `gh auth login`, clone, install Claude Code. About 10 minutes.
+  - Paste the Part 2 text into Claude. Then click the sign-ins (Codex, agy, Firebase) and paste the keys from the Supabase, NVIDIA, Sarvam and Firebase websites when Claude asks.
   - **blocks:** 18 and the whole A track.
 - [ ] **(Amogh and Parv) S24 time.** Book the S24 for the real-hardware checks: UPI notifications, microphone and haptics in 20–22, and the 31–32 runs. Autopilot A says when it needs it. **blocks:** the final checks only.
 - [ ] **(Parv → Daivik) Secrets for the W track's local checks.**
-  - **What:** values for `backend/.env` (`DATABASE_URL`, `JWT_SECRET`, `NVIDIA_API_KEY`, `SARVAM_API_KEY`, `FCM_CREDENTIALS_FILE` with its JSON, `LYZR_*` when ready), `google-services.json` for the Android apps, and `web/.env.local`.
-  - **How:** Parv sends them privately. Daivik saves them in the files; never commit them.
+  - **What:** the `DATABASE_URL`, `NVIDIA_API_KEY` and `SARVAM_API_KEY` lines of `backend/.env`, after Parv's setup.
+  - **How:** Parv sends them privately. Daivik's autopilot puts them in `backend/.env` when Daivik pastes them into the chat; never commit them.
   - **blocks:** local checks for c2 and 28–30 (CI still runs without them).
 - [ ] **(Parv) Team voice clips and the speech eval** (from p17). Record the clips, then run `uv run python -m evals.report --only speech` with `SPEECH_CLIPS_DIR` set. **blocks:** honest speech numbers in 33.
 - [ ] **(Amogh or Daivik) Vercel deploy of the dashboard** (steps in `web/README.md`). This needs a Vercel login. **blocks:** a public demo link for 33.
