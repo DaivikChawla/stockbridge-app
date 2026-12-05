@@ -43,6 +43,15 @@ function linesByRequest(trace: TraceLine[]): Map<string, TraceLine[]> {
   return out;
 }
 
+/**
+ * Was this request put to its owner? A give the agent carried into a later round has no answer of its own (it reused
+ * an earlier yes); without a trace (the accountant) that is the only sign.
+ */
+function wasAsked(cycle: AgentCycleDetail, r: RequestOut, ls: TraceLine[]): boolean {
+  if (r.kind === "give" && r.status === "accepted" && !r.answered_at) return false;
+  return cycle.trace.length === 0 || ls.some((t) => t.step === "ask");
+}
+
 /** The stamp for one request. `asked` false means the agent reused an earlier yes and did not ask again. */
 export function stampFor(r: RequestOut, opts: { asked?: boolean } = {}): Stamp {
   const simulated = r.simulated || undefined;
@@ -50,7 +59,7 @@ export function stampFor(r: RequestOut, opts: { asked?: boolean } = {}): Stamp {
     case "pending":
       return { kind: "waiting" };
     case "accepted":
-      return opts.asked === false ? { kind: "carried" } : { kind: "yes", simulated };
+      return opts.asked === false ? { kind: "carried", simulated } : { kind: "yes", simulated };
     case "partial":
       return { kind: "only", qty: r.accepted_qty ?? undefined, simulated };
     case "declined":
@@ -103,7 +112,7 @@ export function buildBook(cycle: AgentCycleDetail): BookLot[] {
   const rounds = new Map(cycle.proposals.map((p) => [p.id, p.round]));
   const lines = linesByRequest(cycle.trace);
   // Without a trace (the accountant), every request counts as asked.
-  const asked = (r: RequestOut) => cycle.trace.length === 0 || (lines.get(r.id) ?? []).some((t) => t.step === "ask");
+  const asked = (r: RequestOut) => wasAsked(cycle, r, lines.get(r.id) ?? []);
   // A holder's smaller yes supersedes a take with a new one on the same move: the newest live one wins.
   const takeFor = new Map<string, RequestOut>();
   for (const r of [...cycle.requests].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))) {
@@ -142,8 +151,9 @@ export function buildBook(cycle: AgentCycleDetail): BookLot[] {
       .filter((r) => r.kind === "give" && r.lot_id === risk.lot_id)
       .sort((a, b) => (rounds.get(a.proposal_id) ?? 0) - (rounds.get(b.proposal_id) ?? 0));
     const lastGive = gives.at(-1);
-    // The holder's stamp: the first real answer stays on the carton; a later "not asked again" row only carries it.
-    const firstAsked = gives.find((g) => asked(g) && g.status !== "pending") ?? lastGive;
+    // The holder's stamp: their latest real question (a carried "not asked again" row only repeats an earlier yes;
+    // a withdrawn round-one give gives way to the round that asked again).
+    const firstAsked = [...gives].reverse().find((g) => asked(g)) ?? lastGive;
     const give = firstAsked ? stampFor(firstAsked, { asked: asked(firstAsked) }) : null;
     const pendingOwners = new Set(
       cycle.requests.filter((r) => r.lot_id === risk.lot_id && r.status === "pending").map((r) => r.shop_id),
@@ -155,7 +165,9 @@ export function buildBook(cycle: AgentCycleDetail): BookLot[] {
       : pendingOwners.size > 0
         ? "waiting"
         : folds.length === 0
-          ? "planning"
+          ? cycle.status === "done" || cycle.status === "failed"
+            ? "unplaced"
+            : "planning"
           : placed >= risk.unsold
             ? "stamped"
             : "unplaced";
@@ -225,7 +237,12 @@ export function roundRows(cycle: AgentCycleDetail): RoundRow[] {
         solveMs: p.solve_ms,
         solver: p.solver,
         moves: cycle.moves.filter((m) => m.proposal_id === p.id).length,
-        asked: inRound.filter((t) => t.step === "ask").length,
+        asked: new Set(
+          inRound
+            .filter((t) => t.step === "ask")
+            .map((t) => (t.data as { shop_id?: unknown } | undefined)?.shop_id)
+            .filter((x): x is string => typeof x === "string"),
+        ).size,
         declined: inRound.filter((t) => t.step === "decline").length,
         partial: inRound.filter((t) => t.step === "partial").length,
         carried: carriedLots.size,
@@ -264,7 +281,7 @@ export function approvalRows(cycle: AgentCycleDetail): ApprovalRow[] {
   return [...cycle.requests]
     .map((r) => {
       const ls = lines.get(r.id) ?? [];
-      const asked = cycle.trace.length === 0 || ls.some((t) => t.step === "ask");
+      const asked = wasAsked(cycle, r, ls);
       const item = (r.message_params as { item?: unknown }).item;
       const reminders = ls.filter((t) => t.step === "remind").length;
       return {

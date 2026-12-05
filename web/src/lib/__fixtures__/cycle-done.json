@@ -1027,7 +1027,7 @@
       "version": 1,
       "accepted_qty": null,
       "answered_at": null,
-      "simulated": false,
+      "simulated": true,
       "reminded_at": null,
       "whatsapp_at": null
     },
@@ -1089,7 +1089,7 @@
       "version": 1,
       "accepted_qty": null,
       "answered_at": null,
-      "simulated": false,
+      "simulated": true,
       "reminded_at": null,
       "whatsapp_at": null
     },

@@ -143,12 +143,21 @@ async def requests_out(session: AsyncSession, rows: Sequence[AskRow]) -> list[Re
     answers = {a.request_id: (a, role) for a, role in (await session.exec(
         select(Answer, AppUser.role).join(AppUser, AppUser.id == Answer.user_id)
         .where(col(Answer.request_id).in_(ids)))).all()} if ids else {}
+    # A give the agent carried into a later round (no answer of its own) is as simulated as the yes it reused.
+    sim_gives = {(r.proposal_id, r.lot_id) for r in rows
+                 if r.kind == "give" and r.id in answers and answers[r.id][1] != Role.shop_owner}
+    props = {r.proposal_id for r in rows}
+    cycle_of = {pid: cid for pid, cid in (await session.exec(
+        select(Proposal.id, Proposal.cycle_id).where(col(Proposal.id).in_(props)))).all()} if props else {}
+    sim_lots = {(cycle_of.get(pid), lot) for pid, lot in sim_gives}
     out = []
     for r in rows:
         a, role = answers.get(r.id, (None, None))
+        carried_sim = a is None and r.kind == "give" and r.status == "accepted" \
+            and (cycle_of.get(r.proposal_id), r.lot_id) in sim_lots
         out.append(RequestOut.model_validate(r).model_copy(update={
             "accepted_qty": a.accepted_qty if a else None, "answered_at": a.answered_at if a else None,
-            "simulated": a is not None and role != Role.shop_owner}))
+            "simulated": (a is not None and role != Role.shop_owner) or carried_sim}))
     return out
 
 
@@ -266,10 +275,12 @@ async def simulate_answer(request_id: uuid.UUID, body: SimulatedAnswerIn, reques
 
     async def mutate(route: Route) -> tuple[RequestOut, list[EventDraft]]:
         fresh = (await p.session.exec(select(AskRow).where(AskRow.id == request_id).with_for_update()
-                                      .execution_options(populate_existing=True))).one()
-        if fresh.status != "pending":
-            raise ApiError(409, "request_closed", "This offer changed", f"status {fresh.status}")
+                                      .execution_options(populate_existing=True))).first()
+        if fresh is None:  # a demo reset removed it meanwhile
+            raise not_found("request")
         now = utcnow()
+        if fresh.status != "pending" or (fresh.expires_at is not None and now >= fresh.expires_at):
+            raise ApiError(409, "request_closed", "This offer changed", f"status {fresh.status}")
         ctx = Ctx(session=p.session, route=route, now=now, actor=p.id)
         audit(p.session, p.distributor_id, p.id, "demo.answer_simulated", "request", fresh.id,
               {"shop_id": fresh.shop_id, "accepted_qty": body.accepted_qty, "simulated": True})

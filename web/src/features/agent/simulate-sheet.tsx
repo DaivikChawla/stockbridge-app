@@ -2,12 +2,13 @@
 
 import { Check, Minus, Plus, UserRoundPen, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useState, useRef } from "react";
 
 import { Tag } from "@/components/common/tag";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { AgentCycleDetail, RequestOut } from "@/lib/api/types";
+import { idempotencyKey } from "@/lib/api/client";
 import { useSimulateAnswer } from "@/lib/queries";
 
 /**
@@ -54,7 +55,13 @@ function AnswerRow({ r, shop }: { r: RequestOut; shop: string }) {
   const answer = useSimulateAnswer();
   const [only, setOnly] = useState(Math.max(1, r.qty - 1));
   const item = String((r.message_params as { item?: unknown }).item ?? "");
-  const send = (acceptedQty: number) => answer.mutate({ requestId: r.id, acceptedQty });
+  // One idempotency key per answer: pressing the same answer again after a lost response replays it.
+  const keys = useRef(new Map<number, string>());
+  const send = (acceptedQty: number) => {
+    const key = keys.current.get(acceptedQty) ?? idempotencyKey();
+    keys.current.set(acceptedQty, key);
+    answer.mutate({ requestId: r.id, acceptedQty, key });
+  };
   const question = t(r.kind === "give" ? "simulateAskGive" : "simulateAskTake", { shop, qty: r.qty, item });
   return (
     <li className="flex flex-col gap-3 border-b border-outline-variant px-6 py-4" aria-label={question}>

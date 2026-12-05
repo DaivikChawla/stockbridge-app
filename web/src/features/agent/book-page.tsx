@@ -4,7 +4,7 @@ import { BookOpen, CircleCheck, CircleDashed, LoaderCircle, TriangleAlert } from
 import { motion, useReducedMotion } from "motion/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { CountUp } from "@/components/common/count-up";
 import { EmptyState, ErrorState } from "@/components/common/feedback";
@@ -27,7 +27,7 @@ import {
   type Fold,
   type LotStatus,
 } from "@/lib/agent";
-import type { AgentCycleDetail, AgentCycleOut, RouteTwinOut } from "@/lib/api/types";
+import type { AgentCycleDetail, RouteTwinOut } from "@/lib/api/types";
 import { clock, longDate, rupees, type Locale } from "@/lib/format";
 import { useDocument, useRoute, useTwin } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -82,7 +82,7 @@ export function BookPage() {
     [router, path, reduce],
   );
 
-  const failed = a.cycles.isError || a.cycle.isError;
+  const failed = a.cycles.isError || a.cycle.isError || names.isError;
   const loading = a.cycles.isPending || (!!a.latest && a.cycle.isPending) || !names.ready;
 
   return (
@@ -99,7 +99,7 @@ export function BookPage() {
           a.isAdmin ? (
             <div className="flex flex-wrap items-start gap-3">
               {a.demo ? <SimulateSheet cycle={cycle} shopName={names.shop} /> : null}
-              <RunAgent routeId={a.routeId} latest={a.latest} />
+              <RunAgent routeId={a.routeId} latest={cycle ?? a.latest} />
             </div>
           ) : null
         }
@@ -111,7 +111,7 @@ export function BookPage() {
         </Panel>
       ) : failed ? (
         <Panel>
-          <ErrorState onRetry={() => void a.cycles.refetch()} />
+          <ErrorState onRetry={() => void Promise.all([a.retry(), names.retry()])} />
         </Panel>
       ) : loading ? (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -125,7 +125,7 @@ export function BookPage() {
       ) : (
         <>
           <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-            <Stage latest={a.latest} cycle={cycle} />
+            <Stage cycle={cycle} />
             <Totals cycle={cycle} locale={locale} />
           </div>
           {book.length === 0 ? (
@@ -147,10 +147,13 @@ export function BookPage() {
   );
 }
 
-function Stage({ latest, cycle }: { latest: AgentCycleOut; cycle: AgentCycleDetail }) {
+/** Where the run is, from the cycle detail itself (never a list that may lag behind the last answer). */
+function Stage({ cycle }: { cycle: AgentCycleDetail }) {
   const t = useTranslations("book");
   const waiting = new Set(cycle.requests.filter((r) => r.status === "pending").map((r) => r.shop_id)).size;
-  const s = latest.status;
+  const s = cycle.status;
+  const simulated = cycle.requests.some((r) => r.simulated);
+  const expired = cycle.requests.some((r) => r.status === "expired");
   const [Icon, text] =
     s === "pending"
       ? [LoaderCircle, t("stagePending")]
@@ -160,7 +163,7 @@ function Stage({ latest, cycle }: { latest: AgentCycleOut; cycle: AgentCycleDeta
           ? [CircleDashed, t("stageWaiting", { count: waiting })]
           : s === "failed"
             ? [TriangleAlert, t("stageFailed")]
-            : [CircleCheck, t("stageDone")];
+            : [CircleCheck, simulated ? t("stageDoneSimulated") : expired ? t("stageDoneExpired") : t("stageDone")];
   return (
     <p role="status" aria-live="polite" className="flex items-center gap-2 text-title-large text-on-surface">
       <Icon aria-hidden className={cn("size-6", s === "running" || s === "pending" ? "motion-safe:animate-spin" : "")} />
@@ -329,6 +332,7 @@ function FoldPanel({ fold, index, names }: { fold: Fold; index: number; names: N
   const t = useTranslations("book");
   const letter = LETTERS[index] ?? String(index + 1);
   const cut = LIVE_MOVES.has(fold.status) && fold.approved !== fold.planned;
+  const [cutAtFirstPaint] = useState(cut); // the fold stays mounted, so a cut that lands while open strikes live
   const cancelled = fold.status === "cancelled";
   return (
     <div className="flex h-full flex-col gap-1">
@@ -337,7 +341,7 @@ function FoldPanel({ fold, index, names }: { fold: Fold; index: number; names: N
       </p>
       <p className="font-wide text-display-small font-extrabold text-on-surface tabular-figures">
         {cut ? (
-          <StrikeRewrite from={fold.planned} to={fold.approved} label={t("foldStruck", { from: fold.planned, to: fold.approved })} />
+          <StrikeRewrite animate={!cutAtFirstPaint} from={fold.planned} to={fold.approved} label={t("foldStruck", { from: fold.planned, to: fold.approved })} />
         ) : (
           <span className={cn(cancelled && "text-on-surface-variant line-through decoration-munim")}>{fold.qty}</span>
         )}

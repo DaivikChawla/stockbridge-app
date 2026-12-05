@@ -250,7 +250,9 @@
     "cartonSub": "{count} won't sell at {holder}",
     "simulateAskGive": "{shop}: give {qty} × {item}",
     "simulateAskTake": "{shop}: take {qty} × {item}",
-    "claimSlipTitle": "Brand claim"
+    "claimSlipTitle": "Brand claim",
+    "stageDoneSimulated": "Plan complete. Some answers were Simulated.",
+    "stageDoneExpired": "Plan complete. Some owners did not answer in time."
   },
   "lots": {
     "title": "At-risk lots",
@@ -301,7 +303,8 @@
     "notAsked": "Not asked again",
     "noAnswerYet": "No answer yet",
     "empty": "No owner has been asked yet. Run the agent from the route book.",
-    "summary": "{asked, plural, one {# question} other {# questions}} · {answered} answered · {waiting} waiting"
+    "summary": "{asked, plural, one {# question} other {# questions}} · {answered} answered · {waiting} waiting",
+    "reminders": "{count, plural, one {# reminder} other {# reminders}}"
   },
   "daybook": {
     "title": "Day book",

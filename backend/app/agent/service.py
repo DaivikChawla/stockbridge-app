@@ -389,8 +389,16 @@ async def run_round(ctx: Ctx, cycle: AgentCycle, pre: tuple[PlanInput, list[Plan
         holder = await ctx.shop_name(lot.shop_id)
         if pi.agreed_left.get(lot_id, 0) >= total:
             give.status = "accepted"
-            ctx.step(cycle, "memory", f"{holder} already agreed to give this {it.label}; not asking again.", rnd,
-                     lot_id=lot_id)
+            # If the earlier yes was simulated from the dashboard, the carried yes says so too.
+            sim_yes = (await s.exec(select(Answer.id).join(Request, Request.id == Answer.request_id)
+                                    .join(Proposal, Proposal.id == Request.proposal_id)
+                                    .join(AppUser, AppUser.id == Answer.user_id)
+                                    .where(Proposal.cycle_id == cycle.id, Request.kind == "give",
+                                           Request.lot_id == lot.id, Answer.accepted_qty > 0,
+                                           AppUser.role != Role.shop_owner))).first()
+            ctx.step(cycle, "memory", f"{holder} already agreed to give this {it.label}; not asking again."
+                     + (" (That answer was Simulated from the dashboard.)" if sim_yes is not None else ""), rnd,
+                     lot_id=lot_id, **({"simulated": True} if sim_yes is not None else {}))
             s.add(give)
         else:
             s.add(give)
@@ -495,9 +503,10 @@ async def finish(ctx: Ctx, cycle: AgentCycle, why: str | None = None) -> None:
                                   .join(AppUser, AppUser.id == Answer.user_id)
                                   .where(Proposal.cycle_id == cycle.id, AppUser.role != Role.shop_owner))).first()
     if sim is not None:
-        msg = f"{msg} Some answers were Simulated from the dashboard."
+        msg = (f"{why} Some answers were Simulated from the dashboard." if why
+               else "Plan complete. Some answers were Simulated from the dashboard.")
     ctx.step(cycle, "done", f"{msg} {len(moves)} moves approved, ₹{saved:,} of stock moving to shops that will "
-                            "sell it.", None, approved_moves=len(moves))
+                            "sell it.", None, approved_moves=len(moves), **({"simulated": True} if sim is not None else {}))
     cycle.status, cycle.finished_at, cycle.lease_until = "done", ctx.now, None
     ctx.session.add(cycle)
 
@@ -605,11 +614,18 @@ async def apply_answer(ctx: Ctx, req: Request, accepted: int, user: AppUser | No
         if req.status == "declined" and req.message_params.get("reduced"):
             step("decline", f"{who} does not want the smaller amount of {label}.", rnd,
                      request_id=str(req.id))
+        # A simulated answer shapes only this cycle's re-plan (which reads the cycle's requests); it is never kept
+        # as the owner's habit for later cycles.
+        elif req.status == "declined" and simulated:
+            step("decline", f"{who} said no to {label}. Not remembered for later runs.", rnd, request_id=str(req.id))
         elif req.status == "declined":
             await remember(ctx, req.shop_id, "decline", item_for(req), {"on": on}, f"said no to {label} on {on}", until,
                            req.id)
             step("decline", f"{who} said no to {label}. Remembered: won't offer it to them for "
                  f"{DECLINE_MEMORY_DAYS} days.", rnd, request_id=str(req.id))
+        elif req.status == "partial" and simulated:
+            step("partial", f"{who} accepted only {accepted} of {req.qty} × {label}. Not remembered for later runs.",
+                 rnd, request_id=str(req.id))
         elif req.status == "partial":
             await remember(ctx, req.shop_id, "cap", item_for(req), {"qty": accepted, "on": on},
                            f"took only {accepted} × {label} on {on}", until, req.id)
@@ -773,7 +789,8 @@ async def approve_move(ctx: Ctx, cycle: AgentCycle, m: Move, q: int, give: Reque
     cycle_props = select(Proposal.id).where(Proposal.cycle_id == cycle.id)
     who = (await s.exec(select(Answer.user_id, AppUser.role).join(Request, Request.id == Answer.request_id)
                         .join(AppUser, AppUser.id == Answer.user_id)
-                        .where(((Request.move_id == m.id) & (Request.kind == "take"))
+                        .where(((Request.move_id == m.id) & (Request.kind == "take")
+                                & col(Request.status).in_(("accepted", "partial")))
                                | ((Request.kind == "give") & (Request.lot_id == m.lot_id)
                                   & col(Request.proposal_id).in_(cycle_props)
                                   & (Answer.accepted_qty > 0))))).all()

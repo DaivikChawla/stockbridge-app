@@ -251,7 +251,9 @@
     "hiddenRole": "रूट बही में दुकानों की बिक्री दर होती है, इसलिए यह आपकी भूमिका के लिए नहीं दिखती।",
     "simulateAskGive": "{shop}: {qty} × {item} दें",
     "simulateAskTake": "{shop}: {qty} × {item} लें",
-    "claimSlipTitle": "ब्रांड क्लेम"
+    "claimSlipTitle": "ब्रांड क्लेम",
+    "stageDoneSimulated": "योजना पूरी। कुछ जवाब सिम्युलेटेड थे।",
+    "stageDoneExpired": "योजना पूरी। कुछ मालिकों ने समय पर जवाब नहीं दिया।"
   },
   "lots": {
     "title": "जोखिम वाले लॉट",
@@ -302,7 +304,8 @@
     "notAsked": "दोबारा नहीं पूछा",
     "noAnswerYet": "अभी जवाब नहीं",
     "empty": "अभी किसी मालिक से नहीं पूछा। रूट बही से एजेंट चलाएँ।",
-    "summary": "{asked, plural, one {# सवाल} other {# सवाल}} · {answered} के जवाब · {waiting} बाकी"
+    "summary": "{asked, plural, one {# सवाल} other {# सवाल}} · {answered} के जवाब · {waiting} बाकी",
+    "reminders": "{count, plural, one {# याद दिलाया} other {# बार याद दिलाया}}"
   },
   "daybook": {
     "title": "रोज़नामचा",

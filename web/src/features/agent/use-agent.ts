@@ -21,8 +21,10 @@ export function useLatestCycle() {
     isAdmin: role === "distributor_admin",
     // The accountant gets no trace and no at-risk list (ADR-019): pages say so instead of showing zeros.
     isAccountant: role === "accountant",
-    // Simulated OTP happens only in demo mode, and only the demo admin may answer for owners.
-    demo: !!session?.simulated && role === "distributor_admin",
+    // Simulated OTP happens only in demo mode, and only the (synthetic) demo distributor's admin may answer for owners.
+    demo: !!session?.simulated && role === "distributor_admin" && !!session?.me.distributor.synthetic,
+    /** Retry whichever cycle query failed. */
+    retry: () => Promise.all([cycles.refetch(), cycle.refetch()]),
     synthetic: !!session?.me.distributor.synthetic,
     distributor: session?.me.distributor.name ?? "",
   };
@@ -37,9 +39,11 @@ export function useNames(routeId: string | null) {
     const item = new Map((catalogue.data ?? []).map((c) => [c.id, `${c.name} ${c.pack}`]));
     return {
       ready: !!shops.data && !!catalogue.data,
+      isError: shops.isError || catalogue.isError,
+      retry: () => Promise.all([shops.refetch(), catalogue.refetch()]),
       shop: (id: string) => shop.get(id) ?? id.slice(0, 8),
       item: (id: string) => item.get(id) ?? id,
       count: shops.data?.length ?? 0,
     };
-  }, [shops.data, catalogue.data]);
+  }, [shops, catalogue]);
 }

@@ -105,9 +105,9 @@ export function DaybookPage() {
         <Panel>
           <EmptyState icon={NotebookPen} title={t("hiddenRole")} />
         </Panel>
-      ) : a.cycles.isError || a.cycle.isError ? (
+      ) : a.cycles.isError || a.cycle.isError || names.isError ? (
         <Panel>
-          <ErrorState onRetry={() => void a.cycles.refetch()} />
+          <ErrorState onRetry={() => void Promise.all([a.retry(), names.retry()])} />
         </Panel>
       ) : a.cycles.isPending || (!!a.latest && !cycle) || !names.ready ? (
         <Skeleton className="h-96 w-full rounded-card" />
@@ -122,10 +122,11 @@ export function DaybookPage() {
             value={filter}
             options={[
               { value: "all" as const, label: t("all"), count: trace.length },
-              ...FAMILIES.filter((f) => counts.get(f)).map((f) => ({
+              // A deep link to a family with no lines yet keeps its option, so the radio group stays reachable.
+              ...FAMILIES.filter((f) => counts.get(f) || f === filter).map((f) => ({
                 value: f,
                 label: t(`family.${f}`),
-                count: counts.get(f),
+                count: counts.get(f) ?? 0,
               })),
             ]}
             onChange={(v) => {

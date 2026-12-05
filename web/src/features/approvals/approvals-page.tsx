@@ -53,9 +53,9 @@ export function ApprovalsPage() {
         }
         action={a.demo ? <SimulateSheet cycle={cycle} shopName={names.shop} /> : null}
       />
-      {a.cycles.isError || a.cycle.isError ? (
+      {a.cycles.isError || a.cycle.isError || names.isError ? (
         <Panel>
-          <ErrorState onRetry={() => void a.cycles.refetch()} />
+          <ErrorState onRetry={() => void Promise.all([a.retry(), names.retry()])} />
         </Panel>
       ) : a.cycles.isPending || (!!a.latest && !cycle) || !names.ready ? (
         <Skeleton className="h-96 w-full rounded-card" />
@@ -68,7 +68,14 @@ export function ApprovalsPage() {
           <p role="status" className="text-title-medium text-on-surface">
             {t("summary", { asked: asked.length, answered, waiting })}
           </p>
-          <PhoneList rounds={rounds} rows={rows} shopName={names.shop} itemOf={(r) => itemFor(r)} locale={locale} />
+          <PhoneList
+            rounds={rounds}
+            rows={rows}
+            shopName={names.shop}
+            itemOf={(r) => itemFor(r)}
+            locale={locale}
+            simulatedLabel={tc("simulated")}
+          />
           <Panel className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-4xl text-left">
               <thead className="border-b border-outline-variant text-title-small text-on-surface-variant">
@@ -182,12 +189,14 @@ function PhoneList({
   shopName,
   itemOf,
   locale,
+  simulatedLabel,
 }: {
   rounds: number[];
   rows: ApprovalRow[];
   shopName: (id: string) => string;
   itemOf: (r: ApprovalRow) => string;
   locale: Locale;
+  simulatedLabel: string;
 }) {
   const t = useTranslations("approvals");
   return (
@@ -207,8 +216,16 @@ function PhoneList({
                     <p className="text-body-medium text-on-surface tabular-figures">
                       {r.kind === "give" ? t("give", { qty: r.qty, item: itemOf(r) }) : t("take", { qty: r.qty, item: itemOf(r) })}
                     </p>
-                    <p className="text-body-small text-on-surface-variant tabular-figures">
+                    <p className="flex flex-wrap items-center gap-x-1 text-body-small text-on-surface-variant tabular-figures">
                       {r.asked ? (r.whatsapp ? `${t("channelApp")}, ${t("channelWhatsapp")}` : t("channelApp")) : t("notAsked")}
+                      {r.whatsapp ? <Tag className="border-dashed">{simulatedLabel}</Tag> : null}
+                      {r.reminders > 0 ? (
+                        <span className="inline-flex items-center gap-1">
+                          {" · "}
+                          <BellRing aria-hidden className="size-3.5" />
+                          {t("reminders", { count: r.reminders })}
+                        </span>
+                      ) : null}
                       {" · "}
                       {clock(r.askedAt, locale)}
                       {r.answeredAt ? `, ${clock(r.answeredAt, locale)}` : ""}

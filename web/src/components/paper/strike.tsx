@@ -19,16 +19,19 @@ export function StrikeRewrite({
   to,
   className,
   label,
+  animate,
 }: {
   from: number | string;
   to: number | string;
   className?: string;
   label: string;
+  /** Set by a parent that saw the change happen (it mounts this only after the cut); otherwise a change of figure. */
+  animate?: boolean;
 }) {
   const reduce = useReducedMotion();
   const key = `${from}>${to}`;
   const [firstKey] = useState(key); // what was on screen at first paint: drawn at rest
-  const live = !reduce && key !== firstKey;
+  const live = !reduce && (animate ?? key !== firstKey);
 
   const s = paper.strike;
   return (

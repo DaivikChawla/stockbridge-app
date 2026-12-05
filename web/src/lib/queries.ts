@@ -111,13 +111,16 @@ export function useDocument(documentId: string | null) {
 export function useSimulateAnswer() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ requestId, acceptedQty }: { requestId: string; acceptedQty: number }) =>
+    // `key`: one per attempted answer, reused on retry, so a lost response replays instead of conflicting.
+    mutationFn: async ({ requestId, acceptedQty, key }: { requestId: string; acceptedQty: number; key: string }) =>
       unwrap(
         await api.POST("/v1/demo/requests/{request_id}/answer", {
-          params: { path: { request_id: requestId }, header: { "Idempotency-Key": idempotencyKey() } },
+          params: { path: { request_id: requestId }, header: { "Idempotency-Key": key } },
           body: { accepted_qty: acceptedQty },
         }),
       ),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["cycle"] }),
+    onSettled: () => {
+      for (const key of [["cycle"], ["cycles"], ["moves"], ["twin"]]) void qc.invalidateQueries({ queryKey: key });
+    },
   });
 }

@@ -86,7 +86,7 @@ describe("totals and rounds", () => {
   it("has one row per round with measured solve time and what changed", () => {
     const rows = roundRows(DONE);
     expect(rows.map((r) => r.round)).toEqual([1, 2]);
-    expect(rows[0]).toMatchObject({ moves: 5, asked: 9, declined: 1, partial: 1, carried: 0 });
+    expect(rows[0]).toMatchObject({ moves: 5, asked: 7, declined: 1, partial: 1, carried: 0 }); // 9 questions, 7 owners
     expect(rows[1]).toMatchObject({ moves: 2, asked: 2, carried: 2, triggers: 2 }); // Mahaveer's no, Manjunatha's 4 of 6
     expect(rows[0].triggers).toBe(0);
     expect(rows[1].solveMs).toBe(DONE.proposals.find((p) => p.round === 2)!.solve_ms);
@@ -109,7 +109,12 @@ describe("approvalRows", () => {
 
   it("works without the trace (the accountant)", () => {
     const rows = approvalRows({ ...DONE, trace: [], at_risk: [] });
-    expect(rows.every((r) => r.asked)).toBe(true);
+    // The two carried round-2 gives have no answer of their own: still "not asked again", and their yes is simulated.
+    expect(rows.filter((r) => !r.asked).map((r) => r.stamp)).toEqual([
+      { kind: "carried", simulated: true },
+      { kind: "carried", simulated: true },
+    ]);
+    expect(rows.filter((r) => r.asked)).toHaveLength(rows.length - 2);
     expect(buildBook({ ...DONE, trace: [], at_risk: [] })).toEqual([]);
   });
 });

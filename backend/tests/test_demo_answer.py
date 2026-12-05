@@ -86,9 +86,28 @@ async def test_commits_after_simulated_answers_say_so(seeded, client, login):
     commits = [t for t in trace if t["step"] == "commit"]
     assert commits and all("Simulated" in t["msg"] and "Both owners said yes" not in t["msg"] for t in commits)
     assert all(t["data"]["simulated"] is True for t in commits)
-    assert "Simulated" in trace[-1]["msg"] and trace[-1]["step"] == "done"
+    assert "Simulated" in trace[-1]["msg"] and trace[-1]["step"] == "done" and trace[-1]["data"]["simulated"] is True
+    assert "All owners answered" not in trace[-1]["msg"]
     detail = (await client.get(f"/v1/agent-cycles/{cid}", headers=admin)).json()
     assert all(r["simulated"] for r in detail["requests"] if r["accepted_qty"] is not None)
     async with sessionmaker()() as s:
         moves = (await s.exec(select(AuditEvent).where(AuditEvent.action == "move.approved"))).all()
         assert moves and all(a.detail["simulated"] is True for a in moves)
+
+
+async def test_simulated_no_is_not_remembered_and_never_reads_as_the_owners(seeded, client, login):
+    """A simulated no shapes only this cycle: no decline memory for later runs, and the owner's message says so."""
+    cid = await h.start(client, login)
+    take = next(r for r in await h.pending(cid) if r.kind == "take")
+    admin = await login(ADMIN)
+    res = await client.post(f"/v1/demo/requests/{take.id}/answer", headers=admin, json={"accepted_qty": 0})
+    assert res.status_code == 200 and res.json()["status"] == "declined" and res.json()["simulated"] is True
+    async with sessionmaker()() as s:
+        kept = (await s.exec(select(ShopMemory).where(ShopMemory.shop_id == take.shop_id,
+                                                      ShopMemory.kind.in_(("decline", "cap"))))).all()
+        assert kept == []
+    line = next(t for t in (await h.cycle(cid)).trace if t["data"].get("request_id") == str(take.id)
+                and t["step"] == "decline")
+    assert "Not remembered" in line["msg"] and "Remembered:" not in line["msg"]
+    msg = (await client.get(f"/v1/requests/{take.id}/message", headers=admin, params={"locale": "en"})).json()
+    assert msg["text"].startswith("Simulated:") and "You did not answer" in msg["text"]

@@ -82,9 +82,9 @@ export function LotsPage() {
           </>
         }
       />
-      {twin.isError ? (
+      {twin.isError || names.isError ? (
         <Panel>
-          <ErrorState onRetry={() => void twin.refetch()} />
+          <ErrorState onRetry={() => void Promise.all([twin.refetch(), names.retry()])} />
         </Panel>
       ) : !twin.data || !names.ready ? (
         <Skeleton className="h-96 w-full rounded-card" />
@@ -209,7 +209,8 @@ export function LotsPage() {
       <LotDrawer
         lot={open}
         twin={twin.data}
-        moves={moves.data ?? []}
+        // Only the latest run's plan: the route's move list also holds earlier cycles' moves.
+        moves={(moves.data ?? []).filter((m) => !a.cycle.data || a.cycle.data.moves.some((c) => c.id === m.id))}
         shopName={names.shop}
         onClose={() => setQuery({ lot: null })}
       />
