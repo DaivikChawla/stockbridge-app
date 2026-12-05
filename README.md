@@ -40,7 +40,7 @@ flowchart LR
 
 **1. Capture (shop app).**
 - An old phone at the counter hears the order ("bhaiya teen Parle-G ek Surf dena"). The UPI amount arrives at the same moment.
-- An LLM (Llama 3.3 70B on NVIDIA NIM) turns the speech into catalogue items. If no key is set, or the call fails, a rule parser takes over.
+- An LLM on NVIDIA NIM (the model set by `STOCKBRIDGE_MODEL`) turns the speech into catalogue items. If no key is set, or the call fails, a rule parser takes over.
 - **The amount is a checksum.** The agent lists every pack-size combination that fits what it heard:
   - exactly one adds up to the amount paid: the bill is saved;
   - several fit: the owner gets one question with one-tap answers;
@@ -151,7 +151,7 @@ don't answer 5%. Demand shifts suddenly on day 30. These are simulation results,
 
 ### Tests
 
-`pytest` runs 264 tests. The 136 database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
+`pytest` runs 273 tests (counted on 5 Dec, p28 gates). The 141 database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
 streams, push, idempotency) need a
 disposable Postgres in `TEST_DATABASE_URL` and are skipped without one (see [`backend/README.md`](backend/README.md)).
 The pure-core tests cover:
@@ -293,7 +293,7 @@ the team's CA checks them.
 
 ## AI tools used
 
-- **Llama 3.3 70B Instruct on NVIDIA NIM** (free developer API): turns counter speech into catalogue items at runtime. The model is set with `STOCKBRIDGE_MODEL` in `.env`.
+- **An LLM on NVIDIA NIM** (free developer API): turns counter speech into catalogue items at runtime. The model is set with `STOCKBRIDGE_MODEL` in `.env` (default in `backend/.env.example`); the eval results above were measured with that default.
 - **Lyzr agent** (when `LYZR_API_KEY` is set; not yet run live): answers an owner's questions about one request. Without it the NIM model answers with the same prompt and checks, and without that a template does. The trace says which.
 - **Sarvam Bulbul** (text to speech): reads requests and bill outcomes aloud in English or Hindi; audio cached per message.
 - **Google OR-Tools CP-SAT**: optimisation solver for the stock-movement plan (not generative AI).

@@ -31,7 +31,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
   - ADR-020 to ADR-023;
   - the tokens (`gen-tokens --check` passes);
   - the web and Android fonts and logo;
-  - every playbook prompt (all carry the v2 notice).
+  - every open playbook prompt, 18 to 34 (each carries the v2 notice).
 **Not done / next step:**
 - Daivik reviews and merges the PR.
 - **Optional:** wire `og.png` into the dashboard's Open Graph metadata (prompt 30 polish).

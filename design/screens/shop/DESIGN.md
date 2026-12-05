@@ -1,6 +1,6 @@
 # Shop app screens
 
-> **Old look (5 Dec 2026, ADR-021).** These boards use the p07 "Bahi v1" look and were made Hindi-first with Punjabi. **Build to design v2** (`design/v2/README.md`; tokens `design/tokens.json` v2.0.0; logo `design/brand/logo/`). Keep this screen inventory, its flows, states and copy; ignore the colours, type and shapes. Punjabi was removed (ADR-020) and the product is English-first.
+> **Old look (5 Dec 2026, ADR-021).** These boards use the p07 "Bahi v1" look and were made Hindi-first with Punjabi. **Build to design v2** (`design/v2/README.md`; tokens `design/tokens.json` v2.0.0; logo `design/brand/logo/`). Keep this screen inventory, its flows and states; ignore the colours, type and shapes. Shop, owner, place and distributor names and all numbers here are from the old Patiala demo: take them from the Bengaluru seed instead (`backend/app/seed/`, Route 4, Jayanagar to JP Nagar). Punjabi was removed (ADR-020) and the product is English-first.
 
 **Status:** v1, 27 Nov 2026 (prompt 08). Brand Bahi (`design/brand/BRAND.md`), tokens from prompt 07 (`design/tokens.json` → `web/src/styles/tokens.css`). Owner: Parv.
 
