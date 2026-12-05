@@ -1,13 +1,14 @@
+// Test helpers shared by the modules' unit tests: dispatcher rule, fakes and event fixtures.
 plugins {
-    alias(libs.plugins.android.library)
+    alias(libs.plugins.stockbridge.android.library)
 }
 
 android {
     namespace = "com.teamterra.stockbridge.core.testing"
-    compileSdk = libs.versions.compileSdk.get().toInt()
-    compileSdkMinor = libs.versions.compileSdkMinor.get().toInt()
+}
 
-    defaultConfig {
-        minSdk = libs.versions.minSdk.get().toInt()
-    }
+dependencies {
+    api(projects.core.model)
+    api(libs.junit)
+    api(libs.kotlinx.coroutines.test)
 }

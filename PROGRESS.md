@@ -16,6 +16,57 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-05 16:00 · p18 Android foundation (in progress) · Parv's Mac (Claude Code, autopilot A)
+**Branch / PR:** p18-android-foundation · no PR yet (stopped at 90% usage)
+**Done:**
+- **Plan and review:** `docs/reviews/2026-12-05-p18-plan.md`; reviews `-plan-codex.md` and `-plan-reviewer.md` (a fresh subagent, because `agy -p` gave no output twice: headless mode auto-denies its tool permission); decision `-plan-decision.md`. The decision file is the approved plan, with its changes.
+- **Gradle (configures with `./gradlew help`; not yet compiled):**
+  - the version catalog with current stable versions; KGP 2.4.21 on the root buildscript classpath over AGP 9.5's bundled 2.2.10;
+  - `build-logic/` with four convention plugins (application, library, compose, hilt);
+  - Spotless + ktlint, `lint.xml`, `.editorconfig`;
+  - module build files for every module, plus `:feature:debug` and the `:baselineprofile` scaffold.
+- **`core:network` sources (not compiled yet):** JSON setup, `ApiEndpoint`, `ApiResult`/`ApiError` + `safeApiCall`, `StoredSession`/`TokenStore`/`KeystoreTokenStore`, `AuthPlugin`, `SessionEvents`, `AuthApi`, and for the realtime stream `StreamProtocol`, `CursorStore`, `Backoff` and `StreamState`/`StreamHandler`.
+- **Fonts downloaded** (not yet in the repo) to `/Volumes/PARV/dev/stockbridge/cache/downloads/fonts-p18/`: Anek Latin and Anek Devanagari (variable), Kalam Bold, and the OFL licences.
+
+**Not done / next step (in this order):**
+1. Apply the plan-decision changes to the build:
+   - `lint.xml`: MissingTranslation becomes a warning; drop HardcodedText.
+   - Drop `room-ktx` and `isReturnDefaultValues`.
+   - Drop the KSP buildscript classpath line (keep the plugin alias).
+   - Add a `demo` build type (release-like, debug-signed, includes `feature:debug`, `matchingFallbacks` release).
+2. **Spike build:** `@HiltAndroidApp`, one Room `@Entity`, one `@HiltWorker`, then `./gradlew assembleDebug testDebugUnitTest`.
+3. **Write `EventStream`** (`core/network/.../realtime/`), per the plan-decision reconcile rules:
+   - a reader queues frames in a Channel;
+   - a snapshot runs on a cold `ready` or on `resync`;
+   - the cursor commits only after the handler returns;
+   - close codes come from `CloseCodes.action`;
+   - a watchdog reconnects after 35 s without a frame.
+
+   Then add `NetworkModule` (Hilt) and the MockWebServer tests.
+4. **`core:data`:**
+   - the Room outbox: each row keyed by server, user and scope; per-kind order; 4xx final; 409 request_closed counts as rejected;
+   - `OutboxWorker` with an in-process flush on network return and when the stream goes Live;
+   - `SettingsRepository` (environment, demo mode, theme), `NetworkMonitor`, and `RealtimeRepository` with a process-lifecycle stop and start;
+   - `core:testing` fakes.
+5. **Design system:**
+   - copy the fonts to `core/designsystem/src/main/res/font/`;
+   - update `scripts/gen-tokens.mjs` so `StockbridgeFonts` uses them and each role takes its family by `width`; check that `node scripts/gen-tokens.mjs --check` still passes;
+   - add the trimmed component set, the `ComponentCatalogue` and one multipreview annotation.
+6. **App shells:**
+   - `MainActivity` (AppCompat, splash, edge-to-edge, predictive back) and type-safe nav placeholders from `design/screens/*/DESIGN.md`;
+   - settings for language and theme;
+   - launcher icons from `design/brand/app-icons/` (shop on haldi, delivery on white);
+   - remove the WorkManager initializer.
+7. Write the debug menu.
+8. CI: add `spotlessCheck` and `build-logic/**` paths, plus a grep that blocks literals in `Text(`.
+9. Run the gates and take emulator screenshots (AVD `stockbridge`, via adb) into `docs/screens/android/`.
+10. Run the PR review, write ADR-023 and the PROGRESS entry, rebase on main (c2 may change the contract, so regenerate it), then open the PR.
+
+**Decisions:** see `docs/reviews/2026-12-05-p18-plan-decision.md`. ADR-023 (KGP override, Keystore token store, Room 2.8, debug and demo build split, FCM deferred to 22) is still to be written.
+**Gates:** none run yet. Only Gradle configuration succeeded.
+**Blockers / questions for Daivik:**
+- HUMAN (Parv): `backend/.env` lines, or a reachable backend URL, for the real WebSocket check.
+- HUMAN (Amogh/Parv): S24 time for the install and the haptics and predictive-back checks.
 ## 2026-12-05 16:20 · c2 Bengaluru demo (ADR-021) + eval re-run · Daivik's Mac (Claude Code, autopilot W)
 **Branch / PR:** c2-bengaluru-demo · #55
 **Done:**
