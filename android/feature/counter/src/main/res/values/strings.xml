@@ -115,4 +115,6 @@
     <string name="counter_app_paytm">Paytm</string>
     <string name="counter_app_bhim">BHIM</string>
     <string name="counter_app_simulated">Simulated</string>
+    <string name="counter_basket_letters">A B C D E F G H</string>
+    <string name="counter_stopped_recognizer_permission">The phone\'s speech service has no microphone access. Check it in Android settings, then Start.</string>
 </resources>

@@ -70,7 +70,7 @@ class CounterRepositoryTest {
 
         override suspend fun update(id: Long, state: OutboxState, attempts: Int, errorCode: String?, now: Long) = Unit
 
-        override suspend fun clearBody(id: Long) = Unit
+        override suspend fun finish(id: Long, state: OutboxState, attempts: Int, errorCode: String?, now: Long) = Unit
 
         override fun observe(scopeKind: String, scopeId: String): Flow<List<OutboxEntity>> = rows
 
@@ -246,5 +246,68 @@ class CounterRepositoryTest {
         assertEquals(Gate.Allowed, repository(Consents(live = true)).alertsGate())
         tokens.clear()
         assertEquals(Gate.SignedOut, repository().alertsGate())
+    }
+
+    @Test
+    fun wordsTheServerAlreadyHasAreNotPairedAgainOffline() = runTest {
+        val repo = repository()
+        runCurrent()
+        answer = { req ->
+            if (req.url.encodedPath.endsWith(
+                    "/heard"
+                )
+            ) {
+                respondJson("""{"counter":{"lines":[]},"parser":"llm","timings_ms":{}}""")
+            } else {
+                respondJson("{}")
+            }
+        }
+        repo.onFinal("one Bournvita", "dv-1")
+        runCurrent()
+        offline = true
+        repo.onAlert(gpay, testScheduler.currentTime, "hash-eeeeeeeeeeeeeeee")
+        runCurrent()
+        assertTrue(dao.rows.value.isEmpty())
+        assertTrue(repo.state.value.outcome is Outcome.WaitingForWords)
+    }
+
+    @Test
+    fun aHeldPaymentIsSentWhenTheNetworkReturns() = runTest {
+        val repo = repository()
+        runCurrent()
+        offline = true
+        repo.onAlert(gpay, testScheduler.currentTime, "hash-ffffffffffffffff")
+        runCurrent()
+        offline = false
+        answer = { respondJson("""{"status":"waiting","payment_id":"p9","amount_paise":31300,"upi_app":"gpay"}""") }
+        advanceTimeBy(6_000)
+        runCurrent()
+        assertEquals("p9", repo.state.value.payment?.paymentId)
+        val keys = requests.filter { it.url.encodedPath == "/v1/payments/notification" }.map { it.headers["Idempotency-Key"] }
+        assertEquals("the retry reuses the first key", 1, keys.toSet().size)
+    }
+
+    @Test
+    fun aCashCloseThatTimedOutIsReplayedOnTheSameCallWithTheSameKey() = runTest {
+        answer = { req ->
+            if (req.url.encodedPath == "/v1/counter/shop-1") {
+                respondJson(
+                    """{"session_id":"cs","status":"open","cash_total_paise":2800,
+                       "lines":[{"id":"l1","qty":1,"candidates":["tata_salt_1kg"],"parser":"llm","heard_at":"2026-12-05T10:00:00Z"}]}"""
+                )
+            } else {
+                respondJson("{}")
+            }
+        }
+        val repo = repository()
+        runCurrent()
+        offline = true
+        repo.closeCash()
+        runCurrent()
+        val row = dao.rows.value.single()
+        assertEquals("/v1/counter/shop-1/close", row.path)
+        assertEquals(requests.last { it.url.encodedPath.endsWith("/close") }.headers["Idempotency-Key"], row.idempotencyKey)
+        assertTrue(row.bodyJson.contains("\"line_ids\":[\"l1\"]"))
+        assertTrue(repo.state.value.outcome is Outcome.Queued)
     }
 }

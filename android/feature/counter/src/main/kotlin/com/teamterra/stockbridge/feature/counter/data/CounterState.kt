@@ -22,8 +22,11 @@ data class PaymentView(
 /** A credit from an app whose alert shape is not yet checked on a device: the owner confirms it first. */
 data class UnverifiedPayment(val amountPaise: Long, val app: UpiApp, val postedAtMillis: Long, val hash: String)
 
-/** A bill made on the phone with no network: words and payment paired here, sent by the outbox later. */
-data class QueuedSale(val amountPaise: Long?, val words: String, val cash: Boolean)
+/**
+ * A bill made on the phone with no network: words and payment paired here, sent by the outbox later. [createdAt] is
+ * the bill's `client_created_at`, so the sale the server makes from it can be told apart from any other.
+ */
+data class QueuedSale(val amountPaise: Long?, val words: String, val cash: Boolean, val createdAt: String = "")
 
 /** The owner's tap on a basket, held for the undo window before it is sent. */
 data class Chosen(val saleId: String, val line: Int?, val itemId: String?, val confirm: Boolean?, val atMillis: Long)
@@ -149,6 +152,9 @@ sealed interface CounterEvent {
 
     /** The owner starts the next customer (or the bill on screen is finished). */
     data object NextCustomer : CounterEvent
+
+    /** Words are kept on the phone for the pool window only (privacy and the server's matching window). */
+    data class Prune(val now: Long) : CounterEvent
 }
 
 fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event) {
@@ -195,7 +201,16 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
     is CounterEvent.SaleShown -> state.copy(sale = event.sale, chosen = null, problem = null)
 
     is CounterEvent.QueuedDelivered ->
-        if (state.queued != null) state.copy(queued = null, sale = event.sale, chosen = null) else state
+        if (state.queued != null && sameInstant(state.queued.createdAt, event.sale.clientCreatedAt)) {
+            state.copy(queued = null, sale = event.sale, chosen = null)
+        } else {
+            state
+        }
+
+    is CounterEvent.Prune -> {
+        val kept = state.words.filter { event.now - it.atMillis <= CounterRules.POOL_MS }
+        if (kept.size == state.words.size) state else state.copy(words = kept)
+    }
 
     is CounterEvent.UnverifiedArrived -> state.copy(unverified = event.payment)
 
@@ -209,6 +224,13 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
     is CounterEvent.Problem -> state.copy(problem = event.problem)
 
     CounterEvent.NextCustomer -> state.nextCustomer()
+}
+
+/** Two ISO times for the same instant ("…Z" from the phone, "…+00:00" or with microseconds from the server). */
+internal fun sameInstant(a: String, b: String): Boolean {
+    val x = runCatching { java.time.OffsetDateTime.parse(a).toInstant().toEpochMilli() }.getOrNull() ?: return false
+    val y = runCatching { java.time.OffsetDateTime.parse(b).toInstant().toEpochMilli() }.getOrNull() ?: return false
+    return x == y
 }
 
 /** A bill on screen is done: saved, flagged, queued, or paid with nothing heard past the window. */

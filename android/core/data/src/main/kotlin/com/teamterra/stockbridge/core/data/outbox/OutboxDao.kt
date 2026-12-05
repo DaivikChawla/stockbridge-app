@@ -17,9 +17,14 @@ interface OutboxDao {
     @Query("UPDATE outbox SET state = :state, attempts = :attempts, lastErrorCode = :errorCode, updatedAt = :now WHERE id = :id")
     suspend fun update(id: Long, state: OutboxState, attempts: Int, errorCode: String?, now: Long)
 
-    /** Once the server has a row, its body (which can hold heard words) is not kept on the phone. */
-    @Query("UPDATE outbox SET bodyJson = '' WHERE id = :id")
-    suspend fun clearBody(id: Long)
+    /**
+     * A row is done (sent, rejected or failed for good): its state and, in the same statement, its body is blanked,
+     * since a body can hold words heard at the counter.
+     */
+    @Query(
+        "UPDATE outbox SET state = :state, attempts = :attempts, lastErrorCode = :errorCode, updatedAt = :now, bodyJson = '' WHERE id = :id"
+    )
+    suspend fun finish(id: Long, state: OutboxState, attempts: Int, errorCode: String?, now: Long)
 
     @Query("SELECT * FROM outbox WHERE scopeKind = :scopeKind AND scopeId = :scopeId ORDER BY id DESC")
     fun observe(scopeKind: String, scopeId: String): Flow<List<OutboxEntity>>

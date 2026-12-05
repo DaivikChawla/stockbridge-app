@@ -31,7 +31,9 @@ data class CounterUi(
     val micConsent: Boolean = false,
     val alertsConsent: Boolean = false,
     val demo: Boolean = false,
-    val waitingToSend: Int = 0
+    val waitingToSend: Int = 0,
+    /** The owner pressed Stop (here or in the drawer): listening waits for their Start. */
+    val stoppedByOwner: Boolean = false
 ) {
     /** Auto runs only with the owner's live microphone consent (server truth), whatever the saved mode says. */
     val auto: Boolean get() = mode == CounterMode.Auto && micConsent
@@ -120,6 +122,16 @@ constructor(
     }
 
     override fun priceOf(itemId: String): Long? = repository.priceOf(itemId)
+
+    /** The owner's Start: a Stop no longer holds. */
+    fun ownerStarts() {
+        repository.stoppedByOwner.value = false
+    }
+
+    /** Android refused to start the service (the app was not in the foreground). */
+    fun startRefused() {
+        repository.listen.value = ListenStatus.Stopped(com.teamterra.stockbridge.feature.counter.speech.StopReason.StartNotAllowed)
+    }
 
     override fun onCleared() {
         // A tap still inside its undo window is sent rather than lost.

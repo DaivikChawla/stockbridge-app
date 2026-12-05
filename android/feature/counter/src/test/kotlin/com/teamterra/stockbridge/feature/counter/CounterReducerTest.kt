@@ -144,4 +144,23 @@ class CounterReducerTest {
         val s = fold(words("one Bournvita", "u1"), CounterEvent.ShopChanged("shop-2"))
         assertEquals(CounterState(shopId = "shop-2"), s)
     }
+
+    @Test
+    fun onlyTheQueuedBillsOwnSaleReplacesWillSend() {
+        val queued = fold(CounterEvent.SaleQueued(QueuedSale(31300, "one Bournvita", cash = false, createdAt = "2026-12-05T10:16:00Z")))
+        val other =
+            reduce(
+                queued,
+                CounterEvent.QueuedDelivered(sale("saved", id = "other").copy(clientCreatedAt = "2026-12-05T10:20:00.000000+00:00"))
+            )
+        assertTrue(other.outcome is Outcome.Queued)
+        val mine = reduce(queued, CounterEvent.QueuedDelivered(sale("saved").copy(clientCreatedAt = "2026-12-05T10:16:00.000000+00:00")))
+        assertTrue(mine.outcome is Outcome.Saved)
+    }
+
+    @Test
+    fun wordsAreForgottenAfterThePoolWindow() {
+        val s = fold(words("one Bournvita", "u1", at = 0), words("two Parle-G", "u2", at = 100_000))
+        assertEquals(listOf("u2"), reduce(s, CounterEvent.Prune(CounterRules.POOL_MS + 1)).words.map { it.utteranceId })
+    }
 }

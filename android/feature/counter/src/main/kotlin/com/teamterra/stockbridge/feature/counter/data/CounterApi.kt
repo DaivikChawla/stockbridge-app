@@ -68,5 +68,7 @@ class CounterApi(private val client: HttpClient, private val endpoint: ApiEndpoi
         const val SALES_PATH = "/v1/sales"
 
         fun answerPath(saleId: String) = "/v1/sales/$saleId/answer"
+
+        fun closePath(shopId: String) = "/v1/counter/$shopId/close"
     }
 }

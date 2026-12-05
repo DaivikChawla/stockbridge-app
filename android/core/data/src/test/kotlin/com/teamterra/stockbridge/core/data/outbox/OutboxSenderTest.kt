@@ -30,8 +30,17 @@ private class FakeOutboxDao : OutboxDao {
         rows.value = rows.value.map { if (it.id == id) it.copy(state = state, attempts = attempts, lastErrorCode = errorCode) else it }
     }
 
-    override suspend fun clearBody(id: Long) {
-        rows.value = rows.value.map { if (it.id == id) it.copy(bodyJson = "") else it }
+    override suspend fun finish(id: Long, state: OutboxState, attempts: Int, errorCode: String?, now: Long) {
+        rows.value =
+            rows.value.map {
+                if (it.id ==
+                    id
+                ) {
+                    it.copy(state = state, attempts = attempts, lastErrorCode = errorCode, bodyJson = "")
+                } else {
+                    it
+                }
+            }
     }
 
     override fun observe(scopeKind: String, scopeId: String): Flow<List<OutboxEntity>> = rows
@@ -179,5 +188,14 @@ class OutboxSenderTest {
         assertEquals(OutboxState.Pending, dao.state(b))
         assertEquals("{}", dao.rows.value.first { it.id == b }.bodyJson)
         assertTrue(result.retryLater)
+    }
+
+    @Test
+    fun aRowThatFailedForGoodKeepsNoBody() = runTest {
+        val a = row()
+        answers += http(422, "idempotency_mismatch")
+        sender.drain()
+        assertEquals(OutboxState.Failed, dao.state(a))
+        assertEquals("", dao.rows.value.first { it.id == a }.bodyJson)
     }
 }

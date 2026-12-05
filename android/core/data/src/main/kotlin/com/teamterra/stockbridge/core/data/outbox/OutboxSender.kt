@@ -46,12 +46,11 @@ class OutboxSender(
             val attempts = row.attempts + 1
             when (val outcome = classify(transport.send(row, session))) {
                 Outcome.Sent -> {
-                    dao.update(row.id, OutboxState.Sent, attempts, null, clock())
-                    dao.clearBody(row.id)
+                    dao.finish(row.id, OutboxState.Sent, attempts, null, clock())
                     sent++
                 }
 
-                is Outcome.Final -> dao.update(row.id, outcome.state, attempts, outcome.code, clock())
+                is Outcome.Final -> dao.finish(row.id, outcome.state, attempts, outcome.code, clock())
 
                 is Outcome.RetryKind -> {
                     dao.update(row.id, OutboxState.Pending, attempts, outcome.code, clock())

@@ -7,7 +7,6 @@ import android.service.notification.StatusBarNotification
 import com.teamterra.stockbridge.core.data.di.ApplicationScope
 import com.teamterra.stockbridge.feature.counter.data.CounterRepository
 import com.teamterra.stockbridge.feature.counter.data.CounterRules
-import com.teamterra.stockbridge.feature.counter.data.Gate
 import com.teamterra.stockbridge.feature.counter.upi.UpiAlert
 import com.teamterra.stockbridge.feature.counter.upi.UpiParser
 import com.teamterra.stockbridge.feature.counter.upi.notificationHash
@@ -15,8 +14,6 @@ import com.teamterra.stockbridge.shop.BuildConfig
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -37,11 +34,11 @@ class PaymentAlertListener : NotificationListenerService() {
     lateinit var scope: CoroutineScope
 
     override fun onListenerConnected() {
-        connected.value = true
+        counter.listenerConnected.value = true
     }
 
     override fun onListenerDisconnected() {
-        connected.value = false
+        counter.listenerConnected.value = false
         // Samsung can unbind a listener under memory pressure: ask to be bound again.
         requestRebind(ComponentName(this, PaymentAlertListener::class.java))
     }
@@ -51,7 +48,8 @@ class PaymentAlertListener : NotificationListenerService() {
         if (!UpiParser.watches(sbn.packageName, ALLOW_SHELL)) return
         if (System.currentTimeMillis() - sbn.postTime > CounterRules.STALE_ALERT_MS) return // a re-post, not a sale now
         scope.launch {
-            if (counter.alertsGate() != Gate.Allowed) return@launch
+            // Bound to the shop the consent was checked for; the session can't change between check and post.
+            val shop = counter.alertsShop() ?: return@launch
             val n = sbn.notification ?: return@launch
             val extras = n.extras
             val alert =
@@ -65,16 +63,11 @@ class PaymentAlertListener : NotificationListenerService() {
                 )
             val credit = UpiParser.parse(alert, ALLOW_SHELL) ?: return@launch
             val hash = notificationHash(credit.app, credit.amountPaise, credit.ref ?: sbn.key, if (credit.ref != null) 0 else n.`when`)
-            counter.onAlert(credit, sbn.postTime, hash)
+            counter.onAlert(credit, sbn.postTime, hash, forShop = shop)
         }
     }
 
-    companion object {
-        private val ALLOW_SHELL = BuildConfig.DEBUG
-
-        private val connected = MutableStateFlow(false)
-
-        /** Whether Android has this listener bound now (it can be granted in Settings yet unbound). */
-        val isConnected: StateFlow<Boolean> = connected
+    private companion object {
+        val ALLOW_SHELL = BuildConfig.DEBUG
     }
 }

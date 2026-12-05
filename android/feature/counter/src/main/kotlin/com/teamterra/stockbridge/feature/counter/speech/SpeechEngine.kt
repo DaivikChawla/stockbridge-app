@@ -7,7 +7,18 @@ import kotlinx.coroutines.flow.Flow
 enum class EngineLabel { OnDevice, PhoneService, Sarvam }
 
 /** Why listening stopped on its own. */
-enum class StopReason { NoPermission, NoConsent, SignedOut, NoRecognizer, Failing, StartNotAllowed, NotAllowedHere }
+enum class StopReason {
+    NoPermission,
+
+    /** The speech service itself was refused the mic (not our permission): waits for the owner's Start. */
+    RecognizerPermission,
+    NoConsent,
+    SignedOut,
+    NoRecognizer,
+    Failing,
+    StartNotAllowed,
+    NotAllowedHere
+}
 
 /** What one engine reports. Words are passed on, never logged or stored. */
 sealed interface SpeechEvent {
@@ -23,7 +34,7 @@ sealed interface SpeechEvent {
     /** A final result the server already has (Sarvam socket), then what it made of it. */
     data class SocketFinal(val text: String, val utteranceId: String) : SpeechEvent
 
-    data class Parsed(val out: HeardOut) : SpeechEvent
+    data class Parsed(val utteranceId: String?, val out: HeardOut) : SpeechEvent
 
     /** Sarvam can't be used now: switch to the device engine. */
     data class Fallback(val reason: String) : SpeechEvent

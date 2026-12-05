@@ -73,6 +73,12 @@ class CounterService : Service() {
 
             ACTION_RESUME -> if (engine == null && repository.listen.value != ListenStatus.Off) resume()
 
+            ACTION_STOP -> {
+                // The owner's Stop, from the screen or the drawer: nothing restarts listening until they press Start.
+                repository.stoppedByOwner.value = true
+                stop(null)
+            }
+
             else -> stop(null)
         }
         return START_NOT_STICKY
@@ -146,7 +152,7 @@ class CounterService : Service() {
 
                     is SpeechEvent.SocketFinal -> repository.onSocketFinal(e.text, e.utteranceId)
 
-                    is SpeechEvent.Parsed -> repository.onSocketParsed(e.out)
+                    is SpeechEvent.Parsed -> repository.onSocketParsed(e.utteranceId, e.out)
 
                     is SpeechEvent.Fallback -> fallback = true
 
@@ -242,9 +248,14 @@ class CounterService : Service() {
         const val ACTION_RESUME = "com.teamterra.stockbridge.counter.RESUME"
         const val ACTION_STOP = "com.teamterra.stockbridge.counter.STOP"
 
-        /** Call only from the visible Counter screen. */
-        fun start(context: Context) {
+        /** Call only from the visible Counter screen. False if Android refused to start it (not in the foreground). */
+        fun start(context: Context): Boolean = try {
             context.startForegroundService(Intent(context, CounterService::class.java).setAction(ACTION_START))
+            true
+        } catch (_: IllegalStateException) {
+            false // ForegroundServiceStartNotAllowedException on Android 12+
+        } catch (_: SecurityException) {
+            false
         }
 
         fun send(context: Context, action: String) {

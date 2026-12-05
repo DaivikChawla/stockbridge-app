@@ -35,6 +35,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the listener or the service needs to know before it captures anything. */
 enum class Gate { Allowed, SignedOut, NoConsent }
@@ -78,6 +81,17 @@ class CounterRepository(
     /** Set by the counter service: listening, paused, or stopped and why. */
     val listen = MutableStateFlow<ListenStatus>(ListenStatus.Off)
 
+    /** The owner pressed Stop (screen or notification): nothing starts listening again until they press Start. */
+    val stoppedByOwner = MutableStateFlow(false)
+
+    /** Whether Android has the payment-alert listener bound now (granted in Settings is not the same as bound). */
+    val listenerConnected = MutableStateFlow(false)
+
+    private val pairing = Mutex()
+    private val waitingToAsk = ArrayDeque<UnverifiedPayment>()
+    private val undoLock = Any()
+    private var undoSending = false
+
     private val recent = ArrayDeque<String>()
     private var undo: Job? = null
 
@@ -92,6 +106,12 @@ class CounterRepository(
             }
         }
         scope.launch { events.collect(::onEvent) }
+        scope.launch {
+            while (true) {
+                delay(PRUNE_MS)
+                dispatch(CounterEvent.Prune(clock()))
+            }
+        }
     }
 
     fun dispatch(event: CounterEvent) = mutable.update { reduce(it, event) }
@@ -121,14 +141,15 @@ class CounterRepository(
     /** Payment alerts may be read only with the owner's live notification consent, checked on the server. */
     suspend fun alertsGate(): Gate = gate { it.alertsAllowed }
 
-    suspend fun micGate(): Gate = gate { it.micAllowed }
+    /** The shop the last [Gate.Allowed] answer was for: an alert is posted for that shop only. */
+    suspend fun alertsShop(): String? = if (alertsGate() == Gate.Allowed) tokens.current()?.shopIds?.firstOrNull() else null
 
     private suspend fun gate(allowed: (com.teamterra.stockbridge.core.data.consent.ConsentState) -> Boolean): Gate {
         val shop = tokens.current()?.shopIds?.firstOrNull() ?: return Gate.SignedOut
         val now = consents.state.value
         if (now.loaded && now.shopId == shop) return if (allowed(now)) Gate.Allowed else Gate.NoConsent
-        // Cold start (the listener woke the process): read once. Unknown or offline means no.
-        val read = consents.refresh(shop)
+        // Cold start (the listener woke the process): read once, briefly. Unknown, slow or offline means no.
+        val read = withTimeoutOrNull(GATE_TIMEOUT_MS) { consents.refresh(shop) }
         return if (read is ApiResult.Ok && allowed(read.value)) Gate.Allowed else Gate.NoConsent
     }
 
@@ -149,11 +170,10 @@ class CounterRepository(
         }
     }
 
-    /** Sarvam path: the socket's final transcript (already on the server), then its `items.parsed`. */
-    fun onSocketFinal(text: String, utteranceId: String) =
-        dispatch(CounterEvent.WordsHeard(HeardWords(text, clock(), utteranceId, sent = true)))
+    /** Sarvam path: the socket's final transcript; it counts as on the server once its `items.parsed` arrives. */
+    fun onSocketFinal(text: String, utteranceId: String) = dispatch(CounterEvent.WordsHeard(HeardWords(text, clock(), utteranceId)))
 
-    fun onSocketParsed(out: HeardOut) = applied(null, out)
+    fun onSocketParsed(utteranceId: String?, out: HeardOut) = applied(utteranceId, out)
 
     private fun applied(utteranceId: String?, out: HeardOut) {
         dispatch(CounterEvent.HeardApplied(utteranceId, out))
@@ -166,10 +186,21 @@ class CounterRepository(
      * From the listener, already parsed (only app, amount, time and digest leave the callback). A verified shape is
      * posted at once; any other waits for the owner's Yes.
      */
-    fun onAlert(credit: UpiCredit, postedAtMillis: Long, hash: String) {
+    fun onAlert(credit: UpiCredit, postedAtMillis: Long, hash: String, forShop: String? = shopId) {
+        if (forShop == null || forShop != shopId) return // the session changed while the alert was checked
         if (!remember(hash)) return
         if (!credit.verified) {
-            dispatch(CounterEvent.UnverifiedArrived(UnverifiedPayment(credit.amountPaise, credit.app, postedAtMillis, hash)))
+            val u = UnverifiedPayment(credit.amountPaise, credit.app, postedAtMillis, hash)
+            // One question at a time; a second unverified credit waits for the owner's answer to the first.
+            synchronized(waitingToAsk) {
+                if (mutable.value.unverified ==
+                    null
+                ) {
+                    dispatch(CounterEvent.UnverifiedArrived(u))
+                } else {
+                    waitingToAsk.addLast(u)
+                }
+            }
             return
         }
         post(PaymentView(credit.amountPaise, credit.app.wire, credit.app == UpiApp.Simulated, postedAtMillis, hash))
@@ -177,7 +208,10 @@ class CounterRepository(
 
     fun answerUnverified(yes: Boolean) {
         val u = mutable.value.unverified ?: return
-        dispatch(CounterEvent.UnverifiedDismissed)
+        synchronized(waitingToAsk) {
+            dispatch(CounterEvent.UnverifiedDismissed)
+            waitingToAsk.removeFirstOrNull()?.let { dispatch(CounterEvent.UnverifiedArrived(it)) }
+        }
         if (yes) post(PaymentView(u.amountPaise, u.app.wire, simulated = false, atMillis = u.postedAtMillis, hash = u.hash))
     }
 
@@ -203,10 +237,38 @@ class CounterRepository(
                 is ApiResult.Failure ->
                     if (r.error.isNetwork()) {
                         dispatch(CounterEvent.PaymentHeld(view))
+                        expireWait(view.hash)
                         pairOffline()
+                        retryHeld(shop, view, key, body)
                     } else {
+                        forget(view.hash) // a refused post may be tried again if Android posts the alert again
                         problem(r.error)
                     }
+            }
+        }
+    }
+
+    /**
+     * A payment held on the phone is sent again while the customer can still be at the counter (the server's 30 s
+     * window). If words arrive offline first, [pairOffline] makes the bill instead; either way it is sent once.
+     */
+    private suspend fun retryHeld(shop: String, view: PaymentView, key: String, body: PaymentIn) {
+        while (clock() - view.atMillis <= CounterRules.WORDS_AFTER_PAYMENT_MS) {
+            delay(HELD_RETRY_MS)
+            val held = pairing.withLock {
+                val s = mutable.value
+                s.shopId == shop && s.payment?.hash == view.hash && s.payment.paymentId == null && s.queued == null && s.sale == null
+            }
+            if (!held) return
+            val r = api.payment(body, key)
+            if (r is ApiResult.Ok) {
+                pairing.withLock { if (mutable.value.queued == null) dispatch(CounterEvent.PaymentPosted(view, r.value)) }
+                if (r.value.sale?.status in SAVED) loadShelf(shop)
+                return
+            }
+            if (r is ApiResult.Failure && !r.error.isNetwork()) {
+                problem(r.error)
+                return
             }
         }
     }
@@ -218,14 +280,23 @@ class CounterRepository(
         }
     }
 
-    /** No network: a held payment and the words heard before it become one bill in the outbox. */
-    private suspend fun pairOffline() {
+    /**
+     * No network: a held payment and the words heard for it become one bill in the outbox. Only words the server never
+     * got, heard from two minutes before the payment to 30 s after it, so a later customer's words never join it.
+     * One pairing at a time; the screen says "Will send when online" only once the row is saved.
+     */
+    private suspend fun pairOffline() = pairing.withLock {
         val s = mutable.value
-        val shop = s.shopId ?: return
-        val pay = s.payment?.takeIf { it.paymentId == null && s.sale == null && s.queued == null } ?: return
-        val words = s.words.filter { clock() - it.atMillis <= CounterRules.POOL_MS }
-        if (words.isEmpty()) return
+        val shop = s.shopId ?: return@withLock
+        val pay = s.payment?.takeIf { it.paymentId == null && s.sale == null && s.queued == null } ?: return@withLock
+        val words =
+            s.words.filter {
+                !it.sent && it.atMillis >= pay.atMillis - CounterRules.POOL_MS &&
+                    it.atMillis <= pay.atMillis + CounterRules.WORDS_AFTER_PAYMENT_MS
+            }
+        if (words.isEmpty()) return@withLock
         val text = words.joinToString(", ") { it.text }.take(MAX_TEXT)
+        val created = iso(pay.atMillis)
         val body =
             ManualSaleIn(
                 shopId = shop,
@@ -234,39 +305,48 @@ class CounterRepository(
                 paymentSource = if (pay.simulated) "simulated_upi" else "upi",
                 notificationHash = pay.hash,
                 upiApp = pay.app,
-                clientCreatedAt = iso(pay.atMillis)
+                clientCreatedAt = created
             )
         val key = UUID.nameUUIDFromBytes("sale|$shop|${pay.hash}".toByteArray()).toString()
-        outbox.enqueue(OutboxKind.Sale, CounterApi.SALES_PATH, json(body), OutboxScope.shop(shop), idempotencyKey = key)
-        dispatch(CounterEvent.SaleQueued(QueuedSale(pay.amountPaise, text, cash = false)))
+        val row = outbox.enqueue(OutboxKind.Sale, CounterApi.SALES_PATH, json(body), OutboxScope.shop(shop), idempotencyKey = key)
+        if (row != null) dispatch(CounterEvent.SaleQueued(QueuedSale(pay.amountPaise, text, cash = false, createdAt = created)))
     }
 
     // ---------------------------------------------------------------- the owner's taps
 
     /** A basket or Yes/No: shown as chosen at once, sent after the undo window (or sooner, see [sendChosenNow]). */
-    fun choose(chosen: Chosen) {
+    fun choose(chosen: Chosen) = synchronized(undoLock) {
         undo?.cancel()
         dispatch(CounterEvent.Chose(chosen))
+        undoSending = false
         undo =
             scope.launch {
                 delay(CounterRules.UNDO_MS)
-                send(chosen)
+                if (startSending()) send(chosen)
             }
     }
 
-    /** "Wrong one? Reopen": nothing was sent yet. */
-    fun reopen() {
+    /** "Wrong one? Reopen": nothing was sent yet. Too late once the answer is on its way. */
+    fun reopen() = synchronized(undoLock) {
+        if (undoSending) return@synchronized
         undo?.cancel()
         undo = null
         dispatch(CounterEvent.Chose(null))
     }
 
     /** The screen is going away or a new payment came: send the pending tap now rather than lose it. */
-    fun sendChosenNow() {
-        val c = mutable.value.chosen ?: return
-        if (undo?.isActive != true) return
+    fun sendChosenNow() = synchronized(undoLock) {
+        val c = mutable.value.chosen ?: return@synchronized
+        if (undo?.isActive != true || undoSending) return@synchronized
         undo?.cancel()
+        undoSending = true
         undo = scope.launch { send(c) }
+    }
+
+    private fun startSending(): Boolean = synchronized(undoLock) {
+        if (undoSending) return@synchronized false
+        undoSending = true
+        true
     }
 
     private suspend fun send(c: Chosen) {
@@ -313,35 +393,52 @@ class CounterRepository(
             val total = s.counter?.cashTotalPaise
             val unsent = s.unsentWords(clock())
             if (unsent.isEmpty() && lines.isNotEmpty() && total != null) {
+                // The server's own lines: close them, and on a lost answer replay the same call with the same key,
+                // so a close that landed is never billed twice.
                 val key = UUID.randomUUID().toString()
-                when (val r = api.closeCash(shop, CounterClose(true, lines.map { it.id }, total), key)) {
+                val body = CounterClose(true, lines.map { it.id }, total)
+                when (val r = api.closeCash(shop, body, key)) {
                     is ApiResult.Ok -> {
                         dispatch(CounterEvent.SaleShown(r.value))
                         loadShelf(shop)
                     }
 
-                    is ApiResult.Failure ->
-                        if (r.error is ApiError.Http && (r.error as ApiError.Http).status == CONFLICT) {
-                            (api.counter(shop) as? ApiResult.Ok)?.let { dispatch(CounterEvent.CounterLoaded(it.value)) }
-                        } else if (r.error.isNetwork()) {
-                            queueCash(shop, s.words)
-                        } else {
-                            problem(r.error)
+                    is ApiResult.Failure -> {
+                        val e = r.error
+                        when {
+                            e is ApiError.Http && e.status == CONFLICT ->
+                                (api.counter(shop) as? ApiResult.Ok)?.let { dispatch(CounterEvent.CounterLoaded(it.value)) }
+
+                            e.isNetwork() -> {
+                                val created = iso(clock())
+                                val row =
+                                    outbox.enqueue(
+                                        OutboxKind.Sale,
+                                        CounterApi.closePath(shop),
+                                        StockbridgeJson.encodeToString(CounterClose.serializer(), body),
+                                        OutboxScope.shop(shop),
+                                        idempotencyKey = key
+                                    )
+                                if (row != null) dispatch(CounterEvent.SaleQueued(QueuedSale(null, "", cash = true, createdAt = created)))
+                            }
+
+                            else -> problem(e)
                         }
+                    }
                 }
-            } else if (s.words.isNotEmpty()) {
-                queueCash(shop, s.words)
+            } else if (unsent.isNotEmpty()) {
+                queueCash(shop, unsent)
             }
         }
     }
 
-    private suspend fun queueCash(shop: String, words: List<HeardWords>) {
-        val recentWords = words.filter { clock() - it.atMillis <= CounterRules.POOL_MS }
-        if (recentWords.isEmpty()) return
-        val text = recentWords.joinToString(", ") { it.text }.take(MAX_TEXT)
-        val body = ManualSaleIn(shopId = shop, text = text, paymentSource = "cash", ownerConfirmed = true, clientCreatedAt = iso(clock()))
-        outbox.enqueue(OutboxKind.Sale, CounterApi.SALES_PATH, json(body), OutboxScope.shop(shop))
-        dispatch(CounterEvent.SaleQueued(QueuedSale(null, text, cash = true)))
+    /** Words the server never got, said to be cash: one owner-confirmed cash bill in the outbox. */
+    private suspend fun queueCash(shop: String, words: List<HeardWords>) = pairing.withLock {
+        val text = words.joinToString(", ") { it.text }.take(MAX_TEXT)
+        val created = iso(clock())
+        val body = ManualSaleIn(shopId = shop, text = text, paymentSource = "cash", ownerConfirmed = true, clientCreatedAt = created)
+        val row = outbox.enqueue(OutboxKind.Sale, CounterApi.SALES_PATH, json(body), OutboxScope.shop(shop))
+        if (row != null) dispatch(CounterEvent.SaleQueued(QueuedSale(null, text, cash = true, createdAt = created)))
     }
 
     fun nextCustomer() {
@@ -385,7 +482,11 @@ class CounterRepository(
                 else -> CounterProblem.ServerError
             }
         dispatch(CounterEvent.Problem(p))
+        // The server says consent is off: read it again, so the counter service's gate stops the mic at once.
+        if (p == CounterProblem.ConsentOff) shopId?.let { scope.launch { consents.refresh(it) } }
     }
+
+    private fun forget(hash: String) = synchronized(recent) { recent.remove(hash) }
 
     /** False if this notification was already handled (an update or a re-post). */
     private fun remember(hash: String): Boolean = synchronized(recent) {
@@ -405,6 +506,9 @@ class CounterRepository(
         private const val FORBIDDEN = 403
         private const val RECENT = 64
         private const val MAX_TEXT = 500
+        private const val PRUNE_MS = 30_000L
+        private const val HELD_RETRY_MS = 5_000L
+        private const val GATE_TIMEOUT_MS = 5_000L
 
         fun newUtteranceId(): String = "dv-" + UUID.randomUUID().toString().replace("-", "").take(UTTERANCE_CHARS)
 

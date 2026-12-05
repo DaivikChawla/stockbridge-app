@@ -125,8 +125,6 @@ fun CounterRoute(nav: CounterNav, vm: CounterViewModel = hiltViewModel()) {
     }
     var listenerOn by remember { mutableStateOf(context.listenerEnabled()) }
     var resumed by remember { mutableStateOf(false) }
-    // The owner's Stop holds until they tap Start again; the screen never restarts listening by itself after it.
-    var userStopped by rememberSaveable { mutableStateOf(false) }
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { micGranted = it }
     val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifyGranted = it }
 
@@ -137,11 +135,13 @@ fun CounterRoute(nav: CounterNav, vm: CounterViewModel = hiltViewModel()) {
         onPauseOrDispose { resumed = false }
     }
     val canListen = ui.auto && micGranted
-    LaunchedEffect(resumed, canListen, ui.listen, userStopped) {
+    LaunchedEffect(resumed, canListen, ui.listen, ui.stoppedByOwner) {
         // Off, or stopped by a gate that has since opened again (Manual back to Auto, consent back on). A stop for
-        // a failing recognizer waits for the owner's Start, so the screen never loops on it.
+        // a failing recognizer, and the owner's own Stop (screen or drawer), wait for Start, so nothing loops.
         val stale = (ui.listen as? ListenStatus.Stopped)?.reason in RESTARTABLE
-        if (resumed && canListen && !userStopped && (ui.listen == ListenStatus.Off || stale)) CounterService.start(context)
+        if (resumed && canListen && !ui.stoppedByOwner && (ui.listen == ListenStatus.Off || stale)) {
+            if (!CounterService.start(context)) vm.startRefused()
+        }
     }
 
     val gates =
@@ -157,13 +157,10 @@ fun CounterRoute(nav: CounterNav, vm: CounterViewModel = hiltViewModel()) {
             canStart = canListen,
             pause = { CounterService.send(context, CounterService.ACTION_PAUSE) },
             resume = { CounterService.send(context, CounterService.ACTION_RESUME) },
-            stop = {
-                userStopped = true
-                CounterService.send(context, CounterService.ACTION_STOP)
-            },
+            stop = { CounterService.send(context, CounterService.ACTION_STOP) },
             start = {
-                userStopped = false
-                if (canListen) CounterService.start(context)
+                vm.ownerStarts()
+                if (canListen && !CounterService.start(context)) vm.startRefused()
             },
             allowMic = { askMic.launch(Manifest.permission.RECORD_AUDIO) },
             allowNotify = {
@@ -403,7 +400,7 @@ private fun OutcomeSection(ui: CounterUi, actions: CounterActions, nav: CounterN
     val asked = remember { mutableStateMapOf<String, List<Basket>>() }
     val enter = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val exit = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.m), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.m)) {
         s.payment?.let { PaymentHeader(it) }
         Heard(ui)
         AnimatedContent(
@@ -414,7 +411,13 @@ private fun OutcomeSection(ui: CounterUi, actions: CounterActions, nav: CounterN
             },
             label = "outcome"
         ) { outcome ->
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+            // Only the outcome is a live region, not the words being heard, so TalkBack reads each result once.
+            Column(
+                verticalArrangement = Arrangement.spacedBy(spacing.m),
+                modifier = Modifier.semantics {
+                    liveRegion = LiveRegionMode.Polite
+                }
+            ) {
                 when (outcome) {
                     Outcome.Idle -> Idle()
                     Outcome.Listening -> Listening(ui, actions)
@@ -573,7 +576,7 @@ private fun Ask(ui: CounterUi, sale: SaleOut, q: Question, actions: CounterActio
         }
         if (q.leftOut.isNotEmpty()) {
             Text(
-                stringResource(R.string.counter_left_out, q.leftOut.joinToString(", ") { it.heard ?: "?" }),
+                stringResource(R.string.counter_left_out, q.leftOut.mapNotNull { it.heard }.joinToString(", ")),
                 style = MaterialTheme.typography.bodyMedium,
                 color = StockbridgeTheme.colors.inkSoft
             )
@@ -635,7 +638,7 @@ private fun BasketRow(ui: CounterUi, drawn: List<Basket>, chosenItem: String?, p
                 else -> ChitState.SetAside
             }
         BasketChit(
-            stringResource(R.string.counter_basket, ('A' + i).toString()),
+            stringResource(R.string.counter_basket, basketLetter(i)),
             b.lines,
             { label(ui, it) },
             state,
@@ -856,6 +859,13 @@ private fun DemoTools(ui: CounterUi, actions: CounterActions) {
 
 // ---------------------------------------------------------------- helpers
 
+/** Basket names come from resources (A, B, C in English; क, ख, ग in Hindi). */
+@Composable
+private fun basketLetter(i: Int): String {
+    val letters = stringResource(R.string.counter_basket_letters).split(' ')
+    return letters.getOrElse(i) { (i + 1).toString() }
+}
+
 private fun label(ui: CounterUi, itemId: String): String = ui.shop.catalogue[itemId]?.let { "${it.name} ${it.pack}" } ?: itemId
 
 @Composable
@@ -871,6 +881,7 @@ private fun appName(wire: String): String = stringResource(
 
 private fun stopText(r: StopReason): Int = when (r) {
     StopReason.NoPermission -> R.string.counter_stopped_permission
+    StopReason.RecognizerPermission -> R.string.counter_stopped_recognizer_permission
     StopReason.NoConsent -> R.string.counter_stopped_consent
     StopReason.SignedOut -> R.string.counter_stopped_signed_out
     StopReason.NoRecognizer -> R.string.counter_stopped_no_recognizer

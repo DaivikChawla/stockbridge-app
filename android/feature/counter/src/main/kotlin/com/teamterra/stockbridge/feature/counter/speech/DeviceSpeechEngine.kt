@@ -29,7 +29,8 @@ class DeviceSpeechEngine(private val context: Context, private val languageTag: 
             close()
             return@callbackFlow
         }
-        val recognizer =
+        var usingOnDevice = onDevice
+        var recognizer =
             if (onDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
             } else {
@@ -52,7 +53,8 @@ class DeviceSpeechEngine(private val context: Context, private val languageTag: 
             handler.postDelayed(listen, delayMs)
         }
 
-        recognizer.setRecognitionListener(
+        lateinit var listener: RecognitionListener
+        listener =
             object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) = Unit
 
@@ -82,9 +84,30 @@ class DeviceSpeechEngine(private val context: Context, private val languageTag: 
                     trySend(SpeechEvent.Speaking(false))
                     when (error) {
                         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
-                            trySend(SpeechEvent.Stopped(StopReason.NoPermission))
+                            // The speech service was refused the mic: a restart would hit the same wall.
+                            trySend(SpeechEvent.Stopped(StopReason.RecognizerPermission))
                             close()
                         }
+
+                        ERROR_LANGUAGE_NOT_SUPPORTED, ERROR_LANGUAGE_UNAVAILABLE ->
+                            if (usingOnDevice) {
+                                // No on-device pack for this language: the phone's speech service takes over, and
+                                // the screen says so. The download is asked for, for next time.
+                                if (Build.VERSION.SDK_INT >=
+                                    Build.VERSION_CODES.TIRAMISU
+                                ) {
+                                    runCatching { recognizer.triggerModelDownload(intent) }
+                                }
+                                recognizer.destroy()
+                                usingOnDevice = false
+                                recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+                                recognizer.setRecognitionListener(listener)
+                                trySend(SpeechEvent.Ready(EngineLabel.PhoneService))
+                                again(RESTART_MS)
+                            } else {
+                                trySend(SpeechEvent.Stopped(StopReason.NoRecognizer))
+                                close()
+                            }
 
                         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> again(RESTART_MS)
 
@@ -102,7 +125,7 @@ class DeviceSpeechEngine(private val context: Context, private val languageTag: 
 
                 override fun onEvent(eventType: Int, params: Bundle?) = Unit
             }
-        )
+        recognizer.setRecognitionListener(listener)
         trySend(SpeechEvent.Ready(if (onDevice) EngineLabel.OnDevice else EngineLabel.PhoneService))
         recognizer.startListening(intent)
         awaitClose {
@@ -121,5 +144,9 @@ class DeviceSpeechEngine(private val context: Context, private val languageTag: 
         const val MAX_BACKOFF_MS = 10_000L
         const val MAX_SHIFT = 5
         const val MAX_FAILURES = 8
+
+        // SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED and ERROR_LANGUAGE_UNAVAILABLE (Android 12+).
+        const val ERROR_LANGUAGE_NOT_SUPPORTED = 12
+        const val ERROR_LANGUAGE_UNAVAILABLE = 13
     }
 }

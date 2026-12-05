@@ -12,6 +12,7 @@ import com.teamterra.stockbridge.core.network.ApiEndpoint
 import com.teamterra.stockbridge.core.network.StockbridgeJson
 import com.teamterra.stockbridge.core.network.auth.TokenStore
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
@@ -20,7 +21,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -97,8 +98,10 @@ class SarvamSpeechEngine(
             return@channelFlow
         }
         val url = endpoint.baseUrl().trimEnd('/').replaceFirst("http", "ws") + "/v1/ws/speech/$shopId"
+        var session: DefaultClientWebSocketSession? = null
         try {
             client.webSocket(url) {
+                session = this
                 send(
                     Frame.Text(
                         buildJsonObject {
@@ -114,59 +117,69 @@ class SarvamSpeechEngine(
                     return@webSocket
                 }
                 this@channelFlow.send(SpeechEvent.Ready(EngineLabel.Sarvam))
-                val reader = launch { for (frame in incoming) if (frame is Frame.Text) handle(this@channelFlow, frame.readText()) }
-                val gate = vad()
-                var wasSpeaking = false
-                audio.frames().collect { frame ->
-                    val step = gate.process(frame)
-                    for (f in step.send) send(Frame.Binary(true, f.toLittleEndian()))
-                    if (step.ended) send(Frame.Text("""{"type":"flush"}"""))
-                    if (step.speaking != wasSpeaking) {
-                        wasSpeaking = step.speaking
-                        this@channelFlow.send(SpeechEvent.Speaking(step.speaking))
+                // The mic runs only as long as the socket: when the server closes it, the audio stops too.
+                val audioJob =
+                    launch {
+                        val gate = vad()
+                        var wasSpeaking = false
+                        audio.frames().collect { frame ->
+                            val step = gate.process(frame)
+                            for (f in step.send) send(Frame.Binary(true, f.toLittleEndian()))
+                            if (step.ended) send(Frame.Text("""{"type":"flush"}"""))
+                            if (step.speaking != wasSpeaking) {
+                                wasSpeaking = step.speaking
+                                this@channelFlow.send(SpeechEvent.Speaking(step.speaking))
+                            }
+                        }
+                    }
+                var lastFinal: String? = null
+                for (frame in incoming) {
+                    if (frame !is Frame.Text) continue
+                    val m = message(frame.readText()) ?: continue
+                    when (m.str("type")) {
+                        "transcript.partial" -> m.str("text")?.let { this@channelFlow.send(SpeechEvent.Partial(it)) }
+
+                        "transcript.final" -> {
+                            val t = m.str("text") ?: continue
+                            lastFinal = m.str("utterance_id") ?: continue
+                            this@channelFlow.send(SpeechEvent.SocketFinal(t, lastFinal))
+                        }
+
+                        "items.parsed" ->
+                            runCatching { StockbridgeJson.decodeFromJsonElement(HeardOut.serializer(), m) }.getOrNull()?.let {
+                                this@channelFlow.send(SpeechEvent.Parsed(lastFinal, it))
+                            }
+
+                        "fallback" -> {
+                            audioJob.cancel()
+                            this@channelFlow.send(SpeechEvent.Fallback(m.str("reason") ?: "fallback"))
+                            return@webSocket
+                        }
+
+                        else -> Unit // "error": the server keeps going; the screen shows the counter as it is
                     }
                 }
-                reader.cancel()
-                closeReason.await()?.let { reasonFor(it) }?.let { this@channelFlow.send(SpeechEvent.Stopped(it)) }
+                audioJob.cancel()
+                stopFor(closeReason.await())?.let { this@channelFlow.send(it) }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // The socket could not open or dropped (network, server, Android 17's local-network block): the device
-            // engine takes over. PCM is never replayed.
-            send(SpeechEvent.Fallback("unreachable"))
+            // A 4401/4403/4404 close (token, consent or shop) stops listening; anything else (network, server,
+            // Android 17's local-network block) hands over to the device engine. PCM is never replayed.
+            val reason = withTimeoutOrNull(CLOSE_WAIT_MS) { session?.closeReason?.await() }
+            send(stopFor(reason) ?: SpeechEvent.Fallback("unreachable"))
         }
     }.flowOn(Dispatchers.IO)
-
-    private suspend fun handle(out: ProducerScope<SpeechEvent>, text: String) {
-        val m = message(text) ?: return
-        when (m.str("type")) {
-            "transcript.partial" -> m.str("text")?.let { out.send(SpeechEvent.Partial(it)) }
-
-            "transcript.final" -> {
-                val t = m.str("text") ?: return
-                out.send(SpeechEvent.SocketFinal(t, m.str("utterance_id") ?: return))
-            }
-
-            "items.parsed" ->
-                runCatching { StockbridgeJson.decodeFromJsonElement(HeardOut.serializer(), m) }.getOrNull()?.let {
-                    out.send(SpeechEvent.Parsed(it))
-                }
-
-            "fallback" -> out.send(SpeechEvent.Fallback(m.str("reason") ?: "fallback"))
-
-            else -> Unit // "error": the server keeps going; the screen shows the counter as it is
-        }
-    }
 
     private fun message(text: String): JsonObject? = runCatching { StockbridgeJson.parseToJsonElement(text).jsonObject }.getOrNull()
 
     private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.jsonPrimitive?.content
 
-    private fun reasonFor(r: CloseReason): StopReason? = when (r.code.toInt()) {
-        CLOSE_TOKEN -> StopReason.SignedOut
-        CLOSE_FORBIDDEN -> StopReason.NoConsent
-        CLOSE_NOT_FOUND -> StopReason.NotAllowedHere
+    private fun stopFor(r: CloseReason?): SpeechEvent.Stopped? = when (r?.code?.toInt()) {
+        CLOSE_TOKEN -> SpeechEvent.Stopped(StopReason.SignedOut)
+        CLOSE_FORBIDDEN -> SpeechEvent.Stopped(StopReason.NoConsent)
+        CLOSE_NOT_FOUND -> SpeechEvent.Stopped(StopReason.NotAllowedHere)
         else -> null
     }
 
@@ -174,6 +187,7 @@ class SarvamSpeechEngine(
         const val CLOSE_TOKEN = 4401
         const val CLOSE_FORBIDDEN = 4403
         const val CLOSE_NOT_FOUND = 4404
+        const val CLOSE_WAIT_MS = 1_000L
     }
 }
 

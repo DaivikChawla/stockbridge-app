@@ -92,4 +92,6 @@
     <string name="counter_simulate_amount">रकम ₹ में</string>
     <string name="counter_said">जो बोला गया, लिखें</string>
     <string name="counter_send_said">शब्द भेजें</string>
+    <string name="counter_basket_letters">क ख ग घ ङ च छ ज</string>
+    <string name="counter_stopped_recognizer_permission">फ़ोन की स्पीच सर्विस को माइक्रोफ़ोन नहीं मिला। Android सेटिंग्स देखें, फिर शुरू करें।</string>
 </resources>
