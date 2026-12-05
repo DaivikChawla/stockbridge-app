@@ -1,5 +1,7 @@
 # Delivery app strings
 
+> **Out of date (5 Dec 2026).** These strings were written for the p08 to p10 mock-ups, Hindi-first with Punjabi. Punjabi was removed (ADR-020) and the product is English-first. The live strings are the app resources (`values/`, `values-hi/`) and `web/messages/en.json`; those win.
+
 Generated from `src/strings.js` by `node design/screens/delivery/src/strings-md.mjs`. Do not edit by hand.
 
 **Hindi and Punjabi need native review** before they ship. Punjabi is written for the shared strings and the three language-variant screens (Today, Route, Stop count); "–" means not written yet (prompt 18 adds it to `values-pa/`). Keys become Android string names as `<screen>_<key>`.

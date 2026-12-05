@@ -16,6 +16,31 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-05 20:45 · c3 repo audit (design v2 everywhere) · Daivik's Mac (Claude Code)
+**Branch / PR:** c3-repo-audit · PR (see below), not merged
+**Done:**
+- **README:**
+  - the header now names Tech4Bharat GAVS 2026 and problem 5.1 (it still said Homingo Hack Days) and shows the st-bridge wordmark;
+  - a new **Design** section with three v2 boards and a pointer to the live export;
+  - the repo-layout rows for `web/`, `android/` and `design/` are current.
+- **`design/README.md`** rewritten for v2. It had no v2 pointer and listed `references/` and `specs/`, which don't exist.
+- **"Old look" notices (ADR-021)** added to `design/COMPONENTS.md`, `design/FIGMA.md`, `design/brand/CONTRAST.md` and the six `design/screens/*/DESIGN.md` and `STRINGS.md` files. Each says what still holds and what to ignore.
+- **Share image:** `design/brand/web/og.png` redrawn in v2 (paper rules, munim-red margin, st-bridge wordmark, Anek and Kalam). The source is `design/brand/og.html`. The v1 `og.svg` (ink blue, Fraunces, Gurmukhi) is removed.
+- **Already current (checked):**
+  - AGENTS.md section 6;
+  - ADR-020 to ADR-023;
+  - the tokens (`gen-tokens --check` passes);
+  - the web and Android fonts and logo;
+  - every open playbook prompt, 18 to 34 (each carries the v2 notice).
+**Not done / next step:**
+- Daivik reviews and merges the PR.
+- **Optional:** wire `og.png` into the dashboard's Open Graph metadata (prompt 30 polish).
+**Decisions:** none new.
+**Gates:** docs and images only, no code touched. `node scripts/gen-tokens.mjs --check` ✓.
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-12-05 20:30 · p28 dashboard agent trace · Daivik's Mac (Claude Code, autopilot W)
 **Branch / PR:** p28-dashboard-agent-trace · #59
 **Done:**

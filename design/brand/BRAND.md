@@ -17,7 +17,7 @@ What is in this folder:
 | `logo/` | `mark.svg`, `mark-mono.svg`, `mark-reversed.svg`, `wordmark.svg`, `lockup.svg` |
 | `app-icons/shop/`, `app-icons/delivery/` | Adaptive icon layers as SVG (108 × 108 canvas) |
 | `app-icons/android/` | The same layers as Android vector drawables, plus monochrome layers for themed icons |
-| `web/favicon.svg`, `web/og.svg`, `web/og.png` | Favicon and the 1200 × 630 share image |
+| `web/favicon.svg`, `web/og.png` (source `og.html`) | Favicon and the 1200 × 630 share image (both redrawn in design v2 on 5 Dec) |
 | `assets.html`, `previews/assets.png` | Mark at 16 to 96 px, lockup, both app icons under circle and squircle masks |
 
 **To switch direction:** set `"chosen"` in `directions.json` to `dhoop` or `tijori`, run `python3 design/brand/tools/build.py`, and re-run prompt 07. The logo and icons use only the primary, brand and surface colours, so they recolour with a find-and-replace of three hex values.
