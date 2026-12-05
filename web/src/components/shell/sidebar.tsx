@@ -5,19 +5,21 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { sessionStore } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 import { Brand } from "./brand";
-import { NAV } from "./nav";
+import { homeFor, NAV } from "./nav";
 
 /** Sidebar at 1280 px and up; a rail of icons from 768 px (DESIGN.md "Layout"). */
 export function Sidebar() {
   const t = useTranslations("nav");
   const path = usePathname();
+  const role = sessionStore.use()?.me.user.role;
   return (
     <aside className="sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-outline-variant bg-surface-container-low md:flex md:w-20 xl:w-64">
       <div className="flex h-20 items-center px-6 md:justify-center md:px-0 xl:justify-start xl:px-6">
-        <Link href="/overview" className="rounded-small outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Link href={homeFor(role)} className="rounded-small outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <Brand compact className="xl:hidden" />
           <Brand className="hidden xl:inline-flex" />
         </Link>

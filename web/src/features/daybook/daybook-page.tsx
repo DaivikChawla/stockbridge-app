@@ -1,0 +1,252 @@
+"use client";
+
+import {
+  Ban,
+  Bookmark,
+  ChevronDown,
+  ListOrdered,
+  MessageSquareText,
+  NotebookPen,
+  RefreshCw,
+  Reply,
+  ScanSearch,
+  Stamp,
+  Truck,
+  type LucideIcon,
+} from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { useId, useMemo, useState } from "react";
+
+import { EmptyState, ErrorState } from "@/components/common/feedback";
+import { Panel } from "@/components/common/panel";
+import { SyntheticTag, Tag } from "@/components/common/tag";
+import { Hand } from "@/components/paper/hand";
+import { Segmented } from "@/components/paper/segmented";
+import { Skeleton } from "@/components/ui/skeleton";
+import { FAMILIES, familyOf, traceGroups, type Family } from "@/lib/agent";
+import type { TraceLine } from "@/lib/api/types";
+import { clock, rupees, type Locale } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { dashboardSprings } from "@/styles/motion";
+
+import { PageHead } from "../agent/page-head";
+import { useLatestCycle, useNames } from "../agent/use-agent";
+
+const ICON: Record<Family, LucideIcon> = {
+  detect: ScanSearch,
+  refuse: Ban,
+  plan: ListOrdered,
+  ask: MessageSquareText,
+  answer: Reply,
+  remember: Bookmark,
+  replan: RefreshCw,
+  commit: Stamp,
+  route: Truck,
+};
+
+type Names = ReturnType<typeof useNames>;
+
+/**
+ * The day book (prompt 28 item 3; design v2 "the day book"). One job: read what the agent did, in the order it
+ * did it, grouped by round. Printed facts in ink; each line's verb in the agent's red hand.
+ */
+export function DaybookPage() {
+  const t = useTranslations("daybook");
+  const locale = useLocale() as Locale;
+  const format = useFormatter();
+  const a = useLatestCycle();
+  const names = useNames(a.routeId);
+  const params = useSearchParams();
+  const router = useRouter();
+  const path = usePathname();
+  const cycle = a.cycle.data;
+  const trace = useMemo(() => cycle?.trace ?? [], [cycle]);
+
+  const show = params.get("show");
+  const filter: Family | "all" = (FAMILIES as readonly string[]).includes(show ?? "") ? (show as Family) : "all";
+  const counts = useMemo(() => {
+    const c = new Map<string, number>();
+    for (const l of trace) {
+      const f = familyOf(l.step);
+      if (f) c.set(f, (c.get(f) ?? 0) + 1);
+    }
+    return c;
+  }, [trace]);
+  const groups = useMemo(
+    () =>
+      traceGroups(trace)
+        .map((g) => ({ ...g, lines: g.lines.filter((l) => filter === "all" || familyOf(l.step) === filter) }))
+        .filter((g) => g.lines.length > 0),
+    [trace, filter],
+  );
+
+  return (
+    <div className="mx-auto flex max-w-screen-lg flex-col gap-6 pt-6">
+      <PageHead
+        title={t("title")}
+        subtitle={
+          <>
+            {a.latest
+              ? t("run", {
+                  time: format.dateTime(new Date(a.latest.started_at ?? a.latest.created_at), {
+                    weekday: "short",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  }),
+                })
+              : t("subtitle")}
+            {a.synthetic ? <SyntheticTag /> : null}
+          </>
+        }
+      />
+      {a.isAccountant ? (
+        <Panel>
+          <EmptyState icon={NotebookPen} title={t("hiddenRole")} />
+        </Panel>
+      ) : a.cycles.isError || a.cycle.isError ? (
+        <Panel>
+          <ErrorState onRetry={() => void a.cycles.refetch()} />
+        </Panel>
+      ) : a.cycles.isPending || (!!a.latest && !cycle) || !names.ready ? (
+        <Skeleton className="h-96 w-full rounded-card" />
+      ) : trace.length === 0 ? (
+        <Panel>
+          <EmptyState icon={NotebookPen} title={t("empty")} />
+        </Panel>
+      ) : (
+        <>
+          <Segmented
+            label={t("filterLabel")}
+            value={filter}
+            options={[
+              { value: "all" as const, label: t("all"), count: trace.length },
+              ...FAMILIES.filter((f) => counts.get(f)).map((f) => ({
+                value: f,
+                label: t(`family.${f}`),
+                count: counts.get(f),
+              })),
+            ]}
+            onChange={(v) => {
+              const q = new URLSearchParams(params.toString());
+              if (v === "all") q.delete("show");
+              else q.set("show", v);
+              const s = q.toString();
+              router.replace(s ? `${path}?${s}` : path, { scroll: false });
+            }}
+          />
+          {groups.length === 0 ? (
+            <p className="text-body-large text-on-surface-variant">{t("emptyFilter")}</p>
+          ) : (
+            groups.map((g) => (
+              <Panel key={`${g.round}-${g.lines[0].index}`} aria-label={g.round ? t("round", { round: g.round }) : t("noRound")}>
+                <h2 className="border-b border-outline-variant px-5 py-3 font-wide text-title-large font-extrabold text-on-surface">
+                  {g.round ? t("round", { round: g.round }) : t("noRound")}
+                </h2>
+                <ol>
+                  <AnimatePresence initial={false}>
+                    {g.lines.map((l) => (
+                      <Line key={l.index} line={l} locale={locale} names={names} />
+                    ))}
+                  </AnimatePresence>
+                </ol>
+              </Panel>
+            ))
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Line({ line, locale, names }: { line: TraceLine; locale: Locale; names: Names }) {
+  const t = useTranslations("daybook");
+  const tc = useTranslations("common");
+  const reduce = useReducedMotion();
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const family = familyOf(line.step);
+  const Icon = family ? ICON[family] : NotebookPen;
+  const facts = factsOf(line, t, locale, names);
+  const simulated = (line.data as { simulated?: unknown } | undefined)?.simulated === true;
+  return (
+    <motion.li
+      layout={!reduce}
+      initial={reduce ? false : { opacity: 0, y: -6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={dashboardSprings.spatialDefault}
+      className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 border-b border-rule px-5 py-4 last:border-b-0"
+    >
+      <span className="mt-1 flex size-10 items-center justify-center rounded-medium bg-surface-container-high text-on-surface">
+        <Icon aria-hidden className="size-5" />
+      </span>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <Hand as="span">{family ? t(`family.${family}`) : line.step}</Hand>
+          <time dateTime={line.at} className="font-code text-label-large text-on-surface-variant">
+            {Number.isNaN(Date.parse(line.at)) ? line.at : clock(line.at, locale)}
+          </time>
+        </div>
+        <p className="mt-1 max-w-prose text-body-large text-on-surface">{line.msg}</p>
+        {simulated ? <Tag className="mt-2 border-dashed">{tc("simulated")}</Tag> : null}
+        {facts.length > 0 ? (
+          <>
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={id}
+              onClick={() => setOpen((o) => !o)}
+              className="mt-1 inline-flex h-touch-target items-center gap-1 rounded-small text-label-large text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChevronDown aria-hidden className={cn("size-5 transition-transform duration-(--sb-duration-short)", open && "rotate-180")} />
+              {open ? t("hideDetails") : t("details")}
+            </button>
+            {open ? (
+              <ul id={id} className="mt-1 flex flex-col border-l-2 border-rule pl-4">
+                {facts.map((f) => (
+                  <li key={f} className="py-1 text-body-medium text-on-surface-variant tabular-figures">
+                    {f}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </>
+        ) : null}
+      </div>
+    </motion.li>
+  );
+}
+
+type Moved = { qty?: unknown; item_id?: unknown; from_shop?: unknown; to_shop?: unknown };
+
+/** The readable facts behind a line (never raw JSON): solve time, the moves, the value, the drafts. */
+function factsOf(
+  line: TraceLine,
+  t: ReturnType<typeof useTranslations<"daybook">>,
+  locale: Locale,
+  names: Names,
+): string[] {
+  const d = (line.data ?? {}) as Record<string, unknown>;
+  const out: string[] = [];
+  if (typeof d.solve_ms === "number") {
+    const solver = d.solver === "cp_sat" || d.solver === "greedy" ? t(`solver.${d.solver}`) : t("solver.cp_sat");
+    out.push(t("factSolve", { ms: d.solve_ms, solver }));
+  }
+  if (Array.isArray(d.moves)) {
+    for (const m of d.moves as Moved[]) {
+      if (typeof m.qty !== "number" || typeof m.item_id !== "string") continue;
+      out.push(
+        t("factMove", {
+          qty: m.qty,
+          item: names.item(m.item_id),
+          from: typeof m.from_shop === "string" ? names.shop(m.from_shop) : "",
+          to: typeof m.to_shop === "string" ? names.shop(m.to_shop) : "",
+        }),
+      );
+    }
+  }
+  if (typeof d.value_at_risk_paise === "number") out.push(t("factValue", { amount: rupees(d.value_at_risk_paise, locale) }));
+  if (Array.isArray(d.documents) && d.documents.length) out.push(t("factDocuments", { count: d.documents.length }));
+  return out;
+}

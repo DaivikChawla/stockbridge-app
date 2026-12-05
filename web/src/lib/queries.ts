@@ -92,3 +92,32 @@ export function useRunAgent(routeId: string | null) {
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.cycles(routeId ?? "") }),
   });
 }
+
+/** One document draft (the claim slip shows its own number and amount). */
+export function useDocument(documentId: string | null) {
+  return useQuery({
+    queryKey: ["document", documentId ?? ""],
+    enabled: !!documentId,
+    queryFn: async () =>
+      unwrap(await api.GET("/v1/documents/{document_id}", { params: { path: { document_id: documentId! } } })),
+    staleTime: 60_000,
+  });
+}
+
+/**
+ * Demo mode only: answer for an owner from the dashboard (**Simulated**; recorded as the admin's answer, never the
+ * owner's). Progress then arrives as live events like any answer.
+ */
+export function useSimulateAnswer() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ requestId, acceptedQty }: { requestId: string; acceptedQty: number }) =>
+      unwrap(
+        await api.POST("/v1/demo/requests/{request_id}/answer", {
+          params: { path: { request_id: requestId }, header: { "Idempotency-Key": idempotencyKey() } },
+          body: { accepted_qty: acceptedQty },
+        }),
+      ),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["cycle"] }),
+  });
+}
