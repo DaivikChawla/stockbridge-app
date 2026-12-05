@@ -38,7 +38,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 **Not done / next step:**
 - c2 (Bengaluru seed) can start.
-- After merge, run `alembic upgrade head` on Supabase **before** starting the new API build.
+- After merge: stop the old API and demo resets, run `alembic upgrade head` on Supabase (0005), then start the new build.
 - HUMAN: re-run the evals with `NVIDIA_API_KEY` (see HUMAN_NEEDED).
 
 **Decisions:** no new ADR (this carries out ADR-020). Kept on purpose:
@@ -48,11 +48,11 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 Reasons: `docs/reviews/2026-12-05-c1-plan-decision.md`.
 **Gates:**
-- backend: ruff ✓ · pytest 127 passed, 136 DB tests skipped locally (no Postgres; CI runs them)
+- backend: ruff ✓ · pytest 128 passed, 136 DB tests skipped locally (no Postgres; CI runs them)
 - web: lint ✓ · typecheck ✓ · vitest 22 ✓ · build ✓ · Playwright language menu 1440/390, light and dark ✓
 - tokens `--check` ✓ · contract regenerated
 - android: not run locally (no SDK on this Mac), so CI only
-- review: codex ✓, agy ✓ (plan and PR)
+- review: codex ✓, agy ✓ on the plan and the PR; PR fixes in `docs/reviews/2026-12-05-c1-pr-decision.md`
 
 **Blockers / questions for Daivik:** none.
 

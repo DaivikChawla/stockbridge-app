@@ -61,8 +61,8 @@ file-read tools", and that run is the one saved. Under autopilot, this review is
 - **A CHECK on `shop.languages` (Gemini).** Rejected as scope creep. The API enum already validates input. The
   migration cleans the existing rows.
 - **Rollout order on the shared Supabase database (both).** Taken as a PR note: run `alembic upgrade head` on
-  Supabase before starting the new API build. Old code keeps working after the upgrade, because it just never
-  meets a `pa` row.
+  Supabase before starting the new API build. Corrected in the PR review: stop the old API and demo resets first,
+  because old code can write `pa` again (see `2026-12-05-c1-pr-decision.md`).
 - **Change the synthetic generator now (`veerji`, `te`).** Not done. It would shift the RNG stream and silently
   invalidate the LLM column, which cannot be re-measured without the key. It is part of the HUMAN re-run item.
 
