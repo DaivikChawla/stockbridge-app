@@ -152,7 +152,7 @@ fun BasketChit(
         )
     val content: @Composable () -> Unit = {
         Box {
-            Column(Modifier.padding(start = spacing.m, end = spacing.m, top = spacing.m, bottom = spacing.l)) {
+            Column(Modifier.padding(start = spacing.s, end = spacing.s, top = spacing.m, bottom = spacing.l)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     photo?.let { Image(painterResource(it), contentDescription = null, modifier = Modifier.size(spacing.xxxl)) }
@@ -172,7 +172,13 @@ fun BasketChit(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            stringResource(R.string.counter_line, line.qty, labelOf(line.itemId)),
+                            if (line.qty >
+                                1
+                            ) {
+                                stringResource(R.string.counter_chit_line, labelOf(line.itemId), line.qty)
+                            } else {
+                                labelOf(line.itemId)
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = if (line.differs) FontWeight.SemiBold else FontWeight.Normal,
                             modifier = Modifier.weight(1f),

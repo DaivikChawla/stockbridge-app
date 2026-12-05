@@ -138,7 +138,10 @@ fun CounterRoute(nav: CounterNav, vm: CounterViewModel = hiltViewModel()) {
     }
     val canListen = ui.auto && micGranted
     LaunchedEffect(resumed, canListen, ui.listen, userStopped) {
-        if (resumed && canListen && !userStopped && ui.listen == ListenStatus.Off) CounterService.start(context)
+        // Off, or stopped by a gate that has since opened again (Manual back to Auto, consent back on). A stop for
+        // a failing recognizer waits for the owner's Start, so the screen never loops on it.
+        val stale = (ui.listen as? ListenStatus.Stopped)?.reason in RESTARTABLE
+        if (resumed && canListen && !userStopped && (ui.listen == ListenStatus.Off || stale)) CounterService.start(context)
     }
 
     val gates =
@@ -735,8 +738,11 @@ private fun ConfirmPayment(amount: Long, app: String, actions: CounterActions) {
 
 @Composable
 private fun Queued(amount: Long?, cash: Boolean, actions: CounterActions) {
-    RubberStamp(stringResource(R.string.counter_queued), StampTone.Waiting)
-    if (cash || amount == null) RubberStamp(stringResource(R.string.counter_stamp_cash), StampTone.Yes)
+    Row(horizontalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.m), verticalAlignment = Alignment.CenterVertically) {
+        RubberStamp(stringResource(R.string.counter_stamp_waiting), StampTone.Waiting)
+        if (cash || amount == null) RubberStamp(stringResource(R.string.counter_stamp_cash), StampTone.Yes)
+    }
+    Text(stringResource(R.string.counter_queued), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
     Text(stringResource(R.string.counter_queued_body), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("queued"))
     StockbridgeButton(stringResource(R.string.counter_next), actions::nextCustomer, kind = ButtonKind.Text)
 }
@@ -827,9 +833,10 @@ private fun DemoTools(ui: CounterUi, actions: CounterActions) {
             enabled = said.isNotBlank()
         )
         OutlinedTextField(
-            value = amount.ifEmpty { suggested.orEmpty() },
+            value = amount,
             onValueChange = { amount = it },
             label = { Text(stringResource(R.string.counter_simulate_amount)) },
+            placeholder = suggested?.let { { Text(it) } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("simulate-amount")
@@ -896,6 +903,7 @@ private fun Context.openListenerSettings() {
         }
 }
 
+private val RESTARTABLE = setOf(StopReason.NoConsent, StopReason.NoPermission, StopReason.SignedOut, StopReason.StartNotAllowed)
 private const val DOT_DIM = 0.35f
 private const val DOT_MS = 700
 private const val SLIDE_FRACTION = 8
