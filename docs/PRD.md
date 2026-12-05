@@ -141,7 +141,7 @@ Target: notification to saved bill under 3 s (§5). Audio is deleted after trans
 |---|---|---|---|---|
 | 1 | Customer | "ek surf ek good day de do" | Parse: Surf Excel ×1, Good Day ×1 (pack sizes unknown) | — |
 | 2 | Customer | (pays ₹30 by UPI) | Checksum: two combinations fit (Surf ₹10 + Good Day ₹20, or Surf ₹20 + Good Day ₹10); it asks about the first line that differs | — |
-| 3 | Owner | One question: "Surf ₹10 ya ₹20?" with two large buttons | Question built from the differing line | Owner ignores it → bill stays unsaved in "Needs answer"; never saved on a guess |
+| 3 | Owner | One question: "Surf ₹10 or ₹20?" with two large buttons | Question built from the differing line | Owner ignores it → bill stays unsaved in "Needs answer"; never saved on a guess |
 | 4 | Owner | Taps "₹20" → "Saved ₹30" (Surf ₹20 + Good Day ₹10) | `apply_answer` resolves the line; the other line follows from the amount; sale saved | — |
 
 ### d. Cash sale (MUST)

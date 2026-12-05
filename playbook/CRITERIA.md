@@ -54,7 +54,7 @@ The booklet says: "Submissions are judged on two dimensions. The technical dimen
 
 ## C. Demo moments (each one proves several lines)
 1. A customer speaks at the counter, the UPI notification arrives, and the bill saves itself. (T2, T3, T4, C1)
-2. An ambiguous bill ("Surf ₹10 ya ₹20?") is answered in one tap. (T2, A5, C2)
+2. An ambiguous bill ("Surf ₹10 or ₹20?") is answered in one tap. (T2, A5, C2)
 3. The agent refuses to move bread with 2 days left and drafts a brand claim instead. (A1, A5, T4)
 4. Manjunatha Provisions accepts "only 3"; the agent re-plans in under a second without asking Sri Sai again. (A4, A5)
 5. The delivery app re-orders live; the driver confirms a drop and the dashboard updates. (T1, T3, A3)

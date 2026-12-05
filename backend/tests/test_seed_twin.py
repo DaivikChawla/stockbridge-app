@@ -54,14 +54,18 @@ async def test_seed_is_repeatable(seeded):
 async def test_reset_moves_an_old_patiala_seed_to_bengaluru_in_place(seeded):
     """c2: a database seeded before the move gets the new names under the same ids (no second demo tenant)."""
     from app.db import sessionmaker
-    from app.models.tables import Distributor, Route
-    from app.seed.load import DISTRIBUTOR_ID, ROUTE_NAME, load_demo
+    from app.models.tables import AppUser, Distributor, Route
+    from app.seed.load import DISTRIBUTOR_ID, ROUTE_NAME, load_demo, sid
     from tests.conftest import DEMO_TODAY
     from tests.demo_ids import SHARMA
 
     async with sessionmaker()() as s:
         dist, route = await s.get(Distributor, DISTRIBUTOR_ID), await s.get(Route, ROUTE_ID)
         dist.name, dist.city, route.name = "Gupta Distributors (synthetic)", "Patiala", "Patiala Route 4"
+        route.depot_lat, route.depot_lng = 30.3398, 76.3869
+        shop, admin = await s.get(Shop, SHARMA), await s.get(AppUser, sid("user", "admin"))
+        shop.name, shop.address, shop.lat, shop.lng = "Sharma General Store", "Tripuri Town, Patiala", 30.35, 76.4
+        admin.name = "Rakesh Gupta"
         await s.commit()
     async with sessionmaker()() as s:
         await load_demo(s, DEMO_TODAY)
@@ -70,8 +74,10 @@ async def test_reset_moves_an_old_patiala_seed_to_bengaluru_in_place(seeded):
         assert (await s.exec(select(func.count()).select_from(Distributor))).one() == 1
         dist, route = await s.get(Distributor, DISTRIBUTOR_ID), await s.get(Route, ROUTE_ID)
         assert (dist.name, dist.city, route.name) == ("Nandi Distributors (synthetic)", "Bengaluru", ROUTE_NAME)
+        assert 12.89 < route.depot_lat < 12.9 and 77.56 < route.depot_lng < 77.58
         shop = await s.get(Shop, SHARMA)
         assert shop.name == "Sri Sai Super Mart" and shop.address.endswith("Bengaluru") and 12.89 < shop.lat < 12.95
+        assert (await s.get(AppUser, sid("user", "admin"))).name == "Nanda Kumar"
 
 
 async def test_db_twin_tells_the_prototype_story(seeded):

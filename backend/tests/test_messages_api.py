@@ -27,6 +27,9 @@ from tests.demo_ids import (
     SHARMA_SALE,
 )
 
+# The seed's givers (keys sharma, gill, verma). Shop names are stored once, in English, in every locale.
+GIVERS = ("Sri Sai", "Sri Lakshmi", "Basava")
+
 pytestmark = pytest.mark.db
 
 
@@ -46,7 +49,7 @@ async def test_message_is_rendered_for_the_asked_shop_only(seeded, client, login
         assert body["locale"] == loc and body["key"] == take.message_key and "{" not in body["text"]
         assert body["needs_brand_review"] and body["needs_native_review"] == (loc != "en")
         assert body["tts_available"] is False
-        assert "Sri Sai" not in body["text"]  # a receiver never sees the giver (key sharma)
+        assert not any(g in body["text"] for g in GIVERS)  # a receiver never sees the giver
     for gone in ("xx", "pa"):  # Punjabi was removed (ADR-020)
         assert (await client.get(f"/v1/requests/{take.id}/message?locale={gone}", headers=owner)).status_code == 422
     assert (await client.get(f"/v1/requests/{take.id}/message", headers=await login(ADMIN))).status_code == 200
@@ -170,7 +173,7 @@ async def test_whatsapp_fallback_sends_the_owners_message_simulated(seeded, clie
         assert a.detail["simulated"] is True and a.detail["label"] == "Simulated WhatsApp"
         assert a.detail["locale"] in ("en", "hi") and "{" not in a.detail["text"]
         if a.detail["key"].startswith("request.take."):
-            assert "Sri Sai" not in a.detail["text"]
+            assert not any(g in a.detail["text"] for g in GIVERS)
     assert len(sender().sent) - before == len(rows)
     assert all(m.text for m in list(sender().sent)[before:])
     assert cid

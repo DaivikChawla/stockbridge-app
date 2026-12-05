@@ -1567,7 +1567,7 @@ components:
       required: [id, name, visit_days]
       properties:
         id: { type: string, format: uuid }
-        name: { type: string, examples: [Route 4, Jayanagar to JP Nagar] }
+        name: { type: string, examples: ["Route 4, Jayanagar to JP Nagar"] }
         visit_days:
           type: array
           items: { type: integer, minimum: 1, maximum: 7 }

@@ -33,7 +33,7 @@ Three acts. Times are cumulative. The whole script proves **A7**: the agent acts
 | 0:20 | Amogh pays ₹50 by UPI | Daivik: "No typing. The UPI payment is the checksum." | Notification lands; bill card **Saved ₹50**: 3 × Parle-G ₹10 + Surf Excel ₹20 | T2, T3, T4, C-1 |
 | 0:30 | Parv, laptop | "And the distributor sees it at once." | Dashboard: Sri Sai's Parle-G selling rate ticks | T1 |
 | 0:38 | Amogh → S24 | "Ek Surf, ek Good Day de do." Pays ₹30 | Two fits. One question: **"Surf ₹10 or ₹20?"** with two large buttons | T2, A5, C2, C-2 |
-| 0:48 | Daivik taps **₹20** | "Two combinations add up to ₹30, so it asks one tap instead of guessing. On 224 synthetic test bills the checksum cut silently wrong bills from 53 to 1 with our rule parser. That's synthetic data; real-clip results are on our eval page." | **Saved ₹30** | T2, A5, C-2 |
+| 0:48 | Daivik taps **₹20** | "Two combinations add up to ₹30, so it asks one tap instead of guessing. On 224 synthetic test bills the checksum cut silently wrong bills from 53 to 1 with our rule parser. That's synthetic data; the eval page says so, and real-clip results appear there once the team's clips are measured." | **Saved ₹30** | T2, A5, C-2 |
 
 ### Act 2: the agent (1:00–1:50)
 
@@ -75,7 +75,7 @@ Same cast and devices. Beats F1–F4 are acts 1–3 above, slightly faster (abou
 | **F6** | 2:50–3:25 | Amogh (now the counter helper) on S24 | "The network drops. The shop doesn't stop." Turns airplane mode on, switches to **Manual**, taps Tata Salt, **Cash ₹28**, confirms. Then airplane mode off | "Offline" banner; bill "Waiting to send"; then "Sent"; dashboard shows the sale | C3, A5, T1, C-6 |
 | **F7** | 3:25–3:45 | Parv, laptop | "The accountant gets drafts, never automatic postings." | Documents tab: credit note to Sri Sai, invoices to Manjunatha and New Hira, brand claim for the bread, each "Draft for the accountant"; Tally export tagged Simulated (if built) | A3, A6, C6 |
 | **F8** | 3:45–4:10 | Parv on phone 2 (new shop) | "A JanAI Café helper can set a shop up." Assisted setup toggle, consent screens, **Load catalogue** (Simulated), then a weekly stock check on one batch | Consent screens with "audio is never stored"; stock check corrects the twin | C4, C5, A6, E5, C6 |
-| **F9** | 4:10–4:35 | Parv, laptop | "How good is it? We measured." | Eval page: real-clip speech results (item F1, silent-wrong rate, sample size) beside the synthetic capture eval and backtest, each labelled | T2, C-7 |
+| **F9** | 4:10–4:35 | Parv, laptop | "How good is it? We measured." | Eval page: the parser on the clip-script text, the synthetic capture eval and the backtest, each labelled; real-clip speech results (item F1, silent-wrong rate, sample size) only once they are measured, otherwise shown as pending | T2, C-7 |
 | **F10** | 4:35–5:00 | Daivik | "Our proposed pricing: distributors above ₹10 crore pay per active shop; helpers earn per shop they onboard." (problem and price lines from `docs/research/MARKET.md`, each cited) | Impact page (Synthetic); one market line: ₹702 Cr a year across India (our estimate, MARKET.md §8) | E1, E2, E3, E4, E5, C-7 |
 
 **Finale rules:** reset the seed between runs. If Lyzr or Bulbul were cut, don't mention them.

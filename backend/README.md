@@ -9,7 +9,7 @@ agent. Python 3.12 with [uv](https://docs.astral.sh/uv/). Run everything from th
 cp .env.example .env      # then fill in DATABASE_URL and JWT_SECRET (the comments say which Supabase string)
 uv sync
 uv run alembic upgrade head
-uv run python -m app.seed.load            # the Patiala demo route (synthetic); add --today 2026-12-12 to pin the day
+uv run python -m app.seed.load            # the Bengaluru demo route (synthetic); add --today 2026-12-12 to pin the day
 DEMO_MODE=true uv run uvicorn app.main:app --reload --port 8000
 ```
 

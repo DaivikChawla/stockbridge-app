@@ -81,5 +81,5 @@
   "llm_latency_ms_p95": 2538.8,
   "llm_over_production_timeout": 45,
   "llm_live_calls_this_run": 0,
-  "measured_at": "2026-12-05T10:08:46+00:00"
+  "measured_at": "2026-12-05T10:19:49+00:00"
 }

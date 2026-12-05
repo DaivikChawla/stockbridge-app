@@ -94,7 +94,7 @@ The unit of scale: one van, 25–40 shops, its own lock, plan, events and channe
 | phone | text | E.164, unique per distributor. Login id (OTP simulated in the prototype) |
 | name | text | |
 | role | enum | `shop_owner`, `helper`, `distributor_admin`, `accountant`, `delivery_partner` |
-| helper_org | text null | "JanAI Café, Rajpura Road" for café helpers |
+| helper_org | text null | "JanAI Café, Jayanagar 9th Block" for café helpers |
 | locale | text | `en`, `hi` (Punjabi removed by ADR-020, migration 0005) |
 
 **Assignment** (`user_scope`, `core`): `user_id`, `shop_id null`, `route_id null`. Owners and shop helpers get a `shop_id`; drivers get a `route_id`; café helpers get one row per assigned shop. Scope is always read from here, never from the token.

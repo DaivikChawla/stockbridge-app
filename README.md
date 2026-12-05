@@ -118,11 +118,12 @@ recognition. Both columns were measured on 5 Dec, after Punjabi was taken out of
 | | Rule parser + checksum | LLM parser + checksum |
 |---|---|---|
 | UPI bills saved automatically, correct | **203 / 224** | 141 / 224 |
+| UPI bills saved correct after one owner tap | 0 / 224 | 3 / 224 |
 | UPI bills flagged for the owner | 20 / 224 | 78 / 224 |
 | UPI bills saved **wrong without warning** | **1 / 224** | **2 / 224** |
 | Same UPI bills **without** the checksum (first guess): wrong | 53 / 224 | 101 / 224 |
 | Item precision / recall / F1 | 0.996 / 0.891 / 0.941 | 0.988 / 0.658 / 0.79 |
-| Cash sales confirmed by the owner: correct / wrong | 64 / 10 | 49 / 27 |
+| Cash sales confirmed by the owner: correct / wrong / nothing heard | 64 / 10 / 2 | 49 / 27 / 0 |
 
 The checksum cuts silently wrong UPI bills from 53 to 1 (rules) and 101 to 2 (LLM). The LLM parser often drops the
 quantity, so more sales are flagged (and more cash bills reach the owner's confirm screen wrong). Its parse takes

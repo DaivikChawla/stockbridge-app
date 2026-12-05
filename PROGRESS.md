@@ -16,6 +16,44 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-05 16:20 · c2 Bengaluru demo (ADR-021) + eval re-run · Daivik's Mac (Claude Code, autopilot W)
+**Branch / PR:** c2-bengaluru-demo · PR link in the PR list
+**Done:**
+- **Seed:** the demo route is "Route 4, Jayanagar to JP Nagar" of Nandi Distributors (synthetic), with the depot in JP Nagar 6th Phase. Shop names come from the design v2 boards:
+  - Sri Sai Super Mart (the S24 counter);
+  - Manjunatha Provisions and New Hira Provisions (phone 2);
+  - Sri Lakshmi Stores, Mahaveer Kirana, Basava General Stores, Ganesh Kirana, Raghavendra Stores, Balaji Kirana and Brindavan Super Mart.
+  - Owners and staff have Bengaluru names; the driver is Imran Pasha. GST place of supply is Karnataka (29).
+- **Unchanged on purpose:** shop keys (`sharma` …), the distributor and route id slugs, positions, budgets, lots, products and MRPs. The story and numbers hold; a reset renames the old rows in place.
+- **Tests:**
+  - New pure `tests/test_seed_bengaluru.py`.
+  - New Postgres test: a reset moves an old Patiala seed to Bengaluru in place.
+  - Privacy assertions now look for "Sri Sai" (the giver's new name).
+  - Fixtures moved off Patiala.
+- **Evals:**
+  - The fillers "veerji"/"te" became "boss"/"and" (the rule results are identical).
+  - The run used the NIM key. Both LLM columns are re-measured: capture LLM 141/224 auto-correct, 2/224 silently wrong; script text LLM 22/30. Speech is still pending. README, PRD and DEMO_SCRIPT quote the new `REPORT.md`.
+- **Docs:** AGENTS.md §6, PRD, DEMO_SCRIPT (no projector, no mirroring; English lines; claims matched to evidence), README, ARCHITECTURE, DATA_MODEL, CRITERIA, MASTER_WORKFLOW, open prompts 22, 26 and 31, `design/v2/README.md`, and an ADR-021 "done in c2" note. `.env.example`'s pooler hint is generic (aws-0 or aws-1).
+- **Web:** the sign-in demo hint and the test fixtures. Screens: `docs/screens/c2/`.
+- **Android:** the kitchen-sink preview titles (English and Hindi).
+- **Explainer guard:** shop-name words of 3 letters now count ("Sri Sai" was slipping through after the rename).
+- **HUMAN_NEEDED:** the eval item and the 0005 item are done. New open item: reset the demo on Supabase after merge.
+
+**Not done / next step:**
+- After merge: reset the demo on Supabase (HUMAN_NEEDED), then sign in again on the dashboard.
+- Then prompt 28.
+- For prompt 31: the plan review found that the live re-plan may stall while round-one answers are pending, and that the ₹30 sample asks about Good Day. Both are recorded in `docs/reviews/2026-12-05-c2-plan-decision.md`.
+
+**Decisions:** no new ADR (this carries out ADR-021's Bengaluru decision). Keys and slugs are kept: see the plan decision.
+**Gates:**
+- backend: ruff ✓ · pytest 131 passed, 137 Postgres tests skipped locally (CI runs them)
+- contract regenerated
+- web: lint ✓ · typecheck ✓ · vitest 22 ✓ · build ✓ · login screenshots 1440/390, light and dark
+- android: no SDK here, so CI only
+- review: codex ✓ and agy ✓ on the plan; PR review in `docs/reviews/2026-12-05-c2-pr-decision.md`
+
+**Blockers / questions for Daivik:** none. The demo reset on Supabase needs your OK (HUMAN_NEEDED).
+
 ## 2026-12-05 15:30 · c1 remove Punjabi (ADR-020) · Daivik's Mac (Claude Code, autopilot W)
 **Branch / PR:** c1-remove-punjabi · #54
 **Done:**
