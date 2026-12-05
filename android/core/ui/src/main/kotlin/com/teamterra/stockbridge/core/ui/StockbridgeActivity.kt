@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
@@ -57,31 +58,16 @@ abstract class StockbridgeActivity : AppCompatActivity() {
     @Composable
     fun LocalNetworkAccess(baseUrl: String) {
         val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-        var explain by remember { mutableStateOf(false) }
-        LaunchedEffect(baseUrl) {
-            // Once per process: a language switch recreates the activity, and a No should not be asked again.
-            if (!askedLocalNetwork && needsLocalNetwork(baseUrl)) {
+        LocalNetworkRationale(
+            needed = !askedLocalNetwork && remember(baseUrl) { needsLocalNetwork(baseUrl) },
+            key = baseUrl,
+            onAnswer = { goOn ->
+                // Once per process, and only when the owner answers: a rotation or a language switch recreates the
+                // activity with the dialog still up, so the guard must not be set when it merely opens.
                 askedLocalNetwork = true
-                explain = true
+                if (goOn) launcher.launch(LOCAL_NETWORK)
             }
-        }
-        if (explain) {
-            // Android's own words ("find, connect to, and determine the relative position of nearby devices") read
-            // oddly on a first launch: one line first says why (S24 run, 5 Dec). Debug and demo builds only.
-            AlertDialog(
-                onDismissRequest = { explain = false },
-                text = { Text(stringResource(R.string.ui_local_network_why)) },
-                confirmButton = {
-                    StockbridgeButton(stringResource(R.string.ui_local_network_continue), {
-                        explain = false
-                        launcher.launch(LOCAL_NETWORK)
-                    })
-                },
-                dismissButton = {
-                    StockbridgeButton(stringResource(R.string.ui_local_network_not_now), { explain = false }, kind = ButtonKind.Text)
-                }
-            )
-        }
+        )
     }
 
     private fun needsLocalNetwork(baseUrl: String): Boolean {
@@ -98,4 +84,38 @@ abstract class StockbridgeActivity : AppCompatActivity() {
         const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
         const val LOCAL_NETWORK_SDK = 37
     }
+}
+
+/**
+ * Android's own words for the local-network permission ("find, connect to, and determine the relative position of
+ * nearby devices") read oddly on a first launch: one line first says why (S24 run, 5 Dec). Debug and demo builds only.
+ * The open flag survives recreation ([rememberSaveable]); [onAnswer] runs only on the owner's Continue (true) or
+ * Not now / dismiss (false).
+ */
+@Composable
+internal fun LocalNetworkRationale(needed: Boolean, key: String, onAnswer: (Boolean) -> Unit) {
+    var explain by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(key, needed) {
+        if (needed) explain = true
+    }
+    if (!explain) return
+    AlertDialog(
+        onDismissRequest = {
+            explain = false
+            onAnswer(false)
+        },
+        text = { Text(stringResource(R.string.ui_local_network_why)) },
+        confirmButton = {
+            StockbridgeButton(stringResource(R.string.ui_local_network_continue), {
+                explain = false
+                onAnswer(true)
+            })
+        },
+        dismissButton = {
+            StockbridgeButton(stringResource(R.string.ui_local_network_not_now), {
+                explain = false
+                onAnswer(false)
+            }, kind = ButtonKind.Text)
+        }
+    )
 }
