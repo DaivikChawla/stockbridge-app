@@ -1280,7 +1280,7 @@ components:
       enum: [shop_owner, helper, distributor_admin, accountant, delivery_partner]
     Locale:
       type: string
-      enum: [en, hi, pa]
+      enum: [en, hi]
     Versioned:
       type: object
       required: [id, version, updated_at]
@@ -2055,7 +2055,7 @@ components:
         type: { type: string, const: start }
         token: { type: string }
         shop_id: { type: string, format: uuid }
-        locale_hint: { type: string, enum: [hi, pa, en] }
+        locale_hint: { type: string, enum: [hi, en] }
     SpeechAudio:
       type: object
       description: Binary frames carry 16 kHz mono 16-bit PCM. This JSON form exists only for tests.

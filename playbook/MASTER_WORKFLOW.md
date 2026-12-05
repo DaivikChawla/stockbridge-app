@@ -148,7 +148,7 @@ Phases (GitHub milestones): **A** plan and research 00–05 · **B** design 06�
 | **Codex CLI** (ChatGPT Plus) | Second-opinion reviews of plans and PRs; test scaffolds; quick read-only investigations |
 | **ChatGPT** (web) | Deep research (market), hostile-judge pitch drills, copy critique |
 | **Antigravity `agy`** (Google AI Pro) | Second-opinion reviews (Gemini), alternative implementations to compare when stuck |
-| **Gemini** (web) | Deep Research (market, competitors), checking Hindi and Punjabi copy |
+| **Gemini** (web) | Deep Research (market, competitors), checking Hindi copy |
 | **Google Stitch** | Many quick screen variants before Claude Design finalises |
 | **Figma + MCP** | One hand-off file; Claude reads frames when building |
 | **Remotion** | Demo video, animated explainers, finale clips |
@@ -166,7 +166,7 @@ Phases (GitHub milestones): **A** plan and research 00–05 · **B** design 06�
 | UPI notification formats vary | Prompt 20 ships parsers for PhonePe, Google Pay, Paytm and BHIM, with tests from real notification samples; demo mode has a labelled simulated payment button |
 | Speech accuracy weak in a noisy shop | Manual mode is first-class; checksum catches errors; Sarvam keyterms from the catalogue |
 | Exams | Swap days for lighter work (reviews, research, testing); keep the order of each track |
-| A feature slips | Cut in this order: weekly report → khata → Lyzr agent → Bulbul voice replies → Punjabi (keep Hindi + English) → what-if polish. **Never cut:** capture + checksum, agent plan/ask/re-plan, approvals on phones, delivery confirm, dashboard twin + trace, evals |
+| A feature slips | Cut in this order: weekly report → khata → Lyzr agent → Bulbul voice replies → what-if polish. **Never cut:** capture + checksum, agent plan/ask/re-plan, approvals on phones, delivery confirm, dashboard twin + trace, evals |
 
 ## 8. Definition of done for the submission (14 Dec)
 - [ ] Both APKs install and run on the S24 with no crash through the full demo script (`docs/DEMO_SCRIPT.md`).

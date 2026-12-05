@@ -18,7 +18,7 @@ Each entry: context, decision, consequences, status. A change to the stack or th
 | 012 | Approval reserves stock; only confirmed counts move it | Accepted | 2026-11-26 |
 | 013 | No field interviews; E1/E3 on desk research; team-recorded speech clips | Accepted | 2026-11-26 |
 | 014 | Async SQLAlchemy; tenant isolation by composite keys and a query guard; RLS only closes Supabase's Data API | Proposed | 2026-11-27 |
-| 018 | Owner messages: server templates in en/hi/pa, Lyzr → NIM → template for questions, cached Bulbul voice | Proposed | 2026-11-27 |
+| 018 | Owner messages: server templates in en/hi (pa removed by ADR-020), Lyzr → NIM → template for questions, cached Bulbul voice | Proposed | 2026-11-27 |
 
 ---
 
@@ -169,6 +169,14 @@ Each entry: context, decision, consequences, status. A change to the stack or th
 - **Fonts:** the design v2 winner needs good Latin first. Devanagari matters only if Hindi ships.
 - **Patiala story versus a Bengaluru audience:** still open. Either keep Patiala, or move the demo route to Bengaluru.
 - **Hindi or Kannada strings** need a native speaker's check before the demo.
+
+**Done in c1 (5 Dec).** Punjabi is out of the backend (locale enum, templates, speech, parser words, seed; migration
+0005 moves old `pa` rows), the web (`pa.json`, the picker, Anek Gurmukhi, `:lang(pa)`), Android (`values-pa`,
+`IndicLanguages`) and the docs. The clip script's 8 Punjabi lines became English with the same items and totals.
+Left on purpose:
+- the Gurmukhi words in the UPI notification filter, because other apps' notifications follow the phone's language;
+- the Gurmukhi digits in the answer number check (a safety net);
+- the synthetic eval generator's "veerji"/"te", which go at the next eval run with the NIM key.
 
 ## ADR-021: Design v2 "paper world" and the st-bridge logo replace the p06/p07 look
 **Status.** Decided by Daivik on 5 Dec ("the design and logo are final … should be followed from now onwards"). On the same day he also chose a Bengaluru demo and a white delivery icon tile (below).

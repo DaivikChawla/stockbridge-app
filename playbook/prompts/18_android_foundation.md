@@ -36,7 +36,7 @@ Set up android/ on branch p18-android-foundation:
    - :core:data (repositories; Room cache; the outbox with idempotency keys and WorkManager retry);
    - :core:testing.
 3. App shells: single activity, edge-to-edge, predictive back, type-safe navigation graph with placeholder destinations for every screen in design/specs/, splash, dark theme, dynamic colour OFF (brand colours).
-4. Localisation scaffolding: values/, values-hi/, values-pa/; per-app language picker (AppCompat per-app locales); Devanagari and Gurmukhi fonts bundled or downloadable.
+4. Localisation scaffolding: values/ and values-hi/; per-app language picker (AppCompat per-app locales); Devanagari font bundled or downloadable.
 5. A debug menu, in debug builds only: environment switch (local / Azure), demo-mode toggle (simulated payments, labelled), event log viewer.
 6. CI: assembleDebug, lint, unit tests.
 7. Run both apps on the S24 with mobile-mcp. Screenshot the component catalogue screen in light and dark into docs/screens/android/.

@@ -29,7 +29,7 @@ Build on branch p27-dashboard-shell:
    - Next.js App Router with server components where useful;
    - TanStack Query for data; a typed API client from openapi-typescript;
    - an auth flow (simulated OTP for distributor_admin and accountant, labelled);
-   - i18n (en, hi, pa) with next-intl or similar.
+   - i18n (en, hi) with next-intl or similar.
 2. Shell: sidebar + top bar per the specs; route switcher; command palette (cmdk); light and dark; responsive down to 390 px for Overview.
 3. Real-time: a hook that subscribes to /ws/route/{id} (SSE fallback), resumes from the last event id, and updates the TanStack Query caches. A subtle live indicator.
 4. Overview page: MapLibre map of shops coloured by risk (free OSM style, OSM credit); KPI tiles with count-up on change; "Run agent" button (POST, then follow events).

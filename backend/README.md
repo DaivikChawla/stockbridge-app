@@ -140,7 +140,7 @@ Protocol and rules: `docs/ARCHITECTURE.md` §5 and ADR-015. Code: `app/realtime/
 
 ## Owner messages and voice (prompt 16)
 
-- **Text:** `GET /v1/requests/{id}/message?locale=hi` and `GET /v1/sales/{id}/message` render `messaging/templates.json` for the current state (default: the caller's language). Hindi and Punjabi need native review; all wording needs brand review.
+- **Text:** `GET /v1/requests/{id}/message?locale=hi` and `GET /v1/sales/{id}/message` render `messaging/templates.json` for the current state (default: the caller's language). Hindi needs native review; all wording needs brand review.
 - **Questions:** `POST /v1/requests/{id}/ask {question, locale?, history?}` → `{answer, answered_by}`. Lyzr if `LYZR_API_KEY` and `LYZR_AGENT_ID` are set (create an agent in Lyzr Agent Studio; our prompt and guardrails travel in each message, so its own instructions can stay short), else the NIM model, else a template. 10 questions a minute per user.
 - **Listen:** `GET /v1/requests/{id}/audio`, `GET /v1/sales/{id}/audio` return WAV from Sarvam Bulbul, cached in `TTS_CACHE_DIR` (default `backend/.cache/tts`, git-ignored). 503 `tts_unavailable` without `SARVAM_API_KEY`. Six live calls a minute per user; cache hits are free.
 - **WhatsApp:** simulated (`messaging/whatsapp.py`); the would-be text is in `GET /v1/audit-events?action=message.whatsapp_simulated`.

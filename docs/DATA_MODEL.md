@@ -80,7 +80,7 @@ The unit of scale: one van, 25–40 shops, its own lock, plan, events and channe
 | name | text | "Sharma General Store" |
 | shop_type | text | kirana, provision store, mart |
 | address, lat, lng | text, numeric | **T** `lat/lng` for distance in the planner and route order |
-| languages | text[] | e.g. `{pa,hi}`; first is the app default |
+| languages | text[] | e.g. `{en,hi}`; first is the app default |
 | weekly_budget_paise | int | **T** Owner's cap on extra stock per week |
 | spent_this_week_paise | int | **T** Reset each Monday; includes approved moves |
 | onboarded_at | timestamptz null | Set by the first saved sale |
@@ -95,7 +95,7 @@ The unit of scale: one van, 25–40 shops, its own lock, plan, events and channe
 | name | text | |
 | role | enum | `shop_owner`, `helper`, `distributor_admin`, `accountant`, `delivery_partner` |
 | helper_org | text null | "JanAI Café, Rajpura Road" for café helpers |
-| locale | text | `en`, `hi`, `pa` |
+| locale | text | `en`, `hi` (Punjabi removed by ADR-020, migration 0005) |
 
 **Assignment** (`user_scope`, `core`): `user_id`, `shop_id null`, `route_id null`. Owners and shop helpers get a `shop_id`; drivers get a `route_id`; café helpers get one row per assigned shop. Scope is always read from here, never from the token.
 
@@ -127,7 +127,7 @@ The server refuses `/speech/stream` without a live `microphone` consent and `/pa
 | unit_cost_paise | int | **T** Distributor's landed cost; value at risk, credit notes |
 | shelf_life_days | int | |
 | aliases | text[] | What people say: `surf`, `surf bada`. Shared aliases across packs are intentional; the UPI amount resolves them |
-| local_names | jsonb | `{"hi": ["सर्फ़"], "pa": ["ਸਰਫ਼"]}`: display and STT keyterms |
+| local_names | jsonb | `{"hi": ["सर्फ़"]}`: display and STT keyterms |
 | active | bool | |
 
 ### Batch `core`
