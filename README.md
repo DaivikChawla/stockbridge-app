@@ -91,8 +91,9 @@ Every number says where it came from. **None of it is from real shops.**
 
 ### Real speech (team-recorded clips)
 
-**Real-clip results pending: no team clips recorded yet.** The eval is built and tested; the 30 clips are due on
-4 Dec 2026, and no number is claimed until they are measured.
+**Real-clip results pending: no team clips recorded yet.** The eval is built and tested; recording the 30 team
+clips is still open (a person's job, listed in `playbook/HUMAN_NEEDED.md`), and no number is claimed until they are
+measured.
 
 ### Parsers on the 30 clip-script lines (team-written text, a perfect transcript, no speech)
 
@@ -296,6 +297,7 @@ the team's CA checks them.
 
 - **An LLM on NVIDIA NIM** (free developer API): turns counter speech into catalogue items at runtime. The model is set with `STOCKBRIDGE_MODEL` in `.env` (default in `backend/.env.example`); the eval results above were measured with that default.
 - **Lyzr agent** (when `LYZR_API_KEY` is set; not yet run live): answers an owner's questions about one request. Without it the NIM model answers with the same prompt and checks, and without that a template does. The trace says which.
+- **Sarvam Saaras v4** (speech to text): the server's streaming speech endpoint (`/v1/ws/speech/{shop_id}`) for counter audio, in code-mix mode with up to 50 of the shop's catalogue names as keyterms. Audio is processed in memory and never stored.
 - **Sarvam Bulbul** (text to speech): reads requests and bill outcomes aloud in English or Hindi; audio cached per message.
 - **Google OR-Tools CP-SAT**: optimisation solver for the stock-movement plan (not generative AI).
 - **Browser Web Speech API**: speech to text in the demo.

@@ -14,11 +14,11 @@ What is in this folder:
 | `directions.html`, `previews/direction-*.png` | The three directions side by side: Shop app home with a pending approval in English, Hindi and Punjabi |
 | `CONTRAST.md` | WCAG contrast for every text and background pair in every direction (generated) |
 | `tools/build.py` | Rebuilds `CONTRAST.md` and `directions.html` from `directions.json`. Standard library only |
-| `logo/` | `mark.svg`, `mark-mono.svg`, `mark-reversed.svg`, `wordmark.svg`, `lockup.svg` |
+| `logo/` | `mark.svg`, `mark-mono.svg`, `mark-reversed.svg`, `wordmark.svg` (and their mono and reversed versions), `app-icon.svg`. The old `lockup.svg` was removed with the Bahi v1 logo |
 | `app-icons/shop/`, `app-icons/delivery/` | Adaptive icon layers as SVG (108 × 108 canvas) |
 | `app-icons/android/` | The same layers as Android vector drawables, plus monochrome layers for themed icons |
 | `web/favicon.svg`, `web/og.png` (source `og.html`) | Favicon and the 1200 × 630 share image (both redrawn in design v2 on 5 Dec) |
-| `assets.html`, `previews/assets.png` | Mark at 16 to 96 px, lockup, both app icons under circle and squircle masks |
+| `assets.html`, `previews/assets.png` | History: the Bahi v1 mark, lockup and app icons (superseded) |
 
 **To switch direction:** set `"chosen"` in `directions.json` to `dhoop` or `tijori`, run `python3 design/brand/tools/build.py`, and re-run prompt 07. The logo and icons use only the primary, brand and surface colours, so they recolour with a find-and-replace of three hex values.
 
@@ -60,7 +60,7 @@ What we took from the other two: Dhoop's sunlight rule (body text aims for 7:1, 
 
 **Idea:** an arch (the bridge, and a shop's doorway) over a ruled line (the shelf, the ledger rule), with one red box of stock standing in the doorway. Stock that moves between shops, along a route, written in a book.
 
-- Files: `logo/mark.svg` (colour), `logo/mark-mono.svg` (one colour, uses `currentColor`), `logo/mark-reversed.svg` (on ink blue), `logo/wordmark.svg`, `logo/lockup.svg`.
+- Files: `logo/mark.svg` (colour), `logo/mark-mono.svg` (one colour, uses `currentColor`), `logo/mark-reversed.svg` (on ink blue), `logo/wordmark.svg`, and `logo/lockup.svg` (removed with the v1 logo; history only).
 - Built on a 48-unit grid: 6-unit arch stroke, 10-unit box, 5-unit base. At 24 px the strokes are 3 px and the box 5 px, so it holds at 24 px and down to 16 px (`previews/assets.png`).
 - Clear space: the height of the box (10 units) on every side.
 - Minimum size: 24 px for the full-colour mark, 96 px wide for the lockup. Below 24 px (favicon, tab) use `web/favicon.svg`, a heavier variant: thicker arch, bigger box, no base line.
@@ -264,7 +264,7 @@ Haptics (Android): `CONFIRM` on approve and on a saved bill, `REJECT` on a faile
 
 - Check the paper surface in direct sun on a real S24 and a cheap phone before prompt 07 freezes the tokens; if it washes out, raise `surface` towards white (Dhoop's rule).
 - **Native review** of every Hindi and Punjabi string in §8 and in the previews (Parv to arrange, same reviewer as the prompt 16 templates).
-- **Blocker for any shipped use of the wordmark:** outline it (Fraunces text → paths). As `<img>` or in an OG renderer the font `@import` does not load and it falls back to Georgia. `web/og.png` is already rendered with Fraunces.
+- **Blocker for any shipped use of the wordmark:** outline it (Fraunces text → paths). As `<img>` or in an OG renderer the font `@import` does not load and it falls back to Georgia. (History: the v1 `og.png` used Fraunces; the design v2 `web/og.png` uses Anek Latin and Kalam from `og.html`.)
 - ~~Prompt 07: tokens, springs, type scale, chart colours~~ Done in prompt 07 (`design/tokens.json`, `design/DESIGN.md`). UI type changed to Noto (§6).
 - Prompt 07 or 18: copy the adaptive icon layers into the app modules.
 - Apply the §8 re-toning to `backend/messaging/templates.json` and clear the `brand` review flags.
