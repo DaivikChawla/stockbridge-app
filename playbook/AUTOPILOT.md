@@ -79,8 +79,8 @@ Two autopilots run at the same time, each on its owner's own laptop and accounts
 
 | ID | Task | Track | Needs before it can start | Depends on | Status |
 |---|---|---|---|---|---|
-| c1 | **Remove Punjabi (ADR-020).** Backend message templates, speech and evals; web `pa.json`, the language picker, the Gurmukhi font and the `:lang(pa)` tokens rule; Android `values-pa` and `IndicLanguages`; docs (PRD, CRITERIA C1, DEMO_SCRIPT, README, MASTER_WORKFLOW). Hindi stays. | W | none | none | running (Daivik Chawla) |
-| c2 | **Bengaluru demo (ADR-021).** Move the demo seed's shops, route and owner names to Jayanagar to JP Nagar; update AGENTS.md §6, PRD, DEMO_SCRIPT (and remove its projector lines) and README. Keep the products, prices and numbers' sources. | W | `backend/.env` for a local seed check (CI covers tests) | c1 | waiting |
+| c1 | **Remove Punjabi (ADR-020).** Backend message templates, speech and evals; web `pa.json`, the language picker, the Gurmukhi font and the `:lang(pa)` tokens rule; Android `values-pa` and `IndicLanguages`; docs (PRD, CRITERIA C1, DEMO_SCRIPT, README, MASTER_WORKFLOW). Hindi stays. | W | none | none | done (#54) |
+| c2 | **Bengaluru demo (ADR-021).** Move the demo seed's shops, route and owner names to Jayanagar to JP Nagar; update AGENTS.md §6, PRD, DEMO_SCRIPT (and remove its projector lines) and README. Keep the products, prices and numbers' sources. | W | `backend/.env` for a local seed check (CI covers tests) | c1 | running (Daivik Chawla) |
 | 28 | Dashboard: at-risk, planner, approvals, trace, in the v2 look (master book, carton unfold, stamps) | W | none | c2 | waiting |
 | 29 | Dashboard: documents, what-if, impact, evals | W | none | 28 | waiting |
 | 30 | Dashboard polish, plus restyling the p27 shell, sign-in and OG image to v2 | W | none | 29 | waiting |
