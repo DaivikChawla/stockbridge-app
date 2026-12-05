@@ -9,7 +9,7 @@ async function signIn(page: Page, phone = ADMIN) {
   await page.getByRole("button", { name: "Send code" }).click();
   await page.locator("input[name=code]").fill("123456");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/overview/);
+  await expect(page).toHaveURL(/\/agent/); // the admin lands on the route book (prompt 28)
 }
 
 /**
@@ -38,6 +38,7 @@ test("login → overview → twin at 1440", async ({ page }) => {
   await page.screenshot({ path: `${SHOTS}/login-1440-light.png` });
 
   await signIn(page);
+  await page.goto("/overview");
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   await expect(page.getByText("Stock at risk")).toBeVisible();
   await expect(page.getByText(/^₹[\d,]+$/).first()).toBeVisible();
@@ -77,7 +78,7 @@ test("dark theme and the command palette", async ({ page }) => {
 test("glance view at 390", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await withSession(page);
-  await expect(page.getByRole("button", { name: "Run agent" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open the route book" })).toBeVisible();
   await settled(page);
   await page.screenshot({ path: `${SHOTS}/overview-390-light.png` });
   await page.screenshot({ path: `${SHOTS}/overview-390-light-full.png`, fullPage: true });

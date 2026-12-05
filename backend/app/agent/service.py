@@ -37,6 +37,7 @@ from agent.rules import (
     day_label,
     next_visit,
 )
+from app.models.enums import Role
 from app.models.tables import (
     AgentCycle,
     Answer,
@@ -191,7 +192,8 @@ async def remember(ctx: Ctx, shop_id: uuid.UUID, kind: str, item_id: str | None,
 async def answer_minutes(session: AsyncSession, shop_id: uuid.UUID) -> float | None:
     """Median minutes from ask to answer over the shop's last 10 answers."""
     rows = (await session.exec(select(Request.created_at, Answer.answered_at).join(
-        Answer, Answer.request_id == Request.id).where(Request.shop_id == shop_id)
+        Answer, Answer.request_id == Request.id).join(AppUser, AppUser.id == Answer.user_id)
+        .where(Request.shop_id == shop_id, AppUser.role == Role.shop_owner)  # never a simulated (admin) answer
         .order_by(col(Answer.answered_at).desc()).limit(10))).all()
     mins = sorted(max(0.0, (a - c).total_seconds() / 60) for c, a in rows)
     if not mins:
@@ -387,8 +389,16 @@ async def run_round(ctx: Ctx, cycle: AgentCycle, pre: tuple[PlanInput, list[Plan
         holder = await ctx.shop_name(lot.shop_id)
         if pi.agreed_left.get(lot_id, 0) >= total:
             give.status = "accepted"
-            ctx.step(cycle, "memory", f"{holder} already agreed to give this {it.label}; not asking again.", rnd,
-                     lot_id=lot_id)
+            # If the earlier yes was simulated from the dashboard, the carried yes says so too.
+            sim_yes = (await s.exec(select(Answer.id).join(Request, Request.id == Answer.request_id)
+                                    .join(Proposal, Proposal.id == Request.proposal_id)
+                                    .join(AppUser, AppUser.id == Answer.user_id)
+                                    .where(Proposal.cycle_id == cycle.id, Request.kind == "give",
+                                           Request.lot_id == lot.id, Answer.accepted_qty > 0,
+                                           AppUser.role != Role.shop_owner))).first()
+            ctx.step(cycle, "memory", f"{holder} already agreed to give this {it.label}; not asking again."
+                     + (" (That answer was Simulated from the dashboard.)" if sim_yes is not None else ""), rnd,
+                     lot_id=lot_id, **({"simulated": True} if sim_yes is not None else {}))
             s.add(give)
         else:
             s.add(give)
@@ -427,7 +437,7 @@ async def send_whatsapp(ctx: Ctx, r: Request, reason: str) -> None:
 
     s = ctx.session
     locale = (await s.exec(select(AppUser.locale).join(UserScope, UserScope.user_id == AppUser.id).where(
-        UserScope.shop_id == r.shop_id, AppUser.role == "shop_owner", col(AppUser.disabled_at).is_(None))
+        UserScope.shop_id == r.shop_id, AppUser.role == Role.shop_owner, col(AppUser.disabled_at).is_(None))
         .order_by(AppUser.id))).first() or "en"
     item = await s.get(CatalogueItem, (r.distributor_id, r.message_params.get("item_id", "")))
     try:
@@ -488,8 +498,15 @@ async def finish(ctx: Ctx, cycle: AgentCycle, why: str | None = None) -> None:
     moves = [m for m in await cycle_moves(ctx.session, cycle.id) if m.status in LIVE_MOVES]
     saved = sum(m.approved_qty * m.unit_price_paise for m in moves) // 100
     msg = why or "All owners answered. Plan complete."
+    sim = (await ctx.session.exec(select(Answer.id).join(Request, Request.id == Answer.request_id)
+                                  .join(Proposal, Proposal.id == Request.proposal_id)
+                                  .join(AppUser, AppUser.id == Answer.user_id)
+                                  .where(Proposal.cycle_id == cycle.id, AppUser.role != Role.shop_owner))).first()
+    if sim is not None:
+        msg = (f"{why} Some answers were Simulated from the dashboard." if why
+               else "Plan complete. Some answers were Simulated from the dashboard.")
     ctx.step(cycle, "done", f"{msg} {len(moves)} moves approved, ₹{saved:,} of stock moving to shops that will "
-                            "sell it.", None, approved_moves=len(moves))
+                            "sell it.", None, approved_moves=len(moves), **({"simulated": True} if sim is not None else {}))
     cycle.status, cycle.finished_at, cycle.lease_until = "done", ctx.now, None
     ctx.session.add(cycle)
 
@@ -548,9 +565,12 @@ async def void_docs(ctx: Ctx, move_id: uuid.UUID) -> list[str]:
 
 
 async def apply_answer(ctx: Ctx, req: Request, accepted: int, user: AppUser | None, answered_at: datetime,
-                       idem_key: uuid.UUID | None, channel: str = "app") -> AgentCycle:
+                       idem_key: uuid.UUID | None, channel: str = "app", simulated: bool = False) -> AgentCycle:
     """An owner answered (or the request expired: user None). Resolves the lot when all its requests are final,
-    then re-plans or finishes the cycle when the whole round is final."""
+    then re-plans or finishes the cycle when the whole round is final.
+
+    `simulated`: the demo admin answered for an owner who has no phone at hand (**Simulated**). `user` is then the
+    admin, never the owner; the audit and the trace say so, and no answer habit is learnt from it."""
     s = ctx.session
     prop = await s.get(Proposal, req.proposal_id)
     assert prop is not None
@@ -565,41 +585,55 @@ async def apply_answer(ctx: Ctx, req: Request, accepted: int, user: AppUser | No
         req.status = "accepted" if accepted == req.qty else ("declined" if accepted == 0 else "partial")
         s.add(Answer(distributor_id=req.distributor_id, request_id=req.id, user_id=user.id, accepted_qty=accepted,
                      answered_at=answered_at, idempotency_key=idem_key or uuid.uuid4(), channel=channel))
+        detail = {"kind": req.kind, "qty": req.qty, "accepted_qty": accepted, "shop_id": req.shop_id,
+                  "channel": channel}
         audit(s, req.distributor_id, user.id, f"request.{req.status}", "request", req.id,
-              {"kind": req.kind, "qty": req.qty, "accepted_qty": accepted, "shop_id": req.shop_id, "channel": channel})
+              {**detail, "simulated": True} if simulated else detail)
     req.version += 1
     req.updated_at = ctx.now
     s.add(req)
     ctx.event("request.answered", "request", req.id, request_payload(req), shops=(req.shop_id,), version=req.version)
 
+    def step(kind: str, msg: str, rnd: int, **data: Any) -> None:
+        if simulated:  # the day book must never read as if the owner tapped
+            msg, data = f"{msg} (Simulated answer from the dashboard.)", {**data, "simulated": True}
+        ctx.step(cycle, kind, msg, rnd, **data)
+
     if user is None:
-        ctx.step(cycle, "expire", f"No answer from {who} about {req.qty} × {label} by the deadline. Treating it as "
-                                  "a no and planning around it.", rnd, request_id=str(req.id))
+        step("expire", f"No answer from {who} about {req.qty} × {label} by the deadline. Treating it as "
+             "a no and planning around it.", rnd, request_id=str(req.id))
     elif req.kind == "give":
         if req.status == "declined":
-            ctx.step(cycle, "decline", f"{who} wants to keep the {label}. Cancelling its offers to other shops.",
-                     rnd, request_id=str(req.id))
+            step("decline", f"{who} wants to keep the {label}. Cancelling its offers to other shops.",
+                 rnd, request_id=str(req.id))
         else:
-            ctx.step(cycle, "approve", f"{who} agreed to give {accepted} × {label}.", rnd, request_id=str(req.id))
+            step("approve", f"{who} agreed to give {accepted} × {label}.", rnd, request_id=str(req.id))
     else:
         until = ctx.now + timedelta(days=DECLINE_MEMORY_DAYS)
         on = day_label(answered_at.astimezone(IST).date())
         if req.status == "declined" and req.message_params.get("reduced"):
-            ctx.step(cycle, "decline", f"{who} does not want the smaller amount of {label}.", rnd,
+            step("decline", f"{who} does not want the smaller amount of {label}.", rnd,
                      request_id=str(req.id))
+        # A simulated answer shapes only this cycle's re-plan (which reads the cycle's requests); it is never kept
+        # as the owner's habit for later cycles.
+        elif req.status == "declined" and simulated:
+            step("decline", f"{who} said no to {label}. Not remembered for later runs.", rnd, request_id=str(req.id))
         elif req.status == "declined":
             await remember(ctx, req.shop_id, "decline", item_for(req), {"on": on}, f"said no to {label} on {on}", until,
                            req.id)
-            ctx.step(cycle, "decline", f"{who} said no to {label}. Remembered: won't offer it to them for "
-                                       f"{DECLINE_MEMORY_DAYS} days.", rnd, request_id=str(req.id))
+            step("decline", f"{who} said no to {label}. Remembered: won't offer it to them for "
+                 f"{DECLINE_MEMORY_DAYS} days.", rnd, request_id=str(req.id))
+        elif req.status == "partial" and simulated:
+            step("partial", f"{who} accepted only {accepted} of {req.qty} × {label}. Not remembered for later runs.",
+                 rnd, request_id=str(req.id))
         elif req.status == "partial":
             await remember(ctx, req.shop_id, "cap", item_for(req), {"qty": accepted, "on": on},
                            f"took only {accepted} × {label} on {on}", until, req.id)
-            ctx.step(cycle, "partial", f"{who} accepted only {accepted} of {req.qty} × {label}. Remembered: offer "
-                                       f"them at most {accepted} next time.", rnd, request_id=str(req.id))
+            step("partial", f"{who} accepted only {accepted} of {req.qty} × {label}. Remembered: offer "
+                 f"them at most {accepted} next time.", rnd, request_id=str(req.id))
         else:
-            ctx.step(cycle, "approve", f"{who} accepted {accepted} × {label}.", rnd, request_id=str(req.id))
-    if user is not None:
+            step("approve", f"{who} accepted {accepted} × {label}.", rnd, request_id=str(req.id))
+    if user is not None and not simulated:
         await learn_answer_habits(ctx, req, channel)
 
     await resolve_lot(ctx, cycle, prop, req.lot_id)
@@ -753,19 +787,25 @@ async def approve_move(ctx: Ctx, cycle: AgentCycle, m: Move, q: int, give: Reque
     # Who said yes: the receiver for this move, and the holder (this round, or an earlier round of the cycle
     # when the agent reused that yes instead of asking again).
     cycle_props = select(Proposal.id).where(Proposal.cycle_id == cycle.id)
-    answers = sorted({str(u) for u in (await s.exec(select(Answer.user_id).join(Request, Request.id == Answer.request_id)
-                                                    .where(((Request.move_id == m.id) & (Request.kind == "take"))
-                                                           | ((Request.kind == "give") & (Request.lot_id == m.lot_id)
-                                                              & col(Request.proposal_id).in_(cycle_props)
-                                                              & (Answer.accepted_qty > 0))))).all()})
+    who = (await s.exec(select(Answer.user_id, AppUser.role).join(Request, Request.id == Answer.request_id)
+                        .join(AppUser, AppUser.id == Answer.user_id)
+                        .where(((Request.move_id == m.id) & (Request.kind == "take")
+                                & col(Request.status).in_(("accepted", "partial")))
+                               | ((Request.kind == "give") & (Request.lot_id == m.lot_id)
+                                  & col(Request.proposal_id).in_(cycle_props)
+                                  & (Answer.accepted_qty > 0))))).all()
+    answers = sorted({str(u) for u, _ in who})
+    simulated = any(role != Role.shop_owner for _, role in who)  # the demo panel answered for an owner
+    detail = {"qty": q, "from_shop_id": m.from_shop_id, "to_shop_id": m.to_shop_id, "approved_by": list(answers),
+              "documents": [d.number for d in docs]}
     audit(s, m.distributor_id, None, "move.approved", "move", m.id,
-          {"qty": q, "from_shop_id": m.from_shop_id, "to_shop_id": m.to_shop_id, "approved_by": list(answers),
-           "documents": [d.number for d in docs]})
+          {**detail, "simulated": True} if simulated else detail)
+    said = ("Both answers are in (Simulated from the dashboard)" if simulated else "Both owners said yes")
     van = f"{m.run_on.strftime('%A')} {day_label(m.run_on)}" if m.run_on else "the next van"
     ctx.step(cycle, "commit", f"{q} × {it.label}: {await ctx.shop_name(m.from_shop_id)} → "
-                              f"{await ctx.shop_name(m.to_shop_id)}. Both owners said yes; {kinds} drafted for the "
+                              f"{await ctx.shop_name(m.to_shop_id)}. {said}; {kinds} drafted for the "
                               f"accountant ({', '.join(d.number for d in docs)}). On {van}'s route.", rnd,
-             move_id=str(m.id), documents=[str(d.id) for d in docs])
+             move_id=str(m.id), documents=[str(d.id) for d in docs], **({"simulated": True} if simulated else {}))
     ctx.event("move.committed", "move", m.id, move_payload(m, None, [str(d.id) for d in docs]),
               shops=(m.from_shop_id, m.to_shop_id), version=m.version)
     ctx.event("stock.changed", "lot", m.lot_id, {"shop_id": str(m.from_shop_id), "lot_ids": [str(m.lot_id)],

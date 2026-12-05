@@ -7,10 +7,12 @@ approval is in the audit log.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from datetime import date
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlmodel import col, select
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.agent import service, worker
 from app.agent.service import Ctx
@@ -18,8 +20,11 @@ from app.authz import ACCOUNTANT, ADMIN, DRIVER, OFFICE, OWNER, Principal, get_r
 from app.config import get_settings
 from app.errors import ApiError, forbidden, not_found, responses
 from app.models.base import utcnow
+from app.models.enums import Role
 from app.models.tables import (
     AgentCycle,
+    Answer,
+    AppUser,
     AuditEvent,
     Move,
     Proposal,
@@ -47,12 +52,14 @@ from app.schemas_agent import (
     RoutePlanOut,
     ShopMemoryOut,
     ShopMemoryPage,
+    SimulatedAnswerIn,
     StopFail,
     StopFailOut,
     StopOut,
     TickIn,
     TickOut,
 )
+from app.seed.load import DISTRIBUTOR_ID
 from app.writes import EventDraft, IdempotencyKey, audit, begin_idempotent, body_hash, commit_idempotent, route_write
 
 router = APIRouter(prefix="/v1", tags=["agent"])
@@ -127,7 +134,31 @@ async def get_cycle(cycle_id: uuid.UUID, p: Principal = Depends(principal)) -> A
                             at_risk=cycle.at_risk if full else [], trace=cycle.trace if full else [],
                             proposals=[ProposalOut.model_validate(x) for x in props],
                             moves=[MoveOut.model_validate(m) for m in sorted(moves, key=lambda m: m.id)],
-                            requests=[_for_viewer(p, RequestOut.model_validate(r)) for r in reqs])
+                            requests=[_for_viewer(p, r) for r in await requests_out(p.session, reqs)])
+
+
+async def requests_out(session: AsyncSession, rows: Sequence[AskRow]) -> list[RequestOut]:
+    """Requests with their answers (accepted qty and time), one query for the lot."""
+    ids = [r.id for r in rows]
+    answers = {a.request_id: (a, role) for a, role in (await session.exec(
+        select(Answer, AppUser.role).join(AppUser, AppUser.id == Answer.user_id)
+        .where(col(Answer.request_id).in_(ids)))).all()} if ids else {}
+    # A give the agent carried into a later round (no answer of its own) is as simulated as the yes it reused.
+    sim_gives = {(r.proposal_id, r.lot_id) for r in rows
+                 if r.kind == "give" and r.id in answers and answers[r.id][1] != Role.shop_owner}
+    props = {r.proposal_id for r in rows}
+    cycle_of = {pid: cid for pid, cid in (await session.exec(
+        select(Proposal.id, Proposal.cycle_id).where(col(Proposal.id).in_(props)))).all()} if props else {}
+    sim_lots = {(cycle_of.get(pid), lot) for pid, lot in sim_gives}
+    out = []
+    for r in rows:
+        a, role = answers.get(r.id, (None, None))
+        carried_sim = a is None and r.kind == "give" and r.status == "accepted" \
+            and (cycle_of.get(r.proposal_id), r.lot_id) in sim_lots
+        out.append(RequestOut.model_validate(r).model_copy(update={
+            "accepted_qty": a.accepted_qty if a else None, "answered_at": a.answered_at if a else None,
+            "simulated": (a is not None and role != Role.shop_owner) or carried_sim}))
+    return out
 
 
 def _for_viewer(p: Principal, r: RequestOut) -> RequestOut:
@@ -184,7 +215,7 @@ async def shop_requests(shop_id: uuid.UUID, status_: str | None = Query("pending
     if status_:
         q = q.where(AskRow.status == status_)
     rows = (await p.session.exec(q.order_by(col(AskRow.created_at).desc()).limit(100))).all()
-    return RequestPage(items=[RequestOut.model_validate(r) for r in rows])
+    return RequestPage(items=await requests_out(p.session, rows))
 
 
 @router.post("/requests/{request_id}/answer", response_model=RequestOut, operation_id="answer_request",
@@ -215,7 +246,48 @@ async def answer(request_id: uuid.UUID, body: AnswerCreate, request: Request, id
         ctx = Ctx(session=p.session, route=route, now=now, actor=p.id)
         await service.apply_answer(ctx, fresh, body.accepted_qty, p.user, tapped, idempotency_key, body.channel)
         await p.session.flush()
-        return RequestOut.model_validate(fresh), ctx.drafts
+        return (await requests_out(p.session, [fresh]))[0], ctx.drafts
+
+    out = await route_write(request, p, shop.route_id, mutate, idem)
+    worker.wake(request.app.state)
+    return out
+
+
+@router.post("/demo/requests/{request_id}/answer", response_model=RequestOut, operation_id="simulate_answer",
+             tags=["demo"], responses=responses(401, 403, 404, 409, 422))
+async def simulate_answer(request_id: uuid.UUID, body: SimulatedAnswerIn, request: Request,
+                          idempotency_key: IdempotencyKey = None, p: Principal = Depends(principal)) -> RequestOut:
+    """**Simulated** owner answer, for a demo without the owner's phone at hand. Demo mode only, the demo
+    distributor's admin only. The answer is recorded as the admin's (never as the owner's consent), the audit and
+    the trace say "simulated", and no answer habit is learnt from it."""
+    if not get_settings().demo_mode or p.distributor_id != DISTRIBUTOR_ID:
+        raise not_found("endpoint")
+    p.require(ADMIN)
+    req = await p.session.get(AskRow, request_id)
+    if req is None or req.distributor_id != p.distributor_id:
+        raise not_found("request")
+    shop = await p.session.get(Shop, req.shop_id)
+    if shop is None:
+        raise not_found("request")
+    if body.accepted_qty > req.qty:
+        raise ApiError(422, "validation_error", "Check the request", f"accepted_qty is at most {req.qty}")
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
+
+    async def mutate(route: Route) -> tuple[RequestOut, list[EventDraft]]:
+        fresh = (await p.session.exec(select(AskRow).where(AskRow.id == request_id).with_for_update()
+                                      .execution_options(populate_existing=True))).first()
+        if fresh is None:  # a demo reset removed it meanwhile
+            raise not_found("request")
+        now = utcnow()
+        if fresh.status != "pending" or (fresh.expires_at is not None and now >= fresh.expires_at):
+            raise ApiError(409, "request_closed", "This offer changed", f"status {fresh.status}")
+        ctx = Ctx(session=p.session, route=route, now=now, actor=p.id)
+        audit(p.session, p.distributor_id, p.id, "demo.answer_simulated", "request", fresh.id,
+              {"shop_id": fresh.shop_id, "accepted_qty": body.accepted_qty, "simulated": True})
+        await service.apply_answer(ctx, fresh, body.accepted_qty, p.user, now, idempotency_key, "app",
+                                   simulated=True)
+        await p.session.flush()
+        return (await requests_out(p.session, [fresh]))[0], ctx.drafts
 
     out = await route_write(request, p, shop.route_id, mutate, idem)
     worker.wake(request.app.state)

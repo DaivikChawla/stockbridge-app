@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, Ban, LoaderCircle, Play, Store } from "lucide-react";
+import { ArrowRight, Ban, BookOpen, Store } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,7 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { AgentCycleDetail, AgentCycleOut, MoveOut, RouteTwinOut, TwinLot } from "@/lib/api/types";
 import { sessionStore } from "@/lib/auth";
 import { clock, longDate, rupees, shortDate, type Locale } from "@/lib/format";
-import { useCycle, useCycles, useMoves, useRoute, useRouteId, useRunAgent, useShops, useTwin } from "@/lib/queries";
+import { useCycle, useCycles, useMoves, useRoute, useRouteId, useShops, useTwin } from "@/lib/queries";
 import { buildGrid, kpis } from "@/lib/twin";
 import { dashboardSprings } from "@/styles/motion";
 
@@ -26,8 +26,6 @@ const RouteMap = dynamic(() => import("./route-map").then((m) => m.RouteMap), {
   ssr: false,
   loading: () => <Skeleton className="aspect-[4/3] w-full rounded-medium md:aspect-[16/10]" />,
 });
-
-const BUSY = new Set(["pending", "running", "waiting_answers"]);
 
 export function OverviewPage() {
   const t = useTranslations("overview");
@@ -82,7 +80,7 @@ export function OverviewPage() {
             <Skeleton className="mt-2 h-6 w-80" />
           )}
         </div>
-        <RunAgent routeId={routeId} isAdmin={isAdmin} latest={latest} />
+        <OpenBook isAdmin={isAdmin} />
       </header>
 
       {failed ? (
@@ -192,29 +190,19 @@ function KpiStrip({ twin, moves, cycle, locale }: { twin?: RouteTwinOut; moves?:
   );
 }
 
-function RunAgent({ routeId, isAdmin, latest }: { routeId: string | null; isAdmin: boolean; latest?: AgentCycleOut }) {
+/** The overview points to the route book, where the agent runs (one Run agent button on the dashboard). */
+function OpenBook({ isAdmin }: { isAdmin: boolean }) {
   const t = useTranslations("overview");
-  const run = useRunAgent(routeId);
   if (!isAdmin) return <p className="text-body-medium text-on-surface-variant">{t("rolesNoRun")}</p>;
-  const busy = latest && BUSY.has(latest.status) ? latest.status : null;
-  const label =
-    busy === "pending" ? t("agentQueued") : busy === "running" ? t("agentRunning") : busy ? t("agentWaiting") : t("runAgent");
   return (
     // On phones the one action is pinned at the bottom of the screen (DESIGN.md, Overview at 390 px).
-    <div className="fixed inset-x-4 bottom-4 z-20 flex flex-col items-stretch gap-1 md:static md:items-end">
-      <Button onClick={() => run.mutate()} disabled={!!busy || run.isPending || !routeId} aria-live="polite">
-        {busy === "running" || busy === "pending" || run.isPending ? (
-          <LoaderCircle aria-hidden className="motion-safe:animate-spin" />
-        ) : (
-          <Play aria-hidden />
-        )}
-        {label}
+    <div className="fixed inset-x-4 bottom-4 z-20 flex flex-col items-stretch md:static md:items-end">
+      <Button asChild>
+        <Link href="/agent">
+          <BookOpen aria-hidden />
+          {t("openBook")}
+        </Link>
       </Button>
-      {run.isError ? (
-        <p role="alert" className="rounded-small bg-error-container px-3 py-1 text-body-small text-on-error-container">
-          {t("runFailed")}
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -273,6 +261,16 @@ function AgentPanel({
       <PanelHeader
         id="agent-title"
         title={t("agentTitle")}
+        action={
+          latest ? (
+            <Button asChild variant="ghost">
+              <Link href="/daybook">
+                <ArrowRight aria-hidden />
+                {t("fullTrace")}
+              </Link>
+            </Button>
+          ) : undefined
+        }
         subtitle={
           latest
             ? t("agentLast", { time: format.dateTime(new Date(latest.started_at ?? latest.created_at), { weekday: "short", hour: "numeric", minute: "2-digit" }) })

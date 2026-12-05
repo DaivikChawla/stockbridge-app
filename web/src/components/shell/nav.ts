@@ -1,7 +1,27 @@
-import { Grid2x2, LayoutDashboard, type LucideIcon } from "lucide-react";
+import { BookOpen, ClipboardCheck, Grid2x2, LayoutDashboard, NotebookPen, PackageX, type LucideIcon } from "lucide-react";
 
-/** Pages in the sidebar. Later prompts add theirs here (at-risk lots, agent run, approvals, …). */
-export const NAV: { href: "/overview" | "/twin"; key: "overview" | "twin"; icon: LucideIcon }[] = [
-  { href: "/overview", key: "overview", icon: LayoutDashboard },
-  { href: "/twin", key: "twin", icon: Grid2x2 },
+/**
+ * Pages in the sidebar. The route book first: it is where a judge watches the agent (prompt 28). Four main pages,
+ * as on the design v2 board; the overview and the route twin sit under "More" so the sidebar stays uncluttered.
+ */
+export const NAV: {
+  href: "/agent" | "/lots" | "/approvals" | "/daybook" | "/overview" | "/twin";
+  key: "book" | "lots" | "approvals" | "daybook" | "overview" | "twin";
+  icon: LucideIcon;
+  more?: true;
+}[] = [
+  { href: "/agent", key: "book", icon: BookOpen },
+  { href: "/lots", key: "lots", icon: PackageX },
+  { href: "/approvals", key: "approvals", icon: ClipboardCheck },
+  { href: "/daybook", key: "daybook", icon: NotebookPen },
+  { href: "/overview", key: "overview", icon: LayoutDashboard, more: true },
+  { href: "/twin", key: "twin", icon: Grid2x2, more: true },
 ];
+
+export const MAIN_NAV = NAV.filter((n) => !n.more);
+export const MORE_NAV = NAV.filter((n) => n.more);
+
+/** Where a role lands after sign-in: the admin on the route book; the accountant (no trace) on the overview. */
+export function homeFor(role: string | undefined): "/agent" | "/overview" {
+  return role === "distributor_admin" ? "/agent" : "/overview";
+}

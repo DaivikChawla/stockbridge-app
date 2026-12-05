@@ -72,6 +72,12 @@ class RequestOut(Out):
     expires_at: Utc
     created_at: Utc
     version: int
+    accepted_qty: int | None = Field(None, description="The owner's answer, once answered: 0 = Decline, qty = "
+                                                       "Approve, between = Only N")
+    answered_at: Utc | None = Field(None, description="When the answer was given (the device's tap time)")
+    simulated: bool = Field(False, description="Answered from the dashboard's demo panel (Simulated), not by the owner")
+    reminded_at: Utc | None = Field(None, description="When the agent sent the in-app reminder")
+    whatsapp_at: Utc | None = Field(None, description="When the WhatsApp fallback went (Simulated: nothing is sent)")
 
 
 class AgentCycleDetail(AgentCycleOut):
@@ -101,6 +107,10 @@ class AnswerCreate(BaseModel):
     answered_at: AwareDatetime | None = Field(None, description="When the owner tapped, on the device (outbox)")
     channel: Literal["app", "whatsapp"] = Field("app", description="whatsapp = answered after the simulated "
                                                                    "WhatsApp fallback")
+
+
+class SimulatedAnswerIn(BaseModel):
+    accepted_qty: int = Field(ge=0, description="0 = Decline, qty = Approve, anything between = Only N")
 
 
 class TickIn(BaseModel):

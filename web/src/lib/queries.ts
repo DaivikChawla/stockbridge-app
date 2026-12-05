@@ -24,6 +24,29 @@ export function useRoute(routeId: string | null) {
   });
 }
 
+/** Today's delivery plan for the route (none before the first commit: 404 means "no plan yet", not an error). */
+export function useRoutePlan(routeId: string | null) {
+  return useQuery({
+    queryKey: ["route-plan", routeId ?? ""],
+    enabled: !!routeId,
+    retry: false,
+    queryFn: async () => {
+      const r = await api.GET("/v1/routes/{route_id}/plan", { params: { path: { route_id: routeId! } } });
+      return r.response.status === 404 ? null : unwrap(r);
+    },
+  });
+}
+
+/** The distributor's people (admin only): names for ids such as the plan's driver. */
+export function useUsers(enabled: boolean) {
+  return useQuery({
+    queryKey: ["users"],
+    enabled,
+    staleTime: 5 * 60_000,
+    queryFn: async () => unwrap(await api.GET("/v1/users")),
+  });
+}
+
 export function useShops(routeId: string | null) {
   return useQuery({
     queryKey: qk.shops(routeId ?? ""),
@@ -90,5 +113,37 @@ export function useRunAgent(routeId: string | null) {
         }),
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.cycles(routeId ?? "") }),
+  });
+}
+
+/** One document draft (the claim slip shows its own number and amount). */
+export function useDocument(documentId: string | null) {
+  return useQuery({
+    queryKey: ["document", documentId ?? ""],
+    enabled: !!documentId,
+    queryFn: async () =>
+      unwrap(await api.GET("/v1/documents/{document_id}", { params: { path: { document_id: documentId! } } })),
+    staleTime: 60_000,
+  });
+}
+
+/**
+ * Demo mode only: answer for an owner from the dashboard (**Simulated**; recorded as the admin's answer, never the
+ * owner's). Progress then arrives as live events like any answer.
+ */
+export function useSimulateAnswer() {
+  const qc = useQueryClient();
+  return useMutation({
+    // `key`: one per attempted answer, reused on retry, so a lost response replays instead of conflicting.
+    mutationFn: async ({ requestId, acceptedQty, key }: { requestId: string; acceptedQty: number; key: string }) =>
+      unwrap(
+        await api.POST("/v1/demo/requests/{request_id}/answer", {
+          params: { path: { request_id: requestId }, header: { "Idempotency-Key": key } },
+          body: { accepted_qty: acceptedQty },
+        }),
+      ),
+    onSettled: () => {
+      for (const key of [["cycle"], ["cycles"], ["moves"], ["twin"]]) void qc.invalidateQueries({ queryKey: key });
+    },
   });
 }
