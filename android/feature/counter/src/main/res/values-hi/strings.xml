@@ -23,7 +23,7 @@
     <string name="counter_stopped_permission">Android की माइक्रोफ़ोन अनुमति बंद है।</string>
     <string name="counter_stopped_consent">सुनना बंद किया गया।</string>
     <string name="counter_stopped_signed_out">साइन आउट हो गया। काउंटर के लिए साइन इन करें।</string>
-    <string name="counter_stopped_no_recognizer">इस फ़ोन में स्पीच पहचान नहीं है। सेटिंग्स में सर्वम चुनें।</string>
+    <string name="counter_stopped_no_recognizer">इस फ़ोन पर इस भाषा की स्पीच पहचान नहीं है। Android सेटिंग्स में भाषा डाउनलोड करें, या सर्वम चुनें।</string>
     <string name="counter_stopped_failing">स्पीच बार-बार रुक रही है। फिर कोशिश करें या मैनुअल चुनें।</string>
     <string name="counter_stopped_start">सुनना शुरू करने के लिए काउंटर खोलें।</string>
     <string name="counter_stopped_not_here">यह खाता इस दुकान का काउंटर नहीं चला सकता।</string>

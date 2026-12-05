@@ -25,7 +25,7 @@
     <string name="counter_stopped_permission">Android\'s microphone permission is off.</string>
     <string name="counter_stopped_consent">Listening was turned off.</string>
     <string name="counter_stopped_signed_out">Signed out. Sign in to use the counter.</string>
-    <string name="counter_stopped_no_recognizer">This phone has no speech recognizer. Try Sarvam in Settings.</string>
+    <string name="counter_stopped_no_recognizer">No speech recognizer for this language on this phone. Download the language in Android settings, or try Sarvam.</string>
     <string name="counter_stopped_failing">Speech keeps failing. Try again, or use Manual.</string>
     <string name="counter_stopped_start">Open the counter to start listening.</string>
     <string name="counter_stopped_not_here">This account can\'t use this shop\'s counter.</string>
