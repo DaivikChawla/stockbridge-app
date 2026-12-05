@@ -100,7 +100,12 @@ sealed interface CataloguePhase {
     data class Failed(val lines: List<BillLine>?, val error: ApiError) : CataloguePhase
 }
 
-data class BudgetUi(val paise: Long = DEFAULT_BUDGET_PAISE, val saving: Boolean = false, val error: ApiError? = null, val saved: Boolean = false) {
+data class BudgetUi(
+    val paise: Long = DEFAULT_BUDGET_PAISE,
+    val saving: Boolean = false,
+    val error: ApiError? = null,
+    val saved: Boolean = false
+) {
     companion object {
         const val DEFAULT_BUDGET_PAISE = 300_000L
         const val STEP_PAISE = 50_000L

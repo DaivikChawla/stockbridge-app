@@ -39,7 +39,14 @@ fun me(role: Role, helperOrg: String? = null, shops: List<ShopBrief> = listOf(Sh
     routes = emptyList()
 )
 
-fun session(userId: String) = StoredSession(token = "t", expiresAt = "2026-12-12T22:00:00Z", baseUrl = "http://local", userId = userId, role = "x", shopIds = listOf(SHOP_ID))
+fun session(userId: String) = StoredSession(
+    token = "t",
+    expiresAt = "2026-12-12T22:00:00Z",
+    baseUrl = "http://local",
+    userId = userId,
+    role = "x",
+    shopIds = listOf(SHOP_ID)
+)
 
 class FakeSessions(var meResult: ApiResult<Me>) : Sessions {
     val state = MutableStateFlow<StoredSession?>(null)
@@ -54,6 +61,7 @@ class FakeSessions(var meResult: ApiResult<Me>) : Sessions {
 
     override suspend fun verifyOtp(phone: String, code: String, baseUrl: String): ApiResult<StoredSession> = when (val r = verifyResult) {
         is ApiResult.Failure -> r
+
         is ApiResult.Ok -> {
             val id = (meResult as? ApiResult.Ok)?.value?.user?.id ?: "u"
             ApiResult.Ok(session(id)).also { state.value = it.value }
@@ -122,7 +130,13 @@ class FakeSetup(var onboardedAt: String? = null) : ShopSetupRepository {
     var setupResult: ApiResult<ShopOut>? = null
     val setupCalls = mutableListOf<Pair<Long, String>>()
 
-    private fun shopOut(budget: Long = 0) = ShopOut(SHOP_ID, "route-4", Shop.name, "kirana", "JP Nagar", 12.9, 77.5, listOf(Locale.EN), budget.toInt(), 0, budget.toInt(), onboardedAt)
+    private fun shopOut(budget: Long = 0) = ShopOut(
+        SHOP_ID, "route-4", Shop.name, "kirana", "JP Nagar", 12.9, 77.5,
+        listOf(
+            Locale.EN
+        ),
+        budget.toInt(), 0, budget.toInt(), onboardedAt
+    )
 
     override suspend fun shop(shopId: String): ApiResult<ShopOut> = ApiResult.Ok(shopOut())
 
@@ -132,7 +146,17 @@ class FakeSetup(var onboardedAt: String? = null) : ShopSetupRepository {
 
     override suspend fun importTally(shopId: String, csv: ByteArray, key: String): ApiResult<ImportResult> {
         importKeys += key
-        return importResult ?: ApiResult.Ok(ImportResult(shopId = shopId, rows = SampleBill.lines.size, batchesCreated = 8, batchesReused = 0, lotsCreated = 8, lotsToppedUp = 0))
+        return importResult
+            ?: ApiResult.Ok(
+                ImportResult(
+                    shopId = shopId,
+                    rows = SampleBill.lines.size,
+                    batchesCreated = 8,
+                    batchesReused = 0,
+                    lotsCreated = 8,
+                    lotsToppedUp = 0
+                )
+            )
     }
 
     override suspend fun completeSetup(shopId: String, weeklyBudgetPaise: Long, key: String): ApiResult<ShopOut> {

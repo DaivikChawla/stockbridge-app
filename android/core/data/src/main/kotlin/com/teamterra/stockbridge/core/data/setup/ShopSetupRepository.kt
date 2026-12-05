@@ -25,5 +25,6 @@ class ApiShopSetupRepository(private val api: ShopApi) : ShopSetupRepository {
 
     override suspend fun importTally(shopId: String, csv: ByteArray, key: String) = api.importTally(shopId, csv, key)
 
-    override suspend fun completeSetup(shopId: String, weeklyBudgetPaise: Long, key: String) = api.completeSetup(shopId, weeklyBudgetPaise, key)
+    override suspend fun completeSetup(shopId: String, weeklyBudgetPaise: Long, key: String) =
+        api.completeSetup(shopId, weeklyBudgetPaise, key)
 }

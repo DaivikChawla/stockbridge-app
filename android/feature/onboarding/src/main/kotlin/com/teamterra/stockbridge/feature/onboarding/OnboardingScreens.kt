@@ -63,12 +63,11 @@ class SharedScopes(val transition: SharedTransitionScope, val visibility: Animat
 
 /** The language word travels from its tile to the next page's header. */
 @Composable
-fun Modifier.sharedLanguage(scopes: SharedScopes?, tag: String): Modifier =
-    if (scopes == null) {
-        this
-    } else {
-        with(scopes.transition) { this@sharedLanguage.sharedElement(rememberSharedContentState("lang-$tag"), scopes.visibility) }
-    }
+fun Modifier.sharedLanguage(scopes: SharedScopes?, tag: String): Modifier = if (scopes == null) {
+    this
+} else {
+    with(scopes.transition) { this@sharedLanguage.sharedElement(rememberSharedContentState("lang-$tag"), scopes.visibility) }
+}
 
 /** English or Hindi, each written in its own script so either reader finds theirs. */
 data class LanguageOption(val tag: String, val word: Int, val hint: Int, val spoken: Int)
@@ -95,7 +94,11 @@ fun LanguageScreen(selected: String?, onChoose: (String) -> Unit, speaker: Speak
     }
     OnboardingPage {
         PageTitle(stringResource(R.string.ob_lang_title))
-        Text(stringResource(R.string.ob_lang_title_other), style = MaterialTheme.typography.headlineSmall, color = StockbridgeTheme.colors.inkSoft)
+        Text(
+            stringResource(R.string.ob_lang_title_other),
+            style = MaterialTheme.typography.headlineSmall,
+            color = StockbridgeTheme.colors.inkSoft
+        )
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(spacing.m)) {
             LanguageOptions.forEach { option ->
                 val isSelected = option.tag == selected
@@ -107,11 +110,17 @@ fun LanguageScreen(selected: String?, onChoose: (String) -> Unit, speaker: Speak
                     color = if (isSelected) MaterialTheme.colorScheme.primary else StockbridgeTheme.colors.card,
                     contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else StockbridgeTheme.colors.ink,
                     border = androidx.compose.foundation.BorderStroke(spacing.xxs / 2, StockbridgeTheme.colors.rule),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = spacing.xxxl * 2).semantics { role = Role.RadioButton }.testTag("lang-${option.tag}")
+                    modifier = Modifier.fillMaxWidth().heightIn(min = spacing.xxxl * 2).semantics {
+                        role = Role.RadioButton
+                    }.testTag("lang-${option.tag}")
                 ) {
                     Row(Modifier.padding(start = spacing.l, end = spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(vertical = spacing.m)) {
-                            Text(word, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.sharedLanguage(scopes, option.tag))
+                            Text(
+                                word,
+                                style = MaterialTheme.typography.headlineMedium,
+                                modifier = Modifier.sharedLanguage(scopes, option.tag)
+                            )
                             Text(stringResource(option.hint), style = MaterialTheme.typography.bodyMedium)
                         }
                         if (speaker.canSpeak(option.tag)) {
@@ -125,7 +134,11 @@ fun LanguageScreen(selected: String?, onChoose: (String) -> Unit, speaker: Speak
                 }
             }
         }
-        Text(stringResource(R.string.ob_lang_change_later), style = MaterialTheme.typography.bodyMedium, color = StockbridgeTheme.colors.inkSoft)
+        Text(
+            stringResource(R.string.ob_lang_change_later),
+            style = MaterialTheme.typography.bodyMedium,
+            color = StockbridgeTheme.colors.inkSoft
+        )
     }
 }
 
@@ -137,7 +150,12 @@ fun LanguageLine(tag: String, scopes: SharedScopes?) {
     val option = LanguageOptions.firstOrNull { it.tag == tag } ?: return
     val spacing = StockbridgeTheme.spacing
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(DsR.drawable.sb_ic_translate), contentDescription = null, tint = StockbridgeTheme.colors.inkSoft, modifier = Modifier.size(spacing.l))
+        Icon(
+            painterResource(DsR.drawable.sb_ic_translate),
+            contentDescription = null,
+            tint = StockbridgeTheme.colors.inkSoft,
+            modifier = Modifier.size(spacing.l)
+        )
         Spacer(Modifier.width(spacing.xs))
         Text(stringResource(option.word), style = MaterialTheme.typography.titleMedium, modifier = Modifier.sharedLanguage(scopes, tag))
     }
@@ -146,7 +164,13 @@ fun LanguageLine(tag: String, scopes: SharedScopes?) {
 // ---------------------------------------------------------------- sign in
 
 @Composable
-fun SignInScreen(ui: SignInUi, onSend: (String) -> Unit, onVerify: (String) -> Unit, onChangeNumber: () -> Unit, topLine: @Composable () -> Unit = {}) {
+fun SignInScreen(
+    ui: SignInUi,
+    onSend: (String) -> Unit,
+    onVerify: (String) -> Unit,
+    onChangeNumber: () -> Unit,
+    topLine: @Composable () -> Unit = {}
+) {
     var phone by rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
     var code by rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
     val phase = ui.phase
@@ -183,10 +207,17 @@ fun SignInScreen(ui: SignInUi, onSend: (String) -> Unit, onVerify: (String) -> U
             PageTitle(stringResource(R.string.ob_signin_code_title))
             PageBody(stringResource(R.string.ob_signin_code_sent, codePhase.phone))
             if (codePhase.simulated) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.s)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.s)
+                ) {
                     SimulatedTag()
                 }
-                Text(stringResource(R.string.ob_signin_simulated), style = MaterialTheme.typography.bodyMedium, color = StockbridgeTheme.colors.inkSoft)
+                Text(
+                    stringResource(R.string.ob_signin_simulated),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = StockbridgeTheme.colors.inkSoft
+                )
             }
             OutlinedTextField(
                 value = code,
@@ -247,6 +278,7 @@ private fun ConsentKind.copy(): ConsentCopy = when (this) {
             R.string.ob_mic_no,
             R.string.ob_hand_mic
         )
+
     ConsentKind.NOTIFICATION_ACCESS ->
         ConsentCopy(
             R.string.ob_alerts_title,
@@ -260,6 +292,7 @@ private fun ConsentKind.copy(): ConsentCopy = when (this) {
             R.string.ob_alerts_no,
             R.string.ob_hand_alerts
         )
+
     ConsentKind.DATA_USE ->
         ConsentCopy(
             R.string.ob_data_title,
@@ -306,7 +339,15 @@ fun ConsentScreen(
             }
         }
     }
-    val factTexts = copy.facts.map { (_, text) -> if (text == R.string.ob_data_fact1) stringResource(text, distributorName) else stringResource(text) }
+    val factTexts = copy.facts.map { (_, text) ->
+        if (text ==
+            R.string.ob_data_fact1
+        ) {
+            stringResource(text, distributorName)
+        } else {
+            stringResource(text)
+        }
+    }
     val spokenText = listOf(stringResource(copy.title), stringResource(copy.body)) + factTexts
     OnboardingPage(
         stepText = stringResource(R.string.ob_step, step.number, step.total),
@@ -318,12 +359,14 @@ fun ConsentScreen(
                     MainButton(stringResource(copy.yes), onYes, enabled = step.phase == ConsentPhase.Asking, confirms = true)
                     QuietButton(stringResource(copy.no), onNo, enabled = step.phase == ConsentPhase.Asking)
                 }
+
                 ConsentPhase.Granted -> {
                     MainButton(stringResource(R.string.ob_next), onNext)
                     if (step.kind == ConsentKind.NOTIFICATION_ACCESS) {
                         SecondButton(stringResource(R.string.ob_alerts_open_again), effects::openPaymentAlertSettings)
                     }
                 }
+
                 is ConsentPhase.Failed -> {
                     MainButton(stringResource(R.string.ob_try_again), onYes)
                     QuietButton(stringResource(copy.no), onNo)
@@ -344,7 +387,12 @@ fun ConsentScreen(
                 }
             }
             if (granted) {
-                RubberStamp(stringResource(R.string.ob_stamp_yes), StampTone.Yes, Modifier.align(Alignment.TopEnd).padding(spacing.s), land = true)
+                RubberStamp(
+                    stringResource(R.string.ob_stamp_yes),
+                    StampTone.Yes,
+                    Modifier.align(Alignment.TopEnd).padding(spacing.s),
+                    land = true
+                )
             }
         }
         if (step.phase == ConsentPhase.Saving) LoadingState()
@@ -446,7 +494,13 @@ fun LoadingScreen() {
 }
 
 @Composable
-fun MessageScreen(title: String, body: String, primary: Pair<String, () -> Unit>, secondary: Pair<String, () -> Unit>? = null, topLine: @Composable () -> Unit = {}) {
+fun MessageScreen(
+    title: String,
+    body: String,
+    primary: Pair<String, () -> Unit>,
+    secondary: Pair<String, () -> Unit>? = null,
+    topLine: @Composable () -> Unit = {}
+) {
     OnboardingPage(
         topLine = topLine,
         buttons = {

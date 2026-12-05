@@ -51,7 +51,8 @@ class ConsentGatingTest {
         compose.setContent {
             StockbridgeTheme {
                 CompositionLocalProvider(LocalConsentEffects provides recorder) {
-                    ConsentScreen(Step.Consent(kind, 1, 3, assisted = false, phase = phase), "Nandi Distributors", onYes, {}, {}, SilentSpeaker, "en")
+                    ConsentScreen(Step.Consent(kind, 1, 3, assisted = false, phase = phase), "Nandi Distributors", onYes, {
+                    }, {}, SilentSpeaker, "en")
                 }
             }
         }
@@ -136,7 +137,10 @@ class ConsentGatingTest {
             StockbridgeTheme {
                 androidx.compose.foundation.layout.Column {
                     ShopSettingsContent(
-                        ShopSettingsUi(consents = ConsentState("s", loaded = true, live = mapOf(ConsentKind.MICROPHONE to mic)), counterMode = CounterMode.Auto),
+                        ShopSettingsUi(
+                            consents = ConsentState("s", loaded = true, live = mapOf(ConsentKind.MICROPHONE to mic)),
+                            counterMode = CounterMode.Auto
+                        ),
                         {},
                         {},
                         {},

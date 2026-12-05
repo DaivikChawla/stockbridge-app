@@ -72,7 +72,14 @@ fun OnboardingHost(vm: OnboardingViewModel) {
 }
 
 @Composable
-private fun StepContent(vm: OnboardingViewModel, ui: OnboardingUi, step: Step, speaker: Speaker, speakerReady: Boolean, scopes: SharedScopes) {
+private fun StepContent(
+    vm: OnboardingViewModel,
+    ui: OnboardingUi,
+    step: Step,
+    speaker: Speaker,
+    speakerReady: Boolean,
+    scopes: SharedScopes
+) {
     val helperOrg = ui.me?.user?.helperOrg
     val shopName = ui.shop?.name.orEmpty()
     val topLine: @Composable () -> Unit = { if (helperOrg != null) HelperBadge(helperOrg) }
@@ -80,7 +87,9 @@ private fun StepContent(vm: OnboardingViewModel, ui: OnboardingUi, step: Step, s
     val signOut = stringResource(R.string.ob_sign_out) to vm::signOut
     when (step) {
         Step.Loading, Step.Done -> LoadingScreen()
+
         Step.Language -> LanguageScreen(ui.chosenLanguage, vm::chooseLanguage, speaker, speakerReady, scopes)
+
         Step.SignIn ->
             SignInScreen(
                 ui.signIn,
@@ -89,6 +98,7 @@ private fun StepContent(vm: OnboardingViewModel, ui: OnboardingUi, step: Step, s
                 vm::changeNumber,
                 topLine = { LanguageLine(ui.chosenLanguage ?: tag, scopes) }
             )
+
         is Step.Consent ->
             ConsentScreen(
                 step,
@@ -100,10 +110,15 @@ private fun StepContent(vm: OnboardingViewModel, ui: OnboardingUi, step: Step, s
                 languageTag = tag,
                 topLine = topLine
             )
+
         is Step.ManualOnly -> DeclinedScreen(dataUse = false, onContinue = vm::consentNext, topLine = topLine)
+
         is Step.DataDeclined -> DeclinedScreen(dataUse = true, onContinue = vm::consentNext, topLine = topLine)
+
         Step.Review -> ReviewScreen(ui.consents, ui.reviewError, vm::reviewTurnOff, vm::reviewDone)
+
         Step.HelperShop -> HelperShopScreen(ui.me?.shops.orEmpty(), ui.me?.user?.name.orEmpty(), vm::helperPickShop, vm::signOut, topLine)
+
         is Step.HelperAlreadyDone ->
             MessageScreen(
                 stringResource(R.string.ob_helper_done_title, step.shopName),
@@ -112,7 +127,9 @@ private fun StepContent(vm: OnboardingViewModel, ui: OnboardingUi, step: Step, s
                 signOut,
                 topLine
             )
+
         Step.HelperOwner -> HelperOwnerScreen(shopName, vm::helperOwnerHere, vm::helperOwnerLater, topLine)
+
         Step.HelperOwnerLater ->
             MessageScreen(
                 stringResource(R.string.ob_helper_owner_title),
@@ -121,8 +138,18 @@ private fun StepContent(vm: OnboardingViewModel, ui: OnboardingUi, step: Step, s
                 signOut,
                 topLine
             )
+
         Step.Catalogue -> CatalogueScreen(ui.catalogue, vm::readBill, vm::loadBill, vm::catalogueNext, topLine)
-        Step.Budget -> BudgetScreen(ui.budget, ui.consents.isLive(ConsentKind.DATA_USE), vm::budgetChange, vm::budgetSave, vm::budgetSkip, topLine)
+
+        Step.Budget -> BudgetScreen(
+            ui.budget,
+            ui.consents.isLive(ConsentKind.DATA_USE),
+            vm::budgetChange,
+            vm::budgetSave,
+            vm::budgetSkip,
+            topLine
+        )
+
         Step.HandOff ->
             HandOffScreen(
                 shopName,
@@ -132,10 +159,23 @@ private fun StepContent(vm: OnboardingViewModel, ui: OnboardingUi, step: Step, s
                 onHandOver = vm::handOver,
                 topLine = topLine
             )
+
         Step.NoShop -> MessageScreen(stringResource(R.string.ob_no_shop_title), stringResource(R.string.ob_no_shop_body), signOut)
+
         Step.WrongRole -> MessageScreen(stringResource(R.string.ob_wrong_role_title), stringResource(R.string.ob_wrong_role_body), signOut)
-        Step.NeedsOwner -> MessageScreen(stringResource(R.string.ob_needs_owner_title), stringResource(R.string.ob_needs_owner_body), signOut)
-        is Step.Failed -> MessageScreen(stringResource(R.string.ob_err_generic), apiErrorText(step.error), stringResource(R.string.ob_try_again) to vm::resolve, signOut)
+
+        Step.NeedsOwner -> MessageScreen(
+            stringResource(R.string.ob_needs_owner_title),
+            stringResource(R.string.ob_needs_owner_body),
+            signOut
+        )
+
+        is Step.Failed -> MessageScreen(
+            stringResource(R.string.ob_err_generic),
+            apiErrorText(step.error),
+            stringResource(R.string.ob_try_again) to vm::resolve,
+            signOut
+        )
     }
 }
 

@@ -31,7 +31,10 @@ class OnboardingViewModelTest {
         saved: SavedStateHandle = SavedStateHandle()
     ) = OnboardingViewModel(sessions, consents, store, setup, { Locale.EN }, saved)
 
-    private fun signedIn(m: com.teamterra.stockbridge.core.model.api.Me) = FakeSessions(ApiResult.Ok(m)).apply { state.value = session(m.user.id) }
+    private fun signedIn(m: com.teamterra.stockbridge.core.model.api.Me) = FakeSessions(ApiResult.Ok(m)).apply {
+        state.value =
+            session(m.user.id)
+    }
 
     private fun live(vararg kinds: ConsentKind, assisted: Boolean = false) =
         kinds.associateWith { ConsentRecord(it, "c-${it.name}", "2026-12-05T10:00:00Z", if (assisted) "helper" else null) }
@@ -249,10 +252,17 @@ class OnboardingViewModelTest {
 
     @Test
     fun `a bill the server refuses shows each bad line and loads nothing`() {
-        val problem = Problem(title = "The file has errors", status = 422, code = "import_invalid", errors = listOf(buildJsonObject {
-            put("row", JsonPrimitive(3))
-            put("message", JsonPrimitive("Not in the catalogue"))
-        }))
+        val problem = Problem(
+            title = "The file has errors",
+            status = 422,
+            code = "import_invalid",
+            errors = listOf(
+                buildJsonObject {
+                    put("row", JsonPrimitive(3))
+                    put("message", JsonPrimitive("Not in the catalogue"))
+                }
+            )
+        )
         val setup = FakeSetup().apply { importResult = ApiResult.Failure(ApiError.Http(422, problem)) }
         val v = vm(signedIn(helper), FakeConsents(live(*ConsentOrder.toTypedArray())), setup = setup)
         v.helperPickShop(SHOP_ID)

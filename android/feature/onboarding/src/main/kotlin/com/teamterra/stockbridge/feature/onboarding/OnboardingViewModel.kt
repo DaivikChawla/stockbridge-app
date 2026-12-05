@@ -72,10 +72,12 @@ constructor(
             val prefs = store.current()
             when {
                 !prefs.languageChosen -> go(Step.Language)
+
                 sessions.currentUserId() == null -> {
                     ui.update { it.copy(me = null, shop = null) }
                     go(Step.SignIn)
                 }
+
                 else -> loadMe()
             }
         }
@@ -95,6 +97,7 @@ constructor(
         when {
             role == Role.HELPER && me.user.helperOrg != null ->
                 if (me.shops.isEmpty()) go(Step.NoShop) else go(Step.HelperShop)
+
             role == Role.SHOP_OWNER || role == Role.HELPER -> {
                 val shop = me.shops.firstOrNull() ?: return go(Step.NoShop)
                 ui.update { it.copy(shop = shop) }
@@ -103,6 +106,7 @@ constructor(
                     is ApiResult.Ok -> if (role == Role.SHOP_OWNER) ownerNext() else counterHelperNext()
                 }
             }
+
             else -> go(Step.WrongRole)
         }
     }
@@ -154,7 +158,10 @@ constructor(
         viewModelScope.launch {
             val server = sessions.signInServer()
             when (val r = sessions.requestOtp(phone, server)) {
-                is ApiResult.Ok -> ui.update { it.copy(signIn = it.signIn.copy(phase = SignInPhase.EnterCode(phone, r.value.simulated, server))) }
+                is ApiResult.Ok -> ui.update {
+                    it.copy(signIn = it.signIn.copy(phase = SignInPhase.EnterCode(phone, r.value.simulated, server)))
+                }
+
                 is ApiResult.Failure -> signInError(r.error.toSignIn(), SignInPhase.EnterPhone)
             }
         }
@@ -168,6 +175,7 @@ constructor(
             when (val r = sessions.verifyOtp(request.phone, code.trim(), request.baseUrl)) {
                 // The session flow fires and resolve() runs from there.
                 is ApiResult.Ok -> ui.update { it.copy(signIn = SignInUi()) }
+
                 is ApiResult.Failure -> signInError(r.error.toSignIn(code = true), request)
             }
         }
@@ -200,6 +208,7 @@ constructor(
                     if (!step.assisted) ui.value.me?.let { store.setDeclined(it.user.id, shop.id, step.kind, false) }
                     go(step.copy(phase = ConsentPhase.Granted))
                 }
+
                 is ApiResult.Failure -> go(step.copy(phase = ConsentPhase.Failed(r.error)))
             }
         }
@@ -268,6 +277,7 @@ constructor(
         viewModelScope.launch {
             when (val r = setup.shop(shop.id)) {
                 is ApiResult.Failure -> failed(r.error)
+
                 is ApiResult.Ok ->
                     if (r.value.onboardedAt != null) {
                         go(Step.HelperAlreadyDone(r.value.name))
@@ -296,6 +306,7 @@ constructor(
         viewModelScope.launch {
             when (val r = setup.catalogue()) {
                 is ApiResult.Failure -> ui.update { it.copy(catalogue = CataloguePhase.Failed(null, r.error)) }
+
                 is ApiResult.Ok -> {
                     val byId = r.value.associateBy { it.id }
                     val lines =
@@ -323,6 +334,7 @@ constructor(
             val next =
                 when (val r = setup.importTally(shop.id, SampleBill.csv(lines), key)) {
                     is ApiResult.Ok -> CataloguePhase.Loaded(lines, r.value.rows)
+
                     is ApiResult.Failure -> {
                         val e = r.error
                         if (e is ApiError.Http && e.status == UNPROCESSABLE && e.code == "import_invalid") {
@@ -357,6 +369,7 @@ constructor(
                     ui.update { it.copy(budget = it.budget.copy(saving = false, saved = true)) }
                     go(Step.HandOff)
                 }
+
                 is ApiResult.Failure -> {
                     // A different amount gets a new key: the stored response belongs to the old body.
                     saved.remove<String>(SETUP_KEY)

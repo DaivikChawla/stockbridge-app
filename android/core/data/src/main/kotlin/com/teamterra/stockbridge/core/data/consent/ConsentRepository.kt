@@ -77,8 +77,19 @@ class ApiConsentRepository(private val api: ShopApi) : ConsentRepository {
         current.update { it.copy(live = it.live - kind) }
         return when (val r = api.revokeConsent(record.id, UUID.randomUUID().toString())) {
             is ApiResult.Ok -> ApiResult.Ok(Unit)
+
             // Not withdrawn on the server: show it as on again, so the owner sees the truth and can retry.
-            is ApiResult.Failure -> r.also { current.update { s -> if (s.shopId == before.shopId) s.copy(live = s.live + (kind to record)) else s } }
+            is ApiResult.Failure -> r.also {
+                current.update { s ->
+                    if (s.shopId ==
+                        before.shopId
+                    ) {
+                        s.copy(live = s.live + (kind to record))
+                    } else {
+                        s
+                    }
+                }
+            }
         }
     }
 

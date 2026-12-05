@@ -69,13 +69,19 @@ data class ShopSettingsUi(
 @HiltViewModel
 class ShopSettingsViewModel
 @Inject
-constructor(private val sessions: Sessions, private val consents: ConsentRepository, private val store: OnboardingStore, private val locale: LocaleSource) :
-    ViewModel() {
+constructor(
+    private val sessions: Sessions,
+    private val consents: ConsentRepository,
+    private val store: OnboardingStore,
+    private val locale: LocaleSource
+) : ViewModel() {
     private val localFlow = MutableStateFlow(ShopSettingsUi())
     private val meState = MutableStateFlow<Me?>(null)
 
     val state: StateFlow<ShopSettingsUi> =
-        combine(localFlow, meState, consents.state, store.prefs) { l, me, c, p -> l.copy(me = me, consents = c, counterMode = p.counterMode) }
+        combine(localFlow, meState, consents.state, store.prefs) { l, me, c, p ->
+            l.copy(me = me, consents = c, counterMode = p.counterMode)
+        }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), ShopSettingsUi())
 
     init {
@@ -104,6 +110,7 @@ constructor(private val sessions: Sessions, private val consents: ConsentReposit
                     if (kind == ConsentKind.MICROPHONE) store.setCounterMode(CounterMode.Manual)
                     localFlow.value = localFlow.value.copy(busy = null)
                 }
+
                 is ApiResult.Failure -> localFlow.value = localFlow.value.copy(busy = null, error = r.error)
             }
         }
@@ -120,6 +127,7 @@ constructor(private val sessions: Sessions, private val consents: ConsentReposit
                     store.setDeclined(me.user.id, shop.id, kind, false)
                     localFlow.value = localFlow.value.copy(busy = null, justGranted = kind)
                 }
+
                 is ApiResult.Failure -> localFlow.value = localFlow.value.copy(busy = null, error = r.error)
             }
         }
@@ -154,7 +162,15 @@ fun ColumnScope.ShopSettingsSections(vm: ShopSettingsViewModel, onOpenAbout: () 
         }
         if (ui.justGranted != null) vm.grantHandled()
     }
-    ShopSettingsContent(ui, vm::setCounterMode, vm::turnOff, vm::turnOn, signOutForHelper = vm::signOut, signOut = vm::signOut, onOpenAbout = onOpenAbout)
+    ShopSettingsContent(
+        ui,
+        vm::setCounterMode,
+        vm::turnOff,
+        vm::turnOn,
+        signOutForHelper = vm::signOut,
+        signOut = vm::signOut,
+        onOpenAbout = onOpenAbout
+    )
 }
 
 @Composable
@@ -176,7 +192,12 @@ fun ColumnScope.ShopSettingsContent(
         modifier = Modifier.testTag("counter-mode")
     )
     if (!ui.consents.micAllowed) {
-        StatusTag(stringResource(R.string.ob_set_auto_needs_mic), TagTone.Neutral, DsR.drawable.sb_ic_info, Modifier.testTag("auto-needs-mic"))
+        StatusTag(
+            stringResource(R.string.ob_set_auto_needs_mic),
+            TagTone.Neutral,
+            DsR.drawable.sb_ic_info,
+            Modifier.testTag("auto-needs-mic")
+        )
     }
 
     Heading(stringResource(R.string.ob_set_consent))
@@ -197,11 +218,19 @@ fun ColumnScope.ShopSettingsContent(
     HorizontalDivider(color = StockbridgeTheme.colors.rule)
     Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         LinkRow(stringResource(R.string.ob_set_helper), signOutForHelper)
-        Text(stringResource(R.string.ob_set_helper_body), style = MaterialTheme.typography.bodySmall, color = StockbridgeTheme.colors.inkSoft)
+        Text(
+            stringResource(R.string.ob_set_helper_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = StockbridgeTheme.colors.inkSoft
+        )
     }
     LinkRow(stringResource(R.string.ob_set_about), onOpenAbout)
     ui.me?.let { me ->
-        Text(stringResource(R.string.ob_set_signed_in, me.user.name, me.user.phone), style = MaterialTheme.typography.bodySmall, color = StockbridgeTheme.colors.inkSoft)
+        Text(
+            stringResource(R.string.ob_set_signed_in, me.user.name, me.user.phone),
+            style = MaterialTheme.typography.bodySmall,
+            color = StockbridgeTheme.colors.inkSoft
+        )
     }
     LinkRow(stringResource(R.string.ob_sign_out), signOut)
 }
@@ -214,14 +243,29 @@ fun AboutContent() {
         Text(stringResource(R.string.ob_about_body), style = MaterialTheme.typography.bodyLarge)
         PaperChit {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.ob_about_sim_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(
+                    stringResource(R.string.ob_about_sim_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
                 SimulatedTag()
             }
             Spacer(Modifier.size(spacing.s))
-            listOf(R.string.ob_sim_otp, R.string.ob_sim_upi, R.string.ob_sim_photo, R.string.ob_sim_tally, R.string.ob_sim_whatsapp, R.string.ob_sim_answers)
+            listOf(
+                R.string.ob_sim_otp,
+                R.string.ob_sim_upi,
+                R.string.ob_sim_photo,
+                R.string.ob_sim_tally,
+                R.string.ob_sim_whatsapp,
+                R.string.ob_sim_answers
+            )
                 .forEach { res ->
                     Row(Modifier, verticalAlignment = Alignment.Top) {
-                        Icon(painterResource(DsR.drawable.sb_ic_science), contentDescription = null, modifier = Modifier.size(spacing.l + spacing.xs))
+                        Icon(
+                            painterResource(DsR.drawable.sb_ic_science),
+                            contentDescription = null,
+                            modifier = Modifier.size(spacing.l + spacing.xs)
+                        )
                         Spacer(Modifier.width(spacing.s))
                         Text(stringResource(res), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     }

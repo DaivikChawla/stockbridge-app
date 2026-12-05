@@ -4,7 +4,6 @@
     <string name="ob_lang_english_hint">बिल, ऑफ़र और काउंटर अंग्रेज़ी में</string>
     <string name="ob_lang_change_later">बाद में सेटिंग में बदल सकते हैं।</string>
     <string name="ob_lang_speak">%1$s बोलकर सुनाएँ</string>
-    <string name="ob_lang_selected">भाषा: %1$s</string>
     <string name="ob_step">%2$d में से %1$d</string>
     <string name="ob_listen">सुनें</string>
     <string name="ob_no_voice">इस फ़ोन में इस भाषा की आवाज़ नहीं है। शब्द स्क्रीन पर हैं।</string>
@@ -72,7 +71,6 @@
     <string name="ob_review_body">आपके हेल्पर ने ये आपके सामने दर्ज किए। जो न चाहिए, बंद करें।</string>
     <string name="ob_review_ok">सही है</string>
     <string name="ob_review_by_helper">हेल्पर ने दर्ज किया, %1$s</string>
-    <string name="ob_review_by_you">आपने हाँ कहा, %1$s</string>
     <string name="ob_kind_mic">काउंटर पर माइक</string>
     <string name="ob_kind_alerts">UPI पेमेंट के मैसेज</string>
     <string name="ob_kind_data">डेटा का इस्तेमाल</string>
@@ -102,11 +100,8 @@
     <string name="ob_cat_body">डिस्ट्रीब्यूटर के किसी एक बिल की फ़ोटो लें। उससे सामान और मात्रा पढ़ लेंगे।</string>
     <string name="ob_cat_sim_note">डेमो: फ़ोटो की जगह एक सैंपल बिल पढ़ा जाता है।</string>
     <string name="ob_cat_shoot">बिल की फ़ोटो पढ़ें</string>
-    <string name="ob_cat_found">%1$d सामान मिले</string>
     <string name="ob_cat_check">मालिक के साथ लिस्ट देखें, फिर लोड करें।</string>
     <string name="ob_cat_load">ये सामान लोड करें</string>
-    <string name="ob_cat_loaded">%1$d सामान शुरुआती स्टॉक में लोड हुए</string>
-    <string name="ob_cat_qty">%1$d पैक</string>
     <string name="ob_cat_batch">बैच %1$s, %2$s से पहले</string>
     <string name="ob_cat_row_error">लाइन %1$d: %2$s</string>
     <string name="ob_cat_errors">बिल में गलतियाँ हैं। कुछ लोड नहीं हुआ।</string>
@@ -133,7 +128,6 @@
     <string name="ob_set_helper_body">आपको साइन आउट करता है ताकि हेल्पर इस फ़ोन पर साइन इन कर सकें।</string>
     <string name="ob_set_about">जानकारी और क्या सिम्युलेटेड है</string>
     <string name="ob_set_signed_in">%1$s, %2$s के रूप में साइन इन</string>
-    <string name="ob_about_title">Stockbridge के बारे में</string>
     <string name="ob_about_body">Team Terra का Stockbridge। Tech4Bharat GAVS हैकथॉन 2026, समस्या 5.1 के लिए प्रोटोटाइप।</string>
     <string name="ob_about_sim_title">इस प्रोटोटाइप में सिम्युलेटेड</string>
     <string name="ob_sim_otp">साइन-इन कोड: डेमो मोड में SMS नहीं जाता।</string>
@@ -143,4 +137,16 @@
     <string name="ob_sim_whatsapp">मालिकों को WhatsApp मैसेज।</string>
     <string name="ob_sim_answers">डेमो मोड में डैशबोर्ड से दिए गए मालिक के जवाब।</string>
     <string name="ob_synthetic">दुकान, सामान और बिक्री का डेटा सिंथेटिक है।</string>
+    <plurals name="ob_cat_found">
+        <item quantity="one">%1$d सामान मिला</item>
+        <item quantity="other">%1$d सामान मिले</item>
+    </plurals>
+    <plurals name="ob_cat_loaded">
+        <item quantity="one">%1$d सामान शुरुआती स्टॉक में लोड हुआ</item>
+        <item quantity="other">%1$d सामान शुरुआती स्टॉक में लोड हुए</item>
+    </plurals>
+    <plurals name="ob_cat_qty">
+        <item quantity="one">%1$d पैक</item>
+        <item quantity="other">%1$d पैक</item>
+    </plurals>
 </resources>

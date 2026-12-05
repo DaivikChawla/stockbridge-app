@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -52,7 +53,13 @@ fun HelperBadge(org: String) {
 }
 
 @Composable
-fun HelperShopScreen(shops: List<ShopBrief>, helperName: String, onPick: (String) -> Unit, onSignOut: () -> Unit, topLine: @Composable () -> Unit) {
+fun HelperShopScreen(
+    shops: List<ShopBrief>,
+    helperName: String,
+    onPick: (String) -> Unit,
+    onSignOut: () -> Unit,
+    topLine: @Composable () -> Unit
+) {
     val spacing = StockbridgeTheme.spacing
     OnboardingPage(topLine = topLine, buttons = { QuietButton(stringResource(R.string.ob_sign_out), onSignOut) }) {
         PageTitle(stringResource(R.string.ob_helper_shop_title))
@@ -74,7 +81,11 @@ fun HelperShopScreen(shops: List<ShopBrief>, helperName: String, onPick: (String
                 }
             }
         }
-        Text(stringResource(R.string.ob_helper_sign_out_note, helperName), style = MaterialTheme.typography.bodySmall, color = StockbridgeTheme.colors.inkSoft)
+        Text(
+            stringResource(R.string.ob_helper_sign_out_note, helperName),
+            style = MaterialTheme.typography.bodySmall,
+            color = StockbridgeTheme.colors.inkSoft
+        )
     }
 }
 
@@ -112,15 +123,25 @@ fun CatalogueScreen(phase: CataloguePhase, onRead: () -> Unit, onLoad: () -> Uni
         buttons = {
             when (phase) {
                 CataloguePhase.Ready, CataloguePhase.Reading -> {
-                    StockbridgeButton(stringResource(R.string.ob_cat_shoot), onRead, Modifier.fillMaxWidth(), enabled = phase == CataloguePhase.Ready)
+                    StockbridgeButton(
+                        stringResource(R.string.ob_cat_shoot),
+                        onRead,
+                        Modifier.fillMaxWidth(),
+                        enabled =
+                            phase == CataloguePhase.Ready
+                    )
                     QuietButton(stringResource(R.string.ob_cat_skip), onNext)
                 }
+
                 is CataloguePhase.Found, is CataloguePhase.Loading -> {
                     MainButton(stringResource(R.string.ob_cat_load), onLoad, enabled = phase is CataloguePhase.Found, confirms = true)
                     QuietButton(stringResource(R.string.ob_cat_skip), onNext, enabled = phase is CataloguePhase.Found)
                 }
+
                 is CataloguePhase.Loaded -> MainButton(stringResource(R.string.ob_next), onNext)
+
                 is CataloguePhase.Rejected -> QuietButton(stringResource(R.string.ob_cat_skip), onNext)
+
                 is CataloguePhase.Failed -> {
                     MainButton(stringResource(R.string.ob_try_again), if (lines == null) onRead else onLoad)
                     QuietButton(stringResource(R.string.ob_cat_skip), onNext)
@@ -132,13 +153,22 @@ fun CatalogueScreen(phase: CataloguePhase, onRead: () -> Unit, onLoad: () -> Uni
         PageBody(stringResource(R.string.ob_cat_body))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
             SimulatedTag()
-            Text(stringResource(R.string.ob_cat_sim_note), style = MaterialTheme.typography.bodySmall, color = StockbridgeTheme.colors.inkSoft, modifier = Modifier.weight(1f))
+            Text(
+                stringResource(R.string.ob_cat_sim_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = StockbridgeTheme.colors.inkSoft,
+                modifier = Modifier.weight(1f)
+            )
         }
         if (phase == CataloguePhase.Reading || phase is CataloguePhase.Loading) LoadingState()
         if (lines != null) {
             PaperChit {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.ob_cat_found, lines.size), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    Text(
+                        pluralStringResource(R.plurals.ob_cat_found, lines.size, lines.size),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f)
+                    )
                     if (phase is CataloguePhase.Loaded) RubberStamp(stringResource(R.string.ob_stamp_yes), StampTone.Yes, land = true)
                 }
                 Spacer(Modifier.size(spacing.s))
@@ -151,12 +181,17 @@ fun CatalogueScreen(phase: CataloguePhase, onRead: () -> Unit, onLoad: () -> Uni
         }
         when (phase) {
             is CataloguePhase.Loaded ->
-                RedHand(stringResource(R.string.ob_cat_loaded, phase.rows), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                RedHand(pluralStringResource(R.plurals.ob_cat_loaded, phase.rows, phase.rows), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+
             is CataloguePhase.Rejected -> {
                 ErrorLine(stringResource(R.string.ob_cat_errors))
-                phase.errors.forEach { Text(stringResource(R.string.ob_cat_row_error, it.row, it.message), style = MaterialTheme.typography.bodyMedium) }
+                phase.errors.forEach {
+                    Text(stringResource(R.string.ob_cat_row_error, it.row, it.message), style = MaterialTheme.typography.bodyMedium)
+                }
             }
+
             is CataloguePhase.Failed -> ErrorLine(apiErrorText(phase.error))
+
             else -> Unit
         }
     }
@@ -171,14 +206,25 @@ private fun BillRow(line: BillLine) {
             LotCode(stringResource(R.string.ob_cat_batch, line.batchCode, line.expiryOn), Modifier)
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(stringResource(R.string.ob_cat_qty, line.qty), style = MaterialTheme.typography.titleMedium.tabularFigures())
-            Text(formatRupees(line.mrpPaise.toLong()), style = MaterialTheme.typography.bodySmall.tabularFigures(), color = StockbridgeTheme.colors.inkSoft)
+            Text(pluralStringResource(R.plurals.ob_cat_qty, line.qty, line.qty), style = MaterialTheme.typography.titleMedium.tabularFigures())
+            Text(
+                formatRupees(line.mrpPaise.toLong()),
+                style = MaterialTheme.typography.bodySmall.tabularFigures(),
+                color = StockbridgeTheme.colors.inkSoft
+            )
         }
     }
 }
 
 @Composable
-fun BudgetScreen(budget: BudgetUi, dataUseLive: Boolean, onChange: (Long) -> Unit, onSave: () -> Unit, onSkip: () -> Unit, topLine: @Composable () -> Unit) {
+fun BudgetScreen(
+    budget: BudgetUi,
+    dataUseLive: Boolean,
+    onChange: (Long) -> Unit,
+    onSave: () -> Unit,
+    onSkip: () -> Unit,
+    topLine: @Composable () -> Unit
+) {
     val spacing = StockbridgeTheme.spacing
     OnboardingPage(
         topLine = topLine,
@@ -196,7 +242,10 @@ fun BudgetScreen(budget: BudgetUi, dataUseLive: Boolean, onChange: (Long) -> Uni
             PaperChit {
                 AmountText(
                     budget.paise,
-                    style = StockbridgeTextRoles.numberHero.copy(fontSize = MaterialTheme.typography.displayMedium.fontSize, lineHeight = MaterialTheme.typography.displayMedium.lineHeight),
+                    style = StockbridgeTextRoles.numberHero.copy(
+                        fontSize = MaterialTheme.typography.displayMedium.fontSize,
+                        lineHeight = MaterialTheme.typography.displayMedium.lineHeight
+                    ),
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("budget")
                 )
                 Spacer(Modifier.size(spacing.m))
@@ -226,7 +275,14 @@ fun BudgetScreen(budget: BudgetUi, dataUseLive: Boolean, onChange: (Long) -> Uni
 }
 
 @Composable
-fun HandOffScreen(shopName: String, consents: ConsentState, itemsLoaded: Int?, budgetPaise: Long?, onHandOver: () -> Unit, topLine: @Composable () -> Unit) {
+fun HandOffScreen(
+    shopName: String,
+    consents: ConsentState,
+    itemsLoaded: Int?,
+    budgetPaise: Long?,
+    onHandOver: () -> Unit,
+    topLine: @Composable () -> Unit
+) {
     val spacing = StockbridgeTheme.spacing
     OnboardingPage(topLine = topLine, buttons = { MainButton(stringResource(R.string.ob_handoff_go), onHandOver, confirms = true) }) {
         PageTitle(stringResource(R.string.ob_handoff_title))
@@ -237,7 +293,10 @@ fun HandOffScreen(shopName: String, consents: ConsentState, itemsLoaded: Int?, b
             ConsentOrder.forEach { kind -> SummaryStampRow(kind, consents.isLive(kind)) }
             HorizontalDivider(color = StockbridgeTheme.colors.rule)
             SummaryRow(stringResource(R.string.ob_handoff_items), itemsLoaded?.toString() ?: stringResource(R.string.ob_handoff_not_set))
-            SummaryRow(stringResource(R.string.ob_handoff_budget), budgetPaise?.let { formatRupees(it) } ?: stringResource(R.string.ob_handoff_not_set))
+            SummaryRow(
+                stringResource(R.string.ob_handoff_budget),
+                budgetPaise?.let { formatRupees(it) } ?: stringResource(R.string.ob_handoff_not_set)
+            )
         }
     }
 }

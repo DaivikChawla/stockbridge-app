@@ -11,7 +11,6 @@
     <string name="ob_lang_speak">Read %1$s out loud</string>
     <string name="ob_lang_spoken_en" translatable="false">Choose your language. Tap English.</string>
     <string name="ob_lang_spoken_hi" translatable="false">अपनी भाषा चुनें। हिंदी पर टैप करें।</string>
-    <string name="ob_lang_selected">Language: %1$s</string>
 
     <!-- Common -->
     <string name="ob_step">Step %1$d of %2$d</string>
@@ -95,7 +94,6 @@
     <string name="ob_review_body">Your helper recorded these with you. Turn off anything you don\'t want.</string>
     <string name="ob_review_ok">That\'s right</string>
     <string name="ob_review_by_helper">Recorded by your helper, %1$s</string>
-    <string name="ob_review_by_you">Agreed by you, %1$s</string>
 
     <!-- Consent kind names (settings and review) -->
     <string name="ob_kind_mic">Microphone at the counter</string>
@@ -132,11 +130,8 @@
     <string name="ob_cat_body">Take a photo of one bill from the distributor. We read the items and quantities from it.</string>
     <string name="ob_cat_sim_note">Demo: reads a sample bill instead of the photo.</string>
     <string name="ob_cat_shoot">Read a bill photo</string>
-    <string name="ob_cat_found">%1$d items found</string>
     <string name="ob_cat_check">Check the list with the owner, then load it.</string>
     <string name="ob_cat_load">Load these items</string>
-    <string name="ob_cat_loaded">%1$d items loaded as opening stock</string>
-    <string name="ob_cat_qty">%1$d packs</string>
     <string name="ob_cat_batch">Batch %1$s, best before %2$s</string>
     <string name="ob_cat_row_error">Line %1$d: %2$s</string>
     <string name="ob_cat_errors">The bill has errors. Nothing was loaded.</string>
@@ -167,7 +162,6 @@
     <string name="ob_set_helper_body">Signs you out so the helper can sign in on this phone.</string>
     <string name="ob_set_about">About and what is simulated</string>
     <string name="ob_set_signed_in">Signed in as %1$s, %2$s</string>
-    <string name="ob_about_title">About Stockbridge</string>
     <string name="ob_about_body">Stockbridge by Team Terra. A prototype for the Tech4Bharat GAVS Hackathon 2026, problem 5.1.</string>
     <string name="ob_about_sim_title">Simulated in this prototype</string>
     <string name="ob_sim_otp">Sign-in code: no SMS is sent in demo mode.</string>
@@ -177,4 +171,16 @@
     <string name="ob_sim_whatsapp">WhatsApp messages to owners.</string>
     <string name="ob_sim_answers">Owner answers given from the dashboard in demo mode.</string>
     <string name="ob_synthetic">Shop, product and sales data are synthetic.</string>
+    <plurals name="ob_cat_found">
+        <item quantity="one">%1$d item found</item>
+        <item quantity="other">%1$d items found</item>
+    </plurals>
+    <plurals name="ob_cat_loaded">
+        <item quantity="one">%1$d item loaded as opening stock</item>
+        <item quantity="other">%1$d items loaded as opening stock</item>
+    </plurals>
+    <plurals name="ob_cat_qty">
+        <item quantity="one">%1$d pack</item>
+        <item quantity="other">%1$d packs</item>
+    </plurals>
 </resources>
