@@ -14,7 +14,12 @@ Autopilot adds items here and sends a notification. It removes an item once it's
   - **What:** the `DATABASE_URL`, `NVIDIA_API_KEY` and `SARVAM_API_KEY` lines of `backend/.env`, after Parv's setup.
   - **How:** Parv sends them privately. Daivik's autopilot puts them in `backend/.env` when Daivik pastes them into the chat; never commit them.
   - **blocks:** local checks for c2 and 28–30 (CI still runs without them).
-- [ ] **(Parv) Team voice clips and the speech eval** (from p17). Record the clips, then run `uv run python -m evals.report --only speech` with `SPEECH_CLIPS_DIR` set. **blocks:** honest speech numbers in 33.
+- [ ] **(Parv or whoever has `NVIDIA_API_KEY`) Re-run the evals after c1** (Punjabi removed).
+  - **What:** run `uv run python -m evals.report` in `backend/` with the key set. Then refresh the README Results from `REPORT.md`.
+  - **Optional, in the same run:** swap the synthetic generator's last Punjabi filler words in `backend/evals/eval_capture.py` (`"veerji "`, `" te "`) for Hindi or English ones of the same list length.
+  - **Why:** the LLM capture column and the LLM script-text column were measured before c1 changed the parser prompt and the clip script. They cannot be re-measured without the key.
+  - **blocks:** honest LLM numbers in 33.
+- [ ] **(Parv) Team voice clips and the speech eval** (from p17). The clip script's 8 Punjabi lines are now English (c1): record from the current `docs/field/clip_script.md`. Record the clips, then run `uv run python -m evals.report --only speech` with `SPEECH_CLIPS_DIR` set. **blocks:** honest speech numbers in 33.
 - [ ] **(Amogh or Daivik) Vercel deploy of the dashboard** (steps in `web/README.md`). This needs a Vercel login. **blocks:** a public demo link for 33.
 
 ## Done
