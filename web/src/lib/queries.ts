@@ -24,6 +24,29 @@ export function useRoute(routeId: string | null) {
   });
 }
 
+/** Today's delivery plan for the route (none before the first commit: 404 means "no plan yet", not an error). */
+export function useRoutePlan(routeId: string | null) {
+  return useQuery({
+    queryKey: ["route-plan", routeId ?? ""],
+    enabled: !!routeId,
+    retry: false,
+    queryFn: async () => {
+      const r = await api.GET("/v1/routes/{route_id}/plan", { params: { path: { route_id: routeId! } } });
+      return r.response.status === 404 ? null : unwrap(r);
+    },
+  });
+}
+
+/** The distributor's people (admin only): names for ids such as the plan's driver. */
+export function useUsers(enabled: boolean) {
+  return useQuery({
+    queryKey: ["users"],
+    enabled,
+    staleTime: 5 * 60_000,
+    queryFn: async () => unwrap(await api.GET("/v1/users")),
+  });
+}
+
 export function useShops(routeId: string | null) {
   return useQuery({
     queryKey: qk.shops(routeId ?? ""),

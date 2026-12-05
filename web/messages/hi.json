@@ -31,7 +31,8 @@
     "book": "रूट बही",
     "lots": "जोखिम वाले लॉट",
     "approvals": "मंज़ूरियाँ",
-    "daybook": "रोज़नामचा"
+    "daybook": "रोज़नामचा",
+    "more": "और"
   },
   "shell": {
     "route": "रूट",
@@ -253,7 +254,10 @@
     "simulateAskTake": "{shop}: {qty} × {item} लें",
     "claimSlipTitle": "ब्रांड क्लेम",
     "stageDoneSimulated": "योजना पूरी। कुछ जवाब सिम्युलेटेड थे।",
-    "stageDoneExpired": "योजना पूरी। कुछ मालिकों ने समय पर जवाब नहीं दिया।"
+    "stageDoneExpired": "योजना पूरी। कुछ मालिकों ने समय पर जवाब नहीं दिया।",
+    "driving": "{driver} चला रहे हैं",
+    "unfoldAgain": "फिर से खोलें",
+    "replay": "v1 से v{last} तक फिर दिखाएँ"
   },
   "lots": {
     "title": "जोखिम वाले लॉट",

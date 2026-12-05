@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, CircleCheck, CircleDashed, LoaderCircle, TriangleAlert } from "lucide-react";
+import { BookOpen, CircleCheck, CircleDashed, LoaderCircle, Play, RotateCcw, TriangleAlert } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
@@ -14,7 +14,9 @@ import { Carton } from "@/components/paper/carton";
 import { FateTag, type Fate } from "@/components/paper/fate";
 import { Hand } from "@/components/paper/hand";
 import { RubberStamp } from "@/components/paper/stamp";
+import { Pack } from "@/components/paper/pack";
 import { StrikeRewrite } from "@/components/paper/strike";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   BUSY,
@@ -29,9 +31,9 @@ import {
 } from "@/lib/agent";
 import type { AgentCycleDetail, RouteTwinOut } from "@/lib/api/types";
 import { clock, longDate, rupees, type Locale } from "@/lib/format";
-import { useDocument, useRoute, useTwin } from "@/lib/queries";
+import { useDocument, useRoute, useRoutePlan, useTwin, useUsers } from "@/lib/queries";
 import { cn } from "@/lib/utils";
-import { dashboardSprings } from "@/styles/motion";
+import { dashboardSprings, paper } from "@/styles/motion";
 
 import { PageHead } from "./page-head";
 import { RunAgent } from "./run-agent";
@@ -58,6 +60,9 @@ export function BookPage() {
   const locale = useLocale() as Locale;
   const a = useLatestCycle();
   const route = useRoute(a.routeId);
+  const plan = useRoutePlan(a.routeId);
+  const users = useUsers(a.isAdmin);
+  const driver = users.data?.find((u) => u.id === plan.data?.driver_user_id)?.name;
   const twin = useTwin(a.routeId);
   const names = useNames(a.routeId);
   const params = useSearchParams();
@@ -92,6 +97,7 @@ export function BookPage() {
         subtitle={
           <>
             {twin.data ? t("subtitle", { date: longDate(twin.data.today, locale), shops: names.count }) : null}
+            {driver ? ` · ${t("driving", { driver })}` : null}
             {a.synthetic ? <SyntheticTag /> : null}
           </>
         }
@@ -226,6 +232,7 @@ function LotList({
                   on && "bg-surface-container-low ring-2 ring-on-surface ring-inset",
                 )}
               >
+                <Pack itemId={lot.itemId} />
                 <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <span className="text-title-medium text-on-surface">{lot.itemLabel ?? names.item(lot.itemId)}</span>
                   <span className="text-body-small text-on-surface-variant">
@@ -276,10 +283,13 @@ function LotDetail({ lot, names, twin }: { lot: BookLot; names: Names; twin?: Ro
   const item = lot.itemLabel ?? names.item(lot.itemId);
   const refused = lot.status === "claim";
   const short = lot.unsold - lot.placed;
+  const reduce = useReducedMotion();
+  const [unfolds, setUnfolds] = useState(0); // "Unfold again" replays the carton for whoever is watching
   return (
     <section aria-labelledby="lot-title" className="flex flex-col gap-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
+        <Pack itemId={lot.itemId} size="lg" />
+        <div className="min-w-0 flex-1">
           <p className="text-body-medium text-on-surface-variant">
             <span className="font-code text-label-large text-on-surface">{lot.batch}</span>
             {" · "}
@@ -289,7 +299,15 @@ function LotDetail({ lot, names, twin }: { lot: BookLot; names: Names; twin?: Ro
             {item}
           </h2>
         </div>
-        <FateTag fate={FATE[lot.status]} />
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto sm:flex-col sm:items-end">
+          <FateTag fate={FATE[lot.status]} />
+          {!refused && lot.folds.length > 0 && !reduce ? (
+            <Button variant="outline" onClick={() => setUnfolds((n) => n + 1)}>
+              <RotateCcw aria-hidden />
+              {t("unfoldAgain")}
+            </Button>
+          ) : null}
+        </div>
       </header>
 
       <Hand>
@@ -315,7 +333,7 @@ function LotDetail({ lot, names, twin }: { lot: BookLot; names: Names; twin?: Ro
           ) : null}
           {lot.folds.length > 0 ? (
             <Carton
-              unfoldKey={lot.lotId}
+              unfoldKey={`${lot.lotId}-${unfolds}`}
               label={t("cartonLabel", { item, count: lot.unsold })}
               panels={lot.folds.map((f, i) => ({ id: f.moveId, node: <FoldPanel fold={f} index={i} names={names} /> }))}
             />
@@ -327,6 +345,8 @@ function LotDetail({ lot, names, twin }: { lot: BookLot; names: Names; twin?: Ro
 }
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+/** Replay: one round per carton-unfold spring, slow enough to read each line as it lands. */
+const REPLAY_STEP_S = paper.unfold.panelSpringMs / 1000;
 
 function FoldPanel({ fold, index, names }: { fold: Fold; index: number; names: Names }) {
   const t = useTranslations("book");
@@ -413,20 +433,32 @@ function Rounds({ cycle, locale }: { cycle: AgentCycleDetail; locale: Locale }) 
   const reduce = useReducedMotion();
   const rows = roundRows(cycle);
   const carried = notAskedAgain(cycle);
+  const [replay, setReplay] = useState(0); // "Replay v1 to vN": the rounds are written again, one by one
   if (rows.length === 0) return null;
   return (
     <Panel aria-labelledby="rounds-title">
-      <PanelHeader id="rounds-title" title={t("roundsTitle")} />
+      <PanelHeader
+        id="rounds-title"
+        title={t("roundsTitle")}
+        action={
+          rows.length > 1 && !reduce ? (
+            <Button variant="outline" onClick={() => setReplay((n) => n + 1)}>
+              <Play aria-hidden />
+              {t("replay", { last: rows.length })}
+            </Button>
+          ) : null
+        }
+      />
       <ol className="flex flex-col gap-2 px-5">
         {rows.map((r, i) => {
           const last = i === rows.length - 1;
           return (
             <motion.li
-              key={r.round}
+              key={`${r.round}-${replay}`}
               layout={!reduce}
               initial={reduce ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={dashboardSprings.spatialDefault}
+              transition={replay > 0 ? { ...dashboardSprings.spatialDefault, delay: i * REPLAY_STEP_S } : dashboardSprings.spatialDefault}
               className={cn(
                 "flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-small px-3 py-3",
                 last ? "ring-2 ring-on-surface" : "border-b border-rule",

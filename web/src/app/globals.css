@@ -9,3 +9,50 @@
     font-family: var(--font-sans);
   }
 }
+
+/*
+ * Ruled ledger paper (design v2 board): faint rule lines on the paper ground, one line every eight spacing steps.
+ * `paper-margin` adds the page's one munim margin rule down the sidebar's right edge, the full page height.
+ */
+@utility paper-ruled {
+  background-color: var(--background);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--spacing) * 8 - 1px),
+    color-mix(in srgb, var(--sb-rule) 55%, transparent) calc(var(--spacing) * 8 - 1px),
+    color-mix(in srgb, var(--sb-rule) 55%, transparent) calc(var(--spacing) * 8)
+  );
+}
+
+@utility paper-margin {
+  --paper-margin: calc(var(--spacing) * 20);
+  background-image:
+    linear-gradient(
+      to right,
+      transparent calc(var(--paper-margin) - 2px),
+      color-mix(in srgb, var(--sb-munim) 50%, transparent) calc(var(--paper-margin) - 2px),
+      color-mix(in srgb, var(--sb-munim) 50%, transparent) var(--paper-margin),
+      transparent var(--paper-margin)
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(var(--spacing) * 8 - 1px),
+      color-mix(in srgb, var(--sb-rule) 55%, transparent) calc(var(--spacing) * 8 - 1px),
+      color-mix(in srgb, var(--sb-rule) 55%, transparent) calc(var(--spacing) * 8)
+    );
+  @variant max-md {
+    --paper-margin: 0px;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(var(--spacing) * 8 - 1px),
+      color-mix(in srgb, var(--sb-rule) 55%, transparent) calc(var(--spacing) * 8 - 1px),
+      color-mix(in srgb, var(--sb-rule) 55%, transparent) calc(var(--spacing) * 8)
+    );
+  }
+  @variant xl {
+    --paper-margin: calc(var(--spacing) * 64);
+  }
+}

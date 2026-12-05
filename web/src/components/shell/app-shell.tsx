@@ -4,7 +4,7 @@ import { Menu, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -41,7 +41,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (!ok) return <ShellSkeleton />;
   return (
-    <div className="flex min-h-dvh">
+    <div className="paper-ruled paper-margin flex min-h-dvh">
       <a
         href="#main"
         className="sr-only z-50 rounded-small bg-primary px-4 py-3 text-on-primary focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
@@ -103,25 +103,27 @@ function MobileMenu() {
           <Menu aria-hidden />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="w-72 bg-surface-container-low">
+      <SheetContent side="left" className="paper-ruled w-72">
         <SheetTitle className="px-6 pt-6">
           <Brand />
         </SheetTitle>
         <nav aria-label={t("label")} className="flex flex-col gap-1 px-3 pt-4">
-          {NAV.map(({ href, key, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={path.startsWith(href) ? "page" : undefined}
-              onClick={() => setOpen(false)}
-              className={cn(
-                "flex h-touch-target items-center gap-3 rounded-button px-4 text-label-large text-on-surface-variant hover:bg-on-surface/8",
-                path.startsWith(href) && "bg-primary text-on-primary hover:bg-primary",
-              )}
-            >
-              <Icon aria-hidden className="size-5" />
-              {t(key)}
-            </Link>
+          {NAV.map(({ href, key, icon: Icon, more }, i) => (
+            <Fragment key={href}>
+              {more && !NAV[i - 1]?.more ? <p className="mt-4 px-4 pb-1 text-label-medium text-on-surface-variant">{t("more")}</p> : null}
+              <Link
+                href={href}
+                aria-current={path.startsWith(href) ? "page" : undefined}
+                onClick={() => setOpen(false)}
+                className={cn(
+                  "flex h-touch-target items-center gap-3 rounded-button px-4 text-label-large text-on-surface-variant hover:bg-on-surface/8",
+                  path.startsWith(href) && "bg-primary text-on-primary hover:bg-primary",
+                )}
+              >
+                <Icon aria-hidden className="size-5" />
+                {t(key)}
+              </Link>
+            </Fragment>
           ))}
         </nav>
       </SheetContent>
@@ -132,8 +134,8 @@ function MobileMenu() {
 function ShellSkeleton() {
   const t = useTranslations("common");
   return (
-    <div className="flex min-h-dvh" aria-busy="true" aria-label={t("loading")}>
-      <div className="hidden w-20 border-r border-outline-variant bg-surface-container-low md:block xl:w-64" />
+    <div className="paper-ruled paper-margin flex min-h-dvh" aria-busy="true" aria-label={t("loading")}>
+      <div className="hidden w-20 md:block xl:w-64" />
       <div className="flex-1 space-y-6 p-8">
         <Skeleton className="h-10 w-64" />
         <Skeleton className="h-28 w-full" />

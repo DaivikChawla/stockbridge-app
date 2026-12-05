@@ -30,7 +30,8 @@
     "book": "Route book",
     "lots": "At-risk lots",
     "approvals": "Approvals",
-    "daybook": "Day book"
+    "daybook": "Day book",
+    "more": "More"
   },
   "shell": {
     "route": "Route",
@@ -252,7 +253,10 @@
     "simulateAskTake": "{shop}: take {qty} × {item}",
     "claimSlipTitle": "Brand claim",
     "stageDoneSimulated": "Plan complete. Some answers were Simulated.",
-    "stageDoneExpired": "Plan complete. Some owners did not answer in time."
+    "stageDoneExpired": "Plan complete. Some owners did not answer in time.",
+    "driving": "{driver} driving",
+    "unfoldAgain": "Unfold again",
+    "replay": "Replay v1 to v{last}"
   },
   "lots": {
     "title": "At-risk lots",
