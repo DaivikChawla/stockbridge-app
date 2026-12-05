@@ -1,5 +1,7 @@
 # Distributor dashboard strings
 
+> **Out of date (5 Dec 2026).** These strings were written for the p08 to p10 mock-ups, Hindi-first with Punjabi. Punjabi was removed (ADR-020) and the product is English-first. The live strings are the app resources (`values/`, `values-hi/`) and `web/messages/en.json`; those win.
+
 Generated from `src/strings.js` by `node design/screens/dashboard/src/strings-md.mjs`. Do not edit by hand.
 
 **Hindi and Punjabi need native review** before they ship. Every key has all three languages (`src/check.mjs` enforces it). Keys become `web/messages/{en,hi,pa}.json` entries as `<screen>.<key>` in prompt 19.

@@ -1,8 +1,8 @@
-# Stockbridge
+<img src="design/brand/logo/wordmark.svg" alt="Stockbridge" width="340">
 
 **An agent that moves stock between kirana shops before it expires.**
 
-Homingo Hack Days, Agents track · Team Terra, Thapar Institute, Patiala
+Tech4Bharat GAVS Hackathon 2026 · problem statement 5.1 (Agentic AI) · Team Terra, Thapar Institute, Patiala
 
 ---
 
@@ -225,14 +225,27 @@ uv run ruff check . && uv run pytest -q
 
 Without an `NVIDIA_API_KEY`, everything still runs on the rule parser.
 
+## Design
+
+The look is **design v2**, the paper world of the kirana trade (ADR-021):
+- the shop's ledger, the chit passed between shops, the rubber stamp, the carbon copy, and the carton with its shipping label;
+- printed facts in ink (Anek Latin), the agent's judgement in red hand (Kalam);
+- the logo is the st-bridge wordmark: one pen stroke runs from the s over into the t.
+
+| Shop counter | Delivery | Dashboard |
+|---|---|---|
+| <img src="design/v2/final/boards/shop-counter.png" width="220" alt="Shop counter: two basket chits for one UPI payment"> | <img src="design/v2/final/boards/delivery.png" width="220" alt="Delivery: the shipping label with the next drop"> | <img src="design/v2/final/boards/dashboard.png" width="420" alt="Dashboard: the route book and the carton unfold"> |
+
+Open `design/v2/final/canvas-export.html` in a browser to click through the moments: the PAID stamp, the carton unfold, strike and rewrite. More in [`design/v2/README.md`](design/v2/README.md).
+
 ## Repository layout
 
 | Path | What it is |
 |---|---|
 | `backend/` | Python 3.12 uv project: FastAPI app, agent, planner, twin, capture, speech, evals, tests |
-| `web/` | Next.js distributor dashboard (pnpm). `scripts/dev-web.sh` runs it on port 3000; for now it is the starter page |
-| `android/` | One Gradle project: `app-shop`, `app-delivery`, `core/*`, `feature/*`. Empty modules until prompt 18; built by CI |
-| `design/` | Design tokens, design system notes, screen specs |
+| `web/` | Next.js distributor dashboard (pnpm). `scripts/dev-web.sh` runs it on port 3000 |
+| `android/` | One Gradle project: `app-shop`, `app-delivery`, `core/*`, `feature/*`. Built by CI |
+| `design/` | Design v2 (the look to build), the st-bridge logo, design tokens, screen inventory |
 | `video/` | Remotion demo and pitch videos (prompt 33) |
 | `docs/` | PRD, architecture, data model, decisions, research, reviews |
 | `playbook/` | Team workflow and the numbered build prompts |
