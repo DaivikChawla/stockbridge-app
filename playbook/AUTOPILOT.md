@@ -11,21 +11,37 @@ It asks a human only for the items in `HUMAN_NEEDED.md`.
 
 ## Start it (once per sitting)
 1. Keep the Mac awake and plugged in. In a separate terminal: `caffeinate -dims`.
-2. In the repo: `claude`, then `/model opus`, then **`/loop /autopilot`**.
+2. In the repo: `claude`, then `/model opus`, then **`/loop /autopilot W`** (Daivik) or **`/loop /autopilot A`** (Parv).
    - `/loop` makes it wake itself up and continue.
-   - If you want one round only, type `/autopilot`.
+   - If you want one round only, type `/autopilot W` or `/autopilot A`.
+   - With no letter it runs every track. Use that only when one person is running everything.
 3. Walk away. When it needs you:
    - you get a notification;
    - a line is added to `playbook/HUMAN_NEEDED.md`.
    - Do the item, then tell the session "done: <item>".
 4. If a Claude usage limit stops it, open the session again after the reset and type `/loop /autopilot`. It resumes from this file and `PROGRESS.md`; nothing is lost.
 
+## Two machines, two tracks (decided by Daivik on 5 Dec)
+Two autopilots run at the same time, each on its owner's own laptop and accounts (Claude, Codex, agy). Never share a paid account.
+
+| Machine | Starts with | Runs | Why |
+|---|---|---|---|
+| **Daivik's Mac** | `/loop /autopilot W` | the W track (c1, c2, 28, 29, 30), then 33 | No Android tools needed. The Mac is low on disk. |
+| **Parv's laptop** | `/loop /autopilot A` | the A track (18–26), then 31 and 32 | Android Studio and the emulator, plus all the credentials. |
+
+- **The S24 is Amogh's, so it's shared.** Use the emulator for daily Android work. Booking the S24 is a HUMAN_NEEDED item. Book it for:
+  - the parts that need real hardware (UPI notification listener, microphone, haptics, 120 Hz feel);
+  - the 31 and 32 runs.
+- **Claim before you start.** A parent sets a task to `running (Daivik)` or `running (Parv)`, then commits and pushes that line to main before it starts the runner. If the push is rejected, it pulls with rebase and checks the line again. Someone else's `running (…)` task is never touched.
+- **Both parents merge their own track's PRs.** Before merging, the runner's branch must be rebased on the latest main, with the gates green again.
+- **Shared files after a rebase:**
+  - `PROGRESS.md`: keep both entries, newest on top.
+  - `docs/DECISIONS.md`: if two new ADRs got the same number, renumber yours to the next free one.
+  - `backend/openapi.json` and the generated clients: regenerate; never hand-merge.
+
 ## Rules the parent follows
 - **One task per runner, one branch per task** (`p<NN>-slug` or `c<N>-slug`).
-- **Concurrency:**
-  - one runner at a time;
-  - two only when the web track and the Android track both have a ready task and the disk has 8 GB or more free.
-  - With two, the second runner gets its own git worktree.
+- **Concurrency:** one runner at a time per machine. The other machine is the second lane.
 - **Disk guard:** below 2.5 GB free, start nothing and ask (HUMAN_NEEDED).
 - **Merge** only when all of these hold:
   1. every CI check on the PR has finished green;
@@ -66,15 +82,15 @@ It asks a human only for the items in `HUMAN_NEEDED.md`.
 | 28 | Dashboard: at-risk, planner, approvals, trace, in the v2 look (master book, carton unfold, stamps) | W | none | c2 | waiting |
 | 29 | Dashboard: documents, what-if, impact, evals | W | none | 28 | waiting |
 | 30 | Dashboard polish, plus restyling the p27 shell, sign-in and OG image to v2 | W | none | 29 | waiting |
-| 18 | Android foundation: bundle Anek and Kalam, launcher icons (shop haldi tile, delivery white tile) | A | Android SDK installed; 8 GB free | none | needs-human |
-| 19 | Shop: onboarding, consent, language | A | S24 on USB | 18 | waiting |
-| 20 | Shop: Auto counter mode | A | S24 | 19 | waiting |
-| 21 | Shop: Manual mode, checksum, bills | A | S24 | 20 | waiting |
-| 22 | Shop: approvals inbox, push, clearance | A | S24; FCM credentials | 18 | waiting |
-| 23 | Shop: stock, expiry, khata, reorder, report | A | S24 | 22 | waiting |
-| 25 | Delivery: route and stops | A | S24 | 18 | waiting |
-| 26 | Delivery: confirm and live re-plan | A | S24 | 25 | waiting |
-| 24 | Shop polish | A | S24 | 19–23 | waiting |
+| 18 | Android foundation: bundle Anek and Kalam, launcher icons (shop haldi tile, delivery white tile) | A | Parv's laptop set up (HUMAN_NEEDED) | none | ready |
+| 19 | Shop: onboarding, consent, language | A | emulator; S24 for the final check | 18 | waiting |
+| 20 | Shop: Auto counter mode | A | emulator; S24 for the final check | 19 | waiting |
+| 21 | Shop: Manual mode, checksum, bills | A | emulator; S24 for the final check | 20 | waiting |
+| 22 | Shop: approvals inbox, push, clearance | A | emulator with Google Play; FCM credentials (Parv has them) | 18 | waiting |
+| 23 | Shop: stock, expiry, khata, reorder, report | A | emulator; S24 for the final check | 22 | waiting |
+| 25 | Delivery: route and stops | A | emulator; S24 for the final check | 18 | waiting |
+| 26 | Delivery: confirm and live re-plan | A | emulator; S24 for the final check | 25 | waiting |
+| 24 | Shop polish | A | emulator; S24 for the final check | 19–23 | waiting |
 | 31 | Integration, demo seed, failure drills | F | S24; `backend/.env` | 24, 26, 30 | waiting |
 | 32 | QA, performance, crash sweep | F | S24 | 31 | waiting |
 | 33 | Submission pack: video and deck | F | human: voice-over and portal upload | 32 | waiting |

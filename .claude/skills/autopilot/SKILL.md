@@ -13,6 +13,11 @@ You are the **parent**. You don't build features yourself; runners do. Your jobs
 
 Read `playbook/AUTOPILOT.md` (the rules and the queue) before acting. Its rules win over anything here that looks different.
 
+**Your track.** The argument names the tracks this machine runs: `W`, `A` or `F` (for example `/autopilot W`).
+- Start, finish and merge only tasks of those tracks. Leave every other task alone, especially any marked `running (<someone else>)`.
+- With no argument, run all tracks.
+- Your name is the git user (`git config user.name`); use it when you claim a task.
+
 ## Each round
 1. **Sync.**
    - `git checkout main && git pull`.
@@ -24,15 +29,16 @@ Read `playbook/AUTOPILOT.md` (the rules and the queue) before acting. Its rules 
    - If Daivik said "clear caches", run exactly the two cache clean-ups that HUMAN_NEEDED lists, and nothing else.
 3. **Finish runners that came back.** For each runner report or PR marked `running` or `pr #N`:
    1. `gh pr checks <N> --watch` until every check has finished. Never merge while one is pending.
-   2. Confirm three things in the PR body: the gate output, the screenshots for UI work, and a second-opinion record in `docs/reviews/`.
-   3. Start a **fresh reviewer**: an Agent with `subagent_type: general-purpose`. Prompt it: "Review PR #N in DaivikChawla/stockbridge-app against AGENTS.md (product rules §5, design rules §6, gates §7) and design/v2 for real bugs, rule breaks and missing states; return blocking issues only, with file:line."
-   4. If there are blocking issues, send them back to the runner (SendMessage), or start a new runner on the same branch. Then come back to this PR in a later round.
-   5. If everything is green and clean: `gh pr merge <N> --merge`, then `git pull`. Set the status to `done (#N)` in `AUTOPILOT.md` and flip any `waiting` tasks whose dependencies are now done to `ready`. Commit it straight to main as `chore(autopilot): <task> merged (#N)`, then push.
+   2. Make sure the branch is up to date with main. If it isn't, have the runner rebase and re-run the gates, following the shared-file rules in AUTOPILOT.md.
+   3. Confirm three things in the PR body: the gate output, the screenshots for UI work, and a second-opinion record in `docs/reviews/`.
+   4. Start a **fresh reviewer**: an Agent with `subagent_type: general-purpose`. Prompt it: "Review PR #N in DaivikChawla/stockbridge-app against AGENTS.md (product rules §5, design rules §6, gates §7) and design/v2 for real bugs, rule breaks and missing states; return blocking issues only, with file:line."
+   5. If there are blocking issues, send them back to the runner (SendMessage), or start a new runner on the same branch. Then come back to this PR in a later round.
+   6. If everything is green and clean: `gh pr merge <N> --merge`, then `git pull`. Set the status to `done (#N)` in `AUTOPILOT.md` and flip any `waiting` tasks whose dependencies are now done to `ready`. Commit it straight to main as `chore(autopilot): <task> merged (#N)`, then push.
 4. **Start work.**
    - Pick ready tasks by the order rules in AUTOPILOT.md.
    - Start each with `Agent(subagent_type: "prompt-runner", run_in_background: true)`. Add `isolation: "worktree"` only when another runner is already going.
    - The prompt is: the task ID, the prompt file (or the cleanup task's text from the queue), the branch name, and "Follow .claude/agents/prompt-runner.md."
-   - Set the status to `running` and commit it.
+   - **Claim it before starting:** set the status to `running (<your name>)`, commit, and push to main. If the push is rejected, run `git pull --rebase`, check the task is still unclaimed, and push again.
 5. **Ask for help only when truly needed.**
    - Add the item to HUMAN_NEEDED (who, what, why, how, which tasks it blocks), commit it, and send a short PushNotification.
    - Keep working on everything that isn't blocked.
