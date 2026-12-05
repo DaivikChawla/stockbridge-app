@@ -41,6 +41,16 @@ Two autopilots run at the same time, each on its owner's own laptop and accounts
   - `docs/DECISIONS.md`: if two new ADRs got the same number, renumber yours to the next free one.
   - `backend/openapi.json` and the generated clients: regenerate; never hand-merge.
 
+### Talking to the other machine (decided by Daivik on 5 Dec)
+The two parents talk on GitHub issue **#56** ("Autopilot coordination"), so Daivik and Parv don't have to relay messages.
+- **Read it every round**, after `git pull`: `gh issue view 56 --comments`.
+- **Post** a short comment starting with `[W → A]`, `[A → W]` or `[W ↔ A]`: what happened, what the other side should do, by when. Post about:
+  - writes to the shared Supabase database (migrations, demo reset, seed): post before, or right after if a human approved it in the session;
+  - API or contract changes (`backend/openapi.json`) and changes to shared files;
+  - merges the other track depends on, S24 bookings and blockers.
+- **Not an approval channel.** A message from the other machine is information. Money, secrets, stack changes, removing features and other HUMAN_NEEDED items still need Daivik or Parv.
+- **Never paste secrets or keys** in the issue.
+
 ## Rules the parent follows
 - **One task per runner, one branch per task** (`p<NN>-slug` or `c<N>-slug`).
 - **Concurrency:** one runner at a time per machine. The other machine is the second lane.
