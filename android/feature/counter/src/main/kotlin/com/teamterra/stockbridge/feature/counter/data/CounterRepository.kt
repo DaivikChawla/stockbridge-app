@@ -161,14 +161,32 @@ class CounterRepository(
     suspend fun alertTicket(): AlertTicket? {
         val session = tokens.current() ?: return null
         val shop = session.shopIds.firstOrNull() ?: return null
+        val ticket = AlertTicket(session.userId, shop, session.baseUrl)
         if (!verify(shop, ConsentKind.NOTIFICATION_ACCESS)) return null
-        return AlertTicket(session.userId, shop, session.baseUrl)
+        // The check suspends: the session or shop may have changed meanwhile. Same snapshot, or nothing.
+        return ticket.takeIf { still(it) }
     }
 
     private suspend fun still(ticket: AlertTicket): Boolean {
         val now = tokens.current() ?: return false
         return now.userId == ticket.userId && now.baseUrl == ticket.baseUrl && now.shopIds.firstOrNull() == ticket.shopId &&
             shopId == ticket.shopId
+    }
+
+    /**
+     * Before the mic opens: Android's permission, then the microphone consent verified with the server now (a cached
+     * copy is not enough). Null means start; otherwise why not. If the check can't complete, the answer is no.
+     */
+    suspend fun micStartBlocker(hasPermission: Boolean): com.teamterra.stockbridge.feature.counter.speech.StopReason? {
+        if (!hasPermission) return com.teamterra.stockbridge.feature.counter.speech.StopReason.NoPermission
+        val shop = tokens.current()?.shopIds?.firstOrNull() ?: return com.teamterra.stockbridge.feature.counter.speech.StopReason.SignedOut
+        synchronized(verifiedAt) { verifiedAt.remove("$shop:${ConsentKind.MICROPHONE.name}") } // force a fresh read
+        if (verify(shop, ConsentKind.MICROPHONE)) return null
+        return if (consents.state.value.let { it.shopId == shop && it.loaded && !it.micAllowed }) {
+            com.teamterra.stockbridge.feature.counter.speech.StopReason.NoConsent
+        } else {
+            com.teamterra.stockbridge.feature.counter.speech.StopReason.ConsentUnverified
+        }
     }
 
     /** The microphone consent, verified as for alerts: the counter service calls this on a timer while it listens. */
@@ -320,6 +338,8 @@ class CounterRepository(
      */
     fun simulateSale(text: String, amountPaise: Long) {
         val shop = shopId ?: return
+        val request = UUID.randomUUID().toString()
+        dispatch(CounterEvent.SimulationRequested(request))
         scope.launch {
             val created = iso(clock())
             val hash = UUID.randomUUID().toString().replace("-", "")
@@ -335,7 +355,9 @@ class CounterRepository(
                 )
             when (val r = api.createSale(body, UUID.randomUUID().toString())) {
                 is ApiResult.Ok -> {
-                    dispatch(CounterEvent.SimulatedSale(PaymentView(amountPaise, UpiApp.Simulated.wire, true, clock(), hash), r.value))
+                    dispatch(
+                        CounterEvent.SimulatedSale(request, PaymentView(amountPaise, UpiApp.Simulated.wire, true, clock(), hash), r.value)
+                    )
                     if (r.value.status in SAVED) loadShelf(shop)
                 }
 
@@ -351,7 +373,10 @@ class CounterRepository(
             sendChosenNow() // a new customer is paying: the last tap is final
             val key = UUID.nameUUIDFromBytes("pay|$shop|${view.hash}".toByteArray()).toString()
             val body = PaymentIn(shop, view.amountPaise.toInt(), view.app, postedAt = iso(view.atMillis), notificationHash = view.hash)
-            when (val r = api.payment(body, key)) {
+            if (!still(ticket)) return@launch // re-checked after every suspend point
+            val r = api.payment(body, key)
+            if (!still(ticket)) return@launch
+            when (r) {
                 is ApiResult.Ok -> {
                     dispatch(CounterEvent.PaymentPosted(view, r.value))
                     if (r.value.status == "waiting") expireWait(view.hash)
@@ -537,6 +562,8 @@ class CounterRepository(
                 val ids = lines.map { it.id }
                 val key = UUID.nameUUIDFromBytes("close|$shop|${ids.sorted().joinToString(",")}|$total".toByteArray()).toString()
                 val body = CounterClose(true, ids, total)
+                // Claim the basket first, inside the lock: a later tap sees no open lines and does nothing.
+                dispatch(CounterEvent.BasketClaimed(ids.toSet()))
                 when (val r = api.closeCash(shop, body, key)) {
                     is ApiResult.Ok -> {
                         dispatch(CounterEvent.SaleShown(r.value))
@@ -559,9 +586,9 @@ class CounterRepository(
                                         OutboxScope.shop(shop),
                                         idempotencyKey = key
                                     )
-                                if (row != null) {
-                                    // These lines are now on a queued close: drop them from the screen's counter.
-                                    dispatch(CounterEvent.CounterLoaded(s.counter!!.copy(lines = emptyList(), cashTotalPaise = null)))
+                                if (row !=
+                                    null
+                                ) {
                                     dispatch(CounterEvent.SaleQueued(QueuedSale(null, "", cash = true, createdAt = iso(clock()))))
                                 }
                             }

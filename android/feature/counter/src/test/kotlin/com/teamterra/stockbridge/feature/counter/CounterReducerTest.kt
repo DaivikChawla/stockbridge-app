@@ -164,4 +164,32 @@ class CounterReducerTest {
         val s = fold(words("one Bournvita", "u1", at = 0), words("two Parle-G", "u2", at = 100_000))
         assertEquals(listOf("u2"), reduce(s, CounterEvent.Prune(CounterRules.POOL_MS + 1)).words.map { it.utteranceId })
     }
+
+    @Test
+    fun aLateSimulatedSaleNeverClearsALivePaymentOrItsWords() {
+        val live = fold(
+            CounterEvent.SimulationRequested("sim-1"),
+            words("one Bournvita", "u1"),
+            CounterEvent.PaymentPosted(view(), payment("waiting"))
+        )
+        val after =
+            reduce(
+                live,
+                CounterEvent.SimulatedSale(
+                    "sim-1",
+                    view(hash = "sim-hash-0000000001").copy(simulated = true),
+                    sale("saved", id = "sim-sale")
+                )
+            )
+        assertEquals(live.payment, after.payment)
+        assertEquals(live.words, after.words)
+        assertNull(after.sale)
+    }
+
+    @Test
+    fun aSimulatedSaleIsShownOnlyForItsOwnRequestOnAnIdleCounter() {
+        val idle = fold(CounterEvent.SimulationRequested("sim-2"))
+        assertNull(reduce(idle, CounterEvent.SimulatedSale("sim-1", view(), sale("saved"))).sale)
+        assertEquals("sale-1", reduce(idle, CounterEvent.SimulatedSale("sim-2", view(), sale("saved"))).sale?.id)
+    }
 }

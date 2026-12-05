@@ -85,7 +85,9 @@ data class CounterState(
     val unverified: UnverifiedPayment? = null,
     val queued: QueuedSale? = null,
     val chosen: Chosen? = null,
-    val problem: CounterProblem? = null
+    val problem: CounterProblem? = null,
+    /** The demo's Simulated sale waiting for its answer; only that answer may be shown. */
+    val simulation: String? = null
 ) {
     val outcome: Outcome
         get() {
@@ -169,7 +171,12 @@ sealed interface CounterEvent {
     data class Delivered(val utteranceIds: Set<String>, val delivery: Delivery) : CounterEvent
 
     /** Demo mode: typed words and a Simulated amount made one Simulated bill on the server, outside the live pool. */
-    data class SimulatedSale(val view: PaymentView, val sale: SaleOut) : CounterEvent
+    data class SimulationRequested(val request: String) : CounterEvent
+
+    data class SimulatedSale(val request: String, val view: PaymentView, val sale: SaleOut) : CounterEvent
+
+    /** A cash close is on its way for these lines: they are no longer open on the counter. */
+    data class BasketClaimed(val lineIds: Set<String>) : CounterEvent
 
     /** Words are kept on the phone for the pool window only (privacy and the server's matching window). */
     data class Prune(val now: Long) : CounterEvent
@@ -238,7 +245,19 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
             }
         )
 
-    is CounterEvent.SimulatedSale -> state.nextCustomer().copy(payment = event.view, sale = event.sale)
+    is CounterEvent.SimulationRequested -> state.copy(simulation = event.request)
+
+    // Shown only if it is the latest request and the live counter is not in the middle of a customer: a late
+    // Simulated answer never clears a real payment or the words heard for it (the bill is in Bills either way).
+    is CounterEvent.SimulatedSale ->
+        if (event.request == state.simulation && (state.outcome == Outcome.Idle || state.finished())) {
+            state.nextCustomer().copy(payment = event.view, sale = event.sale)
+        } else {
+            state.copy(simulation = if (event.request == state.simulation) null else state.simulation)
+        }
+
+    is CounterEvent.BasketClaimed ->
+        state.copy(counter = state.counter?.let { c -> c.copy(lines = c.lines.filter { it.id !in event.lineIds }, cashTotalPaise = null) })
 
     is CounterEvent.Prune -> {
         val kept = state.words.filter { event.now - it.atMillis <= CounterRules.POOL_MS }

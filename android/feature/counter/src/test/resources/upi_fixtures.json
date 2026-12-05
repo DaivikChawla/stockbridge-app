@@ -23,7 +23,8 @@
     {"id": "hindi-mile", "source": "synthetic", "package": "net.one97.paytm", "title": "आपको ₹45 मिले", "text": "Paytm UPI", "expect": {"amountPaise": 4500, "app": "paytm"}},
     {"id": "hindi-debit", "source": "synthetic", "package": "net.one97.paytm", "title": "₹45 डेबिट हुए", "text": "आपके खाते से", "expect": null},
     {"id": "paytm-balance-after-credit", "source": "synthetic", "package": "net.one97.paytm", "title": "Paytm", "text": "Payment received: 240 INR. Available balance: ₹1,240", "expect": {"amountPaise": 24000, "app": "paytm"}},
-    {"id": "phonepe-balance-first", "source": "synthetic", "package": "com.phonepe.app", "title": "Balance ₹1,240.50 | ₹75 received from Meena Rao", "text": "UPI", "expect": {"amountPaise": 7500, "app": "phonepe"}},
+    {"id": "phonepe-balance-first", "source": "synthetic", "package": "com.phonepe.app", "title": "Balance ₹1,240.50 | ₹75 received from Meena Rao", "text": "UPI", "expect": null},
+    {"id": "paytm-balance-on-its-own-lines", "source": "synthetic", "package": "net.one97.paytm", "title": "Paytm", "text": "Payment received.\nAvailable balance:\n₹1,240", "expect": null},
     {"id": "bhim-two-amounts-in-one-clause", "source": "synthetic", "package": "in.org.npci.upiapp", "title": "BHIM", "text": "Received ₹240 and ₹300 from Meena Rao", "expect": null},
     {"id": "not-a-upi-app", "source": "synthetic", "package": "com.whatsapp", "title": "Meena Rao paid you ₹313.00", "text": "Sent using Paytm UPI", "expect": null},
     {"id": "shell-needs-a-debug-build", "source": "synthetic", "package": "com.android.shell", "title": "Meena Rao paid you ₹313.00", "text": "Sent using Paytm UPI", "expect": null}

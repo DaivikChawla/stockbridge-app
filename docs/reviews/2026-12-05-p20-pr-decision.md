@@ -95,3 +95,34 @@ The diff was reviewed without screenshots and pack images.
   - the CI grep is clean;
   - `./gradlew spotlessCheck lint testDebugUnitTest assembleDebug`: BUILD SUCCESSFUL, 133 unit tests, 0 failures;
   - no emulator re-run this round (no screen changed beyond the demo tools' one button).
+
+## Parent re-check (Codex), round 3 (head d5f08d2)
+P0-3, P1-3 and P1-5 were confirmed fixed. Each item below has a test that fails on the old code.
+1. **P0-1, check before the mic opens.**
+   - On START, the service first runs `CounterRepository.micStartBlocker`, which checks Android's permission and then the microphone consent read fresh from the server (a cached grant is not enough). It starts the mic only if both pass. A check that fails or can't complete stops it.
+   - Alerts were already verified before their text is read (round 2).
+   - The 30 s re-check and the 2-minute fail-closed while running stay.
+   - Test: `theMicStartsOnlyAfterAFreshServerCheck`.
+2. **P0-2, the snapshot is re-checked after every suspend point.**
+   - `alertTicket` returns the ticket only if the session (user, shop, server) is unchanged after the consent call.
+   - `post` re-checks before and after the payment call.
+   - Test: `aTicketIsNotReturnedIfTheSessionChangedDuringTheCheck`.
+3. **P1-2, the basket is claimed atomically.**
+   - Inside the lock, before the call, `BasketClaimed` removes the lines from the open counter. A later tap sees no open lines and does nothing, even if the counter can't be read again.
+   - Test: `aSecondCashTapNeverClosesTheSameBasketEvenIfTheCounterCantBeReread`.
+4. **P1-4, nothing after a balance clause counts.**
+   - Clauses from the first balance word on (balance, bal, avl, available, and Hindi) are ignored, across line breaks.
+   - The amount must be in the credit clause itself; otherwise null (the owner enters it by hand).
+   - Fixture added: "Payment received.\nAvailable balance:\n₹1,240" gives null. "Balance … | ₹75 received" is now null too (fixture updated).
+5. **New: simulated-sale answers are scoped.**
+   - Each Simulated sale has a request id.
+   - Its answer is shown only if it is the latest request and the live counter is idle or finished. It never touches a live payment or its words; the bill stays in Bills.
+   - Tests: `aLateSimulatedSaleNeverClearsALivePaymentOrItsWords`, `aSimulatedSaleIsShownOnlyForItsOwnRequestOnAnIdleCounter`.
+
+**Known limitations (recorded, no code; also in the PR body):**
+- (a) `SafeApiCall` maps an IOException that arrives after the server committed to Offline. Idempotency keys (heard by utterance id, payments by notification hash, sales and closes by key) stop a double commit on the server.
+- (b) Two different payments of the same amount from the same app inside the alert window, under the same Android key, can merge into one. The owner confirms in Bills.
+
+**Gates:**
+- CI grep clean.
+- `./gradlew spotlessCheck lint testDebugUnitTest assembleDebug`: BUILD SUCCESSFUL, 138 unit tests, 0 failures.

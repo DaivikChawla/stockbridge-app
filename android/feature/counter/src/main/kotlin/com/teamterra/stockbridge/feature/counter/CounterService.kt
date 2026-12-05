@@ -70,8 +70,18 @@ class CounterService : Service() {
                 if (repository.stoppedByOwner.value) {
                     if (engine == null) stopSelf()
                 } else if (promote()) {
-                    watchGates()
-                    resume()
+                    // Verify before the mic opens: Android's permission and the live server consent. A check that
+                    // fails or can't complete means no start (fail closed).
+                    repository.listen.value = ListenStatus.Starting
+                    scope.launch {
+                        val blocked = repository.micStartBlocker(hasMic())
+                        if (blocked != null) {
+                            stop(blocked)
+                        } else {
+                            watchGates()
+                            resume()
+                        }
+                    }
                 }
 
             ACTION_PAUSE -> pause()

@@ -24,6 +24,7 @@ import com.teamterra.stockbridge.feature.counter.data.CounterApi
 import com.teamterra.stockbridge.feature.counter.data.CounterRepository
 import com.teamterra.stockbridge.feature.counter.data.Gate
 import com.teamterra.stockbridge.feature.counter.data.Outcome
+import com.teamterra.stockbridge.feature.counter.speech.StopReason
 import com.teamterra.stockbridge.feature.counter.upi.UpiApp
 import com.teamterra.stockbridge.feature.counter.upi.UpiCredit
 import io.ktor.client.HttpClient
@@ -99,8 +100,12 @@ class CounterRepositoryTest {
         private val current = MutableStateFlow(ConsentState())
         override val state: StateFlow<ConsentState> = current
 
+        /** Runs inside the server read, to change things while the check is suspended. */
+        var during: suspend () -> Unit = {}
+
         override suspend fun refresh(shopId: String): ApiResult<ConsentState> {
             refreshed++
+            during()
             if (unreachable) return ApiResult.Failure(ApiError.Offline)
             current.value = ConsentState(shopId, loaded = true, live = all)
             return ApiResult.Ok(current.value)
@@ -437,5 +442,56 @@ class CounterRepositoryTest {
         val body = (sale.body as TextContent).text
         assertTrue(body.contains("\"payment_source\":\"simulated_upi\""))
         assertTrue(repo.state.value.words.isEmpty())
+    }
+
+    @Test
+    fun theMicStartsOnlyAfterAFreshServerCheck() = runTest {
+        val consents = Consents(live = true)
+        val repo = repository(consents)
+        runCurrent()
+        assertNull(repo.micStartBlocker(hasPermission = true))
+        assertEquals(StopReason.NoPermission, repo.micStartBlocker(hasPermission = false))
+        // A grant verified a moment ago is not enough to open the mic: the server must answer now.
+        consents.unreachable = true
+        assertEquals(StopReason.ConsentUnverified, repo.micStartBlocker(hasPermission = true))
+        consents.unreachable = false
+        consents.live = false
+        assertEquals(StopReason.NoConsent, repo.micStartBlocker(hasPermission = true))
+    }
+
+    @Test
+    fun aTicketIsNotReturnedIfTheSessionChangedDuringTheCheck() = runTest {
+        val consents = Consents(live = true)
+        val repo = repository(consents)
+        runCurrent()
+        consents.during = { tokens.save(testSession(base, userId = "someone-else")) }
+        assertNull(repo.alertTicket())
+    }
+
+    @Test
+    fun aSecondCashTapNeverClosesTheSameBasketEvenIfTheCounterCantBeReread() = runTest {
+        var counterReads = 0
+        answer = { req ->
+            when (req.url.encodedPath) {
+                "/v1/counter/shop-1" ->
+                    if (counterReads++ == 0) {
+                        respondJson(
+                            """{"session_id":"cs","status":"open","cash_total_paise":2800,
+                               "lines":[{"id":"l1","qty":1,"candidates":["tata_salt_1kg"],"parser":"llm","heard_at":"2026-12-05T10:00:00Z"}]}"""
+                        )
+                    } else {
+                        respondJson("{}", HttpStatusCode.InternalServerError)
+                    }
+
+                else -> respondJson("{}")
+            }
+        }
+        val repo = repository()
+        runCurrent()
+        repo.closeCash()
+        runCurrent()
+        repo.closeCash()
+        runCurrent()
+        assertEquals(1, requests.count { it.url.encodedPath.endsWith("/close") })
     }
 }

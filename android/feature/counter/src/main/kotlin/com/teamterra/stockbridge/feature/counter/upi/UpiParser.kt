@@ -75,7 +75,7 @@ object UpiParser {
 
     // Clause breaks: a new line, "|", ";", or a full stop followed by a space (not "Rs. 50" or "No. 4123").
     private val clauseBreak = Regex("[\\n|;]+|(?<!rs)(?<!no)\\.\\s+")
-    private val balance = Regex("balance|\\bbal\\b|बैलेंस|शेष")
+    private val balance = Regex("balance|\\bbal\\b|\\bavl\\b|available|बैलेंस|शेष")
     private val credit = Regex("received|paid you|credited|has sent you|sent you|प्राप्त|मिले|मिला|जमा")
     private val notCredit =
         Regex(
@@ -107,15 +107,16 @@ object UpiParser {
     }
 
     /**
-     * The amount of the credit itself, never a balance: from the clause that says received or credited; else the only
-     * amount outside balance clauses. Two different amounts where it matters means the alert is ambiguous: null, so
-     * it never closes a bill (the owner enters it by hand).
+     * The amount of the credit itself, never a balance: it must be in the clause that says received or credited, and
+     * that clause must come before any balance wording (balance, bal, avl, available); everything from the first such
+     * clause on is ignored, across line breaks. No amount there, or two different ones, means null: the alert never
+     * closes a bill and the owner enters it by hand.
      */
     private fun creditAmount(full: String): Long? {
-        val clauses = full.split(clauseBreak).map { it.trim() }.filter { it.isNotEmpty() && !balance.containsMatchIn(it) }
-        val creditClause = clauses.firstOrNull { credit.containsMatchIn(it) && amountsIn(it).isNotEmpty() }
-        val candidates = if (creditClause != null) amountsIn(creditClause) else clauses.flatMap { amountsIn(it) }.toSet()
-        return candidates.singleOrNull()
+        val clauses = full.split(clauseBreak).map { it.trim() }.filter { it.isNotEmpty() }
+        val beforeBalance = clauses.takeWhile { !balance.containsMatchIn(it) }
+        val creditClause = beforeBalance.firstOrNull { credit.containsMatchIn(it) && amountsIn(it).isNotEmpty() } ?: return null
+        return amountsIn(creditClause).singleOrNull()
     }
 
     private fun amountsIn(text: String): Set<Long> =
