@@ -44,14 +44,14 @@ async def test_helper_onboards_a_new_shop(seeded, client, login):
     assert r.status_code == 200, r.text
     out = r.json()
     assert out["weekly_budget_paise"] == 450000 and out["onboarded_at"] is not None
-    # The same helper may correct it during the visit; the first date stays.
-    again = await client.post(f"/v1/shops/{shop_id}/setup", headers=helper, json={"weekly_budget_paise": 500000})
-    assert again.status_code == 200 and again.json()["onboarded_at"] == out["onboarded_at"]
-    # The owner changes it later.
-    assert (await client.post(f"/v1/shops/{shop_id}/setup", headers=owner, json=body)).status_code == 200
+    # Single use: after hand-off the helper can't change it; the owner can, and the first date stays.
+    again = await client.post(f"/v1/shops/{shop_id}/setup", headers=helper, json={"weekly_budget_paise": 900000})
+    assert again.status_code == 403
+    later = await client.post(f"/v1/shops/{shop_id}/setup", headers=owner, json={"weekly_budget_paise": 500000})
+    assert later.status_code == 200 and later.json()["onboarded_at"] == out["onboarded_at"]
     acts = await _audits("shop.setup")
-    assert [a.detail["first"] for a in acts] == [True, False, False]
-    assert [a.detail["assisted"] for a in acts] == [True, True, False]
+    assert [a.detail["first"] for a in acts] == [True, False]
+    assert [a.detail["assisted"] for a in acts] == [True, False]
 
 
 async def test_helper_cannot_change_a_shop_someone_else_set_up(seeded, client, login):
@@ -64,11 +64,29 @@ async def test_helper_cannot_change_a_shop_someone_else_set_up(seeded, client, l
     assert r.status_code == 403
 
 
-async def test_seed_helper_keeps_access_to_the_shops_it_assisted(seeded, client, login):
-    h = await login(CAFE_HELPER)
+async def test_helper_idempotent_retry_and_onboarded_seed_shops(seeded, client, login):
+    shop_id, helper, owner = await _new_shop(client, login)
+    await client.post(f"/v1/shops/{shop_id}/consents", headers=helper,
+                      json={"kind": "data_use", "text_version": "data-v1", "locale": "en"})
+    h = {**helper, "Idempotency-Key": "0b7a3c1e-5f0e-4c47-9a57-3f1b2b9b0e11"}
+    first = await client.post(f"/v1/shops/{shop_id}/setup", headers=h, json={"weekly_budget_paise": 450000})
+    retry = await client.post(f"/v1/shops/{shop_id}/setup", headers=h, json={"weekly_budget_paise": 450000})
+    assert first.status_code == retry.status_code == 200 and first.json() == retry.json()
+    # The seeded café shops were onboarded a month ago: the helper can no longer change them.
+    seed_helper = await login(CAFE_HELPER)
     for shop in (DHILLON, GOYAL):
-        assert (await client.post(f"/v1/shops/{shop}/setup", headers=h,
-                                  json={"weekly_budget_paise": 450000})).status_code == 200
+        assert (await client.post(f"/v1/shops/{shop}/setup", headers=seed_helper,
+                                  json={"weekly_budget_paise": 450000})).status_code == 403
+
+
+async def test_plain_helper_cannot_record_consent(seeded, client, login):
+    admin = await login(ADMIN)
+    assert (await client.post("/v1/users", headers=admin, json={
+        "phone": "+919000000303", "name": "Counter boy", "role": "helper", "locale": "en",
+        "shop_ids": [str(SHARMA)]})).status_code == 201
+    r = await client.post(f"/v1/shops/{SHARMA}/consents", headers=await login("+919000000303"),
+                          json={"kind": "microphone", "text_version": "mic-v1", "locale": "en"})
+    assert r.status_code == 403
 
 
 async def test_setup_permissions_and_validation(seeded, client, login):

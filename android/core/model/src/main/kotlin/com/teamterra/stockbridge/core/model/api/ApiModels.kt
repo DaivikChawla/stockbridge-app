@@ -934,6 +934,17 @@ data class ShopOut(
     @SerialName("onboarded_at") val onboardedAt: String? = null,
 )
 
+/**
+ * What the owner or a JanAI Café helper sets while onboarding a shop (journey h).
+ */
+@Serializable
+data class ShopSetup(
+    /**
+     * The weekly reorder budget the agent must stay within
+     */
+    @SerialName("weekly_budget_paise") val weeklyBudgetPaise: Int,
+)
+
 @Serializable
 data class ShopUpdate(
     @SerialName("name") val name: String? = null,

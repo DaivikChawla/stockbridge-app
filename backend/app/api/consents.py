@@ -77,9 +77,11 @@ def _consent_event(c: Consent, route_id: uuid.UUID) -> EventDraft:
                                                        **responses(401, 403, 404, 409, 422)})
 async def grant_consent(request: Request, shop_id: uuid.UUID, body: ConsentGrant, response: Response,
                         idempotency_key: IdempotencyKey = None, p: Principal = Depends(principal)) -> ConsentOut:
-    """The owner agrees. A helper can record it while the owner is present (`assisted_by` is the helper;
+    """The owner agrees. A JanAI Café helper can record it while the owner is present (`assisted_by` is the helper;
     journey h). Granting a kind that is already live returns the live grant (200), so outbox retries are safe."""
     shop = await get_shop(p, shop_id, OWNER, HELPER)
+    if p.role == HELPER and not p.is_cafe_helper:
+        raise forbidden("Only the owner, or a JanAI Café helper with the owner present, can record consent.")
     idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
     if p.role == OWNER:
         owner_id, assisted = p.id, None

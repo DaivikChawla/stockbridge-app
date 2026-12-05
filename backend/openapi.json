@@ -822,6 +822,129 @@
         }
       }
     },
+    "/v1/shops/{shop_id}/setup": {
+      "post": {
+        "tags": [
+          "shops"
+        ],
+        "summary": "Complete Shop Setup",
+        "description": "Onboarding from the shop app (journey h): the weekly reorder budget, set by the owner, or by a JanAI Café helper\nassigned to the shop, once, to finish onboarding. The first call marks the shop onboarded and records the helper\nwho assisted. After that only the owner changes the budget. Needs the shop's live data_use consent (409\n`consent_required`). Office roles use `PATCH /shops/{id}`.",
+        "operationId": "complete_shop_setup",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopSetup"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        }
+      }
+    },
     "/v1/users": {
       "get": {
         "tags": [
@@ -2145,7 +2268,7 @@
           "consents"
         ],
         "summary": "Grant Consent",
-        "description": "The owner agrees. A helper can record it while the owner is present (`assisted_by` is the helper;\njourney h). Granting a kind that is already live returns the live grant (200), so outbox retries are safe.",
+        "description": "The owner agrees. A JanAI Café helper can record it while the owner is present (`assisted_by` is the helper;\njourney h). Granting a kind that is already live returns the live grant (200), so outbox retries are safe.",
         "operationId": "grant_consent",
         "security": [
           {
@@ -10633,6 +10756,22 @@
           "onboarded_at"
         ],
         "title": "ShopOut"
+      },
+      "ShopSetup": {
+        "properties": {
+          "weekly_budget_paise": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Weekly Budget Paise",
+            "description": "The weekly reorder budget the agent must stay within"
+          }
+        },
+        "type": "object",
+        "required": [
+          "weekly_budget_paise"
+        ],
+        "title": "ShopSetup",
+        "description": "What the owner or a JanAI Café helper sets while onboarding a shop (journey h)."
       },
       "ShopUpdate": {
         "properties": {

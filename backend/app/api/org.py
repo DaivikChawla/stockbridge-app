@@ -159,7 +159,7 @@ async def update_shop(request: Request, shop_id: uuid.UUID, body: ShopUpdate, id
 async def complete_shop_setup(request: Request, shop_id: uuid.UUID, body: ShopSetup,
                               idempotency_key: IdempotencyKey = None, p: Principal = Depends(principal)) -> ShopOut:
     """Onboarding from the shop app (journey h): the weekly reorder budget, set by the owner, or by a JanAI Café helper
-    assigned to the shop while it is being onboarded. The first call marks the shop onboarded and records the helper
+    assigned to the shop, once, to finish onboarding. The first call marks the shop onboarded and records the helper
     who assisted. After that only the owner changes the budget. Needs the shop's live data_use consent (409
     `consent_required`). Office roles use `PATCH /shops/{id}`."""
     shop = await get_shop(p, shop_id, OWNER, HELPER)
@@ -168,7 +168,7 @@ async def complete_shop_setup(request: Request, shop_id: uuid.UUID, body: ShopSe
     idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
     # Lock the row: reorders spend the budget with a conditional update on the same row.
     await p.session.refresh(shop, with_for_update=True)
-    if p.role == HELPER and shop.onboarded_at is not None and shop.assisted_by_user_id != p.id:
+    if p.role == HELPER and shop.onboarded_at is not None:
         raise forbidden("This shop is already set up. The owner changes the budget from the shop app.")
     data_use = (await p.session.exec(select(Consent).where(
         Consent.shop_id == shop.id, Consent.distributor_id == p.distributor_id,
