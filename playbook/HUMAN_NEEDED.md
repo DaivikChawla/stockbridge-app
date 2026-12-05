@@ -5,7 +5,7 @@ Autopilot adds items here and sends a notification. It removes an item once it's
 **Format:** `- [ ] (who) what is needed · why · how · blocks: <task IDs>`
 
 ## Open
-- [ ] **(Daivik) Allow applying migration 0005 to Supabase.** The shared database is at 0004 with 6 users still on `pa`. Merged code (#54) no longer accepts `pa`, so `cd backend && uv run alembic upgrade head` must run before the new API or a demo reset touches it. Autopilot's attempt was held for approval. **How:** run that command yourself, or tell the session "apply 0005". **Then** reset the demo (`uv run python -m app.seed.load --today <demo day>`, or `POST /v1/demo/reset`) so Supabase shows the Bengaluru route from c2 (same ids, new names), and sign in again on the dashboard, which caches the old names. **blocks:** any local API run or demo reset against Supabase.
+- [ ] **(Daivik, or autopilot W with Daivik's OK) Reset the demo on Supabase after c2 merges.** Supabase still holds the Patiala names; c2 moved the seed to Bengaluru (same ids, new names). Runners must not write to the shared database (Parv's Android track uses it). **How:** `cd backend && uv run python -m app.seed.load --today <demo day>` (or `POST /v1/demo/reset` as the demo admin), then sign in again on the dashboard, which caches the old names. **blocks:** Bengaluru names on the live demo.
 - [ ] **(Parv) Start the A track on his laptop (he starts fresh).**
   - Do `playbook/NEW_MACHINE.md` Part 1: Homebrew, `gh auth login`, clone, install Claude Code. About 10 minutes.
   - Paste the Part 2 text into Claude. Then click the sign-ins (Codex, agy, Firebase) and paste the keys from the Supabase, NVIDIA, Sarvam and Firebase websites when Claude asks.
@@ -15,6 +15,7 @@ Autopilot adds items here and sends a notification. It removes an item once it's
 - [ ] **(Amogh or Daivik) Vercel deploy of the dashboard** (steps in `web/README.md`). This needs a Vercel login. **blocks:** a public demo link for 33.
 
 ## Done
+- [x] Migration 0005 applied to the shared Supabase database: now at 0005, no users left on `pa` (Daivik approved, 5 Dec).
 - [x] Evals re-run after c1 with the NIM key; README Results refreshed; the last Punjabi fillers swapped (autopilot c2, 5 Dec).
 - [x] Secrets for the W track (`DATABASE_URL` via the aws-0 Mumbai session pooler, `JWT_SECRET`, `NVIDIA_API_KEY`, `SARVAM_API_KEY`) are in `backend/.env` on Daivik's Mac, each tested (Daivik, 5 Dec).
 - [x] Design and logo final; Bengaluru demo; white delivery tile; autopilot merges (Daivik, 5 Dec).

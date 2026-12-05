@@ -42,7 +42,7 @@ In autopilot this file replaces the human plan approval (ADR-022).
 - **Reset renames in place.** Taken.
   - `load_demo` now sets the distributor's name and city on the update path as well. Before this, a reset kept "Gupta Distributors".
   - New Postgres test `test_reset_moves_an_old_patiala_seed_to_bengaluru_in_place` starts from the old labels and checks the new ones under the same ids.
-  - The HUMAN_NEEDED 0005 item now says to run the demo reset after the migration, and to sign in again on the web.
+  - Migration 0005 was applied to Supabase by the parent with Daivik's approval during this task. A new HUMAN_NEEDED item asks for the demo reset after c2 merges, and for a fresh sign-in on the web. Runners don't write to the shared database.
 - **DEMO_SCRIPT claims must match the evidence.** Taken.
   - "Ten shops", not eight.
   - The pricing line is labelled "proposed".
