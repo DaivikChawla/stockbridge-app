@@ -4,7 +4,10 @@ import { motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 
 import { cn } from "@/lib/utils";
-import { paper } from "@/styles/motion";
+import { paper, reducedMotionFade } from "@/styles/motion";
+
+/** The tokens' standard curve, a strong ease-out: the mark lands fast and settles (Emil review, p28). */
+const EASE_OUT = reducedMotionFade.ease;
 
 /**
  * Strike and rewrite (design v2): a ledger correction. The old figure is struck in red and the new one is written
@@ -47,7 +50,7 @@ export function StrikeRewrite({
           className="absolute inset-x-0 top-1/2 h-1 origin-left -translate-y-1/2 rounded-full bg-munim"
           initial={live ? { scaleX: 0 } : false}
           animate={{ scaleX: 1 }}
-          transition={{ duration: s.strikeMs / 1000, ease: "easeOut" }}
+          transition={{ duration: s.strikeMs / 1000, ease: EASE_OUT }}
         />
       </span>
       <motion.span

@@ -7,7 +7,10 @@ import { useEffect, useRef } from "react";
 import { Tag } from "@/components/common/tag";
 import type { Stamp } from "@/lib/agent";
 import { cn } from "@/lib/utils";
-import { paper } from "@/styles/motion";
+import { paper, reducedMotionFade } from "@/styles/motion";
+
+/** The tokens' standard curve, a strong ease-out: the mark lands fast and settles (Emil review, p28). */
+const EASE_OUT = reducedMotionFade.ease;
 
 /** Ink per stamp (design v2 rubber stamps): green yes, ink only/waiting, red refused, soft ink for the rest. */
 const INK: Record<Stamp["kind"], string> = {
@@ -46,7 +49,7 @@ export function RubberStamp({ stamp, size = "md", className }: { stamp: Stamp; s
     void animate(
       scope.current,
       { scale: [paper.stamp.fromScale, paper.stamp.overshootScale, 1], opacity: [0, 1, 1] },
-      { duration: paper.stamp.durationMs / 1000, times: [0, 0.7, 1], ease: "easeOut" },
+      { duration: paper.stamp.durationMs / 1000, times: [0, 0.7, 1], ease: EASE_OUT },
     );
   }, [stamp.kind, stamp.qty, reduce, animate, scope]);
 
