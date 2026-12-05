@@ -75,6 +75,9 @@ class RequestOut(Out):
     accepted_qty: int | None = Field(None, description="The owner's answer, once answered: 0 = Decline, qty = "
                                                        "Approve, between = Only N")
     answered_at: Utc | None = Field(None, description="When the answer was given (the device's tap time)")
+    simulated: bool = Field(False, description="Answered from the dashboard's demo panel (Simulated), not by the owner")
+    reminded_at: Utc | None = Field(None, description="When the agent sent the in-app reminder")
+    whatsapp_at: Utc | None = Field(None, description="When the WhatsApp fallback went (Simulated: nothing is sent)")
 
 
 class AgentCycleDetail(AgentCycleOut):

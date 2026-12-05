@@ -757,6 +757,18 @@ data class RequestOut(
      * When the answer was given (the device's tap time)
      */
     @SerialName("answered_at") val answeredAt: String? = null,
+    /**
+     * Answered from the dashboard's demo panel (Simulated), not by the owner
+     */
+    @SerialName("simulated") val simulated: Boolean = false,
+    /**
+     * When the agent sent the in-app reminder
+     */
+    @SerialName("reminded_at") val remindedAt: String? = null,
+    /**
+     * When the WhatsApp fallback went (Simulated: nothing is sent)
+     */
+    @SerialName("whatsapp_at") val whatsappAt: String? = null,
 )
 
 @Serializable

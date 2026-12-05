@@ -2552,6 +2552,22 @@ export interface components {
              * @description When the answer was given (the device's tap time)
              */
             answered_at?: string | null;
+            /**
+             * Simulated
+             * @description Answered from the dashboard's demo panel (Simulated), not by the owner
+             * @default false
+             */
+            simulated: boolean;
+            /**
+             * Reminded At
+             * @description When the agent sent the in-app reminder
+             */
+            reminded_at?: string | null;
+            /**
+             * Whatsapp At
+             * @description When the WhatsApp fallback went (Simulated: nothing is sent)
+             */
+            whatsapp_at?: string | null;
         };
         /** RequestPage */
         RequestPage: {

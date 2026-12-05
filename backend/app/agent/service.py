@@ -37,6 +37,7 @@ from agent.rules import (
     day_label,
     next_visit,
 )
+from app.models.enums import Role
 from app.models.tables import (
     AgentCycle,
     Answer,
@@ -192,7 +193,7 @@ async def answer_minutes(session: AsyncSession, shop_id: uuid.UUID) -> float | N
     """Median minutes from ask to answer over the shop's last 10 answers."""
     rows = (await session.exec(select(Request.created_at, Answer.answered_at).join(
         Answer, Answer.request_id == Request.id).join(AppUser, AppUser.id == Answer.user_id)
-        .where(Request.shop_id == shop_id, AppUser.role == "shop_owner")  # never a simulated (admin) answer
+        .where(Request.shop_id == shop_id, AppUser.role == Role.shop_owner)  # never a simulated (admin) answer
         .order_by(col(Answer.answered_at).desc()).limit(10))).all()
     mins = sorted(max(0.0, (a - c).total_seconds() / 60) for c, a in rows)
     if not mins:
@@ -428,7 +429,7 @@ async def send_whatsapp(ctx: Ctx, r: Request, reason: str) -> None:
 
     s = ctx.session
     locale = (await s.exec(select(AppUser.locale).join(UserScope, UserScope.user_id == AppUser.id).where(
-        UserScope.shop_id == r.shop_id, AppUser.role == "shop_owner", col(AppUser.disabled_at).is_(None))
+        UserScope.shop_id == r.shop_id, AppUser.role == Role.shop_owner, col(AppUser.disabled_at).is_(None))
         .order_by(AppUser.id))).first() or "en"
     item = await s.get(CatalogueItem, (r.distributor_id, r.message_params.get("item_id", "")))
     try:
@@ -489,6 +490,12 @@ async def finish(ctx: Ctx, cycle: AgentCycle, why: str | None = None) -> None:
     moves = [m for m in await cycle_moves(ctx.session, cycle.id) if m.status in LIVE_MOVES]
     saved = sum(m.approved_qty * m.unit_price_paise for m in moves) // 100
     msg = why or "All owners answered. Plan complete."
+    sim = (await ctx.session.exec(select(Answer.id).join(Request, Request.id == Answer.request_id)
+                                  .join(Proposal, Proposal.id == Request.proposal_id)
+                                  .join(AppUser, AppUser.id == Answer.user_id)
+                                  .where(Proposal.cycle_id == cycle.id, AppUser.role != Role.shop_owner))).first()
+    if sim is not None:
+        msg = f"{msg} Some answers were Simulated from the dashboard."
     ctx.step(cycle, "done", f"{msg} {len(moves)} moves approved, ₹{saved:,} of stock moving to shops that will "
                             "sell it.", None, approved_moves=len(moves))
     cycle.status, cycle.finished_at, cycle.lease_until = "done", ctx.now, None
@@ -764,19 +771,24 @@ async def approve_move(ctx: Ctx, cycle: AgentCycle, m: Move, q: int, give: Reque
     # Who said yes: the receiver for this move, and the holder (this round, or an earlier round of the cycle
     # when the agent reused that yes instead of asking again).
     cycle_props = select(Proposal.id).where(Proposal.cycle_id == cycle.id)
-    answers = sorted({str(u) for u in (await s.exec(select(Answer.user_id).join(Request, Request.id == Answer.request_id)
-                                                    .where(((Request.move_id == m.id) & (Request.kind == "take"))
-                                                           | ((Request.kind == "give") & (Request.lot_id == m.lot_id)
-                                                              & col(Request.proposal_id).in_(cycle_props)
-                                                              & (Answer.accepted_qty > 0))))).all()})
+    who = (await s.exec(select(Answer.user_id, AppUser.role).join(Request, Request.id == Answer.request_id)
+                        .join(AppUser, AppUser.id == Answer.user_id)
+                        .where(((Request.move_id == m.id) & (Request.kind == "take"))
+                               | ((Request.kind == "give") & (Request.lot_id == m.lot_id)
+                                  & col(Request.proposal_id).in_(cycle_props)
+                                  & (Answer.accepted_qty > 0))))).all()
+    answers = sorted({str(u) for u, _ in who})
+    simulated = any(role != Role.shop_owner for _, role in who)  # the demo panel answered for an owner
+    detail = {"qty": q, "from_shop_id": m.from_shop_id, "to_shop_id": m.to_shop_id, "approved_by": list(answers),
+              "documents": [d.number for d in docs]}
     audit(s, m.distributor_id, None, "move.approved", "move", m.id,
-          {"qty": q, "from_shop_id": m.from_shop_id, "to_shop_id": m.to_shop_id, "approved_by": list(answers),
-           "documents": [d.number for d in docs]})
+          {**detail, "simulated": True} if simulated else detail)
+    said = ("Both answers are in (Simulated from the dashboard)" if simulated else "Both owners said yes")
     van = f"{m.run_on.strftime('%A')} {day_label(m.run_on)}" if m.run_on else "the next van"
     ctx.step(cycle, "commit", f"{q} × {it.label}: {await ctx.shop_name(m.from_shop_id)} → "
-                              f"{await ctx.shop_name(m.to_shop_id)}. Both owners said yes; {kinds} drafted for the "
+                              f"{await ctx.shop_name(m.to_shop_id)}. {said}; {kinds} drafted for the "
                               f"accountant ({', '.join(d.number for d in docs)}). On {van}'s route.", rnd,
-             move_id=str(m.id), documents=[str(d.id) for d in docs])
+             move_id=str(m.id), documents=[str(d.id) for d in docs], **({"simulated": True} if simulated else {}))
     ctx.event("move.committed", "move", m.id, move_payload(m, None, [str(d.id) for d in docs]),
               shops=(m.from_shop_id, m.to_shop_id), version=m.version)
     ctx.event("stock.changed", "lot", m.lot_id, {"shop_id": str(m.from_shop_id), "lot_ids": [str(m.lot_id)],

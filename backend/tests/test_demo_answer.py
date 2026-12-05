@@ -71,3 +71,24 @@ async def test_simulated_answer_only_for_the_demo_admin_in_demo_mode(seeded, cli
     assert too_many.status_code == 422
     monkeypatch.setattr(get_settings(), "demo_mode", False)
     assert (await client.post(url, headers=admin, json={"accepted_qty": 1})).status_code == 404
+
+
+async def test_commits_after_simulated_answers_say_so(seeded, client, login):
+    """A move approved on a simulated answer never reads "Both owners said yes" (AGENTS.md §5)."""
+    cid = await h.start(client, login)
+    admin = await login(ADMIN)
+    while reqs := await h.pending(cid):
+        for r in reqs:
+            res = await client.post(f"/v1/demo/requests/{r.id}/answer", headers=admin, json={"accepted_qty": r.qty})
+            assert res.status_code == 200, res.text
+        await h.run()
+    trace = (await h.cycle(cid)).trace
+    commits = [t for t in trace if t["step"] == "commit"]
+    assert commits and all("Simulated" in t["msg"] and "Both owners said yes" not in t["msg"] for t in commits)
+    assert all(t["data"]["simulated"] is True for t in commits)
+    assert "Simulated" in trace[-1]["msg"] and trace[-1]["step"] == "done"
+    detail = (await client.get(f"/v1/agent-cycles/{cid}", headers=admin)).json()
+    assert all(r["simulated"] for r in detail["requests"] if r["accepted_qty"] is not None)
+    async with sessionmaker()() as s:
+        moves = (await s.exec(select(AuditEvent).where(AuditEvent.action == "move.approved"))).all()
+        assert moves and all(a.detail["simulated"] is True for a in moves)

@@ -20,9 +20,11 @@ from app.authz import ACCOUNTANT, ADMIN, DRIVER, OFFICE, OWNER, Principal, get_r
 from app.config import get_settings
 from app.errors import ApiError, forbidden, not_found, responses
 from app.models.base import utcnow
+from app.models.enums import Role
 from app.models.tables import (
     AgentCycle,
     Answer,
+    AppUser,
     AuditEvent,
     Move,
     Proposal,
@@ -138,13 +140,15 @@ async def get_cycle(cycle_id: uuid.UUID, p: Principal = Depends(principal)) -> A
 async def requests_out(session: AsyncSession, rows: Sequence[AskRow]) -> list[RequestOut]:
     """Requests with their answers (accepted qty and time), one query for the lot."""
     ids = [r.id for r in rows]
-    answers = {a.request_id: a for a in (await session.exec(
-        select(Answer).where(col(Answer.request_id).in_(ids)))).all()} if ids else {}
+    answers = {a.request_id: (a, role) for a, role in (await session.exec(
+        select(Answer, AppUser.role).join(AppUser, AppUser.id == Answer.user_id)
+        .where(col(Answer.request_id).in_(ids)))).all()} if ids else {}
     out = []
     for r in rows:
-        a = answers.get(r.id)
+        a, role = answers.get(r.id, (None, None))
         out.append(RequestOut.model_validate(r).model_copy(update={
-            "accepted_qty": a.accepted_qty if a else None, "answered_at": a.answered_at if a else None}))
+            "accepted_qty": a.accepted_qty if a else None, "answered_at": a.answered_at if a else None,
+            "simulated": a is not None and role != Role.shop_owner}))
     return out
 
 

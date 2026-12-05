@@ -9891,6 +9891,38 @@
             ],
             "title": "Answered At",
             "description": "When the answer was given (the device's tap time)"
+          },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated",
+            "description": "Answered from the dashboard's demo panel (Simulated), not by the owner",
+            "default": false
+          },
+          "reminded_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminded At",
+            "description": "When the agent sent the in-app reminder"
+          },
+          "whatsapp_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp At",
+            "description": "When the WhatsApp fallback went (Simulated: nothing is sent)"
           }
         },
         "type": "object",
