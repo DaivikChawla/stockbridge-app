@@ -134,12 +134,22 @@ class CounterService : Service() {
             next.events().takeWhile { e ->
                 when (e) {
                     is SpeechEvent.Ready -> repository.listen.value = ListenStatus.Listening(e.label, fellBack = fellBack)
-                    is SpeechEvent.Speaking -> (repository.listen.value as? ListenStatus.Listening)?.let { repository.listen.value = it.copy(speaking = e.on) }
+
+                    is SpeechEvent.Speaking -> (repository.listen.value as? ListenStatus.Listening)?.let {
+                        repository.listen.value =
+                            it.copy(speaking = e.on)
+                    }
+
                     is SpeechEvent.Partial -> repository.onPartial(e.text)
+
                     is SpeechEvent.Final -> repository.onFinal(e.text)
+
                     is SpeechEvent.SocketFinal -> repository.onSocketFinal(e.text, e.utteranceId)
+
                     is SpeechEvent.Parsed -> repository.onSocketParsed(e.out)
+
                     is SpeechEvent.Fallback -> fallback = true
+
                     is SpeechEvent.Stopped -> stopped = e.reason
                 }
                 !fallback && stopped == null
@@ -186,7 +196,9 @@ class CounterService : Service() {
 
     private fun update(paused: Boolean) {
         val manager = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ) {
             manager.notify(NOTIFICATION_ID, notification(paused))
         }
     }
@@ -215,8 +227,12 @@ class CounterService : Service() {
             .build()
     }
 
-    private fun action(name: String): PendingIntent =
-        PendingIntent.getService(this, name.hashCode(), Intent(this, CounterService::class.java).setAction(name), PendingIntent.FLAG_IMMUTABLE)
+    private fun action(name: String): PendingIntent = PendingIntent.getService(
+        this,
+        name.hashCode(),
+        Intent(this, CounterService::class.java).setAction(name),
+        PendingIntent.FLAG_IMMUTABLE
+    )
 
     companion object {
         private const val CHANNEL = "counter"
@@ -234,6 +250,5 @@ class CounterService : Service() {
         fun send(context: Context, action: String) {
             context.startService(Intent(context, CounterService::class.java).setAction(action))
         }
-
     }
 }

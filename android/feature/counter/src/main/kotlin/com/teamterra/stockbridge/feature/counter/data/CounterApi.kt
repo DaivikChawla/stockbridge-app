@@ -27,14 +27,13 @@ class CounterApi(private val client: HttpClient, private val endpoint: ApiEndpoi
 
     suspend fun counter(shopId: String): ApiResult<CounterOut> = safeApiCall { client.get(url("/counter/$shopId")) }
 
-    suspend fun heard(shopId: String, text: String, utteranceId: String, locale: Locale, key: String): ApiResult<HeardOut> =
-        safeApiCall {
-            client.post(url("/counter/$shopId/heard")) {
-                header(IDEMPOTENCY_KEY, key)
-                contentType(ContentType.Application.Json)
-                setBody(HeardIn(text, utteranceId, locale))
-            }
+    suspend fun heard(shopId: String, text: String, utteranceId: String, locale: Locale, key: String): ApiResult<HeardOut> = safeApiCall {
+        client.post(url("/counter/$shopId/heard")) {
+            header(IDEMPOTENCY_KEY, key)
+            contentType(ContentType.Application.Json)
+            setBody(HeardIn(text, utteranceId, locale))
         }
+    }
 
     suspend fun payment(body: PaymentIn, key: String): ApiResult<PaymentOut> = safeApiCall {
         client.post(url("/payments/notification")) {

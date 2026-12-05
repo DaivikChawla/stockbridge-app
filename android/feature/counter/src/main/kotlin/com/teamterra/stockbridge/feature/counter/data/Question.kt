@@ -64,7 +64,9 @@ fun parseQuestion(json: JsonObject): Question? {
                 val id = b["item_id"].str() ?: return@mapNotNull null
                 Question.BillLine(id, b["qty"].int() ?: 1, b["price"].long() ?: 0, b["label"].str())
             },
-        leftOut = json["left_out"].objects().map { Question.LeftOut(it["heard"].str()?.takeIf { h -> h.isNotBlank() }, it["qty"].int() ?: 1) }
+        leftOut = json["left_out"].objects().map {
+            Question.LeftOut(it["heard"].str()?.takeIf { h -> h.isNotBlank() }, it["qty"].int() ?: 1)
+        }
     )
 }
 

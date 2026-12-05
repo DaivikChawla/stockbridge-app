@@ -217,5 +217,4 @@ private fun CounterState.finished(): Boolean = when (outcome) {
     else -> false
 }
 
-private fun CounterState.nextCustomer() =
-    CounterState(shopId = shopId, counter = counter)
+private fun CounterState.nextCustomer() = CounterState(shopId = shopId, counter = counter)

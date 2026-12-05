@@ -63,8 +63,7 @@ object UpiParser {
     const val SHELL_PACKAGE = "com.android.shell"
 
     /** True for the packages worth reading at all: everything else is dropped before any extra is touched. */
-    fun watches(packageName: String, allowShell: Boolean): Boolean =
-        packageName in packages || (allowShell && packageName == SHELL_PACKAGE)
+    fun watches(packageName: String, allowShell: Boolean): Boolean = packageName in packages || (allowShell && packageName == SHELL_PACKAGE)
 
     private const val NUMBER = "([0-9][0-9,]*(?:\\.[0-9]{1,2})?)"
 
@@ -105,8 +104,7 @@ object UpiParser {
 
     private fun findRef(text: String): String? = ref.find(text.lowercase())?.groupValues?.get(1)
 
-    private fun normalise(s: String) =
-        Normalizer.normalize(s, Normalizer.Form.NFC).replace('\u00A0', ' ').replace('\u202F', ' ')
+    private fun normalise(s: String) = Normalizer.normalize(s, Normalizer.Form.NFC).replace('\u00A0', ' ').replace('\u202F', ' ')
 
     /** ₹ text to paise; a counter sale is at most ₹1 lakh. */
     internal fun paise(raw: String): Long? {

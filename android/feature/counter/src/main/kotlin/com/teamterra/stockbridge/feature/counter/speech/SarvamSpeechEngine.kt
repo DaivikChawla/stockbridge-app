@@ -99,11 +99,15 @@ class SarvamSpeechEngine(
         val url = endpoint.baseUrl().trimEnd('/').replaceFirst("http", "ws") + "/v1/ws/speech/$shopId"
         try {
             client.webSocket(url) {
-                send(Frame.Text(buildJsonObject {
-                    put("type", "auth")
-                    put("token", token)
-                    put("locale", locale)
-                }.toString()))
+                send(
+                    Frame.Text(
+                        buildJsonObject {
+                            put("type", "auth")
+                            put("token", token)
+                            put("locale", locale)
+                        }.toString()
+                    )
+                )
                 val ready = (incoming.receive() as? Frame.Text)?.let { message(it.readText()) }
                 if (ready?.str("type") != "ready" || ready.str("stt") != "sarvam") {
                     this@channelFlow.send(SpeechEvent.Fallback(ready?.str("stt") ?: "not_ready"))
@@ -138,15 +142,19 @@ class SarvamSpeechEngine(
         val m = message(text) ?: return
         when (m.str("type")) {
             "transcript.partial" -> m.str("text")?.let { out.send(SpeechEvent.Partial(it)) }
+
             "transcript.final" -> {
                 val t = m.str("text") ?: return
                 out.send(SpeechEvent.SocketFinal(t, m.str("utterance_id") ?: return))
             }
+
             "items.parsed" ->
                 runCatching { StockbridgeJson.decodeFromJsonElement(HeardOut.serializer(), m) }.getOrNull()?.let {
                     out.send(SpeechEvent.Parsed(it))
                 }
+
             "fallback" -> out.send(SpeechEvent.Fallback(m.str("reason") ?: "fallback"))
+
             else -> Unit // "error": the server keeps going; the screen shows the counter as it is
         }
     }

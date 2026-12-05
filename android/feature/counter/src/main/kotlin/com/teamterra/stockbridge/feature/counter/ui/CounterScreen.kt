@@ -60,9 +60,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -120,7 +120,9 @@ fun CounterRoute(nav: CounterNav, vm: CounterViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var micGranted by remember { mutableStateOf(context.has(Manifest.permission.RECORD_AUDIO)) }
-    var notifyGranted by remember { mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || context.has(Manifest.permission.POST_NOTIFICATIONS)) }
+    var notifyGranted by remember {
+        mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || context.has(Manifest.permission.POST_NOTIFICATIONS))
+    }
     var listenerOn by remember { mutableStateOf(context.listenerEnabled()) }
     var resumed by remember { mutableStateOf(false) }
     // The owner's Stop holds until they tap Start again; the screen never restarts listening by itself after it.
@@ -160,7 +162,13 @@ fun CounterRoute(nav: CounterNav, vm: CounterViewModel = hiltViewModel()) {
                 if (canListen) CounterService.start(context)
             },
             allowMic = { askMic.launch(Manifest.permission.RECORD_AUDIO) },
-            allowNotify = { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS) },
+            allowNotify = {
+                if (Build.VERSION.SDK_INT >=
+                    Build.VERSION_CODES.TIRAMISU
+                ) {
+                    askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            },
             openAlerts = { context.openListenerSettings() }
         )
     CounterContent(ui, gates, controls, vm, nav)
@@ -230,15 +238,27 @@ private fun ListenLine(listen: ListenStatus, controls: ListenControls) {
     val spacing = StockbridgeTheme.spacing
     val text =
         when (listen) {
-            is ListenStatus.Listening -> stringResource(if (listen.speaking) R.string.counter_status_hearing else R.string.counter_status_listening)
+            is ListenStatus.Listening -> stringResource(
+                if (listen.speaking) R.string.counter_status_hearing else R.string.counter_status_listening
+            )
+
             ListenStatus.Starting -> stringResource(R.string.counter_status_starting)
+
             ListenStatus.Paused -> stringResource(R.string.counter_status_paused)
+
             ListenStatus.Off -> stringResource(R.string.counter_status_off)
+
             is ListenStatus.Stopped -> stringResource(stopText(listen.reason))
         }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
         ListeningDot(on = listen is ListenStatus.Listening, speaking = (listen as? ListenStatus.Listening)?.speaking == true)
-        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f).semantics {
+                liveRegion = LiveRegionMode.Polite
+            }
+        )
     }
     (listen as? ListenStatus.Listening)?.let {
         Text(
@@ -266,7 +286,11 @@ private fun ListenLine(listen: ListenStatus, controls: ListenControls) {
                 StockbridgeButton(stringResource(R.string.counter_stop), controls.stop, kind = ButtonKind.Text)
             }
 
-            ListenStatus.Off, is ListenStatus.Stopped -> StockbridgeButton(stringResource(R.string.counter_start), controls.start, kind = ButtonKind.Tonal)
+            ListenStatus.Off, is ListenStatus.Stopped -> StockbridgeButton(
+                stringResource(R.string.counter_start),
+                controls.start,
+                kind = ButtonKind.Tonal
+            )
         }
     }
 }
@@ -296,11 +320,35 @@ private fun ListeningDot(on: Boolean, speaking: Boolean) {
 @Composable
 private fun GateCards(gates: Gates, controls: ListenControls, nav: CounterNav) {
     when {
-        gates.consentOff -> GateCard(R.string.counter_consent_off_title, R.string.counter_consent_off_body, R.string.counter_open_settings, nav.openSettings)
-        gates.manual -> GateCard(R.string.counter_manual_title, R.string.counter_manual_body, R.string.counter_open_settings, nav.openSettings)
-        gates.micMissing -> GateCard(R.string.counter_allow_mic_title, R.string.counter_allow_mic_body, R.string.counter_allow, controls.allowMic)
+        gates.consentOff -> GateCard(
+            R.string.counter_consent_off_title,
+            R.string.counter_consent_off_body,
+            R.string.counter_open_settings,
+            nav.openSettings
+        )
+
+        gates.manual -> GateCard(
+            R.string.counter_manual_title,
+            R.string.counter_manual_body,
+            R.string.counter_open_settings,
+            nav.openSettings
+        )
+
+        gates.micMissing -> GateCard(
+            R.string.counter_allow_mic_title,
+            R.string.counter_allow_mic_body,
+            R.string.counter_allow,
+            controls.allowMic
+        )
     }
-    if (gates.alertsMissing) GateCard(R.string.counter_alerts_title, R.string.counter_alerts_body, R.string.counter_alerts_turn_on, controls.openAlerts)
+    if (gates.alertsMissing) {
+        GateCard(
+            R.string.counter_alerts_title,
+            R.string.counter_alerts_body,
+            R.string.counter_alerts_turn_on,
+            controls.openAlerts
+        )
+    }
     if (gates.notifyMissing) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.counter_notify_body), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
@@ -313,7 +361,11 @@ private fun GateCards(gates: Gates, controls: ListenControls, nav: CounterNav) {
 private fun GateCard(title: Int, body: Int, action: Int, onAction: () -> Unit) {
     PaperChit(Modifier.testTag("gate")) {
         Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(body), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = StockbridgeTheme.spacing.s))
+        Text(
+            stringResource(body),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(vertical = StockbridgeTheme.spacing.s)
+        )
         StockbridgeButton(stringResource(action), onAction, kind = ButtonKind.Tonal)
     }
 }
@@ -377,7 +429,11 @@ private fun OutcomeSection(ui: CounterUi, actions: CounterActions, nav: CounterN
 private fun PaymentHeader(p: PaymentView) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.s)) {
-            Text(stringResource(R.string.counter_upi_received, clock(p.atMillis)), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(
+                stringResource(R.string.counter_upi_received, clock(p.atMillis)),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
             if (p.simulated) SimulatedTag()
         }
         AmountText(p.amountPaise, style = MaterialTheme.typography.displayLarge.tabularFigures().copy(fontWeight = FontWeight.ExtraBold))
@@ -392,10 +448,29 @@ private fun Heard(ui: CounterUi) {
     if (last == null && s.partial == null) return
     Column(verticalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.xs)) {
         last?.let {
-            Text(stringResource(R.string.counter_heard_at, clock(it.atMillis)), style = MaterialTheme.typography.titleSmall, color = StockbridgeTheme.colors.inkSoft)
-            Text(stringResource(R.string.counter_quote, s.words.joinToString(" ") { w -> w.text }), style = MaterialTheme.typography.titleLarge)
+            Text(
+                stringResource(R.string.counter_heard_at, clock(it.atMillis)),
+                style = MaterialTheme.typography.titleSmall,
+                color = StockbridgeTheme.colors.inkSoft
+            )
+            Text(
+                stringResource(
+                    R.string.counter_quote,
+                    s.words.joinToString(" ") { w ->
+                        w.text
+                    }
+                ),
+                style = MaterialTheme.typography.titleLarge
+            )
         }
-        s.partial?.let { Text(stringResource(R.string.counter_quote, it), style = MaterialTheme.typography.titleMedium, fontStyle = FontStyle.Italic, color = StockbridgeTheme.colors.inkSoft) }
+        s.partial?.let {
+            Text(
+                stringResource(R.string.counter_quote, it),
+                style = MaterialTheme.typography.titleMedium,
+                fontStyle = FontStyle.Italic,
+                color = StockbridgeTheme.colors.inkSoft
+            )
+        }
     }
 }
 
@@ -403,7 +478,11 @@ private fun Heard(ui: CounterUi) {
 private fun Idle() {
     Column {
         RedHand(stringResource(R.string.counter_idle))
-        Text(stringResource(R.string.counter_idle_body), style = MaterialTheme.typography.bodyMedium, color = StockbridgeTheme.colors.inkSoft)
+        Text(
+            stringResource(R.string.counter_idle_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = StockbridgeTheme.colors.inkSoft
+        )
     }
 }
 
@@ -413,7 +492,13 @@ private fun Listening(ui: CounterUi, actions: CounterActions) {
     val spacing = StockbridgeTheme.spacing
     val lines = ui.counter.counter?.lines.orEmpty()
     if (lines.isNotEmpty()) {
-        Text(stringResource(R.string.counter_items_heard), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+        Text(
+            stringResource(R.string.counter_items_heard),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.semantics {
+                heading()
+            }
+        )
         Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
             lines.forEach { line ->
                 key(line.id) {
@@ -425,7 +510,13 @@ private fun Listening(ui: CounterUi, actions: CounterActions) {
                                 Spacer(Modifier.size(spacing.s))
                             }
                             val names = line.candidates.map { label(ui, it) }
-                            val text = if (names.size == 2) stringResource(R.string.counter_one_of, names[0], names[1]) else names.joinToString(" / ")
+                            val text = if (names.size ==
+                                2
+                            ) {
+                                stringResource(R.string.counter_one_of, names[0], names[1])
+                            } else {
+                                names.joinToString(" / ")
+                            }
                             Text(stringResource(R.string.counter_line, line.qty, text), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
@@ -437,7 +528,13 @@ private fun Listening(ui: CounterUi, actions: CounterActions) {
     val offlineWords = ui.counter.words.any { !it.sent }
     if ((cash != null && lines.isNotEmpty()) || offlineWords) {
         StockbridgeButton(
-            if (cash != null && !offlineWords) stringResource(R.string.counter_cash, formatRupees(cash.toLong())) else stringResource(R.string.counter_cash_unknown),
+            if (cash != null &&
+                !offlineWords
+            ) {
+                stringResource(R.string.counter_cash, formatRupees(cash.toLong()))
+            } else {
+                stringResource(R.string.counter_cash_unknown)
+            },
             actions::closeCash,
             kind = ButtonKind.Outlined,
             confirms = true
@@ -454,7 +551,19 @@ private fun Ask(ui: CounterUi, sale: SaleOut, q: Question, actions: CounterActio
     if (q.kind == Question.Kind.Confirm) {
         RedHand(stringResource(R.string.counter_ask_confirm, formatRupees(paid ?: 0)))
         drawn?.firstOrNull()?.let { b ->
-            BasketChit(stringResource(R.string.counter_basket, "A"), b.lines, { label(ui, it) }, if (chosen != null) ChitState.Chosen else ChitState.Open, null)
+            BasketChit(
+                stringResource(R.string.counter_basket, "A"),
+                b.lines,
+                { label(ui, it) },
+                if (chosen !=
+                    null
+                ) {
+                    ChitState.Chosen
+                } else {
+                    ChitState.Open
+                },
+                null
+            )
         }
         if (q.leftOut.isNotEmpty()) {
             Text(
@@ -465,8 +574,12 @@ private fun Ask(ui: CounterUi, sale: SaleOut, q: Question, actions: CounterActio
         }
         if (chosen == null) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
-                StockbridgeButton(stringResource(R.string.counter_yes_bill), { actions.choose(Chosen(sale.id, null, null, true, System.currentTimeMillis())) })
-                StockbridgeButton(stringResource(R.string.counter_not_bill), { actions.choose(Chosen(sale.id, null, null, false, System.currentTimeMillis())) }, kind = ButtonKind.Outlined)
+                StockbridgeButton(stringResource(R.string.counter_yes_bill), {
+                    actions.choose(Chosen(sale.id, null, null, true, System.currentTimeMillis()))
+                })
+                StockbridgeButton(stringResource(R.string.counter_not_bill), {
+                    actions.choose(Chosen(sale.id, null, null, false, System.currentTimeMillis()))
+                }, kind = ButtonKind.Outlined)
             }
         } else {
             Reopen(actions)
@@ -492,7 +605,13 @@ private fun Ask(ui: CounterUi, sale: SaleOut, q: Question, actions: CounterActio
         AnswerChips(
             options = q.options.map { "${label(ui, it.itemId)} ${formatRupees(it.pricePaise)}" },
             selected = q.options.indexOfFirst { it.itemId == chosen?.itemId }.takeIf { it >= 0 },
-            onSelect = { i -> if (chosen == null) actions.choose(Chosen(sale.id, q.line, q.options[i].itemId, null, System.currentTimeMillis())) }
+            onSelect = { i ->
+                if (chosen ==
+                    null
+                ) {
+                    actions.choose(Chosen(sale.id, q.line, q.options[i].itemId, null, System.currentTimeMillis()))
+                }
+            }
         )
         if (chosen != null) Reopen(actions)
     }
@@ -522,7 +641,12 @@ private fun BasketRow(ui: CounterUi, drawn: List<Basket>, chosenItem: String?, p
 
 @Composable
 private fun Reopen(actions: CounterActions) {
-    StockbridgeButton(stringResource(R.string.counter_reopen), actions::reopen, kind = ButtonKind.Text, modifier = Modifier.testTag("reopen"))
+    StockbridgeButton(
+        stringResource(R.string.counter_reopen),
+        actions::reopen,
+        kind = ButtonKind.Text,
+        modifier = Modifier.testTag("reopen")
+    )
 }
 
 @Composable
@@ -549,7 +673,9 @@ private fun Saved(ui: CounterUi, sale: SaleOut, asked: List<Basket>?, actions: C
 @Composable
 private fun Mismatch(ui: CounterUi, sale: SaleOut, actions: CounterActions, nav: CounterNav) {
     val spacing = StockbridgeTheme.spacing
-    RedHand(stringResource(R.string.counter_mismatch_note, formatRupees(sale.totalPaise.toLong()), formatRupees((sale.paidPaise ?: 0).toLong())))
+    RedHand(
+        stringResource(R.string.counter_mismatch_note, formatRupees(sale.totalPaise.toLong()), formatRupees((sale.paidPaise ?: 0).toLong()))
+    )
     if (sale.lines.isNotEmpty()) {
         BasketChit(
             stringResource(R.string.counter_total),
@@ -591,7 +717,11 @@ private fun Waiting(p: PaymentView, expired: Boolean, nav: CounterNav) {
 private fun ConfirmPayment(amount: Long, app: String, actions: CounterActions) {
     PaperChit(Modifier.testTag("confirm-payment")) {
         Text(stringResource(R.string.counter_confirm_payment, formatRupees(amount), app), style = MaterialTheme.typography.titleLarge)
-        Text(stringResource(R.string.counter_confirm_payment_body), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = StockbridgeTheme.spacing.s))
+        Text(
+            stringResource(R.string.counter_confirm_payment_body),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(vertical = StockbridgeTheme.spacing.s)
+        )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.s)) {
             StockbridgeButton(stringResource(R.string.counter_confirm_yes), { actions.answerPayment(true) }, confirms = true)
             StockbridgeButton(stringResource(R.string.counter_not_bill), { actions.answerPayment(false) }, kind = ButtonKind.Outlined)
@@ -617,8 +747,19 @@ private fun Shelf(ui: CounterUi) {
     if (ids.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         Row {
-            Text(stringResource(R.string.counter_shelf), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
-            Text(stringResource(R.string.counter_packs_left), style = MaterialTheme.typography.bodySmall, color = StockbridgeTheme.colors.inkSoft)
+            Text(
+                stringResource(R.string.counter_shelf),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f).semantics {
+                    heading()
+                }
+            )
+            Text(
+                stringResource(R.string.counter_packs_left),
+                style = MaterialTheme.typography.bodySmall,
+                color = StockbridgeTheme.colors.inkSoft
+            )
         }
         HorizontalDivider(thickness = LedgerMargin.hairline, color = StockbridgeTheme.colors.ink)
         ids.forEach { id ->
@@ -746,7 +887,9 @@ private fun Context.openListenerSettings() {
             Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
         }
     runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        .onFailure { runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+        .onFailure {
+            runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
 }
 
 private const val DOT_DIM = 0.35f

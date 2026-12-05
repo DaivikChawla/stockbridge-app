@@ -1,0 +1,250 @@
+package com.teamterra.stockbridge.feature.counter
+
+import com.teamterra.stockbridge.core.data.consent.ConsentRecord
+import com.teamterra.stockbridge.core.data.consent.ConsentRepository
+import com.teamterra.stockbridge.core.data.consent.ConsentState
+import com.teamterra.stockbridge.core.data.outbox.Outbox
+import com.teamterra.stockbridge.core.data.outbox.OutboxDao
+import com.teamterra.stockbridge.core.data.outbox.OutboxEntity
+import com.teamterra.stockbridge.core.data.outbox.OutboxKind
+import com.teamterra.stockbridge.core.data.outbox.OutboxSender
+import com.teamterra.stockbridge.core.data.outbox.OutboxState
+import com.teamterra.stockbridge.core.model.api.ConsentKind
+import com.teamterra.stockbridge.core.model.api.EventOut
+import com.teamterra.stockbridge.core.model.api.Locale
+import com.teamterra.stockbridge.core.network.ApiEndpoint
+import com.teamterra.stockbridge.core.network.StockbridgeJson
+import com.teamterra.stockbridge.core.network.http.ApiError
+import com.teamterra.stockbridge.core.network.http.ApiResult
+import com.teamterra.stockbridge.core.network.shop.ShopApi
+import com.teamterra.stockbridge.core.testing.FakeTokenStore
+import com.teamterra.stockbridge.core.testing.testSession
+import com.teamterra.stockbridge.feature.counter.data.CounterApi
+import com.teamterra.stockbridge.feature.counter.data.CounterRepository
+import com.teamterra.stockbridge.feature.counter.data.Gate
+import com.teamterra.stockbridge.feature.counter.data.Outcome
+import com.teamterra.stockbridge.feature.counter.upi.UpiApp
+import com.teamterra.stockbridge.feature.counter.upi.UpiCredit
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
+import io.ktor.client.engine.mock.MockRequestHandleScope
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
+import java.io.IOException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CounterRepositoryTest {
+    private class Dao : OutboxDao {
+        val rows = MutableStateFlow<List<OutboxEntity>>(emptyList())
+
+        override suspend fun insert(row: OutboxEntity): Long {
+            val id = rows.value.size + 1L
+            rows.value = rows.value + row.copy(id = id)
+            return id
+        }
+
+        override suspend fun pending(baseUrl: String, userId: String) = rows.value.filter { it.state == OutboxState.Pending }
+
+        override suspend fun update(id: Long, state: OutboxState, attempts: Int, errorCode: String?, now: Long) = Unit
+
+        override suspend fun clearBody(id: Long) = Unit
+
+        override fun observe(scopeKind: String, scopeId: String): Flow<List<OutboxEntity>> = rows
+
+        override fun pendingCount(): Flow<Int> = rows.map { it.size }
+
+        override suspend fun deleteSentBefore(before: Long) = Unit
+    }
+
+    private class Consents(live: Boolean) : ConsentRepository {
+        private val record = ConsentRecord(ConsentKind.NOTIFICATION_ACCESS, "c1", "2026-12-05T09:00:00Z", null)
+        private val all = if (live) {
+            mapOf(
+                ConsentKind.NOTIFICATION_ACCESS to record,
+                ConsentKind.MICROPHONE to record.copy(kind = ConsentKind.MICROPHONE)
+            )
+        } else {
+            emptyMap()
+        }
+        var refreshed = 0
+        override val state: StateFlow<ConsentState> = MutableStateFlow(ConsentState())
+
+        override suspend fun refresh(shopId: String): ApiResult<ConsentState> {
+            refreshed++
+            return ApiResult.Ok(ConsentState(shopId, loaded = true, live = all))
+        }
+
+        override suspend fun refreshStatus(shopId: String) = refresh(shopId)
+
+        override suspend fun reload(): ApiResult<ConsentState>? = null
+
+        override suspend fun grant(shopId: String, kind: ConsentKind, locale: Locale) = ApiResult.Failure(ApiError.Offline)
+
+        override suspend fun revoke(kind: ConsentKind) = ApiResult.Ok(Unit)
+
+        override fun clear() = Unit
+    }
+
+    private val base = "https://api.test"
+    private val tokens = FakeTokenStore(testSession(base))
+    private val requests = mutableListOf<HttpRequestData>()
+    private var offline = false
+    private var answer: MockRequestHandleScope.(HttpRequestData) -> HttpResponseData = { respondJson("{}") }
+
+    private fun MockRequestHandleScope.respondJson(body: String, status: HttpStatusCode = HttpStatusCode.OK) =
+        respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
+
+    private val endpoint = ApiEndpoint { base }
+    private val dao = Dao()
+
+    /** The mock server runs on the test's scheduler, so virtual time covers the requests too. */
+    private fun TestScope.client() = HttpClient(
+        MockEngine(
+            MockEngineConfig().apply {
+                dispatcher = StandardTestDispatcher(testScheduler)
+                addHandler { req ->
+                    requests += req
+                    if (offline) throw IOException("no network")
+                    answer(req)
+                }
+            }
+        )
+    ) {
+        expectSuccess = false
+        install(ContentNegotiation) { json(StockbridgeJson) }
+    }
+
+    private fun TestScope.repository(consents: ConsentRepository = Consents(live = true)): CounterRepository {
+        val client = client()
+        val outbox =
+            Outbox(dao, OutboxSender(dao, { _, _ -> ApiResult.Failure(ApiError.Offline) }, tokens), tokens, { null }, backgroundScope)
+        return CounterRepository(
+            CounterApi(client, endpoint),
+            ShopApi(client, endpoint),
+            tokens,
+            consents,
+            outbox,
+            backgroundScope,
+            MutableSharedFlow<EventOut>(),
+            { Locale.EN },
+            clock = { testScheduler.currentTime }
+        )
+    }
+
+    /** backgroundScope work is not run by advanceUntilIdle: move the clock past the undo window instead. */
+    private fun TestScope.settle() {
+        advanceTimeBy(10_000)
+        runCurrent()
+    }
+
+    private val gpay = UpiCredit(31300, UpiApp.GooglePay, verified = true)
+
+    @Test
+    fun offlineTheWordsAndThePaymentBecomeOneQueuedSale() = runTest {
+        val repo = repository()
+        runCurrent()
+        offline = true
+        repo.onFinal("one Bournvita, one Tata salt, forty rupees of biscuits", "dv-1")
+        runCurrent()
+        repo.onAlert(gpay, testScheduler.currentTime, "hash-aaaaaaaaaaaaaaaa")
+        runCurrent()
+        val row = dao.rows.value.single()
+        assertEquals(OutboxKind.Sale, row.kind)
+        assertEquals("/v1/sales", row.path)
+        assertTrue(row.bodyJson.contains("\"notification_hash\":\"hash-aaaaaaaaaaaaaaaa\""))
+        assertTrue(row.bodyJson.contains("\"paid_paise\":31300"))
+        assertTrue(row.bodyJson.contains("forty rupees of biscuits"))
+        assertTrue(repo.state.value.outcome is Outcome.Queued)
+    }
+
+    @Test
+    fun offlineWordsOlderThanThePoolAreNotPutOnTheBill() = runTest {
+        val repo = repository()
+        runCurrent()
+        offline = true
+        repo.onFinal("one Horlicks", "dv-1")
+        runCurrent()
+        advanceTimeBy(130_000)
+        repo.onAlert(gpay, testScheduler.currentTime, "hash-bbbbbbbbbbbbbbbb")
+        runCurrent()
+        assertTrue(dao.rows.value.isEmpty())
+        assertTrue(repo.state.value.outcome is Outcome.WaitingForWords)
+    }
+
+    @Test
+    fun theSameAlertTwiceIsPostedOnce() = runTest {
+        val repo = repository()
+        runCurrent()
+        answer = { respondJson("""{"status":"waiting","payment_id":"p1","amount_paise":31300,"upi_app":"gpay"}""") }
+        requests.clear()
+        repo.onAlert(gpay, 0, "hash-cccccccccccccccc")
+        repo.onAlert(gpay, 0, "hash-cccccccccccccccc")
+        settle()
+        assertEquals(1, requests.count { it.url.encodedPath == "/v1/payments/notification" })
+        val body = (requests.first { it.url.encodedPath == "/v1/payments/notification" }.body as TextContent).text
+        assertTrue(body.contains("\"upi_app\":\"gpay\""))
+        assertFalse("raw notification text is never sent", body.contains("\"text\""))
+    }
+
+    @Test
+    fun anUnverifiedAppIsPostedOnlyAfterTheOwnersYes() = runTest {
+        val repo = repository()
+        runCurrent()
+        requests.clear()
+        repo.onAlert(UpiCredit(24000, UpiApp.PhonePe), 0, "hash-dddddddddddddddd")
+        runCurrent()
+        assertTrue(repo.state.value.outcome is Outcome.ConfirmPayment)
+        assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" })
+        repo.answerUnverified(true)
+        runCurrent()
+        assertEquals(1, requests.count { it.url.encodedPath == "/v1/payments/notification" })
+    }
+
+    @Test
+    fun aTapIsSentAfterTheUndoWindowAndReopenCancelsIt() = runTest {
+        val repo = repository()
+        runCurrent()
+        requests.clear()
+        repo.choose(com.teamterra.stockbridge.feature.counter.data.Chosen("sale-1", 2, "goodday_20", null, 1))
+        advanceTimeBy(2_000)
+        repo.reopen()
+        settle()
+        assertTrue(requests.none { it.url.encodedPath.endsWith("/answer") })
+        repo.choose(com.teamterra.stockbridge.feature.counter.data.Chosen("sale-1", 2, "goodday_20", null, 2))
+        settle()
+        assertEquals(1, requests.count { it.url.encodedPath == "/v1/sales/sale-1/answer" })
+    }
+
+    @Test
+    fun alertsAreReadOnlyWithTheLiveConsent() = runTest {
+        val off = Consents(live = false)
+        assertEquals(Gate.NoConsent, repository(off).alertsGate())
+        assertEquals(1, off.refreshed)
+        assertEquals(Gate.Allowed, repository(Consents(live = true)).alertsGate())
+        tokens.clear()
+        assertEquals(Gate.SignedOut, repository().alertsGate())
+    }
+}

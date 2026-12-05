@@ -25,8 +25,8 @@ import androidx.lifecycle.viewModelScope
 import com.teamterra.stockbridge.core.data.consent.ConsentRepository
 import com.teamterra.stockbridge.core.data.consent.ConsentState
 import com.teamterra.stockbridge.core.data.onboarding.CounterMode
-import com.teamterra.stockbridge.core.data.onboarding.SpeechEngineChoice
 import com.teamterra.stockbridge.core.data.onboarding.OnboardingStore
+import com.teamterra.stockbridge.core.data.onboarding.SpeechEngineChoice
 import com.teamterra.stockbridge.core.data.session.Sessions
 import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.AnswerChips

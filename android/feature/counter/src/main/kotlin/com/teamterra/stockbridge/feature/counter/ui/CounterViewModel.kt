@@ -77,7 +77,13 @@ constructor(
         }
 
     val ui: StateFlow<CounterUi> =
-        combine(base, settings.settings.map { it.demoMode }, outbox.pendingCount) { u, demo, pending -> u.copy(demo = demo, waitingToSend = pending) }
+        combine(
+            base,
+            settings.settings.map {
+                it.demoMode
+            },
+            outbox.pendingCount
+        ) { u, demo, pending -> u.copy(demo = demo, waitingToSend = pending) }
             .stateIn(viewModelScope, stop, CounterUi())
 
     init {

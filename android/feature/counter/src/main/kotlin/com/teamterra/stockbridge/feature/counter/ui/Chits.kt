@@ -124,8 +124,22 @@ fun BasketChit(
     val colors = StockbridgeTheme.colors
     val reduced = rememberReducedMotion()
     val aside = state == ChitState.SetAside
-    val alpha by animateFloatAsState(if (aside) SET_ASIDE_ALPHA else 1f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "chitAlpha")
-    val scale by animateFloatAsState(if (aside && !reduced) SET_ASIDE_SCALE else 1f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "chitScale")
+    val alpha by animateFloatAsState(
+        if (aside) SET_ASIDE_ALPHA else 1f,
+        MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "chitAlpha"
+    )
+    val scale by animateFloatAsState(
+        if (aside &&
+            !reduced
+        ) {
+            SET_ASIDE_SCALE
+        } else {
+            1f
+        },
+        MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "chitScale"
+    )
     val chosen = state == ChitState.Chosen || state == ChitState.Paid
     val photo = lines.firstOrNull { it.differs }?.let { packPhoto(it.itemId) } ?: lines.firstNotNullOfOrNull { packPhoto(it.itemId) }
     val resources = LocalContext.current.resources
@@ -174,7 +188,11 @@ fun BasketChit(
                 Spacer(Modifier.height(spacing.xxs))
                 HorizontalDivider(thickness = LedgerMargin.hairline, color = colors.ink)
                 Row(Modifier.padding(top = spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.counter_total), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text(
+                        stringResource(R.string.counter_total),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f)
+                    )
                     Text(
                         totalPaise?.let(::formatRupees).orEmpty(),
                         style = MaterialTheme.typography.titleLarge.tabularFigures(),
@@ -183,8 +201,19 @@ fun BasketChit(
                 }
             }
             when (state) {
-                ChitState.Paid -> RubberStamp(stringResource(R.string.counter_stamp_paid), StampTone.Yes, Modifier.align(Alignment.Center), land = true)
-                ChitState.Chosen -> RubberStamp(stringResource(R.string.counter_saving), StampTone.Waiting, Modifier.align(Alignment.Center))
+                ChitState.Paid -> RubberStamp(
+                    stringResource(R.string.counter_stamp_paid),
+                    StampTone.Yes,
+                    Modifier.align(Alignment.Center),
+                    land = true
+                )
+
+                ChitState.Chosen -> RubberStamp(
+                    stringResource(R.string.counter_saving),
+                    StampTone.Waiting,
+                    Modifier.align(Alignment.Center)
+                )
+
                 else -> Unit
             }
         }
@@ -203,7 +232,9 @@ fun BasketChit(
                 if (onClick != null) role = Role.Button
             }
     if (onClick != null && state == ChitState.Open) {
-        Surface(onClick = onClick, shape = shape, color = colors.card, contentColor = colors.ink, border = border, modifier = m) { content() }
+        Surface(onClick = onClick, shape = shape, color = colors.card, contentColor = colors.ink, border = border, modifier = m) {
+            content()
+        }
     } else {
         Surface(shape = shape, color = colors.card, contentColor = colors.ink, border = border, modifier = m) { content() }
     }

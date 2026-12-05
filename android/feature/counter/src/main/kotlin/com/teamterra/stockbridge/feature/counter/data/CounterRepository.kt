@@ -283,10 +283,18 @@ class CounterRepository(
                 when {
                     e.isNetwork() -> {
                         val shop = shopId ?: return
-                        outbox.enqueue(OutboxKind.Answer, CounterApi.answerPath(c.saleId), json(body), OutboxScope.shop(shop), idempotencyKey = key)
+                        outbox.enqueue(
+                            OutboxKind.Answer,
+                            CounterApi.answerPath(c.saleId),
+                            json(body),
+                            OutboxScope.shop(shop),
+                            idempotencyKey = key
+                        )
                     }
 
-                    e is ApiError.Http && e.status == CONFLICT -> refreshSale(c.saleId) // answered elsewhere
+                    e is ApiError.Http && e.status == CONFLICT -> refreshSale(c.saleId)
+
+                    // answered elsewhere
                     else -> {
                         dispatch(CounterEvent.Chose(null))
                         problem(e)
@@ -350,6 +358,7 @@ class CounterRepository(
                 val s = mutable.value
                 when {
                     s.sale?.id == e.entityId -> refreshSale(e.entityId)
+
                     // A bill the outbox just delivered: show what the server made of it.
                     s.queued != null -> (api.sale(e.entityId) as? ApiResult.Ok)?.let { dispatch(CounterEvent.QueuedDelivered(it.value)) }
                 }
@@ -357,6 +366,7 @@ class CounterRepository(
             }
 
             EventType.STOCK_CHANGED -> loadShelf(shop)
+
             else -> Unit
         }
     }

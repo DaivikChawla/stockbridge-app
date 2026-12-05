@@ -125,12 +125,19 @@ private fun ShopNavHost(nav: NavHostController, shell: ShellViewModel, modifier:
                         )
                     )
                 }
+
                 Requests -> composable<Requests> { Placeholder(spec, back) }
+
                 Stock -> composable<Stock> { Placeholder(spec, back) }
+
                 Bills -> composable<Bills> { Placeholder(spec, back) }
+
                 Manual -> composable<Manual> { Placeholder(spec, back) }
+
                 Khata -> composable<Khata> { Placeholder(spec, back) }
+
                 Reorder -> composable<Reorder> { Placeholder(spec, back) }
+
                 Report -> composable<Report> { Placeholder(spec, back) }
             }
         }
