@@ -1,0 +1,131 @@
+package com.teamterra.stockbridge.feature.counter.upi
+
+import java.security.MessageDigest
+import java.text.Normalizer
+import java.util.Base64
+
+/** The UPI apps whose "money received" alerts can close a bill. [wire] is the API's `upi_app` value. */
+enum class UpiApp(val wire: String) {
+    PhonePe("phonepe"),
+    GooglePay("gpay"),
+    Paytm("paytm"),
+    Bhim("bhim"),
+
+    /** A test notification posted with adb on a debug build, or the in-app Simulated payment. */
+    Simulated("simulated")
+}
+
+/** What the listener read from one notification. Plain strings only, so the parser runs on the JVM. */
+data class UpiAlert(
+    val packageName: String,
+    val title: String? = null,
+    val titleBig: String? = null,
+    val text: String? = null,
+    val bigText: String? = null,
+    val isGroupSummary: Boolean = false
+) {
+    /** The text can hold the payer's name: never printed, logged or kept in a crash report. */
+    override fun toString(): String = "UpiAlert(package=$packageName, groupSummary=$isGroupSummary)"
+}
+
+/**
+ * A credit: amount and app, and the UPI reference when the alert shows one. Never the payer's name or VPA.
+ * [verified] is true only for a shape seen on a real phone (Google Pay so far): only those may close a bill on their
+ * own. Any other credit is shown to the owner to confirm with one tap first.
+ */
+data class UpiCredit(val amountPaise: Long, val app: UpiApp, val ref: String? = null, val verified: Boolean = false)
+
+/**
+ * Reads a UPI "money received" notification (prompt 20). The server has its own copy of these rules
+ * (`backend/capture/upi.py`).
+ *
+ * - **Google Pay, checked on a real Galaxy S24 (Android 17, 5 Dec):** the title is `"<name> paid you ₹1.00"` (also
+ *   `android.title.big`) and the text `"Sent using Paytm UPI"` (the payer's app). At the same moment Google Pay posts
+ *   an empty group summary, which is skipped so one payment never counts twice.
+ * - **PhonePe, Paytm and BHIM are not yet checked on a device.** Their rules are tolerant: a credit word plus an
+ *   amount, and no word that means money going out, a request, an offer or an OTP.
+ *
+ * The payer's name is matched over but never captured: nothing the parser returns comes from it.
+ */
+object UpiParser {
+    private val packages =
+        mapOf(
+            "com.phonepe.app" to UpiApp.PhonePe,
+            "com.phonepe.app.business" to UpiApp.PhonePe,
+            "com.google.android.apps.nbu.paisa.user" to UpiApp.GooglePay,
+            "com.google.android.apps.nbu.paisa.merchant" to UpiApp.GooglePay,
+            "net.one97.paytm" to UpiApp.Paytm,
+            "com.paytm.business" to UpiApp.Paytm,
+            "in.org.npci.upiapp" to UpiApp.Bhim
+        )
+
+    /** `adb shell cmd notification post` posts as this package. Debug builds only; reported as [UpiApp.Simulated]. */
+    const val SHELL_PACKAGE = "com.android.shell"
+
+    /** True for the packages worth reading at all: everything else is dropped before any extra is touched. */
+    fun watches(packageName: String, allowShell: Boolean): Boolean =
+        packageName in packages || (allowShell && packageName == SHELL_PACKAGE)
+
+    private const val NUMBER = "([0-9][0-9,]*(?:\\.[0-9]{1,2})?)"
+
+    // Google Pay's own shape: anchored, the name is skipped (not captured), two decimals as captured.
+    private val gpayReceived = Regex("^.+\\s+paid you\\s+₹\\s?$NUMBER\\s*$", RegexOption.IGNORE_CASE)
+
+    private val amountBefore = Regex("(?:₹|rs\\.?|inr|रु\\.?|रुपये)\\s*$NUMBER")
+    private val amountAfter = Regex("$NUMBER\\s*(?:₹|rs\\.?|रुपये|रु\\.?)")
+    private val credit = Regex("received|paid you|credited|has sent you|sent you|प्राप्त|मिले|मिला|जमा")
+    private val notCredit =
+        Regex(
+            "you paid|paid to|sent to|debited|request|collect|refund|cashback|offer|reward|failed|declined|pending|" +
+                "reminder|\\bdue\\b|\\botp\\b|one time password|verification code|भुगतान किया|डेबिट|अनुरोध|" +
+                "रिफंड|कैशबैक|विफल|ओटीपी"
+        )
+    private val ref =
+        Regex("(?:upi\\s*ref(?:erence)?\\.?\\s*(?:no\\.?|number|id)?|ref\\.?\\s*(?:no\\.?)?|utr)\\s*[:#-]?\\s*([0-9]{10,16})")
+
+    fun parse(alert: UpiAlert, allowShell: Boolean = false): UpiCredit? {
+        val app =
+            packages[alert.packageName]
+                ?: if (allowShell && alert.packageName == SHELL_PACKAGE) UpiApp.Simulated else return null
+        if (alert.isGroupSummary) return null
+        val title = alert.title.orEmpty().ifBlank { alert.titleBig.orEmpty() }.trim()
+        val body = alert.bigText.orEmpty().ifBlank { alert.text.orEmpty() }.trim()
+        if (title.isEmpty() && body.isEmpty()) return null // Google Pay's empty group summary, posted with each payment
+
+        if (app == UpiApp.GooglePay || app == UpiApp.Simulated) {
+            gpayReceived.matchEntire(normalise(title))?.let { m ->
+                return paise(m.groupValues[1])?.let { UpiCredit(it, app, findRef(body), verified = true) }
+            }
+        }
+        val full = normalise("$title $body").lowercase()
+        if (notCredit.containsMatchIn(full) || !credit.containsMatchIn(full)) return null
+        val raw = (amountBefore.find(full) ?: amountAfter.find(full))?.groupValues?.get(1) ?: return null
+        return paise(raw)?.let { UpiCredit(it, app, findRef(full)) }
+    }
+
+    private fun findRef(text: String): String? = ref.find(text.lowercase())?.groupValues?.get(1)
+
+    private fun normalise(s: String) = Normalizer.normalize(s, Normalizer.Form.NFC).replace(' ', ' ')
+
+    /** ₹ text to paise; a counter sale is at most ₹1 lakh. */
+    internal fun paise(raw: String): Long? {
+        val clean = raw.replace(",", "")
+        val rupees = clean.substringBefore('.').toLongOrNull() ?: return null
+        val fraction = clean.substringAfter('.', "").padEnd(2, '0').take(2).toLongOrNull() ?: 0L
+        val value = rupees * PAISE + fraction
+        return value.takeIf { it in 1..MAX_PAISE }
+    }
+
+    private const val PAISE = 100L
+    private const val MAX_PAISE = 10_000_000L
+}
+
+/**
+ * The same notification twice (an update, a re-post after the listener reconnects) gives the same hash, so the
+ * server returns the first result instead of a second bill. Built from the app, the amount, Android's notification
+ * key and its `when` time: never from the text, so the payer's name is not in it.
+ */
+fun notificationHash(app: UpiApp, amountPaise: Long, key: String, whenMillis: Long): String {
+    val digest = MessageDigest.getInstance("SHA-256").digest("${app.wire}|$amountPaise|$key|$whenMillis".toByteArray())
+    return Base64.getUrlEncoder().withoutPadding().encodeToString(digest)
+}
