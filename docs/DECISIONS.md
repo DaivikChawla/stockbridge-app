@@ -171,7 +171,7 @@ Each entry: context, decision, consequences, status. A change to the stack or th
 - **Hindi or Kannada strings** need a native speaker's check before the demo.
 
 ## ADR-021: Design v2 "paper world" and the st-bridge logo replace the p06/p07 look
-**Status.** Proposed (needs Daivik). Daivik declared the design and the logo final on 5 Dec; this entry records it so builders follow it.
+**Status.** Decided by Daivik on 5 Dec ("the design and logo are final … should be followed from now onwards"). On the same day he also chose a Bengaluru demo and a white delivery icon tile (below).
 
 **Context.**
 - The p06/p07 look (also called "Bahi": ink blue `#1F3A75` on cream, Noto Sans, a red arch logo, pill buttons) is now **"Bahi v1"**. The team found it generic.
@@ -203,9 +203,9 @@ Each entry: context, decision, consequences, status. A change to the stack or th
 **Consequences.**
 - **Android (prompt 18):** bundle the variable Anek Latin and Kalam fonts in `core/designsystem/res/font` (Anek's width axis needs the variable file), and swap `StockbridgeFonts`.
   - Build the launcher icons from `design/brand/app-icons/`: background, foreground and monochrome layers. Convert them to vector drawables with plain path attributes.
-- **Shop vs delivery icon:** the design has one icon. Proposed default: the same "st" tile, with the delivery app on a white tile with a haldi stroke. **Daivik to confirm.**
+- **Shop vs delivery icon (decided 5 Dec):** shop = ink "st" on a haldi tile; delivery = the same "st" drawn in haldi on a white tile.
 - **Web:** the dashboard already uses the v2 tokens, the Anek and Kalam fonts and the st-bridge wordmark. Its pages still need the v2 layout and objects (prompts 28–30).
 - **Exploration:** the 19 directions, panels, logo rounds and the first render were removed from the tree. They are kept under the git tag `design-v2-exploration`.
 - **Still open:**
-  - The design's sample places are in Bengaluru (Jayanagar, JP Nagar), while AGENTS.md §6 and the demo seed say Patiala. Daivik picks one (see ADR-020).
+  - **Demo city (decided 5 Dec): Bengaluru.** The demo seed, AGENTS.md §6 and the docs move from Patiala to Bengaluru shops (Jayanagar to JP Nagar), in their own PR.
   - The logo ink `#1C2433` was aligned to the token ink `#1E2230`.

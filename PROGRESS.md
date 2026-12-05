@@ -43,7 +43,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - **Prompts 28–30:** give the dashboard pages the v2 objects (master book, carton unfold, stamps).
 - **Punjabi removal in code** (`values-pa`, `pa.json`, the Gurmukhi indic rules): a separate cleanup PR (ADR-020).
 
-**Decisions:** ADR-021 (design v2 and logo; needs Daivik).
+**Decisions:** ADR-021, decided by Daivik on 5 Dec, with a Bengaluru demo and a white delivery icon tile.
 **Gates:**
 - web: lint ✓ · typecheck ✓ · vitest 20 ✓ · build ✓; sign-in screenshot light, dark and 390 ✓
 - tokens: `--check` ✓, all contrast pairs ✓
@@ -51,10 +51,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - review: codex ✓, 4 fixed and 1 noted (`docs/reviews/2026-12-05-p11b-pr-decision.md`)
 - backend: untouched
 
-**Blockers / questions for Daivik:**
-- Approve ADR-021.
-- Shop vs delivery icon: is the proposed default OK?
-- Demo setting: Patiala or Bengaluru?
+**Blockers / questions for Daivik:** none (answered on 5 Dec).
 
 ---
 
