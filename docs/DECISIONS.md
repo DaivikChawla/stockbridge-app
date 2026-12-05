@@ -279,3 +279,22 @@ Left on purpose:
 - The KGP override must be revisited when AGP 9.6 lands (its default KGP is 2.4.20).
 - Phone 2's two demo shop sessions (ARCHITECTURE section 7) need a token store keyed by shop. Outbox rows and cursors already carry their scope, so prompt 31 can add this without a migration.
 - The baseline profile module is a scaffold. Generating the profile needs a device: run `./gradlew :app-shop:generateReleaseBaselineProfile` on the S24.
+
+## ADR-024: Shop onboarding: consent truth, helper setup, and local network on Android 17 (prompt 19)
+**Status.** Decided by the autopilot on 5 Dec, inside the fixed stack (ADR-022 rule 4). Plan review: `docs/reviews/2026-12-05-p19-plan-decision.md`; PR review: `docs/reviews/2026-12-05-p19-pr-decision.md`.
+
+**Context.**
+- A JanAI Café helper must be able to set a shop up from the shop app (journey h), but only the admin could change a shop's budget or mark it onboarded.
+- Consent gates the microphone and payment alerts. A copy on the phone can go stale when the owner withdraws on another phone or on the dashboard.
+- The apps target API 37. Android 17 blocks local-network traffic for such apps unless they hold the new `ACCESS_LOCAL_NETWORK` runtime permission, so debug and demo builds could not reach an API on the emulator host or a laptop on the LAN.
+
+**Decision.**
+1. **`POST /v1/shops/{id}/setup`** (additive). The owner may set the weekly budget at any time. A JanAI Café helper assigned to the shop may call it **once**, while the shop is not yet onboarded. Both need a live `data_use` consent (409 `consent_required`). The call locks the shop row, marks the shop onboarded and records the assisting helper. Office roles keep `PATCH /shops/{id}`.
+2. **Only a JanAI Café helper records assisted consent.** A plain counter helper gets 403. After the hand-off, the owner's first sign-in shows "Check what was agreed", with Turn off for each grant.
+3. **Consent on the phone is the server's, held in memory only.** Until the shop's consents are loaded, every kind counts as off. They are refreshed on start, after a hand-off and on `consent.changed` stream events, and cleared on sign-out. Turning one off takes effect on the phone at once. The phone remembers only which kinds the owner declined, so it doesn't ask again.
+4. **Android permission after consent.** The microphone permission dialog and the notification-access settings page open only after the owner's grant is saved on the server. A stub `PaymentAlertListener` is declared so Stockbridge appears in that list; it ignores every notification until prompt 20.
+5. **`ACCESS_LOCAL_NETWORK` in debug and demo builds only.** It is declared in `src/debug/AndroidManifest.xml`, which the demo build shares. `StockbridgeActivity.LocalNetworkAccess` asks once while the server is plain HTTP. Release builds use the hosted HTTPS API and don't declare it.
+
+**Consequences.**
+- The owner sets the budget later from the Reorder screen (prompt 23). When the owner declined data use during the helper's visit, the shop stays not onboarded until then.
+- The S24 demo build will ask for "nearby devices" access once on first launch when it points at a laptop.
