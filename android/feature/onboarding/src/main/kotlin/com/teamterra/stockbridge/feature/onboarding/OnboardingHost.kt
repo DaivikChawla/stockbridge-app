@@ -139,7 +139,14 @@ private fun StepContent(
                 topLine
             )
 
-        Step.Catalogue -> CatalogueScreen(ui.catalogue, vm::readBill, vm::loadBill, vm::catalogueNext, topLine)
+        Step.Catalogue -> CatalogueScreen(
+            ui.catalogue,
+            ui.consents.isLive(ConsentKind.DATA_USE),
+            vm::readBill,
+            vm::loadBill,
+            vm::catalogueNext,
+            topLine
+        )
 
         Step.Budget -> BudgetScreen(
             ui.budget,

@@ -105,7 +105,14 @@ fun HelperOwnerScreen(shopName: String, onYes: () -> Unit, onLater: () -> Unit, 
 
 /** Load the shop's items from a distributor bill. Reading the photo is Simulated: a sample bill is used. */
 @Composable
-fun CatalogueScreen(phase: CataloguePhase, onRead: () -> Unit, onLoad: () -> Unit, onNext: () -> Unit, topLine: @Composable () -> Unit) {
+fun CatalogueScreen(
+    phase: CataloguePhase,
+    dataUseLive: Boolean,
+    onRead: () -> Unit,
+    onLoad: () -> Unit,
+    onNext: () -> Unit,
+    topLine: @Composable () -> Unit
+) {
     val spacing = StockbridgeTheme.spacing
     val lines =
         when (phase) {
@@ -120,6 +127,10 @@ fun CatalogueScreen(phase: CataloguePhase, onRead: () -> Unit, onLoad: () -> Uni
         stepText = null,
         topLine = topLine,
         buttons = {
+            if (!dataUseLive) {
+                MainButton(stringResource(R.string.ob_cat_skip), onNext)
+                return@OnboardingPage
+            }
             when (phase) {
                 CataloguePhase.Ready, CataloguePhase.Reading -> {
                     StockbridgeButton(
@@ -150,6 +161,7 @@ fun CatalogueScreen(phase: CataloguePhase, onRead: () -> Unit, onLoad: () -> Uni
     ) {
         PageTitle(stringResource(R.string.ob_cat_title))
         PageBody(stringResource(R.string.ob_cat_body))
+        if (!dataUseLive) StatusTag(stringResource(R.string.ob_cat_needs_data), TagTone.Warning, DsR.drawable.sb_ic_info)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
             SimulatedTag()
             Text(

@@ -100,6 +100,7 @@
     <string name="ob_cat_body">डिस्ट्रीब्यूटर के किसी एक बिल की फ़ोटो लें। उससे सामान और मात्रा पढ़ लेंगे।</string>
     <string name="ob_cat_sim_note">डेमो: फ़ोटो की जगह एक सैंपल बिल पढ़ा जाता है।</string>
     <string name="ob_cat_shoot">बिल की फ़ोटो पढ़ें</string>
+    <string name="ob_cat_needs_data">मालिक ने डेटा के लिए अभी नहीं कहा, इसलिए स्टॉक लोड नहीं होगा। यह कदम छोड़ें।</string>
     <string name="ob_cat_check">मालिक के साथ लिस्ट देखें, फिर लोड करें।</string>
     <string name="ob_cat_load">ये सामान लोड करें</string>
     <string name="ob_cat_best_before">इस्तेमाल की आख़िरी तारीख़ %1$s</string>

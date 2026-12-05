@@ -130,6 +130,7 @@
     <string name="ob_cat_body">Take a photo of one bill from the distributor. We read the items and quantities from it.</string>
     <string name="ob_cat_sim_note">Demo: reads a sample bill instead of the photo.</string>
     <string name="ob_cat_shoot">Read a bill photo</string>
+    <string name="ob_cat_needs_data">The owner said not now to data use, so no stock is loaded. Skip this step.</string>
     <string name="ob_cat_check">Check the list with the owner, then load it.</string>
     <string name="ob_cat_load">Load these items</string>
     <string name="ob_cat_best_before">Best before %1$s</string>

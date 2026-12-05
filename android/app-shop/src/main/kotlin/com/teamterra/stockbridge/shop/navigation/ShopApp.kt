@@ -28,11 +28,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.teamterra.stockbridge.core.data.settings.ThemeMode
 import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.EmptyState
 import com.teamterra.stockbridge.core.designsystem.component.Wordmark
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
+import com.teamterra.stockbridge.core.model.api.ConsentKind
 import com.teamterra.stockbridge.core.network.realtime.StreamState
 import com.teamterra.stockbridge.core.ui.CatalogueScreen
 import com.teamterra.stockbridge.core.ui.ConnectionStatus
@@ -44,6 +46,7 @@ import com.teamterra.stockbridge.core.ui.SbTopBar
 import com.teamterra.stockbridge.core.ui.SettingsScreen
 import com.teamterra.stockbridge.core.ui.ShellViewModel
 import com.teamterra.stockbridge.feature.onboarding.AboutContent
+import com.teamterra.stockbridge.feature.onboarding.ConsentAgainScreen
 import com.teamterra.stockbridge.feature.onboarding.OnboardingHost
 import com.teamterra.stockbridge.feature.onboarding.OnboardingViewModel
 import com.teamterra.stockbridge.feature.onboarding.ShopSettingsSections
@@ -128,8 +131,16 @@ private fun ShopNavHost(nav: NavHostController, shell: ShellViewModel, modifier:
                 onBack = { nav.popBackStack() },
                 onOpenCatalogue = { nav.navigate(Catalogue) },
                 onOpenDebug = if (DebugMenu != null) ({ nav.navigate(Debug) }) else null,
-                sections = { ShopSettingsSections(hiltViewModel(), onOpenAbout = { nav.navigate(About) }) }
+                sections = {
+                    ShopSettingsSections(hiltViewModel(), onOpenAbout = {
+                        nav.navigate(About)
+                    }, onAskConsent = { nav.navigate(ConsentAgain(it.name)) })
+                }
             )
+        }
+        composable<ConsentAgain> { entry ->
+            val kind = ConsentKind.valueOf(entry.toRoute<ConsentAgain>().kind)
+            ConsentAgainScreen(kind, hiltViewModel(), onDone = { nav.popBackStack() })
         }
         composable<About> {
             Scaffold(topBar = { SbTopBar(stringResource(R.string.dest_about), onBack = { nav.popBackStack() }) }) { padding ->

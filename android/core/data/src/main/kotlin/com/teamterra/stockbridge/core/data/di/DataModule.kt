@@ -47,6 +47,10 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /** A scope that lives as long as the process, for work that must outlive a screen (outbox, live stream). */
 @Qualifier
@@ -148,7 +152,11 @@ object DataModule {
 
     @Provides
     @Singleton
-    fun consents(api: ShopApi): ConsentRepository = ApiConsentRepository(api)
+    fun consents(api: ShopApi, tokenStore: TokenStore, @ApplicationScope scope: CoroutineScope): ConsentRepository =
+        ApiConsentRepository(api).also { repo ->
+            // Any end of the session (sign-out, hand-off, a 401 anywhere) forgets the shop's consents.
+            scope.launch { tokenStore.session.map { it == null }.distinctUntilChanged().filter { it }.collect { repo.clear() } }
+        }
 
     @Provides
     @IntoSet

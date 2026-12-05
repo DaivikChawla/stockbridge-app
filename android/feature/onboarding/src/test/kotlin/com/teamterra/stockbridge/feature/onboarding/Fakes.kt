@@ -87,6 +87,26 @@ class FakeConsents(initial: Map<ConsentKind, ConsentRecord> = emptyMap()) : Cons
     override suspend fun refresh(shopId: String): ApiResult<ConsentState> =
         ApiResult.Ok(ConsentState(shopId, loaded = true, live = server).also { current.value = it })
 
+    var statusReads = 0
+
+    override suspend fun refreshStatus(shopId: String): ApiResult<ConsentState> {
+        statusReads++
+        return ApiResult.Ok(
+            ConsentState(
+                shopId,
+                loaded = true,
+                live = server.mapValues {
+                    it.value.copy(id = "", assistedByUserId = null)
+                }
+            ).also {
+                current.value =
+                    it
+            }
+        )
+    }
+
+    override suspend fun reload(): ApiResult<ConsentState>? = current.value.shopId?.let { refresh(it) }
+
     override suspend fun grant(shopId: String, kind: ConsentKind, locale: Locale): ApiResult<ConsentRecord> {
         grantFailure?.let { return ApiResult.Failure(it) }
         val record = ConsentRecord(kind, "c-${kind.name}", "2026-12-05T10:00:00Z", if (assistedGrants) "helper" else null)

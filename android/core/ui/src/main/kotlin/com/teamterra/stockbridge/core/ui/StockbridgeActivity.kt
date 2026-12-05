@@ -49,7 +49,11 @@ abstract class StockbridgeActivity : AppCompatActivity() {
     fun LocalNetworkAccess(baseUrl: String) {
         val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
         LaunchedEffect(baseUrl) {
-            if (needsLocalNetwork(baseUrl)) launcher.launch(LOCAL_NETWORK)
+            // Once per process: a language switch recreates the activity, and a No should not be asked again.
+            if (!askedLocalNetwork && needsLocalNetwork(baseUrl)) {
+                askedLocalNetwork = true
+                launcher.launch(LOCAL_NETWORK)
+            }
         }
     }
 
@@ -62,6 +66,7 @@ abstract class StockbridgeActivity : AppCompatActivity() {
     }
 
     private companion object {
+        @Volatile var askedLocalNetwork = false
         const val SCRIM_ALPHA = 0.1f
         const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
         const val LOCAL_NETWORK_SDK = 37

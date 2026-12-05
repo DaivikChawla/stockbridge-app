@@ -47,6 +47,15 @@ interface ConsentRepository {
 
     suspend fun refresh(shopId: String): ApiResult<ConsentState>
 
+    /**
+     * Live or not per kind, from `consent-status`: for a JanAI Café helper, whose history view shows only the grants
+     * they witnessed. Records carry no id (helpers can't withdraw) and no helper attribution.
+     */
+    suspend fun refreshStatus(shopId: String): ApiResult<ConsentState>
+
+    /** Reads the current shop again the same way it was last read (history or status); null when nothing is loaded. */
+    suspend fun reload(): ApiResult<ConsentState>?
+
     suspend fun grant(shopId: String, kind: ConsentKind, locale: Locale): ApiResult<ConsentRecord>
 
     /** Withdraws at once on this phone (capture stops), then tells the server. */
@@ -60,40 +69,68 @@ class ApiConsentRepository(private val api: ShopApi) : ConsentRepository {
     private val current = MutableStateFlow(ConsentState())
     override val state: StateFlow<ConsentState> = current.asStateFlow()
 
-    override suspend fun refresh(shopId: String): ApiResult<ConsentState> = api.consents(shopId).map { rows ->
-        ConsentState(shopId, loaded = true, live = rows.liveByKind()).also { current.value = it }
+    /** Bumped by [clear]: an answer to a request made before a sign-out is dropped, never applied. */
+    @Volatile private var generation = 0
+
+    @Volatile private var statusView = false
+
+    override suspend fun refresh(shopId: String): ApiResult<ConsentState> {
+        val asked = generation
+        statusView = false
+        return api.consents(shopId).map { rows -> apply(asked, ConsentState(shopId, loaded = true, live = rows.liveByKind())) }
     }
 
-    override suspend fun grant(shopId: String, kind: ConsentKind, locale: Locale): ApiResult<ConsentRecord> =
-        api.grantConsent(shopId, kind, kind.textVersion(), locale, UUID.randomUUID().toString()).map { out ->
+    override suspend fun refreshStatus(shopId: String): ApiResult<ConsentState> {
+        val asked = generation
+        statusView = true
+        return api.consentStatus(shopId).map { rows ->
+            val live = rows.filter { it.live }.associate { it.kind to ConsentRecord(it.kind, "", it.since.orEmpty(), null) }
+            apply(asked, ConsentState(shopId, loaded = true, live = live))
+        }
+    }
+
+    override suspend fun reload(): ApiResult<ConsentState>? {
+        val shopId = current.value.shopId ?: return null
+        return if (statusView) refreshStatus(shopId) else refresh(shopId)
+    }
+
+    private fun apply(asked: Int, next: ConsentState): ConsentState {
+        if (asked == generation) current.value = next
+        return next
+    }
+
+    override suspend fun grant(shopId: String, kind: ConsentKind, locale: Locale): ApiResult<ConsentRecord> {
+        val asked = generation
+        return api.grantConsent(shopId, kind, kind.textVersion(), locale, UUID.randomUUID().toString()).map { out ->
             out.toRecord().also { record ->
-                current.update { s -> if (s.shopId == shopId) s.copy(live = s.live + (kind to record)) else s }
+                if (asked == generation) current.update { s -> if (s.shopId == shopId) s.copy(live = s.live + (kind to record)) else s }
             }
         }
+    }
 
     override suspend fun revoke(kind: ConsentKind): ApiResult<Unit> {
         val before = current.value
         val record = before.live[kind] ?: return ApiResult.Ok(Unit)
+        val asked = generation
+        // Off on this phone at once, so capture stops before the server answers.
         current.update { it.copy(live = it.live - kind) }
         return when (val r = api.revokeConsent(record.id, UUID.randomUUID().toString())) {
             is ApiResult.Ok -> ApiResult.Ok(Unit)
 
             // Not withdrawn on the server: show it as on again, so the owner sees the truth and can retry.
-            is ApiResult.Failure -> r.also {
-                current.update { s ->
-                    if (s.shopId ==
-                        before.shopId
+            is ApiResult.Failure ->
+                r.also {
+                    if (asked ==
+                        generation
                     ) {
-                        s.copy(live = s.live + (kind to record))
-                    } else {
-                        s
+                        current.update { s -> if (s.shopId == before.shopId) s.copy(live = s.live + (kind to record)) else s }
                     }
                 }
-            }
         }
     }
 
     override fun clear() {
+        generation++
         current.value = ConsentState()
     }
 }
@@ -107,7 +144,9 @@ private fun ConsentOut.toRecord() = ConsentRecord(kind, id, grantedAt, assistedB
 class ConsentEventApplier(private val consents: ConsentRepository) : EventApplier {
     override suspend fun apply(event: EventOut) {
         if (event.type != EventType.CONSENT_CHANGED) return
-        val shopId = consents.state.value.shopId ?: return
-        consents.refresh(shopId)
+        val state = consents.state.value
+        val result = consents.reload() ?: return
+        // A refresh that fails leaves nothing stale switched on: unknown means off.
+        if (result !is ApiResult.Ok && consents.state.value === state) consents.clear()
     }
 }

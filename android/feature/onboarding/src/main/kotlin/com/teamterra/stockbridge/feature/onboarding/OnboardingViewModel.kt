@@ -101,7 +101,9 @@ constructor(
             role == Role.SHOP_OWNER || role == Role.HELPER -> {
                 val shop = me.shops.firstOrNull() ?: return go(Step.NoShop)
                 ui.update { it.copy(shop = shop) }
-                when (val r = consents.refresh(shop.id)) {
+                // An owner reads the full history (ids to withdraw, who recorded it); a helper reads live or not.
+                val r = if (role == Role.SHOP_OWNER) consents.refresh(shop.id) else consents.refreshStatus(shop.id)
+                when (r) {
                     is ApiResult.Failure -> failed(r.error)
                     is ApiResult.Ok -> if (role == Role.SHOP_OWNER) ownerNext() else counterHelperNext()
                 }
@@ -200,22 +202,26 @@ constructor(
 
     fun consentYes() {
         val step = ui.value.step as? Step.Consent ?: return
+        if (step.phase != ConsentPhase.Asking && step.phase !is ConsentPhase.Failed) return
         val shop = ui.value.shop ?: return
         go(step.copy(phase = ConsentPhase.Saving))
         viewModelScope.launch {
-            when (val r = consents.grant(shop.id, step.kind, locale.current())) {
-                is ApiResult.Ok -> {
-                    if (!step.assisted) ui.value.me?.let { store.setDeclined(it.user.id, shop.id, step.kind, false) }
-                    go(step.copy(phase = ConsentPhase.Granted))
-                }
-
-                is ApiResult.Failure -> go(step.copy(phase = ConsentPhase.Failed(r.error)))
+            val r = consents.grant(shop.id, step.kind, locale.current())
+            if (!step.assisted && r is ApiResult.Ok) ui.value.me?.let { store.setDeclined(it.user.id, shop.id, step.kind, false) }
+            // Apply the answer only to the page that asked (not after a sign-out or on another page).
+            val now = ui.value.step as? Step.Consent
+            if (now?.kind != step.kind || now.assisted != step.assisted || now.phase != ConsentPhase.Saving ||
+                ui.value.shop?.id != shop.id
+            ) {
+                return@launch
             }
+            go(step.copy(phase = if (r is ApiResult.Failure) ConsentPhase.Failed(r.error) else ConsentPhase.Granted))
         }
     }
 
     fun consentNo() {
         val step = ui.value.step as? Step.Consent ?: return
+        if (step.phase != ConsentPhase.Asking && step.phase !is ConsentPhase.Failed) return
         val shop = ui.value.shop ?: return
         viewModelScope.launch {
             // The owner's own No is remembered on this phone; a helper's is not, so the owner hears it again.
@@ -232,9 +238,13 @@ constructor(
     fun consentNext() {
         val assisted =
             when (val s = ui.value.step) {
-                is Step.Consent -> s.assisted
+                // A second tap lands on the next, unanswered page: it must not skip it.
+                is Step.Consent -> if (s.phase == ConsentPhase.Granted && queue.firstOrNull() == s.kind) s.assisted else return
+
                 is Step.ManualOnly -> s.assisted
+
                 is Step.DataDeclined -> s.assisted
+
                 else -> return
             }
         advance(assisted)
@@ -279,10 +289,12 @@ constructor(
                 is ApiResult.Failure -> failed(r.error)
 
                 is ApiResult.Ok ->
-                    if (r.value.onboardedAt != null) {
+                    if (ui.value.shop?.id != shop.id || ui.value.step != Step.Loading) {
+                        return@launch
+                    } else if (r.value.onboardedAt != null) {
                         go(Step.HelperAlreadyDone(r.value.name))
                     } else {
-                        when (val c = consents.refresh(shop.id)) {
+                        when (val c = consents.refreshStatus(shop.id)) {
                             is ApiResult.Failure -> failed(c.error)
                             is ApiResult.Ok -> go(Step.HelperOwner)
                         }
@@ -327,6 +339,8 @@ constructor(
                 else -> null
             } ?: return
         val shop = ui.value.shop ?: return
+        // Stock is the shop's data: nothing is loaded when the owner said not now to data use.
+        if (!consents.state.value.isLive(ConsentKind.DATA_USE)) return
         // One key for this bill until it is loaded: a retry after a timeout can't load the stock twice.
         val key = saved.get<String>(IMPORT_KEY) ?: UUID.randomUUID().toString().also { saved[IMPORT_KEY] = it }
         ui.update { it.copy(catalogue = CataloguePhase.Loading(lines)) }
@@ -352,6 +366,8 @@ constructor(
     fun catalogueNext() = go(Step.Budget)
 
     fun budgetChange(deltaPaise: Long) {
+        // A new amount is a new request.
+        saved.remove<String>(SETUP_KEY)
         ui.update {
             val paise = (it.budget.paise + deltaPaise).coerceIn(BudgetUi.MIN_PAISE, BudgetUi.MAX_PAISE)
             it.copy(budget = it.budget.copy(paise = paise, error = null))
@@ -371,8 +387,9 @@ constructor(
                 }
 
                 is ApiResult.Failure -> {
-                    // A different amount gets a new key: the stored response belongs to the old body.
-                    saved.remove<String>(SETUP_KEY)
+                    // After a timeout or no network the save may have landed: retry with the same key, so the server
+                    // replays its answer instead of refusing a second helper write. A definite refusal starts over.
+                    if (r.error !is ApiError.Timeout && r.error !is ApiError.Offline) saved.remove<String>(SETUP_KEY)
                     ui.update { it.copy(budget = it.budget.copy(saving = false, error = r.error)) }
                 }
             }
@@ -392,7 +409,8 @@ constructor(
     // ---------------------------------------------------------------- helpers
 
     private fun go(step: Step) {
-        ui.update { it.copy(step = step) }
+        // Once onboarding is done, the language belongs to Settings: forget the onboarding choice.
+        ui.update { it.copy(step = step, chosenLanguage = if (step == Step.Done) null else it.chosenLanguage) }
     }
 
     private suspend fun failed(error: ApiError) {

@@ -12,7 +12,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -149,28 +149,50 @@ constructor(
     }
 }
 
-/** The shop app's sections inside Settings. */
+/** The shop app's sections inside Settings. Turning a consent on opens its full page ([onAskConsent]). */
 @Composable
-fun ColumnScope.ShopSettingsSections(vm: ShopSettingsViewModel, onOpenAbout: () -> Unit) {
+fun ColumnScope.ShopSettingsSections(vm: ShopSettingsViewModel, onOpenAbout: () -> Unit, onAskConsent: (ConsentKind) -> Unit) {
     val ui by vm.state.collectAsStateWithLifecycle()
-    val effects = rememberConsentEffects()
-    LaunchedEffect(ui.justGranted) {
-        when (ui.justGranted) {
-            ConsentKind.MICROPHONE -> effects.requestMicrophone()
-            ConsentKind.NOTIFICATION_ACCESS -> effects.openPaymentAlertSettings()
-            else -> Unit
-        }
-        if (ui.justGranted != null) vm.grantHandled()
-    }
     ShopSettingsContent(
         ui,
         vm::setCounterMode,
         vm::turnOff,
-        vm::turnOn,
+        onAskConsent,
         signOutForHelper = vm::signOut,
         signOut = vm::signOut,
         onOpenAbout = onOpenAbout
     )
+}
+
+/**
+ * Turning a consent back on from Settings: the owner reads the same page as in onboarding, and the grant is saved
+ * against that text. Android's microphone dialog or notification list opens only after the save.
+ */
+@Composable
+fun ConsentAgainScreen(kind: ConsentKind, vm: ShopSettingsViewModel, onDone: () -> Unit) {
+    val ui by vm.state.collectAsStateWithLifecycle()
+    val (speaker, _) = rememberSpeaker()
+    val phase =
+        when {
+            ui.busy == kind -> ConsentPhase.Saving
+            ui.justGranted == kind -> ConsentPhase.Granted
+            ui.error != null -> ConsentPhase.Failed(ui.error!!)
+            else -> ConsentPhase.Asking
+        }
+    CompositionLocalProvider(LocalConsentEffects provides rememberConsentEffects()) {
+        ConsentScreen(
+            Step.Consent(kind, 1, 1, assisted = false, phase = phase),
+            distributorName = ui.me?.distributor?.name.orEmpty(),
+            onYes = { vm.turnOn(kind) },
+            onNo = onDone,
+            onNext = {
+                vm.grantHandled()
+                onDone()
+            },
+            speaker = speaker,
+            languageTag = com.teamterra.stockbridge.core.ui.AppLanguage.current().tag
+        )
+    }
 }
 
 @Composable

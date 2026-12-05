@@ -299,4 +299,61 @@ class OnboardingViewModelTest {
         v.consentYes()
         assertEquals(ConsentPhase.Failed(missing), (v.state.value.step as Step.Consent).phase)
     }
+
+    // ---------------------------------------------------------------- review fixes
+
+    @Test
+    fun `a second tap on Next does not skip the next unanswered page`() {
+        val v = vm(signedIn(owner), FakeConsents())
+        v.consentYes()
+        v.consentNext()
+        v.consentNext()
+        val step = v.state.value.step as Step.Consent
+        assertEquals(ConsentKind.NOTIFICATION_ACCESS, step.kind)
+        assertEquals(ConsentPhase.Asking, step.phase)
+    }
+
+    @Test
+    fun `a budget save that timed out is retried with the same key`() {
+        val setup = FakeSetup().apply { setupResult = ApiResult.Failure(ApiError.Timeout) }
+        val v = vm(signedIn(helper), FakeConsents(live(*ConsentOrder.toTypedArray())), setup = setup)
+        v.helperPickShop(SHOP_ID)
+        v.helperOwnerHere()
+        v.catalogueNext()
+        v.budgetSave()
+        setup.setupResult = null
+        v.budgetSave()
+        assertEquals(setup.setupCalls[0].second, setup.setupCalls[1].second)
+        assertEquals(Step.HandOff, v.state.value.step)
+    }
+
+    @Test
+    fun `no stock is loaded when the owner said not now to data use`() {
+        val setup = FakeSetup()
+        val v = vm(signedIn(helper), FakeConsents(live(ConsentKind.MICROPHONE)), setup = setup)
+        v.helperPickShop(SHOP_ID)
+        v.helperOwnerHere()
+        v.readBill()
+        v.loadBill()
+        assertTrue(setup.importKeys.isEmpty())
+    }
+
+    @Test
+    fun `a helper reads live-or-not consent, not only the grants they witnessed`() {
+        val consents = FakeConsents(live(ConsentKind.DATA_USE))
+        val v = vm(signedIn(helper), consents)
+        v.helperPickShop(SHOP_ID)
+        assertEquals(1, consents.statusReads)
+        assertTrue(v.state.value.consents.isLive(ConsentKind.DATA_USE))
+    }
+
+    @Test
+    fun `the onboarding language is forgotten once onboarding is done`() {
+        val sessions = FakeSessions(ApiResult.Ok(owner))
+        val v = vm(sessions, FakeConsents(live(*ConsentOrder.toTypedArray())), FakeStore(OnboardingPrefs()))
+        v.chooseLanguage("hi")
+        sessions.state.value = session(owner.user.id)
+        assertEquals(Step.Done, v.state.value.step)
+        assertNull(v.state.value.chosenLanguage)
+    }
 }

@@ -4,6 +4,7 @@ import com.teamterra.stockbridge.core.model.api.CatalogueItemOut
 import com.teamterra.stockbridge.core.model.api.ConsentGrant
 import com.teamterra.stockbridge.core.model.api.ConsentKind
 import com.teamterra.stockbridge.core.model.api.ConsentOut
+import com.teamterra.stockbridge.core.model.api.ConsentStatus
 import com.teamterra.stockbridge.core.model.api.ImportResult
 import com.teamterra.stockbridge.core.model.api.Locale
 import com.teamterra.stockbridge.core.model.api.ShopOut
@@ -32,6 +33,10 @@ class ShopApi(private val client: HttpClient, private val endpoint: ApiEndpoint)
     private suspend fun url(path: String) = "${endpoint.baseUrl().trimEnd('/')}/v1$path"
 
     suspend fun consents(shopId: String): ApiResult<List<ConsentOut>> = safeApiCall { client.get(url("/shops/$shopId/consents")) }
+
+    /** Whether each kind is live, for anyone who can see the shop (a café helper sees only its own grants in [consents]). */
+    suspend fun consentStatus(shopId: String): ApiResult<List<ConsentStatus>> =
+        safeApiCall { client.get(url("/shops/$shopId/consent-status")) }
 
     suspend fun grantConsent(shopId: String, kind: ConsentKind, textVersion: String, locale: Locale, key: String): ApiResult<ConsentOut> =
         safeApiCall {

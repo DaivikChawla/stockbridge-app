@@ -100,12 +100,12 @@ private fun HelperShopPreview() = Frame {
 
 @StockbridgePreviews
 @Composable
-private fun CatalogueFoundPreview() = Frame { CatalogueScreen(CataloguePhase.Found(previewLines), {}, {}, {}, topLine = {}) }
+private fun CatalogueFoundPreview() = Frame { CatalogueScreen(CataloguePhase.Found(previewLines), true, {}, {}, {}, topLine = {}) }
 
 @StockbridgePreviews
 @Composable
 private fun CatalogueLoadedPreview() = Frame {
-    CatalogueScreen(CataloguePhase.Loaded(previewLines, previewLines.size), {}, {}, {}, topLine = {})
+    CatalogueScreen(CataloguePhase.Loaded(previewLines, previewLines.size), true, {}, {}, {}, topLine = {})
 }
 
 @StockbridgePreviews

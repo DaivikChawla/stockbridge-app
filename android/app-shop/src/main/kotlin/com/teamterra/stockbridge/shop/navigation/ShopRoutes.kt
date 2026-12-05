@@ -31,6 +31,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object About
 
+/** Settings: turn one consent back on, on its full page. [kind] is a ConsentKind name. */
+@Serializable data class ConsentAgain(val kind: String)
+
 /** A screen that is still a placeholder: its name, what it is for, and the prompt that builds it. */
 data class Placeholder(val route: Any, @StringRes val title: Int, @StringRes val purpose: Int, val prompt: Int)
 
