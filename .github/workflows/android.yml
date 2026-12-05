@@ -34,5 +34,11 @@ jobs:
           java-version: "21"
       # Caches Gradle and validates the committed wrapper jar.
       - uses: gradle/actions/setup-gradle@v6
-      # `spotlessCheck` joins here when prompt 18 adds the Spotless plugin.
-      - run: ./gradlew lint testDebugUnitTest assembleDebug
+      # UI text comes from string resources (AGENTS.md section 5). Compose literals are not caught by lint, so grep for them.
+      - name: No string literals in Text()
+        run: |
+          if grep -rnE '\bText\(\s*"' --include='*.kt' app-*/src core/*/src/main feature/*/src/main; then
+            echo "Put UI text in res/values/strings.xml (and values-hi when you can)." >&2
+            exit 1
+          fi
+      - run: ./gradlew spotlessCheck lint testDebugUnitTest assembleDebug

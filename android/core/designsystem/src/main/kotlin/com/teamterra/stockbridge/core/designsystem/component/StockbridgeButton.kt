@@ -1,0 +1,48 @@
+package com.teamterra.stockbridge.core.designsystem.component
+
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonShapes
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeShapeTokens
+import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
+
+/** One filled button per screen; tonal for equal answers; outlined or text for the rest. */
+enum class ButtonKind { Filled, Tonal, Outlined, Text }
+
+/**
+ * A Stockbridge button: rounded 12 dp at rest, squaring to 6 dp while pressed (M3 Expressive shape morph, never a
+ * pill), at least 48 dp tall. [confirms] plays the confirm haptic, for approvals ("Yes, return").
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun StockbridgeButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    kind: ButtonKind = ButtonKind.Filled,
+    enabled: Boolean = true,
+    confirms: Boolean = false
+) {
+    val haptics = LocalHapticFeedback.current
+    val click = {
+        if (confirms) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        onClick()
+    }
+    val shapes = ButtonShapes(shape = StockbridgeShapeTokens.button, pressedShape = StockbridgeShapeTokens.buttonPressed)
+    val sized = modifier.heightIn(min = StockbridgeTheme.spacing.touchTarget)
+    when (kind) {
+        ButtonKind.Filled -> Button(onClick = click, shapes = shapes, modifier = sized, enabled = enabled) { Text(text) }
+        ButtonKind.Tonal -> FilledTonalButton(onClick = click, shapes = shapes, modifier = sized, enabled = enabled) { Text(text) }
+        ButtonKind.Outlined -> OutlinedButton(onClick = click, shapes = shapes, modifier = sized, enabled = enabled) { Text(text) }
+        ButtonKind.Text -> TextButton(onClick = click, shapes = shapes, modifier = sized, enabled = enabled) { Text(text) }
+    }
+}

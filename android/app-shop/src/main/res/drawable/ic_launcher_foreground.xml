@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher foreground: the st mark in ink, from design/brand/app-icons/foreground.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108.0"
+    android:viewportHeight="108.0">
+    <group android:translateX="-0.0" android:translateY="-0.0">
+        <group android:translateX="33.15" android:translateY="76.35" android:scaleX="0.30" android:scaleY="0.30">
+            <path android:pathData="M 11,-27 C 13,-16 23,-10 39,-10 C 55,-10 67,-16 67,-29 C 67,-42 55,-47.5 40,-51 C 26,-54 13,-58 13,-71 C 13,-82 23,-90 39,-90 C 58,-90 66,-139 88,-139 C 100,-139 108,-131 108,-114 L 108,-30 C 108,-16 115,-11 128,-11 L 138,-11" android:strokeColor="@color/launcher_ink" android:strokeWidth="26" android:strokeLineCap="butt" android:strokeLineJoin="round" />
+            <path android:pathData="M 86,-89 L 136,-89" android:strokeColor="@color/launcher_ink" android:strokeWidth="26" android:strokeLineCap="butt" android:strokeLineJoin="round" />
+        </group>
+    </group>
+</vector>

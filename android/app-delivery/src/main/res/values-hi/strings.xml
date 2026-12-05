@@ -1,4 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">स्टॉकब्रिज डिलीवरी</string>
+    <string name="app_name">Stockbridge डिलीवरी</string>
+    <string name="more">और</string>
+
+    <string name="dest_today">आज</string>
+    <string name="dest_route">रूट</string>
+    <string name="dest_stop">स्टॉप %1$s</string>
+    <string name="dest_stop_sample">एक स्टॉप</string>
+    <string name="dest_replan">क्या बदला</string>
+    <string name="dest_exceptions">स्टॉप पर दिक्कत</string>
+    <string name="dest_day_end">दिन का अंत</string>
+    <string name="dest_settings">सेटिंग</string>
+
+    <string name="purpose_route">आज के स्टॉप क्रम से, क्या लेना और क्या देना है। प्लान बदलते ही यह बदल जाता है।</string>
+    <string name="purpose_stop">यहाँ क्या लेना या देना है, गिनती, और मालिक की पुष्टि।</string>
+    <string name="purpose_replan">रूट बदला: पुरानी लाइन कटी हुई, नई उसके पास लिखी।</string>
+    <string name="purpose_exceptions">दुकान बंद, गिनती नहीं मिली, या बैच जाँचना है।</string>
+    <string name="purpose_day_end">क्या पहुँचा, गाड़ी में क्या बचा, और क्या वापस जाएगा।</string>
+
+    <string name="today_soon_title">आज का रूट यहाँ आएगा</string>
+    <string name="today_soon_body">"आज" प्रॉम्प्ट 25 में बनेगा। नीचे के लिंक से बाकी स्क्रीन खुलती हैं।</string>
 </resources>

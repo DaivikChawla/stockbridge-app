@@ -1,4 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Stockbridge Delivery</string>
+    <string name="more">More</string>
+
+    <string name="dest_today">Today</string>
+    <string name="dest_route">Route</string>
+    <string name="dest_stop">Stop %1$s</string>
+    <string name="dest_stop_sample">A stop</string>
+    <string name="dest_replan">What changed</string>
+    <string name="dest_exceptions">Problems at a stop</string>
+    <string name="dest_day_end">Day end</string>
+    <string name="dest_settings">Settings</string>
+
+    <string name="purpose_route">The day\'s stops in order, with pick-ups and drops. It updates live when the plan changes.</string>
+    <string name="purpose_stop">What to pick up or drop here, the count, and the owner\'s tap to confirm.</string>
+    <string name="purpose_replan">The route changed: the old line struck through, the new one beside it.</string>
+    <string name="purpose_exceptions">Shop closed, count does not match, or a batch to check.</string>
+    <string name="purpose_day_end">What was delivered, what is still on the van, and what goes back.</string>
+
+    <string name="today_soon_title">Today\'s route comes here</string>
+    <string name="today_soon_body">Today is built in prompt 25. The links below open the other screens.</string>
 </resources>

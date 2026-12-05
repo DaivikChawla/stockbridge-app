@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sb_stamp_paid">भुगतान</string>
+    <string name="sb_stamp_yes">हाँ</string>
+    <string name="sb_stamp_only">सिर्फ़ %1$d</string>
+    <string name="sb_stamp_waiting">इंतज़ार</string>
+    <string name="sb_stamp_refused">मना</string>
+
+    <string name="sb_fate_sells">समय पर बिकेगा</string>
+    <string name="sb_fate_close">मुश्किल से</string>
+    <string name="sb_fate_expire">यहीं एक्सपायर होगा</string>
+    <string name="sb_fate_claim">क्लेम करें</string>
+
+    <string name="sb_simulated">सिम्युलेटेड</string>
+    <string name="sb_loading">लोड हो रहा है</string>
+    <string name="sb_retry">फिर कोशिश करें</string>
+    <string name="sb_wordmark">Stockbridge</string>
+
+    <string name="sb_catalogue_title">कंपोनेंट</string>
+    <string name="sb_catalogue_section_buttons">बटन</string>
+    <string name="sb_catalogue_section_stamps">मुहर</string>
+    <string name="sb_catalogue_section_tags">हाल और टैग</string>
+    <string name="sb_catalogue_section_money">पैसे</string>
+    <string name="sb_catalogue_section_answers">एक टैप में जवाब</string>
+    <string name="sb_catalogue_section_states">हालत</string>
+    <string name="sb_catalogue_shop">श्री लक्ष्मी स्टोर्स</string>
+    <string name="sb_catalogue_offer">9 हॉर्लिक्स 500 ग्राम 12 दिसंबर को एक्सपायर होंगे, यहाँ शायद न बिकें। मंगलवार की गाड़ी से वापस भेजें?</string>
+    <string name="sb_catalogue_hand">5 समय पर बिकेंगे, 4 वापस</string>
+    <string name="sb_catalogue_yes_return">हाँ, वापस भेजें</string>
+    <string name="sb_catalogue_not_now">अभी नहीं</string>
+    <string name="sb_catalogue_take_9">सिर्फ़ 9 लें</string>
+    <string name="sb_catalogue_details">विवरण</string>
+    <string name="sb_catalogue_answer_10">₹10 वाला</string>
+    <string name="sb_catalogue_answer_20">₹20 वाला</string>
+    <string name="sb_catalogue_saved">सेव हुआ</string>
+    <string name="sb_catalogue_waiting_send">भेजना बाकी</string>
+    <string name="sb_catalogue_couldnt_send">भेज नहीं पाए</string>
+    <string name="sb_catalogue_lot_code">GD-41/A</string>
+    <string name="sb_catalogue_empty_title">कोई अनुरोध बाकी नहीं</string>
+    <string name="sb_catalogue_empty_body">गाड़ी से नए अनुरोध यहाँ दिखेंगे।</string>
+    <string name="sb_catalogue_error_title">नेटवर्क नहीं है</string>
+    <string name="sb_catalogue_error_body">इस फ़ोन पर सेव है। ऑनलाइन होते ही भेज देंगे।</string>
+</resources>

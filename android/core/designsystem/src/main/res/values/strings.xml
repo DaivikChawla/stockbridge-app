@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Stamps: state words (title case here; the stamp prints them in capitals, the only capitals in the system). -->
+    <string name="sb_stamp_paid">Paid</string>
+    <string name="sb_stamp_yes">Yes</string>
+    <string name="sb_stamp_only">Only %1$d</string>
+    <string name="sb_stamp_waiting">Waiting</string>
+    <string name="sb_stamp_refused">Refused</string>
+
+    <!-- The four fates: always a word plus an icon plus a colour. -->
+    <string name="sb_fate_sells">Sells in time</string>
+    <string name="sb_fate_close">Cutting close</string>
+    <string name="sb_fate_expire">Will expire here</string>
+    <string name="sb_fate_claim">Claim it</string>
+
+    <string name="sb_simulated">Simulated</string>
+    <string name="sb_loading">Loading</string>
+    <string name="sb_retry">Try again</string>
+    <string name="sb_wordmark">Stockbridge</string>
+
+    <!-- Component catalogue: sample content to check the components, in the same words a screen would use. -->
+    <string name="sb_catalogue_title">Components</string>
+    <string name="sb_catalogue_section_buttons">Buttons</string>
+    <string name="sb_catalogue_section_stamps">Stamps</string>
+    <string name="sb_catalogue_section_tags">Fates and tags</string>
+    <string name="sb_catalogue_section_money">Money</string>
+    <string name="sb_catalogue_section_answers">One-tap answer</string>
+    <string name="sb_catalogue_section_states">States</string>
+    <string name="sb_catalogue_shop">Sri Lakshmi Stores</string>
+    <string name="sb_catalogue_offer">9 Horlicks 500 g expire on 12 Dec and may not sell here. Return them with Tuesday\'s van?</string>
+    <string name="sb_catalogue_hand">5 sell in time, 4 go back</string>
+    <string name="sb_catalogue_yes_return">Yes, return</string>
+    <string name="sb_catalogue_not_now">Not now</string>
+    <string name="sb_catalogue_take_9">Take only 9</string>
+    <string name="sb_catalogue_details">Details</string>
+    <string name="sb_catalogue_answer_10">₹10 pack</string>
+    <string name="sb_catalogue_answer_20">₹20 pack</string>
+    <string name="sb_catalogue_saved">Saved</string>
+    <string name="sb_catalogue_waiting_send">Waiting to send</string>
+    <string name="sb_catalogue_couldnt_send">Couldn\'t send</string>
+    <string name="sb_catalogue_lot_code">GD-41/A</string>
+    <string name="sb_catalogue_empty_title">No requests waiting</string>
+    <string name="sb_catalogue_empty_body">New requests from the van show here.</string>
+    <string name="sb_catalogue_error_title">No network</string>
+    <string name="sb_catalogue_error_body">Saved on this phone. It sends when you are back online.</string>
+</resources>

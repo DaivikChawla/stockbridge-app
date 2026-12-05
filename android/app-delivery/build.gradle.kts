@@ -1,17 +1,72 @@
 plugins {
-    alias(libs.plugins.android.application)
+    alias(libs.plugins.stockbridge.android.application)
+    alias(libs.plugins.stockbridge.android.compose)
+    alias(libs.plugins.stockbridge.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
     namespace = "com.teamterra.stockbridge.delivery"
-    compileSdk = libs.versions.compileSdk.get().toInt()
-    compileSdkMinor = libs.versions.compileSdkMinor.get().toInt()
 
     defaultConfig {
         applicationId = "com.teamterra.stockbridge.delivery"
-        minSdk = libs.versions.minSdk.get().toInt()
-        targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.1.0"
+        // The local API for the emulator (the host machine). The debug menu can change it, for a laptop on the LAN.
+        buildConfigField("String", "LOCAL_URL", "\"http://10.0.2.2:8000\"")
+        // The deployed API, from `-Pstockbridge.azureUrl=https://...` or gradle.properties. Empty means not set.
+        buildConfigField("String", "AZURE_URL", "\"${providers.gradleProperty("stockbridge.azureUrl").getOrElse("")}\"")
     }
+
+    androidResources {
+        // English first, Hindi optional (ADR-020). AGP writes locales_config.xml for the per-app language setting.
+        generateLocaleConfig = true
+        localeFilters += listOf("en", "hi")
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    // The demo build shares the debug-only sources and resources (debug menu, cleartext to a local server).
+    sourceSets {
+        maybeCreate("demo").apply {
+            kotlin.srcDir("src/debug/kotlin")
+            res.srcDir("src/debug/res")
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        // The build for the stage demo: R8 like release (smooth at 120 Hz), signed with the debug key so it installs,
+        // and with the debug menu (environment, Simulated demo mode). Libraries fall back to their release variant.
+        create("demo") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
+    }
+}
+
+dependencies {
+    implementation(projects.core.ui)
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.hilt.work)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.profileinstaller)
+    debugImplementation(projects.feature.debug)
+    "demoImplementation"(projects.feature.debug)
+
+    testImplementation(libs.junit)
 }

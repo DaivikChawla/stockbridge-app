@@ -1,0 +1,289 @@
+package com.teamterra.stockbridge.core.network.realtime
+
+import com.teamterra.stockbridge.core.model.api.EventOut
+import com.teamterra.stockbridge.core.network.StockbridgeJson
+import com.teamterra.stockbridge.core.network.auth.SessionEvents
+import com.teamterra.stockbridge.core.network.di.stockbridgeHttpClient
+import com.teamterra.stockbridge.core.testing.EventFixtures
+import com.teamterra.stockbridge.core.testing.FakeCursorStore
+import com.teamterra.stockbridge.core.testing.FakeTokenStore
+import com.teamterra.stockbridge.core.testing.testSession
+import java.util.Collections
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class EventStreamTest {
+    private lateinit var server: FakeStreamServer
+    private lateinit var tokens: FakeTokenStore
+    private val cursors = FakeCursorStore()
+    private val sessionEvents = SessionEvents()
+    private val target = StreamTarget.Shop("shop-1")
+
+    @Before
+    fun setUp() {
+        server = FakeStreamServer()
+        tokens = FakeTokenStore(testSession(server.baseUrl))
+    }
+
+    @After
+    fun tearDown() {
+        server.close()
+    }
+
+    private val key get() = cursorKey(server.baseUrl, "user-1", target)
+
+    private fun stream(silenceMs: Long = 5_000) = EventStream(
+        client = stockbridgeHttpClient(tokens, sessionEvents, connectTimeoutMs = 2_000, requestTimeoutMs = 300),
+        tokenStore = tokens,
+        cursorStore = cursors,
+        sessionEvents = sessionEvents,
+        backoff = Backoff(baseMs = 20, maxMs = 50),
+        silenceTimeoutMs = silenceMs
+    )
+
+    /** Records what the stream asks the app to do. */
+    private class RecordingHandler(private val snapshotGate: CompletableDeferred<Unit>? = null) : StreamHandler {
+        val calls: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
+        override suspend fun onSnapshot(target: StreamTarget, headSeq: Int) {
+            calls += "snapshot:$headSeq"
+            snapshotGate?.await()
+        }
+
+        override suspend fun onEvent(event: EventOut) {
+            calls += "event:${event.seq}"
+        }
+
+        override suspend fun onReset() {
+            calls += "reset"
+        }
+    }
+
+    private suspend fun EventStream.awaitState(predicate: (StreamState) -> Boolean): StreamState =
+        withTimeout(FakeStreamServer.TIMEOUT_MS) { state.first(predicate) }
+
+    private fun authOf(text: String) = StockbridgeJson.parseToJsonElement(text).jsonObject
+
+    @Test
+    fun firstConnectSendsAuthWithoutCursorAndLoadsASnapshot() = runBlocking {
+        val conn = server.accept()
+        val handler = RecordingHandler()
+        val stream = stream()
+        val job = launch(Dispatchers.IO) { stream.run(target, handler) }
+
+        val auth = authOf(conn.nextMessage())
+        assertEquals("auth", auth["type"]!!.jsonPrimitive.content)
+        assertEquals("test-token", auth["token"]!!.jsonPrimitive.content)
+        assertTrue(auth["last_seq"] == null || auth["last_seq"].toString() == "null")
+
+        conn.send(EventFixtures.ready(40))
+        stream.awaitState { it is StreamState.Live }
+        assertEquals(listOf("snapshot:40"), handler.calls.toList())
+        assertEquals(StreamCursor(40, EventFixtures.ROUTE), cursors.cursors[key])
+        job.cancel()
+    }
+
+    @Test
+    fun eventsDuringASnapshotWaitAndThoseItCoversAreSkipped() = runBlocking {
+        val conn = server.accept()
+        val gate = CompletableDeferred<Unit>()
+        val handler = RecordingHandler(gate)
+        val stream = stream()
+        val job = launch(Dispatchers.IO) { stream.run(target, handler) }
+        conn.nextMessage()
+
+        conn.send(EventFixtures.resync(50), EventFixtures.event(50), EventFixtures.event(51))
+        stream.awaitState { it is StreamState.Syncing }
+        assertEquals(listOf("snapshot:50"), handler.calls.toList())
+        gate.complete(Unit)
+
+        withTimeout(FakeStreamServer.TIMEOUT_MS) { while (cursors.cursors[key]?.seq != 51) kotlinx.coroutines.delay(10) }
+        assertEquals(listOf("snapshot:50", "event:51"), handler.calls.toList())
+        job.cancel()
+    }
+
+    @Test
+    fun resumeSendsTheCursorAndAppliesTheReplayWithoutASnapshot() = runBlocking {
+        cursors.cursors[key] = StreamCursor(10, EventFixtures.ROUTE)
+        val conn = server.accept()
+        val handler = RecordingHandler()
+        val stream = stream()
+        val job = launch(Dispatchers.IO) { stream.run(target, handler) }
+
+        val auth = authOf(conn.nextMessage())
+        assertEquals(10, auth["last_seq"]!!.jsonPrimitive.int)
+        assertEquals(EventFixtures.ROUTE, auth["route_id"]!!.jsonPrimitive.content)
+
+        conn.send(EventFixtures.event(12), EventFixtures.event(15), EventFixtures.ready(20))
+        stream.awaitState { it is StreamState.Live }
+        assertEquals(listOf("event:12", "event:15"), handler.calls.toList())
+        assertEquals(20, cursors.cursors[key]?.seq)
+        job.cancel()
+    }
+
+    @Test
+    fun aDropReconnectsAndResumesFromTheLastAppliedSeq() = runBlocking {
+        val first = server.accept()
+        val second = server.accept()
+        val handler = RecordingHandler()
+        val stream = stream()
+        val job = launch(Dispatchers.IO) { stream.run(target, handler) }
+
+        first.nextMessage()
+        first.send(EventFixtures.ready(5), EventFixtures.event(6), EventFixtures.event(9))
+        withTimeout(FakeStreamServer.TIMEOUT_MS) { while (cursors.cursors[key]?.seq != 9) kotlinx.coroutines.delay(10) }
+        first.close(1013, "too slow")
+
+        val auth = authOf(second.nextMessage())
+        assertEquals(9, auth["last_seq"]!!.jsonPrimitive.int)
+        second.send(EventFixtures.ready(9))
+        stream.awaitState { it is StreamState.Live && it.headSeq == 9 }
+        assertEquals(listOf("snapshot:5", "event:6", "event:9"), handler.calls.toList())
+        job.cancel()
+    }
+
+    @Test
+    fun signInAgainStopsTheStreamAndReportsSignOut() = runBlocking {
+        val conn = server.accept()
+        val stream = stream()
+        val signOut = async(Dispatchers.IO) { withTimeout(FakeStreamServer.TIMEOUT_MS) { sessionEvents.signOuts.first() } }
+        val job = launch(Dispatchers.IO) { stream.run(target, RecordingHandler()) }
+        conn.nextMessage()
+        conn.close(CloseCodes.SIGN_IN_AGAIN, "token_expired")
+
+        assertEquals(StreamState.Stopped(StopReason.SignedOut), stream.awaitState { it is StreamState.Stopped })
+        assertEquals("ws_4401", signOut.await())
+        job.join()
+    }
+
+    @Test
+    fun noAccessStopsWithoutRetrying() = runBlocking {
+        val conn = server.accept()
+        val stream = stream()
+        val job = launch(Dispatchers.IO) { stream.run(target, RecordingHandler()) }
+        conn.nextMessage()
+        conn.close(CloseCodes.NOT_FOUND, "not_found")
+        assertEquals(StreamState.Stopped(StopReason.NoAccess), stream.awaitState { it is StreamState.Stopped })
+        job.join()
+        assertEquals(1, server.server.requestCount)
+    }
+
+    @Test
+    fun silenceLongerThanTwoPingsReconnects() = runBlocking {
+        val first = server.accept()
+        val second = server.accept()
+        val stream = stream(silenceMs = 300)
+        val job = launch(Dispatchers.IO) { stream.run(target, RecordingHandler()) }
+        first.nextMessage()
+        first.send(EventFixtures.ready(3))
+        // No more frames: the watchdog gives up after 300 ms and the client opens a second socket.
+        val auth = authOf(second.nextMessage())
+        assertEquals(3, auth["last_seq"]!!.jsonPrimitive.int)
+        job.cancel()
+    }
+
+    @Test
+    fun theStreamOutlivesTheHttpRequestTimeout() = runBlocking {
+        val conn = server.accept()
+        val stream = stream()
+        val job = launch(Dispatchers.IO) { stream.run(target, RecordingHandler()) }
+        conn.nextMessage()
+        conn.send(EventFixtures.ready(1))
+        stream.awaitState { it is StreamState.Live }
+        withContext(Dispatchers.IO) { Thread.sleep(800) }
+        conn.send(EventFixtures.event(2))
+        withTimeout(FakeStreamServer.TIMEOUT_MS) { while (cursors.cursors[key]?.seq != 2) kotlinx.coroutines.delay(10) }
+        assertEquals(1, server.server.requestCount)
+        job.cancel()
+    }
+
+    @Test
+    fun demoResetClearsAndSnapshotsAgain() = runBlocking {
+        val conn = server.accept()
+        val handler = RecordingHandler()
+        val stream = stream()
+        val job = launch(Dispatchers.IO) { stream.run(target, handler) }
+        conn.nextMessage()
+        conn.send(EventFixtures.ready(7), EventFixtures.event(8, type = "demo.reset"))
+        withTimeout(FakeStreamServer.TIMEOUT_MS) { while (handler.calls.size < 4) kotlinx.coroutines.delay(10) }
+        assertEquals(listOf("snapshot:7", "event:8", "reset", "snapshot:8"), handler.calls.toList())
+        assertEquals(8, cursors.cursors[key]?.seq)
+        assertEquals(StreamState.Live(8), stream.awaitState { it == StreamState.Live(8) })
+        job.cancel()
+    }
+
+    @Test
+    fun noSessionStopsAtOnce() = runBlocking {
+        tokens.clear()
+        val stream = stream()
+        stream.run(target, RecordingHandler())
+        assertEquals(StreamState.Stopped(StopReason.NoSession), stream.state.value)
+        assertNull(cursors.cursors[key])
+    }
+
+    @Test
+    fun anEventTheAppCannotReadLoadsASnapshotInsteadOfBeingSkipped() = runBlocking {
+        val conn = server.accept()
+        val handler = RecordingHandler()
+        val stream = stream()
+        val job = launch(Dispatchers.IO) { stream.run(target, handler) }
+        conn.nextMessage()
+        conn.send(EventFixtures.ready(7), EventFixtures.event(8, type = "brand.new.kind"), EventFixtures.event(9))
+        withTimeout(FakeStreamServer.TIMEOUT_MS) { while (cursors.cursors[key]?.seq != 9) kotlinx.coroutines.delay(10) }
+        assertEquals(listOf("snapshot:7", "snapshot:8", "event:9"), handler.calls.toList())
+        job.cancel()
+    }
+
+    @Test
+    fun aSnapshotThatHangsDropsTheConnectionAndRetries() = runBlocking {
+        val first = server.accept()
+        val second = server.accept()
+        val handler = RecordingHandler(snapshotGate = CompletableDeferred())
+        val stream =
+            EventStream(
+                client = stockbridgeHttpClient(tokens, sessionEvents, connectTimeoutMs = 2_000, requestTimeoutMs = 300),
+                tokenStore = tokens,
+                cursorStore = cursors,
+                sessionEvents = sessionEvents,
+                backoff = Backoff(baseMs = 20, maxMs = 50),
+                snapshotTimeoutMs = 200
+            )
+        val job = launch(Dispatchers.IO) { stream.run(target, handler) }
+        first.nextMessage()
+        first.send(EventFixtures.ready(5))
+        second.nextMessage()
+        assertNull(cursors.cursors[key])
+        job.cancel()
+    }
+
+    @Test
+    fun aServerThatKeepsAskingForAnImmediateReconnectGetsBackoff() = runBlocking {
+        val first = server.accept()
+        val second = server.accept()
+        val third = server.accept()
+        val stream = stream()
+        val job = launch(Dispatchers.IO) { stream.run(target, RecordingHandler()) }
+        first.nextMessage()
+        first.close(CloseCodes.ACCESS_CHANGED, "access_changed")
+        second.nextMessage()
+        second.close(CloseCodes.ACCESS_CHANGED, "access_changed")
+        assertTrue(stream.awaitState { it is StreamState.Waiting } is StreamState.Waiting)
+        third.nextMessage()
+        job.cancel()
+    }
+}

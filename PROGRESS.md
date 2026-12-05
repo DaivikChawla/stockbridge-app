@@ -16,6 +16,54 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-05 17:30 · p18 Android foundation · Parv's Mac (Claude Code, autopilot A)
+**Branch / PR:** p18-android-foundation · #58 (open, not merged)
+**Done:**
+- **Build:**
+  - AGP 9.5.3 with Kotlin 2.4.21, Gradle 9.9.2, `build-logic/` convention plugins, version catalog, Spotless + ktlint, `lint.xml`;
+  - build types `debug`, `demo` (R8, debug-signed, has the debug menu) and `release`;
+  - `:baselineprofile` scaffold.
+- **`core:network`:**
+  - Ktor client and `safeApiCall`;
+  - Keystore-encrypted `TokenStore` and `AuthPlugin` (bearer only to the issuing server);
+  - `EventStream` (ARCHITECTURE section 5.4): resume, `ready`/`resync` snapshots, cursor commits after apply, close codes, backoff, 35 s watchdog, snapshot timeout, undecodable events snapshot;
+  - 24 MockWebServer and unit tests.
+- **`core:data`:**
+  - Room outbox, bound to its session, with in-process flush and a WorkManager backstop;
+  - `EventApplier` and `SnapshotLoader` Hilt sets for later screens;
+  - `RealtimeRepository` (process lifecycle, network wake, sign-out handling);
+  - `SettingsRepository`, `NetworkMonitor`, `SessionRepository`;
+  - 8 outbox tests.
+- **`core:designsystem`:**
+  - Anek Latin and Devanagari variable fonts and Kalam, wired through `scripts/gen-tokens.mjs`;
+  - button, rubber stamp, tags, red hand, lot code, amounts, answer chips, states, wordmark;
+  - `ComponentCatalogue` and the `@StockbridgePreviews` multipreview.
+- **`core:ui`:** theme, top bar, connection status, settings (language and theme), the `SbNavigationBar` with no pill, and `StockbridgeActivity`.
+- **Apps:** shop and delivery shells with type-safe routes, placeholders, splash, launcher icons and per-app locales (en, hi).
+- **`feature:debug`:** server switch, Simulated demo mode, demo OTP sign-in, stream status, outbox count, event log.
+- **CI:** `spotlessCheck` plus a grep that blocks string literals in `Text(`.
+- **Screens:** `docs/screens/android/` (emulator shots: shop home, counter, settings, catalogue and debug in light and dark; Hindi; delivery today and stop in light and dark; launcher icons; and preview renders of the catalogue at 200% font and in Hindi).
+- **Reviews:**
+  - plan: `docs/reviews/2026-12-05-p18-plan*.md`;
+  - PR: `-pr-codex.md` and `-pr-decision.md` (Codex plus a fresh reviewer subagent, because agy headless is denied tool permission).
+
+**Not done / next step:**
+- Parent: merge the PR once CI is green.
+- Prompt 20 or 22 registers the first `EventApplier`/`SnapshotLoader`.
+- Update `design/brand/app-icons/*.svg` to the 0.30 mark scale.
+
+**Decisions:** ADR-023 (Android foundation choices).
+**Gates:** android `spotlessCheck lint testDebugUnitTest assembleDebug` ✓ (33 tests, lint 0 errors) · `assembleDemo` ✓ · tokens `--check` ✓ · backend and web not touched · reviewed by codex ✓, agy ✗ (headless permission denied; a reviewer subagent was used instead)
+**Blockers / questions for Daivik:**
+- HUMAN (Parv): `backend/.env` lines (or a reachable backend URL). The live WebSocket check against a real server has not run; the stream is proven only with MockWebServer tests.
+- HUMAN (Amogh/Parv): S24 time for:
+  - install of the `demo` build;
+  - 120 Hz;
+  - haptics on the stamp and confirm;
+  - predictive back;
+  - the launcher icon re-check;
+  - `./gradlew :app-shop:generateReleaseBaselineProfile`.
+
 ## 2026-12-05 16:20 · c2 Bengaluru demo (ADR-021) + eval re-run · Daivik's Mac (Claude Code, autopilot W)
 **Branch / PR:** c2-bengaluru-demo · #55
 **Done:**
