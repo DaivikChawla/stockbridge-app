@@ -123,6 +123,7 @@ def capture_section(rules: dict, llm_res: dict | None) -> list[str]:
     cols = ["Rule parser + checksum"] + (["LLM parser + checksum"] if llm_res else [])
     rows = [
         ("UPI bills saved automatically, correct", "auto_saved_correct", f"/ {upi}"),
+        ("UPI bills saved correct after one owner tap", "saved_after_one_tap", f"/ {upi}"),
         ("UPI bills saved **wrong without warning**", "saved_silently_wrong", f"/ {upi}"),
         ("UPI bills wrong after an owner tap", "saved_wrong_after_tap", f"/ {upi}"),
         ("UPI bills flagged for the owner (amount didn't add up, or nothing heard)", "flagged_for_owner",
