@@ -1,0 +1,93 @@
+package com.teamterra.stockbridge.core.data.outbox
+
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import com.teamterra.stockbridge.core.network.auth.TokenStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+/** Where a row belongs: the shop or the route whose session must send it. */
+data class OutboxScope(val kind: String, val id: String) {
+    companion object {
+        fun shop(id: String) = OutboxScope("shop", id)
+
+        fun route(id: String) = OutboxScope("route", id)
+    }
+}
+
+/**
+ * The outbox: a sale, an answer or a delivery confirmation made with no network is saved here and sent on reconnect.
+ * Sending happens in-process at once (on enqueue, when the network returns, when the stream goes live) so the
+ * owner sees "Sent" within seconds; WorkManager is the backstop when the app is in the background.
+ */
+class Outbox(
+    private val dao: OutboxDao,
+    private val sender: OutboxSender,
+    private val tokenStore: TokenStore,
+    private val workManager: WorkManager?,
+    private val scope: CoroutineScope,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    private val drainLock = Mutex()
+
+    val pendingCount: Flow<Int> = dao.pendingCount()
+
+    fun observe(scope: OutboxScope): Flow<List<OutboxEntity>> = dao.observe(scope.kind, scope.id)
+
+    /** Saves a write for the signed-in session. Returns the row id, or null when nobody is signed in. */
+    suspend fun enqueue(kind: OutboxKind, path: String, bodyJson: String, scope: OutboxScope, method: String = "POST"): Long? {
+        val session = tokenStore.current() ?: return null
+        val id =
+            dao.insert(
+                OutboxEntity(
+                    baseUrl = session.baseUrl,
+                    userId = session.userId,
+                    scopeKind = scope.kind,
+                    scopeId = scope.id,
+                    kind = kind,
+                    method = method,
+                    path = path,
+                    bodyJson = bodyJson,
+                    idempotencyKey = UUID.randomUUID().toString(),
+                    createdAt = clock(),
+                ),
+            )
+        flushNow()
+        return id
+    }
+
+    /** Tries to send now; if anything is left, schedules the background worker. */
+    fun flushNow() {
+        scope.launch {
+            val result = drainLock.withLock { sender.drain() }
+            if (result.retryLater && !result.needsSignIn) scheduleBackground()
+        }
+    }
+
+    /** Used by the worker. */
+    suspend fun drainOnce(): DrainResult = drainLock.withLock { sender.drain() }
+
+    fun scheduleBackground() {
+        val manager = workManager ?: return
+        val request =
+            OneTimeWorkRequestBuilder<OutboxWorker>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
+                .build()
+        manager.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, request)
+    }
+
+    private companion object {
+        const val WORK_NAME = "outbox"
+        const val BACKOFF_SECONDS = 10L
+    }
+}
