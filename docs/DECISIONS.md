@@ -209,3 +209,26 @@ Each entry: context, decision, consequences, status. A change to the stack or th
 - **Still open:**
   - **Demo city (decided 5 Dec): Bengaluru.** The demo seed, AGENTS.md §6 and the docs move from Patiala to Bengaluru shops (Jayanagar to JP Nagar), in their own PR.
   - The logo ink `#1C2433` was aligned to the token ink `#1E2230`.
+
+## ADR-022: Autopilot: Claude Code runs the remaining prompts and merges its own PRs
+**Status.** Decided by Daivik on 5 Dec. He asked for this setup, so that "Claude Code does everything … and only asks me when it genuinely needs me", and he chose "autopilot merges".
+
+**Context.**
+- Seven days remain to the 12 Dec demo freeze, with about 15 prompts left.
+- Parv's Claude trial ends on 5 Dec.
+- Waiting on a human for every plan approval and merge would stall the chain of dependent Android prompts.
+
+**Decision.**
+1. **A parent session runs the queue** in `playbook/AUTOPILOT.md` (skill `/autopilot`, under `/loop`). It starts one `prompt-runner` subagent per task (`.claude/agents/prompt-runner.md`). Each runner works in a clean context, on its own branch.
+2. **Plan approval** comes from the `second-opinion` review (Codex and Gemini), with the reasoning recorded in `docs/reviews/`.
+3. **The parent merges** a PR only when:
+   - every CI check has finished green;
+   - the gate output and review records are in the PR;
+   - a fresh reviewer subagent found no blocking issue.
+4. **The autopilot decides** additive API changes and choices inside the fixed stack, and records them as ADRs. Under this rule ADR-019 (additive and already merged) is accepted.
+5. **Humans are asked only for** logins and passwords, secrets, device actions, recordings, payments, stack changes and removing features. These go in `playbook/HUMAN_NEEDED.md`, with a notification.
+
+**Consequences.**
+- Daivik reviews after the fact: PROGRESS entries, PR summaries and `docs/reviews/`. He can stop the loop at any time and revert any merge.
+- Claude usage is the limit. Runners go one at a time, or two when the web and Android tracks both have work.
+- The only direct commits to main are the parent's queue-status lines.

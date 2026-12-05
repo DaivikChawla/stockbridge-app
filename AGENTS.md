@@ -46,6 +46,12 @@ Every change should move at least one of these.
    A session that ends without a PROGRESS entry has lost its work for the next person.
 6. Open a PR with a summary, screenshots for UI changes, and test output. Daivik (lead) merges.
 
+**Autopilot mode (ADR-022, decided by Daivik on 5 Dec).** When a session runs under `/autopilot` (`playbook/AUTOPILOT.md`), two rules change:
+- **Step 2:** the plan is approved by the `second-opinion` review instead of a human.
+- **Step 6:** the autopilot parent merges, once CI is green and the review is clean.
+
+Everything else stays. Humans are asked only for the items in `playbook/HUMAN_NEEDED.md`: logins, secrets, the device, recordings, money, stack changes and removing a feature.
+
 ## 3. Repository layout
 Created by prompt 03. Until prompt 12 replaces them, the prototype server and demo UI live at `backend/app/main.py` and `backend/app/static/`, and the seed catalogue at `backend/app/seed/`. `docs/ARCHITECTURE.md` section 11 maps where each prototype file went.
 

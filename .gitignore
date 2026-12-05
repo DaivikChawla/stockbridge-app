@@ -18,11 +18,13 @@ __pycache__/
 !video/**/*.mp3
 !video/**/*.wav
 
-# Local AI tool files: never committed (only the team's second-opinion skill is shared)
+# Local AI tool files: never committed (only the team's shared skills and the autopilot runner are)
 .agents/
 .claude/skills/*
 !.claude/skills/second-opinion/
-.claude/agents/
+!.claude/skills/autopilot/
+.claude/agents/*
+!.claude/agents/prompt-runner.md
 .claude/settings.local.json
 .claude/worktrees/
 .codex/
