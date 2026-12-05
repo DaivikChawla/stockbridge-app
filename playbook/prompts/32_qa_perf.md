@@ -1,5 +1,13 @@
 # 32 · QA, performance, crash sweep, code review (demo freeze at the end)
 
+> **Design v2 applies (ADR-021, 5 Dec).** Where this prompt mentions BRAND.md, Noto Sans, pill buttons, a projector or Punjabi, follow instead:
+> - **the look:** `design/v2/README.md` and the boards in `design/v2/final/boards/`;
+> - **tokens:** `design/tokens.json` v2;
+> - **the logo:** `design/brand/logo/`;
+> - **languages:** English first, Hindi optional, no Punjabi (ADR-020).
+> - **Keep the UI simple:** one main job per screen, the rest behind navigation. No projector checks.
+> - Use `design/screens/` only for screen lists, flows, states and copy.
+
 **Who:** all (Daivik's Claude fixes; Parv and Amogh test and file issues; Codex and Gemini review).
 **When:** 11–12 Dec. **Demo freeze: Sat 12 Dec, 11 PM.**
 **Tools:** Claude Code `/model opus`; Android CLI Journeys (natural-language end-to-end tests); Playwright; mobile-mcp; Codex CLI and `agy` for full-repo review.

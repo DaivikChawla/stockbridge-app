@@ -1,5 +1,13 @@
 # 19 · Shop app: onboarding, consent, language, helper mode, catalogue import
 
+> **Design v2 applies (ADR-021, 5 Dec).** Where this prompt mentions BRAND.md, Noto Sans, pill buttons, a projector or Punjabi, follow instead:
+> - **the look:** `design/v2/README.md` and the boards in `design/v2/final/boards/`;
+> - **tokens:** `design/tokens.json` v2;
+> - **the logo:** `design/brand/logo/`;
+> - **languages:** English first, Hindi optional, no Punjabi (ADR-020).
+> - **Keep the UI simple:** one main job per screen, the rest behind navigation. No projector checks.
+> - Use `design/screens/` only for screen lists, flows, states and copy.
+
 **Who:** Daivik · **When:** 2 Dec · **Account:** Daivik's Claude Pro.
 **Tools:** Claude Code `/model opus`, plan mode; m3-expressive + compose skills; Figma MCP (read the screen frames); mobile-mcp.
 **Depends on:** 18, 12.

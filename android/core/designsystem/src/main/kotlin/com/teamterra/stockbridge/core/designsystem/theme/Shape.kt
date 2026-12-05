@@ -25,29 +25,31 @@ val StockbridgeShapes: Shapes =
         extraExtraLarge = RoundedCornerShape(48.dp),
     )
 
-/** Named uses from BRAND.md: cards 16 dp, buttons fully round, chips 8 dp. */
+/** Named uses (design v2): cards 12 dp, buttons 12 dp squaring to 6 when pressed, chips 8 dp. No pills. */
 object StockbridgeShapeTokens {
-    val card: Shape = RoundedCornerShape(16.dp)
-    val button: Shape = CircleShape
+    val card: Shape = RoundedCornerShape(12.dp)
+    val button: Shape = RoundedCornerShape(12.dp)
     val chip: Shape = RoundedCornerShape(8.dp)
     val field: Shape = RoundedCornerShape(8.dp)
     val sheet: Shape = RoundedCornerShape(28.dp)
     val dialog: Shape = RoundedCornerShape(28.dp)
     val table: Shape = RoundedCornerShape(12.dp)
     val badge: Shape = RoundedCornerShape(4.dp)
+    val buttonPressed: Shape = RoundedCornerShape(6.dp)
 
-    /** Corner of an answer chip, nav item or toggle at rest. Selected becomes a full pill. */
+    /** Corner of a chit, answer chip, nav item or toggle at rest; it squares when selected. */
     val selectionRestCorner: Dp = 12.dp
-    val selectionPressedCorner: Dp = 8.dp
+    val selectionSelectedCorner: Dp = 6.dp
+    val selectionPressedCorner: Dp = 6.dp
 }
 
 /**
- * Selection morph: a rounded square at rest becomes a pill when [selected], on the theme's fast
- * spatial spring. [height] is the component height, so the pill is exact.
+ * Selection morph: rounded at rest, squarer when [selected], on the theme's fast spatial spring.
+ * [height] is kept for call sites; v2 has no pills.
  */
 @Composable
 fun animatedSelectionShape(selected: Boolean, height: Dp = 48.dp): Shape {
-    val target = if (selected) height / 2 else StockbridgeShapeTokens.selectionRestCorner
+    val target = if (selected) StockbridgeShapeTokens.selectionSelectedCorner.coerceAtMost(height / 2) else StockbridgeShapeTokens.selectionRestCorner
     val corner by animateDpAsState(
         targetValue = target,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),

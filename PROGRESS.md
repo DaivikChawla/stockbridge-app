@@ -16,6 +16,107 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-05 05:00 · p11b design v2 final + tokens · Daivik (Claude Code)
+**Branch / PR:** p11b-design-v2 · #50
+**Done:**
+- **The design is final** (ADR-021): the "paper world".
+  - Live export: `design/v2/final/canvas-export.html`; stills in `design/v2/final/boards/`; start at `design/v2/README.md`.
+- **The logo is final:** the st-bridge wordmark, with the "st" app icon on haldi. Files in `design/brand/logo/`, `app-icons/` and `web/favicon.svg`. The old arch logo and icons were removed.
+- **Tokens v2.0.0** (`design/tokens.json`):
+  - the v2 palette mapped to M3 (primary ink, secondary stamp green, tertiary carbon, error a deeper red that passes 4.5:1);
+  - extended paper-world roles and the four fates;
+  - Anek and Kalam families, widths, code figures and paper motion;
+  - no pills.
+  - The generator emits all of this; the Compose theme and web tokens were regenerated.
+- **Web:** Anek Latin (with the width axis), Anek Devanagari and Kalam via next/font; the st-bridge wordmark in the header; `icon.svg` favicon. The sign-in page was checked light, dark and at 390 px.
+- **Cleanup:** the exploration (19 directions, panels, logo rounds, first render) is out of the tree and kept under tag `design-v2-exploration`.
+- **Docs:**
+  - Superseded notes on `design/DESIGN.md` and `design/brand/BRAND.md`.
+  - A v2 pointer at the top of prompts 18–34; prompts 06, 07 and 11 marked superseded.
+  - AGENTS.md §5 is English-first (ADR-020); §6 points to v2.
+  - `playbook/LAPTOP_SETUP.md` added.
+
+**Not done / next step:**
+- **Prompt 18 (Android foundation).** Install Android Studio first (see LAPTOP_SETUP).
+  - Bundle the variable Anek Latin and Kalam fonts and swap `StockbridgeFonts`.
+  - Build the launcher icons from `design/brand/app-icons/`.
+- **Prompts 28–30:** give the dashboard pages the v2 objects (master book, carton unfold, stamps).
+- **Punjabi removal in code** (`values-pa`, `pa.json`, the Gurmukhi indic rules): a separate cleanup PR (ADR-020).
+
+**Decisions:** ADR-021, decided by Daivik on 5 Dec, with a Bengaluru demo and a white delivery icon tile.
+**Gates:**
+- web: lint ✓ · typecheck ✓ · vitest 20 ✓ · build ✓; sign-in screenshot light, dark and 390 ✓
+- tokens: `--check` ✓, all contrast pairs ✓
+- android: not run locally (no SDK on this Mac); CI lint, unit tests and assembleDebug ✓ on PR #50
+- review: codex ✓, 4 fixed and 1 noted (`docs/reviews/2026-12-05-p11b-pr-decision.md`)
+- backend: untouched
+
+**Blockers / questions for Daivik:** none (answered on 5 Dec).
+
+---
+
+## 2026-12-04 15:30 · p11b design v2 (open prompt finalised) · Daivik (Claude Code)
+**Branch / PR:** p11b-design-v2 · no PR yet
+**Done:**
+- Directions A to E rejected ("very trash", over-constrained). The reasons are in `design/v2/directions/README.md`.
+- Final Claude Design prompt in `design/v2/OPEN_PROMPT.md`. It was researched by Claude (Anthropic docs and the frontend-design skill), Codex (gpt-6.2-astra, ultra, web search) and Gemini (agy, Gemini 4 Neon High). How they were reconciled: `docs/reviews/2026-12-04-design-prompt-decision.md`.
+- No attachments and no scripted numbers. The prompt asks for four or five directions, English UI, a new logo for each, and no ranking.
+- ADR-020 rewritten: English is the main language, Punjabi is removed, Hindi maybe, Kannada if there is time.
+**Not done / next step:**
+- Daivik runs the prompt in Claude Design (Opus 5.5, highest effort, attach nothing).
+- Then collect the directions into `design/v2/directions/`, use the follow-ups if needed, run Step 5 (blind panel), and stop for the team vote.
+**Decisions:**
+- AI packshots are approved for the app (`assets/packs/SOURCES.md`).
+- ADR-020 as above. AGENTS.md section 5 needs its own PR, approved by Daivik.
+**Gates:** docs only · reviewed by codex/agy ✓ (the prompt)
+**Blockers / questions for Daivik:** whether the demo stays on the Patiala route or moves to Bengaluru (ADR-020).
+
+## 2026-12-03 02:30 · p11b design v2 (steps 3 and 4, paused at the usage limit) · Daivik (Claude Code)
+**Branch / PR:** p11b-design-v2 · no PR yet
+**Done:**
+- **Pack images:** 8 AI-generated pack shots, made with Figma image generation and cut out with macOS Vision, in `design/v2/assets/packs/` (`SOURCES.md` says how).
+- **Tooling:** a canvas renderer (`design/v2/tools/render.mjs`), a strings dumper (`tools/strings.cjs`) and the A to C output contract (`directions/CONTRACT.md`).
+- **Canvases:** three Claude Design canvases, listed in `directions/CANVASES.md`. Nothing is published to them yet.
+- **Directions A, B and C:** partial drafts in `directions/A|B|C/canvas/project/` and PNGs. All three designer agents stopped at the 5-hour limit, mid-follow-up. The team then judged the results over-constrained.
+- **Wildcard D (Stitch):** the "Mitti" design system and an F4 draft. The Stitch MCP failed twice (empty screen list, timeouts), so the rest is handed to the web app in `directions/D/HANDOFF.md`.
+- **Wildcard E (Codex image generation, "Akhbaar"):** complete, with F1, F2, F4, F3 light and dark, and the style sheet. Hindi checked word by word against HERO; the issues are in `directions/E/CHECK.md`.
+- **New approach (Daivik):** one open, low-restriction prompt for Claude Design in `design/v2/OPEN_PROMPT.md`, asking for several named directions to choose from.
+
+**Not done / next step:**
+1. Daivik runs `design/v2/OPEN_PROMPT.md` in Claude Design (newest Opus, highest effort) with the listed attachments.
+2. Optionally, finish D in Stitch web.
+3. Then Step 5: put the chosen candidates in blind folders, run the AI panel (Codex and agy) and the team vote. Claude never picks the winner.
+4. Don't resume the A, B and C agents unless Daivik asks.
+
+**Decisions:**
+- English is the default language.
+- Kannada replaces Punjabi: **ADR-020, Proposed**, needs Daivik's approval and a choice on the Patiala story, option (a) or (b).
+
+**Gates:** docs and design files only, no app code changed · reviewed by codex/agy ✗
+**Blockers / questions for Daivik:**
+- Approve or change ADR-020.
+- Run the open prompt.
+- Allow the `gh pr` permission rules before Step 7's PR.
+
+---
+
+## 2026-12-03 01:40 · p11b design v2 (steps 0 to 2, step 3 starting) · Daivik (Claude Code)
+**Branch / PR:** p11b-design-v2 · no PR yet (Step 7 opens it)
+**Done:**
+- Design v2 workflow in `design/v2/WORKFLOW.md`. The step-by-step log is `design/v2/PROGRESS-DESIGN.md`; read that first.
+- Tools set up: agy (daivikchawlawork@gmail.com), pnpm 12.23.0, adb, Stitch MCP (user scope), Motion MCP in `.mcp.json`, and skills (impeccable, motion, imagegen-*, m3-expressive-compose). Installed skills are git-ignored; install commands are in PROGRESS-DESIGN.md.
+- Step 1 context pack: `design/v2/BRIEF.md`, `HERO.md`, `DISLIKES.md`, `anti-refs/`.
+- Step 2: `design/v2/MASTER_BRIEF.md`, the paste-ready brief reconciled with HERO.md.
+
+**Not done / next step:** Step 3 (directions A, B, C in Claude Design) and Step 4 (D in Stitch, E by Parv). Then Step 5: the AI panel and the team vote at 18:00. Claude never picks the winner.
+**Decisions:** none yet. The winner and its ADR come in Steps 5 and 7.
+**Gates:** docs only, no code changed · reviewed by codex/agy ✗ (not yet)
+**Blockers / questions for Daivik:**
+- Allow the `gh pr` permission rules, needed for Step 7's PR.
+- Confirm the Stitch API key was made on daivikchawla001@gmail.com.
+
+---
+
 ## 2026-11-30 · p27 dashboard shell + live twin · Parv (Claude Code)
 **Branch / PR:** p27-dashboard-shell · PR link in the PR list
 **Done:**

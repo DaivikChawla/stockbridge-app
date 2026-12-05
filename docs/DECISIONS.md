@@ -148,3 +148,64 @@ Each entry: context, decision, consequences, status. A change to the stack or th
 **Context.** The dashboard's twin page needs each shop's selling rate, days of cover and what is at risk. The distributor may see "totals and rates, all shops" but **no bill lines** (ARCHITECTURE §8.1), so it cannot read `/v1/sales`, and no endpoint exposed the twin the agent plans with. Computing it in the browser would also duplicate `twin.py` and drift from the agent.
 **Decision.** Add `GET /v1/routes/{route_id}/twin` (office only), built from `twin.store.load_twin`: shops (with their data-use consent state), lots by batch and expiry with `unsold_before_expiry` and the at-risk mode, cells (stock, rate per day, days of cover, `running_out` at 3 days of cover or less when at least one sale is expected before the next van), 14 days of item totals per shop per IST day for the sparkline, and the total value at risk. The **accountant** gets stock and expiry only (no rates, totals or risk), matching the realtime projection. A shop or driver gets 404. Additive: no existing shape changes; clients regenerated.
 **Consequences.** One more read per twin refresh (the dashboard refetches it on `sale.saved`, `stock.changed`, `twin.updated`, move and route events). Rates use the policy window ending at the route's day, so a sale saved today moves stock and today's bar at once and the rate from the next day, as the agent does.
+
+## ADR-020: English-first product; Punjabi removed; Hindi and Kannada optional
+**Status.** Decided by Daivik on 4 Dec (supersedes the 3 Dec proposal). Code and AGENTS.md changes follow in their own PR.
+
+**Context.**
+- The apps were built Hindi-first, with Punjabi as the third language (AGENTS.md §5, PRD §5, CRITERIA C1), for a Patiala pilot story.
+- The finale is in Bengaluru (27 Dec), and the judges are most likely local.
+
+**Decision (Daivik, 4 Dec).**
+1. **English is the main language** of all three surfaces, and the design is done in English.
+2. **Punjabi is removed completely:** `values-pa`, `pa.json`, Gurmukhi fonts, and Punjabi in speech and evals.
+3. **Hindi may be added** as a language switch.
+4. **Kannada only if there is time,** after Hindi.
+5. Latin digits and Indian money grouping stay.
+
+**Consequences.**
+- AGENTS.md §5 ("every string in English, Hindi and Punjabi") must change to match. That change needs its own PR with Daivik's approval.
+- **Docs to update:** PRD personas and scope, CRITERIA C1, DEMO_SCRIPT, and the design/v2 brief files.
+- **Fonts:** the design v2 winner needs good Latin first. Devanagari matters only if Hindi ships.
+- **Patiala story versus a Bengaluru audience:** still open. Either keep Patiala, or move the demo route to Bengaluru.
+- **Hindi or Kannada strings** need a native speaker's check before the demo.
+
+## ADR-021: Design v2 "paper world" and the st-bridge logo replace the p06/p07 look
+**Status.** Decided by Daivik on 5 Dec ("the design and logo are final … should be followed from now onwards"). On the same day he also chose a Bengaluru demo and a white delivery icon tile (below).
+
+**Context.**
+- The p06/p07 look (also called "Bahi": ink blue `#1F3A75` on cream, Noto Sans, a red arch logo, pill buttons) is now **"Bahi v1"**. The team found it generic.
+- Design v2 explored 19 directions with blind panels (`docs/reviews/2026-12-05-design-look-decision.md`). Daivik chose one final design and a new logo.
+
+**Decision.**
+1. **The look to build is design v2**, the "paper world" of the kirana trade:
+   - **Spec:** `design/v2/final/FINAL_DIRECTION.md`.
+   - **Live design** (with animations): `design/v2/final/canvas-export.html`.
+   - **Stills:** `design/v2/final/boards/`.
+   - It covers ledger rules, chits, rubber stamps, strike-and-rewrite, the four fates, and the carton unfold as the dashboard's hero.
+2. **Type:**
+   - Anek Latin (and Anek Devanagari) for everything printed, at widths 125, 100 and 75;
+   - Kalam 700 in munim red for the agent's voice only.
+   - No serif, no monospace and no pills.
+3. **Palette:**
+   - grounds: paper `#F7F3EA`, white, kraft (cartons only);
+   - inks: ink `#1E2230`, ink-soft `#545A6E`, rule `#C9D3E3`;
+   - accents: munim red `#D2401E`, stamp green `#1E7A4C`, haldi `#D99A1E`, carbon `#3B3F8F`;
+   - dark theme: the "carbon sheet".
+4. **Logo:** the **st-bridge** wordmark (one pen stroke from the s over into the t). The app icon is "st" in ink on a haldi tile.
+   - Files: `design/brand/logo/`, `design/brand/app-icons/`, `design/brand/web/favicon.svg`.
+   - The arch logo inside the design export is superseded.
+5. **Tokens:** `design/tokens.json` v2.0.0 encodes the design, and `scripts/gen-tokens.mjs` writes the Compose theme and the web tokens.
+   - Error text uses a deeper red, `#B83518`, because munim red is 4.2:1 on paper. Munim red as text is only for the large red hand.
+   - Haldi is a fill under ink, never text.
+6. **What stays valid from before:** the screen inventory, flows, states and copy in `design/screens/` (prompts 08–10). Rebuild those screens in the v2 look; ignore their colours, type and shapes.
+
+**Consequences.**
+- **Android (prompt 18):** bundle the variable Anek Latin and Kalam fonts in `core/designsystem/res/font` (Anek's width axis needs the variable file), and swap `StockbridgeFonts`.
+  - Build the launcher icons from `design/brand/app-icons/`: background, foreground and monochrome layers. Convert them to vector drawables with plain path attributes.
+- **Shop vs delivery icon (decided 5 Dec):** shop = ink "st" on a haldi tile; delivery = the same "st" drawn in haldi on a white tile.
+- **Web:** the dashboard already uses the v2 tokens, the Anek and Kalam fonts and the st-bridge wordmark. Its pages still need the v2 layout and objects (prompts 28–30).
+- **Exploration:** the 19 directions, panels, logo rounds and the first render were removed from the tree. They are kept under the git tag `design-v2-exploration`.
+- **Still open:**
+  - **Demo city (decided 5 Dec): Bengaluru.** The demo seed, AGENTS.md §6 and the docs move from Patiala to Bengaluru shops (Jayanagar to JP Nagar), in their own PR.
+  - The logo ink `#1C2433` was aligned to the token ink `#1E2230`.

@@ -1,5 +1,7 @@
 # Stockbridge brand
 
+> **Superseded (5 Dec 2026, ADR-021).** This is the p06 "Bahi v1" brand. The logo is now the st-bridge wordmark (`design/brand/logo/`), and the look is design v2 (`design/v2/README.md`). The old logo and icons were removed; they are in git history.
+
 **Status:** v1, 27 Nov 2026 (prompt 06). Chosen direction: **Bahi**. Owner: Parv (acting lead).
 Made as files in this repo (Markdown, SVG, HTML previews). The Claude Design `/design` command was not available in this session, so nothing here lives in a design tool yet; prompt 07 turns it into `design/tokens.json`.
 
