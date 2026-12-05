@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -24,6 +25,10 @@ import com.teamterra.stockbridge.core.designsystem.theme.PaperMotion
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeShapeTokens
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTextRoles
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** What a stamp says, which sets its ink: green for yes and paid, haldi (dashed) for waiting, munim red for refused. */
 enum class StampTone { Yes, Waiting, Refused }
@@ -62,6 +67,7 @@ fun RubberStamp(text: String, tone: StampTone, modifier: Modifier = Modifier, la
         modifier =
             modifier
                 .semantics { contentDescription = text }
+                .rotatedBounds(PaperMotion.STAMP_ROTATE_DEG)
                 .graphicsLayer {
                     scaleX = scale.value
                     scaleY = scale.value
@@ -84,4 +90,13 @@ fun RubberStamp(text: String, tone: StampTone, modifier: Modifier = Modifier, la
     ) {
         Text(text = text.uppercase(), style = StockbridgeTextRoles.stamp, color = ink, maxLines = 1, softWrap = false)
     }
+}
+
+/** Reserves the space a rotated stamp really takes, so it never overlaps the row below it. */
+private fun Modifier.rotatedBounds(degrees: Float): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+    val radians = Math.toRadians(abs(degrees).toDouble())
+    val width = (placeable.width * cos(radians) + placeable.height * sin(radians)).roundToInt()
+    val height = (placeable.width * sin(radians) + placeable.height * cos(radians)).roundToInt()
+    layout(width, height) { placeable.place((width - placeable.width) / 2, (height - placeable.height) / 2) }
 }
