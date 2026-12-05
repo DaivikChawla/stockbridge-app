@@ -100,33 +100,34 @@ The script is 12 Hindi, 8 English and 10 Hindi-English lines (the 8 Punjabi line
 
 | | Rule parser | LLM parser |
 |---|---|---|
-| Bills saved correct | 21 / 30 | pending re-run |
-| Bills saved **wrong without warning** | **0 / 30** | pending re-run |
-| Flagged for the owner | 9 / 30 | pending re-run |
+| Bills saved correct | 21 / 30 | 22 / 30 |
+| Bills saved **wrong without warning** | **0 / 30** | **0 / 30** |
+| Flagged for the owner | 9 / 30 | 8 / 30 |
 
 The catalogue was not tuned to these lines. The rule parser misses Devanagari names in word orders the catalogue
 doesn't list, and "Lay's" written with an apostrophe; the checksum flags those bills instead of saving them wrong.
-The LLM parser needs the NIM key to be re-measured on the new script, so no LLM number is claimed for it yet.
+The LLM column was measured on 5 Dec with the NIM key: the model answered 22 of the 30 lines, and the other 8 timed out
+(the app waits 2 s) or failed, and used the rule parser, as in the app.
 
 ### Sale capture: 300 synthetic counter conversations (synthetic simulation)
 
-Romanised Hindi and English with filler words and chatter (a few Punjabi filler words such as "veerji" stay until the
-next run with the NIM key); 8% of item words have a letter dropped. 224 are paid by UPI, 76 in cash. The sentences
-use the parsers' own names, so this measures parsing and the checksum, not recognition. The LLM column was measured on
-28 Nov, before Punjabi was taken out of the parser prompt.
+Romanised Hindi and English with filler words and chatter; 8% of item words have a letter dropped. 224 are paid by
+UPI, 76 in cash. The sentences use the parsers' own names, so this measures parsing and the checksum, not
+recognition. Both columns were measured on 5 Dec, after Punjabi was taken out of the parser and the generator.
 
 | | Rule parser + checksum | LLM parser + checksum |
 |---|---|---|
-| UPI bills saved automatically, correct | **203 / 224** | 135 / 224 |
-| UPI bills flagged for the owner | 20 / 224 | 83 / 224 |
-| UPI bills saved **wrong without warning** | **1 / 224** | **1 / 224** |
-| Same UPI bills **without** the checksum (first guess): wrong | 53 / 224 | 106 / 224 |
-| Item precision / recall / F1 | 0.996 / 0.891 / 0.941 | 0.987 / 0.632 / 0.77 |
-| Cash sales confirmed by the owner: correct / wrong | 64 / 10 | 46 / 30 |
+| UPI bills saved automatically, correct | **203 / 224** | 141 / 224 |
+| UPI bills flagged for the owner | 20 / 224 | 78 / 224 |
+| UPI bills saved **wrong without warning** | **1 / 224** | **2 / 224** |
+| Same UPI bills **without** the checksum (first guess): wrong | 53 / 224 | 101 / 224 |
+| Item precision / recall / F1 | 0.996 / 0.891 / 0.941 | 0.988 / 0.658 / 0.79 |
+| Cash sales confirmed by the owner: correct / wrong | 64 / 10 | 49 / 27 |
 
-The checksum cuts silently wrong UPI bills from 53 to 1 (rules) and 106 to 1 (LLM). The LLM parser often drops the
-quantity, so more sales are flagged (and more cash bills reach the owner's confirm screen wrong); its parse takes
-about 1.1 s (p50) and 1.5 s (p95), and answers over the app's 2 s timeout fall back to the rule parser, as in the app.
+The checksum cuts silently wrong UPI bills from 53 to 1 (rules) and 101 to 2 (LLM). The LLM parser often drops the
+quantity, so more sales are flagged (and more cash bills reach the owner's confirm screen wrong). Its parse takes
+about 1.6 s (p50) and 2.5 s (p95) from this network; 45 of the 300 answers came after the app's 2 s timeout and,
+as in the app, those sales fell back to the rule parser (47 fallbacks in all).
 
 ### Agent backtest: 40-shop route, 90 days, 5 seeds (synthetic simulation)
 

@@ -33,7 +33,7 @@ Three acts. Times are cumulative. The whole script proves **A7**: the agent acts
 | 0:20 | Amogh pays ₹50 by UPI | Daivik: "No typing. The UPI payment is the checksum." | Notification lands; bill card **Saved ₹50**: 3 × Parle-G ₹10 + Surf Excel ₹20 | T2, T3, T4, C-1 |
 | 0:30 | Parv, laptop | "And the distributor sees it at once." | Dashboard: Sri Sai's Parle-G selling rate ticks | T1 |
 | 0:38 | Amogh → S24 | "Ek Surf, ek Good Day de do." Pays ₹30 | Two fits. One question: **"Surf ₹10 or ₹20?"** with two large buttons | T2, A5, C2, C-2 |
-| 0:48 | Daivik taps **₹20** | "Two combinations add up to ₹30, so it asks one tap instead of guessing. On 224 test bills the checksum cut silently wrong bills from 56 to 1. That's synthetic data; real-clip results are on our eval page." | **Saved ₹30** | T2, A5, C-2 |
+| 0:48 | Daivik taps **₹20** | "Two combinations add up to ₹30, so it asks one tap instead of guessing. On 224 synthetic test bills the checksum cut silently wrong bills from 53 to 1 with our rule parser. That's synthetic data; real-clip results are on our eval page." | **Saved ₹30** | T2, A5, C-2 |
 
 ### Act 2: the agent (1:00–1:50)
 
@@ -54,7 +54,7 @@ Three acts. Times are cumulative. The whole script proves **A7**: the agent acts
 | 2:10 | Parv switches phone 2 to New Hira (Demo picker), taps **Approve** | "New Hira says yes, so nothing moves without the receiver's yes either." | Commit: draft credit note + fresh invoices in the Documents tab | A6, A3 |
 | 2:22 | Phone 3 (Amogh) | Daivik: "The route goes to the driver, and it changes live." | Delivery app: stop list re-orders; New Hira drop highlighted | T1, A3, C-5 |
 | 2:35 | Amogh at stop 1 (Sri Sai): enters **9** Horlicks (3 + 2 + 4 after the re-plan); Daivik taps **Confirm** on the S24 | "Count on the driver's phone, tap from the owner." | Dashboard twin: Sri Sai's Horlicks lot drops; trace "picked up" | T3, T1, C-5 |
-| 2:48 | Daivik | "Across a 90-day simulated route, this cut expired stock by 83% (synthetic backtest). The distributor pays per active shop; shops use it free. Stockbridge." | Impact line on the dashboard, **Synthetic** label | T2, E3, C-7 |
+| 2:48 | Daivik | "In a separate 90-day simulation of a 40-shop route, it cut expired stock by 96% (synthetic backtest). Our proposed pricing: the distributor pays per active shop; shops use it free. Stockbridge." | Impact line on the dashboard, **Synthetic** label | T2, E3, C-7 |
 | 3:00 | — | end | — | — |
 
 **If short on time:** drop the 0:30 dashboard tick and the 1:25 planner line. Never drop the refusal, the "only 3" re-plan or the driver confirm.

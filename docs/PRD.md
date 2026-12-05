@@ -232,7 +232,7 @@ Strength: **strong** = shown live with evidence; **ok** = shown, thin evidence; 
 | Line | Feature | Demo moment | Evidence | Strength |
 |---|---|---|---|---|
 | **T1** Architecture | Monorepo, generated `openapi.json`, event-driven twin, WebSocket to 3 surfaces, outbox, `docs/ARCHITECTURE.md` | L3 (delivery confirm updates dashboard), F6 (outbox), C-5 | Architecture diagram, deployed URL | strong |
-| **T2** Quality of AI | Sarvam + keyterms → LLM → checksum; CP-SAT; memory and re-plan; eval page | L1, L3, F9 (eval page), C-1, C-2, C-7 | Synthetic: silent-wrong UPI bills 56 → 1 of 224 with the checksum; item F1 0.941 (rule parser); backtest −83% expired stock. **Real:** 30 team-recorded clips (see below) | ok → strong once real clips are in |
+| **T2** Quality of AI | Sarvam + keyterms → LLM → checksum; CP-SAT; memory and re-plan; eval page | L1, L3, F9 (eval page), C-1, C-2, C-7 | Synthetic (`backend/evals/results/REPORT.md`, 5 Dec): silent-wrong UPI bills 53 → 1 of 224 with the checksum and item F1 0.941 (rule parser); backtest −96% expired stock (40 shops, 90 days). **Real:** 30 team-recorded clips, planned (see below); none measured yet | ok → strong once real clips are in |
 | **T3** Working prototype | The §0 slice on the S24 + two phones + dashboard | L1–L3 | 5 crash-free rehearsals; 3-min video | strong if §0 gate met |
 | **T4** Innovation | Payment-as-checksum, batch-level route twin, refusal logic, shop-to-shop clearance | L1, L2 (refusal card), C-1, C-3 | Competitor table (MARKET.md §5): no product moves stock between shops | strong |
 
