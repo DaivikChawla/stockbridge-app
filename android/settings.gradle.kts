@@ -31,5 +31,6 @@ include(":core:ui")
 // Debug builds only: the debug menu (environment, demo mode, event log).
 include(":feature:debug")
 include(":feature:onboarding")
+include(":feature:counter")
 // Baseline profile generator for the shop app. Needs a device; not run in CI.
 include(":baselineprofile")

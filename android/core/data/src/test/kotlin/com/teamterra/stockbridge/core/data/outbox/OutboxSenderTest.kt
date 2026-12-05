@@ -30,6 +30,19 @@ private class FakeOutboxDao : OutboxDao {
         rows.value = rows.value.map { if (it.id == id) it.copy(state = state, attempts = attempts, lastErrorCode = errorCode) else it }
     }
 
+    override suspend fun finish(id: Long, state: OutboxState, attempts: Int, errorCode: String?, now: Long) {
+        rows.value =
+            rows.value.map {
+                if (it.id ==
+                    id
+                ) {
+                    it.copy(state = state, attempts = attempts, lastErrorCode = errorCode, bodyJson = "")
+                } else {
+                    it
+                }
+            }
+    }
+
     override fun observe(scopeKind: String, scopeId: String): Flow<List<OutboxEntity>> = rows
 
     override fun pendingCount(): Flow<Int> = rows.map { r -> r.count { it.state == OutboxState.Pending } }
@@ -161,5 +174,28 @@ class OutboxSenderTest {
         assertEquals(listOf("k1"), sentKeys)
         assertEquals(OutboxState.Sent, dao.state(a))
         assertEquals(OutboxState.Pending, dao.state(b))
+    }
+
+    @Test
+    fun aSentRowKeepsNoBodyAndAnAlreadyAnsweredReplayCountsAsSent() = runTest {
+        val a = row()
+        answers += http(409, "not_waiting")
+        val b = row()
+        answers += http(409, "route_changed")
+        val result = sender.drain()
+        assertEquals(OutboxState.Sent, dao.state(a))
+        assertEquals("", dao.rows.value.first { it.id == a }.bodyJson)
+        assertEquals(OutboxState.Pending, dao.state(b))
+        assertEquals("{}", dao.rows.value.first { it.id == b }.bodyJson)
+        assertTrue(result.retryLater)
+    }
+
+    @Test
+    fun aRowThatFailedForGoodKeepsNoBody() = runTest {
+        val a = row()
+        answers += http(422, "idempotency_mismatch")
+        sender.drain()
+        assertEquals(OutboxState.Failed, dao.state(a))
+        assertEquals("", dao.rows.value.first { it.id == a }.bodyJson)
     }
 }

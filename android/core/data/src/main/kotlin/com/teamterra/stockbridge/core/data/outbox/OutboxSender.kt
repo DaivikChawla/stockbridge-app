@@ -20,7 +20,8 @@ data class DrainResult(val sent: Int, val retryLater: Boolean, val needsSignIn: 
  * Sends the signed-in session's pending rows, oldest first, in order per kind (ARCHITECTURE section 7):
  * - 2xx: sent. The server returns the stored response if this key already ran, so a retry never doubles a write.
  * - 409 `request_closed`: rejected; the inbox will say "This offer changed".
- * - 409 `idempotency_in_progress`, 408, 429, 5xx: this kind waits and retries later.
+ * - 409 `not_waiting` or `payment_used`: an earlier try (a lost answer, another phone) already did it; counted as sent.
+ * - 409 `idempotency_in_progress` or `route_changed`, 408, 429, 5xx: this kind waits and retries later.
  * - 422 `idempotency_mismatch` and any other 4xx: failed for good; retrying can't fix it.
  * - Offline or timeout: everything waits. 401: everything waits for sign-in.
  *
@@ -45,11 +46,11 @@ class OutboxSender(
             val attempts = row.attempts + 1
             when (val outcome = classify(transport.send(row, session))) {
                 Outcome.Sent -> {
-                    dao.update(row.id, OutboxState.Sent, attempts, null, clock())
+                    dao.finish(row.id, OutboxState.Sent, attempts, null, clock())
                     sent++
                 }
 
-                is Outcome.Final -> dao.update(row.id, outcome.state, attempts, outcome.code, clock())
+                is Outcome.Final -> dao.finish(row.id, outcome.state, attempts, outcome.code, clock())
 
                 is Outcome.RetryKind -> {
                     dao.update(row.id, OutboxState.Pending, attempts, outcome.code, clock())
@@ -94,7 +95,8 @@ class OutboxSender(
         val code = e.code ?: "http_${e.status}"
         return when {
             e.status == CONFLICT && e.code == "request_closed" -> Outcome.Final(OutboxState.Rejected, code)
-            e.status == CONFLICT && e.code == "idempotency_in_progress" -> Outcome.RetryKind(code)
+            e.status == CONFLICT && e.code in ALREADY_DONE -> Outcome.Sent
+            e.status == CONFLICT && e.code in RETRY_CODES -> Outcome.RetryKind(code)
             e.status == REQUEST_TIMEOUT || e.status == TOO_MANY || e.status >= SERVER_ERROR -> Outcome.RetryKind(code)
             else -> Outcome.Final(OutboxState.Failed, code)
         }
@@ -105,5 +107,7 @@ class OutboxSender(
         const val CONFLICT = 409
         const val TOO_MANY = 429
         const val SERVER_ERROR = 500
+        val ALREADY_DONE = setOf("not_waiting", "payment_used")
+        val RETRY_CODES = setOf("idempotency_in_progress", "route_changed")
     }
 }

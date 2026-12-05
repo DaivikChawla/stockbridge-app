@@ -289,7 +289,9 @@ bill is read instead of the photo, tagged "Simulated"; its lines go through the 
 (`simulated_upi`), the demo reset, the agent's WhatsApp fallback ("Simulated: no message leaves the server"; the would-be message is in the audit log as "Simulated WhatsApp") and the
 accountant's Tally export of document drafts ("Simulated Tally export"; the CSV in `docs/TALLY_EXPORT.md`, and a draft resting on a Simulated answer says "Simulated" on the dashboard, its PDF and the CSV), and the dashboard's "Answer for owners" sheet in
 demo mode (each answer is recorded as the demo admin's, tagged "Simulated" on the route book, approvals, day book and
-commit lines, and never taught to the agent as an owner's habit). GST fields on the drafts are indicative until
+commit lines, and never taught to the agent as an owner's habit), and the shop app's Auto counter demo tools in demo
+mode ("Simulate payment" posts a payment no UPI app sent, and typed words stand in for the mic; both tagged "Simulated").
+Debug builds also read test notifications posted with adb as Simulated payments. GST fields on the drafts are indicative until
 the team's CA checks them.
 
 ## AI tools used

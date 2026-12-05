@@ -37,7 +37,8 @@ jobs:
       # UI text comes from string resources (AGENTS.md section 5). Compose literals are not caught by lint, so grep for them.
       - name: No string literals in Text()
         run: |
-          if grep -rnE '\bText\(\s*"' --include='*.kt' app-*/src core/*/src/main feature/*/src/main; then
+          # Compose Text("...") only; a qualified call such as Frame.Text("...") (a WebSocket frame) is not UI.
+          if grep -rnE '(^|[^.[:alnum:]_])Text\(\s*"' --include='*.kt' app-*/src core/*/src/main feature/*/src/main; then
             echo "Put UI text in res/values/strings.xml (and values-hi when you can)." >&2
             exit 1
           fi

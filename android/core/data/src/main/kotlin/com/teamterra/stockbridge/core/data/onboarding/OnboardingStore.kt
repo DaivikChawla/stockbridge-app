@@ -14,13 +14,17 @@ import kotlinx.coroutines.flow.map
 /** How the counter starts: listening (Auto) or by hand (Manual). Auto needs the owner's microphone consent. */
 enum class CounterMode { Auto, Manual }
 
+/** Which engine hears the counter in Auto mode: the phone's own recognizer (free, the default) or Sarvam. */
+enum class SpeechEngineChoice { Device, Sarvam }
+
 data class OnboardingPrefs(
     val languageChosen: Boolean = false,
     /** "user:shop:kind" the owner said No to, so the pages don't ask again. Settings can still turn them on. */
     val declined: Set<String> = emptySet(),
     /** "user:shop" where the owner checked what a helper recorded for them. */
     val reviewed: Set<String> = emptySet(),
-    val counterMode: CounterMode = CounterMode.Manual
+    val counterMode: CounterMode = CounterMode.Manual,
+    val speechEngine: SpeechEngineChoice = SpeechEngineChoice.Device
 ) {
     fun declined(userId: String, shopId: String, kind: ConsentKind) = key(userId, shopId, kind) in declined
 
@@ -43,6 +47,8 @@ interface OnboardingStore {
     suspend fun setReviewed(userId: String, shopId: String)
 
     suspend fun setCounterMode(mode: CounterMode)
+
+    suspend fun setSpeechEngine(engine: SpeechEngineChoice)
 }
 
 class DataStoreOnboardingStore(private val dataStore: DataStore<Preferences>) : OnboardingStore {
@@ -51,7 +57,8 @@ class DataStoreOnboardingStore(private val dataStore: DataStore<Preferences>) : 
             languageChosen = p[LANGUAGE_CHOSEN] ?: false,
             declined = p[DECLINED].orEmpty(),
             reviewed = p[REVIEWED].orEmpty(),
-            counterMode = p[COUNTER_MODE]?.let { runCatching { CounterMode.valueOf(it) }.getOrNull() } ?: CounterMode.Manual
+            counterMode = p[COUNTER_MODE]?.let { runCatching { CounterMode.valueOf(it) }.getOrNull() } ?: CounterMode.Manual,
+            speechEngine = p[SPEECH_ENGINE]?.let { runCatching { SpeechEngineChoice.valueOf(it) }.getOrNull() } ?: SpeechEngineChoice.Device
         )
     }
 
@@ -75,11 +82,16 @@ class DataStoreOnboardingStore(private val dataStore: DataStore<Preferences>) : 
         dataStore.edit { it[COUNTER_MODE] = mode.name }
     }
 
+    override suspend fun setSpeechEngine(engine: SpeechEngineChoice) {
+        dataStore.edit { it[SPEECH_ENGINE] = engine.name }
+    }
+
     private companion object {
         val LANGUAGE_CHOSEN = booleanPreferencesKey("language_chosen")
         val DECLINED = stringSetPreferencesKey("declined")
         val REVIEWED = stringSetPreferencesKey("reviewed")
         val COUNTER_MODE = stringPreferencesKey("counter_mode")
+        val SPEECH_ENGINE = stringPreferencesKey("speech_engine")
     }
 }
 

@@ -1,0 +1,195 @@
+package com.teamterra.stockbridge.feature.counter
+
+import com.teamterra.stockbridge.feature.counter.Samples.counter
+import com.teamterra.stockbridge.feature.counter.Samples.heard
+import com.teamterra.stockbridge.feature.counter.Samples.payment
+import com.teamterra.stockbridge.feature.counter.Samples.sale
+import com.teamterra.stockbridge.feature.counter.Samples.view
+import com.teamterra.stockbridge.feature.counter.data.Chosen
+import com.teamterra.stockbridge.feature.counter.data.CounterEvent
+import com.teamterra.stockbridge.feature.counter.data.CounterRules
+import com.teamterra.stockbridge.feature.counter.data.CounterState
+import com.teamterra.stockbridge.feature.counter.data.HeardWords
+import com.teamterra.stockbridge.feature.counter.data.Outcome
+import com.teamterra.stockbridge.feature.counter.data.QueuedSale
+import com.teamterra.stockbridge.feature.counter.data.UnverifiedPayment
+import com.teamterra.stockbridge.feature.counter.data.reduce
+import com.teamterra.stockbridge.feature.counter.upi.UpiApp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The phone's side of session-to-payment matching: what the counter shows after each event. */
+class CounterReducerTest {
+    private fun fold(vararg events: CounterEvent) = events.fold(CounterState(shopId = Samples.SHOP), ::reduce)
+
+    private fun words(text: String, id: String, at: Long = 0) = CounterEvent.WordsHeard(HeardWords(text, at, id))
+
+    @Test
+    fun wordsThenAMatchingPaymentShowTheSavedBill() {
+        val s =
+            fold(
+                words("one Bournvita", "u1"),
+                CounterEvent.HeardApplied("u1", heard(counter("bournvita_500"))),
+                CounterEvent.PaymentPosted(view(), payment("saved", sale("saved", lines = Samples.savedLines)))
+            )
+        assertTrue(s.outcome is Outcome.Saved)
+        assertTrue(s.words.single().sent)
+        assertEquals("pay-1", s.payment?.paymentId)
+    }
+
+    @Test
+    fun aPaymentFirstWaitsForWordsAndTheWordsCloseIt() {
+        var s = fold(CounterEvent.PaymentPosted(view(), payment("waiting")))
+        assertTrue(s.outcome is Outcome.WaitingForWords)
+        s = reduce(s, words("one Bournvita", "u1"))
+        assertTrue("the paid customer's words don't start a new one", s.payment != null)
+        s = reduce(s, CounterEvent.HeardApplied("u1", heard(counter(), sale("saved", lines = Samples.savedLines))))
+        assertTrue(s.outcome is Outcome.Saved)
+    }
+
+    @Test
+    fun aPaymentWithNoWordsForThirtySecondsOffersManual() {
+        val v = view()
+        var s = fold(CounterEvent.PaymentPosted(v, payment("waiting")))
+        s = reduce(s, CounterEvent.WaitExpired("another-hash-000000"))
+        assertTrue(s.outcome is Outcome.WaitingForWords)
+        s = reduce(s, CounterEvent.WaitExpired(v.hash))
+        assertTrue(s.outcome is Outcome.NothingHeard)
+    }
+
+    @Test
+    fun twoBasketsAskAndTheAnswerSavesOnlyWhenTheServerSaysSo() {
+        var s = fold(CounterEvent.PaymentPosted(view(), payment("needs_answer", sale("needs_answer", Samples.packQuestion))))
+        val ask = s.outcome as Outcome.Ask
+        assertEquals(2, ask.question.options.size)
+        s = reduce(s, CounterEvent.Chose(Chosen("sale-1", 2, "goodday_20", null, 5)))
+        assertTrue("a tap alone is not a saved bill", s.outcome is Outcome.Ask)
+        s = reduce(s, CounterEvent.SaleChanged(sale("saved", lines = Samples.savedLines)))
+        assertTrue(s.outcome is Outcome.Saved)
+        assertNull(s.chosen)
+    }
+
+    @Test
+    fun anAnswerThatBringsAnotherQuestionStaysAQuestion() {
+        var s = fold(CounterEvent.PaymentPosted(view(), payment("needs_answer", sale("needs_answer", Samples.packQuestion))))
+        s = reduce(s, CounterEvent.SaleChanged(sale("needs_answer", Samples.packQuestion)))
+        assertTrue(s.outcome is Outcome.Ask)
+        s = reduce(s, CounterEvent.SaleChanged(sale("flagged")))
+        assertTrue(s.outcome is Outcome.Mismatch)
+    }
+
+    @Test
+    fun anUpdateForAnotherSaleIsIgnored() {
+        val s =
+            fold(
+                CounterEvent.PaymentPosted(view(), payment("needs_answer", sale("needs_answer", Samples.packQuestion))),
+                CounterEvent.SaleChanged(sale("saved", id = "someone-else"))
+            )
+        assertTrue(s.outcome is Outcome.Ask)
+    }
+
+    @Test
+    fun wordsAfterASavedBillStartTheNextCustomer() {
+        val s =
+            fold(
+                words("one Bournvita", "u1"),
+                CounterEvent.PaymentPosted(view(), payment("saved", sale("saved", lines = Samples.savedLines))),
+                words("two Parle-G", "u2")
+            )
+        assertEquals(listOf("u2"), s.words.map { it.utteranceId })
+        assertNull(s.payment)
+        assertTrue(s.outcome is Outcome.Listening)
+    }
+
+    @Test
+    fun theSameNotificationPostedTwiceKeepsOneBill() {
+        val v = view()
+        val saved = payment("saved", sale("saved", lines = Samples.savedLines))
+        val s = fold(CounterEvent.PaymentPosted(v, saved), CounterEvent.PaymentPosted(v, saved))
+        assertTrue(s.outcome is Outcome.Saved)
+        assertEquals(v.hash, s.payment?.hash)
+    }
+
+    @Test
+    fun anIgnoredAlertChangesNothing() {
+        val before = fold(words("one Bournvita", "u1"))
+        assertEquals(before, reduce(before, CounterEvent.PaymentPosted(view(), payment("ignored"))))
+    }
+
+    @Test
+    fun offlineAPaymentHeldThenQueuedSaysWillSend() {
+        val s =
+            fold(
+                words("one Bournvita", "u1"),
+                CounterEvent.Delivered(setOf("u1"), com.teamterra.stockbridge.feature.counter.data.Delivery.NotDelivered),
+                CounterEvent.PaymentHeld(view()),
+                CounterEvent.SaleQueued(QueuedSale(31300, "one Bournvita", cash = false))
+            )
+        assertTrue(s.outcome is Outcome.Queued)
+        assertEquals(1, s.unsentWords(now = 10).size)
+        assertEquals(0, s.unsentWords(now = CounterRules.POOL_MS + 1).size)
+    }
+
+    @Test
+    fun anUnverifiedAppAsksFirst() {
+        var s = fold(CounterEvent.UnverifiedArrived(UnverifiedPayment(24000, UpiApp.PhonePe, 0, "h")))
+        assertTrue(s.outcome is Outcome.ConfirmPayment)
+        s = reduce(s, CounterEvent.UnverifiedDismissed)
+        assertTrue(s.outcome is Outcome.Idle)
+    }
+
+    @Test
+    fun aNewShopStartsClean() {
+        val s = fold(words("one Bournvita", "u1"), CounterEvent.ShopChanged("shop-2"))
+        assertEquals(CounterState(shopId = "shop-2"), s)
+    }
+
+    @Test
+    fun onlyTheQueuedBillsOwnSaleReplacesWillSend() {
+        val queued = fold(CounterEvent.SaleQueued(QueuedSale(31300, "one Bournvita", cash = false, createdAt = "2026-12-05T10:16:00Z")))
+        val other =
+            reduce(
+                queued,
+                CounterEvent.QueuedDelivered(sale("saved", id = "other").copy(clientCreatedAt = "2026-12-05T10:20:00.000000+00:00"))
+            )
+        assertTrue(other.outcome is Outcome.Queued)
+        val mine = reduce(queued, CounterEvent.QueuedDelivered(sale("saved").copy(clientCreatedAt = "2026-12-05T10:16:00.000000+00:00")))
+        assertTrue(mine.outcome is Outcome.Saved)
+    }
+
+    @Test
+    fun wordsAreForgottenAfterThePoolWindow() {
+        val s = fold(words("one Bournvita", "u1", at = 0), words("two Parle-G", "u2", at = 100_000))
+        assertEquals(listOf("u2"), reduce(s, CounterEvent.Prune(CounterRules.POOL_MS + 1)).words.map { it.utteranceId })
+    }
+
+    @Test
+    fun aLateSimulatedSaleNeverClearsALivePaymentOrItsWords() {
+        val live = fold(
+            CounterEvent.SimulationRequested("sim-1"),
+            words("one Bournvita", "u1"),
+            CounterEvent.PaymentPosted(view(), payment("waiting"))
+        )
+        val after =
+            reduce(
+                live,
+                CounterEvent.SimulatedSale(
+                    "sim-1",
+                    view(hash = "sim-hash-0000000001").copy(simulated = true),
+                    sale("saved", id = "sim-sale")
+                )
+            )
+        assertEquals(live.payment, after.payment)
+        assertEquals(live.words, after.words)
+        assertNull(after.sale)
+    }
+
+    @Test
+    fun aSimulatedSaleIsShownOnlyForItsOwnRequestOnAnIdleCounter() {
+        val idle = fold(CounterEvent.SimulationRequested("sim-2"))
+        assertNull(reduce(idle, CounterEvent.SimulatedSale("sim-1", view(), sale("saved"))).sale)
+        assertEquals("sale-1", reduce(idle, CounterEvent.SimulatedSale("sim-2", view(), sale("saved"))).sale?.id)
+    }
+}

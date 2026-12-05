@@ -57,6 +57,7 @@ android {
 dependencies {
     implementation(projects.core.ui)
     implementation(projects.feature.onboarding)
+    implementation(projects.feature.counter)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.compose)

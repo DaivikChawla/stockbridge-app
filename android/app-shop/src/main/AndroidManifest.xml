@@ -29,9 +29,8 @@
         </activity>
 
         <!--
-            The UPI payment-alert listener. Declared now so Stockbridge appears in Android's notification-access list
-            when the owner agrees during onboarding. It reads nothing until prompt 20 fills it in, and then only with
-            the owner's live consent.
+            The UPI payment-alert listener (prompt 20). It reads an alert only from a UPI app, and only while the
+            owner's notification consent is live on the server; the payer's name is never kept.
         -->
         <service
             android:name=".alerts.PaymentAlertListener"

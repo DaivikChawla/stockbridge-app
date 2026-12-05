@@ -1,0 +1,153 @@
+package com.teamterra.stockbridge.feature.counter
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
+import com.teamterra.stockbridge.core.data.onboarding.CounterMode
+import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
+import com.teamterra.stockbridge.core.model.api.CatalogueItemOut
+import com.teamterra.stockbridge.feature.counter.Samples.payment
+import com.teamterra.stockbridge.feature.counter.Samples.sale
+import com.teamterra.stockbridge.feature.counter.Samples.view
+import com.teamterra.stockbridge.feature.counter.data.Chosen
+import com.teamterra.stockbridge.feature.counter.data.CounterEvent
+import com.teamterra.stockbridge.feature.counter.data.CounterShop
+import com.teamterra.stockbridge.feature.counter.data.CounterState
+import com.teamterra.stockbridge.feature.counter.data.reduce
+import com.teamterra.stockbridge.feature.counter.speech.EngineLabel
+import com.teamterra.stockbridge.feature.counter.speech.ListenStatus
+import com.teamterra.stockbridge.feature.counter.ui.CounterActions
+import com.teamterra.stockbridge.feature.counter.ui.CounterContent
+import com.teamterra.stockbridge.feature.counter.ui.CounterNav
+import com.teamterra.stockbridge.feature.counter.ui.CounterUi
+import com.teamterra.stockbridge.feature.counter.ui.Gates
+import com.teamterra.stockbridge.feature.counter.ui.ListenControls
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** The three outcomes on the Counter screen, with fakes (prompt 20 step 7). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class CounterOutcomesTest {
+    @get:Rule val compose = createComposeRule()
+
+    private class Actions : CounterActions {
+        val chosen = mutableListOf<Chosen>()
+        var reopened = 0
+        var manual = 0
+
+        override fun choose(chosen: Chosen) {
+            this.chosen += chosen
+        }
+
+        override fun reopen() {
+            reopened++
+        }
+
+        override fun answerPayment(yes: Boolean) = Unit
+
+        override fun closeCash() = Unit
+
+        override fun nextCustomer() = Unit
+
+        override fun simulatePayment(rupees: String) = Unit
+
+        override fun simulateSale(text: String, rupees: String) = Unit
+
+        override fun switchToManual() {
+            manual++
+        }
+
+        override fun priceOf(itemId: String): Long? = Samples.prices[itemId]
+    }
+
+    private fun string(id: Int, vararg args: Any) =
+        ApplicationProvider.getApplicationContext<android.content.Context>().getString(id, *args)
+
+    private val catalogue =
+        listOf(
+            CatalogueItemOut("bournvita_500", "Bournvita", "500 g", "health drinks", 24500, 365, emptyList(), emptyMap(), true),
+            CatalogueItemOut("tata_salt_1kg", "Tata Salt", "1 kg", "staples", 2800, 720, emptyList(), emptyMap(), true),
+            CatalogueItemOut("goodday_20", "Good Day", "₹20", "biscuits", 2000, 180, emptyList(), emptyMap(), true),
+            CatalogueItemOut("parle_g_10", "Parle-G", "small", "biscuits", 1000, 180, emptyList(), emptyMap(), true)
+        ).associateBy { it.id }
+
+    private fun show(state: CounterState, actions: Actions = Actions(), nav: CounterNav = CounterNav({}, {}, {})): Actions {
+        val ui =
+            CounterUi(
+                counter = state,
+                shop = CounterShop("Sri Sai Super Mart", catalogue, mapOf("bournvita_500" to 5, "tata_salt_1kg" to 18)),
+                listen = ListenStatus.Listening(EngineLabel.OnDevice),
+                mode = CounterMode.Auto,
+                consentsLoaded = true,
+                micConsent = true,
+                alertsConsent = true
+            )
+        compose.setContent { StockbridgeTheme { CounterContent(ui, Gates(), ListenControls(), actions, nav) } }
+        return actions
+    }
+
+    private fun state(vararg events: CounterEvent) = events.fold(CounterState(shopId = Samples.SHOP), ::reduce)
+
+    @Test
+    fun savedShowsThePaidStamp() {
+        show(state(CounterEvent.PaymentPosted(view(), payment("saved", sale("saved", lines = Samples.savedLines)))))
+        compose.onNodeWithContentDescription(string(R.string.counter_stamp_paid), useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("saved").assertExists()
+    }
+
+    @Test
+    fun aBasketTapIsAnAnswerAndReopenIsOffered() {
+        val ask = state(CounterEvent.PaymentPosted(view(), payment("needs_answer", sale("needs_answer", Samples.packQuestion))))
+        val actions = show(ask)
+        compose.onNodeWithText(string(R.string.counter_ask_two, "₹313")).assertExists()
+        compose.onNodeWithTag("basket-1").performScrollTo().performClick()
+        assertEquals("parle_g_10", actions.chosen.single().itemId)
+        assertEquals(2, actions.chosen.single().line)
+    }
+
+    @Test
+    fun aChosenBasketSaysSavingWithReopenAndNoPaidStampYet() {
+        val chosen = state(
+            CounterEvent.PaymentPosted(view(), payment("needs_answer", sale("needs_answer", Samples.packQuestion))),
+            CounterEvent.Chose(Chosen("sale-1", 2, "goodday_20", null, 1))
+        )
+        val actions = show(chosen)
+        compose.onNodeWithContentDescription(string(R.string.counter_stamp_paid), useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("reopen").performScrollTo().performClick()
+        assertEquals(1, actions.reopened)
+    }
+
+    @Test
+    fun aMismatchOffersBillsAndManual() {
+        var bills = 0
+        var manualOpened = 0
+        val actions =
+            show(
+                state(CounterEvent.PaymentPosted(view(), payment("flagged", sale("flagged", lines = Samples.savedLines.take(2))))),
+                nav = CounterNav({}, { bills++ }, { manualOpened++ })
+            )
+        compose.onNodeWithText(string(R.string.counter_mismatch_note, "₹273", "₹313")).assertExists()
+        compose.onNodeWithText(string(R.string.counter_fix_in_bills)).performScrollTo().performClick()
+        compose.onNodeWithText(string(R.string.counter_switch_manual)).performScrollTo().performClick()
+        assertEquals(1, bills)
+        assertEquals(1, manualOpened)
+        assertEquals(1, actions.manual)
+    }
+
+    @Test
+    fun theShelfShowsPacksLeft() {
+        show(state(CounterEvent.PaymentPosted(view(), payment("saved", sale("saved", lines = Samples.savedLines)))))
+        compose.onNodeWithText(string(R.string.counter_shelf)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("18").assertExists()
+    }
+}
