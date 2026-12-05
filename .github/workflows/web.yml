@@ -2,10 +2,10 @@ name: web
 
 on:
   pull_request:
-    paths: ["web/**", "design/tokens.json", "scripts/gen-tokens.mjs", ".github/workflows/web.yml"]
+    paths: ["web/**", "backend/evals/results/evals.json", "design/tokens.json", "scripts/gen-tokens.mjs", ".github/workflows/web.yml"]
   push:
     branches: [main]
-    paths: ["web/**", "design/tokens.json", "scripts/gen-tokens.mjs", ".github/workflows/web.yml"]
+    paths: ["web/**", "backend/evals/results/evals.json", "design/tokens.json", "scripts/gen-tokens.mjs", ".github/workflows/web.yml"]
   workflow_dispatch:
 
 concurrency:
