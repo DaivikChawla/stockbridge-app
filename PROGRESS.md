@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-05 20:30 · p28 dashboard agent trace · Daivik's Mac (Claude Code, autopilot W)
-**Branch / PR:** p28-dashboard-agent-trace · #PR
+**Branch / PR:** p28-dashboard-agent-trace · #59
 **Done:**
 - **Route book** (`/agent`, the admin's landing page): one Run agent button; the stage line; double-ruled totals (approved to move, going to brand claims); the lots in this run with fate tags; the selected lot as a kraft carton that unfolds per receiver, with rubber stamps (YES, ONLY N, REFUSED, WAITING, SAID YES) that land when an answer arrives live, and strike-and-rewrite when a re-plan cuts a quantity; a refused lot shows why it won't move and its brand-claim slip; "How the plan changed" lists each round with its CP-SAT solve time, plus "Not asked again".
 - **At-risk lots** (`/lots`): the twin's lots with risk, a filter, the agent's treatment and why, and a drawer with the planned moves. Phones get a stacked list.
