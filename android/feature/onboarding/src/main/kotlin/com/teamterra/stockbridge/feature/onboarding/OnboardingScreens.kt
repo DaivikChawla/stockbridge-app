@@ -350,7 +350,7 @@ fun ConsentScreen(
     }
     val spokenText = listOf(stringResource(copy.title), stringResource(copy.body)) + factTexts
     OnboardingPage(
-        stepText = stringResource(R.string.ob_step, step.number, step.total),
+        stepText = if (step.total > 1) stringResource(R.string.ob_step, step.number, step.total) else null,
         topLine = topLine,
         onListen = if (speaker.canSpeak(languageTag)) ({ speaker.speak(spokenText.joinToString(" "), languageTag) }) else null,
         buttons = {
