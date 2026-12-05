@@ -58,7 +58,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-06 00:30 · p20 shop Auto counter · Parv's Mac (Claude Code, autopilot A)
-**Branch / PR:** p20-shop-auto-counter · PR (see below; not merged)
+**Branch / PR:** p20-shop-auto-counter · #63 (open, not merged)
 **Done:**
 - **Carried fix (#62 review):** the local-network rationale keeps its open state across rotation and sets the once-per-process guard only on the owner's answer (`core/ui` `LocalNetworkRationale`, Robolectric test with `StateRestorationTester`; checked by rotating the emulator).
 - **New `feature:counter`:**
