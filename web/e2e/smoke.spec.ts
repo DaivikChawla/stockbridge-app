@@ -52,7 +52,7 @@ test("login → overview → twin at 1440", async ({ page }) => {
   await settled(page);
   await page.screenshot({ path: `${SHOTS}/twin-1440-light.png` });
 
-  await page.getByRole("button", { name: "Open Sharma General Store" }).click();
+  await page.getByRole("button", { name: "Open Sri Sai Super Mart" }).click();
   await expect(page.getByRole("dialog")).toContainText("Lots by batch and expiry");
   await expect(page.getByRole("dialog")).toContainText("units sold a day");
   await page.waitForTimeout(400); // the sheet's slide-in

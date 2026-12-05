@@ -71,7 +71,7 @@ async def test_distributor_read_and_policy(seeded, client, login):
 async def test_routes(seeded, client, login):
     h = await login(ADMIN)
     routes = (await client.get("/v1/routes", headers=h)).json()
-    assert [r["name"] for r in routes] == ["Patiala Route 4"] and routes[0]["visit_days"] == [2, 4]
+    assert [r["name"] for r in routes] == ["Route 4, Jayanagar to JP Nagar"] and routes[0]["visit_days"] == [2, 4]
     assert (await client.get(f"/v1/routes/{ROUTE_ID}", headers=h)).json()["twin_today"] == "2026-12-12"
     assert (await client.get("/v1/routes", headers=await login(SHARMA_OWNER))).status_code == 403
     assert (await client.get(f"/v1/routes/{ROUTE_ID}", headers=await login(DRIVER))).status_code == 200
@@ -89,7 +89,7 @@ async def test_shops_crud(seeded, client, login):
     assert bansal["budget_left_paise"] == 800000 - 624000
     r = await client.post("/v1/shops", headers=h, json={
         "route_id": str(ROUTE_ID), "name": "Bedi Provision Store", "shop_type": "provision store",
-        "address": "Lahori Gate, Patiala", "lat": 30.335, "lng": 76.40, "weekly_budget_paise": 400000})
+        "address": "Jayanagar 9th Block, Bengaluru", "lat": 12.921, "lng": 77.594, "weekly_budget_paise": 400000})
     assert r.status_code == 201
     new = r.json()
     r = await client.patch(f"/v1/shops/{new['id']}", headers=h, json={"weekly_budget_paise": 450000})

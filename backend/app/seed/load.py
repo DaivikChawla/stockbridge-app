@@ -1,4 +1,4 @@
-"""Load the Patiala demo route into the database (synthetic data).
+"""Load the Bengaluru demo route (Jayanagar to JP Nagar) into the database (synthetic data).
 
     uv run python -m app.seed.load            # uses DATABASE_URL; today = the real date (IST)
     uv run python -m app.seed.load --today 2026-12-12
@@ -54,26 +54,28 @@ def sid(kind: str, key: str) -> uuid.UUID:
     return uuid.uuid5(NS, f"{kind}:{key}")
 
 
+# The id slugs are kept from the first (Patiala) seed on purpose: a new slug would make the next reset create a second
+# demo tenant and strand the old rows and the signed-in demo phones. Nobody sees them.
 DISTRIBUTOR_ID = sid("distributor", "gupta-patiala")
 ROUTE_ID = sid("route", "patiala-4")
-DEPOT = (30.339800, 76.386900)  # Patiala, near Leela Bhawan (synthetic depot)
+DEPOT = (12.898500, 77.570000)  # Bengaluru, JP Nagar 6th Phase (synthetic depot)
 
 # Shop details for the 8 prototype shops (positions come from demo_data) and 2 more on the route.
 SHOP_INFO = {
-    "sharma": ("kirana", "Tripuri Town, Patiala", ["en", "hi"], "Ramesh Sharma"),
-    "bansal": ("kirana", "Leela Bhawan Market, Patiala", ["hi", "en"], "Sunil Bansal"),
-    "school": ("provision store", "School Road, near Model Town, Patiala", ["en", "hi"], "Harjit Kaur"),
-    "gill": ("provision store", "Sanauri Adda, Patiala", ["en"], "Balwinder Gill"),
-    "arora": ("kirana", "Adalat Bazaar, Patiala", ["hi", "en"], "Vijay Arora"),
-    "verma": ("mart", "Urban Estate Phase 2, Patiala", ["hi", "en"], "Anil Verma"),
-    "sethi": ("kirana", "Bhupindra Road, Patiala", ["en", "hi"], "Manpreet Sethi"),
-    "kaur": ("provision store", "Gurbax Colony, Patiala", ["en"], "Jaswinder Kaur"),
-    "dhillon": ("kirana", "Rajpura Road, Patiala", ["en"], "Kuldeep Dhillon"),
-    "goyal": ("mart", "Sirhind Road, Patiala", ["hi", "en"], "Pankaj Goyal"),
+    "sharma": ("mart", "JP Nagar 3rd Phase, Bengaluru", ["en", "hi"], "Ravi Kumar"),
+    "bansal": ("provision store", "JP Nagar 4th Phase, Bengaluru", ["en", "hi"], "Manjunath Gowda"),
+    "school": ("provision store", "JP Nagar 2nd Phase, Bengaluru", ["en", "hi"], "Farooq Ahmed"),
+    "gill": ("provision store", "Dollars Colony, JP Nagar 4th Phase, Bengaluru", ["en"], "Venkatesh Murthy"),
+    "arora": ("kirana", "Bannerghatta Road, near JP Nagar 2nd Phase, Bengaluru", ["hi", "en"], "Mahaveer Jain"),
+    "verma": ("kirana", "Jayanagar 7th Block, Bengaluru", ["hi", "en"], "Basavaraj Patil"),
+    "sethi": ("kirana", "Jayanagar 4th Block, Bengaluru", ["en", "hi"], "Suresh Reddy"),
+    "kaur": ("provision store", "Jayanagar 4th T Block, Bengaluru", ["en"], "Kavitha Rao"),
+    "dhillon": ("kirana", "BTM 2nd Stage, off Bannerghatta Road, Bengaluru", ["en"], "Shivakumar B"),
+    "goyal": ("mart", "Jayanagar 3rd Block, Bengaluru", ["hi", "en"], "Sanjay Agarwal"),
 }
 EXTRA_SHOPS = [  # (key, name, x km, y km, weekly budget ₹)
-    ("dhillon", "Dhillon Kiryana Store", 4.6, 2.6, 5000),
-    ("goyal", "Goyal Super Mart", 0.2, 4.4, 10000),
+    ("dhillon", "Balaji Kirana", 4.6, 2.6, 5000),
+    ("goyal", "Brindavan Super Mart", 0.2, 4.4, 10000),
 ]
 # Long-dated stock at the extra shops: beyond the 90-day horizon, so the agent's story is unchanged.
 EXTRA_LOTS = [  # (key, shop, item, batch, qty, expiry offset days)
@@ -90,11 +92,12 @@ EXTRA_RATES = [("dhillon", "tata_tea_premium_250", 0.30), ("dhillon", "fortune_s
                ("goyal", "good_knight_refill", 0.15), ("goyal", "parachute_100", 0.20)]
 
 STAFF = [  # (key, name, phone, role, helper_org)
-    ("admin", "Rakesh Gupta", "+919000000001", Role.distributor_admin, None),
-    ("accountant", "Neha Malhotra", "+919000000002", Role.accountant, None),
-    ("driver", "Gurpreet Singh", "+919000000003", Role.delivery_partner, None),
-    ("cafe_helper", "Amandeep Kaur", "+919000000004", Role.helper, "JanAI Café, Rajpura Road"),
+    ("admin", "Nanda Kumar", "+919000000001", Role.distributor_admin, None),
+    ("accountant", "Priya Nair", "+919000000002", Role.accountant, None),
+    ("driver", "Imran Pasha", "+919000000003", Role.delivery_partner, None),
+    ("cafe_helper", "Shalini M", "+919000000004", Role.helper, "JanAI Café, Jayanagar 9th Block"),
 ]
+ROUTE_NAME = "Route 4, Jayanagar to JP Nagar"
 CAFE_HELPER_SHOPS = ["dhillon", "goyal"]
 DEMO_PHONES = ["sharma", "bansal", "school"]  # the shops on the demo phones get mic + notification consent
 TEXT_VERSION = {"microphone": "mic-v1", "notification_access": "notif-v1", "data_use": "data-v1"}
@@ -161,7 +164,8 @@ async def load_demo(session: AsyncSession, today: date | None = None) -> dict[st
     policy = {"return_window_days": 30, "min_sell_days": 7, "lead_days": 2, "clearance_discount": 0.6,
               "rate_window_days": 28, "horizon_days": 90}
     if dist is None:
-        dist = Distributor(id=DISTRIBUTOR_ID, name="Gupta Distributors (synthetic)", city="Patiala")
+        dist = Distributor(id=DISTRIBUTOR_ID, name="Nandi Distributors (synthetic)", city="Bengaluru")
+    dist.name, dist.city = "Nandi Distributors (synthetic)", "Bengaluru"
     dist.gstin, dist.policy, dist.is_synthetic = None, policy, True
     dist.doc_seq = {"CN": 101, "INV": 101, "CLR": 101, "CLM": 101}
     session.add(dist)
@@ -169,9 +173,9 @@ async def load_demo(session: AsyncSession, today: date | None = None) -> dict[st
 
     route = await session.get(Route, ROUTE_ID)
     if route is None:
-        route = Route(id=ROUTE_ID, distributor_id=DISTRIBUTOR_ID, name="Patiala Route 4", depot_lat=DEPOT[0],
+        route = Route(id=ROUTE_ID, distributor_id=DISTRIBUTOR_ID, name=ROUTE_NAME, depot_lat=DEPOT[0],
                       depot_lng=DEPOT[1])
-    route.name, route.depot_lat, route.depot_lng = "Patiala Route 4", DEPOT[0], DEPOT[1]
+    route.name, route.depot_lat, route.depot_lng = ROUTE_NAME, DEPOT[0], DEPOT[1]
     route.visit_days, route.twin_today = [2, 4], today  # Tue and Thu
     session.add(route)
     await session.flush()
@@ -285,7 +289,7 @@ async def _main(today: date | None) -> None:
         append_events(session, None, route, [await reset_event(session, route)])
         await session.commit()
     await dispose()
-    print("Seeded the Patiala demo route (synthetic):", ", ".join(f"{k} {v}" for k, v in counts.items()))
+    print("Seeded the Bengaluru demo route (synthetic):", ", ".join(f"{k} {v}" for k, v in counts.items()))
 
 
 if __name__ == "__main__":

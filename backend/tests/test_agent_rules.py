@@ -31,7 +31,7 @@ def test_next_visit_uses_route_days():
 def test_take_message_quotes_only_the_receivers_own_rate():
     text, params = ask_text("take", "take_back", 6, "Horlicks 500 g", "B2307", date(2027, 1, 22), 240, 240, 3.0,
                             date(2026, 12, 15))
-    assert "You sell about 3 a week" in text and "Sharma" not in text
+    assert "You sell about 3 a week" in text and "Sri Sai" not in text  # the giver (key sharma)
     assert params["weekly_sales"] == 3 and "credit_paise" not in params
 
 

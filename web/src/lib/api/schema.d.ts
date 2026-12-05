@@ -1147,7 +1147,7 @@ export interface paths {
         put?: never;
         /**
          * Reset Demo
-         * @description **Simulated** demo data: reload the Patiala route. Only in demo mode, only the demo distributor's admin.
+         * @description **Simulated** demo data: reload the Bengaluru demo route. Only in demo mode, only the demo distributor's admin.
          *
          *     Every route of the distributor is locked (in id order) for the one transaction, and each gets a
          *     `demo.reset` event so clients drop their caches and re-fetch.

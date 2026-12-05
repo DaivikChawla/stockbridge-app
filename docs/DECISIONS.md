@@ -176,7 +176,8 @@ Each entry: context, decision, consequences, status. A change to the stack or th
 Left on purpose:
 - the Gurmukhi words in the UPI notification filter, because other apps' notifications follow the phone's language;
 - the Gurmukhi digits in the answer number check (a safety net);
-- the synthetic eval generator's "veerji"/"te", which go at the next eval run with the NIM key.
+- the synthetic eval generator's "veerji"/"te", which go at the next eval run with the NIM key. (Gone in c2: they became
+  "boss"/"and", and the evals were re-run with the key.)
 
 ## ADR-021: Design v2 "paper world" and the st-bridge logo replace the p06/p07 look
 **Status.** Decided by Daivik on 5 Dec ("the design and logo are final … should be followed from now onwards"). On the same day he also chose a Bengaluru demo and a white delivery icon tile (below).
@@ -216,6 +217,11 @@ Left on purpose:
 - **Exploration:** the 19 directions, panels, logo rounds and the first render were removed from the tree. They are kept under the git tag `design-v2-exploration`.
 - **Still open:**
   - **Demo city (decided 5 Dec): Bengaluru.** The demo seed, AGENTS.md §6 and the docs move from Patiala to Bengaluru shops (Jayanagar to JP Nagar), in their own PR.
+    **Done in c2 (5 Dec):** the seed uses the design v2 boards' names (Sri Sai Super Mart at the counter, Manjunatha
+    Provisions, New Hira Provisions, Nandi Distributors, Route 4) on a Jayanagar to JP Nagar route, with the depot in
+    JP Nagar 6th Phase. Only names, addresses and the depot moved: the internal shop keys, the distributor and route id
+    slugs, positions, budgets, lots, products and MRPs are unchanged, so the agent's story and its numbers hold. GST
+    place of supply is Karnataka (29). Reasons: `docs/reviews/2026-12-05-c2-plan-decision.md`.
   - The logo ink `#1C2433` was aligned to the token ink `#1E2230`.
 
 ## ADR-022: Autopilot: Claude Code runs the remaining prompts and merges its own PRs

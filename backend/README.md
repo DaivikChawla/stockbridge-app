@@ -9,7 +9,7 @@ agent. Python 3.12 with [uv](https://docs.astral.sh/uv/). Run everything from th
 cp .env.example .env      # then fill in DATABASE_URL and JWT_SECRET (the comments say which Supabase string)
 uv sync
 uv run alembic upgrade head
-uv run python -m app.seed.load            # the Patiala demo route (synthetic); add --today 2026-12-12 to pin the day
+uv run python -m app.seed.load            # the Bengaluru demo route (synthetic); add --today 2026-12-12 to pin the day
 DEMO_MODE=true uv run uvicorn app.main:app --reload --port 8000
 ```
 
@@ -18,11 +18,11 @@ and the **simulated** OTP `123456` (demo mode only).
 
 | Seeded user | Phone | Role |
 |---|---|---|
-| Rakesh Gupta | +919000000001 | distributor_admin |
-| Neha Malhotra | +919000000002 | accountant |
-| Gurpreet Singh | +919000000003 | delivery_partner (Patiala Route 4) |
-| Amandeep Kaur | +919000000004 | helper, JanAI Café (Dhillon, Goyal) |
-| Owners of the 10 shops | +919000000101 … 110 | shop_owner (Sharma 101, Bansal 102, School Road 103, … Goyal 110) |
+| Nanda Kumar | +919000000001 | distributor_admin |
+| Priya Nair | +919000000002 | accountant |
+| Imran Pasha | +919000000003 | delivery_partner (Route 4, Jayanagar to JP Nagar) |
+| Shalini M | +919000000004 | helper, JanAI Café (Balaji, Brindavan) |
+| Owners of the 10 shops | +919000000101 … 110 | shop_owner (Sri Sai 101, Manjunatha 102, New Hira 103, … Brindavan 110) |
 
 All of it is synthetic. The numbers are not real people's.
 
@@ -63,11 +63,11 @@ Without `TEST_DATABASE_URL` the 30 pure tests run and the 86 database tests are 
 |---|---|
 | `test_migrations.py` | upgrade → `alembic check` → downgrade → upgrade; RLS on every table; composite keys block cross-tenant rows |
 | `test_auth.py` | simulated OTP, bad and expired tokens; role, status and scope come from the database, not the token |
-| `test_privacy.py` | Bansal can't read Sharma's sales, stock or consents by any route (ids, guesses, cursors, writes); per-role field checks |
+| `test_privacy.py` | Manjunatha can't read Sri Sai's sales, stock or consents by any route (ids, guesses, cursors, writes); per-role field checks |
 | `test_tenancy.py` | a second distributor with the same slugs sees nothing of the first; the tenant guard filters an unfiltered query |
 | `test_api.py` | every endpoint, the import, idempotent retries, stock counts applied or flagged, outbox events, demo reset |
 | `test_seed_twin.py` | the seed, and the twin loaded from the database tells the prototype's story (₹5,018 at risk) |
-| `test_realtime.py` | a real server: who may open which stream; Bansal never gets Sharma's events, live or replayed; resume without gaps; `resync`; seq order under concurrent writes; eviction on scope change; SSE |
+| `test_realtime.py` | a real server: who may open which stream; Manjunatha never gets Sri Sai's events, live or replayed; resume without gaps; `resync`; seq order under concurrent writes; eviction on scope change; SSE |
 | `test_projection.py` | each audience's slice of every event type; drivers get allow-listed fields only; unknown types send nothing |
 | `test_push.py` | device registration; a push reaches only the addressed shop's phones; data-only, ids and a deep link |
 | `test_idempotency.py` | every write takes `Idempotency-Key`; retries and concurrent duplicates happen once; purge |

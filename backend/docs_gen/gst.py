@@ -3,15 +3,15 @@
 HSN headings and rates are per catalogue category, as we read the rates after the September 2025 rate change
 (CBIC notification 9/2025-Central Tax (Rate), in force from 22 Sep 2025). A category can hold items with
 different HSN codes (staples: salt, atta, sugar), so those show "HSN per item" for the accountant. Prices in the
-catalogue are tax-inclusive, so the taxable value is backed out of the amount. Intra-state (Punjab) supply:
+catalogue are tax-inclusive, so the taxable value is backed out of the amount. Intra-state (Karnataka) supply:
 CGST and SGST, half each.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-STATE = "Punjab"
-STATE_CODE = "03"
+STATE = "Karnataka"
+STATE_CODE = "29"
 SOURCE = "Indicative: HSN and rates to be checked by the accountant (CBIC notification 9/2025-CT(Rate))."
 
 # category -> (HSN heading or None when it varies per item, GST rate %)

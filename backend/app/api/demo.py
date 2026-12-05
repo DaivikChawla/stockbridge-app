@@ -36,7 +36,7 @@ router = APIRouter(prefix="/v1")
              responses=responses(401, 403, 404))
 async def reset_demo(request: Request, today: date | None = None, idempotency_key: IdempotencyKey = None,
                      p: Principal = Depends(principal)) -> DemoResetOut:
-    """**Simulated** demo data: reload the Patiala route. Only in demo mode, only the demo distributor's admin.
+    """**Simulated** demo data: reload the Bengaluru demo route. Only in demo mode, only the demo distributor's admin.
 
     Every route of the distributor is locked (in id order) for the one transaction, and each gets a
     `demo.reset` event so clients drop their caches and re-fetch.

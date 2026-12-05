@@ -122,7 +122,7 @@ export function TwinPage() {
   );
 }
 
-/** "Live · 10:47 Sharma General Store sold 3 Parle-G": the newest sale on the route, as it arrives. */
+/** "Live · 10:47 Sri Sai Super Mart sold 3 Parle-G": the newest sale on the route, as it arrives. */
 function LastSale({ names, shopName }: { names: Record<string, string>; shopName: (id: string) => string }) {
   const t = useTranslations("live");
   const locale = useLocale() as Locale;

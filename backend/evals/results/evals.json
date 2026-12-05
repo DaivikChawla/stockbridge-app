@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-05T09:36:26+00:00",
-  "git_sha": "b7e88b9",
+  "generated_at": "2026-12-05T10:19:57+00:00",
+  "git_sha": "723387a",
   "sources": {
     "synthetic": "synthetic simulation",
     "team_script_text": "team-written script text, no speech",
@@ -33,6 +33,14 @@
           "unit": "bills",
           "source": "team_script_text",
           "n": 30
+        },
+        {
+          "key": "script_saved_correct_llm",
+          "label": "Script lines saved correct (LLM parser)",
+          "value": 22,
+          "unit": "bills",
+          "source": "team_script_text",
+          "n": 30
         }
       ]
     },
@@ -40,8 +48,8 @@
       "id": "capture",
       "status": "measured",
       "label": "300 synthetic counter conversations",
-      "llm_kept_from_last_run": true,
-      "llm_measured_at": "2026-11-28T07:44:26+00:00",
+      "llm_kept_from_last_run": false,
+      "llm_measured_at": "2026-12-05T10:19:49+00:00",
       "metrics": [
         {
           "key": "capture_silent_wrong_rules",
@@ -70,7 +78,7 @@
         {
           "key": "capture_silent_wrong_llm",
           "label": "UPI bills saved wrong without warning, LLM parser + checksum",
-          "value": 1,
+          "value": 2,
           "unit": "bills",
           "source": "synthetic",
           "n": 224
@@ -78,7 +86,7 @@
         {
           "key": "capture_wrong_no_checksum_llm",
           "label": "UPI bills wrong without the checksum, LLM parser",
-          "value": 106,
+          "value": 101,
           "unit": "bills",
           "source": "synthetic",
           "n": 224
@@ -86,7 +94,7 @@
         {
           "key": "capture_item_f1_llm",
           "label": "Item F1, LLM parser",
-          "value": 0.77,
+          "value": 0.79,
           "unit": "ratio",
           "source": "synthetic",
           "n": 300
@@ -94,7 +102,7 @@
         {
           "key": "capture_llm_latency_p50",
           "label": "LLM parse latency, p50",
-          "value": 1068.4,
+          "value": 1618.1,
           "unit": "ms",
           "source": "synthetic",
           "n": 300

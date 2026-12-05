@@ -1396,7 +1396,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         route_id: { type: string, format: uuid }
-        name: { type: string, examples: [Sharma General Store] }
+        name: { type: string, examples: [Sri Sai Super Mart] }
         shop_type: { type: string }
         address: { type: string }
         lat: { type: number }
@@ -1567,7 +1567,7 @@ components:
       required: [id, name, visit_days]
       properties:
         id: { type: string, format: uuid }
-        name: { type: string, examples: [Patiala Route 4] }
+        name: { type: string, examples: ["Route 4, Jayanagar to JP Nagar"] }
         visit_days:
           type: array
           items: { type: integer, minimum: 1, maximum: 7 }

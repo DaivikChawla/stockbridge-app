@@ -40,8 +40,8 @@ from evals.cache import Store, key, percentile
 from speech import llm
 
 NUM_WORDS = {1: ["ek", "1", ""], 2: ["do", "2"], 3: ["teen", "3"], 4: ["char", "4"], 5: ["paanch", "5"]}
-PREFIX = ["", "bhaiya ", "veerji ", "uncle ", "bhai sahab ", "sun na "]
-JOIN = [" ", " aur ", " te ", ", ", " fir "]
+PREFIX = ["", "bhaiya ", "boss ", "uncle ", "bhai sahab ", "sun na "]
+JOIN = [" ", " aur ", " and ", ", ", " fir "]
 SUFFIX = ["", " dena", " de do", " dedo ji", " please", " jaldi"]
 NOISE = ["haan ji haan", "breaking news aaj ka mausam", "kitne hue", "change hai?", "arre suno"]
 SELLABLE = [it for it in ITEMS if it.id != "bread_400"]

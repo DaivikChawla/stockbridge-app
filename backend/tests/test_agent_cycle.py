@@ -79,7 +79,8 @@ async def test_a3_acts_on_the_right_phones_and_systems(seeded, client, login):
     for e in evs:
         assert [a for a in e.audiences if a.startswith("shop:")] == [f"shop:{e.payload['shop_id']}"]
         if e.payload["kind"] == "take":
-            assert "Sharma" not in str(e.payload)  # the giver's name and rates never reach a receiver
+            # The givers' names (keys sharma, gill, verma) and rates never reach a receiver.
+            assert not any(g in str(e.payload) for g in ("Sri Sai", "Sri Lakshmi", "Basava")), e.payload
     # Bansal's inbox shows only Bansal's requests.
     bh = await login(BANSAL_OWNER)
     inbox = (await client.get(f"/v1/shops/{BANSAL}/requests", headers=bh)).json()["items"]

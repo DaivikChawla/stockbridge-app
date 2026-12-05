@@ -73,7 +73,7 @@
     "verify": "Sign in",
     "changePhone": "Change number",
     "simulatedOtp": "Simulated OTP",
-    "demoHint": "Demo: Rakesh Gupta (admin) 9000000001 or Neha Malhotra (accountant) 9000000002, code 123456.",
+    "demoHint": "Demo: Nanda Kumar (admin) 9000000001 or Priya Nair (accountant) 9000000002, code 123456.",
     "badPhone": "Enter a 10-digit mobile number.",
     "badCode": "That code didn't work. Check it and try again.",
     "notAllowed": "This dashboard is for the distributor's office. Shop owners and drivers use the phone apps.",

@@ -1,6 +1,6 @@
 """Tenancy: two distributors with the same item slugs and route names never see each other.
 
-The second distributor (Ludhiana) is built through the API by its own admin, so every write path is used.
+The second distributor (Mysuru) is built through the API by its own admin, so every write path is used.
 """
 import io
 import uuid
@@ -10,6 +10,7 @@ import pytest
 from sqlmodel import select
 
 from app.models.tables import AppUser, CatalogueItem, Distributor, Lot, Route, Shop
+from app.seed.load import ROUTE_NAME
 from tests.demo_ids import ADMIN, BANSAL_OWNER, DISTRIBUTOR_ID, ROUTE_ID, SHARMA, SHARMA_LOT, SHARMA_SALE
 
 pytestmark = pytest.mark.db
@@ -20,22 +21,22 @@ OTHER_OWNER = "+919111100002"
 
 @pytest.fixture
 async def other(seeded, client, login):
-    """A second tenant: Ludhiana distributor, a route also called 'Patiala Route 4', item `surf_20`, one shop."""
+    """A second tenant: Mysuru distributor, a route with the demo route's exact name, item `surf_20`, one shop."""
     from app.db import sessionmaker
 
     d = uuid.uuid4()
     async with sessionmaker()() as s:
-        s.add(Distributor(id=d, name="Singla Traders", city="Ludhiana"))
+        s.add(Distributor(id=d, name="Chamundi Traders", city="Mysuru"))
         await s.flush()
         s.add(AppUser(distributor_id=d, phone=OTHER_ADMIN, name="Other admin", role="distributor_admin"))
-        s.add(Route(id=(r := uuid.uuid4()), distributor_id=d, name="Patiala Route 4", depot_lat=30.9, depot_lng=75.85))
+        s.add(Route(id=(r := uuid.uuid4()), distributor_id=d, name=ROUTE_NAME, depot_lat=12.31, depot_lng=76.65))
         await s.commit()
     h = await login(OTHER_ADMIN)
     shop = (await client.post("/v1/shops", headers=h, json={
-        "route_id": str(r), "name": "Mittal Store", "shop_type": "kirana", "address": "Ghumar Mandi, Ludhiana",
-        "lat": 30.91, "lng": 75.84, "weekly_budget_paise": 500000})).json()
+        "route_id": str(r), "name": "Siddappa Stores", "shop_type": "kirana", "address": "Devaraja Market, Mysuru",
+        "lat": 12.31, "lng": 76.65, "weekly_budget_paise": 500000})).json()
     owner = (await client.post("/v1/users", headers=h, json={
-        "phone": OTHER_OWNER, "name": "Mittal", "role": "shop_owner", "shop_ids": [shop["id"]]})).json()
+        "phone": OTHER_OWNER, "name": "Siddappa", "role": "shop_owner", "shop_ids": [shop["id"]]})).json()
     item = await client.post("/v1/catalogue/items", headers=h, json={
         "id": "surf_20", "name": "Surf Excel", "pack": "₹20 pack", "category": "home care", "mrp_paise": 2000,
         "unit_cost_paise": 1700, "shelf_life_days": 540, "local_names": {"hi": ["सर्फ़"]}})

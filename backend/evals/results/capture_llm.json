@@ -4,19 +4,19 @@
   "parser": "llm",
   "upi_sales": 224,
   "cash_sales": 76,
-  "auto_saved_correct": 135,
-  "saved_after_one_tap": 5,
-  "saved_silently_wrong": 1,
+  "auto_saved_correct": 141,
+  "saved_after_one_tap": 3,
+  "saved_silently_wrong": 2,
   "saved_wrong_after_tap": 0,
-  "flagged_for_owner": 83,
+  "flagged_for_owner": 78,
   "cash_nothing_heard": 0,
-  "cash_confirmed_correct": 46,
-  "cash_confirmed_wrong": 30,
-  "item_precision": 0.987,
-  "item_recall": 0.632,
-  "item_f1": 0.77,
-  "baseline_no_checksum_wrong_bills_upi": 106,
-  "parser_fallbacks_to_rules": 3,
+  "cash_confirmed_correct": 49,
+  "cash_confirmed_wrong": 27,
+  "item_precision": 0.988,
+  "item_recall": 0.658,
+  "item_f1": 0.79,
+  "baseline_no_checksum_wrong_bills_upi": 101,
+  "parser_fallbacks_to_rules": 47,
   "examples": [
     {
       "heard": "ek surf aur ek colgate paste",
@@ -47,7 +47,7 @@
       "correct": true
     },
     {
-      "heard": "bhai sahab char good day te char good day de do",
+      "heard": "bhai sahab char good day and char good day de do",
       "paid": 120,
       "status": "mismatch",
       "taps": 0,
@@ -77,9 +77,9 @@
   ],
   "llm_model": "nvidia/nemotron-3.5-bolt-e4b",
   "llm_answers": 300,
-  "llm_latency_ms_p50": 1068.4,
-  "llm_latency_ms_p95": 1518.4,
-  "llm_over_production_timeout": 2,
+  "llm_latency_ms_p50": 1618.1,
+  "llm_latency_ms_p95": 2538.8,
+  "llm_over_production_timeout": 45,
   "llm_live_calls_this_run": 0,
-  "measured_at": "2026-11-28T07:44:26+00:00"
+  "measured_at": "2026-12-05T10:19:49+00:00"
 }

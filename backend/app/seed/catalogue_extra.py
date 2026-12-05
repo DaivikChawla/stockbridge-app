@@ -1,7 +1,7 @@
 """The rest of the demo distributor's catalogue (database seed only), plus local names for every item.
 
 The 18 items in catalogue.py stay the capture evals' fixed catalogue, so their published numbers hold.
-These 26 are real Indian products a Patiala kirana stocks. MRPs are **indicative**: printed prices change,
+These 26 are real Indian products a Bengaluru kirana stocks. MRPs are **indicative**: printed prices change,
 and they are rounded to what the packs carried in 2026. All money here is in paise.
 """
 from __future__ import annotations

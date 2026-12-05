@@ -123,6 +123,7 @@ def capture_section(rules: dict, llm_res: dict | None) -> list[str]:
     cols = ["Rule parser + checksum"] + (["LLM parser + checksum"] if llm_res else [])
     rows = [
         ("UPI bills saved automatically, correct", "auto_saved_correct", f"/ {upi}"),
+        ("UPI bills saved correct after one owner tap", "saved_after_one_tap", f"/ {upi}"),
         ("UPI bills saved **wrong without warning**", "saved_silently_wrong", f"/ {upi}"),
         ("UPI bills wrong after an owner tap", "saved_wrong_after_tap", f"/ {upi}"),
         ("UPI bills flagged for the owner (amount didn't add up, or nothing heard)", "flagged_for_owner",
@@ -134,9 +135,8 @@ def capture_section(rules: dict, llm_res: dict | None) -> list[str]:
     ]
     out = [f"### Sale capture: {rules['n']} synthetic counter conversations ({SYN})", "",
            f"Seed {rules['seed']}: {upi} paid by UPI, {rules['cash_sales']} in cash. Romanised Hindi and English with "
-           "filler words, background chatter and 8% of item words with a letter dropped (a few Punjabi filler words, "
-           "\"veerji\" and \"te\", stay from the first generator so the LLM column stays comparable until it is "
-           "re-run). The sentences are built from the same names the parsers know, so this measures parsing and the "
+           "filler words, background chatter and 8% of item words with a letter dropped. The sentences are built "
+           "from the same names the parsers know, so this measures parsing and the "
            "checksum, **not speech recognition**.", "",
            "| | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
     for label, k, suffix in rows:
@@ -156,8 +156,9 @@ def capture_section(rules: dict, llm_res: dict | None) -> list[str]:
                 f"{get_settings().llm_timeout_s:g} s timeout; as in the app, those sales used the rule parser. "
                 f"Fallbacks to the rule parser in the eval itself: {llm_res.get('parser_fallbacks_to_rules')}.", "",
                 "What it shows: the LLM parser often drops the quantity (\"do bournvita\" comes back as 1), so "
-                "the amount doesn't add up and the sale is flagged rather than saved wrong. The checksum keeps silent "
-                "errors at the same level for both parsers. Cash sales have no amount to check, so a dropped quantity "
+                "the amount doesn't add up and the sale is flagged rather than saved wrong. With the checksum, silent "
+                f"errors stay at {rules['saved_silently_wrong']} (rules) and {llm_res['saved_silently_wrong']} (LLM) "
+                f"of {upi} UPI bills. Cash sales have no amount to check, so a dropped quantity "
                 "there reaches the owner's confirm screen as a wrong bill; the owner must catch it."]
         if llm_res.get("kept_from_last_run"):
             out += ["", f"_LLM column kept from the last run with a key ({llm_res.get('measured_at', 'date unknown')}); "
@@ -189,6 +190,9 @@ def script_section(st: dict) -> list[str]:
             b = a["by_language"][lang]
             cells.append(f"{p} {b['saved_auto_correct'] + b['saved_after_taps_correct']}/{b['clips']}")
         out.append(f"- {lang}: " + ", ".join(cells))
+    if "answered_by_llm" in parsers.get("llm", {}):
+        out += ["", f"LLM column: the model answered {parsers['llm']['answered_by_llm']} of {st['lines']} lines; the "
+                "others went past the app's timeout or failed and used the rule parser, as in the app."]
     out += ["", "What it shows: on Devanagari lines the rule parser misses names the catalogue doesn't list in that "
             "word order (\"सर्फ़ बड़ा\" is listed only as \"बड़ा सर्फ़\"); on English lines it misses \"Lay's\" written with "
             "an apostrophe (the catalogue says \"lays\"). The fix is more names from field notes, not from these lines. "

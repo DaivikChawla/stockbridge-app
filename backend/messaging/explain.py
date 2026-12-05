@@ -138,10 +138,11 @@ def words(text: str) -> list[str]:
 
 
 def name_tokens(names: list[str]) -> set[str]:
+    """The distinctive words of each shop name. Three letters is enough ("Sri Sai Super Mart" is only "sai")."""
     out = set()
     for n in names:
         for w in words(n):
-            if len(w) >= 4 and w not in GENERIC:
+            if len(w) >= 3 and w not in GENERIC:
                 out.add(w)
     return out
 

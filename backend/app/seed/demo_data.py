@@ -1,38 +1,46 @@
-"""A sample route for the demo: 8 shops on one Patiala distributor route (synthetic data).
+"""A sample route for the demo: 8 shops on one Bengaluru distributor route, Jayanagar to JP Nagar (synthetic data).
 
 The numbers are made up but shaped like a real route: a few slow shops holding stock that
 won't sell, faster shops nearby that will run out, one lot past the return window, and one
 lot too close to expiry to move.
+
+The shop keys (`sharma`, `bansal`, ...) are internal slugs kept from the first prototype: they seed the database
+ids (`app.seed.load.sid`) and the tests, and nobody sees them. The names people see are the second field:
+
+    sharma  Sri Sai Super Mart (the counter on the demo S24)   arora  Mahaveer Kirana
+    bansal  Manjunatha Provisions                              verma  Basava General Stores
+    school  New Hira Provisions                                sethi  Ganesh Kirana
+    gill    Sri Lakshmi Stores                                 kaur   Raghavendra Stores
 """
 from __future__ import annotations
 
 from twin.twin import Lot, Policy, RouteTwin, Shop
 
 SHOPS = [
-    Shop("sharma", "Sharma General Store", 1.0, 1.2, 6000),
-    Shop("bansal", "Bansal Kirana", 2.1, 0.8, 8000, spent_this_week=6240),
-    Shop("school", "School Road Store", 2.6, 2.0, 5000),
-    Shop("gill", "Gill Stores", 3.5, 0.4, 7000),
-    Shop("arora", "Arora Kirana", 4.0, 1.5, 6000),
-    Shop("verma", "Verma Mart", 0.6, 3.0, 9000),
-    Shop("sethi", "Sethi General Store", 1.4, 3.6, 6000),
-    Shop("kaur", "Kaur Provision Store", 3.0, 3.2, 5000),
+    Shop("sharma", "Sri Sai Super Mart", 1.0, 1.2, 6000),
+    Shop("bansal", "Manjunatha Provisions", 2.1, 0.8, 8000, spent_this_week=6240),
+    Shop("school", "New Hira Provisions", 2.6, 2.0, 5000),
+    Shop("gill", "Sri Lakshmi Stores", 3.5, 0.4, 7000),
+    Shop("arora", "Mahaveer Kirana", 4.0, 1.5, 6000),
+    Shop("verma", "Basava General Stores", 0.6, 3.0, 9000),
+    Shop("sethi", "Ganesh Kirana", 1.4, 3.6, 6000),
+    Shop("kaur", "Raghavendra Stores", 3.0, 3.2, 5000),
 ]
 
 # (shop, item, units per day)
 RATES = [
-    # Horlicks: Sharma sells none, Bansal and School Road sell steadily.
+    # Horlicks: Sri Sai sells none, Manjunatha and New Hira sell steadily.
     ("sharma", "horlicks_500", 0.0), ("bansal", "horlicks_500", 0.43), ("school", "horlicks_500", 0.21),
     ("gill", "horlicks_500", 0.05), ("kaur", "horlicks_500", 0.10),
-    # Good Day ₹20: slow at Sharma, fast at Bansal.
+    # Good Day ₹20: slow at Sri Sai, fast at Manjunatha.
     ("sharma", "goodday_20", 0.29), ("bansal", "goodday_20", 1.7), ("arora", "goodday_20", 0.6),
     # Bread: sells but the lot is about to expire.
     ("sharma", "bread_400", 2.0), ("bansal", "bread_400", 3.0),
-    # Bournvita: Gill is slow, Arora and Kaur sell.
+    # Bournvita: Sri Lakshmi is slow, Mahaveer and Raghavendra sell.
     ("gill", "bournvita_500", 0.05), ("arora", "bournvita_500", 0.40), ("kaur", "bournvita_500", 0.15),
-    # Dettol: Verma overstocked, Sethi sells.
+    # Dettol: Basava overstocked, Ganesh sells.
     ("verma", "dettol_75", 0.10), ("sethi", "dettol_75", 0.50), ("kaur", "dettol_75", 0.20),
-    # Everyday counter items at Sharma (used by the shop-app demo).
+    # Everyday counter items at Sri Sai (used by the shop-app demo).
     ("sharma", "parle_g_10", 3.0), ("sharma", "parle_g_50", 0.2), ("sharma", "surf_10", 1.0), ("sharma", "surf_20", 0.6),
     ("sharma", "maggi_14", 2.5), ("sharma", "goodday_10", 1.2), ("sharma", "lays_10", 2.0), ("sharma", "dairymilk_10", 1.5),
     ("sharma", "tata_salt_1kg", 0.8),
@@ -73,5 +81,5 @@ def build() -> RouteTwin:
     shops = {s.id: copy.deepcopy(s) for s in SHOPS}
     lots = [copy.deepcopy(l) for l in LOTS]
     rates = {(s, i): r for s, i, r in RATES}
-    return RouteTwin("Gupta Distributors · Patiala Route 4", (0.0, 0.0), shops, lots, rates,
+    return RouteTwin("Nandi Distributors · Route 4, Jayanagar to JP Nagar", (0.0, 0.0), shops, lots, rates,
                      policy=Policy(clearance_discount=0.6))

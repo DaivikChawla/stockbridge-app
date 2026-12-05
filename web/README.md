@@ -9,7 +9,7 @@ pnpm install
 pnpm dev                         # http://localhost:3000 (copies the MapLibre worker into public/vendor first)
 ```
 The API must be running in demo mode (`backend/README.md`): `DEMO_MODE=true uv run uvicorn app.main:app --port 8000`.
-Sign in with **Rakesh Gupta (admin) 9000000001** or **Neha Malhotra (accountant) 9000000002** and the **simulated** OTP `123456`.
+Sign in with **Nanda Kumar (admin) 9000000001** or **Priya Nair (accountant) 9000000002** and the **simulated** OTP `123456`.
 
 ## Gates and tests
 ```bash

@@ -24,7 +24,7 @@ On branch p26-delivery-confirm:
    - Posts stop.confirmed with an idempotency key (outbox if offline).
 2. Live re-plan:
    - on route.updated, animate the list re-order (shared elements, springs) and the map markers;
-   - show a plain-language reason ("Bansal Kirana took only 3; Stop 5 added");
+   - show a plain-language reason ("Manjunatha Provisions took only 3; Stop 5 added");
    - never lose the driver's in-progress stop.
 3. Exceptions: shop closed, count mismatch, owner refuses. Each posts an exception that the agent handles (re-plan for the next route day) and appears on the dashboard.
 4. Documents to hand over: show the credit note / clearance bill PDF; mark it as handed over.

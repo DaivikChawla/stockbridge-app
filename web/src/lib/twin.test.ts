@@ -4,14 +4,14 @@ import type { MoveOut, RouteTwinOut } from "@/lib/api/types";
 
 import { buildGrid, dailySeries, kpis, lotState, weekOf, worst } from "./twin";
 
-const SHARMA = "s1";
-const BANSAL = "s2";
-const KAUR = "s3";
+const SRI_SAI = "s1";
+const MANJUNATHA = "s2";
+const RAGHAVENDRA = "s3";
 
 function lot(p: Partial<RouteTwinOut["lots"][number]>): RouteTwinOut["lots"][number] {
   return {
     lot_id: crypto.randomUUID(),
-    shop_id: SHARMA,
+    shop_id: SRI_SAI,
     item_id: "bread_400",
     item_name: "Bread",
     pack: "400 g",
@@ -27,30 +27,30 @@ function lot(p: Partial<RouteTwinOut["lots"][number]>): RouteTwinOut["lots"][num
   };
 }
 
-/** A slice of the seed story (synthetic): Sharma's bread refused, Sharma's Good Day won't sell, Bansal running out. */
+/** A slice of the seed story (synthetic): Sri Sai's bread refused, Sri Sai's Good Day won't sell, Manjunatha running out. */
 const twin: RouteTwinOut = {
   route_id: "r",
   today: "2026-11-27",
   policy: { return_window_days: 30, min_sell_days: 7, lead_days: 2, clearance_discount: 0.6, rate_window_days: 28, horizon_days: 90 },
   shops: [
-    { shop_id: KAUR, name: "Kaur Provision Store", sharing: false },
-    { shop_id: SHARMA, name: "Sharma General Store", sharing: true },
-    { shop_id: BANSAL, name: "Bansal Kirana", sharing: true },
+    { shop_id: RAGHAVENDRA, name: "Raghavendra Stores", sharing: false },
+    { shop_id: SRI_SAI, name: "Sri Sai Super Mart", sharing: true },
+    { shop_id: MANJUNATHA, name: "Manjunatha Provisions", sharing: true },
   ],
   lots: [
     lot({ risk: "claim", unsold_before_expiry: 8, value_at_risk_paise: 27200 }),
     lot({ item_id: "goodday_20", item_name: "Good Day", pack: "₹20", batch_code: "G0418", days_to_expiry: 28, expiry_on: "2026-12-25", qty: 20, risk: "clearance", unsold_before_expiry: 13, value_at_risk_paise: 22100 }),
-    lot({ shop_id: BANSAL, item_id: "goodday_20", item_name: "Good Day", pack: "₹20", batch_code: "G0422", days_to_expiry: 43, qty: 3 }),
+    lot({ shop_id: MANJUNATHA, item_id: "goodday_20", item_name: "Good Day", pack: "₹20", batch_code: "G0422", days_to_expiry: 43, qty: 3 }),
   ],
   cells: [
-    { shop_id: SHARMA, item_id: "bread_400", stock: 12, rate_per_day: 2, days_of_cover: 6, running_out: false },
-    { shop_id: SHARMA, item_id: "goodday_20", stock: 20, rate_per_day: 0.29, days_of_cover: 69, running_out: false },
-    { shop_id: BANSAL, item_id: "goodday_20", stock: 3, rate_per_day: 1.7, days_of_cover: 1.8, running_out: true },
-    { shop_id: BANSAL, item_id: "bread_400", stock: 0, rate_per_day: 3, days_of_cover: 0, running_out: true },
+    { shop_id: SRI_SAI, item_id: "bread_400", stock: 12, rate_per_day: 2, days_of_cover: 6, running_out: false },
+    { shop_id: SRI_SAI, item_id: "goodday_20", stock: 20, rate_per_day: 0.29, days_of_cover: 69, running_out: false },
+    { shop_id: MANJUNATHA, item_id: "goodday_20", stock: 3, rate_per_day: 1.7, days_of_cover: 1.8, running_out: true },
+    { shop_id: MANJUNATHA, item_id: "bread_400", stock: 0, rate_per_day: 3, days_of_cover: 0, running_out: true },
   ],
   daily: [
-    { shop_id: SHARMA, item_id: "bread_400", day: "2026-11-27", qty: 3 },
-    { shop_id: SHARMA, item_id: "bread_400", day: "2026-11-20", qty: 2 },
+    { shop_id: SRI_SAI, item_id: "bread_400", day: "2026-11-27", qty: 3 },
+    { shop_id: SRI_SAI, item_id: "bread_400", day: "2026-11-20", qty: 2 },
   ],
   value_at_risk_paise: 49300,
   rates_shown: true,
@@ -75,26 +75,26 @@ describe("grid", () => {
   const grid = buildGrid(twin, { bread_400: "Bread 400 g" });
 
   it("lists sharing shops first, then by name, and every item on the route", () => {
-    expect(grid.shops.map((s) => s.name)).toEqual(["Bansal Kirana", "Sharma General Store", "Kaur Provision Store"]);
+    expect(grid.shops.map((s) => s.name)).toEqual(["Manjunatha Provisions", "Sri Sai Super Mart", "Raghavendra Stores"]);
     expect(grid.items.map((i) => i.id).sort()).toEqual(["bread_400", "goodday_20"]);
   });
 
   it("shows a sold-out item that still sells as running out", () => {
-    const g = grid.at(BANSAL, "bread_400");
+    const g = grid.at(MANJUNATHA, "bread_400");
     expect(g?.lots).toHaveLength(0);
     expect(g?.state).toBe("running_out");
   });
 
   it("colours a shop by its worst lot", () => {
-    expect(grid.shopState(SHARMA)).toBe("claim");
-    expect(grid.shopState(BANSAL)).toBe("running_out");
-    expect(grid.shopState(KAUR)).toBeNull();
+    expect(grid.shopState(SRI_SAI)).toBe("claim");
+    expect(grid.shopState(MANJUNATHA)).toBe("running_out");
+    expect(grid.shopState(RAGHAVENDRA)).toBeNull();
   });
 });
 
 describe("daily series", () => {
   it("fills 14 days ending on the route's day, today last", () => {
-    const s = dailySeries(twin, SHARMA, "bread_400");
+    const s = dailySeries(twin, SRI_SAI, "bread_400");
     expect(s).toHaveLength(14);
     expect(s[13]).toEqual({ day: "2026-11-27", qty: 3, today: true });
     expect(s[6]).toEqual({ day: "2026-11-20", qty: 2, today: false });
@@ -126,7 +126,7 @@ describe("kpis", () => {
     expect(k.movingMoves).toBe(2);
     expect(k.keptPaise).toBe(6 * 24000);
     expect(k.stockOuts).toBe(2);
-    expect(k.stockOutShops).toEqual(["Bansal Kirana"]);
+    expect(k.stockOutShops).toEqual(["Manjunatha Provisions"]);
     expect(k.waiting).toBe(0);
   });
 });
