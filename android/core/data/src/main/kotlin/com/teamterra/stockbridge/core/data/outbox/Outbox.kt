@@ -33,7 +33,8 @@ class Outbox(
     private val dao: OutboxDao,
     private val sender: OutboxSender,
     private val tokenStore: TokenStore,
-    private val workManager: WorkManager?,
+    // Looked up when first needed, not at injection time, so WorkManager's Hilt factory is always ready.
+    private val workManager: () -> WorkManager?,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
@@ -61,11 +62,13 @@ class Outbox(
                     createdAt = clock()
                 )
             )
+        // The backstop is queued with the row, so a write saved just before the process dies still goes out.
+        scheduleBackground()
         flushNow()
         return id
     }
 
-    /** Tries to send now; if anything is left, schedules the background worker. */
+    /** Tries to send now; if anything is left, schedules the background worker (also called at app start). */
     fun flushNow() {
         scope.launch {
             val result = drainLock.withLock { sender.drain() }
@@ -77,13 +80,13 @@ class Outbox(
     suspend fun drainOnce(): DrainResult = drainLock.withLock { sender.drain() }
 
     fun scheduleBackground() {
-        val manager = workManager ?: return
+        val manager = workManager() ?: return
         val request =
             OneTimeWorkRequestBuilder<OutboxWorker>()
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
                 .build()
-        manager.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, request)
+        manager.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
     private companion object {

@@ -28,6 +28,9 @@ fun ConnectionStatus(stream: StreamState, online: Boolean, modifier: Modifier = 
         stream is StreamState.Stopped && stream.reason == StopReason.SignedOut ->
             StatusTag(stringResource(R.string.ui_status_sign_in), TagTone.Error, DsR.drawable.sb_ic_error, modifier)
 
+        stream is StreamState.Stopped && stream.reason == StopReason.BadHandshake ->
+            StatusTag(stringResource(R.string.ui_status_cant_connect), TagTone.Error, DsR.drawable.sb_ic_error, modifier)
+
         stream is StreamState.Stopped && stream.reason == StopReason.NoAccess ->
             StatusTag(stringResource(R.string.ui_status_no_access), TagTone.Error, DsR.drawable.sb_ic_error, modifier)
 

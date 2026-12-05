@@ -51,7 +51,13 @@ sealed interface ServerFrame {
 
     data class Event(val event: EventOut) : ServerFrame
 
-    /** Something this app version does not know (a new event type, a new control message). Skipped. */
+    /**
+     * An event this app version can't read (a new event type or a bad field). It may change state, so the stream
+     * reloads a snapshot at its [seq] rather than skip it.
+     */
+    data class Undecodable(val seq: Int?) : ServerFrame
+
+    /** A control message this app version does not know. Skipped. */
     data class Unknown(val type: String?) : ServerFrame
 }
 
@@ -88,9 +94,9 @@ object StreamProtocol {
                 try {
                     ServerFrame.Event(StockbridgeJson.decodeFromJsonElement(EventOut.serializer(), obj))
                 } catch (_: SerializationException) {
-                    ServerFrame.Unknown(type)
+                    ServerFrame.Undecodable(obj["seq"]?.jsonPrimitive?.intOrNull)
                 } catch (_: IllegalArgumentException) {
-                    ServerFrame.Unknown(type)
+                    ServerFrame.Undecodable(obj["seq"]?.jsonPrimitive?.intOrNull)
                 }
 
             else -> ServerFrame.Unknown(type)

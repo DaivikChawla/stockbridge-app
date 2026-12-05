@@ -11,12 +11,15 @@ import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import java.util.concurrent.atomic.AtomicLong
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -29,6 +32,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * - The cursor moves only after the handler has applied an event or a snapshot, so a crash replays, never skips.
  * - Server close codes decide what happens next ([CloseCodes]); network drops retry with [Backoff].
  * - No frame for [silenceTimeoutMs] (two missed 15 s pings) counts as a dead connection: reconnect.
+ * - A snapshot that takes longer than [snapshotTimeoutMs] drops the connection and retries with backoff.
+ * - An event the app can't read triggers a snapshot at its `seq`, never a silent skip.
  */
 class EventStream(
     private val client: HttpClient,
@@ -37,14 +42,27 @@ class EventStream(
     private val sessionEvents: SessionEvents,
     private val backoff: Backoff = Backoff(),
     private val silenceTimeoutMs: Long = DEFAULT_SILENCE_TIMEOUT_MS,
-    private val clock: () -> Long = System::currentTimeMillis
+    private val snapshotTimeoutMs: Long = DEFAULT_SNAPSHOT_TIMEOUT_MS,
+    // Monotonic, so a wall-clock change can't fake or hide a silence.
+    private val clock: () -> Long = { System.nanoTime() / NANOS_PER_MILLI }
 ) {
     private val mutableState = MutableStateFlow<StreamState>(StreamState.Idle)
     val state: StateFlow<StreamState> = mutableState.asStateFlow()
 
+    private val wake = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    @Volatile private var generation = 0
+
+    /** Cuts a backoff wait short, for example when the network comes back. */
+    fun retryNow() {
+        wake.tryEmit(Unit)
+    }
+
     /** Runs until cancelled or stopped by the server. Call it from a coroutine tied to the app's foreground. */
     suspend fun run(target: StreamTarget, handler: StreamHandler) {
+        val run = ++generation
         var attempt = 0
+        var quickRetryUsed = false
         try {
             while (true) {
                 val session = tokenStore.current()
@@ -54,7 +72,10 @@ class EventStream(
                 }
                 mutableState.value = StreamState.Connecting(attempt)
                 val outcome = connectOnce(session, target, handler)
-                if (outcome.reachedLive) attempt = 0
+                if (outcome.reachedLive) {
+                    attempt = 0
+                    quickRetryUsed = false
+                }
                 when (CloseCodes.action(outcome.closeCode)) {
                     CloseAction.SignIn -> {
                         sessionEvents.signedOut("ws_${outcome.closeCode}")
@@ -69,18 +90,20 @@ class EventStream(
                         return
                     }
 
-                    CloseAction.ReconnectNow -> attempt = 0
+                    // One immediate retry; if the server keeps closing before the stream goes live, back off.
+                    CloseAction.ReconnectNow if !quickRetryUsed -> quickRetryUsed = true
 
-                    CloseAction.Reconnect -> {
+                    CloseAction.ReconnectNow, CloseAction.Reconnect -> {
                         val wait = backoff.delayFor(attempt)
                         mutableState.value = StreamState.Waiting(attempt, wait, outcome.closeCode)
-                        delay(wait)
+                        withTimeoutOrNull(wait) { wake.first() }
                         attempt++
                     }
                 }
             }
         } finally {
-            if (mutableState.value !is StreamState.Stopped) mutableState.value = StreamState.Idle
+            // A newer run may already own the state (stop() then start()); only the latest run resets it.
+            if (run == generation && mutableState.value !is StreamState.Stopped) mutableState.value = StreamState.Idle
         }
     }
 
@@ -96,9 +119,9 @@ class EventStream(
                 reachedLive = result
                 closeCode = withTimeoutOrNull(CLOSE_REASON_WAIT_MS) { closeReason.await() }?.code?.toInt()
             }
-        } catch (e: CancellationException) {
-            throw e
         } catch (_: Exception) {
+            // Our own cancellation ends the run; a socket's internal cancellation is just a drop.
+            currentCoroutineContext().ensureActive()
             // A network drop, a refused connection, or a handler failure: the cursor has not moved past
             // anything unapplied, so reconnecting resumes cleanly.
         }
@@ -121,7 +144,7 @@ class EventStream(
             val resuming = cursor != null
             socket.send(Frame.Text(StreamProtocol.authMessage(token, cursor)))
 
-            val frames = Channel<ServerFrame>(Channel.UNLIMITED)
+            val frames = Channel<ServerFrame>(FRAME_BUFFER)
             val lastSeen = AtomicLong(clock())
             val reader =
                 socket.launch {
@@ -167,6 +190,14 @@ class EventStream(
 
                         is ServerFrame.Event -> applyEvent(frame)
 
+                        is ServerFrame.Undecodable -> {
+                            val seq = maxOf(frame.seq ?: Int.MIN_VALUE, cursor?.seq ?: Int.MIN_VALUE)
+                            if (seq > floorSeq) {
+                                snapshot(seq, cursor?.routeId)
+                                if (reachedLive) mutableState.value = StreamState.Live(seq)
+                            }
+                        }
+
                         is ServerFrame.Ping -> {
                             val current = cursor
                             if (current != null && current.routeId == frame.routeId && frame.headSeq > current.seq) {
@@ -193,6 +224,7 @@ class EventStream(
                 cursorStore.clear(key)
                 handler.onReset()
                 snapshot(event.seq, cursor?.routeId)
+                mutableState.value = StreamState.Live(event.seq)
             } else {
                 commit(event.seq, cursor?.routeId)
             }
@@ -200,7 +232,8 @@ class EventStream(
 
         private suspend fun snapshot(headSeq: Int, routeId: String?) {
             mutableState.value = StreamState.Syncing(headSeq)
-            handler.onSnapshot(target, headSeq)
+            withTimeoutOrNull(snapshotTimeoutMs) { handler.onSnapshot(target, headSeq) }
+                ?: throw SnapshotTimeout(headSeq)
             floorSeq = headSeq
             commit(headSeq, routeId)
         }
@@ -215,7 +248,12 @@ class EventStream(
     companion object {
         /** Two missed 15 s pings plus slack. */
         const val DEFAULT_SILENCE_TIMEOUT_MS = 35_000L
+        const val DEFAULT_SNAPSHOT_TIMEOUT_MS = 30_000L
+        private const val FRAME_BUFFER = 512
+        private const val NANOS_PER_MILLI = 1_000_000L
         private const val WATCHDOG_TICKS = 7
         private const val CLOSE_REASON_WAIT_MS = 1_000L
     }
 }
+
+private class SnapshotTimeout(headSeq: Int) : IllegalStateException("Snapshot at seq $headSeq took too long")

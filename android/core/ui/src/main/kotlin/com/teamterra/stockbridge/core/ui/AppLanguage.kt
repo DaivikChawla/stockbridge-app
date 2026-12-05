@@ -11,7 +11,8 @@ enum class AppLanguage(val tag: String) {
 
     companion object {
         fun current(): AppLanguage {
-            val tag = AppCompatDelegate.getApplicationLocales()[0]?.language
+            // No app language chosen yet: the app follows the phone, so show the phone's language as selected.
+            val tag = AppCompatDelegate.getApplicationLocales()[0]?.language ?: LocaleListCompat.getDefault()[0]?.language
             return entries.firstOrNull { it.tag == tag } ?: English
         }
 

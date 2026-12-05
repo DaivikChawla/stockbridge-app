@@ -21,7 +21,7 @@ class NetworkMonitor(context: Context) {
             val callback =
                 object : ConnectivityManager.NetworkCallback() {
                     override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                        if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) online += network else online -= network
+                        if (usable(caps)) online += network else online -= network
                         trySend(online.isNotEmpty())
                     }
 
@@ -38,6 +38,9 @@ class NetworkMonitor(context: Context) {
 
     private fun currentlyOnline(): Boolean {
         val caps = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        return usable(caps)
     }
+
+    // Not NET_CAPABILITY_VALIDATED: a venue hotspot or a laptop LAN with no internet still reaches a local server.
+    private fun usable(caps: NetworkCapabilities) = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
 }

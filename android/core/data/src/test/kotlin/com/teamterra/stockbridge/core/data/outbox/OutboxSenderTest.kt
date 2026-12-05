@@ -45,9 +45,11 @@ class OutboxSenderTest {
     private val tokens = FakeTokenStore(testSession(base, userId = "owner-1"))
     private val sentKeys = mutableListOf<String>()
     private val answers = ArrayDeque<ApiResult<Unit>>()
+    private var onSend: suspend () -> Unit = {}
     private val sender =
-        OutboxSender(dao, { row ->
+        OutboxSender(dao, { row, _ ->
             sentKeys += row.idempotencyKey
+            onSend()
             answers.removeFirstOrNull() ?: ApiResult.Ok(Unit)
         }, tokens)
 
@@ -147,5 +149,17 @@ class OutboxSenderTest {
         tokens.clear()
         assertTrue(sender.drain().needsSignIn)
         assertTrue(sentKeys.isEmpty())
+    }
+
+    @Test
+    fun anotherAccountSigningInStopsTheDrain() = runTest {
+        val a = row()
+        val b = row()
+        onSend = { tokens.save(testSession(base, userId = "owner-2")) }
+        val result = sender.drain()
+        assertTrue(result.retryLater)
+        assertEquals(listOf("k1"), sentKeys)
+        assertEquals(OutboxState.Sent, dao.state(a))
+        assertEquals(OutboxState.Pending, dao.state(b))
     }
 }

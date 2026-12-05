@@ -18,6 +18,7 @@
     <string name="ui_status_offline">ऑफ़लाइन</string>
     <string name="ui_status_connecting">जुड़ रहा है</string>
     <string name="ui_status_sign_in">फिर से साइन इन करें</string>
+    <string name="ui_status_cant_connect">जुड़ नहीं पा रहा। ऐप अपडेट करें</string>
     <string name="ui_status_no_access">इस स्ट्रीम की अनुमति नहीं</string>
     <string name="ui_status_not_signed_in">साइन इन नहीं</string>
 </resources>

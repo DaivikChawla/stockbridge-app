@@ -67,7 +67,11 @@ fun ComponentCatalogue(modifier: Modifier = Modifier) {
         OfferCard()
 
         Section(R.string.sb_catalogue_section_stamps) {
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xl), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xl),
+                verticalArrangement = Arrangement.spacedBy(spacing.l),
+                itemVerticalAlignment = Alignment.CenterVertically
+            ) {
                 RubberStamp(stringResource(R.string.sb_stamp_paid), StampTone.Yes, land = true)
                 RubberStamp(stringResource(R.string.sb_stamp_waiting), StampTone.Waiting)
                 RubberStamp(stringResource(R.string.sb_stamp_refused), StampTone.Refused)

@@ -12,6 +12,7 @@ import com.teamterra.stockbridge.core.data.outbox.KtorOutboxTransport
 import com.teamterra.stockbridge.core.data.outbox.Outbox
 import com.teamterra.stockbridge.core.data.outbox.OutboxDao
 import com.teamterra.stockbridge.core.data.outbox.OutboxSender
+import com.teamterra.stockbridge.core.data.realtime.EventApplier
 import com.teamterra.stockbridge.core.data.realtime.EventLog
 import com.teamterra.stockbridge.core.data.realtime.RealtimeRepository
 import com.teamterra.stockbridge.core.data.realtime.SnapshotLoader
@@ -20,6 +21,7 @@ import com.teamterra.stockbridge.core.data.settings.AppDefaults
 import com.teamterra.stockbridge.core.data.settings.SettingsRepository
 import com.teamterra.stockbridge.core.network.ApiEndpoint
 import com.teamterra.stockbridge.core.network.auth.AuthApi
+import com.teamterra.stockbridge.core.network.auth.SessionEvents
 import com.teamterra.stockbridge.core.network.auth.TokenStore
 import com.teamterra.stockbridge.core.network.realtime.EventStream
 import dagger.Binds
@@ -50,6 +52,10 @@ abstract class DataBindings {
     /** Feature modules add their snapshot loaders to this set. */
     @Multibinds
     abstract fun snapshotLoaders(): Set<SnapshotLoader>
+
+    /** Feature modules add the code that writes live events to Room. */
+    @Multibinds
+    abstract fun eventAppliers(): Set<EventApplier>
 }
 
 @Module
@@ -92,7 +98,7 @@ object DataModule {
         dao = dao,
         sender = OutboxSender(dao, KtorOutboxTransport(client), tokenStore),
         tokenStore = tokenStore,
-        workManager = WorkManager.getInstance(context),
+        workManager = { WorkManager.getInstance(context) },
         scope = scope
     )
 
@@ -105,8 +111,21 @@ object DataModule {
         cache: CacheDao,
         networkMonitor: NetworkMonitor,
         loaders: Set<@JvmSuppressWildcards SnapshotLoader>,
+        appliers: Set<@JvmSuppressWildcards EventApplier>,
+        sessionEvents: SessionEvents,
         @ApplicationScope scope: CoroutineScope
-    ): RealtimeRepository = RealtimeRepository(stream, tokenStore, outbox, cache, networkMonitor, loaders, scope, EventLog())
+    ): RealtimeRepository = RealtimeRepository(
+        stream = stream,
+        tokenStore = tokenStore,
+        outbox = outbox,
+        cache = cache,
+        networkMonitor = networkMonitor,
+        snapshotLoaders = loaders,
+        eventAppliers = appliers,
+        sessionEvents = sessionEvents,
+        scope = scope,
+        log = EventLog()
+    )
 
     @Provides
     @Singleton

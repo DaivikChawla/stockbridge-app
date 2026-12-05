@@ -27,7 +27,7 @@ class StreamProtocolTest {
 
     @Test
     fun unknownTypesAndBrokenJsonAreSkippedNotFatal() {
-        assertTrue(StreamProtocol.parse(EventFixtures.event(3, type = "new.kind")) is ServerFrame.Unknown)
+        assertEquals(ServerFrame.Undecodable(3), StreamProtocol.parse(EventFixtures.event(3, type = "new.kind")))
         assertTrue(StreamProtocol.parse("not json") is ServerFrame.Unknown)
         assertTrue(StreamProtocol.parse("""{"type":"later"}""") is ServerFrame.Unknown)
     }

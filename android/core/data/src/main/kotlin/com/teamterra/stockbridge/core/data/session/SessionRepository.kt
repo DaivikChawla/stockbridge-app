@@ -14,16 +14,25 @@ import kotlinx.coroutines.flow.Flow
 class SessionRepository(private val authApi: AuthApi, private val tokenStore: TokenStore, private val endpoint: ApiEndpoint) {
     val session: Flow<StoredSession?> = tokenStore.session
 
-    suspend fun requestOtp(phone: String): ApiResult<OtpRequested> = authApi.requestOtp(phone)
+    /** The server a new sign-in goes to. Read it once and pass it to both steps. */
+    suspend fun signInServer(): String = endpoint.baseUrl().trimEnd('/')
 
-    suspend fun verifyOtp(phone: String, code: String): ApiResult<StoredSession> {
-        val baseUrl = endpoint.baseUrl()
-        return authApi.verifyOtp(phone, code).map { out -> out.toStored(baseUrl) }.also { result ->
+    suspend fun requestOtp(phone: String, baseUrl: String): ApiResult<OtpRequested> = authApi.requestOtp(phone, baseUrl)
+
+    suspend fun verifyOtp(phone: String, code: String, baseUrl: String): ApiResult<StoredSession> =
+        authApi.verifyOtp(phone, code, baseUrl).map { out ->
+            out.toStored(baseUrl)
+        }.also { result ->
             if (result is ApiResult.Ok) tokenStore.save(result.value)
         }
-    }
 
     suspend fun signOut() = tokenStore.clear()
+
+    /** After a server switch: a session issued by another server can't be used here, so it ends. */
+    suspend fun endIfNotFrom(baseUrl: String) {
+        val current = tokenStore.current() ?: return
+        if (current.baseUrl != baseUrl.trimEnd('/')) tokenStore.clear()
+    }
 }
 
 internal fun SessionOut.toStored(baseUrl: String) = StoredSession(

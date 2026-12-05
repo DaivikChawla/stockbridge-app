@@ -12,10 +12,13 @@ import kotlinx.coroutines.flow.map
 
 /** App settings in DataStore. It is also the [ApiEndpoint]: every call reads the current environment. */
 class SettingsRepository(private val dataStore: DataStore<Preferences>, private val defaults: AppDefaults) : ApiEndpoint {
+    // A build with a hosted (HTTPS) server starts on it; release has no debug menu to switch.
+    private val defaultEnvironment = if (defaults.azureUrl.isNotBlank()) EnvironmentId.Azure else EnvironmentId.Local
+
     val settings: Flow<AppSettings> =
         dataStore.data.map { prefs ->
             AppSettings(
-                environment = prefs[ENVIRONMENT]?.let { runCatching { EnvironmentId.valueOf(it) }.getOrNull() } ?: EnvironmentId.Local,
+                environment = prefs[ENVIRONMENT]?.let { runCatching { EnvironmentId.valueOf(it) }.getOrNull() } ?: defaultEnvironment,
                 localUrl = prefs[LOCAL_URL] ?: defaults.localUrl,
                 azureUrl = defaults.azureUrl,
                 demoMode = prefs[DEMO_MODE] ?: false,

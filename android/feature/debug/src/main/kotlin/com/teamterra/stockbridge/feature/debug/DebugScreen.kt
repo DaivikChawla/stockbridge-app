@@ -3,7 +3,9 @@ package com.teamterra.stockbridge.feature.debug
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -34,6 +36,7 @@ import com.teamterra.stockbridge.core.designsystem.component.ButtonKind
 import com.teamterra.stockbridge.core.designsystem.component.EmptyState
 import com.teamterra.stockbridge.core.designsystem.component.SimulatedTag
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
+import com.teamterra.stockbridge.core.designsystem.component.StockbridgePreviews
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.model.api.EventOut
@@ -56,7 +59,8 @@ fun DebugScreen(onBack: () -> Unit, viewModel: DebugViewModel = hiltViewModel())
 
     Scaffold(topBar = { SbTopBar(stringResource(R.string.debug_title), onBack) }) { padding ->
         LazyColumn(
-            modifier = Modifier.padding(padding).fillMaxWidth(),
+            // The OTP field and its button scroll above the keyboard.
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxWidth(),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(spacing.gutter),
             verticalArrangement = Arrangement.spacedBy(spacing.m)
         ) {
@@ -157,7 +161,7 @@ private fun SignInSection(session: StoredSession?, step: SignInStep, viewModel: 
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth()
                 )
-                StockbridgeButton(stringResource(R.string.debug_verify), { viewModel.verify(step.phone, code) })
+                StockbridgeButton(stringResource(R.string.debug_verify), { viewModel.verify(step, code) })
             }
 
             else -> {
@@ -221,3 +225,24 @@ private fun describe(error: ApiError): String = when (error) {
 }
 
 private const val MS_PER_S = 1_000
+
+@StockbridgePreviews
+@Composable
+private fun DebugSectionsPreview() {
+    StockbridgeTheme {
+        Column(Modifier.padding(StockbridgeTheme.spacing.gutter), verticalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.m)) {
+            EnvironmentSection(
+                AppSettings(
+                    environment = EnvironmentId.Local,
+                    localUrl = "http://10.0.2.2:8000",
+                    azureUrl = "",
+                    demoMode = true,
+                    theme = com.teamterra.stockbridge.core.data.settings.ThemeMode.System
+                ),
+                onEnvironment = {},
+                onLocalUrl = {}
+            )
+            DemoModeSection(on = true, onChange = {})
+        }
+    }
+}

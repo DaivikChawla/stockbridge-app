@@ -1,12 +1,16 @@
 package com.teamterra.stockbridge.core.data.outbox
 
+import com.teamterra.stockbridge.core.network.auth.StoredSession
 import com.teamterra.stockbridge.core.network.auth.TokenStore
 import com.teamterra.stockbridge.core.network.http.ApiError
 import com.teamterra.stockbridge.core.network.http.ApiResult
 
-/** Sends one outbox row with its own `Idempotency-Key`. */
+/**
+ * Sends one outbox row with its own `Idempotency-Key`, using exactly the [session] the drain checked (its token and
+ * server), never whatever session happens to be current when the request goes out.
+ */
 fun interface OutboxTransport {
-    suspend fun send(row: OutboxEntity): ApiResult<Unit>
+    suspend fun send(row: OutboxEntity, session: StoredSession): ApiResult<Unit>
 }
 
 /** What a drain did. [retryLater] means rows are still pending because of the network or the server. */
@@ -19,6 +23,9 @@ data class DrainResult(val sent: Int, val retryLater: Boolean, val needsSignIn: 
  * - 409 `idempotency_in_progress`, 408, 429, 5xx: this kind waits and retries later.
  * - 422 `idempotency_mismatch` and any other 4xx: failed for good; retrying can't fix it.
  * - Offline or timeout: everything waits. 401: everything waits for sign-in.
+ *
+ * Before every send it checks that the same session is still signed in; if another account signed in meanwhile,
+ * the drain stops, so a row never goes out under someone else's token.
  */
 class OutboxSender(
     private val dao: OutboxDao,
@@ -34,8 +41,9 @@ class OutboxSender(
         val blockedKinds = mutableSetOf<OutboxKind>()
         for (row in rows) {
             if (row.kind in blockedKinds) continue
+            if (tokenStore.current() != session) return DrainResult(sent, retryLater = true)
             val attempts = row.attempts + 1
-            when (val outcome = classify(transport.send(row))) {
+            when (val outcome = classify(transport.send(row, session))) {
                 Outcome.Sent -> {
                     dao.update(row.id, OutboxState.Sent, attempts, null, clock())
                     sent++

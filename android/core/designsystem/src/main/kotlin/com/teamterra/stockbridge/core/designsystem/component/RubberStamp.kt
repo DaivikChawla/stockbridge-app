@@ -82,6 +82,6 @@ fun RubberStamp(text: String, tone: StampTone, modifier: Modifier = Modifier, la
                     }
                 ).padding(horizontal = StockbridgeTheme.spacing.m, vertical = StockbridgeTheme.spacing.xs)
     ) {
-        Text(text = text.uppercase(), style = StockbridgeTextRoles.stamp, color = ink)
+        Text(text = text.uppercase(), style = StockbridgeTextRoles.stamp, color = ink, maxLines = 1, softWrap = false)
     }
 }

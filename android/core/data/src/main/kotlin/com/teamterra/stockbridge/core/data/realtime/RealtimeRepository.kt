@@ -6,6 +6,7 @@ import com.teamterra.stockbridge.core.data.cache.CacheDao
 import com.teamterra.stockbridge.core.data.network.NetworkMonitor
 import com.teamterra.stockbridge.core.data.outbox.Outbox
 import com.teamterra.stockbridge.core.model.api.EventOut
+import com.teamterra.stockbridge.core.network.auth.SessionEvents
 import com.teamterra.stockbridge.core.network.auth.StoredSession
 import com.teamterra.stockbridge.core.network.auth.TokenStore
 import com.teamterra.stockbridge.core.network.realtime.EventStream
@@ -27,8 +28,12 @@ import kotlinx.coroutines.launch
 
 /**
  * Keeps the live stream open while the app is in the foreground, for the stream the session can open
- * ([targetFor]: the shop app picks its shop, the delivery app its route). Events go to [events] and the
- * debug log; reconnecting or regaining the network flushes the outbox.
+ * ([targetFor]: the shop app picks its shop, the delivery app its route).
+ *
+ * - Each event is written by every [EventApplier] before the cursor moves; [events] is only a live hint for
+ *   screens already open, and the debug log keeps the last 200.
+ * - Regaining the network cuts the reconnect wait short and flushes the outbox; so does the stream going live.
+ * - A 401 or a 4401 clears the stored session, so the app asks to sign in instead of retrying a dead token.
  */
 class RealtimeRepository(
     private val stream: EventStream,
@@ -37,6 +42,8 @@ class RealtimeRepository(
     private val cache: CacheDao,
     private val networkMonitor: NetworkMonitor,
     private val snapshotLoaders: Set<SnapshotLoader>,
+    private val eventAppliers: Set<EventApplier>,
+    private val sessionEvents: SessionEvents,
     private val scope: CoroutineScope,
     val log: EventLog
 ) : DefaultLifecycleObserver {
@@ -51,7 +58,13 @@ class RealtimeRepository(
     fun configure(targetFor: (StoredSession) -> StreamTarget?) {
         this.targetFor = targetFor
         scope.launch {
-            networkMonitor.isOnline.drop(1).filter { it }.collect { outbox.flushNow() }
+            networkMonitor.isOnline.drop(1).filter { it }.collect {
+                stream.retryNow()
+                outbox.flushNow()
+            }
+        }
+        scope.launch {
+            sessionEvents.signOuts.collect { tokenStore.clear() }
         }
         scope.launch {
             stream.state.map { it is StreamState.Live }.distinctUntilChanged().filter { it }.collect { outbox.flushNow() }
@@ -88,7 +101,8 @@ class RealtimeRepository(
 
             override suspend fun onEvent(event: EventOut) {
                 log.add(event)
-                mutableEvents.emit(event)
+                eventAppliers.forEach { it.apply(event) }
+                mutableEvents.tryEmit(event)
             }
 
             override suspend fun onReset() {

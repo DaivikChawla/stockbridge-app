@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 sealed interface SignInStep {
     data object EnterPhone : SignInStep
 
-    data class EnterCode(val phone: String, val simulated: Boolean) : SignInStep
+    data class EnterCode(val phone: String, val simulated: Boolean, val baseUrl: String) : SignInStep
 
     data object Working : SignInStep
 
@@ -52,28 +52,38 @@ constructor(
     private val step = MutableStateFlow<SignInStep>(SignInStep.EnterPhone)
     val signIn: StateFlow<SignInStep> = step.asStateFlow()
 
-    fun setEnvironment(id: EnvironmentId) = launchThenReconnect { settingsRepository.setEnvironment(id) }
+    // A server switch is a session change: a session from the old server ends, and the stream reopens.
+    fun setEnvironment(id: EnvironmentId) = launchThenReconnect {
+        settingsRepository.setEnvironment(id)
+        sessions.endIfNotFrom(settingsRepository.baseUrl())
+        step.value = SignInStep.EnterPhone
+    }
 
-    fun setLocalUrl(url: String) = viewModelScope.launch { settingsRepository.setLocalUrl(url) }
+    fun setLocalUrl(url: String) = launchThenReconnect {
+        settingsRepository.setLocalUrl(url)
+        sessions.endIfNotFrom(settingsRepository.baseUrl())
+        step.value = SignInStep.EnterPhone
+    }
 
     fun setDemoMode(on: Boolean) = viewModelScope.launch { settingsRepository.setDemoMode(on) }
 
     fun requestCode(phone: String) {
         step.value = SignInStep.Working
         viewModelScope.launch {
+            val server = sessions.signInServer()
             step.value =
-                when (val r = sessions.requestOtp(phone.trim())) {
-                    is ApiResult.Ok -> SignInStep.EnterCode(phone.trim(), r.value.simulated)
+                when (val r = sessions.requestOtp(phone.trim(), server)) {
+                    is ApiResult.Ok -> SignInStep.EnterCode(phone.trim(), r.value.simulated, server)
                     is ApiResult.Failure -> SignInStep.Failed(r.error)
                 }
         }
     }
 
-    fun verify(phone: String, code: String) {
+    fun verify(request: SignInStep.EnterCode, code: String) {
         step.value = SignInStep.Working
         viewModelScope.launch {
             step.value =
-                when (val r = sessions.verifyOtp(phone, code.trim())) {
+                when (val r = sessions.verifyOtp(request.phone, code.trim(), request.baseUrl)) {
                     is ApiResult.Ok -> SignInStep.EnterPhone.also { reconnect() }
                     is ApiResult.Failure -> SignInStep.Failed(r.error)
                 }

@@ -1,7 +1,7 @@
 package com.teamterra.stockbridge.core.designsystem.component
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
@@ -23,7 +23,11 @@ import com.teamterra.stockbridge.core.designsystem.theme.animatedSelectionShape
 fun AnswerChips(options: List<String>, selected: Int?, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val spacing = StockbridgeTheme.spacing
     val haptics = LocalHapticFeedback.current
-    Row(modifier = modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
+    FlowRow(
+        modifier = modifier.selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(spacing.s),
+        verticalArrangement = Arrangement.spacedBy(spacing.s)
+    ) {
         options.forEachIndexed { index, label ->
             val isSelected = index == selected
             Surface(
