@@ -16,57 +16,54 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
-## 2026-12-05 16:00 · p18 Android foundation (in progress) · Parv's Mac (Claude Code, autopilot A)
-**Branch / PR:** p18-android-foundation · no PR yet (stopped at 90% usage)
+## 2026-12-05 17:30 · p18 Android foundation · Parv's Mac (Claude Code, autopilot A)
+**Branch / PR:** p18-android-foundation · PR opened against main (see the PR list; not merged)
 **Done:**
-- **Plan and review:** `docs/reviews/2026-12-05-p18-plan.md`; reviews `-plan-codex.md` and `-plan-reviewer.md` (a fresh subagent, because `agy -p` gave no output twice: headless mode auto-denies its tool permission); decision `-plan-decision.md`. The decision file is the approved plan, with its changes.
-- **Gradle (configures with `./gradlew help`; not yet compiled):**
-  - the version catalog with current stable versions; KGP 2.4.21 on the root buildscript classpath over AGP 9.5's bundled 2.2.10;
-  - `build-logic/` with four convention plugins (application, library, compose, hilt);
-  - Spotless + ktlint, `lint.xml`, `.editorconfig`;
-  - module build files for every module, plus `:feature:debug` and the `:baselineprofile` scaffold.
-- **`core:network` sources (not compiled yet):** JSON setup, `ApiEndpoint`, `ApiResult`/`ApiError` + `safeApiCall`, `StoredSession`/`TokenStore`/`KeystoreTokenStore`, `AuthPlugin`, `SessionEvents`, `AuthApi`, and for the realtime stream `StreamProtocol`, `CursorStore`, `Backoff` and `StreamState`/`StreamHandler`.
-- **Fonts downloaded** (not yet in the repo) to `/Volumes/PARV/dev/stockbridge/cache/downloads/fonts-p18/`: Anek Latin and Anek Devanagari (variable), Kalam Bold, and the OFL licences.
+- **Build:**
+  - AGP 9.5.3 with Kotlin 2.4.21, Gradle 9.9.2, `build-logic/` convention plugins, version catalog, Spotless + ktlint, `lint.xml`;
+  - build types `debug`, `demo` (R8, debug-signed, has the debug menu) and `release`;
+  - `:baselineprofile` scaffold.
+- **`core:network`:**
+  - Ktor client and `safeApiCall`;
+  - Keystore-encrypted `TokenStore` and `AuthPlugin` (bearer only to the issuing server);
+  - `EventStream` (ARCHITECTURE section 5.4): resume, `ready`/`resync` snapshots, cursor commits after apply, close codes, backoff, 35 s watchdog, snapshot timeout, undecodable events snapshot;
+  - 24 MockWebServer and unit tests.
+- **`core:data`:**
+  - Room outbox, bound to its session, with in-process flush and a WorkManager backstop;
+  - `EventApplier` and `SnapshotLoader` Hilt sets for later screens;
+  - `RealtimeRepository` (process lifecycle, network wake, sign-out handling);
+  - `SettingsRepository`, `NetworkMonitor`, `SessionRepository`;
+  - 8 outbox tests.
+- **`core:designsystem`:**
+  - Anek Latin and Devanagari variable fonts and Kalam, wired through `scripts/gen-tokens.mjs`;
+  - button, rubber stamp, tags, red hand, lot code, amounts, answer chips, states, wordmark;
+  - `ComponentCatalogue` and the `@StockbridgePreviews` multipreview.
+- **`core:ui`:** theme, top bar, connection status, settings (language and theme), the `SbNavigationBar` with no pill, and `StockbridgeActivity`.
+- **Apps:** shop and delivery shells with type-safe routes, placeholders, splash, launcher icons and per-app locales (en, hi).
+- **`feature:debug`:** server switch, Simulated demo mode, demo OTP sign-in, stream status, outbox count, event log.
+- **CI:** `spotlessCheck` plus a grep that blocks string literals in `Text(`.
+- **Screens:** `docs/screens/android/` (emulator shots: shop home, counter, settings, catalogue and debug in light and dark; Hindi; delivery today and stop in light and dark; launcher icons; and preview renders of the catalogue at 200% font and in Hindi).
+- **Reviews:**
+  - plan: `docs/reviews/2026-12-05-p18-plan*.md`;
+  - PR: `-pr-codex.md` and `-pr-decision.md` (Codex plus a fresh reviewer subagent, because agy headless is denied tool permission).
 
-**Not done / next step (in this order):**
-1. Apply the plan-decision changes to the build:
-   - `lint.xml`: MissingTranslation becomes a warning; drop HardcodedText.
-   - Drop `room-ktx` and `isReturnDefaultValues`.
-   - Drop the KSP buildscript classpath line (keep the plugin alias).
-   - Add a `demo` build type (release-like, debug-signed, includes `feature:debug`, `matchingFallbacks` release).
-2. **Spike build:** `@HiltAndroidApp`, one Room `@Entity`, one `@HiltWorker`, then `./gradlew assembleDebug testDebugUnitTest`.
-3. **Write `EventStream`** (`core/network/.../realtime/`), per the plan-decision reconcile rules:
-   - a reader queues frames in a Channel;
-   - a snapshot runs on a cold `ready` or on `resync`;
-   - the cursor commits only after the handler returns;
-   - close codes come from `CloseCodes.action`;
-   - a watchdog reconnects after 35 s without a frame.
+**Not done / next step:**
+- Parent: merge the PR once CI is green.
+- Prompt 20 or 22 registers the first `EventApplier`/`SnapshotLoader`.
+- Update `design/brand/app-icons/*.svg` to the 0.30 mark scale.
 
-   Then add `NetworkModule` (Hilt) and the MockWebServer tests.
-4. **`core:data`:**
-   - the Room outbox: each row keyed by server, user and scope; per-kind order; 4xx final; 409 request_closed counts as rejected;
-   - `OutboxWorker` with an in-process flush on network return and when the stream goes Live;
-   - `SettingsRepository` (environment, demo mode, theme), `NetworkMonitor`, and `RealtimeRepository` with a process-lifecycle stop and start;
-   - `core:testing` fakes.
-5. **Design system:**
-   - copy the fonts to `core/designsystem/src/main/res/font/`;
-   - update `scripts/gen-tokens.mjs` so `StockbridgeFonts` uses them and each role takes its family by `width`; check that `node scripts/gen-tokens.mjs --check` still passes;
-   - add the trimmed component set, the `ComponentCatalogue` and one multipreview annotation.
-6. **App shells:**
-   - `MainActivity` (AppCompat, splash, edge-to-edge, predictive back) and type-safe nav placeholders from `design/screens/*/DESIGN.md`;
-   - settings for language and theme;
-   - launcher icons from `design/brand/app-icons/` (shop on haldi, delivery on white);
-   - remove the WorkManager initializer.
-7. Write the debug menu.
-8. CI: add `spotlessCheck` and `build-logic/**` paths, plus a grep that blocks literals in `Text(`.
-9. Run the gates and take emulator screenshots (AVD `stockbridge`, via adb) into `docs/screens/android/`.
-10. Run the PR review, write ADR-023 and the PROGRESS entry, rebase on main (c2 may change the contract, so regenerate it), then open the PR.
-
-**Decisions:** see `docs/reviews/2026-12-05-p18-plan-decision.md`. ADR-023 (KGP override, Keystore token store, Room 2.8, debug and demo build split, FCM deferred to 22) is still to be written.
-**Gates:** none run yet. Only Gradle configuration succeeded.
+**Decisions:** ADR-023 (Android foundation choices).
+**Gates:** android `spotlessCheck lint testDebugUnitTest assembleDebug` ✓ (33 tests, lint 0 errors) · `assembleDemo` ✓ · tokens `--check` ✓ · backend and web not touched · reviewed by codex ✓, agy ✗ (headless permission denied; a reviewer subagent was used instead)
 **Blockers / questions for Daivik:**
-- HUMAN (Parv): `backend/.env` lines, or a reachable backend URL, for the real WebSocket check.
-- HUMAN (Amogh/Parv): S24 time for the install and the haptics and predictive-back checks.
+- HUMAN (Parv): `backend/.env` lines (or a reachable backend URL). The live WebSocket check against a real server has not run; the stream is proven only with MockWebServer tests.
+- HUMAN (Amogh/Parv): S24 time for:
+  - install of the `demo` build;
+  - 120 Hz;
+  - haptics on the stamp and confirm;
+  - predictive back;
+  - the launcher icon re-check;
+  - `./gradlew :app-shop:generateReleaseBaselineProfile`.
+
 ## 2026-12-05 16:20 · c2 Bengaluru demo (ADR-021) + eval re-run · Daivik's Mac (Claude Code, autopilot W)
 **Branch / PR:** c2-bengaluru-demo · #55
 **Done:**
