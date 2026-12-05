@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-05 17:30 · p18 Android foundation · Parv's Mac (Claude Code, autopilot A)
-**Branch / PR:** p18-android-foundation · PR opened against main (see the PR list; not merged)
+**Branch / PR:** p18-android-foundation · #58 (open, not merged)
 **Done:**
 - **Build:**
   - AGP 9.5.3 with Kotlin 2.4.21, Gradle 9.9.2, `build-logic/` convention plugins, version catalog, Spotless + ktlint, `lint.xml`;
