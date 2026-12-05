@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-05 22:00 · p19 shop onboarding, consent, helper mode · Parv's Mac (Claude Code, autopilot A)
-**Branch / PR:** p19-shop-onboarding · PR (see below), not merged
+**Branch / PR:** p19-shop-onboarding · #62 (open, not merged)
 **Done:**
 - **Backend (additive, no migration):**
   - `POST /v1/shops/{id}/setup` sets the weekly budget. The owner can call it any time. A JanAI Café helper can call it once, before the shop is onboarded. Both need a live `data_use` consent. The call locks the row, marks the shop onboarded and records the assisting helper.
