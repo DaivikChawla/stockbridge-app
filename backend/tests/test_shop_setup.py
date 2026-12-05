@@ -1,0 +1,86 @@
+"""POST /v1/shops/{id}/setup: the owner or a JanAI Café helper sets the weekly budget while onboarding (prompt 19)."""
+import pytest
+from sqlmodel import select
+
+from app.models.tables import AuditEvent
+from tests.demo_ids import ADMIN, CAFE_HELPER, DHILLON, GOYAL, ROUTE_ID, SHARMA, SHARMA_OWNER
+
+pytestmark = pytest.mark.db
+
+NEW_OWNER = "+919000000301"
+NEW_HELPER = "+919000000302"
+
+
+async def _audits(action: str) -> list[AuditEvent]:
+    from app.db import sessionmaker
+
+    async with sessionmaker()() as s:
+        return list((await s.exec(select(AuditEvent).where(AuditEvent.action == action))).all())
+
+
+async def _new_shop(client, login) -> tuple[str, dict, dict]:
+    """A shop the distributor just created, with its owner and a café helper assigned: not onboarded yet."""
+    admin = await login(ADMIN)
+    shop = (await client.post("/v1/shops", headers=admin, json={
+        "route_id": str(ROUTE_ID), "name": "Vinayaka Stores", "shop_type": "kirana",
+        "address": "JP Nagar 2nd Phase, Bengaluru", "lat": 12.91, "lng": 77.59})).json()
+    for phone, name, role, org in ((NEW_OWNER, "Ramesh K", "shop_owner", None),
+                                   (NEW_HELPER, "Kavya R", "helper", "JanAI Café, JP Nagar")):
+        r = await client.post("/v1/users", headers=admin, json={
+            "phone": phone, "name": name, "role": role, "helper_org": org, "locale": "en", "shop_ids": [shop["id"]]})
+        assert r.status_code == 201, r.text
+    return shop["id"], await login(NEW_HELPER), await login(NEW_OWNER)
+
+
+async def test_helper_onboards_a_new_shop(seeded, client, login):
+    shop_id, helper, owner = await _new_shop(client, login)
+    body = {"weekly_budget_paise": 450000}
+    # No data_use consent yet: nothing is set.
+    r = await client.post(f"/v1/shops/{shop_id}/setup", headers=helper, json=body)
+    assert r.status_code == 409 and r.json()["code"] == "consent_required"
+    assert (await client.post(f"/v1/shops/{shop_id}/consents", headers=helper,
+                              json={"kind": "data_use", "text_version": "data-v1", "locale": "en"})).status_code == 201
+    r = await client.post(f"/v1/shops/{shop_id}/setup", headers=helper, json=body)
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["weekly_budget_paise"] == 450000 and out["onboarded_at"] is not None
+    # The same helper may correct it during the visit; the first date stays.
+    again = await client.post(f"/v1/shops/{shop_id}/setup", headers=helper, json={"weekly_budget_paise": 500000})
+    assert again.status_code == 200 and again.json()["onboarded_at"] == out["onboarded_at"]
+    # The owner changes it later.
+    assert (await client.post(f"/v1/shops/{shop_id}/setup", headers=owner, json=body)).status_code == 200
+    acts = await _audits("shop.setup")
+    assert [a.detail["first"] for a in acts] == [True, False, False]
+    assert [a.detail["assisted"] for a in acts] == [True, True, False]
+
+
+async def test_helper_cannot_change_a_shop_someone_else_set_up(seeded, client, login):
+    shop_id, helper, owner = await _new_shop(client, login)
+    await client.post(f"/v1/shops/{shop_id}/consents", headers=owner,
+                      json={"kind": "data_use", "text_version": "data-v1", "locale": "en"})
+    assert (await client.post(f"/v1/shops/{shop_id}/setup", headers=owner,
+                              json={"weekly_budget_paise": 300000})).status_code == 200
+    r = await client.post(f"/v1/shops/{shop_id}/setup", headers=helper, json={"weekly_budget_paise": 900000})
+    assert r.status_code == 403
+
+
+async def test_seed_helper_keeps_access_to_the_shops_it_assisted(seeded, client, login):
+    h = await login(CAFE_HELPER)
+    for shop in (DHILLON, GOYAL):
+        assert (await client.post(f"/v1/shops/{shop}/setup", headers=h,
+                                  json={"weekly_budget_paise": 450000})).status_code == 200
+
+
+async def test_setup_permissions_and_validation(seeded, client, login):
+    body = {"weekly_budget_paise": 100000}
+    # Office roles have PATCH /shops; this route is for the shop's own people.
+    assert (await client.post(f"/v1/shops/{SHARMA}/setup", headers=await login(ADMIN), json=body)).status_code == 403
+    # A café helper sees only assigned shops.
+    assert (await client.post(f"/v1/shops/{SHARMA}/setup", headers=await login(CAFE_HELPER), json=body)
+            ).status_code == 404
+    h = await login(SHARMA_OWNER)
+    assert (await client.post(f"/v1/shops/{SHARMA}/setup", headers=h, json={"weekly_budget_paise": -1})
+            ).status_code == 422
+    assert (await client.post(f"/v1/shops/{SHARMA}/setup", headers=h, json={})).status_code == 422
+    r = await client.post(f"/v1/shops/{SHARMA}/setup", headers=h, json=body)
+    assert r.status_code == 200 and r.json()["weekly_budget_paise"] == 100000

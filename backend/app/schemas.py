@@ -163,6 +163,12 @@ class ShopUpdate(BaseModel):
     weekly_budget_paise: Paise | None = None
 
 
+class ShopSetup(BaseModel):
+    """What the owner or a JanAI Café helper sets while onboarding a shop (journey h)."""
+
+    weekly_budget_paise: Paise = Field(description="The weekly reorder budget the agent must stay within")
+
+
 HelperOrg = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)]
 
 
