@@ -62,6 +62,24 @@ class ShopSettingsViewModelTest {
         assertTrue(consents.revoked.isEmpty())
         collected.cancel()
     }
+
+    @Test
+    fun `a withdrawal the server did not confirm stays off and can be tried again`() = runTest(main.dispatcher) {
+        val consents = FakeConsents(mapOf(ConsentKind.MICROPHONE to record(ConsentKind.MICROPHONE))).apply {
+            revokeFailure =
+                com.teamterra.stockbridge.core.network.http.ApiError.Offline
+        }
+        val vm = ShopSettingsViewModel(FakeSessions(ApiResult.Ok(me(Role.SHOP_OWNER))), consents, FakeStore()) { Locale.EN }
+        val collected = backgroundScope.launchCollect(vm)
+        vm.turnOff(ConsentKind.MICROPHONE)
+        assertTrue(ConsentKind.MICROPHONE in vm.state.value.consents.withdrawing)
+        assertTrue(!vm.state.value.consents.micAllowed)
+        consents.revokeFailure = null
+        vm.turnOff(ConsentKind.MICROPHONE)
+        assertEquals(2, consents.revoked.size)
+        assertTrue(vm.state.value.consents.withdrawing.isEmpty())
+        collected.cancel()
+    }
 }
 
 private fun CoroutineScope.launchCollect(vm: ShopSettingsViewModel): Job = launch { vm.state.collect { } }

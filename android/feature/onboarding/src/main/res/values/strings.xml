@@ -185,4 +185,6 @@
         <item quantity="other">%1$d packs</item>
     </plurals>
     <string name="ob_cat_already">Already loaded for this shop. Nothing changed.</string>
+    <string name="ob_status_withdrawing">Turning off. Not confirmed yet.</string>
+    <string name="ob_stamp_waiting">Waiting</string>
 </resources>

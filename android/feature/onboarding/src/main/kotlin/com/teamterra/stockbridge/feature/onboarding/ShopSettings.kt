@@ -231,7 +231,8 @@ fun ColumnScope.ShopSettingsContent(
                 ui.consents.live[kind],
                 canChange = ui.isOwner && ui.busy == null && ui.consents.loaded,
                 onTurnOff = { onTurnOff(kind) },
-                onTurnOn = { onTurnOn(kind) }
+                onTurnOn = { onTurnOn(kind) },
+                withdrawing = kind in ui.consents.withdrawing
             )
         }
     }

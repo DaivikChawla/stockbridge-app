@@ -151,4 +151,6 @@
         <item quantity="other">%1$d पैक</item>
     </plurals>
     <string name="ob_cat_already">इस दुकान के लिए पहले से लोड है। कुछ नहीं बदला।</string>
+    <string name="ob_status_withdrawing">बंद हो रहा है। अभी पक्का नहीं हुआ।</string>
+    <string name="ob_stamp_waiting">रुका है</string>
 </resources>

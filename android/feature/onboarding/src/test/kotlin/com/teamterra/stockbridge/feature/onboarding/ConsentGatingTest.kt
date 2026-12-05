@@ -154,4 +154,28 @@ class ConsentGatingTest {
         compose.onNodeWithText(string(R.string.ob_set_auto)).assertIsSelected()
         compose.onNodeWithTag("auto-needs-mic").assertDoesNotExist()
     }
+
+    @Test
+    fun aWithdrawalPendingShowsTryAgain() {
+        var retries = 0
+        compose.setContent {
+            StockbridgeTheme {
+                ConsentRow(ConsentKind.MICROPHONE, record = null, canChange = true, onTurnOff = {
+                    retries++
+                }, onTurnOn = {}, withdrawing = true)
+            }
+        }
+        compose.onNodeWithText(string(R.string.ob_status_withdrawing)).assertExists()
+        compose.onNodeWithText(string(R.string.ob_try_again)).performClick()
+        assertEquals(1, retries)
+    }
+
+    @Test
+    fun signInShowsNoErrorBeforeTheOwnerSubmits() {
+        // A stale error from before the hand-off must not greet the owner.
+        compose.setContent { StockbridgeTheme { SignInScreen(SignInUi(error = SignInError.Phone, ownerNext = true), {}, {}, {}) } }
+        compose.onNodeWithText(string(R.string.ob_err_phone)).assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.ob_signin_send)).performClick()
+        compose.onNodeWithText(string(R.string.ob_err_phone)).assertExists()
+    }
 }

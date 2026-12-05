@@ -20,6 +20,7 @@ import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -42,42 +43,60 @@ class ConsentRepositoryTest {
     }
 
     @Test
-    fun aLostWithdrawalAnswerKeepsTheConsentOff() = runTest {
-        var reads = 0
+    fun aFailedWithdrawalStaysOffAndRetriesWithTheSameKey() = runTest {
+        val keys = mutableListOf<String?>()
+        var revokeFails = true
         val consents =
             repo { req ->
-                when {
-                    req.method == HttpMethod.Get -> {
-                        reads++
-                        // First read: the mic is on. Later reads: the server did withdraw it.
-                        respond("[${row("microphone", live = reads == 1)}]", headers = json)
-                    }
-
-                    else -> throw IOException("connection dropped after the server committed")
+                if (req.method == HttpMethod.Get) {
+                    // The server still holds the grant until a revoke goes through.
+                    respond("[${row("microphone", live = revokeFails)}]", headers = json)
+                } else {
+                    keys += req.headers["Idempotency-Key"]
+                    if (revokeFails) throw IOException("offline")
+                    respond(row("microphone", live = false), headers = json)
                 }
             }
         consents.refresh("s")
         assertTrue(consents.state.value.micAllowed)
-        val r = consents.revoke(ConsentKind.MICROPHONE)
-        assertTrue(r is ApiResult.Failure)
+        assertTrue(consents.revoke(ConsentKind.MICROPHONE) is ApiResult.Failure)
+        // Off here, shown as a withdrawal still to confirm, even after a fresh read that says it is live.
+        consents.refresh("s")
         assertFalse(consents.state.value.micAllowed)
+        assertTrue(ConsentKind.MICROPHONE in consents.state.value.withdrawing)
+        // Try again: the same grant and the same key.
+        revokeFails = false
+        assertTrue(consents.revoke(ConsentKind.MICROPHONE) is ApiResult.Ok)
+        assertEquals(2, keys.size)
+        assertEquals(keys[0], keys[1])
+        assertFalse(consents.state.value.micAllowed)
+        assertTrue(consents.state.value.withdrawing.isEmpty())
     }
 
     @Test
-    fun aWithdrawalStaysOffWhenTheServerCannotBeReached() = runTest {
-        var first = true
+    fun aReadDuringTheWithdrawalCannotSwitchItBackOn() = runTest {
+        val revokeArrived = CompletableDeferred<Unit>()
+        val commit = CompletableDeferred<Unit>()
         val consents =
             repo { req ->
-                if (req.method == HttpMethod.Get && first) {
-                    first = false
+                if (req.method == HttpMethod.Get) {
+                    // Answered while the revoke is still in flight: the server has not committed it yet.
                     respond("[${row("microphone", live = true)}]", headers = json)
                 } else {
-                    throw IOException("offline")
+                    revokeArrived.complete(Unit)
+                    commit.await()
+                    respond(row("microphone", live = false), headers = json)
                 }
             }
         consents.refresh("s")
-        consents.revoke(ConsentKind.MICROPHONE)
+        val revoking = async { consents.revoke(ConsentKind.MICROPHONE) }
+        revokeArrived.await()
+        consents.refresh("s")
         assertFalse(consents.state.value.micAllowed)
+        commit.complete(Unit)
+        assertTrue(revoking.await() is ApiResult.Ok)
+        assertFalse(consents.state.value.micAllowed)
+        assertTrue(consents.state.value.withdrawing.isEmpty())
     }
 
     @Test

@@ -64,14 +64,20 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 **Decisions:** ADR-024 (setup endpoint, consent truth, local network on Android 17).
 **Gates:** see the PR body (backend ruff + pytest on throwaway Postgres; android spotlessCheck lint testDebugUnitTest assembleDebug; web lint/typecheck/test/build for the regenerated schema) · reviewed by codex ✓, agy ✗ (headless permission), reviewer subagent ✓
+**S24 results (Amogh, 5 Dec night, Galaxy S24, Android 17, debug build, local API over adb reverse):**
+- A first-time user finished the helper onboarding in about 1 min 45 s (target: under 2).
+- The mic and notification-access consents were saved on the server before Android's mic permission and Samsung's notification-access page were granted.
+- Sign-in, the Simulated OTP, the sample bill and setup all worked.
+- Fixed after the run:
+  - sign-in showed "Check the number" before anything was typed;
+  - the local-network prompt appeared with no explanation.
+- Review rounds 2 and 3 (consent binding, withdrawals, the once-per-shop sample bill, the setup retry) are in `docs/reviews/2026-12-05-p19-pr-decision.md`.
+
 **Blockers / questions for Daivik:**
-- HUMAN (Amogh/Parv): S24 checks, not done here:
-  - the helper onboarding timed under 2 minutes by a person (the emulator run, scripted, took about 2.7 minutes including a reinstall);
-  - haptics on stamps and Yes;
-  - TTS voices (en-IN, hi-IN);
-  - the Samsung notification-access page wording;
-  - the local-network prompt on the demo build against a laptop;
-  - predictive back and 120 Hz.
+- HUMAN (Amogh/Parv): still pending on the S24:
+  - 120 Hz (the phone was on Motion smoothness Standard, 60 Hz; the debug build showed 8% janky frames, so measure with the demo build);
+  - haptics confirmation;
+  - the launcher icon on the Samsung mask.
 
 ---
 

@@ -62,3 +62,24 @@ Gates after round 2:
 - android: `spotlessCheck lint testDebugUnitTest assembleDebug` ✓ from clean, 73 unit tests, lint 0 errors;
 - web: lint, typecheck and test (33) ✓.
 No screen changed visibly, apart from the "Already loaded" note, so no new screenshots.
+
+## Parent re-check (Codex), round 3
+1. **Blocking: withdrawal still racy (fixed).**
+   - `ApiConsentRepository` keeps each unconfirmed withdrawal (the grant and one idempotency key). Every read is masked with them until the revoke succeeds; a read no longer clears the marker.
+   - On success the kind is removed explicitly. A read that started before the answer is dropped (version check).
+   - Test: `aReadDuringTheWithdrawalCannotSwitchItBackOn` interleaves a GET (still live on the server) with an in-flight revoke.
+2. **Blocking: revoke and reload both failing (fixed).**
+   - There is no automatic reload now. The kind stays off and is shown as "Turning off. Not confirmed yet." with a Waiting stamp and Try again (Settings and the owner review; strings in en and hi).
+   - Try again retries the same grant with the same `Idempotency-Key`.
+   - Tests:
+     - `aFailedWithdrawalStaysOffAndRetriesWithTheSameKey` (MockEngine; it checks the key);
+     - `a withdrawal the server did not confirm stays off and can be tried again` (settings view model);
+     - `aWithdrawalPendingShowsTryAgain` (Compose).
+3. **Sample bill in any demo-mode distributor (recorded, not changed).** It is allowed whenever `DEMO_MODE` is on, with no synthetic-distributor guard. All prototype data is synthetic. Listed under "Known limitations".
+4. **S24 fixes:**
+   - (a) Sign-in shows an error only after a submit, and hides it again while the person edits. A full-length number that can't be an Indian mobile shows at once. Test: `signInShowsNoErrorBeforeTheOwnerSubmits`.
+   - (b) Debug and demo builds show a one-line reason before Android's "nearby devices" (`ACCESS_LOCAL_NETWORK`) prompt, with Continue and Not now; strings in core:ui (en and hi).
+
+Gates after round 3:
+- backend: ruff ✓; pytest 281 passed;
+- android: `spotlessCheck lint testDebugUnitTest assembleDebug` from clean ✓, 76 unit tests, lint 0 errors.

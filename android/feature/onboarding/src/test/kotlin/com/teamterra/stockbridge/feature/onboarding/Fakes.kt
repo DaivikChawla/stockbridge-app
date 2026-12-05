@@ -116,10 +116,16 @@ class FakeConsents(initial: Map<ConsentKind, ConsentRecord> = emptyMap()) : Cons
         return ApiResult.Ok(record)
     }
 
+    var revokeFailure: ApiError? = null
+
     override suspend fun revoke(kind: ConsentKind): ApiResult<Unit> {
         revoked += kind
+        revokeFailure?.let { e ->
+            current.update { it.copy(live = it.live - kind, withdrawing = it.withdrawing + kind) }
+            return ApiResult.Failure(e)
+        }
         server = server - kind
-        current.update { it.copy(live = it.live - kind) }
+        current.update { it.copy(live = it.live - kind, withdrawing = it.withdrawing - kind) }
         return ApiResult.Ok(Unit)
     }
 

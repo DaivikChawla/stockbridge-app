@@ -173,6 +173,12 @@ fun SignInScreen(
 ) {
     var phone by rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
     var code by rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    // Errors show only after a submit, and hide again while the person edits (S24 run: the owner saw "Check the
+    // number" before typing anything). A full-length number that can't be Indian mobile shows at once.
+    var submitted by rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val phoneDigits = phone.count { it.isDigit() }
+    val phoneLooksWrong = phoneDigits >= INDIAN_MOBILE_DIGITS && normalisePhone(phone) == null
+    val shownError = ui.error.takeIf { submitted }
     val phase = ui.phase
     val codePhase = phase as? SignInPhase.EnterCode ?: (phase as? SignInPhase.Verifying)?.request
     val busy = phase is SignInPhase.Sending || phase is SignInPhase.Verifying
@@ -180,9 +186,15 @@ fun SignInScreen(
         topLine = topLine,
         buttons = {
             if (codePhase == null) {
-                MainButton(stringResource(R.string.ob_signin_send), { onSend(phone) }, enabled = !busy)
+                MainButton(stringResource(R.string.ob_signin_send), {
+                    submitted = true
+                    onSend(phone)
+                }, enabled = !busy)
             } else {
-                MainButton(stringResource(R.string.ob_signin_verify), { onVerify(code) }, enabled = !busy)
+                MainButton(stringResource(R.string.ob_signin_verify), {
+                    submitted = true
+                    onVerify(code)
+                }, enabled = !busy)
                 QuietButton(stringResource(R.string.ob_signin_change_number), onChangeNumber, enabled = !busy)
             }
         }
@@ -193,12 +205,15 @@ fun SignInScreen(
             PageBody(stringResource(R.string.ob_signin_body))
             OutlinedTextField(
                 value = phone,
-                onValueChange = { phone = it.filter { c -> c.isDigit() || c == ' ' || c == '+' }.take(PHONE_CHARS) },
+                onValueChange = {
+                    phone = it.filter { c -> c.isDigit() || c == ' ' || c == '+' }.take(PHONE_CHARS)
+                    submitted = false
+                },
                 label = { Text(stringResource(R.string.ob_signin_phone)) },
                 supportingText = { Text(stringResource(R.string.ob_signin_phone_hint)) },
                 prefix = { Text(stringResource(R.string.ob_signin_prefix)) },
                 singleLine = true,
-                isError = ui.error == SignInError.Phone,
+                isError = shownError == SignInError.Phone || phoneLooksWrong,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
                 textStyle = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.fillMaxWidth().testTag("phone")
@@ -221,22 +236,26 @@ fun SignInScreen(
             }
             OutlinedTextField(
                 value = code,
-                onValueChange = { code = it.filter { c -> c.isDigit() }.take(CODE_DIGITS) },
+                onValueChange = {
+                    code = it.filter { c -> c.isDigit() }.take(CODE_DIGITS)
+                    submitted = false
+                },
                 label = { Text(stringResource(R.string.ob_signin_code)) },
                 singleLine = true,
-                isError = ui.error == SignInError.Code,
+                isError = shownError == SignInError.Code,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
                 textStyle = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.fillMaxWidth().testTag("code")
             )
         }
         if (busy) LoadingState()
-        ui.error?.let { ErrorLine(stringResource(it.message())) }
+        (shownError ?: SignInError.Phone.takeIf { phoneLooksWrong && codePhase == null })?.let { ErrorLine(stringResource(it.message())) }
     }
 }
 
 private const val PHONE_CHARS = 16
 private const val CODE_DIGITS = 8
+private const val INDIAN_MOBILE_DIGITS = 10
 
 private fun SignInError.message(): Int = when (this) {
     SignInError.Phone -> R.string.ob_err_phone
@@ -430,7 +449,15 @@ fun ReviewScreen(consents: ConsentState, error: ApiError?, onTurnOff: (ConsentKi
         PageTitle(stringResource(R.string.ob_review_title))
         PageBody(stringResource(R.string.ob_review_body))
         ConsentOrder.forEach { kind ->
-            ConsentRow(kind, consents.live[kind], canChange = true, onTurnOff = { onTurnOff(kind) }, onTurnOn = null)
+            ConsentRow(
+                kind,
+                consents.live[kind],
+                canChange = true,
+                onTurnOff = { onTurnOff(kind) },
+                onTurnOn = null,
+                withdrawing =
+                    kind in consents.withdrawing
+            )
         }
         error?.let { ErrorLine(apiErrorText(it)) }
         Spacer(Modifier.size(spacing.s))
@@ -439,7 +466,15 @@ fun ReviewScreen(consents: ConsentState, error: ApiError?, onTurnOff: (ConsentKi
 
 /** One consent kind with its state as a word and a stamp, and the owner's switch. Used by the review and Settings. */
 @Composable
-fun ConsentRow(kind: ConsentKind, record: ConsentRecord?, canChange: Boolean, onTurnOff: () -> Unit, onTurnOn: (() -> Unit)?) {
+fun ConsentRow(
+    kind: ConsentKind,
+    record: ConsentRecord?,
+    canChange: Boolean,
+    onTurnOff: () -> Unit,
+    onTurnOn: (() -> Unit)?,
+    /** Turned off on this phone, not yet confirmed by the server: off here, with a Try again (same request). */
+    withdrawing: Boolean = false
+) {
     val spacing = StockbridgeTheme.spacing
     val name = stringResource(kind.label())
     PaperChit(Modifier.semantics(mergeDescendants = false) { contentDescription = name }) {
@@ -450,20 +485,24 @@ fun ConsentRow(kind: ConsentKind, record: ConsentRecord?, canChange: Boolean, on
                 Text(name, style = MaterialTheme.typography.titleMedium)
                 val status =
                     when {
+                        withdrawing -> stringResource(R.string.ob_status_withdrawing)
                         record == null -> stringResource(R.string.ob_status_off)
                         record.assistedByUserId != null -> stringResource(R.string.ob_review_by_helper, formatWhen(record.grantedAt))
                         else -> stringResource(R.string.ob_status_on, formatWhen(record.grantedAt))
                     }
                 Text(status, style = MaterialTheme.typography.bodyMedium, color = StockbridgeTheme.colors.inkSoft)
             }
-            RubberStamp(
-                stringResource(if (record != null) R.string.ob_stamp_yes else R.string.ob_stamp_no),
-                if (record != null) StampTone.Yes else StampTone.Refused
-            )
+            when {
+                withdrawing -> RubberStamp(stringResource(R.string.ob_stamp_waiting), StampTone.Waiting)
+                record != null -> RubberStamp(stringResource(R.string.ob_stamp_yes), StampTone.Yes)
+                else -> RubberStamp(stringResource(R.string.ob_stamp_no), StampTone.Refused)
+            }
         }
         if (canChange) {
             Spacer(Modifier.size(spacing.s))
-            if (record != null) {
+            if (withdrawing) {
+                SecondButton(stringResource(R.string.ob_try_again), onTurnOff)
+            } else if (record != null) {
                 SecondButton(stringResource(R.string.ob_turn_off), onTurnOff)
             } else if (onTurnOn != null) {
                 SecondButton(stringResource(R.string.ob_turn_on), onTurnOn)
