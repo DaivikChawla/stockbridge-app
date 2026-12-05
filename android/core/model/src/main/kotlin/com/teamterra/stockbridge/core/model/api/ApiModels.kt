@@ -749,6 +749,14 @@ data class RequestOut(
     @SerialName("expires_at") val expiresAt: String,
     @SerialName("created_at") val createdAt: String,
     @SerialName("version") val version: Int,
+    /**
+     * The owner's answer, once answered: 0 = Decline, qty = Approve, between = Only N
+     */
+    @SerialName("accepted_qty") val acceptedQty: Int? = null,
+    /**
+     * When the answer was given (the device's tap time)
+     */
+    @SerialName("answered_at") val answeredAt: String? = null,
 )
 
 @Serializable
@@ -923,6 +931,14 @@ data class ShopUpdate(
     @SerialName("lng") val lng: Double? = null,
     @SerialName("languages") val languages: List<Locale>? = null,
     @SerialName("weekly_budget_paise") val weeklyBudgetPaise: Int? = null,
+)
+
+@Serializable
+data class SimulatedAnswerIn(
+    /**
+     * 0 = Decline, qty = Approve, anything between = Only N
+     */
+    @SerialName("accepted_qty") val acceptedQty: Int,
 )
 
 @Serializable

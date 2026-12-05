@@ -733,6 +733,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/demo/requests/{request_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simulate Answer
+         * @description **Simulated** owner answer, for a demo without the owner's phone at hand. Demo mode only, the demo
+         *     distributor's admin only. The answer is recorded as the admin's (never as the owner's consent), the audit and
+         *     the trace say "simulated", and no answer habit is learnt from it.
+         */
+        post: operations["simulate_answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/shops/{shop_id}/memory": {
         parameters: {
             query?: never;
@@ -2520,6 +2542,16 @@ export interface components {
             created_at: string;
             /** Version */
             version: number;
+            /**
+             * Accepted Qty
+             * @description The owner's answer, once answered: 0 = Decline, qty = Approve, between = Only N
+             */
+            accepted_qty?: number | null;
+            /**
+             * Answered At
+             * @description When the answer was given (the device's tap time)
+             */
+            answered_at?: string | null;
         };
         /** RequestPage */
         RequestPage: {
@@ -2835,6 +2867,14 @@ export interface components {
             languages?: components["schemas"]["Locale"][] | null;
             /** Weekly Budget Paise */
             weekly_budget_paise?: number | null;
+        };
+        /** SimulatedAnswerIn */
+        SimulatedAnswerIn: {
+            /**
+             * Accepted Qty
+             * @description 0 = Decline, qty = Approve, anything between = Only N
+             */
+            accepted_qty: number;
         };
         /** StockCountCreate */
         StockCountCreate: {
@@ -5920,6 +5960,85 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AnswerCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    simulate_answer: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimulatedAnswerIn"];
             };
         };
         responses: {

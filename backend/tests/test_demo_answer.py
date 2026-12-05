@@ -1,0 +1,73 @@
+"""The dashboard's "Answer for owners" panel (prompt 28): a **Simulated** answer, demo mode only.
+
+It must never read as the owner's consent: the answer and the audit name the admin, the trace says "Simulated",
+and no answer habit is learnt from it.
+"""
+from __future__ import annotations
+
+import uuid
+
+import pytest
+from sqlmodel import select
+
+from app.db import sessionmaker
+from app.models.tables import Answer, AuditEvent, ShopMemory
+from tests import agent_helpers as h
+from tests.demo_ids import ADMIN, SHARMA_OWNER
+
+pytestmark = pytest.mark.db
+
+
+async def _admin_id() -> uuid.UUID:
+    from app.models.tables import AppUser
+
+    async with sessionmaker()() as s:
+        return (await s.exec(select(AppUser.id).where(AppUser.phone == ADMIN))).one()
+
+
+async def test_simulated_answer_is_the_admins_not_the_owners(seeded, client, login):
+    cid = await h.start(client, login)
+    req = (await h.pending(cid))[0]
+    admin = await login(ADMIN)
+    r = await client.post(f"/v1/demo/requests/{req.id}/answer", headers=admin, json={"accepted_qty": req.qty})
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "accepted"
+    assert r.json()["accepted_qty"] == req.qty and r.json()["answered_at"]  # the answer rides on the request
+    detail = (await client.get(f"/v1/agent-cycles/{cid}", headers=admin)).json()
+    row = next(x for x in detail["requests"] if x["id"] == str(req.id))
+    assert row["accepted_qty"] == req.qty
+    assert all(x["accepted_qty"] is None for x in detail["requests"] if x["status"] == "pending")
+
+    admin_id = await _admin_id()
+    async with sessionmaker()() as s:
+        ans = (await s.exec(select(Answer).where(Answer.request_id == req.id))).one()
+        assert ans.user_id == admin_id  # never recorded as the owner's tap
+        audits = (await s.exec(select(AuditEvent).where(AuditEvent.entity_id == req.id))).all()
+        by_action = {a.action: a for a in audits}
+        assert by_action["demo.answer_simulated"].actor_user_id == admin_id
+        assert by_action["request.accepted"].detail["simulated"] is True
+        habits = (await s.exec(select(ShopMemory).where(ShopMemory.shop_id == req.shop_id,
+                                                        ShopMemory.kind == "answer_time"))).all()
+        assert habits == []  # no "usually answers in 0 min" learnt from a simulation
+
+    line = next(t for t in (await h.cycle(cid)).trace if t["data"].get("request_id") == str(req.id)
+                and t["step"] == "approve")
+    assert "Simulated" in line["msg"] and line["data"]["simulated"] is True
+
+    again = await client.post(f"/v1/demo/requests/{req.id}/answer", headers=admin, json={"accepted_qty": 0})
+    assert again.status_code == 409
+
+
+async def test_simulated_answer_only_for_the_demo_admin_in_demo_mode(seeded, client, login, monkeypatch):
+    from app.config import get_settings
+
+    cid = await h.start(client, login)
+    req = (await h.pending(cid))[0]
+    url = f"/v1/demo/requests/{req.id}/answer"
+    owner = await login(SHARMA_OWNER)
+    assert (await client.post(url, headers=owner, json={"accepted_qty": 1})).status_code == 403
+    admin = await login(ADMIN)
+    too_many = await client.post(url, headers=admin, json={"accepted_qty": req.qty + 1})
+    assert too_many.status_code == 422
+    monkeypatch.setattr(get_settings(), "demo_mode", False)
+    assert (await client.post(url, headers=admin, json={"accepted_qty": 1})).status_code == 404
