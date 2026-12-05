@@ -1,0 +1,142 @@
+import { describe, expect, it } from "vitest";
+
+import type { AgentCycleDetail } from "@/lib/api/types";
+
+import asking from "./__fixtures__/cycle-asking.json";
+import done from "./__fixtures__/cycle-done.json";
+import waiting from "./__fixtures__/cycle-waiting.json";
+import {
+  approvalRows,
+  bookTotals,
+  buildBook,
+  familyOf,
+  FAMILIES,
+  notAskedAgain,
+  roundRows,
+  stampFor,
+  traceGroups,
+} from "./agent";
+
+// Real cycles from the seeded demo route (synthetic), captured from a local API with simulated answers.
+const ASKING = asking as unknown as AgentCycleDetail;
+const WAITING = waiting as unknown as AgentCycleDetail;
+const DONE = done as unknown as AgentCycleDetail;
+
+const lot = (c: AgentCycleDetail, item: string) => buildBook(c).find((l) => l.itemId === item)!;
+
+describe("buildBook", () => {
+  it("has one entry per at-risk lot, refused lots included", () => {
+    const book = buildBook(DONE);
+    expect(book.map((l) => l.itemId)).toEqual(["horlicks_500", "bournvita_500", "dettol_75", "bread_400", "goodday_20"]);
+    const bread = lot(DONE, "bread_400");
+    expect(bread.status).toBe("claim");
+    expect(bread.folds).toEqual([]);
+    expect(bread.claimDocumentId).toMatch(/[0-9a-f-]{36}/);
+    expect(bread.give).toBeNull();
+  });
+
+  it("keeps every round's folds in order, with the struck plan and the Only N stamp", () => {
+    const h = lot(DONE, "horlicks_500");
+    expect(h.folds.map((f) => [f.round, f.planned, f.qty, f.stamp.kind])).toEqual([
+      [1, 6, 4, "only"],
+      [1, 3, 3, "yes"],
+      [2, 2, 2, "yes"],
+    ]);
+    expect(h.folds[0].stamp).toMatchObject({ kind: "only", qty: 4, simulated: true });
+    expect(h.placed).toBe(9);
+    expect(h.status).toBe("stamped");
+    // The holder's first real yes stays on the carton; round 2 only carried it forward.
+    expect(h.give).toMatchObject({ kind: "yes" });
+    expect(h.itemLabel).toBe("Horlicks 500 g");
+  });
+
+  it("shows a refusal and a lot still short after the re-plan", () => {
+    const b = lot(DONE, "bournvita_500");
+    expect(b.folds.map((f) => [f.status, f.stamp.kind])).toEqual([
+      ["cancelled", "refused"],
+      ["approved", "yes"],
+    ]);
+    expect(b.placed).toBe(4);
+    expect(b.unsold).toBe(7);
+    expect(b.status).toBe("unplaced");
+  });
+
+  it("waits while an owner hasn't answered", () => {
+    const d = lot(WAITING, "dettol_75");
+    expect(d.status).toBe("waiting");
+    expect(d.waitingOwners).toBe(1);
+    expect(d.folds[0].stamp.kind).toBe("waiting");
+    expect(d.folds[0].qty).toBe(19); // planned, until approved
+    const fresh = lot(ASKING, "horlicks_500");
+    expect(fresh.give).toEqual({ kind: "waiting" });
+  });
+});
+
+describe("totals and rounds", () => {
+  it("adds approved moves at our price and the claim value from the at-risk rows", () => {
+    const t = bookTotals(DONE);
+    const expected = DONE.moves
+      .filter((m) => m.status === "approved")
+      .reduce((n, m) => n + m.approved_qty * m.unit_price_paise, 0);
+    expect(t.approvedPaise).toBe(expected);
+    expect(t.claimPaise).toBe(27_200); // bread: 8 × ₹34, in paise
+    expect(bookTotals(ASKING).approvedPaise).toBe(0);
+  });
+
+  it("has one row per round with measured solve time and what changed", () => {
+    const rows = roundRows(DONE);
+    expect(rows.map((r) => r.round)).toEqual([1, 2]);
+    expect(rows[0]).toMatchObject({ moves: 5, asked: 9, declined: 1, partial: 1, carried: 0 });
+    expect(rows[1]).toMatchObject({ moves: 2, asked: 2, carried: 2 });
+    expect(rows[1].solveMs).toBe(DONE.proposals.find((p) => p.round === 2)!.solve_ms);
+    expect(notAskedAgain(DONE)).toBe(2);
+  });
+});
+
+describe("approvalRows", () => {
+  it("lists every request with its stamp, answer time and channel", () => {
+    const rows = approvalRows(DONE);
+    expect(rows).toHaveLength(DONE.requests.length);
+    const carried = rows.filter((r) => !r.asked);
+    expect(carried.map((r) => r.stamp.kind)).toEqual(["carried", "carried"]);
+    expect(carried.every((r) => r.round === 2 && r.kind === "give" && r.answeredAt === null)).toBe(true);
+    const answered = rows.filter((r) => r.asked);
+    expect(answered.every((r) => r.answeredAt && r.simulated)).toBe(true);
+    expect(rows.some((r) => r.stamp.kind === "refused")).toBe(true);
+    expect(rows.every((r) => !r.whatsapp && r.reminders === 0)).toBe(true);
+  });
+
+  it("works without the trace (the accountant)", () => {
+    const rows = approvalRows({ ...DONE, trace: [], at_risk: [] });
+    expect(rows.every((r) => r.asked)).toBe(true);
+    expect(buildBook({ ...DONE, trace: [], at_risk: [] })).toEqual([]);
+  });
+});
+
+describe("stampFor", () => {
+  const base = ASKING.requests[0];
+  it("maps every status to a stamp", () => {
+    expect(stampFor({ ...base, status: "pending" }).kind).toBe("waiting");
+    expect(stampFor({ ...base, status: "expired" }).kind).toBe("no_answer");
+    expect(stampFor({ ...base, status: "cancelled" }).kind).toBe("withdrawn");
+    expect(stampFor({ ...base, status: "partial", accepted_qty: 3 })).toEqual({ kind: "only", qty: 3 });
+    expect(stampFor({ ...base, status: "accepted", simulated: true })).toEqual({ kind: "yes", simulated: true });
+  });
+});
+
+describe("day book", () => {
+  it("covers every family a judge reads in one full cycle", () => {
+    const seen = new Set(DONE.trace.map((t) => familyOf(t.step)));
+    for (const f of FAMILIES) expect(seen, f).toContain(f);
+    expect(familyOf("something_new")).toBeNull();
+  });
+
+  it("keeps the agent's order and puts roundless lines under the round before them", () => {
+    const groups = traceGroups(DONE.trace);
+    expect(groups.map((g) => g.round)).toEqual([1, 2]);
+    const flat = groups.flatMap((g) => g.lines.map((l) => l.index));
+    expect(flat).toEqual(DONE.trace.map((_, i) => i));
+    expect(groups[0].lines.some((l) => l.step === "route")).toBe(true);
+    expect(groups.at(-1)!.lines.at(-1)!.step).toBe("done");
+  });
+});

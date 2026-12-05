@@ -27,7 +27,6 @@ export type RiskRow = {
 
 /** Moves that both owners approved (service.LIVE_MOVES). */
 export const LIVE_MOVES = new Set(["approved", "picked_up", "delivered"]);
-const ANSWER_STEPS = new Set(["approve", "partial", "decline", "expire"]);
 
 export function riskRows(cycle: AgentCycleDetail): RiskRow[] {
   return (cycle.at_risk as unknown as RiskRow[]).filter((r) => r && typeof r.lot_id === "string");
@@ -44,19 +43,9 @@ function linesByRequest(trace: TraceLine[]): Map<string, TraceLine[]> {
   return out;
 }
 
-/** Requests answered through the dashboard's Simulated panel (the trace marks them). */
-export function simulatedRequests(trace: TraceLine[]): Set<string> {
-  const out = new Set<string>();
-  for (const t of trace) {
-    const d = t.data as { request_id?: unknown; simulated?: unknown } | undefined;
-    if (d?.simulated === true && typeof d.request_id === "string") out.add(d.request_id);
-  }
-  return out;
-}
-
 /** The stamp for one request. `asked` false means the agent reused an earlier yes and did not ask again. */
-export function stampFor(r: RequestOut, opts: { asked?: boolean; simulated?: boolean } = {}): Stamp {
-  const simulated = opts.simulated || undefined;
+export function stampFor(r: RequestOut, opts: { asked?: boolean } = {}): Stamp {
+  const simulated = r.simulated || undefined;
   switch (r.status) {
     case "pending":
       return { kind: "waiting" };
@@ -113,10 +102,15 @@ export type BookLot = {
 export function buildBook(cycle: AgentCycleDetail): BookLot[] {
   const rounds = new Map(cycle.proposals.map((p) => [p.id, p.round]));
   const lines = linesByRequest(cycle.trace);
-  const sim = simulatedRequests(cycle.trace);
-  const asked = (r: RequestOut) => (lines.get(r.id) ?? []).some((t) => t.step === "ask");
+  // Without a trace (the accountant), every request counts as asked.
+  const asked = (r: RequestOut) => cycle.trace.length === 0 || (lines.get(r.id) ?? []).some((t) => t.step === "ask");
+  // A holder's smaller yes supersedes a take with a new one on the same move: the newest live one wins.
   const takeFor = new Map<string, RequestOut>();
-  for (const r of cycle.requests) if (r.kind === "take" && r.move_id) takeFor.set(r.move_id, r);
+  for (const r of [...cycle.requests].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))) {
+    if (r.kind !== "take" || !r.move_id) continue;
+    if (r.cancel_reason === "superseded" && takeFor.has(r.move_id)) continue;
+    takeFor.set(r.move_id, r);
+  }
   const claimDoc = new Map<string, string>();
   for (const t of cycle.trace) {
     const d = t.data as { lot_id?: unknown; document_id?: unknown } | undefined;
@@ -140,7 +134,7 @@ export function buildBook(cycle: AgentCycleDetail): BookLot[] {
         planned: m.planned_qty,
         approved: m.approved_qty,
         status: m.status,
-        stamp: take ? stampFor(take, { simulated: sim.has(take.id) }) : { kind: "waiting" },
+        stamp: take ? stampFor(take) : { kind: "waiting" },
         qty: live ? m.approved_qty : m.planned_qty,
       };
     });
@@ -150,7 +144,7 @@ export function buildBook(cycle: AgentCycleDetail): BookLot[] {
     const lastGive = gives.at(-1);
     // The holder's stamp: the first real answer stays on the carton; a later "not asked again" row only carries it.
     const firstAsked = gives.find((g) => asked(g) && g.status !== "pending") ?? lastGive;
-    const give = firstAsked ? stampFor(firstAsked, { asked: asked(firstAsked), simulated: sim.has(firstAsked.id) }) : null;
+    const give = firstAsked ? stampFor(firstAsked, { asked: asked(firstAsked) }) : null;
     const pendingOwners = new Set(
       cycle.requests.filter((r) => r.lot_id === risk.lot_id && r.status === "pending").map((r) => r.shop_id),
     );
@@ -258,17 +252,16 @@ export type ApprovalRow = {
   simulated: boolean;
 };
 
-/** Who was asked, how, how often reminded, and what they said (requests plus their trace lines). */
+/** Who was asked, how, whether reminded, and what they said (from the request records; the trace adds counts). */
 export function approvalRows(cycle: AgentCycleDetail): ApprovalRow[] {
   const rounds = new Map(cycle.proposals.map((p) => [p.id, p.round]));
   const lines = linesByRequest(cycle.trace);
-  const sim = simulatedRequests(cycle.trace);
   return [...cycle.requests]
     .map((r) => {
       const ls = lines.get(r.id) ?? [];
-      const asked = ls.some((t) => t.step === "ask") || cycle.trace.length === 0;
-      const answerLine = ls.find((t) => ANSWER_STEPS.has(t.step));
+      const asked = cycle.trace.length === 0 || ls.some((t) => t.step === "ask");
       const item = (r.message_params as { item?: unknown }).item;
+      const reminders = ls.filter((t) => t.step === "remind").length;
       return {
         id: r.id,
         round: rounds.get(r.proposal_id) ?? 1,
@@ -276,13 +269,13 @@ export function approvalRows(cycle: AgentCycleDetail): ApprovalRow[] {
         kind: r.kind,
         item: typeof item === "string" ? item : null,
         qty: r.qty,
-        stamp: stampFor(r, { asked, simulated: sim.has(r.id) }),
+        stamp: stampFor(r, { asked }),
         askedAt: r.created_at,
-        answeredAt: r.answered_at ?? (r.status === "expired" ? (answerLine?.at ?? null) : null),
+        answeredAt: r.answered_at ?? null,
         asked,
-        whatsapp: ls.some((t) => t.step === "fallback"),
-        reminders: ls.filter((t) => t.step === "remind").length,
-        simulated: sim.has(r.id),
+        whatsapp: !!r.whatsapp_at || ls.some((t) => t.step === "fallback"),
+        reminders: Math.max(reminders, r.reminded_at ? 1 : 0),
+        simulated: !!r.simulated,
       };
     })
     .sort((a, b) => a.round - b.round || a.askedAt.localeCompare(b.askedAt) || a.id.localeCompare(b.id));
