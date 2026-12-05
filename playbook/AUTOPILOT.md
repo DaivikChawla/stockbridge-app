@@ -96,7 +96,7 @@ The two parents talk on GitHub issue **#56** ("Autopilot coordination"), so Daiv
 | 30 | Dashboard polish, plus restyling the p27 shell, sign-in and OG image to v2 | W | none | 29 | waiting |
 | 18 | Android foundation: bundle Anek and Kalam, launcher icons (shop haldi tile, delivery white tile) | A | Parv's laptop set up (HUMAN_NEEDED) | none | done (#58) |
 | 19 | Shop: onboarding, consent, language | A | emulator; S24 for the final check | 18 | done (#62) |
-| 20 | Shop: Auto counter mode | A | emulator; S24 for the final check | 19 | running (Parv Dua) |
+| 20 | Shop: Auto counter mode | A | emulator; S24 for the final check | 19 | blocked (pr #63) |
 | 21 | Shop: Manual mode, checksum, bills | A | emulator; S24 for the final check | 20 | waiting |
 | 22 | Shop: approvals inbox, push, clearance. Also pick up the three non-blocking p18 review notes in PR #58 (outbox pending count per account, token compare before sign-out clear, EventStream backoff reset). | A | emulator with Google Play; FCM credentials (Parv has them) | 18 | ready |
 | 23 | Shop: stock, expiry, khata, reorder, report | A | emulator; S24 for the final check | 22 | waiting |
