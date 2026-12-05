@@ -96,6 +96,8 @@ The attached Bahi boards are the base. Keep their warmth, ledger rules, stamps, 
   - Any statistic that isn't from real data is labelled "synthetic".
 - **Use the attached pack photos** for the products. Add others in the same style only if you need them.
 
+> **Superseded:** the logo is the st-bridge wordmark (s and t joined by one stroke), not this stamp mark (ADR-021). If you re-run this prompt, replace this paragraph with: "Use the attached st-bridge wordmark from `design/brand/logo/` as the logo; don't design a new one."
+
 **The logo.** Develop Bahi's stamp mark (a bridge arch on the ledger's double total rule) into the final Stockbridge logo. It must work as a stamp, an Android app icon and a favicon.
 
 **House rules.**
