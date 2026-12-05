@@ -164,7 +164,7 @@ class FakeSetup(var onboardedAt: String? = null) : ShopSetupRepository {
         SampleBill.lines.map { CatalogueItemOut(it.itemId, "Item ${it.itemId}", "pack", "food", 1000, 180, emptyList(), emptyMap(), true) }
     )
 
-    override suspend fun importTally(shopId: String, csv: ByteArray, key: String): ApiResult<ImportResult> {
+    override suspend fun importSampleBill(shopId: String, csv: ByteArray, key: String): ApiResult<ImportResult> {
         importKeys += key
         return importResult
             ?: ApiResult.Ok(

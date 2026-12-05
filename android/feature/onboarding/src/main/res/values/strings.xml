@@ -184,4 +184,5 @@
         <item quantity="one">%1$d pack</item>
         <item quantity="other">%1$d packs</item>
     </plurals>
+    <string name="ob_cat_already">Already loaded for this shop. Nothing changed.</string>
 </resources>

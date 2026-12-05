@@ -150,4 +150,5 @@
         <item quantity="one">%1$d पैक</item>
         <item quantity="other">%1$d पैक</item>
     </plurals>
+    <string name="ob_cat_already">इस दुकान के लिए पहले से लोड है। कुछ नहीं बदला।</string>
 </resources>

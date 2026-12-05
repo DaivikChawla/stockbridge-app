@@ -39,3 +39,26 @@ The diff was reviewed without the generated files (`openapi.json`, `schema.d.ts`
 ## Gates after the fixes
 - `./gradlew :feature:onboarding:testDebugUnitTest` passes: 34 tests (26 onboarding view-model, 3 settings view-model, 5 Robolectric consent gating).
 - The full Android gate is re-run before the PR (see the PR body).
+
+## Parent pre-merge review (Codex), round 2
+1. **Blocking: a wrong consent could be recorded (fixed).**
+   - The outgoing animated page's buttons acted on whichever page was current.
+   - Now every answer (`consentYes`, `consentNo`, `consentNext`) carries the page it was shown on. The view model acts only if that page is the one on screen: same kind, place in the queue, assisted flag and shop (`Step.Consent.shopId`). The shop must still be the selected one.
+   - The page animating away also gets a touch-swallowing overlay.
+   - Tests: `a tap on a consent page that is animating away does not answer the page now showing`, `an answer for another shop's page is ignored`.
+2. **Blocking: a withdrawal could re-enable consent (fixed).**
+   - `ApiConsentRepository` keeps a version that every phone-side change bumps (grant saved, withdrawal started or answered, sign-out). A read that started before a change is dropped.
+   - A withdrawal whose answer is lost or fails stays off on the phone. A fresh server read then settles it (still on only if the server says so).
+   - Tests (`core/data` `ConsentRepositoryTest`, Ktor MockEngine): a lost answer keeps it off; unreachable server keeps it off; an older read finishing after the withdrawal is dropped.
+3. **Sample bill import (fixed).**
+   - New `POST /v1/shops/{id}/imports/sample-bill`: demo mode only (404 otherwise), same roles as the Tally import, audited as `import.sample_bill`.
+   - Once per shop, checked under the route lock: a repeat (another tap, a new key, another person) changes nothing and answers `already_loaded: true`. The app says "Already loaded for this shop".
+   - Tests: `test_sample_bill_loads_once_per_shop`, `test_sample_bill_is_demo_only`.
+4. **Setup retry race (fixed).** `complete_shop_setup` checks the idempotency record again after locking the shop, so a concurrent retry with the same key gets the first answer rather than 403. Test: `test_concurrent_setup_retries_both_get_the_first_answer`.
+5. **Helper-recorded consent plus the immediate budget (not changed).** As decided in ADR-024; listed under "Known limitations" in the PR body.
+
+Gates after round 2:
+- backend: ruff ✓; pytest 281 passed (throwaway local Postgres); contract up to date;
+- android: `spotlessCheck lint testDebugUnitTest assembleDebug` ✓ from clean, 73 unit tests, lint 0 errors;
+- web: lint, typecheck and test (33) ✓.
+No screen changed visibly, apart from the "Already loaded" note, so no new screenshots.

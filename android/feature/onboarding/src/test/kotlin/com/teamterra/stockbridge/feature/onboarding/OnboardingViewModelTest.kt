@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.teamterra.stockbridge.core.data.consent.ConsentRecord
 import com.teamterra.stockbridge.core.data.onboarding.OnboardingPrefs
 import com.teamterra.stockbridge.core.model.api.ConsentKind
+import com.teamterra.stockbridge.core.model.api.ImportResult
 import com.teamterra.stockbridge.core.model.api.Locale
 import com.teamterra.stockbridge.core.model.api.Problem
 import com.teamterra.stockbridge.core.model.api.Role
@@ -141,15 +142,15 @@ class OnboardingViewModelTest {
         assertEquals(ConsentKind.MICROPHONE, first.kind)
         assertEquals(1 to 3, first.number to first.total)
         assertEquals(ConsentPhase.Asking, first.phase)
-        v.consentYes()
+        v.yes()
         assertEquals(ConsentPhase.Granted, (v.state.value.step as Step.Consent).phase)
         assertEquals(listOf(ConsentKind.MICROPHONE to false), consents.granted)
-        v.consentNext()
+        v.next()
         assertEquals(ConsentKind.NOTIFICATION_ACCESS, (v.state.value.step as Step.Consent).kind)
-        v.consentYes()
-        v.consentNext()
-        v.consentYes()
-        v.consentNext()
+        v.yes()
+        v.next()
+        v.yes()
+        v.next()
         assertEquals(Step.Done, v.state.value.step)
     }
 
@@ -157,7 +158,7 @@ class OnboardingViewModelTest {
     fun `a failed grant keeps the page and stamps nothing`() {
         val consents = FakeConsents().apply { grantFailure = ApiError.Offline }
         val v = vm(signedIn(owner), consents)
-        v.consentYes()
+        v.yes()
         val step = v.state.value.step as Step.Consent
         assertEquals(ConsentPhase.Failed(ApiError.Offline), step.phase)
         assertTrue(consents.granted.isEmpty())
@@ -168,9 +169,9 @@ class OnboardingViewModelTest {
     fun `no to the microphone means manual mode, and is not asked again`() {
         val store = FakeStore()
         val v = vm(signedIn(owner), FakeConsents(live(ConsentKind.NOTIFICATION_ACCESS, ConsentKind.DATA_USE)), store)
-        v.consentNo()
+        v.no()
         assertEquals(Step.ManualOnly(assisted = false), v.state.value.step)
-        v.consentNext()
+        v.next()
         assertEquals(Step.Done, v.state.value.step)
         // Next start: the declined kind is not asked again.
         val again = vm(signedIn(owner), FakeConsents(live(ConsentKind.NOTIFICATION_ACCESS, ConsentKind.DATA_USE)), store)
@@ -180,7 +181,7 @@ class OnboardingViewModelTest {
     @Test
     fun `no to data use explains that planning stays off`() {
         val v = vm(signedIn(owner), FakeConsents(live(ConsentKind.MICROPHONE, ConsentKind.NOTIFICATION_ACCESS)))
-        v.consentNo()
+        v.no()
         assertEquals(Step.DataDeclined(assisted = false), v.state.value.step)
     }
 
@@ -213,8 +214,8 @@ class OnboardingViewModelTest {
         v.helperOwnerHere()
         repeat(3) {
             assertTrue((v.state.value.step as Step.Consent).assisted)
-            v.consentYes()
-            v.consentNext()
+            v.yes()
+            v.next()
         }
         assertEquals(Step.Catalogue, v.state.value.step)
         v.readBill()
@@ -296,7 +297,7 @@ class OnboardingViewModelTest {
         val v = vm(signedIn(helper), FakeConsents().apply { grantFailure = missing })
         v.helperPickShop(SHOP_ID)
         v.helperOwnerHere()
-        v.consentYes()
+        v.yes()
         assertEquals(ConsentPhase.Failed(missing), (v.state.value.step as Step.Consent).phase)
     }
 
@@ -305,9 +306,9 @@ class OnboardingViewModelTest {
     @Test
     fun `a second tap on Next does not skip the next unanswered page`() {
         val v = vm(signedIn(owner), FakeConsents())
-        v.consentYes()
-        v.consentNext()
-        v.consentNext()
+        v.yes()
+        v.next()
+        v.next()
         val step = v.state.value.step as Step.Consent
         assertEquals(ConsentKind.NOTIFICATION_ACCESS, step.kind)
         assertEquals(ConsentPhase.Asking, step.phase)
@@ -356,4 +357,60 @@ class OnboardingViewModelTest {
         assertEquals(Step.Done, v.state.value.step)
         assertNull(v.state.value.chosenLanguage)
     }
+
+    @Test
+    fun `a tap on a consent page that is animating away does not answer the page now showing`() {
+        val consents = FakeConsents()
+        val v = vm(signedIn(owner), consents)
+        val micPage = v.state.value.step as Step.Consent
+        v.yes()
+        v.next()
+        // The microphone page is still sliding out; its buttons fire with its own step.
+        v.consentYes(micPage)
+        v.consentNo(micPage)
+        v.consentNext(micPage.copy(phase = ConsentPhase.Granted))
+        val now = v.state.value.step as Step.Consent
+        assertEquals(ConsentKind.NOTIFICATION_ACCESS, now.kind)
+        assertEquals(ConsentPhase.Asking, now.phase)
+        assertEquals(listOf(ConsentKind.MICROPHONE to false), consents.granted)
+    }
+
+    @Test
+    fun `an answer for another shop's page is ignored`() {
+        val consents = FakeConsents()
+        val v = vm(signedIn(owner), consents)
+        val page = v.state.value.step as Step.Consent
+        v.consentYes(page.copy(shopId = "another-shop"))
+        assertTrue(consents.granted.isEmpty())
+    }
+
+    @Test
+    fun `a sample bill already loaded for the shop says so and changes nothing`() {
+        val setup = FakeSetup().apply {
+            importResult =
+                ApiResult.Ok(
+                    ImportResult(
+                        shopId = SHOP_ID,
+                        rows = 0,
+                        batchesCreated = 0,
+                        batchesReused = 0,
+                        lotsCreated = 0,
+                        lotsToppedUp = 0,
+                        alreadyLoaded = true
+                    )
+                )
+        }
+        val v = vm(signedIn(helper), FakeConsents(live(*ConsentOrder.toTypedArray())), setup = setup)
+        v.helperPickShop(SHOP_ID)
+        v.helperOwnerHere()
+        v.readBill()
+        v.loadBill()
+        assertTrue((v.state.value.catalogue as CataloguePhase.Loaded).alreadyLoaded)
+    }
 }
+
+private fun OnboardingViewModel.yes() = consentYes(state.value.step as Step.Consent)
+
+private fun OnboardingViewModel.no() = consentNo(state.value.step as Step.Consent)
+
+private fun OnboardingViewModel.next() = consentNext(state.value.step)

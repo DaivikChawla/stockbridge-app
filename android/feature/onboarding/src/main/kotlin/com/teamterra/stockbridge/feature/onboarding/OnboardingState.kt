@@ -18,7 +18,19 @@ sealed interface Step {
     data object SignIn : Step
 
     /** One consent page. [assisted]: a JanAI Café helper taps the owner's answer with the owner present. */
-    data class Consent(val kind: ConsentKind, val number: Int, val total: Int, val assisted: Boolean, val phase: ConsentPhase) : Step
+    data class Consent(
+        val kind: ConsentKind,
+        val number: Int,
+        val total: Int,
+        val assisted: Boolean,
+        val phase: ConsentPhase,
+        /** The shop this page asks for: an answer counts only for the page and shop it was shown for. */
+        val shopId: String = ""
+    ) : Step {
+        /** Same page (kind, place in the queue, who taps, shop), whatever its phase. */
+        fun samePage(other: Consent): Boolean =
+            kind == other.kind && number == other.number && total == other.total && assisted == other.assisted && shopId == other.shopId
+    }
 
     data class ManualOnly(val assisted: Boolean) : Step
 
@@ -93,7 +105,8 @@ sealed interface CataloguePhase {
 
     data class Loading(val lines: List<BillLine>) : CataloguePhase
 
-    data class Loaded(val lines: List<BillLine>, val rows: Int) : CataloguePhase
+    /** [alreadyLoaded]: this shop had loaded its sample bill before; the server changed nothing. */
+    data class Loaded(val lines: List<BillLine>, val rows: Int, val alreadyLoaded: Boolean = false) : CataloguePhase
 
     data class Rejected(val lines: List<BillLine>, val errors: List<RowError>) : CataloguePhase
 

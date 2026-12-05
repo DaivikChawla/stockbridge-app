@@ -56,9 +56,19 @@ class ShopApi(private val client: HttpClient, private val endpoint: ApiEndpoint)
     suspend fun catalogue(): ApiResult<List<CatalogueItemOut>> = safeApiCall { client.get(url("/catalogue")) }
 
     /** The Simulated Tally/Busy import: `item_id,batch_code,expiry_on,mfg_on,qty`. All rows or none. */
-    suspend fun importTally(shopId: String, csv: ByteArray, key: String): ApiResult<ImportResult> = safeApiCall {
+    suspend fun importTally(shopId: String, csv: ByteArray, key: String): ApiResult<ImportResult> =
+        importCsv("/shops/$shopId/imports/tally", csv, key)
+
+    /**
+     * The Simulated bill photo (demo mode only): the sample bill's lines, loaded once per shop. A repeat answers
+     * `alreadyLoaded` and changes nothing.
+     */
+    suspend fun importSampleBill(shopId: String, csv: ByteArray, key: String): ApiResult<ImportResult> =
+        importCsv("/shops/$shopId/imports/sample-bill", csv, key)
+
+    private suspend fun importCsv(path: String, csv: ByteArray, key: String): ApiResult<ImportResult> = safeApiCall {
         client.submitFormWithBinaryData(
-            url = url("/shops/$shopId/imports/tally"),
+            url = url(path),
             formData =
                 formData {
                     append(

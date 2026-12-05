@@ -139,7 +139,7 @@ constructor(
             go(if (assisted) Step.Catalogue else Step.Done)
             return
         }
-        go(Step.Consent(kind, queueTotal - queue.size + 1, queueTotal, assisted, ConsentPhase.Asking))
+        go(Step.Consent(kind, queueTotal - queue.size + 1, queueTotal, assisted, ConsentPhase.Asking, ui.value.shop?.id.orEmpty()))
     }
 
     // ---------------------------------------------------------------- language
@@ -200,29 +200,30 @@ constructor(
 
     // ---------------------------------------------------------------- consent pages
 
-    fun consentYes() {
+    /** The owner's Yes on [shown]: ignored unless [shown] is the page on screen now (not one animating away). */
+    fun consentYes(shown: Step.Consent) {
         val step = ui.value.step as? Step.Consent ?: return
+        if (!step.samePage(shown)) return
         if (step.phase != ConsentPhase.Asking && step.phase !is ConsentPhase.Failed) return
-        val shop = ui.value.shop ?: return
+        val shop = ui.value.shop?.takeIf { it.id == step.shopId } ?: return
         go(step.copy(phase = ConsentPhase.Saving))
         viewModelScope.launch {
             val r = consents.grant(shop.id, step.kind, locale.current())
             if (!step.assisted && r is ApiResult.Ok) ui.value.me?.let { store.setDeclined(it.user.id, shop.id, step.kind, false) }
             // Apply the answer only to the page that asked (not after a sign-out or on another page).
             val now = ui.value.step as? Step.Consent
-            if (now?.kind != step.kind || now.assisted != step.assisted || now.phase != ConsentPhase.Saving ||
-                ui.value.shop?.id != shop.id
-            ) {
+            if (now == null || !now.samePage(step) || now.phase != ConsentPhase.Saving || ui.value.shop?.id != shop.id) {
                 return@launch
             }
             go(step.copy(phase = if (r is ApiResult.Failure) ConsentPhase.Failed(r.error) else ConsentPhase.Granted))
         }
     }
 
-    fun consentNo() {
+    fun consentNo(shown: Step.Consent) {
         val step = ui.value.step as? Step.Consent ?: return
+        if (!step.samePage(shown)) return
         if (step.phase != ConsentPhase.Asking && step.phase !is ConsentPhase.Failed) return
-        val shop = ui.value.shop ?: return
+        val shop = ui.value.shop?.takeIf { it.id == step.shopId } ?: return
         viewModelScope.launch {
             // The owner's own No is remembered on this phone; a helper's is not, so the owner hears it again.
             if (!step.assisted) ui.value.me?.let { store.setDeclined(it.user.id, shop.id, step.kind, true) }
@@ -235,16 +236,20 @@ constructor(
     }
 
     /** After the stamp (or a decline page): the next consent, or the next part of the flow. */
-    fun consentNext() {
+    fun consentNext(shown: Step) {
+        val now = ui.value.step
+        // Only the page on screen moves on: a tap on a page animating away, or a second tap that lands on the
+        // next unanswered page, does nothing.
+        if (now is Step.Consent) {
+            if (shown !is Step.Consent || !now.samePage(shown)) return
+        } else if (now != shown) {
+            return
+        }
         val assisted =
-            when (val s = ui.value.step) {
-                // A second tap lands on the next, unanswered page: it must not skip it.
+            when (val s = now) {
                 is Step.Consent -> if (s.phase == ConsentPhase.Granted && queue.firstOrNull() == s.kind) s.assisted else return
-
                 is Step.ManualOnly -> s.assisted
-
                 is Step.DataDeclined -> s.assisted
-
                 else -> return
             }
         advance(assisted)
@@ -346,8 +351,12 @@ constructor(
         ui.update { it.copy(catalogue = CataloguePhase.Loading(lines)) }
         viewModelScope.launch {
             val next =
-                when (val r = setup.importTally(shop.id, SampleBill.csv(lines), key)) {
-                    is ApiResult.Ok -> CataloguePhase.Loaded(lines, r.value.rows)
+                when (val r = setup.importSampleBill(shop.id, SampleBill.csv(lines), key)) {
+                    is ApiResult.Ok -> CataloguePhase.Loaded(
+                        lines,
+                        if (r.value.alreadyLoaded) lines.size else r.value.rows,
+                        r.value.alreadyLoaded
+                    )
 
                     is ApiResult.Failure -> {
                         val e = r.error

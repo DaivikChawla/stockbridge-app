@@ -68,25 +68,55 @@ interface ConsentRepository {
 class ApiConsentRepository(private val api: ShopApi) : ConsentRepository {
     private val current = MutableStateFlow(ConsentState())
     override val state: StateFlow<ConsentState> = current.asStateFlow()
+    private val lock = Any()
 
-    /** Bumped by [clear]: an answer to a request made before a sign-out is dropped, never applied. */
-    @Volatile private var generation = 0
+    /**
+     * Bumped by every change made on this phone (a grant saved, a withdrawal started or answered, a sign-out). A read
+     * that started before a change is superseded and dropped, so an old answer can never switch a consent back on.
+     */
+    private var version = 0L
+
+    /** Kinds whose withdrawal has not been confirmed by the server: off on this phone, whatever an older read said. */
+    private val withdrawing = mutableSetOf<ConsentKind>()
 
     @Volatile private var statusView = false
 
+    private fun mark(): Long = synchronized(lock) { version }
+
+    /** Applies [change] only if nothing changed since [since]; returns whether it was applied. */
+    private fun applyIf(since: Long, change: (ConsentState) -> ConsentState): Boolean = synchronized(lock) {
+        if (version != since) return false
+        current.value = change(current.value)
+        true
+    }
+
+    private fun bump(change: (ConsentState) -> ConsentState) = synchronized(lock) {
+        version++
+        current.value = change(current.value)
+    }
+
     override suspend fun refresh(shopId: String): ApiResult<ConsentState> {
-        val asked = generation
+        val since = mark()
         statusView = false
-        return api.consents(shopId).map { rows -> apply(asked, ConsentState(shopId, loaded = true, live = rows.liveByKind())) }
+        return api.consents(shopId).map { rows -> read(since, shopId, rows.liveByKind()) }
     }
 
     override suspend fun refreshStatus(shopId: String): ApiResult<ConsentState> {
-        val asked = generation
+        val since = mark()
         statusView = true
         return api.consentStatus(shopId).map { rows ->
-            val live = rows.filter { it.live }.associate { it.kind to ConsentRecord(it.kind, "", it.since.orEmpty(), null) }
-            apply(asked, ConsentState(shopId, loaded = true, live = live))
+            read(since, shopId, rows.filter { it.live }.associate { it.kind to ConsentRecord(it.kind, "", it.since.orEmpty(), null) })
         }
+    }
+
+    private fun read(since: Long, shopId: String, live: Map<ConsentKind, ConsentRecord>): ConsentState {
+        val next = ConsentState(shopId, loaded = true, live = live)
+        synchronized(lock) {
+            // A fresh read that finished after every change settles any withdrawal it covers.
+            if (version == since) withdrawing.clear()
+        }
+        applyIf(since) { next }
+        return current.value.takeIf { it.shopId == shopId } ?: next
     }
 
     override suspend fun reload(): ApiResult<ConsentState>? {
@@ -94,44 +124,51 @@ class ApiConsentRepository(private val api: ShopApi) : ConsentRepository {
         return if (statusView) refreshStatus(shopId) else refresh(shopId)
     }
 
-    private fun apply(asked: Int, next: ConsentState): ConsentState {
-        if (asked == generation) current.value = next
-        return next
-    }
-
     override suspend fun grant(shopId: String, kind: ConsentKind, locale: Locale): ApiResult<ConsentRecord> {
-        val asked = generation
+        val session = synchronized(lock) { sessionMark }
         return api.grantConsent(shopId, kind, kind.textVersion(), locale, UUID.randomUUID().toString()).map { out ->
             out.toRecord().also { record ->
-                if (asked == generation) current.update { s -> if (s.shopId == shopId) s.copy(live = s.live + (kind to record)) else s }
+                synchronized(lock) {
+                    if (sessionMark == session) {
+                        withdrawing.remove(kind)
+                        bump { s -> if (s.shopId == shopId) s.copy(live = s.live + (kind to record)) else s }
+                    }
+                }
             }
         }
     }
 
     override suspend fun revoke(kind: ConsentKind): ApiResult<Unit> {
-        val before = current.value
-        val record = before.live[kind] ?: return ApiResult.Ok(Unit)
-        val asked = generation
+        val record = current.value.live[kind] ?: return ApiResult.Ok(Unit)
         // Off on this phone at once, so capture stops before the server answers.
-        current.update { it.copy(live = it.live - kind) }
-        return when (val r = api.revokeConsent(record.id, UUID.randomUUID().toString())) {
-            is ApiResult.Ok -> ApiResult.Ok(Unit)
-
-            // Not withdrawn on the server: show it as on again, so the owner sees the truth and can retry.
-            is ApiResult.Failure ->
-                r.also {
-                    if (asked ==
-                        generation
-                    ) {
-                        current.update { s -> if (s.shopId == before.shopId) s.copy(live = s.live + (kind to record)) else s }
-                    }
-                }
+        synchronized(lock) {
+            withdrawing += kind
+            bump { it.copy(live = it.live - kind) }
         }
+        val r = api.revokeConsent(record.id, UUID.randomUUID().toString())
+        synchronized(lock) {
+            if (r is ApiResult.Ok) withdrawing.remove(kind)
+            // Either way, reads that started before this answer are now out of date.
+            bump { s -> s.copy(live = s.live - withdrawing) }
+        }
+        if (r is ApiResult.Failure) {
+            // Unknown whether the server withdrew it (the answer may have been lost). It stays off here until a
+            // fresh read of the server says otherwise.
+            reload()
+            return r
+        }
+        return ApiResult.Ok(Unit)
     }
 
+    /** Bumped only by [clear]: a grant answered after a sign-out is not applied to the next session. */
+    private var sessionMark = 0L
+
     override fun clear() {
-        generation++
-        current.value = ConsentState()
+        synchronized(lock) {
+            sessionMark++
+            withdrawing.clear()
+            bump { ConsentState() }
+        }
     }
 }
 

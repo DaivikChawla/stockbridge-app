@@ -193,7 +193,13 @@ fun CatalogueScreen(
         when (phase) {
             is CataloguePhase.Loaded ->
                 RedHand(
-                    pluralStringResource(R.plurals.ob_cat_loaded, phase.rows, phase.rows),
+                    if (phase.alreadyLoaded) {
+                        stringResource(
+                            R.string.ob_cat_already
+                        )
+                    } else {
+                        pluralStringResource(R.plurals.ob_cat_loaded, phase.rows, phase.rows)
+                    },
                     Modifier.semantics {
                         liveRegion =
                             LiveRegionMode.Polite

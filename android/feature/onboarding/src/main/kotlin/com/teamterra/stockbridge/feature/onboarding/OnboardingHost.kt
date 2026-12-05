@@ -4,6 +4,7 @@ package com.teamterra.stockbridge.feature.onboarding
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
@@ -11,11 +12,16 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,7 +71,12 @@ fun OnboardingHost(vm: OnboardingViewModel) {
                 label = "onboarding"
             ) { step ->
                 val scopes = SharedScopes(this@SharedTransitionLayout, this@AnimatedContent)
-                StepContent(vm, ui, step, speaker, speakerReady, scopes)
+                // The page animating away still draws for a moment: it takes no taps, so nothing on it can answer.
+                val leaving = transition.targetState != EnterExitState.Visible
+                Box(Modifier.fillMaxSize()) {
+                    StepContent(vm, ui, step, speaker, speakerReady, scopes)
+                    if (leaving) Box(Modifier.matchParentSize().consumeAllTouches())
+                }
             }
         }
     }
@@ -103,17 +114,17 @@ private fun StepContent(
             ConsentScreen(
                 step,
                 distributorName = ui.me?.distributor?.name.orEmpty(),
-                onYes = vm::consentYes,
-                onNo = vm::consentNo,
-                onNext = vm::consentNext,
+                onYes = { vm.consentYes(step) },
+                onNo = { vm.consentNo(step) },
+                onNext = { vm.consentNext(step) },
                 speaker = speaker,
                 languageTag = tag,
                 topLine = topLine
             )
 
-        is Step.ManualOnly -> DeclinedScreen(dataUse = false, onContinue = vm::consentNext, topLine = topLine)
+        is Step.ManualOnly -> DeclinedScreen(dataUse = false, onContinue = { vm.consentNext(step) }, topLine = topLine)
 
-        is Step.DataDeclined -> DeclinedScreen(dataUse = true, onContinue = vm::consentNext, topLine = topLine)
+        is Step.DataDeclined -> DeclinedScreen(dataUse = true, onContinue = { vm.consentNext(step) }, topLine = topLine)
 
         Step.Review -> ReviewScreen(ui.consents, ui.reviewError, vm::reviewTurnOff, vm::reviewDone)
 
@@ -197,6 +208,13 @@ private fun Step.key(): Any = when (this) {
 private fun Step.backTarget(): ((OnboardingViewModel) -> Unit)? = when (this) {
     Step.HelperOwner, Step.HelperOwnerLater, is Step.HelperAlreadyDone -> { vm -> vm.helperBackToShops() }
     else -> null
+}
+
+/** Swallows every pointer event, so the page under it can't be tapped. */
+private fun Modifier.consumeAllTouches(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+    }
 }
 
 private const val SLIDE_FRACTION = 6
