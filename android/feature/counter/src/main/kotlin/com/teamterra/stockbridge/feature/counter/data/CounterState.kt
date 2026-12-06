@@ -63,7 +63,7 @@ data class Chosen(
  * Why the counter can't do its job right now, in the terms the screen needs. [AlertUnchecked]: a payment alert came but
  * the server could not confirm the owner's consent in time, so it was not read; the owner adds that bill in Manual.
  */
-enum class CounterProblem { ConsentOff, SignedOut, NotAllowed, ServerError, PaymentUsed, AlertUnchecked }
+enum class CounterProblem { ConsentOff, SignedOut, NotAllowed, ServerError, PaymentUsed, AlertUnchecked, LateDropped }
 
 /** What the counter is showing: one main job at a time. */
 sealed interface Outcome {
@@ -114,7 +114,9 @@ data class CounterState(
     /** The demo's Simulated sale waiting for its answer; only that answer may be shown. */
     val simulation: String? = null,
     /** A late alert waiting for its items in Manual (task 21). */
-    val handoff: ManualPayment.Late? = null
+    val handoff: ManualPayment.Late? = null,
+    /** The one Manual draft the late alert is bound to, once a draft took it; no other draft ever gets it. */
+    val handoffDraft: String? = null
 ) {
     val outcome: Outcome
         get() {
@@ -193,6 +195,9 @@ sealed interface CounterEvent {
 
     /** Manual took (or dropped) the late alert with this hash. */
     data class HandoffDone(val hash: String) : CounterEvent
+
+    /** The draft [draftId] took the late alert with this hash. */
+    data class HandoffClaimed(val hash: String, val draftId: String) : CounterEvent
 
     data class WaitExpired(val hash: String) : CounterEvent
 
@@ -304,9 +309,12 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
 
     CounterEvent.UnverifiedDismissed -> state.copy(unverified = null)
 
-    is CounterEvent.HandedToManual -> state.copy(handoff = event.payment)
+    is CounterEvent.HandedToManual -> state.copy(handoff = event.payment, handoffDraft = null)
 
-    is CounterEvent.HandoffDone -> if (state.handoff?.hash == event.hash) state.copy(handoff = null) else state
+    is CounterEvent.HandoffDone -> if (state.handoff?.hash == event.hash) state.copy(handoff = null, handoffDraft = null) else state
+
+    is CounterEvent.HandoffClaimed ->
+        if (state.handoff?.hash == event.hash && state.handoffDraft == null) state.copy(handoffDraft = event.draftId) else state
 
     is CounterEvent.WaitExpired ->
         if (state.payment?.hash == event.hash && state.sale == null) state.copy(waitingExpired = true) else state
@@ -331,5 +339,7 @@ private fun CounterState.finished(): Boolean = when (outcome) {
     else -> false
 }
 
-// A late alert waiting for Manual survives the next customer: it is still a payment with no bill.
-private fun CounterState.nextCustomer() = CounterState(shopId = shopId, counter = counter, handoff = handoff)
+// A new customer abandons a late alert that no bill took: it is dropped, never offered to the next draft, and the
+// owner is told (the payment came in, but its items were not added).
+private fun CounterState.nextCustomer() =
+    CounterState(shopId = shopId, counter = counter, problem = if (handoff != null) CounterProblem.LateDropped else null)

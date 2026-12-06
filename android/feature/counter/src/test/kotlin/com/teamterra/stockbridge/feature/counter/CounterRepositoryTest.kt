@@ -402,7 +402,8 @@ class CounterRepositoryTest {
         // Task 21: a late alert is never posted as a payment (the server would match it on arrival); Manual takes it.
         assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" })
         assertTrue(repo.state.value.outcome is Outcome.HandOff)
-        assertTrue(repo.paymentForManual() is ManualPayment.Late)
+        assertNull("a late alert is never offered as an ordinary payment", repo.paymentForManual())
+        assertTrue(repo.claimHandoff("draft-1") is ManualPayment.Late)
     }
 
     private fun TestScope.handedOff(repo: CounterRepository): ManualPayment.Late {
@@ -410,7 +411,7 @@ class CounterRepositoryTest {
         runCurrent()
         repo.answerUnverified(true)
         runCurrent()
-        return repo.paymentForManual() as ManualPayment.Late
+        return repo.claimHandoff("draft-1") as ManualPayment.Late
     }
 
     private fun draft(payment: ManualPayment?) =
@@ -529,6 +530,69 @@ class CounterRepositoryTest {
         // Other items are another request, with another key.
         repo.saveManual(d.add("parle_g_10"), ManualClose.Upi)
         assertNotEquals(a.idempotencyKey, dao.rows.value.last().idempotencyKey)
+    }
+
+    @Test
+    fun aLateAlertIsBoundToOneDraftAndANewCustomerDropsIt() = runTest {
+        val repo = repository()
+        runCurrent()
+        val late = handedOff(repo) // bound to draft-1
+        assertEquals(late, repo.claimHandoff("draft-1"))
+        assertNull("another draft never gets it", repo.claimHandoff("draft-2"))
+        repo.nextCustomer()
+        assertNull(repo.state.value.handoff)
+        assertNull(repo.claimHandoff("draft-1"))
+        assertEquals(CounterProblem.LateDropped, repo.state.value.problem)
+        assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" || it.url.encodedPath == "/v1/sales" })
+    }
+
+    @Test
+    fun anAbandonedDraftDropsItsLateAlertAndTheOwnerIsTold() = runTest {
+        val repo = repository()
+        runCurrent()
+        val late = handedOff(repo)
+        repo.dropHandoff(late.hash)
+        assertNull(repo.state.value.handoff)
+        assertEquals(CounterProblem.LateDropped, repo.state.value.problem)
+        assertNull(repo.claimHandoff("draft-3"))
+    }
+
+    @Test
+    fun aRepostWhileTheFirstIsHeldNeverRunsItsOwnCheckAndStaysLate() = runTest {
+        val consents = Consents(live = true)
+        val repo = repository(consents)
+        runCurrent()
+        consents.unreachable = true
+        val reads = mutableListOf<CheckedAlert>()
+        var firstDone = false
+        backgroundScope.launch {
+            repo.admitAlert("0|com.google.android.apps.nbu.paisa.user|7|null|10123", testScheduler.currentTime) { reads += it }
+            firstDone = true
+        }
+        advanceTimeBy(6_000) // the first is held: the server didn't answer
+        consents.unreachable = false // a repost now would get a quick yes...
+        var repostRead = true
+        backgroundScope.launch {
+            repostRead = repo.admitAlert("0|com.google.android.apps.nbu.paisa.user|7|null|10123", testScheduler.currentTime) { reads += it }
+        }
+        runCurrent()
+        assertFalse("...but it is never checked or read on its own", repostRead)
+        advanceTimeBy(6_000)
+        assertTrue(firstDone)
+        assertEquals(1, reads.size)
+        assertTrue("the first callback decides, and it stays late", reads.single().late)
+        // Later reposts of a late alert are still not read again.
+        assertFalse(repo.admitAlert("0|com.google.android.apps.nbu.paisa.user|7|null|10123", testScheduler.currentTime) { reads += it })
+    }
+
+    @Test
+    fun anOrdinaryAlertReleasesItsClaimForLaterUpdates() = runTest {
+        val repo = repository()
+        runCurrent()
+        var n = 0
+        assertTrue(repo.admitAlert("k1", testScheduler.currentTime) { n++ })
+        assertTrue(repo.admitAlert("k1", testScheduler.currentTime) { n++ }) // updates are deduplicated by digest later
+        assertEquals(2, n)
     }
 
     @Test

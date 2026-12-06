@@ -282,17 +282,13 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
                 raise ApiError(409, "payment_used", "This payment is already on a bill")
             if pay is not None and pay.amount_paise != body.paid_paise:
                 raise ApiError(422, "payment_amount_differs", "paid_paise is not this payment's amount")
-            # The label on the request is not proof: a real UPI payment needs the alerts consent whatever it says.
-            if pay is not None and pay.upi_app != "simulated" and "notification_access" not in kinds:
-                await cf.require_consent(s, shop.id, "notification_access")
         sale = cf.new_sale(p, shop, mode="manual", parser=parser, paid=body.paid_paise, source=body.payment_source,
                            key=idempotency_key or uuid.uuid4(), created=body.client_created_at)
         events = await cf.write_bill(s, route, sale, res, lines)
         if (pay is not None or body.notification_hash) and body.paid_paise is not None:
             if pay is None:
                 pay = PaymentEvent(distributor_id=p.distributor_id, shop_id=shop.id, amount_paise=body.paid_paise,
-                                   upi_app=body.upi_app or ("simulated" if body.payment_source == "simulated_upi"
-                                                            else "phonepe"),
+                                   upi_app=new_payment_app(body),
                                    posted_at=body.client_created_at or utcnow(),
                                    notification_hash=body.notification_hash)
             pay.sale_id = sale.id
@@ -306,17 +302,41 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
         return await sale_out(p, sale), events
 
     async def consent_now() -> None:
-        # Under the route lock, before a stored response is returned or anything is written.
-        for kind in kinds:
+        # Under the route lock, before a stored response is returned and before anything is written: the request's
+        # own captured data, and what a referenced payment really is (the label on the request is not proof).
+        need = set(kinds)
+        if body.payment_id is not None or body.notification_hash is not None:
+            q = select(PaymentEvent.upi_app).where(PaymentEvent.shop_id == shop.id)
+            q = q.where(PaymentEvent.id == body.payment_id) if body.payment_id else \
+                q.where(PaymentEvent.notification_hash == body.notification_hash)
+            app = (await p.session.exec(q)).first()
+            if app is not None and app != "simulated":
+                need.add("notification_access")
+        for kind in sorted(need):
             await cf.require_consent(p.session, shop.id, kind)
 
     return await route_write(request, p, shop.route_id, mutate, idem, status_code=201, guard=consent_now)
 
 
+def synthetic(body: ManualSaleIn, demo_mode: bool) -> bool:
+    """The demo's typed words with a Simulated amount: demo mode, `simulated_upi`, no real UPI app named and no
+    reference to a stored payment. Nothing was captured, so no consent is needed. Anything else is real data."""
+    return (demo_mode and body.payment_source == "simulated_upi" and body.upi_app in (None, "simulated")
+            and body.payment_id is None)
+
+
+def new_payment_app(body: ManualSaleIn) -> str:
+    """The app recorded for a payment this bill creates. A Simulated bill never records a real app."""
+    if body.payment_source == "simulated_upi":
+        return "simulated"
+    return body.upi_app if body.upi_app not in (None, "simulated") else "phonepe"
+
+
 def manual_sale_consents(body: ManualSaleIn, demo_mode: bool) -> list[str]:
-    """The consents a Manual bill's captured data needs. Only in demo mode do typed words with a Simulated amount
-    (`simulated_upi`) count as capturing nothing; a referenced payment is checked for what it really is."""
-    if body.payment_source == "simulated_upi" and demo_mode:
+    """The consents a Manual bill's captured data needs: the microphone for spoken words, the alerts for a payment
+    read from a notification. Only genuinely synthetic demo input (see `synthetic`) needs none; a referenced payment
+    is also checked for what it really is, under the route lock."""
+    if synthetic(body, demo_mode):
         return []
     kinds = []
     if body.text is not None:

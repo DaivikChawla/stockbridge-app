@@ -314,6 +314,36 @@ class CounterRepository(
         }
     }
 
+    /** Android notification identities reserved before their consent check, with when they were reserved. */
+    private val claims = LinkedHashMap<String, Long>()
+
+    /**
+     * The listener's whole path for one notification (task 21, parent review). Its [identity] (Android's key, known
+     * before any text is read) is reserved **before** the consent check, so a repost while the first is checked or
+     * held never runs its own check, never gets a quick yes and never takes the Auto path or the outbox: the first
+     * callback decides, and a held alert stays held (late) across reposts. The claim is kept when the alert was dropped
+     * unread or was late, so a later repost can't revive it as an ordinary payment; an ordinary alert releases it
+     * (later updates of it are deduplicated by digest in [onAlert]). [read] runs under the ticket, with no suspension
+     * between the session check and the read. Returns whether the notification was read.
+     */
+    suspend fun admitAlert(identity: String, postedAtMillis: Long, read: (CheckedAlert) -> Unit): Boolean {
+        if (!claim(identity)) return false
+        val checked = awaitAlertTicket(postedAtMillis) ?: return false // claim kept: dropped unread stays dropped
+        val done = readUnder(checked.ticket) { read(checked) } != null
+        if (done && !checked.late) release(identity)
+        return done
+    }
+
+    private fun claim(identity: String): Boolean = synchronized(claims) {
+        val now = clock()
+        claims.entries.removeAll { now - it.value > CounterRules.STALE_ALERT_MS }
+        if (identity in claims) return false
+        claims[identity] = now
+        true
+    }
+
+    private fun release(identity: String) = synchronized(claims) { claims.remove(identity) }
+
     /** True while [ticket]'s user, server and shop are still the ones signed in and on the counter. */
     suspend fun isCurrent(ticket: AlertTicket): Boolean = still(ticket)
 
@@ -814,7 +844,6 @@ class CounterRepository(
      */
     fun paymentForManual(): ManualPayment? {
         val s = mutable.value
-        s.handoff?.let { return it }
         val p = s.payment ?: return null
         val id = p.paymentId ?: return null
         return if (s.sale == null && s.queued == null) ManualPayment.Waiting(id, p.amountPaise, p.app, p.simulated) else null
@@ -929,9 +958,25 @@ class CounterRepository(
         return ManualSave.PaymentDropped
     }
 
-    /** The owner closed Manual without saving the late alert's bill: it is dropped, never posted. */
-    fun dropHandoff() {
-        mutable.value.handoff?.let { dispatch(CounterEvent.HandoffDone(it.hash)) }
+    /**
+     * Binds the late alert the owner said yes to, to the draft [draftId]. Only the first draft to ask gets it (and the
+     * same draft again); any other draft gets null. Never offered after a new customer started (see `nextCustomer`).
+     */
+    fun claimHandoff(draftId: String): ManualPayment.Late? {
+        val h = mutable.value.handoff ?: return null
+        dispatch(CounterEvent.HandoffClaimed(h.hash, draftId))
+        val s = mutable.value
+        return s.handoff?.takeIf { it.hash == h.hash && s.handoffDraft == draftId }
+    }
+
+    /**
+     * The draft that held the late alert was abandoned (back, cleared, a new customer) or the owner chose another way
+     * to pay ([told] false): the alert is dropped, never posted, and when abandoned the owner is told.
+     */
+    fun dropHandoff(hash: String, told: Boolean = true) {
+        if (mutable.value.handoff?.hash != hash) return
+        dispatch(CounterEvent.HandoffDone(hash))
+        if (told) dispatch(CounterEvent.Problem(CounterProblem.LateDropped))
     }
 
     private fun manualBody(shop: String, draft: ManualDraft, close: ManualClose): ManualSaleIn? {

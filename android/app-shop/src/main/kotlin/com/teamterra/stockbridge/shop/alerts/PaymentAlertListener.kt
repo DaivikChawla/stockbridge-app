@@ -58,14 +58,11 @@ class PaymentAlertListener : NotificationListenerService() {
         if (System.currentTimeMillis() - sbn.postTime > CounterRules.STALE_ALERT_MS) return // a re-post, not a sale now
         val job =
             scope.launch(start = CoroutineStart.LAZY) {
-                // One snapshot of session and shop, with the alerts consent confirmed by the server for it now. Nothing
-                // below runs until then. Parsing and posting happen under this ticket only; a change of session or
-                // shop in between drops the alert.
-                val checked = counter.awaitAlertTicket(sbn.postTime) ?: return@launch
-                ensureActive() // the listener was unbound meanwhile: nothing is read
-                // The same login as the server's yes, checked immediately before the extras are read; else unread.
-                counter.readUnder(checked.ticket) {
-                    ensureActive() // unbound during the session lookup: still nothing is read
+                // The notification's identity is reserved before the consent check, so a repost can't race the first
+                // callback; then one snapshot of session and shop, with the alerts consent confirmed by the server for
+                // it now. Nothing is read until then, and only under that ticket, checked right before the read.
+                counter.admitAlert(sbn.key, sbn.postTime) { checked ->
+                    ensureActive() // the listener was unbound meanwhile: nothing is read
                     read(sbn, checked)
                 }
             }

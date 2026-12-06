@@ -107,7 +107,7 @@ constructor(
     consents: ConsentRepository
 ) : ViewModel(),
     ManualActions {
-    private val local = MutableStateFlow(ManualUi(draft = ManualDraft(id = newId(), payment = repository.paymentForManual())))
+    private val local = MutableStateFlow(ManualUi(draft = newDraft(claim = true)))
     private var hasMic = false
     private var undoJob: Job? = null
 
@@ -136,7 +136,10 @@ constructor(
         // A payment that arrives while the bill is being made (Auto is off in Manual, so nothing else takes it).
         viewModelScope.launch {
             repository.state.collect {
-                val offered = repository.paymentForManual() ?: return@collect
+                // A late alert only for the draft it is bound to (claimed here, or by this draft before); a waiting
+                // payment for any open draft without one.
+                val draftId = local.value.draft.id
+                val offered = repository.claimHandoff(draftId) ?: repository.paymentForManual() ?: return@collect
                 local.update { u ->
                     if (u.draft.payment == null &&
                         u.step == ManualStep.Building
@@ -160,7 +163,19 @@ constructor(
 
     override fun setQty(itemId: String, qty: Int) = edit { it.setQty(itemId, qty) }
 
-    override fun clear() = edit { it.clear() }
+    /** Clearing the bill abandons a late alert on it: dropped and the owner told; other payments stay. */
+    override fun clear() {
+        abandonLate()
+        edit { it.clear().let { d -> if (d.payment is ManualPayment.Late) d.copy(payment = null) else d } }
+    }
+
+    /** The draft holding a late alert is abandoned: the alert is dropped, never carried to another draft. */
+    private fun abandonLate() {
+        val u = local.value
+        val late = u.draft.payment as? ManualPayment.Late ?: return
+        if (u.step is ManualStep.Done) return // its bill was made
+        repository.dropHandoff(late.hash)
+    }
 
     /** An unclear pack, answered: applied at once, and can be taken back for 5 s. */
     override fun answer(itemId: String) {
@@ -183,7 +198,7 @@ constructor(
 
     override fun typeAmount(paise: Long) {
         // A typed amount replaces a held late alert: the alert is dropped, never posted.
-        if (local.value.draft.payment is ManualPayment.Late) repository.dropHandoff()
+        (local.value.draft.payment as? ManualPayment.Late)?.let { repository.dropHandoff(it.hash, told = false) }
         local.update { it.copy(draft = it.draft.copy(payment = ManualPayment.Typed(paise))) }
         saveUpi()
     }
@@ -214,7 +229,9 @@ constructor(
     /** The next customer: a new, empty bill. */
     override fun next() {
         undoJob?.cancel()
-        local.update { ManualUi(draft = ManualDraft(id = newId(), payment = repository.paymentForManual())) }
+        abandonLate()
+        // A new customer: never the late alert of the bill before (it was used, or is dropped now).
+        local.update { ManualUi(draft = newDraft(claim = false)) }
     }
 
     override fun holdStart(hasPermission: Boolean) {
@@ -262,7 +279,15 @@ constructor(
         }
     }
 
+    private fun newDraft(claim: Boolean): ManualDraft {
+        val id = newId()
+        val pay = (if (claim) repository.claimHandoff(id) else null) ?: repository.paymentForManual()
+        return ManualDraft(id = id, payment = pay)
+    }
+
     override fun onCleared() {
+        // Back out of Manual: a late alert this draft held and didn't save is dropped, never offered to a later one.
+        abandonLate()
         mic.close()
     }
 

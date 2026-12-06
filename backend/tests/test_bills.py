@@ -278,3 +278,35 @@ async def test_a_khata_bill_says_so(client, login, seeded):
     assert r.json()["on_khata"] is True
     plain = await manual(client, h, [("lays_10", 1)], source="cash", owner_confirmed=True)
     assert plain.json()["on_khata"] is False
+
+
+async def _withdraw_alerts() -> None:
+    async with sessionmaker()() as s:
+        await s.exec(update(Consent).where(Consent.shop_id == SHARMA, Consent.kind == "notification_access")  # type: ignore[call-overload]
+                     .values(revoked_at=datetime.now(UTC)))
+        await s.commit()
+
+
+async def test_demo_mode_does_not_excuse_a_real_apps_notification_without_alert_consent(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    await _withdraw_alerts()
+    # Labelled simulated, but it names a real UPI app: a real notification, so the alerts consent is needed.
+    r = await manual(client, h, [("lays_10", 1)], paid=1000, source="simulated_upi",
+                     notification_hash="real-gpay-hash-0001", upi_app="gpay")
+    assert r.status_code == 403 and r.json()["code"] == "consent_missing"
+    # Genuinely synthetic demo input (no real app) still works, and records no real app.
+    r = await manual(client, h, [("lays_10", 1)], paid=1000, source="simulated_upi",
+                     notification_hash="typed-demo-hash-0001", upi_app="simulated")
+    assert r.status_code == 201 and r.json()["upi_app"] == "simulated"
+
+
+async def test_a_replay_of_a_bill_on_a_real_payment_is_refused_after_withdrawal(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    waiting = (await pay(client, h, 1000)).json()  # phonepe, nothing heard
+    key = {"Idempotency-Key": str(uuid.uuid4())}
+    body = {"shop_id": str(SHARMA), "items": [{"item_id": "lays_10", "qty": 1}], "paid_paise": 1000,
+            "payment_source": "simulated_upi", "payment_id": waiting["payment_id"]}
+    assert (await client.post("/v1/sales", headers={**h, **key}, json=body)).status_code == 201
+    await _withdraw_alerts()
+    r = await client.post("/v1/sales", headers={**h, **key}, json=body)
+    assert r.status_code == 403 and r.json()["code"] == "consent_missing"

@@ -192,6 +192,7 @@ fun CounterRoute(nav: CounterNav, vm: CounterViewModel = hiltViewModel()) {
             Header(ui, controls, nav, vm)
             GateCards(gates.copy(manual = false), controls, nav)
             HintLine(ui, vm)
+            ui.counter.problem?.let { ProblemLine(it) }
             // An alert that needs the owner's yes must not sit unseen while Manual is open.
             ui.counter.unverified?.let { ConfirmPayment(it.amountPaise, appName(it.app.wire), vm) }
         })
@@ -460,6 +461,7 @@ private fun ProblemLine(p: CounterProblem) {
                 CounterProblem.ServerError -> R.string.counter_problem_server
                 CounterProblem.PaymentUsed -> R.string.counter_problem_payment_used
                 CounterProblem.AlertUnchecked -> R.string.counter_problem_alert_unchecked
+                CounterProblem.LateDropped -> R.string.counter_problem_late_dropped
             }
         ),
         TagTone.Error,
