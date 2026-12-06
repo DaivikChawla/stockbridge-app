@@ -158,6 +158,34 @@ class EventStreamTest {
         job.cancel()
     }
 
+    /** The delivery app's stream (task 25): the route socket, a drop, then the server asks for a resync. */
+    @Test
+    fun theRouteStreamReconnectsOnItsPathAndAResyncLoadsTheRouteAgain() = runBlocking {
+        val route = StreamTarget.Route(EventFixtures.ROUTE)
+        val routeKey = cursorKey(server.baseUrl, "user-1", route)
+        val first = server.accept()
+        val second = server.accept()
+        val handler = RecordingHandler()
+        val stream = stream()
+        val job = launch(Dispatchers.IO) { stream.run(route, handler) }
+
+        first.nextMessage()
+        assertEquals("/v1/ws/route/${EventFixtures.ROUTE}", server.server.takeRequest().url.encodedPath)
+        first.send(EventFixtures.ready(3), EventFixtures.event(4, type = "route.updated", entityId = "plan-1"))
+        withTimeout(FakeStreamServer.TIMEOUT_MS) { while (cursors.cursors[routeKey]?.seq != 4) kotlinx.coroutines.delay(10) }
+        first.close(1001, "going away")
+
+        // Back on the same path with the cursor; the server is too far ahead to replay, so the plan is read again.
+        val auth = authOf(second.nextMessage())
+        assertEquals(4, auth["last_seq"]!!.jsonPrimitive.int)
+        assertEquals("/v1/ws/route/${EventFixtures.ROUTE}", server.server.takeRequest().url.encodedPath)
+        second.send(EventFixtures.resync(12))
+        stream.awaitState { it is StreamState.Live && it.headSeq == 12 }
+        assertEquals(listOf("snapshot:3", "event:4", "snapshot:12"), handler.calls.toList())
+        assertEquals(12, cursors.cursors[routeKey]?.seq)
+        job.cancel()
+    }
+
     @Test
     fun signInAgainStopsTheStreamAndReportsSignOut() = runBlocking {
         val conn = server.accept()

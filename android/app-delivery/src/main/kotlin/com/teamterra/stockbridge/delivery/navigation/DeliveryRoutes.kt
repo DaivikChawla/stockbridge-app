@@ -7,8 +7,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object Route
 
-/** One stop. Typed argument: the stop id from the route plan. */
-@Serializable data class Stop(val stopId: String)
+/** One stop. Typed argument: the visit key (shop and action), which survives a re-plan; stop ids do not. */
+@Serializable data class Stop(val visitKey: String)
 
 @Serializable data object Replan
 

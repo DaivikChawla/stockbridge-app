@@ -4,7 +4,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Location (prompt 25) and push (prompt 22/25) permissions are added by the prompts that use them. -->
+    <!-- Location (task 25): the driver's place on the route map, asked in context on the map; never sent anywhere. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Push for the delivery app comes with task 26. -->
 
     <application
         android:name=".DeliveryApplication"

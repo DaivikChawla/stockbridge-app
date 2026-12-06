@@ -34,5 +34,6 @@ include(":feature:onboarding")
 include(":feature:counter")
 include(":feature:bills")
 include(":feature:requests")
+include(":feature:route")
 // Baseline profile generator for the shop app. Needs a device; not run in CI.
 include(":baselineprofile")

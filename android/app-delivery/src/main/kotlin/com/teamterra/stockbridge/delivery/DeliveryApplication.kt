@@ -6,6 +6,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Configuration
 import com.teamterra.stockbridge.core.data.realtime.RealtimeRepository
 import com.teamterra.stockbridge.core.network.realtime.StreamTarget
+import com.teamterra.stockbridge.feature.route.data.RouteRepository
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -22,8 +23,11 @@ class DeliveryApplication :
 
     override fun onCreate() {
         super.onCreate()
-        // The driver's app listens to the assigned route's stream (the driver projection: no prices).
-        realtime.configure { session -> session.routeIds.firstOrNull()?.let(StreamTarget::Route) }
+        // The driver's app listens to the assigned route's stream (the driver projection: no prices). Only a delivery
+        // partner opens it: an office login would get the office projection, and the app refuses other roles anyway.
+        realtime.configure { session ->
+            session.routeIds.firstOrNull()?.takeIf { RouteRepository.isDriver(session) }?.let(StreamTarget::Route)
+        }
         ProcessLifecycleOwner.get().lifecycle.addObserver(realtime)
     }
 }

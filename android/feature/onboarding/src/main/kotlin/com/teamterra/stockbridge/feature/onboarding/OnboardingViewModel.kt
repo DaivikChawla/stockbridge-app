@@ -436,12 +436,12 @@ constructor(
         const val IMPORT_KEY = "import_key"
         const val SETUP_KEY = "setup_key"
         const val UNPROCESSABLE = 422
-        val CODE = Regex("^[0-9]{4,8}$")
+        val CODE = SIGN_IN_CODE
     }
 }
 
-/** 10 digits starting 6 to 9, with or without +91 or a leading 0, spaces allowed. */
-internal fun normalisePhone(raw: String): String? {
+/** 10 digits starting 6 to 9, with or without +91 or a leading 0, spaces allowed. Also used by the delivery app. */
+fun normalisePhone(raw: String): String? {
     val digits = raw.filter { it.isDigit() }
     val local =
         when {
@@ -455,7 +455,11 @@ internal fun normalisePhone(raw: String): String? {
 
 private const val INDIAN_DIGITS = 10
 
-private fun ApiError.toSignIn(code: Boolean = false): SignInError = when {
+/** A one-time code: 4 to 8 digits. */
+val SIGN_IN_CODE = Regex("^[0-9]{4,8}$")
+
+/** A sign-in call's failure in the screen's terms ([code]: the verify step). Also used by the delivery app. */
+fun ApiError.toSignIn(code: Boolean = false): SignInError = when {
     this is ApiError.Offline || this is ApiError.Timeout -> SignInError.Offline
     this is ApiError.Unauthorized -> if (code) SignInError.Code else SignInError.Generic
     this is ApiError.Http && status == 429 -> SignInError.TooMany

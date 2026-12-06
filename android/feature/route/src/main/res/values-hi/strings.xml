@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rt_signin_body">हम इस नंबर पर कोड भेजेंगे। डिलीवरी पार्टनर यहाँ साइन इन करें।</string>
+    <string name="rt_wrong_role_title">यह ऐप डिलीवरी पार्टनर के लिए है</string>
+    <string name="rt_sign_out">साइन आउट</string>
+    <string name="rt_stops_in_order">क्रम से स्टॉप</string>
+    <string name="rt_progress">%2$d में से %1$d पूरे</string>
+    <string name="rt_start">रूट शुरू करें</string>
+    <string name="rt_go_to">स्टॉप %1$d पर जाएँ</string>
+    <string name="rt_all_done">सब स्टॉप पूरे</string>
+    <string name="rt_no_plan_title">अभी कोई रूट नहीं</string>
+    <string name="rt_try_again">फिर से कोशिश करें</string>
+    <string name="rt_got_it">ठीक है</string>
+    <string name="rt_tag_done">पूरा</string>
+    <string name="rt_tag_next">अगला</string>
+    <string name="rt_tag_later">बाद में</string>
+    <string name="rt_tag_changed">बदला</string>
+    <string name="rt_tag_new">नया</string>
+    <string name="rt_pick_up">उठाएँ</string>
+    <string name="rt_drop">छोड़ें</string>
+    <string name="rt_navigate">रास्ता</string>
+    <string name="rt_open_stop">स्टॉप खोलें</string>
+    <string name="rt_stop_title">स्टॉप %1$d</string>
+    <string name="rt_papers_title">देने वाले कागज़</string>
+    <string name="rt_draft_note">अकाउंटेंट के लिए ड्राफ़्ट</string>
+    <string name="rt_back_to_route">रूट पर वापस</string>
+</resources>
