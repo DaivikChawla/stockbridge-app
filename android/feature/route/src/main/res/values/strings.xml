@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sign-in and access -->
+    <string name="rt_signin_body">We send a code to this number. Delivery partners sign in here.</string>
+    <string name="rt_wrong_role_title">This app is for delivery partners</string>
+    <string name="rt_wrong_role_body">This number is not a delivery partner\'s. Shop owners use the Stockbridge Shop app.</string>
+    <string name="rt_sign_out">Sign out</string>
+    <string name="rt_no_route_title">No route assigned</string>
+    <string name="rt_no_route_body">Ask the office to give you a route, then sign in again.</string>
+
+    <!-- Today -->
+    <string name="rt_title" translatable="false">%1$s · %2$s</string>
+    <string name="rt_stops_in_order">Stops in order</string>
+    <string name="rt_progress">%1$d of %2$d done</string>
+    <plurals name="rt_stops">
+        <item quantity="one">%d stop</item>
+        <item quantity="other">%d stops</item>
+    </plurals>
+    <plurals name="rt_pickups">
+        <item quantity="one">%d pick-up</item>
+        <item quantity="other">%d pick-ups</item>
+    </plurals>
+    <plurals name="rt_drops">
+        <item quantity="one">%d drop</item>
+        <item quantity="other">%d drops</item>
+    </plurals>
+    <string name="rt_units_pick">Units to pick up</string>
+    <string name="rt_units_drop">Units to drop</string>
+    <string name="rt_papers">Papers to hand over</string>
+    <plurals name="rt_more_stops">
+        <item quantity="one">%d more stop on the map</item>
+        <item quantity="other">%d more stops on the map</item>
+    </plurals>
+    <string name="rt_start">Start route</string>
+    <string name="rt_go_to">Go to stop %1$d</string>
+    <string name="rt_all_done">All stops done</string>
+    <string name="rt_see_map">See the map</string>
+    <string name="rt_synthetic">Synthetic route</string>
+    <string name="rt_no_plan_title">No route yet</string>
+    <string name="rt_no_plan_body">Nothing is planned for your van yet. It shows here by itself as soon as both shops say yes.</string>
+    <string name="rt_no_stops_title">No stops on this route</string>
+    <string name="rt_no_stops_body">The plan for this day has no stops. If it changes, it shows here by itself.</string>
+    <string name="rt_load_failed_title">Couldn\'t load today\'s route</string>
+    <string name="rt_load_failed_body">Check the connection and try again.</string>
+    <string name="rt_try_again">Try again</string>
+    <string name="rt_saved_at">Saved on this phone at %1$s</string>
+    <string name="rt_day_and_date" translatable="false">%1$s, %2$s</string>
+
+    <!-- Live change -->
+    <string name="rt_changed_title">Route v%1$d is in</string>
+    <plurals name="rt_changed_body">
+        <item quantity="one">%d stop changed. Check it before you hand over.</item>
+        <item quantity="other">%d stops changed. Check them before you hand over.</item>
+    </plurals>
+    <string name="rt_got_it">Got it</string>
+
+    <!-- Status tags -->
+    <string name="rt_tag_done">Done</string>
+    <string name="rt_tag_next">Next</string>
+    <string name="rt_tag_later">Later</string>
+    <string name="rt_tag_retry">Try again later</string>
+    <string name="rt_tag_skipped">Skipped</string>
+    <string name="rt_tag_changed">Changed</string>
+    <string name="rt_tag_new">New</string>
+
+    <!-- A visit -->
+    <string name="rt_pick_up">Pick up</string>
+    <string name="rt_drop">Drop</string>
+    <string name="rt_line" translatable="false">%1$s %2$s</string>
+    <string name="rt_item" translatable="false">%1$d %2$s</string>
+    <string name="rt_join" translatable="false">%1$s, %2$s</string>
+    <string name="rt_row_a11y">Stop %1$d, %2$s. %3$s. %4$s</string>
+
+    <!-- Map and list -->
+    <string name="rt_map_title">Today\'s route</string>
+    <string name="rt_map_a11y">Map of today\'s route with %1$d numbered stops. The same stops are in the list below.</string>
+    <string name="rt_osm_credit" translatable="false">© OpenStreetMap contributors</string>
+    <string name="rt_navigate">Navigate</string>
+    <string name="rt_open_stop">Open stop</string>
+    <string name="rt_no_maps_app">No maps app on this phone. The address is %1$s.</string>
+    <string name="rt_location_title">Show where you are</string>
+    <string name="rt_location_body">The map shows your place next to the stops. It stays on this phone: shops and the office are not sent it.</string>
+    <string name="rt_location_allow">Allow location</string>
+    <string name="rt_location_not_now">Not now</string>
+    <string name="rt_location_off">Location is off. The route and Navigate still work.</string>
+    <string name="rt_location_settings">Open settings</string>
+
+    <!-- Stop -->
+    <string name="rt_stop_title">Stop %1$d</string>
+    <string name="rt_pick_up_here">Pick up here</string>
+    <string name="rt_drop_here">Drop here</string>
+    <string name="rt_batch">Batch %1$s</string>
+    <string name="rt_use_by">Use by %1$s</string>
+    <string name="rt_papers_title">Papers to hand over</string>
+    <string name="rt_papers_none">No papers at this stop.</string>
+    <string name="rt_draft_note">Draft for the accountant</string>
+    <string name="rt_paper_credit_note">Credit note %1$s</string>
+    <string name="rt_paper_invoice">Invoice %1$s</string>
+    <string name="rt_paper_clearance">Clearance bill %1$s</string>
+    <string name="rt_paper_claim">Brand claim %1$s</string>
+    <string name="rt_was">was %1$d</string>
+    <string name="rt_stop_gone_title">This stop was taken off the route</string>
+    <string name="rt_stop_gone_body">The plan changed while it was open. Go back to the route for the next stop.</string>
+    <string name="rt_back_to_route">Back to the route</string>
+    <string name="rt_stale_title">The route has changed</string>
+    <string name="rt_stale_body">Getting the new route. Wait before you go on or hand anything over.</string>
+    <string name="rt_stale_failed_title">This route is out of date</string>
+    <string name="rt_stale_failed_body">The new route did not load. Do not go by the stops below until it does.</string>
+</resources>

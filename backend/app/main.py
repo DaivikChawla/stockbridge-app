@@ -20,6 +20,7 @@ from app.api import (
     bills,
     consents,
     counter,
+    delivery,
     demo,
     devices,
     documents,
@@ -85,8 +86,8 @@ def create_app() -> FastAPI:
     app = FastAPI(title="Stockbridge API", version="0.16.0", description=DESCRIPTION, lifespan=lifespan,
                   servers=[{"url": "/", "description": "This server"}])
     errors.install(app)
-    for module in (auth, org, stock, consents, sales, counter, bills, speech, devices, agent, messages, documents, shopbooks,
-                   twin, whatif, evals, demo, routes):
+    for module in (auth, org, stock, consents, sales, counter, bills, speech, devices, agent, delivery, messages, documents,
+                   shopbooks, twin, whatif, evals, demo, routes):
         app.include_router(module.router)
     app.include_router(legacy.router)
     return app

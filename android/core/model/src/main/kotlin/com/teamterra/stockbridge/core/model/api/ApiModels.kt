@@ -272,6 +272,73 @@ data class CyclePage(
     @SerialName("items") val items: List<AgentCycleOut>,
 )
 
+/**
+ * A draft to hand over at this stop: type and number only (no amounts).
+ */
+@Serializable
+data class DeliveryDocument(
+    @SerialName("id") val id: String,
+    @SerialName("type") val type: String,
+    @SerialName("number") val number: String,
+)
+
+@Serializable
+data class DeliveryItem(
+    @SerialName("move_id") val moveId: String,
+    @SerialName("item_id") val itemId: String,
+    @SerialName("name") val name: String,
+    @SerialName("qty") val qty: Int,
+    @SerialName("kind") val kind: String,
+    @SerialName("lot_id") val lotId: String,
+    /**
+     * The batch printed on the pack, to check at the shop
+     */
+    @SerialName("batch_code") val batchCode: String? = null,
+    @SerialName("expiry_on") val expiryOn: String? = null,
+)
+
+/**
+ * Today's route for the delivery app: the latest plan version of the next van day, with what the map needs.
+ */
+@Serializable
+data class DeliveryPlanOut(
+    @SerialName("plan_id") val planId: String,
+    @SerialName("route_id") val routeId: String,
+    @SerialName("route_name") val routeName: String,
+    @SerialName("run_on") val runOn: String,
+    @SerialName("version") val version: Int,
+    @SerialName("depot_lat") val depotLat: Double,
+    @SerialName("depot_lng") val depotLng: Double,
+    /**
+     * The distributor's data is synthetic demo data (show a label)
+     */
+    @SerialName("synthetic") val synthetic: Boolean,
+    @SerialName("stops") val stops: List<DeliveryStop>,
+)
+
+@Serializable
+data class DeliveryStop(
+    @SerialName("id") val id: String,
+    /**
+     * The planner's order, 1 first; the number on the map pin
+     */
+    @SerialName("seq") val seq: Int,
+    @SerialName("shop_id") val shopId: String,
+    @SerialName("shop_name") val shopName: String,
+    @SerialName("address") val address: String,
+    @SerialName("lat") val lat: Double,
+    @SerialName("lng") val lng: Double,
+    @SerialName("action") val action: String,
+    @SerialName("status") val status: String,
+    @SerialName("fail_reason") val failReason: String? = null,
+    /**
+     * The plan version that last changed this stop
+     */
+    @SerialName("changed_in_version") val changedInVersion: Int? = null,
+    @SerialName("items") val items: List<DeliveryItem>,
+    @SerialName("documents") val documents: List<DeliveryDocument>,
+)
+
 @Serializable
 data class DemoResetOut(
     @SerialName("simulated") val simulated: Boolean = true,

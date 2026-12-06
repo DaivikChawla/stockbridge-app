@@ -5430,6 +5430,105 @@
         }
       }
     },
+    "/v1/routes/{route_id}/delivery-plan": {
+      "get": {
+        "tags": [
+          "delivery"
+        ],
+        "summary": "Delivery Plan",
+        "description": "The latest plan version for a van day (default: the next day with a plan), for the plan's own delivery partner\nor a distributor admin. Other roles that can see the route get 403; another driver scoped to the route gets 404,\nas if there were no plan. Each stop carries its shop's name and place, each item its batch, and the drafts to hand over\nthere (type and number). No prices.",
+        "operationId": "get_delivery_plan",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "route_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Route Id"
+            }
+          },
+          {
+            "name": "run_on",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Run On"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryPlanOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/requests/{request_id}/message": {
       "get": {
         "tags": [
@@ -8980,6 +9079,272 @@
           "items"
         ],
         "title": "CyclePage"
+      },
+      "DeliveryDocument": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "credit_note",
+              "invoice",
+              "clearance_bill",
+              "brand_claim"
+            ],
+            "title": "Type"
+          },
+          "number": {
+            "type": "string",
+            "title": "Number"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "number"
+        ],
+        "title": "DeliveryDocument",
+        "description": "A draft to hand over at this stop: type and number only (no amounts)."
+      },
+      "DeliveryItem": {
+        "properties": {
+          "move_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Move Id"
+          },
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "qty": {
+            "type": "integer",
+            "title": "Qty"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "pick_up",
+              "drop"
+            ],
+            "title": "Kind"
+          },
+          "lot_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lot Id"
+          },
+          "batch_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Code",
+            "description": "The batch printed on the pack, to check at the shop"
+          },
+          "expiry_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "move_id",
+          "item_id",
+          "name",
+          "qty",
+          "kind",
+          "lot_id"
+        ],
+        "title": "DeliveryItem"
+      },
+      "DeliveryPlanOut": {
+        "properties": {
+          "plan_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plan Id"
+          },
+          "route_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Route Id"
+          },
+          "route_name": {
+            "type": "string",
+            "title": "Route Name"
+          },
+          "run_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Run On"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "depot_lat": {
+            "type": "number",
+            "title": "Depot Lat"
+          },
+          "depot_lng": {
+            "type": "number",
+            "title": "Depot Lng"
+          },
+          "synthetic": {
+            "type": "boolean",
+            "title": "Synthetic",
+            "description": "The distributor's data is synthetic demo data (show a label)"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryStop"
+            },
+            "type": "array",
+            "title": "Stops"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan_id",
+          "route_id",
+          "route_name",
+          "run_on",
+          "version",
+          "depot_lat",
+          "depot_lng",
+          "synthetic",
+          "stops"
+        ],
+        "title": "DeliveryPlanOut",
+        "description": "Today's route for the delivery app: the latest plan version of the next van day, with what the map needs."
+      },
+      "DeliveryStop": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "seq": {
+            "type": "integer",
+            "title": "Seq",
+            "description": "The planner's order, 1 first; the number on the map pin"
+          },
+          "shop_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Shop Id"
+          },
+          "shop_name": {
+            "type": "string",
+            "title": "Shop Name"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lng": {
+            "type": "number",
+            "title": "Lng"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "pick_up",
+              "drop"
+            ],
+            "title": "Action"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "awaiting_owner",
+              "done",
+              "retry",
+              "skipped"
+            ],
+            "title": "Status"
+          },
+          "fail_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fail Reason"
+          },
+          "changed_in_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed In Version",
+            "description": "The plan version that last changed this stop"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryDocument"
+            },
+            "type": "array",
+            "title": "Documents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "seq",
+          "shop_id",
+          "shop_name",
+          "address",
+          "lat",
+          "lng",
+          "action",
+          "status",
+          "items",
+          "documents"
+        ],
+        "title": "DeliveryStop"
       },
       "DemoResetOut": {
         "properties": {

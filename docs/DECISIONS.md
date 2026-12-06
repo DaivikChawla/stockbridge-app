@@ -432,3 +432,20 @@ Left on purpose:
 - Task 26: a confirm must refuse a drop whose pick-up leg is not done (a failed pick-up whose move stays on its day after a No keeps its drop pending).
 - Task 26 no longer needs to handle "rebuilding a day resets its stops' statuses" for failed stops; a done state it adds is kept the same way.
 - Still open: the take offer's `lot_id` (`RequestOut`, read by the shop app) and the invoice's lot through document REST, the REST `MoveOut` and `RouteChangeOut` if a shop ever reads them, and a day picker on `/delivery` when the old day's plan is emptied.
+
+## ADR-032: The driver's day: one delivery-plan read, re-read on every route event, free map tiles (task 25)
+**Status.** Decided by the autopilot on 6 Dec (ADR-022). No migration; the API change is additive (`GET /v1/routes/{route_id}/delivery-plan`, `DeliveryPlanOut`). Plan and reviews: `docs/reviews/2026-12-06-p25-delivery-route-plan.md`, `-plan-decision.md`, `docs/reviews/2026-12-06-p25-pr-decision.md`.
+
+**Context.** The delivery app needs the day's stops with shop names, places, batches, use-by dates and the papers to hand over. The `route.updated` event the driver gets is a projection without names or places, and the shop-side endpoints are scoped to one shop. The map must work in India with no paid key.
+
+**Decision.**
+1. **One read for the driver.** `GET /v1/routes/{id}/delivery-plan` returns the newest plan version for the run day (`run_on`, default the route's next van day): stops in order with shop name, address, lat/lng, items with batch code and use-by date, and the papers (credit note, invoice, clearance bill, brand claim) whose shop or counterparty is that stop's shop. No prices. Office roles and the driver whose login lists the route may read it; anyone else gets 404, the same as no plan.
+2. **Events say "read again".** The app does not patch its day from events. Any `route.updated`, `delivery.updated` or `stop.confirmed` re-reads the plan. Reads carry a ticket, and an answer older than one already applied is dropped. A read that fails throws, so the stream keeps its cursor and replays the event after reconnecting. A 404 is a valid empty day. The day is cached in Room per server, user and route for start-up.
+3. **A visit is keyed by shop and action, not stop id.** Stop ids change with every plan version, so a selection, a "Changed" tag and the stop screen survive a re-plan. When a day holds two stops for the same shop and action (a failed leg kept with its state, ADR-031), the open one keeps the plain key and the other adds its status.
+4. **Changes are shown only for updates seen in this session**, against the plan last read from the server, never against a cached plan from hours ago.
+5. **Map tiles from OpenFreeMap** (free, no key; Liberty in light, Dark in dark, Positron if a style fails to load), OpenStreetMap credited on screen. Navigation hands off to Google Maps (`google.navigation:`), then any `geo:` app.
+
+**Consequences.**
+- Task 26 adds confirm and failed-stop actions on top of `Visit.stopId` (the latest row) and can keep the same re-read rule.
+- The item name for biscuits reads "Good Day ₹20 pack": that is the pack variant printed on the pack, from the catalogue, not a price shown to the driver. Daivik may still prefer a name without ₹.
+- Not checked on a real phone yet: GPS in the van, sunlight contrast, the map at 120 Hz (S24, HUMAN item).

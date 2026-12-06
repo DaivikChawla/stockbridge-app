@@ -171,7 +171,8 @@ fun SignInScreen(
     onSend: (String) -> Unit,
     onVerify: (String) -> Unit,
     onChangeNumber: () -> Unit,
-    topLine: @Composable () -> Unit = {}
+    topLine: @Composable () -> Unit = {},
+    body: String? = null
 ) {
     var phone by rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
     var code by rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
@@ -204,7 +205,7 @@ fun SignInScreen(
         if (ui.ownerNext) RedHand(stringResource(R.string.ob_signin_owner_next))
         if (codePhase == null) {
             PageTitle(stringResource(R.string.ob_signin_title))
-            PageBody(stringResource(R.string.ob_signin_body))
+            PageBody(body ?: stringResource(R.string.ob_signin_body))
             OutlinedTextField(
                 value = phone,
                 onValueChange = {

@@ -16,6 +16,31 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-06 23:10 · p25 Delivery route · Parv's Mac (Claude Code, autopilot runner)
+**Branch / PR:** p25-delivery-route · #71
+**Done:**
+- Backend: `GET /v1/routes/{id}/delivery-plan` (`backend/app/api/delivery.py`, `schemas_delivery.py`). It returns the driver's day: stops in order with shop name, place, batches, use-by dates and papers, and no prices. The driver of the route and office roles may read it; anyone else gets 404. 4 tests. Contract and clients regenerated.
+- Android: new `:feature:route` module wired into `:app-delivery`.
+  - Sign-in (Simulated OTP) and Today: summary, stops in order, Start.
+  - Map (MapLibre, OpenFreeMap tiles): numbered pins, a line in order, the current location after an explainer, and a bottom sheet synced with the pins. Navigate hands off to Google Maps.
+  - Read-only stop detail: counts, batch, use-by date, papers.
+  - Live `/ws/route/{id}` with resume: any route event re-reads the plan, and the "Route vN is in" slip plus Changed tags show what moved.
+  - Room start-up cache, dark theme, Hindi strings, previews.
+  - Tests: `RouteOrderTest` (7), `RouteRepositoryTest` (7), `RouteViewModelTest` (2), and a route reconnect test in `EventStreamTest`.
+- Emulator run against a local API with seeded data (throwaway Postgres on the T7): empty day, then the plan arriving live after the agent cycle and Simulated answers, map, pin selection, location, the Navigate hand-off opening Google Maps, stop detail, dark theme, and offline then Live on reconnect. Screens in `docs/screens/android/delivery/`.
+- Backend test fix: `conftest.py` clears the in-process OTP limiter before each test, so run order can't lock a phone.
+- Parent's review round: the delivery plan is now readable only by the admin or the plan's own driver (accountant 403, another driver on the route 404). A `route.updated` marks the day out of date at once and holds Navigate and Start until the new day is read, with Try again if that read fails.
+**Not done / next step:** task 26 (confirm, failed stop, re-plan screens, delivery push). Open items for 26 are in `docs/reviews/2026-12-06-p25-pr-decision.md`:
+- stable leg identity;
+- co-located pins;
+- reading the plan and papers in one snapshot;
+- marking the day stale without waiting on the lock;
+- dropping pre-event 404s;
+- the same driver signing back in with a read in flight.
+**Decisions:** ADR-032 (driver's day read, re-read on events, visit keys, OpenFreeMap).
+**Gates:** backend tests ✓ (349) · android build ✓ · web build ✓ (52 tests) · reviewed by codex/agy ✓ (2 rounds)
+**Blockers / questions for Daivik:** the biscuit item reads "Good Day ₹20 pack" (the pack variant from the catalogue, not a price). Keep it, or rename the variant? HUMAN: S24 checks (GPS in the van, sunlight contrast, map at 120 Hz).
+
 ## 2026-12-06 20:30 · c4 c3 follow-ups · Daivik's Mac (Claude Code, autopilot W)
 **Branch / PR:** c4-c3-followups · #70
 **Done:**

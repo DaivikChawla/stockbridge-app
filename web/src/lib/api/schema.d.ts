@@ -991,6 +991,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/routes/{route_id}/delivery-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Delivery Plan
+         * @description The latest plan version for a van day (default: the next day with a plan), for the plan's own delivery partner
+         *     or a distributor admin. Other roles that can see the route get 403; another driver scoped to the route gets 404,
+         *     as if there were no plan. Each stop carries its shop's name and place, each item its batch, and the drafts to hand over
+         *     there (type and number). No prices.
+         */
+        get: operations["get_delivery_plan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/requests/{request_id}/message": {
         parameters: {
             query?: never;
@@ -1922,6 +1945,138 @@ export interface components {
         CyclePage: {
             /** Items */
             items: components["schemas"]["AgentCycleOut"][];
+        };
+        /**
+         * DeliveryDocument
+         * @description A draft to hand over at this stop: type and number only (no amounts).
+         */
+        DeliveryDocument: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "credit_note" | "invoice" | "clearance_bill" | "brand_claim";
+            /** Number */
+            number: string;
+        };
+        /** DeliveryItem */
+        DeliveryItem: {
+            /**
+             * Move Id
+             * Format: uuid
+             */
+            move_id: string;
+            /** Item Id */
+            item_id: string;
+            /** Name */
+            name: string;
+            /** Qty */
+            qty: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pick_up" | "drop";
+            /**
+             * Lot Id
+             * Format: uuid
+             */
+            lot_id: string;
+            /**
+             * Batch Code
+             * @description The batch printed on the pack, to check at the shop
+             */
+            batch_code?: string | null;
+            /** Expiry On */
+            expiry_on?: string | null;
+        };
+        /**
+         * DeliveryPlanOut
+         * @description Today's route for the delivery app: the latest plan version of the next van day, with what the map needs.
+         */
+        DeliveryPlanOut: {
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /**
+             * Route Id
+             * Format: uuid
+             */
+            route_id: string;
+            /** Route Name */
+            route_name: string;
+            /**
+             * Run On
+             * Format: date
+             */
+            run_on: string;
+            /** Version */
+            version: number;
+            /** Depot Lat */
+            depot_lat: number;
+            /** Depot Lng */
+            depot_lng: number;
+            /**
+             * Synthetic
+             * @description The distributor's data is synthetic demo data (show a label)
+             */
+            synthetic: boolean;
+            /** Stops */
+            stops: components["schemas"]["DeliveryStop"][];
+        };
+        /** DeliveryStop */
+        DeliveryStop: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Seq
+             * @description The planner's order, 1 first; the number on the map pin
+             */
+            seq: number;
+            /**
+             * Shop Id
+             * Format: uuid
+             */
+            shop_id: string;
+            /** Shop Name */
+            shop_name: string;
+            /** Address */
+            address: string;
+            /** Lat */
+            lat: number;
+            /** Lng */
+            lng: number;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "pick_up" | "drop";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "awaiting_owner" | "done" | "retry" | "skipped";
+            /** Fail Reason */
+            fail_reason?: string | null;
+            /**
+             * Changed In Version
+             * @description The plan version that last changed this stop
+             */
+            changed_in_version?: number | null;
+            /** Items */
+            items: components["schemas"]["DeliveryItem"][];
+            /** Documents */
+            documents: components["schemas"]["DeliveryDocument"][];
         };
         /** DemoResetOut */
         DemoResetOut: {
@@ -7544,6 +7699,69 @@ export interface operations {
             };
             /** @description Role not allowed */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_delivery_plan: {
+        parameters: {
+            query?: {
+                run_on?: string | null;
+            };
+            header?: never;
+            path: {
+                route_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryPlanOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

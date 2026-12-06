@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rt_signin_body">हम इस नंबर पर कोड भेजेंगे। डिलीवरी पार्टनर यहाँ साइन इन करें।</string>
+    <string name="rt_wrong_role_title">यह ऐप डिलीवरी पार्टनर के लिए है</string>
+    <string name="rt_wrong_role_body">यह नंबर डिलीवरी पार्टनर का नहीं है। दुकानदार Stockbridge Shop ऐप इस्तेमाल करते हैं।</string>
+    <string name="rt_sign_out">साइन आउट</string>
+    <string name="rt_no_route_title">कोई रूट नहीं दिया गया</string>
+    <string name="rt_no_route_body">ऑफ़िस से रूट देने को कहें, फिर दोबारा साइन इन करें।</string>
+
+    <string name="rt_stops_in_order">क्रम से स्टॉप</string>
+    <string name="rt_progress">%2$d में से %1$d पूरे</string>
+    <plurals name="rt_stops">
+        <item quantity="one">%d स्टॉप</item>
+        <item quantity="other">%d स्टॉप</item>
+    </plurals>
+    <plurals name="rt_pickups">
+        <item quantity="one">%d पिक-अप</item>
+        <item quantity="other">%d पिक-अप</item>
+    </plurals>
+    <plurals name="rt_drops">
+        <item quantity="one">%d ड्रॉप</item>
+        <item quantity="other">%d ड्रॉप</item>
+    </plurals>
+    <string name="rt_units_pick">उठाने वाले नग</string>
+    <string name="rt_units_drop">छोड़ने वाले नग</string>
+    <string name="rt_papers">देने वाले कागज़</string>
+    <plurals name="rt_more_stops">
+        <item quantity="one">नक्शे पर %d और स्टॉप</item>
+        <item quantity="other">नक्शे पर %d और स्टॉप</item>
+    </plurals>
+    <string name="rt_start">रूट शुरू करें</string>
+    <string name="rt_go_to">स्टॉप %1$d पर जाएँ</string>
+    <string name="rt_all_done">सब स्टॉप पूरे</string>
+    <string name="rt_see_map">नक्शा देखें</string>
+    <string name="rt_synthetic">नमूना रूट</string>
+    <string name="rt_no_plan_title">अभी कोई रूट नहीं</string>
+    <string name="rt_no_plan_body">आपकी गाड़ी के लिए अभी कुछ तय नहीं है। दोनों दुकानें हाँ कहते ही यह यहाँ अपने आप दिखेगा।</string>
+    <string name="rt_no_stops_title">इस रूट पर कोई स्टॉप नहीं</string>
+    <string name="rt_no_stops_body">इस दिन की योजना में कोई स्टॉप नहीं है। बदलने पर यहाँ अपने आप दिखेगा।</string>
+    <string name="rt_load_failed_title">आज का रूट नहीं खुला</string>
+    <string name="rt_load_failed_body">कनेक्शन देखें और फिर से कोशिश करें।</string>
+    <string name="rt_try_again">फिर से कोशिश करें</string>
+    <string name="rt_saved_at">इस फ़ोन पर %1$s बजे सहेजा</string>
+
+    <string name="rt_changed_title">रूट v%1$d आ गया</string>
+    <plurals name="rt_changed_body">
+        <item quantity="one">%d स्टॉप बदला। सामान देने से पहले देख लें।</item>
+        <item quantity="other">%d स्टॉप बदले। सामान देने से पहले देख लें।</item>
+    </plurals>
+    <string name="rt_got_it">ठीक है</string>
+
+    <string name="rt_tag_done">पूरा</string>
+    <string name="rt_tag_next">अगला</string>
+    <string name="rt_tag_later">बाद में</string>
+    <string name="rt_tag_retry">बाद में फिर</string>
+    <string name="rt_tag_skipped">छोड़ा</string>
+    <string name="rt_tag_changed">बदला</string>
+    <string name="rt_tag_new">नया</string>
+
+    <string name="rt_pick_up">उठाएँ</string>
+    <string name="rt_drop">छोड़ें</string>
+    <string name="rt_row_a11y">स्टॉप %1$d, %2$s। %3$s। %4$s</string>
+
+    <string name="rt_map_title">आज का रूट</string>
+    <string name="rt_map_a11y">आज के रूट का नक्शा, %1$d नंबर वाले स्टॉप के साथ। यही स्टॉप नीचे सूची में हैं।</string>
+    <string name="rt_navigate">रास्ता</string>
+    <string name="rt_open_stop">स्टॉप खोलें</string>
+    <string name="rt_no_maps_app">इस फ़ोन पर नक्शे का ऐप नहीं है। पता है: %1$s।</string>
+    <string name="rt_location_title">आप कहाँ हैं, दिखाएँ</string>
+    <string name="rt_location_body">नक्शा स्टॉप के साथ आपकी जगह दिखाता है। यह इसी फ़ोन पर रहती है: दुकानों या ऑफ़िस को नहीं भेजी जाती।</string>
+    <string name="rt_location_allow">लोकेशन चालू करें</string>
+    <string name="rt_location_not_now">अभी नहीं</string>
+    <string name="rt_location_off">लोकेशन बंद है। रूट और रास्ता फिर भी चलते हैं।</string>
+    <string name="rt_location_settings">सेटिंग खोलें</string>
+
+    <string name="rt_stop_title">स्टॉप %1$d</string>
+    <string name="rt_pick_up_here">यहाँ से उठाएँ</string>
+    <string name="rt_drop_here">यहाँ छोड़ें</string>
+    <string name="rt_batch">बैच %1$s</string>
+    <string name="rt_use_by">%1$s तक इस्तेमाल</string>
+    <string name="rt_papers_title">देने वाले कागज़</string>
+    <string name="rt_papers_none">इस स्टॉप पर कोई कागज़ नहीं।</string>
+    <string name="rt_draft_note">अकाउंटेंट के लिए ड्राफ़्ट</string>
+    <string name="rt_paper_credit_note">क्रेडिट नोट %1$s</string>
+    <string name="rt_paper_invoice">इनवॉइस %1$s</string>
+    <string name="rt_paper_clearance">क्लीयरेंस बिल %1$s</string>
+    <string name="rt_paper_claim">ब्रांड क्लेम %1$s</string>
+    <string name="rt_was">पहले %1$d</string>
+    <string name="rt_stop_gone_title">यह स्टॉप रूट से हटा दिया गया</string>
+    <string name="rt_stop_gone_body">खुले रहते योजना बदल गई। अगले स्टॉप के लिए रूट पर लौटें।</string>
+    <string name="rt_back_to_route">रूट पर वापस</string>
+    <string name="rt_stale_title">रूट बदल गया है</string>
+    <string name="rt_stale_body">नया रूट आ रहा है। आगे जाने या कुछ सौंपने से पहले रुकिए।</string>
+    <string name="rt_stale_failed_title">यह रूट पुराना है</string>
+    <string name="rt_stale_failed_body">नया रूट नहीं आया। जब तक वह न आए, नीचे के स्टॉप के हिसाब से न चलें।</string>
+</resources>
