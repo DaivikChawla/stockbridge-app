@@ -164,7 +164,8 @@ class StopFailOut(BaseModel):
     cancelled_move_ids: list[uuid.UUID]
     next_visit_on: date = Field(description="The proposed van day for the pending moves")
     pending_move_ids: list[uuid.UUID] = Field(default_factory=list,
-                                              description="Moves whose new van day waits for both owners' yes")
+                                              description="Moves whose new van day waits for both owners' yes, including "
+                                                          "those asked when their other stop failed first")
     awaiting_owners: bool = Field(False, description="True when at least one move waits for its owners")
 
 

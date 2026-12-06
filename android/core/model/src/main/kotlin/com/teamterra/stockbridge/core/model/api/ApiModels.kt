@@ -1258,7 +1258,7 @@ data class StopFailOut(
      */
     @SerialName("next_visit_on") val nextVisitOn: String,
     /**
-     * Moves whose new van day waits for both owners' yes
+     * Moves whose new van day waits for both owners' yes, including those asked when their other stop failed first
      */
     @SerialName("pending_move_ids") val pendingMoveIds: List<String>? = null,
     /**

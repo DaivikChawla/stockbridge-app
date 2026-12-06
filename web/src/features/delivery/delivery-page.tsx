@@ -32,6 +32,7 @@ import { useLatestCycle, useNames } from "@/features/agent/use-agent";
 import { idempotencyKey } from "@/lib/api/client";
 import type { RouteChangeOut, StopOut } from "@/lib/api/types";
 import type { DocumentOut } from "@/lib/insights";
+import { askedMoves, failureLine } from "@/lib/delivery";
 import { clock, longDate, shortDate, type Locale } from "@/lib/format";
 import {
   useDocuments,
@@ -227,7 +228,11 @@ function Exceptions({
       <PanelHeader id="exceptions-title" title={t("exceptionsTitle")} />
       <ul className="flex flex-col">
         {items.map((f) => {
-          const mine = changes.filter((c) => f.staged.includes(c.move_id));
+          // The moves its owners were asked about: now, or when the move's other stop failed first (task c4).
+          const asked = askedMoves(f);
+          // Only the change asked for this failure's day: a move can fail again later, on its new day.
+          const mine = changes.filter((c) => asked.includes(c.move_id) && c.from_run_on === f.runOn);
+          const line = failureLine(f);
           return (
             <li key={f.id} className="flex gap-3 border-t border-outline-variant px-5 py-3">
               <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-on-surface" />
@@ -241,9 +246,9 @@ function Exceptions({
                     time: clock(f.at, locale),
                   })}
                 </p>
-                {f.staged.length ? (
+                {line === "asked" ? (
                   <ChangeSummary failure={f} changes={mine} shop={shop} item={item} locale={locale} demo={demo} />
-                ) : f.nextVisitOn && f.rescheduled ? (
+                ) : line === "moved" && f.nextVisitOn ? (
                   // Reported before task c3: the moves went to the next van at once.
                   <p className="text-body-medium text-on-surface-variant">
                     {t("exceptionAfter", {
@@ -257,7 +262,7 @@ function Exceptions({
                     {t("exceptionCancelled", { cancelled: f.cancelled })}
                   </p>
                 )}
-                {f.staged.length && f.cancelled ? (
+                {line === "asked" && f.cancelled ? (
                   <p className="text-body-medium text-on-surface-variant">
                     {t("change.cancelledFirst", { cancelled: f.cancelled })}
                   </p>

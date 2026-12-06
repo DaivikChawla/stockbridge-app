@@ -40,6 +40,7 @@ from app.models.tables import (
 from app.models.tables import (
     Request as AskRow,
 )
+from app.realtime.events import SHOP_APP_REQUEST_KINDS
 from app.schemas_agent import (
     AgentCycleDetail,
     AgentCycleOut,
@@ -264,7 +265,7 @@ async def shop_requests(shop_id: uuid.UUID, status_: str | None = Query("pending
     # Offers only by default: the shop app renders give and take; it opts in to reschedule questions once it has a
     # Yes/No card for them (task c3, A track). Until then they are answered from GET /requests/{id} or the demo panel.
     if kind is None:
-        q = q.where(col(AskRow.kind).in_(("give", "take")))
+        q = q.where(col(AskRow.kind).in_(sorted(SHOP_APP_REQUEST_KINDS)))
     elif kind != "all":
         q = q.where(AskRow.kind == kind)
     if status_ and status_ != "all":
@@ -508,8 +509,8 @@ async def fail_stop(stop_id: uuid.UUID, body: StopFail, request: Request, idempo
         return StopFailOut(stop_id=fresh.id, status=fresh.status, rescheduled_move_ids=[],
                            cancelled_move_ids=[uuid.UUID(x) for x in res["cancelled"]],
                            next_visit_on=res["next_visit_on"],
-                           pending_move_ids=[uuid.UUID(x) for x in res["staged"]],
-                           awaiting_owners=bool(res["staged"])), ctx.drafts
+                           pending_move_ids=[uuid.UUID(x) for x in res["staged"] + res["waiting"]],
+                           awaiting_owners=bool(res["staged"] or res["waiting"])), ctx.drafts
 
     out = await route_write(request, p, rp.route_id, mutate, idem)
     worker.wake(request.app.state)
