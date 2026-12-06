@@ -16,6 +16,7 @@ import com.teamterra.stockbridge.core.model.api.PaymentIn
 import com.teamterra.stockbridge.core.model.api.SaleAnswer
 import com.teamterra.stockbridge.core.model.api.SaleOut
 import com.teamterra.stockbridge.core.network.StockbridgeJson
+import com.teamterra.stockbridge.core.network.auth.StoredSession
 import com.teamterra.stockbridge.core.network.auth.TokenStore
 import com.teamterra.stockbridge.core.network.http.ApiError
 import com.teamterra.stockbridge.core.network.http.ApiResult
@@ -25,6 +26,7 @@ import com.teamterra.stockbridge.feature.counter.speech.StopReason
 import com.teamterra.stockbridge.feature.counter.upi.UpiApp
 import com.teamterra.stockbridge.feature.counter.upi.UpiCredit
 import com.teamterra.stockbridge.feature.counter.upi.notificationHash
+import java.security.MessageDigest
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
@@ -46,8 +48,24 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** What the listener or the service needs to know before it captures anything. */
 enum class Gate { Allowed, SignedOut, NoConsent }
 
-/** Who was signed in, for which shop, when an alert's consent was verified. The alert is used under it only. */
-data class AlertTicket(val userId: String, val shopId: String, val baseUrl: String)
+/**
+ * Who was signed in, for which shop, when an alert's or the mic's consent was verified; used under it only.
+ * [login] is a digest of that login's token (never the token itself), so a new sign-in by the same owner is a
+ * different ticket.
+ */
+data class AlertTicket(val userId: String, val shopId: String, val baseUrl: String, val login: String = "") {
+    companion object {
+        /** The ticket for [session] on its first shop; null with no shop. */
+        fun of(session: StoredSession): AlertTicket? =
+            session.shopIds.firstOrNull()?.let { AlertTicket(session.userId, it, session.baseUrl, loginDigest(session.token)) }
+
+        private fun loginDigest(token: String): String = MessageDigest.getInstance("SHA-256").digest(token.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+            .take(LOGIN_DIGEST_CHARS)
+
+        private const val LOGIN_DIGEST_CHARS = 16
+    }
+}
 
 /** A consent asked of the server now: it said yes, it said no (or the session changed), or it didn't answer. */
 enum class Confirmed { Yes, No, NoAnswer }
@@ -194,7 +212,7 @@ class CounterRepository(
     private suspend fun checkAlert(expected: AlertTicket? = null, timeoutMs: Long = GATE_TIMEOUT_MS): TicketCheck {
         val session = tokens.current() ?: return TicketCheck.Refused
         val shop = session.shopIds.firstOrNull() ?: return TicketCheck.Refused
-        val ticket = AlertTicket(session.userId, shop, session.baseUrl)
+        val ticket = AlertTicket.of(session) ?: return TicketCheck.Refused
         if (expected != null && ticket != expected) return TicketCheck.Refused
         return when (confirmNow(shop, ConsentKind.NOTIFICATION_ACCESS, timeoutMs)) {
             // The check suspends: the session or shop may have changed meanwhile. Same snapshot, or nothing.
@@ -252,11 +270,17 @@ class CounterRepository(
         return null
     }
 
+    /** The same login (token digest), user, server and shop as [ticket], and the counter is on that shop. */
     private suspend fun still(ticket: AlertTicket): Boolean {
         val now = tokens.current() ?: return false
-        return now.userId == ticket.userId && now.baseUrl == ticket.baseUrl && now.shopIds.firstOrNull() == ticket.shopId &&
-            shopId == ticket.shopId
+        return AlertTicket.of(now) == ticket && shopId == ticket.shopId
     }
+
+    /**
+     * Runs [read] (the listener reading a notification's extras) only if [ticket]'s login is still the one signed in,
+     * checked immediately before, with no suspension between the check and the read. Null means dropped unread.
+     */
+    suspend fun <T> readUnder(ticket: AlertTicket, read: () -> T): T? = if (still(ticket)) read() else null
 
     /**
      * Before the mic opens: Android's permission, then the microphone consent confirmed by the server now (a cached
@@ -269,7 +293,7 @@ class CounterRepository(
         if (!hasPermission) return MicStart.Blocked(StopReason.NoPermission)
         val session = tokens.current() ?: return MicStart.Blocked(StopReason.SignedOut)
         val shop = session.shopIds.firstOrNull() ?: return MicStart.Blocked(StopReason.SignedOut)
-        val ticket = AlertTicket(session.userId, shop, session.baseUrl)
+        val ticket = AlertTicket.of(session) ?: return MicStart.Blocked(StopReason.SignedOut)
         return when (confirmNow(shop, ConsentKind.MICROPHONE)) {
             // The yes is for this session and shop only: if either changed while the server was asked, no start.
             Confirmed.Yes -> if (still(ticket)) MicStart.Allowed(ticket) else MicStart.Blocked(StopReason.SignedOut)
@@ -456,8 +480,7 @@ class CounterRepository(
         val hash = UUID.randomUUID().toString().replace("-", "")
         scope.launch {
             val session = tokens.current() ?: return@launch
-            val shop = session.shopIds.firstOrNull() ?: return@launch
-            val ticket = AlertTicket(session.userId, shop, session.baseUrl)
+            val ticket = AlertTicket.of(session) ?: return@launch
             keepTicket(hash, ticket)
             post(PaymentView(amountPaise, UpiApp.Simulated.wire, simulated = true, atMillis = clock(), hash = hash), ticket)
         }

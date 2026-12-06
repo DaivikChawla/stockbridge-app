@@ -192,10 +192,9 @@ class CounterService : Service() {
     }
 
     private suspend fun run(choice: SpeechEngineChoice, ticket: AlertTicket) {
-        val shopId = ticket.shopId
         var fellBack = false
         val sarvam = choice == SpeechEngineChoice.Sarvam
-        var next = if (sarvam) engines.sarvam(shopId) else engines.device()
+        var next = if (sarvam) engines.sarvam(ticket) else engines.device()
         while (true) {
             var fallback = false
             var stopped: StopReason? = null

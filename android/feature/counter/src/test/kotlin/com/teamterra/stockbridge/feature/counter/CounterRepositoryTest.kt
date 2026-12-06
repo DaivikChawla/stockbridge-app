@@ -179,7 +179,7 @@ class CounterRepositoryTest {
         runCurrent()
     }
 
-    private val ticket = AlertTicket("user-1", "shop-1", base)
+    private val ticket = requireNotNull(AlertTicket.of(testSession(base)))
 
     private val gpay = UpiCredit(31300, UpiApp.GooglePay, verified = true)
 
@@ -683,5 +683,19 @@ class CounterRepositoryTest {
         repo.closeCash()
         runCurrent()
         assertEquals(1, requests.count { it.url.encodedPath.endsWith("/close") })
+    }
+
+    @Test
+    fun aNewSignInBySameOwnerIsNotTheTicketTheServerSaidYesTo() = runTest {
+        val repo = repository()
+        runCurrent()
+        val checked = requireNotNull(repo.alertTicket())
+        var reads = 0
+        assertEquals(1, repo.readUnder(checked) { ++reads })
+        // Same user, shop and server; a new login (new token) in between the yes and the read.
+        tokens.save(testSession(base).copy(token = "another-login"))
+        runCurrent()
+        assertNull(repo.readUnder(checked) { ++reads })
+        assertEquals("the extras are never touched under another login", 1, reads)
     }
 }

@@ -31,6 +31,7 @@
     {"id": "paytm-balance-in-brackets", "source": "synthetic", "package": "net.one97.paytm", "title": "Paytm", "text": "Payment received, (₹1,240) available balance", "expect": null},
     {"id": "phonepe-is-your-available-balance", "source": "synthetic", "package": "com.phonepe.app", "title": "Payment received ₹1,240 is your available balance", "text": "UPI", "expect": null},
     {"id": "paytm-balance-after-a-comma", "source": "synthetic", "package": "net.one97.paytm", "title": "Paytm", "text": "Payment received, ₹1,240, available balance", "expect": null},
+    {"id": "paytm-two-credit-amounts-across-fragments", "source": "synthetic", "package": "net.one97.paytm", "title": "Paytm", "text": "Payment received ₹240, credited ₹300", "expect": null},
     {"id": "paytm-balance-on-its-own-lines", "source": "synthetic", "package": "net.one97.paytm", "title": "Paytm", "text": "Payment received.\nAvailable balance:\n₹1,240", "expect": null},
     {"id": "bhim-two-amounts-in-one-clause", "source": "synthetic", "package": "in.org.npci.upiapp", "title": "BHIM", "text": "Received ₹240 and ₹300 from Meena Rao", "expect": null},
     {"id": "not-a-upi-app", "source": "synthetic", "package": "com.whatsapp", "title": "Meena Rao paid you ₹313.00", "text": "Sent using Paytm UPI", "expect": null},
