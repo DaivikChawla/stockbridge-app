@@ -20,13 +20,8 @@ sealed interface ManualPayment {
      * posting it as a payment would let the server match it on arrival against whatever words are in the pool, maybe
      * the next customer's. It goes with this bill only, online only, under the [ticket] it was read under.
      */
-    data class Late(
-        override val amountPaise: Long,
-        val app: UpiApp,
-        val hash: String,
-        val postedAtMillis: Long,
-        val ticket: AlertTicket
-    ) : ManualPayment
+    data class Late(override val amountPaise: Long, val app: UpiApp, val hash: String, val postedAtMillis: Long, val ticket: AlertTicket) :
+        ManualPayment
 
     /** The owner typed what the customer paid by UPI. */
     data class Typed(override val amountPaise: Long) : ManualPayment
@@ -75,7 +70,19 @@ data class ManualDraft(
 
     fun setQty(itemId: String, qty: Int): ManualDraft = when {
         qty <= 0 -> copy(lines = lines.filterNot { it.itemId == itemId })
-        lines.any { it.itemId == itemId } -> copy(lines = lines.map { if (it.itemId == itemId) it.copy(qty = qty.coerceAtMost(MAX_QTY)) else it })
+
+        lines.any { it.itemId == itemId } -> copy(
+            lines = lines.map {
+                if (it.itemId ==
+                    itemId
+                ) {
+                    it.copy(qty = qty.coerceAtMost(MAX_QTY))
+                } else {
+                    it
+                }
+            }
+        )
+
         else -> add(itemId, qty)
     }
 

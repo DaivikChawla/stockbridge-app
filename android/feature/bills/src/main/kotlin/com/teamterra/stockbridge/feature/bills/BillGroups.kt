@@ -95,7 +95,15 @@ fun summarize(rows: List<BillRow>, range: BillRange, today: LocalDate): BillSumm
             BillDay(day, r, r.filter { it.status in SETTLED }.sumOf { it.amountPaise ?: 0 }, r.count { it.status !in SETTLED })
         }
     val settled = kept.filter { it.status in SETTLED }
-    return BillSummary(days, settled.size, settled.sumOf { it.amountPaise ?: 0 }, kept.count { it.status == BillStatus.NeedsAnswer || it.status == BillStatus.Check })
+    return BillSummary(
+        days,
+        settled.size,
+        settled.sumOf { it.amountPaise ?: 0 },
+        kept.count {
+            it.status == BillStatus.NeedsAnswer ||
+                it.status == BillStatus.Check
+        }
+    )
 }
 
 internal fun parseInstant(iso: String): Instant? = runCatching { OffsetDateTime.parse(iso).toInstant() }.getOrNull()

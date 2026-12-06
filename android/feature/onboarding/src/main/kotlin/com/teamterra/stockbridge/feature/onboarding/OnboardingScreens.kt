@@ -2,8 +2,6 @@
 
 package com.teamterra.stockbridge.feature.onboarding
 
-import com.teamterra.stockbridge.core.ui.SilentSpeaker
-import com.teamterra.stockbridge.core.ui.Speaker
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -56,6 +54,8 @@ import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.animatedSelectionShape
 import com.teamterra.stockbridge.core.model.api.ConsentKind
 import com.teamterra.stockbridge.core.network.http.ApiError
+import com.teamterra.stockbridge.core.ui.SilentSpeaker
+import com.teamterra.stockbridge.core.ui.Speaker
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter

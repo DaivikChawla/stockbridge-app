@@ -102,7 +102,11 @@ fun BillsContent(ui: BillsUi, onRange: (BillRange) -> Unit, onRetry: () -> Unit,
         when {
             ui.load == Load.Loading && ui.summary.days.isEmpty() -> LoadingState()
 
-            ui.load == Load.Failed -> ErrorState(stringResource(R.string.bills_error_title), stringResource(R.string.bills_error_body), onRetry = onRetry)
+            ui.load == Load.Failed -> ErrorState(
+                stringResource(R.string.bills_error_title),
+                stringResource(R.string.bills_error_body),
+                onRetry = onRetry
+            )
 
             ui.summary.days.isEmpty() -> EmptyState(
                 stringResource(R.string.bills_empty_title),
@@ -117,7 +121,11 @@ fun BillsContent(ui: BillsUi, onRange: (BillRange) -> Unit, onRetry: () -> Unit,
 
 @Composable
 private fun RangeSwitch(range: BillRange, onRange: (BillRange) -> Unit) {
-    val options = listOf(BillRange.Today to R.string.bills_today, BillRange.Yesterday to R.string.bills_yesterday, BillRange.Week to R.string.bills_week)
+    val options = listOf(
+        BillRange.Today to R.string.bills_today,
+        BillRange.Yesterday to R.string.bills_yesterday,
+        BillRange.Week to R.string.bills_week
+    )
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("range")) {
         options.forEachIndexed { i, (r, text) ->
             SegmentedButton(
@@ -198,7 +206,9 @@ private fun BillRowItem(ui: BillsUi, row: BillRow, onClick: (() -> Unit)?) {
             }
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-            row.amountPaise?.let { Text(formatRupees(it), style = MaterialTheme.typography.titleMedium.tabularFigures(), fontWeight = FontWeight.Bold) }
+            row.amountPaise?.let {
+                Text(formatRupees(it), style = MaterialTheme.typography.titleMedium.tabularFigures(), fontWeight = FontWeight.Bold)
+            }
             StatusTagFor(row.status)
         }
     }
@@ -233,10 +243,29 @@ fun BillDetailContent(ui: BillDetailUi, vm: BillDetailViewModel?, onBack: () -> 
     val sale = ui.sale
     val title = sale?.let { s -> parseInstant(s.clientCreatedAt)?.let { stringResource(R.string.bills_detail_title, clock(it)) } }
     Column(Modifier.fillMaxSize().ledgerPaper()) {
-        SbTopBar(title ?: stringResource(R.string.bills_title), onBack = if (ui.editing != null) vm?.let { it::cancelEdit } ?: onBack else onBack)
+        SbTopBar(
+            title ?: stringResource(R.string.bills_title),
+            onBack = if (ui.editing !=
+                null
+            ) {
+                vm?.let { it::cancelEdit } ?: onBack
+            } else {
+                onBack
+            }
+        )
         when {
-            sale == null && ui.load == Load.Failed -> ErrorState(stringResource(R.string.bills_error_title), stringResource(R.string.bills_error_body), onRetry = { vm?.reload() })
+            sale == null && ui.load == Load.Failed -> ErrorState(
+                stringResource(
+                    R.string.bills_error_title
+                ),
+                stringResource(R.string.bills_error_body),
+                onRetry = {
+                    vm?.reload()
+                }
+            )
+
             sale == null -> LoadingState()
+
             else -> Column(
                 Modifier
                     .fillMaxSize()
@@ -268,7 +297,9 @@ private fun Detail(ui: BillDetailUi, sale: SaleOut, vm: BillDetailViewModel?) {
         StatusTag(stringResource(R.string.bills_matched), TagTone.Success, DsR.drawable.sb_ic_check_circle)
     }
     if (status == BillStatus.Check) {
-        RedHand(stringResource(R.string.bills_check_note, formatRupees(sale.totalPaise.toLong()), formatRupees((sale.paidPaise ?: 0).toLong())))
+        RedHand(
+            stringResource(R.string.bills_check_note, formatRupees(sale.totalPaise.toLong()), formatRupees((sale.paidPaise ?: 0).toLong()))
+        )
     }
     // A bill waiting for the owner: the shared one-tap question.
     sale.question?.let(::parseQuestion)?.takeIf { it.options.isNotEmpty() }?.let { q ->
@@ -298,15 +329,28 @@ private fun Detail(ui: BillDetailUi, sale: SaleOut, vm: BillDetailViewModel?) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.s), verticalArrangement = Arrangement.spacedBy(spacing.s)) {
         ListenButton(spoken(ui, sale))
         if (ui.canEdit()) {
-            StockbridgeButton(stringResource(R.string.bills_edit), { vm?.startEdit() }, kind = ButtonKind.Tonal, modifier = Modifier.testTag("change-bill"))
+            StockbridgeButton(stringResource(R.string.bills_edit), {
+                vm?.startEdit()
+            }, kind = ButtonKind.Tonal, modifier = Modifier.testTag("change-bill"))
         }
     }
     sale.editableUntil?.let(::parseInstant)?.takeIf { ui.canEdit() }?.let {
-        Text(stringResource(R.string.bills_edit_until, clock(it)), style = MaterialTheme.typography.bodySmall, color = StockbridgeTheme.colors.inkSoft)
+        Text(
+            stringResource(R.string.bills_edit_until, clock(it)),
+            style = MaterialTheme.typography.bodySmall,
+            color = StockbridgeTheme.colors.inkSoft
+        )
     }
     val edits = sale.edits.orEmpty()
     if (edits.isNotEmpty()) {
-        Text(stringResource(R.string.bills_history), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+        Text(
+            stringResource(R.string.bills_history),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics {
+                heading()
+            }
+        )
         edits.forEach { e ->
             val at = parseInstant(e.at)?.let(::clock).orEmpty()
             Text(
@@ -335,7 +379,9 @@ private fun Editor(ui: BillDetailUi, vm: BillDetailViewModel?) {
     PaperChit(Modifier.testTag("bill-editor")) {
         Text(stringResource(R.string.bills_editing), style = MaterialTheme.typography.titleMedium)
         draft.lines.forEach { line ->
-            QtyLine(ui.label(line.itemId), line.qty, ui.priceOf(line.itemId), line.itemId, onQty = { q -> vm?.editDraft { it.setQty(line.itemId, q) } })
+            QtyLine(ui.label(line.itemId), line.qty, ui.priceOf(line.itemId), line.itemId, onQty = { q ->
+                vm?.editDraft { it.setQty(line.itemId, q) }
+            })
         }
         StockbridgeButton(stringResource(R.string.bills_add_item), { picker = true }, kind = ButtonKind.Text)
         total?.let {
@@ -350,7 +396,13 @@ private fun Editor(ui: BillDetailUi, vm: BillDetailViewModel?) {
         }
         ui.problem?.let { ProblemTag(it, sale) }
         StockbridgeButton(
-            if (cash && total != null) stringResource(R.string.bills_save_cash, formatRupees(total)) else stringResource(R.string.bills_save),
+            if (cash &&
+                total != null
+            ) {
+                stringResource(R.string.bills_save_cash, formatRupees(total))
+            } else {
+                stringResource(R.string.bills_save)
+            },
             { vm?.saveEdit() },
             enabled = draft.lines.isNotEmpty() && !ui.saving,
             confirms = true,
@@ -384,7 +436,9 @@ private fun paidBy(sale: SaleOut): String {
     val at = parseInstant(sale.clientCreatedAt)?.let(::clock).orEmpty()
     return when (sale.paymentSource) {
         "cash" -> stringResource(R.string.bills_paid_cash, at)
-        else -> sale.upiApp?.let { stringResource(R.string.bills_paid_by_app, appLabel(it), at) } ?: stringResource(R.string.bills_paid_by, at)
+
+        else -> sale.upiApp?.let { stringResource(R.string.bills_paid_by_app, appLabel(it), at) }
+            ?: stringResource(R.string.bills_paid_by, at)
     }
 }
 

@@ -198,8 +198,11 @@ constructor(
                 val key = UUID.nameUUIDFromBytes("answer|$saleId|${sale.version}|$itemId".toByteArray()).toString()
                 when (val r = api.answer(saleId, SaleAnswer(line = line, itemId = itemId, version = sale.version), key)) {
                     is ApiResult.Ok -> local.update { it.copy(sale = r.value, chosen = null) }
+
                     is ApiResult.Failure -> {
-                        local.update { it.copy(chosen = null, problem = if (r.error.offline()) EditProblem.Offline else EditProblem.Changed) }
+                        local.update {
+                            it.copy(chosen = null, problem = if (r.error.offline()) EditProblem.Offline else EditProblem.Changed)
+                        }
                         reload()
                     }
                 }
@@ -244,6 +247,7 @@ constructor(
             val key = UUID.nameUUIDFromBytes("edit|$saleId|${sale.version}|${draft.id}".toByteArray()).toString()
             when (val r = api.editSale(saleId, body, key)) {
                 is ApiResult.Ok -> local.update { it.copy(sale = r.value, editing = null, saving = false) }
+
                 is ApiResult.Failure -> {
                     val p = editProblem(r.error)
                     // The draft is kept, so the owner can look again; a changed bill is read again.
@@ -261,6 +265,7 @@ constructor(
 
 internal fun editProblem(e: ApiError): EditProblem = when {
     e.offline() -> EditProblem.Offline
+
     e is ApiError.Http -> when (e.code) {
         "version_conflict", "total_changed", "route_changed" -> EditProblem.Changed
         "edit_window_closed" -> EditProblem.WindowClosed
@@ -270,6 +275,7 @@ internal fun editProblem(e: ApiError): EditProblem = when {
         "not_editable" -> EditProblem.NotEditable
         else -> EditProblem.Failed
     }
+
     else -> EditProblem.Failed
 }
 

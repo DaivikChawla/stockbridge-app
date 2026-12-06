@@ -1,6 +1,5 @@
 package com.teamterra.stockbridge.feature.onboarding
 
-import com.teamterra.stockbridge.core.ui.rememberSpeaker
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -43,6 +42,7 @@ import com.teamterra.stockbridge.core.network.http.ApiError
 import com.teamterra.stockbridge.core.network.http.ApiResult
 import com.teamterra.stockbridge.core.ui.Heading
 import com.teamterra.stockbridge.core.ui.LinkRow
+import com.teamterra.stockbridge.core.ui.rememberSpeaker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow

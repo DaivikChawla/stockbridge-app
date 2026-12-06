@@ -45,9 +45,9 @@ import com.teamterra.stockbridge.core.ui.SbNavigationBar
 import com.teamterra.stockbridge.core.ui.SbTopBar
 import com.teamterra.stockbridge.core.ui.SettingsScreen
 import com.teamterra.stockbridge.core.ui.ShellViewModel
-import com.teamterra.stockbridge.feature.counter.ui.CounterNav
 import com.teamterra.stockbridge.feature.bills.BillDetailRoute
 import com.teamterra.stockbridge.feature.bills.BillsRoute
+import com.teamterra.stockbridge.feature.counter.ui.CounterNav
 import com.teamterra.stockbridge.feature.counter.ui.CounterRoute
 import com.teamterra.stockbridge.feature.counter.ui.ManualRoute
 import com.teamterra.stockbridge.feature.onboarding.AboutContent

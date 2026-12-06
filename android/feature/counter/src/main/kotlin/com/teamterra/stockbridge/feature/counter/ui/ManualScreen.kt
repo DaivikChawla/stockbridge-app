@@ -100,7 +100,12 @@ import com.teamterra.stockbridge.feature.counter.speech.StopReason
  * [onBack]: shown as its own screen for one bill (from the Auto counter); null inside the Counter tab.
  */
 @Composable
-fun ManualRoute(onBack: (() -> Unit)?, openBill: (String) -> Unit, header: @Composable () -> Unit = {}, vm: ManualViewModel = hiltViewModel()) {
+fun ManualRoute(
+    onBack: (() -> Unit)?,
+    openBill: (String) -> Unit,
+    header: @Composable () -> Unit = {},
+    vm: ManualViewModel = hiltViewModel()
+) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     ManualContent(ui, vm, onBack, openBill, header)
 }
@@ -353,14 +358,24 @@ private fun MicLine(ui: ManualUi) {
     val text =
         when (val m = ui.mic) {
             MicState.Checking -> stringResource(R.string.manual_mic_checking)
-            is MicState.Listening -> m.partial?.let { stringResource(R.string.counter_quote, it) } ?: stringResource(R.string.manual_speak_now)
+
+            is MicState.Listening -> m.partial?.let { stringResource(R.string.counter_quote, it) }
+                ?: stringResource(R.string.manual_speak_now)
+
             is MicState.Blocked -> stringResource(micBlocked(m.reason))
+
             MicState.Idle -> null
         } ?: ui.unread?.let { stringResource(R.string.manual_unread, it) } ?: return
     Text(
         text,
         style = MaterialTheme.typography.titleMedium,
-        color = if (ui.mic is MicState.Blocked || ui.unread != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        color = if (ui.mic is MicState.Blocked ||
+            ui.unread != null
+        ) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("mic-line")
     )
 }
@@ -411,7 +426,11 @@ private fun BillLines(ui: ManualUi, actions: ManualActions) {
         }
         HorizontalDivider(thickness = LedgerMargin.hairline, color = StockbridgeTheme.colors.ink)
         if (ui.draft.lines.isEmpty()) {
-            Text(stringResource(R.string.manual_bill_empty), style = MaterialTheme.typography.bodyMedium, color = StockbridgeTheme.colors.inkSoft)
+            Text(
+                stringResource(R.string.manual_bill_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = StockbridgeTheme.colors.inkSoft
+            )
         }
         ui.draft.lines.forEach { line ->
             QtyLine(ui.label(line.itemId), line.qty, ui.priceOf(line.itemId), line.itemId, onQty = { actions.setQty(line.itemId, it) })
@@ -482,10 +501,18 @@ private fun PaymentPanel(ui: ManualUi, actions: ManualActions, saving: Boolean) 
         val big = p?.amountPaise ?: ui.draft.totalPaise(ui::priceOf)?.takeIf { ui.draft.lines.isNotEmpty() }
         big?.let { AmountText(it, style = MaterialTheme.typography.displaySmall.tabularFigures().copy(fontWeight = FontWeight.ExtraBold)) }
         if (p is ManualPayment.Late) {
-            Text(stringResource(R.string.manual_late_note), style = MaterialTheme.typography.bodySmall, color = StockbridgeTheme.colors.inkSoft)
+            Text(
+                stringResource(R.string.manual_late_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = StockbridgeTheme.colors.inkSoft
+            )
         }
         when (check) {
-            is ManualDraft.Check.AddsUp -> StatusTag(stringResource(R.string.manual_adds_up), TagTone.Success, DsR.drawable.sb_ic_check_circle)
+            is ManualDraft.Check.AddsUp -> StatusTag(
+                stringResource(R.string.manual_adds_up),
+                TagTone.Success,
+                DsR.drawable.sb_ic_check_circle
+            )
 
             is ManualDraft.Check.DoesNotAddUp -> RedHand(
                 stringResource(R.string.manual_not_adding_up, formatRupees(check.totalPaise), formatRupees(check.paidPaise))
@@ -553,7 +580,9 @@ private fun AmountKeypad(itemsTotal: Long?, onSave: (Long) -> Unit, onDismiss: (
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = spacing.gutter), verticalArrangement = Arrangement.spacedBy(spacing.m)) {
             Text(stringResource(R.string.manual_amount_title), style = MaterialTheme.typography.titleLarge)
-            itemsTotal?.let { Text(stringResource(R.string.manual_amount_sub, formatRupees(it)), style = MaterialTheme.typography.bodyMedium) }
+            itemsTotal?.let {
+                Text(stringResource(R.string.manual_amount_sub, formatRupees(it)), style = MaterialTheme.typography.bodyMedium)
+            }
             Text(
                 stringResource(R.string.manual_rupee_amount, digits.ifEmpty { "0" }),
                 style = MaterialTheme.typography.displayMedium.tabularFigures(),
@@ -567,10 +596,12 @@ private fun AmountKeypad(itemsTotal: Long?, onSave: (Long) -> Unit, onDismiss: (
                         val m = Modifier.weight(1f)
                         when (key) {
                             "" -> Spacer(m)
+
                             BACK -> KeyButton(stringResource(R.string.manual_key_back), m) {
                                 digits = digits.dropLast(1)
                                 sure = false
                             }
+
                             else -> KeyButton(key, m) {
                                 if (digits.length < MAX_DIGITS) digits = (digits + key).trimStart('0')
                                 sure = false
@@ -581,7 +612,11 @@ private fun AmountKeypad(itemsTotal: Long?, onSave: (Long) -> Unit, onDismiss: (
             }
             val large = (paise ?: 0) > LARGE_PAISE
             if (large && !sure) {
-                Text(stringResource(R.string.manual_amount_large), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(R.string.manual_amount_large),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium
+                )
             }
             StockbridgeButton(
                 stringResource(if (large && !sure) R.string.manual_amount_sure else R.string.manual_save),
@@ -616,7 +651,11 @@ private fun CashConfirm(ui: ManualUi, actions: ManualActions) {
     SpeakOnce(stringResource(R.string.cash_spoken, formatRupees(total)))
     PaperChit(Modifier.testTag("cash-confirm")) {
         Text(stringResource(R.string.cash_title), style = MaterialTheme.typography.titleLarge)
-        Text(stringResource(R.string.cash_body), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = spacing.s))
+        Text(
+            stringResource(R.string.cash_body),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(vertical = spacing.s)
+        )
         ui.draft.lines.forEach { line ->
             Text(
                 stringResource(R.string.counter_line, line.qty, ui.label(line.itemId)),
@@ -685,9 +724,18 @@ private fun Done(ui: ManualUi, result: ManualSave, actions: ManualActions, openB
                             formatRupees((sale.paidPaise ?: 0).toLong())
                         )
                     )
-                    BasketChit(stringResource(R.string.counter_bill), lines, ui::label, ChitState.Open, null, totalPaise = sale.totalPaise.toLong())
+                    BasketChit(
+                        stringResource(R.string.counter_bill),
+                        lines,
+                        ui::label,
+                        ChitState.Open,
+                        null,
+                        totalPaise = sale.totalPaise.toLong()
+                    )
                     RubberStamp(stringResource(R.string.counter_stamp_check), StampTone.Refused)
-                    StockbridgeButton(stringResource(R.string.manual_fix_bill), { openBill(sale.id) }, modifier = Modifier.testTag("fix-bill"))
+                    StockbridgeButton(stringResource(R.string.manual_fix_bill), {
+                        openBill(sale.id)
+                    }, modifier = Modifier.testTag("fix-bill"))
                 }
 
                 else -> {
@@ -712,7 +760,11 @@ private fun Done(ui: ManualUi, result: ManualSave, actions: ManualActions, openB
         ManualSave.Queued -> {
             RubberStamp(stringResource(R.string.counter_stamp_waiting), StampTone.Waiting)
             Text(stringResource(R.string.counter_queued), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(stringResource(R.string.counter_queued_body), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("queued"))
+            Text(
+                stringResource(R.string.counter_queued_body),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag("queued")
+            )
         }
 
         is ManualSave.PaymentTaken -> {
@@ -731,14 +783,18 @@ private fun Notice(n: ManualSave) {
     val text =
         when (n) {
             ManualSave.NeedsNetwork -> R.string.manual_needs_network
+
             ManualSave.PaymentDropped -> R.string.manual_payment_dropped
+
             ManualSave.TotalChanged -> R.string.manual_total_changed
+
             is ManualSave.Failed -> when (n.problem) {
                 CounterProblem.ConsentOff -> R.string.counter_problem_consent
                 CounterProblem.SignedOut -> R.string.counter_problem_signed_out
                 CounterProblem.NotAllowed -> R.string.counter_problem_not_allowed
                 else -> R.string.counter_problem_server
             }
+
             else -> return
         }
     StatusTag(stringResource(text), TagTone.Error, DsR.drawable.sb_ic_error, Modifier.testTag("notice"))

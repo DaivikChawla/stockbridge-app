@@ -868,7 +868,13 @@ class CounterRepository(
         return when (val r = api.createSale(body, key)) {
             is ApiResult.Ok -> {
                 late?.let { dispatch(CounterEvent.HandoffDone(it.hash)) }
-                (draft.payment as? ManualPayment.Waiting)?.let { if (mutable.value.payment?.paymentId == it.paymentId) dispatch(CounterEvent.NextCustomer) }
+                (draft.payment as? ManualPayment.Waiting)?.let {
+                    if (mutable.value.payment?.paymentId ==
+                        it.paymentId
+                    ) {
+                        dispatch(CounterEvent.NextCustomer)
+                    }
+                }
                 if (r.value.status in SAVED) loadShelf(shop)
                 ManualSave.Saved(r.value)
             }

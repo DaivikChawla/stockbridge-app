@@ -1,6 +1,5 @@
 package com.teamterra.stockbridge.feature.onboarding
 
-import com.teamterra.stockbridge.core.ui.SilentSpeaker
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +15,7 @@ import com.teamterra.stockbridge.core.data.consent.ConsentState
 import com.teamterra.stockbridge.core.data.onboarding.CounterMode
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.model.api.ConsentKind
+import com.teamterra.stockbridge.core.ui.SilentSpeaker
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

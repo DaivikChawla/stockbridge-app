@@ -150,6 +150,7 @@ data class CounterState(
 object CounterRules {
     const val POOL_MS = 120_000L
     const val WORDS_AFTER_PAYMENT_MS = 30_000L
+
     /** The one-tap answer's undo window (task 21: 5 s). */
     const val UNDO_MS = 5_000L
 

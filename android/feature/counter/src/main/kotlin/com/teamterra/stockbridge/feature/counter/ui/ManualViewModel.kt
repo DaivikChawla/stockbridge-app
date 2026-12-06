@@ -137,7 +137,15 @@ constructor(
         viewModelScope.launch {
             repository.state.collect {
                 val offered = repository.paymentForManual() ?: return@collect
-                local.update { u -> if (u.draft.payment == null && u.step == ManualStep.Building) u.copy(draft = u.draft.copy(payment = offered)) else u }
+                local.update { u ->
+                    if (u.draft.payment == null &&
+                        u.step == ManualStep.Building
+                    ) {
+                        u.copy(draft = u.draft.copy(payment = offered))
+                    } else {
+                        u
+                    }
+                }
             }
         }
     }

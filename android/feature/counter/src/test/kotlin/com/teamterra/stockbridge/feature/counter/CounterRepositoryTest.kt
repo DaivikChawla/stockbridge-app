@@ -12,6 +12,7 @@ import com.teamterra.stockbridge.core.data.outbox.OutboxState
 import com.teamterra.stockbridge.core.model.api.ConsentKind
 import com.teamterra.stockbridge.core.model.api.EventOut
 import com.teamterra.stockbridge.core.model.api.Locale
+import com.teamterra.stockbridge.core.model.api.SaleOut
 import com.teamterra.stockbridge.core.network.ApiEndpoint
 import com.teamterra.stockbridge.core.network.StockbridgeJson
 import com.teamterra.stockbridge.core.network.http.ApiError
@@ -25,6 +26,10 @@ import com.teamterra.stockbridge.feature.counter.data.CounterApi
 import com.teamterra.stockbridge.feature.counter.data.CounterProblem
 import com.teamterra.stockbridge.feature.counter.data.CounterRepository
 import com.teamterra.stockbridge.feature.counter.data.Gate
+import com.teamterra.stockbridge.feature.counter.data.ManualClose
+import com.teamterra.stockbridge.feature.counter.data.ManualDraft
+import com.teamterra.stockbridge.feature.counter.data.ManualPayment
+import com.teamterra.stockbridge.feature.counter.data.ManualSave
 import com.teamterra.stockbridge.feature.counter.data.Outcome
 import com.teamterra.stockbridge.feature.counter.speech.StopReason
 import com.teamterra.stockbridge.feature.counter.upi.UpiApp
@@ -394,7 +399,111 @@ class CounterRepositoryTest {
         assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" })
         repo.answerUnverified(true)
         runCurrent()
-        assertEquals(1, requests.count { it.url.encodedPath == "/v1/payments/notification" })
+        // Task 21: a late alert is never posted as a payment (the server would match it on arrival); Manual takes it.
+        assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" })
+        assertTrue(repo.state.value.outcome is Outcome.HandOff)
+        assertTrue(repo.paymentForManual() is ManualPayment.Late)
+    }
+
+    private fun TestScope.handedOff(repo: CounterRepository): ManualPayment.Late {
+        repo.onAlert(gpay, 0, "hash-mmmmmmmmmmmmmmmm", ticket, late = true)
+        runCurrent()
+        repo.answerUnverified(true)
+        runCurrent()
+        return repo.paymentForManual() as ManualPayment.Late
+    }
+
+    private fun draft(payment: ManualPayment?) =
+        ManualDraft(id = "draft-1", payment = payment).add("bournvita_500").add("tata_salt_1kg").add("goodday_20", 2)
+
+    @Test
+    fun aLateAlertsBillGoesOnlineWithItsHashAndItsOwnItemsOnly() = runTest {
+        val repo = repository()
+        runCurrent()
+        val late = handedOff(repo)
+        requests.clear()
+        answer =
+            {
+                respondJson(
+                    StockbridgeJson.encodeToString(SaleOut.serializer(), Samples.sale("saved", lines = Samples.savedLines)),
+                    HttpStatusCode.Created
+                )
+            }
+        val result = repo.saveManual(draft(late), ManualClose.Upi)
+        assertTrue(result is ManualSave.Saved)
+        val sent = requests.single { it.url.encodedPath == "/v1/sales" }
+        val body = (sent.body as TextContent).text
+        assertTrue(body.contains("\"notification_hash\":\"hash-mmmmmmmmmmmmmmmm\""))
+        assertTrue(body.contains("\"items\""))
+        assertFalse(body.contains("\"text\""))
+        assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" })
+        assertNull(repo.state.value.handoff)
+    }
+
+    @Test
+    fun aLateAlertsBillIsNeverQueuedOffline() = runTest {
+        val repo = repository()
+        runCurrent()
+        val late = handedOff(repo)
+        offline = true
+        assertEquals(ManualSave.NeedsNetwork, repo.saveManual(draft(late), ManualClose.Upi))
+        assertTrue(dao.rows.value.isEmpty())
+        assertEquals(late, repo.state.value.handoff) // kept for when the network is back
+    }
+
+    @Test
+    fun aLateAlertUnderANewLoginIsDroppedAndNeverSent() = runTest {
+        val repo = repository()
+        runCurrent()
+        val late = handedOff(repo)
+        tokens.save(testSession(base).copy(token = "another-login"))
+        runCurrent()
+        requests.clear()
+        assertEquals(ManualSave.PaymentDropped, repo.saveManual(draft(late), ManualClose.Upi))
+        assertTrue(requests.none { it.url.encodedPath == "/v1/sales" })
+    }
+
+    @Test
+    fun aManualBillWithATypedAmountGoesToTheOutboxOfflineUnderItsOwnKey() = runTest {
+        val repo = repository()
+        runCurrent()
+        offline = true
+        val d = draft(ManualPayment.Typed(31300))
+        assertEquals(ManualSave.Queued, repo.saveManual(d, ManualClose.Upi))
+        assertEquals(ManualSave.Queued, repo.saveManual(d, ManualClose.Upi))
+        val rows = dao.rows.value
+        assertEquals(2, rows.size)
+        assertEquals(rows[0].idempotencyKey, rows[1].idempotencyKey) // a retry of the same bill is the same bill
+        assertTrue(rows[0].bodyJson.contains("\"paid_paise\":31300"))
+    }
+
+    @Test
+    fun cashSendsTheTotalTheOwnerSawAndKhataInTheSameRequest() = runTest {
+        val repo = repository()
+        runCurrent()
+        requests.clear()
+        answer =
+            {
+                respondJson(
+                    StockbridgeJson.encodeToString(SaleOut.serializer(), Samples.sale("cash_confirmed", paid = null)),
+                    HttpStatusCode.Created
+                )
+            }
+        repo.saveManual(draft(null), ManualClose.Cash(31300, " Ramesh "))
+        val body = (requests.single { it.url.encodedPath == "/v1/sales" }.body as TextContent).text
+        assertTrue(body.contains("\"payment_source\":\"cash\""))
+        assertTrue(body.contains("\"confirmed_total_paise\":31300"))
+        assertTrue(body.contains("\"khata_label\":\"Ramesh\""))
+        assertTrue(body.contains("\"owner_confirmed\":true"))
+    }
+
+    @Test
+    fun aWaitingPaymentTakenByAutoFirstSaysSo() = runTest {
+        val repo = repository()
+        runCurrent()
+        answer = { respondJson("""{"type":"about:blank","title":"x","status":409,"code":"payment_used"}""", HttpStatusCode.Conflict) }
+        val result = repo.saveManual(draft(ManualPayment.Waiting("pay-1", 31300, "gpay", false)), ManualClose.Upi)
+        assertTrue(result is ManualSave.PaymentTaken)
     }
 
     @Test

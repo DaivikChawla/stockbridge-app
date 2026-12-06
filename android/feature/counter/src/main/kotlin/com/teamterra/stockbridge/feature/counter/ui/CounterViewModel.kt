@@ -7,19 +7,19 @@ import com.teamterra.stockbridge.core.data.onboarding.CounterMode
 import com.teamterra.stockbridge.core.data.onboarding.OnboardingStore
 import com.teamterra.stockbridge.core.data.outbox.Outbox
 import com.teamterra.stockbridge.core.data.settings.SettingsRepository
+import com.teamterra.stockbridge.core.model.api.SaleOut
 import com.teamterra.stockbridge.feature.counter.data.Chosen
 import com.teamterra.stockbridge.feature.counter.data.CounterRepository
 import com.teamterra.stockbridge.feature.counter.data.CounterShop
 import com.teamterra.stockbridge.feature.counter.data.CounterState
 import com.teamterra.stockbridge.feature.counter.data.ModeHint
 import com.teamterra.stockbridge.feature.counter.data.suggestMode
-import com.teamterra.stockbridge.core.model.api.SaleOut
 import com.teamterra.stockbridge.feature.counter.speech.ListenStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -97,7 +97,14 @@ constructor(
 
     val ui: StateFlow<CounterUi> =
         combine(
-            combine(base, settings.settings.map { it.demoMode }, outbox.pendingCount, repository.stoppedByOwner) { u, demo, pending, stopped ->
+            combine(
+                base,
+                settings.settings.map {
+                    it.demoMode
+                },
+                outbox.pendingCount,
+                repository.stoppedByOwner
+            ) { u, demo, pending, stopped ->
                 u.copy(demo = demo, waitingToSend = pending, stoppedByOwner = stopped)
             },
             bills,
