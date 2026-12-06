@@ -36,3 +36,8 @@ Also found on the emulator and fixed: a concurrent `POST /v1/devices` gave 500 (
 | 2 | A retained button could be rebound to a new login by `FLAG_UPDATE_CURRENT` | **Fixed.** The action's data URI and request code are `actionKey(ticket, action)`: the offer, the action, and the server, shop, user and login digest. Test: a different user, a re-login, another server or the other action give a different identity. |
 | 3 | Documents API serves the clearance draft to the counterparty | Not in this PR: a product call (a GST bill normally names the supplier). The parent takes it to Daivik on #56. |
 | 4 | Failed-stop date rewrite without an owner tap | Not in this PR: pre-existing, task 26. The parent takes it to #56. |
+
+### Round 2 re-check (Codex on `44b2ca5` only, `2026-12-06-p22-round2-codex.md`)
+No new P0. Items 1 and 2 are rated "partly fixed" with two P1 leftovers; per the parent, no further round. Both go to task 24:
+- Sign-out clearing runs in its own collector, so it can finish just after sign-out returns, and a stale shade action can cancel the next login's notification for the same offer. Fix: await the clear inside sign-out and scope notification tags to the login.
+- Two sign-ins of the same account within one second can mint the same JWT, so the login digest (and the action identity) repeats. Fix: a unique session id at issuance, carried in the action ticket.
