@@ -92,11 +92,13 @@ async def test_no_plan_is_404(seeded, client, login):
     assert r.json()["code"] == "not_found"
 
 
-async def test_office_reads_it_shop_owner_and_other_driver_do_not(seeded, client, login):
+async def test_only_the_admin_and_the_plans_driver_read_it(seeded, client, login):
     await _plan(client, login)
     assert (await client.get(f"/v1/routes/{ROUTE_ID}/delivery-plan", headers=await login(ADMIN))).status_code == 200
-    assert (await client.get(f"/v1/routes/{ROUTE_ID}/delivery-plan",
-                             headers=await login(ACCOUNTANT))).status_code == 200
+    assert (await client.get(f"/v1/routes/{ROUTE_ID}/delivery-plan", headers=await login(DRIVER))).status_code == 200
+    # The accountant sees the route but not the driver's day.
+    r = await client.get(f"/v1/routes/{ROUTE_ID}/delivery-plan", headers=await login(ACCOUNTANT))
+    assert r.status_code == 403
     assert (await client.get(f"/v1/routes/{ROUTE_ID}/delivery-plan",
                              headers=await login(SHARMA_OWNER))).status_code == 404
     # A second delivery partner on another route of the same distributor sees nothing of this one.
@@ -110,3 +112,13 @@ async def test_office_reads_it_shop_owner_and_other_driver_do_not(seeded, client
         await s.commit()
     r = await client.get(f"/v1/routes/{ROUTE_ID}/delivery-plan", headers=await login("+919000000099"))
     assert r.status_code == 404
+    # A second delivery partner scoped to this same route, but not the plan's driver, sees no plan either.
+    async with sessionmaker()() as s:
+        second = AppUser(distributor_id=DISTRIBUTOR_ID, phone="+919000000098", name="Suresh", role="delivery_partner")
+        s.add(second)
+        await s.flush()
+        s.add(UserScope(distributor_id=DISTRIBUTOR_ID, user_id=second.id, route_id=uuid.UUID(str(ROUTE_ID))))
+        await s.commit()
+    r = await client.get(f"/v1/routes/{ROUTE_ID}/delivery-plan", headers=await login("+919000000098"))
+    assert r.status_code == 404
+    assert r.json()["code"] == "not_found"

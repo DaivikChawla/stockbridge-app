@@ -7,7 +7,7 @@ from datetime import date
 from fastapi import APIRouter, Depends
 from sqlmodel import col, select
 
-from app.authz import Principal, get_route, principal
+from app.authz import ADMIN, DRIVER, Principal, get_route, principal
 from app.errors import not_found, responses
 from app.models.tables import Batch, Distributor, Document, Lot, RoutePlan, Shop, Stop
 from app.schemas_delivery import DeliveryDocument, DeliveryItem, DeliveryPlanOut, DeliveryStop
@@ -16,13 +16,15 @@ router = APIRouter(prefix="/v1", tags=["delivery"])
 
 
 @router.get("/routes/{route_id}/delivery-plan", response_model=DeliveryPlanOut, operation_id="get_delivery_plan",
-            responses=responses(401, 404))
+            responses=responses(401, 403, 404))
 async def delivery_plan(route_id: uuid.UUID, run_on: date | None = None,
                         p: Principal = Depends(principal)) -> DeliveryPlanOut:
-    """The latest plan version for a van day (default: the next day with a plan), for the route's delivery partner
-    or the office. Each stop carries its shop's name and place, each item its batch, and the drafts to hand over
+    """The latest plan version for a van day (default: the next day with a plan), for the plan's own delivery partner
+    or a distributor admin. Other roles that can see the route get 403; another driver scoped to the route gets 404,
+    as if there were no plan. Each stop carries its shop's name and place, each item its batch, and the drafts to hand over
     there (type and number). No prices."""
     route = await get_route(p, route_id)
+    p.require(ADMIN, DRIVER)
     s = p.session
     q = select(RoutePlan).where(RoutePlan.route_id == route.id)
     if run_on:
@@ -31,7 +33,7 @@ async def delivery_plan(route_id: uuid.UUID, run_on: date | None = None,
         from twin.store import route_today
         q = q.where(RoutePlan.run_on >= route_today(route))
     rp = (await s.exec(q.order_by(RoutePlan.run_on, col(RoutePlan.version).desc()))).first()
-    if rp is None:
+    if rp is None or (p.role == DRIVER and rp.driver_user_id != p.user.id):
         raise not_found("plan")
     stops = (await s.exec(select(Stop).where(Stop.route_plan_id == rp.id).order_by(Stop.seq))).all()
     shop_ids = {st.shop_id for st in stops}

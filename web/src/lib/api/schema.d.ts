@@ -1000,8 +1000,9 @@ export interface paths {
         };
         /**
          * Delivery Plan
-         * @description The latest plan version for a van day (default: the next day with a plan), for the route's delivery partner
-         *     or the office. Each stop carries its shop's name and place, each item its batch, and the drafts to hand over
+         * @description The latest plan version for a van day (default: the next day with a plan), for the plan's own delivery partner
+         *     or a distributor admin. Other roles that can see the route get 403; another driver scoped to the route gets 404,
+         *     as if there were no plan. Each stop carries its shop's name and place, each item its batch, and the drafts to hand over
          *     there (type and number). No prices.
          */
         get: operations["get_delivery_plan"];
@@ -7741,6 +7742,16 @@ export interface operations {
             };
             /** @description Not signed in */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
