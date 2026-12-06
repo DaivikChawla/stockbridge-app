@@ -415,3 +415,19 @@ Left on purpose:
   - a failed drop after a confirmed pick-up (stock on the van) is its case to design;
   - rebuilding a day still resets its stops' statuses.
 - An approved move kept on a past day after a No waits for an office action (ask again or cancel), which is not built yet.
+
+## ADR-031: One van day per move after a failed stop, failed legs keep their state, move events per shop (task c4)
+**Status.** Decided by the autopilot on 6 Dec (ADR-022). Amends ADR-030 point 3. No migration; the API change is additive (descriptions, and `StopFailOut.pending_move_ids` also lists moves asked when their other stop failed first). Plan and reviews: `docs/reviews/2026-12-06-c4-plan.md`, `-plan-decision.md`, `-pr-decision.md`.
+
+**Context.** After c3 the other stop of a cancelled or staged move stayed on the failed day's plan as a normal pending stop, and after both yeses only the new day was rebuilt, so a move could be listed on two days. Rebuilding a day also reset every stop to pending. Separately, `move.committed` and `move.updated` gave a receiving shop the giver's shop id and lot (and the reverse), against "a receiving shop never sees another shop's sales" (AGENTS.md §5; Codex P0-1 on #69).
+
+**Decision.**
+1. **Rebuild the failed day when it loses a move.** `fail_stop` rebuilds the failed day when a move was cancelled (it would expire first). Both yeses rebuild the old day and the new day. A No or no answer rebuilds the old day only if an earlier rebuild left the move off it (it stays on its day, as ADR-030 says). No date moves without both yeses; a move whose owners are being asked still rides no van.
+2. **Failed legs keep their state.** A rebuild remembers, per move and action, the state of every non-pending stop in earlier versions of that day. Those legs form their own stop with that state (`retry` and its reason); the rest are pending. A failed leg never comes back as pending.
+3. **The settle check is strict.** The date moves only when the pair is exactly the giver's and the receiver's question, both accepted, and the move is still on the day the question was about.
+4. **The second leg is visible.** The `stop.failed` audit row adds `waiting` (moves already asked when the other stop failed first), the move gets a `move.updated` (same version) so office views refresh, and `/delivery` shows "Waiting for owners" for it.
+5. **Move events per shop.** A shop gets its own side of a move only: the giver never the receiver's id, the receiver never the giver's id or lot. `document_ids` become the drafts that shop is a party to (`by_shop`); events written before c4 give a shop none. The office and the accountant keep the full payload. The shop app does not read `move.*` events today (checked in `android/`).
+
+**Consequences.**
+- Task 26 no longer needs to handle "rebuilding a day resets its stops' statuses" for failed stops; a done state it adds is kept the same way.
+- Still open: the take offer's `lot_id` (`RequestOut`, read by the shop app), the REST `MoveOut` and `RouteChangeOut` if a shop ever reads them, and a day picker on `/delivery` when the old day's plan is emptied.
