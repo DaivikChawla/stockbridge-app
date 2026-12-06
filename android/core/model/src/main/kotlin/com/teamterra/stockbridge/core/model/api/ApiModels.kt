@@ -923,7 +923,7 @@ data class ReorderPage(
 data class ReorderSend(
     @SerialName("lines") val lines: List<ReorderSendLine>,
     /**
-     * The overage the owner saw and accepted with 'Send anyway'. The send is refused (409 over_budget) if the order is over the budget by more than this.
+     * The overage the owner saw and accepted with 'Send anyway'. An order over the budget is refused (409 over_budget) unless this equals its overage.
      */
     @SerialName("over_budget_accepted_paise") val overBudgetAcceptedPaise: Int = 0,
 )

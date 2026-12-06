@@ -64,8 +64,8 @@ fun StockCheckContent(
     ui: CheckUi,
     onBack: () -> Unit,
     onSelect: (String) -> Unit,
-    onCount: (Int) -> Unit,
-    onSave: () -> Unit,
+    onCount: (lotId: String, n: Int) -> Unit,
+    onSave: (lotId: String) -> Unit,
     onRetry: () -> Unit = {}
 ) {
     val spacing = StockbridgeTheme.spacing
@@ -100,7 +100,8 @@ fun StockCheckContent(
                             heading()
                         }
                     )
-                    Stepper(ui.shown, onCount)
+                    // Both carry the batch on screen, so a shelf reload between render and tap never moves a count.
+                    Stepper(ui.shown) { n -> onCount(current.lot.lotId, n) }
                     Text(stringResource(R.string.stock_app_says, current.lot.qty), style = MaterialTheme.typography.bodyLarge)
                     val d = ui.difference
                     Text(
@@ -114,7 +115,7 @@ fun StockCheckContent(
                     )
                     StockbridgeButton(
                         stringResource(R.string.stock_save_count),
-                        onSave,
+                        { onSave(current.lot.lotId) },
                         Modifier.fillMaxWidth(),
                         enabled = !ui.saving,
                         confirms = true

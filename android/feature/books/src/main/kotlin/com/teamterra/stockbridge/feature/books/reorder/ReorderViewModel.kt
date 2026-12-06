@@ -77,6 +77,19 @@ constructor(private val api: BooksApi, private val shops: ShopApi, private val t
                         it.status in OPEN && LocalDate.parse(it.forOn).isAfter(today)
                     }
                 }
+            // One order per van day: if it already went (even from a tap whose answer was lost), show that receipt.
+            val alreadySent =
+                if (fresh) {
+                    null
+                } else {
+                    (api.reorders(shopId) as? ApiResult.Ok)?.value?.items?.firstOrNull {
+                        it.status == SENT && LocalDate.parse(it.forOn).isAfter(today)
+                    }
+                }
+            if (open == null && alreadySent != null && shop != null) {
+                state.update { it.copy(load = ReorderLoad.Ready, suggestion = alreadySent, shop = shop, sent = alreadySent) }
+                return@launch
+            }
             val suggestion = open ?: (api.newReorder(shopId, UUID.randomUUID().toString()) as? ApiResult.Ok)?.value
             if (suggestion == null || shop == null) {
                 state.update { it.copy(load = if (it.order != null) ReorderLoad.Ready else ReorderLoad.Failed) }
@@ -165,6 +178,7 @@ constructor(private val api: BooksApi, private val shops: ShopApi, private val t
     companion object {
         const val OWNER = "SHOP_OWNER"
         private val OPEN = setOf("suggested", "edited")
+        private const val SENT = "sent"
 
         fun problemOf(e: ApiError): SendProblem = when {
             e is ApiError.Offline || e is ApiError.Timeout -> SendProblem.Offline

@@ -1268,7 +1268,7 @@ export interface paths {
          * Send Reorder
          * @description The owner sends the (edited) order to the distributor. Lines are the suggested items with the owner's
          *     quantities (0 drops a line). Nothing is ordered before this. Over the weekly budget → 409 `over_budget`, unless
-         *     the owner explicitly chose "Send anyway" for at least this overage (`over_budget_accepted_paise`); the overspend
+         *     the owner explicitly chose "Send anyway" for exactly this overage (`over_budget_accepted_paise`); the overspend
          *     is then recorded in the audit row. An all-zero order → 422.
          */
         post: operations["send_reorder"];
@@ -3092,7 +3092,7 @@ export interface components {
             lines: components["schemas"]["ReorderSendLine"][];
             /**
              * Over Budget Accepted Paise
-             * @description The overage the owner saw and accepted with 'Send anyway'. The send is refused (409 over_budget) if the order is over the budget by more than this.
+             * @description The overage the owner saw and accepted with 'Send anyway'. An order over the budget is refused (409 over_budget) unless this equals its overage.
              * @default 0
              */
             over_budget_accepted_paise: number;

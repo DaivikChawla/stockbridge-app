@@ -138,12 +138,12 @@ private fun CheckPreview() {
             counted = 12,
             recent = recent
         )
-    StockbridgeTheme { StockCheckContent(ui, {}, {}, {}, {}) }
+    StockbridgeTheme { StockCheckContent(ui, {}, {}, { _, _ -> }, {}) }
 }
 
 @StockbridgePreviews
 @Composable
 private fun CheckSavedOfflinePreview() {
     val ui = CheckUi(state = StockSamples.state, selected = "l1", counted = 6, result = CountResult.Saved)
-    StockbridgeTheme { StockCheckContent(ui, {}, {}, {}, {}) }
+    StockbridgeTheme { StockCheckContent(ui, {}, {}, { _, _ -> }, {}) }
 }

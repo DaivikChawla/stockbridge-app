@@ -136,15 +136,16 @@ constructor(private val repo: StockRepository, private val sessions: Sessions) :
 
     fun select(lotId: String) = local.update { it.copy(selected = lotId, counted = null, countedFor = null, result = null) }
 
-    fun setCount(n: Int) {
-        val lot = ui.value.current?.lot?.lotId ?: return
-        local.update { it.copy(selected = lot, counted = n.coerceIn(0, MAX_COUNT), countedFor = lot, result = null) }
+    /** A count for [lotId], the batch on screen; ignored if the shelf moved on to another batch since. */
+    fun setCount(lotId: String, n: Int) {
+        if (ui.value.current?.lot?.lotId != lotId) return
+        local.update { it.copy(selected = lotId, counted = n.coerceIn(0, MAX_COUNT), countedFor = lotId, result = null) }
     }
 
     /** Saves the count shown now. The time of the count is fixed here, so a late send is judged by when it was made. */
-    fun save() {
+    fun save(lotId: String) {
         val now = ui.value
-        val lot = now.current ?: return
+        val lot = now.current?.takeIf { it.lot.lotId == lotId } ?: return
         if (now.saving) return
         local.update { it.copy(saving = true, result = null) }
         viewModelScope.launch {

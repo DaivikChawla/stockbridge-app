@@ -3,6 +3,7 @@ package com.teamterra.stockbridge.feature.books.khata
 import com.teamterra.stockbridge.core.model.api.KhataBook
 import com.teamterra.stockbridge.core.model.api.KhataEntryOut
 import java.time.Instant
+import java.util.Locale
 
 /** One customer who owes the shop, with the day the current due started. */
 data class Customer(val label: String, val duePaise: Long, val since: Instant?)

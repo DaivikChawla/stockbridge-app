@@ -143,6 +143,8 @@ constructor(
         if (name.isEmpty() || signedPaise == 0L) return
         viewModelScope.launch {
             val shop = tokens.current()?.shopIds?.firstOrNull() ?: return@launch
+            // A typed save closes the sheet too: a read-back still in flight must not land after it.
+            parse?.cancel()
             state.update { it.copy(save = SaveState.Saving) }
             val result = writer.add(shop, KhataCreate(name, signedPaise.toInt(), source = source))
             state.update { it.copy(save = result, voice = if (result == SaveState.Failed) it.voice else Voice.Idle) }

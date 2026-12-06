@@ -28,6 +28,7 @@ import com.teamterra.stockbridge.feature.stock.data.StockLoad
 import com.teamterra.stockbridge.feature.stock.data.StockRepository
 import com.teamterra.stockbridge.feature.stock.data.StockRules
 import com.teamterra.stockbridge.feature.stock.data.StockState
+import com.teamterra.stockbridge.feature.stock.ui.CheckUi
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
@@ -110,6 +111,18 @@ class StockRulesTest {
     private val parle = item("parle", "sells_in_time", listOf(lot("p1", 60, 24, "sells_in_time")))
     private val goodday = item("goodday", null, emptyList(), low = true, onShelf = 0)
     private val all = listOf(curd, horlicks, bread, goodday, parle)
+
+    @Test
+    fun aTypedCountStaysWithItsBatch() {
+        fun shelf(vararg lots: StockLotOut) =
+            StockState(stock = ShopStockOut("shop-1", "2026-12-04", true, 2, listOf(item("maggi", null, lots.toList()))))
+        val typed = CheckUi(state = shelf(lot("a", 3, 10, null), lot("b", 5, 7, null)), selected = "a", counted = 4, countedFor = "a")
+        assertEquals(4, typed.shown)
+        // Batch a sold out and left the shelf: b shows what the app expects for b, not the 4 typed for a.
+        val reloaded = typed.copy(state = shelf(lot("b", 5, 7, null)))
+        assertEquals("b", reloaded.current?.lot?.lotId)
+        assertEquals(7, reloaded.shown)
+    }
 
     @Test
     fun filtersKeepTheServersOrder() {

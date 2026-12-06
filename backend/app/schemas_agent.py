@@ -311,8 +311,8 @@ class ReorderSendLine(BaseModel):
 class ReorderSend(BaseModel):
     lines: list[ReorderSendLine] = Field(max_length=200)
     over_budget_accepted_paise: int = Field(0, ge=0, description="The overage the owner saw and accepted with "
-                                                                "'Send anyway'. The send is refused (409 over_budget) "
-                                                                "if the order is over the budget by more than this.")
+                                                                "'Send anyway'. An order over the budget is refused "
+                                                                "(409 over_budget) unless this equals its overage.")
 
 
 # ---------------------------------------------------------------- khata
