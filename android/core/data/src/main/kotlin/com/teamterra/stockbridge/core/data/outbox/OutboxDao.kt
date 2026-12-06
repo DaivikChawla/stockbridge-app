@@ -26,11 +26,18 @@ interface OutboxDao {
     )
     suspend fun finish(id: Long, state: OutboxState, attempts: Int, errorCode: String?, now: Long)
 
-    @Query("SELECT * FROM outbox WHERE scopeKind = :scopeKind AND scopeId = :scopeId ORDER BY id DESC")
-    fun observe(scopeKind: String, scopeId: String): Flow<List<OutboxEntity>>
+    /** One shop's or route's rows for one session (server and user): another account's rows never show. */
+    @Query(
+        "SELECT * FROM outbox WHERE scopeKind = :scopeKind AND scopeId = :scopeId AND baseUrl = :baseUrl AND userId = :userId ORDER BY id DESC"
+    )
+    fun observe(scopeKind: String, scopeId: String, baseUrl: String, userId: String): Flow<List<OutboxEntity>>
 
-    @Query("SELECT COUNT(*) FROM outbox WHERE state = 'Pending'")
-    fun pendingCount(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM outbox WHERE state = 'Pending' AND baseUrl = :baseUrl AND userId = :userId")
+    fun pendingCount(baseUrl: String, userId: String): Flow<Int>
+
+    /** The waiting row for one endpoint and session, if any: a second tap on the same answer reuses it. */
+    @Query("SELECT * FROM outbox WHERE baseUrl = :baseUrl AND userId = :userId AND path = :path AND state = 'Pending' LIMIT 1")
+    suspend fun pendingFor(baseUrl: String, userId: String, path: String): OutboxEntity?
 
     @Query("DELETE FROM outbox WHERE state = 'Sent' AND updatedAt < :before")
     suspend fun deleteSentBefore(before: Long)

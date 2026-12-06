@@ -27,9 +27,9 @@ val AuthPlugin =
             }
         }
         onResponse { response ->
-            val sentToken = response.call.request.headers.contains(HttpHeaders.Authorization)
-            if (response.status == HttpStatusCode.Unauthorized && sentToken) {
-                events?.signedOut("http_401")
+            val sent = response.call.request.headers[HttpHeaders.Authorization]
+            if (response.status == HttpStatusCode.Unauthorized && sent != null) {
+                events?.signedOut("http_401", sent.removePrefix("Bearer ").trim())
             }
         }
     }

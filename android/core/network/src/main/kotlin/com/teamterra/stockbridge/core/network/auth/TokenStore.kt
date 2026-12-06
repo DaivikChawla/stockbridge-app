@@ -11,4 +11,12 @@ interface TokenStore {
     suspend fun save(session: StoredSession)
 
     suspend fun clear()
+
+    /**
+     * Clears the session only if it still holds [token]: a refusal of an old login (a late 401) must never end a
+     * newer sign-in. Implementations make the check and the clear one step.
+     */
+    suspend fun clearIf(token: String) {
+        if (current()?.token == token) clear()
+    }
 }

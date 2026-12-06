@@ -57,7 +57,7 @@ class SafeApiCallTest {
         val signOut = async { events.signOuts.first() }
         val result = safeApiCall<Me> { client(HttpStatusCode.Unauthorized, "", events).get("https://api.test/v1/me") }
         assertTrue((result as ApiResult.Failure).error is ApiError.Unauthorized)
-        assertEquals("http_401", signOut.await())
+        assertEquals("http_401", signOut.await().reason)
     }
 
     @Test

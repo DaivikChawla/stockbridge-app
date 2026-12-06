@@ -6,11 +6,13 @@ import com.teamterra.stockbridge.core.network.http.ApiResult
 import com.teamterra.stockbridge.core.testing.FakeTokenStore
 import com.teamterra.stockbridge.core.testing.testSession
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -43,9 +45,15 @@ private class FakeOutboxDao : OutboxDao {
             }
     }
 
-    override fun observe(scopeKind: String, scopeId: String): Flow<List<OutboxEntity>> = rows
+    override fun observe(scopeKind: String, scopeId: String, baseUrl: String, userId: String): Flow<List<OutboxEntity>> =
+        rows.map { r -> r.filter { it.scopeKind == scopeKind && it.scopeId == scopeId && it.baseUrl == baseUrl && it.userId == userId } }
 
-    override fun pendingCount(): Flow<Int> = rows.map { r -> r.count { it.state == OutboxState.Pending } }
+    override fun pendingCount(baseUrl: String, userId: String): Flow<Int> =
+        rows.map { r -> r.count { it.state == OutboxState.Pending && it.baseUrl == baseUrl && it.userId == userId } }
+
+    override suspend fun pendingFor(baseUrl: String, userId: String, path: String): OutboxEntity? =
+        rows.value.firstOrNull { it.baseUrl == baseUrl && it.userId == userId && it.path == path && it.state == OutboxState.Pending }
+
 
     override suspend fun deleteSentBefore(before: Long) = Unit
 
@@ -197,5 +205,40 @@ class OutboxSenderTest {
         sender.drain()
         assertEquals(OutboxState.Failed, dao.state(a))
         assertEquals("", dao.rows.value.first { it.id == a }.bodyJson)
+    }
+
+    /** p18 review note: rows another account left behind never count as this account's waiting writes. */
+    @Test
+    fun pendingCountAndRowsAreTheSignedInAccountsOnly() = runTest {
+        row(user = "owner-2")
+        row()
+        row()
+        val outbox = Outbox(dao, sender, tokens, { null }, backgroundScope)
+        assertEquals(2, outbox.pendingCount.first())
+        assertEquals(2, outbox.observe(OutboxScope.shop("shop-1")).first().size)
+        tokens.save(testSession(base, userId = "owner-2"))
+        assertEquals(1, outbox.pendingCount.first())
+        tokens.clear()
+        assertEquals(0, outbox.pendingCount.first())
+        assertTrue(outbox.observe(OutboxScope.shop("shop-1")).first().isEmpty())
+    }
+
+    @Test
+    fun enqueueForKeepsTheLoginItWasMadeUnder() = runTest {
+        val outbox = Outbox(dao, sender, tokens, { null }, backgroundScope)
+        val other = testSession(base, userId = "owner-9")
+        outbox.enqueueFor(other, OutboxKind.Answer, "/v1/requests/r1/answer", "{}", OutboxScope.shop("shop-1"))
+        assertEquals("owner-9", dao.rows.value.single().userId)
+        assertEquals("owner-9", outbox.pendingFor(other, "/v1/requests/r1/answer")?.userId)
+        assertNull(outbox.pendingFor(testSession(base, userId = "owner-1"), "/v1/requests/r1/answer"))
+    }
+
+    @Test
+    fun aStaleRefusalNeverClearsANewerLogin() = runTest {
+        tokens.save(testSession(base, userId = "owner-1").copy(token = "new-token"))
+        tokens.clearIf("old-token")
+        assertEquals("new-token", tokens.current()?.token)
+        tokens.clearIf("new-token")
+        assertNull(tokens.current())
     }
 }

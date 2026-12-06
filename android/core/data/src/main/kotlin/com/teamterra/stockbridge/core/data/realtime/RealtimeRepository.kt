@@ -33,7 +33,8 @@ import kotlinx.coroutines.launch
  * - Each event is written by every [EventApplier] before the cursor moves; [events] is only a live hint for
  *   screens already open, and the debug log keeps the last 200.
  * - Regaining the network cuts the reconnect wait short and flushes the outbox; so does the stream going live.
- * - A 401 or a 4401 clears the stored session, so the app asks to sign in instead of retrying a dead token.
+ * - A 401 or a 4401 clears the stored session if it still holds the refused token, so the app asks to sign in
+ *   instead of retrying a dead token. Signing out or in as someone else clears the start-up cache.
  */
 class RealtimeRepository(
     private val stream: EventStream,
@@ -64,7 +65,14 @@ class RealtimeRepository(
             }
         }
         scope.launch {
-            sessionEvents.signOuts.collect { tokenStore.clear() }
+            // Only the refused login ends: a late 401 for an old token leaves a newer sign-in alone.
+            sessionEvents.signOuts.collect { out -> out.token?.let { tokenStore.clearIf(it) } ?: tokenStore.clear() }
+        }
+        scope.launch {
+            // Sign-out or another account: the start-up cache held the last account's screens, so it goes.
+            tokenStore.session.map { it?.let { s -> s.baseUrl to s.userId } }.distinctUntilChanged().drop(1).collect {
+                cache.clear()
+            }
         }
         scope.launch {
             stream.state.map { it is StreamState.Live }.distinctUntilChanged().filter { it }.collect { outbox.flushNow() }

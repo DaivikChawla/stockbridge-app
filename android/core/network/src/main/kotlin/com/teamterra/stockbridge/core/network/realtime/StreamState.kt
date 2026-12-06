@@ -11,8 +11,11 @@ sealed interface StreamState {
 
     data class Live(val headSeq: Int) : StreamState
 
-    /** Disconnected; trying again after [delayMs]. [closeCode] is the server's code when it closed the socket. */
-    data class Waiting(val attempt: Int, val delayMs: Long, val closeCode: Int?) : StreamState
+    /**
+     * Disconnected; trying again after [delayMs]. [closeCode] is the server's code when it closed the socket.
+     * [applyFailed]: the app failed to apply the same event several times in a row (shown, never skipped).
+     */
+    data class Waiting(val attempt: Int, val delayMs: Long, val closeCode: Int?, val applyFailed: Boolean = false) : StreamState
 
     data class Stopped(val reason: StopReason) : StreamState
 }

@@ -84,9 +84,12 @@ class CounterRepositoryTest {
 
         override suspend fun finish(id: Long, state: OutboxState, attempts: Int, errorCode: String?, now: Long) = Unit
 
-        override fun observe(scopeKind: String, scopeId: String): Flow<List<OutboxEntity>> = rows
+        override fun observe(scopeKind: String, scopeId: String, baseUrl: String, userId: String): Flow<List<OutboxEntity>> = rows
 
-        override fun pendingCount(): Flow<Int> = rows.map { it.size }
+        override fun pendingCount(baseUrl: String, userId: String): Flow<Int> = rows.map { it.size }
+
+        override suspend fun pendingFor(baseUrl: String, userId: String, path: String): OutboxEntity? = null
+
 
         override suspend fun deleteSentBefore(before: Long) = Unit
     }
