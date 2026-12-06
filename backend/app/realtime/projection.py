@@ -79,7 +79,7 @@ _ITEMS: Spec = {"item_id": True, "name": True, "local_names": True, "qty": True,
                 "expiry_on": True, "lot_id": True, "move_id": True, "kind": True}
 DRIVER_STOP: Spec = {"stop_id": True, "shop_id": True, "shop_name": True, "address": True, "lat": True,
                      "lng": True, "order": True, "eta": True, "window_start": True, "window_end": True,
-                     "status": True, "items": _ITEMS}
+                     "status": True, "fail_reason": True, "items": _ITEMS}
 DRIVER_ROUTE_PLAN: Spec = {"plan_id": True, "version": True, "date": True, "stops": DRIVER_STOP,
                            "changed_stop_ids": True}
 DRIVER_DELIVERY: Spec = {"delivery_id": True, "stop_id": True, "shop_id": True, "move_id": True, "status": True,
@@ -166,7 +166,17 @@ def _shop_route_plan(data: dict[str, Any], v: Viewer) -> dict[str, Any] | None:
     if not stops and not removed:
         return None
     head = {k: data[k] for k in ("plan_id", "version", "date") if k in data}
-    return {**head, "stop": for_shop(stops[0], v) if stops else None}
+    if not stops:
+        return {**head, "stop": None}
+    # The stop the van will still make comes first: a rebuild can keep a failed leg as its own `retry` stop next to
+    # a new pending one (task c4).
+    stop = for_shop(sorted(stops, key=lambda s: s.get("status") != "pending")[0], v)
+    # A drop carries the giver's stock: the receiver never gets the giver's lot (minimal data, task c4).
+    items = stop.get("items")
+    if isinstance(items, list):
+        stop["items"] = [{k: val for k, val in i.items() if not (k == "lot_id" and i.get("kind") == "drop")}
+                         if isinstance(i, dict) else i for i in items]
+    return {**head, "stop": stop}
 
 
 def _shop_request(data: dict[str, Any], v: Viewer) -> dict[str, Any] | None:

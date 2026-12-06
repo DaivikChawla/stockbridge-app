@@ -297,16 +297,18 @@ async def test_the_second_leg_says_the_owners_are_already_asked(seeded, client, 
     if drop is None:
         pytest.skip("no drop on this plan carries a staged move")
     mine = staged & {i["move_id"] for i in drop.items}
+    from app.models.tables import Event
+
+    async with sessionmaker()() as s:
+        head = (await s.exec(select(func.max(Event.seq)))).one() or 0
     r = await _fail(client, login, drop)
     assert r.status_code == 200, r.text
     assert mine <= set(r.json()["pending_move_ids"]) and r.json()["awaiting_owners"] is True
     async with sessionmaker()() as s:
         a = (await s.exec(select(AuditEvent).where(AuditEvent.action == "stop.failed",
                                                    AuditEvent.entity_id == str(drop.id)))).one()
-        from app.models.tables import Event
-        ev = (await s.exec(select(Event).where(Event.type == "move.updated",
-                                               col(Event.entity_id).in_(list(mine)))
-                           .order_by(col(Event.seq).desc()))).first()
+        ev = (await s.exec(select(Event).where(Event.type == "move.updated", Event.seq > head,
+                                               col(Event.entity_id).in_(list(mine))))).first()
     assert mine <= set(a.detail["waiting"]) and a.detail["cancelled"] == []
     assert ev is not None and ev.payload["reason"] == "awaiting_owners"  # the office's views refresh
 

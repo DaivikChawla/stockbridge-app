@@ -230,7 +230,8 @@ function Exceptions({
         {items.map((f) => {
           // The moves its owners were asked about: now, or when the move's other stop failed first (task c4).
           const asked = askedMoves(f);
-          const mine = changes.filter((c) => asked.includes(c.move_id));
+          // Only the change asked for this failure's day: a move can fail again later, on its new day.
+          const mine = changes.filter((c) => asked.includes(c.move_id) && c.from_run_on === f.runOn);
           const line = failureLine(f);
           return (
             <li key={f.id} className="flex gap-3 border-t border-outline-variant px-5 py-3">

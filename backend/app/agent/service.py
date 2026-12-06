@@ -1038,7 +1038,7 @@ async def rebuild_route_plans(ctx: Ctx, cycle: AgentCycle | None, days: set[date
                     sh = shops[sid]
                     stops_out.append({"stop_id": str(st.id), "shop_id": str(sid), "shop_name": sh.name,
                                       "address": sh.address, "lat": sh.lat, "lng": sh.lng, "order": seq,
-                                      "status": status, "items": items})
+                                      "status": status, "fail_reason": fail_reason, "items": items})
         removed = [str(x) for x in old_shops - {uuid.UUID(st["shop_id"]) for st in stops_out}]
         payload = {"plan_id": str(rp.id), "version": version, "date": day.isoformat(), "stops": stops_out,
                    "changed_stop_ids": [st["stop_id"] for st in stops_out], "removed_shop_ids": removed}
@@ -1111,6 +1111,8 @@ async def fail_stop(ctx: Ctx, stop: Stop, reason: str) -> dict:
         Request.message_params["from_on"].astext == rp.run_on.isoformat()))).all())
     staged, cancelled, waiting = [], [], []
     for m in moves:
+        if m.run_on != rp.run_on:
+            continue  # the owners already moved it to another van day
         if m.pending_run_on is not None or m.id in asked:
             waiting.append(m)  # the other stop of this move failed first: its owners are already asked
             # Nothing about the move changes (same version), but the office's delivery view must hear of the failure.
@@ -1118,8 +1120,6 @@ async def fail_stop(ctx: Ctx, stop: Stop, reason: str) -> dict:
                                                                  "stop_failed"),
                       shops=(m.from_shop_id, m.to_shop_id), version=m.version)
             continue
-        if m.run_on != rp.run_on:
-            continue  # the owners already moved it to another van day
         expiry = (await s.exec(select(Batch.expiry_on).join(Lot, Lot.batch_id == Batch.id)
                                .where(Lot.id == m.lot_id))).one()
         if (expiry - new_day).days < min_sell:

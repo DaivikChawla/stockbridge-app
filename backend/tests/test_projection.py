@@ -152,3 +152,16 @@ def test_shops_do_not_get_reschedule_questions_until_the_app_shows_them():
         assert project(rec(t, ask), SHOP) is None
         assert project(rec(t, ask), ADMIN)["data"] == ask
         assert project(rec(t, {**ask, "kind": "take"}), SHOP) is not None
+
+
+def test_a_shop_gets_its_pending_stop_and_no_givers_lot_on_a_drop():
+    """Task c4: a rebuild can keep a failed leg as its own retry stop; the shop hears about the pending one. A drop's
+    lot is the giver's, so the receiving shop's copy has no lot id."""
+    lot = str(uuid.uuid4())
+    plan = {"plan_id": "p", "version": 3, "date": "2026-12-08", "stops": [
+        {"stop_id": "s1", "shop_id": str(SHOP_A), "status": "retry", "fail_reason": "shop_closed", "items": []},
+        {"stop_id": "s2", "shop_id": str(SHOP_A), "status": "pending",
+         "items": [{"move_id": "m1", "qty": 3, "lot_id": lot, "kind": "drop"}]}]}
+    stop = project(rec(EventType.route_updated, plan), SHOP)["data"]["stop"]
+    assert stop["stop_id"] == "s2" and stop["items"] == [{"move_id": "m1", "qty": 3, "kind": "drop"}]
+    assert project(rec(EventType.route_updated, plan), DRIVER)["data"]["stops"][0]["fail_reason"] == "shop_closed"
