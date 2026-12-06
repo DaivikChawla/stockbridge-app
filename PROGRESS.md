@@ -16,6 +16,45 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-07 01:35 · p23 Shop stock, khata, reorder, report · Parv's Mac (Claude Code, autopilot runner)
+**Branch / PR:** p23-shop-stock-khata · PR below
+**Done:**
+- **Backend** (`backend/app/api/shopview.py`, `shopbooks.py`, `bills.py`):
+  - `GET /shops/{id}/stock`: the shop's own twin, fates as the agent, café helper count-only;
+  - `GET /shops/{id}/weekly-report`;
+  - `POST /shops/{id}/khata/parse`, a read-back that writes nothing and needs mic consent;
+  - khata `?customer=` and `since`;
+  - reorder send with an exact, locked over-budget override;
+  - a bill edit on khata adds a linked adjustment.
+  - Tests: `tests/test_shop_books.py`. Contract and clients regenerated.
+- **Android `:feature:stock`:**
+  - Stock tab by urgency with cover bars and fate tags, plus the Expiring and Running low filters;
+  - item detail with batches and "what Stockbridge is doing about it";
+  - the helper's stock check, which posts a StockCount or saves it in the outbox when offline;
+  - the daily 9:00 expiry alert (WorkManager + Hilt). Its link opens Stock on Expiring.
+- **Android `:feature:books`:**
+  - Khata: list, customer page, new udhar by voice (read-back) or tap, Got paid with paise, a Simulated reminder;
+  - Reorder: budget bar, one stepper per item, take-back marked, "Send anyway" for the exact overage, never queued offline;
+  - Weekly report, labelled synthetic, with Listen and "Share as image".
+- `app-shop` wiring: routes, deep link, alert schedule. English and Hindi strings, previews, unit tests.
+- Emulator run against a local API (throwaway Postgres on the T7, port 5435):
+  - Stock, item, the stock check, khata (live write), customer page, Reorder and the report, in light and dark;
+  - the alert worker ran and posted "1 item needs you this week: Bread", and tapping it opened Stock on Expiring.
+  - Screens are in `docs/screens/android/shop/p23/`.
+- Bugs found on the emulator and fixed:
+  - owner checks compared `shop_owner` with the stored `SHOP_OWNER`;
+  - the alert link reopened a saved item screen;
+  - the alert worker had no Hilt module.
+**Not done / next step:** task 24. Open P1s are in `docs/reviews/2026-12-07-p23-pr-decision.md`:
+- an alert for shops with no sales history;
+- a report week with zero bills;
+- a retryable receipt lookup after `already_sent`;
+- a retention window for shared report images;
+- a stale-token check in the stock refresh.
+**Decisions:** ADR-033 (shop stock view, weekly report, exact budget override, khata read-back, khata adjustment on bill edit).
+**Gates:** backend tests ✓ (363) · android build ✓ (276 unit tests, lint, spotless) · web build ✓ (52 tests) · reviewed by codex/agy ✓ (2 rounds)
+**Blockers / questions for Daivik:** HUMAN: S24 checks (voice khata in shop noise, the 9:00 alert on a locked phone, sharing the report image to WhatsApp, haptics). Hindi strings need a native read.
+
 ## 2026-12-06 23:10 · p25 Delivery route · Parv's Mac (Claude Code, autopilot runner)
 **Branch / PR:** p25-delivery-route · #71
 **Done:**
