@@ -432,7 +432,15 @@ async def route_plan(route_id: uuid.UUID, run_on: date | None = None,
     onto = (await p.session.exec(select(Move.id).where(Move.distributor_id == route.distributor_id,
                                                        Move.pending_run_on == rp.run_on,
                                                        col(Move.from_shop_id).in_(shop_ids or [uuid.uuid4()])))).all()
+    # And any move asked about this day, even after a No left it on neither list (so a decided change never reads
+    # as waiting on the next day's plan).
+    asked = (await p.session.exec(select(AskRow.move_id).where(
+        AskRow.distributor_id == route.distributor_id, AskRow.kind == "reschedule",
+        col(AskRow.shop_id).in_(shop_ids or [uuid.uuid4()]),
+        (AskRow.message_params["from_on"].astext == rp.run_on.isoformat())
+        | (AskRow.message_params["van_on"].astext == rp.run_on.isoformat())))).all()
     ids = {uuid.UUID(i["move_id"]) for st in stops for i in st.items if i.get("move_id")} | set(onto)
+    ids |= {m for m in asked if m is not None}
     found = await service.route_changes(p.session, sorted(ids))
     changes = [c for c in found.values() if rp.run_on in (c.from_run_on, c.to_run_on)]
     return RoutePlanOut(id=rp.id, route_id=rp.route_id, run_on=rp.run_on, version=rp.version,

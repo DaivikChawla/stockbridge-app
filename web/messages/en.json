@@ -551,7 +551,8 @@
       "simNo": "No for {shop} (Simulated)",
       "simFailed": "Couldn't send that answer. Try again.",
       "yes": "Yes",
-      "no": "No"
+      "no": "No",
+      "asked": "Both owners were asked about the {date} van."
     },
     "noRoute": "No route is assigned to you yet"
   },

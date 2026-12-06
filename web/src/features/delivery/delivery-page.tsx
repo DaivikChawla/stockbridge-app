@@ -289,15 +289,17 @@ function ChangeSummary({
 }) {
   const t = useTranslations("delivery");
   const tc = useTranslations("common");
-  const state = topState(changes) ?? "waiting_owners";
-  const Icon = CHANGE_ICON[state];
+  // No answers to read (not loaded yet): say what was asked, never guess a state.
+  const state = topState(changes);
+  const Icon = state ? CHANGE_ICON[state] : Hourglass;
   const to = changes[0]?.to_run_on ?? failure.nextVisitOn ?? failure.runOn;
   const from = changes[0]?.from_run_on ?? failure.runOn;
   const saidNo = [
     ...new Set(changes.flatMap((c) => c.answers.filter((x) => x.status === "declined").map((x) => shop(x.shop_id)))),
   ];
-  const line =
-    state === "waiting_owners"
+  const line = !state
+    ? t("change.asked", { date: shortDate(to, locale) })
+    : state === "waiting_owners"
       ? t("change.waiting", { date: shortDate(to, locale) })
       : state === "approved"
         ? t("change.approved", { date: shortDate(to, locale) })

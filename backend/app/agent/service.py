@@ -195,7 +195,8 @@ async def answer_minutes(session: AsyncSession, shop_id: uuid.UUID) -> float | N
     """Median minutes from ask to answer over the shop's last 10 answers."""
     rows = (await session.exec(select(Request.created_at, Answer.answered_at).join(
         Answer, Answer.request_id == Request.id).join(AppUser, AppUser.id == Answer.user_id)
-        .where(Request.shop_id == shop_id, AppUser.role == Role.shop_owner)  # never a simulated (admin) answer
+        .where(Request.shop_id == shop_id, AppUser.role == Role.shop_owner,  # never a simulated (admin) answer
+               Request.kind != "reschedule")  # a new-van-day question is not an offer (task c3)
         .order_by(col(Answer.answered_at).desc()).limit(10))).all()
     mins = sorted(max(0.0, (a - c).total_seconds() / 60) for c, a in rows)
     if not mins:

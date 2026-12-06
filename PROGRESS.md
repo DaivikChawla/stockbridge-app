@@ -48,9 +48,10 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
   - a Yes/No card for `reschedule` in the shop app (inbox and push), then `kind=all` and `PUSHED_REQUEST_KINDS`;
   - task 26 reads `StopOut.change` and `RoutePlanOut.changes`, and its confirm refuses moves that are staged or on another day.
 - **Office:** an office action after a No (ask again or cancel).
+- **Privacy cleanup (predates c3):** `move.*` events give a receiving shop the giver's shop id (Codex P0-1 in `docs/reviews/2026-12-06-c3-pr-decision.md`).
 
 **Decisions:** ADR-030.
-**Gates:** backend ruff ✓, pytest 332 ✓ (local throwaway Postgres; migration 0008 up, down, up) · contract `--check` ✓ · web lint, typecheck, vitest 48, build ✓ · Playwright c3 1/1 and p30 6/6 ✓ (local API on throwaway Postgres) · android: models regenerated only, no SDK on this Mac (CI builds) · reviewed by codex ✓, agy ✗ (headless permission), reviewer subagent ✓
+**Gates:** backend ruff ✓, pytest 336 ✓ (local throwaway Postgres; migration 0008 up, down, up) · contract `--check` ✓ · web lint, typecheck, vitest 48, build ✓ · Playwright c3 1/1 and p30 6/6 ✓ (local API on throwaway Postgres) · android: models regenerated only, no SDK on this Mac (CI builds) · reviewed by codex ✓, agy ✗ (headless permission), reviewer subagent ✓
 **Blockers / questions for Daivik:** migration 0008 is not applied to the shared Supabase.
 
 ---

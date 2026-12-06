@@ -247,3 +247,21 @@ async def test_the_other_leg_failing_after_a_no_does_not_ask_again(seeded, clien
     assert r.status_code == 200, r.text
     assert str(mid) not in r.json()["pending_move_ids"] and len(await _asks(mid)) == before
     assert (await _move(mid)).pending_run_on is None
+
+
+async def test_a_decided_change_shows_on_the_new_days_plan(seeded, client, login):
+    """After a No the move is on neither day's van; the new day's plan still lists the change as declined."""
+    _, _, _, _, body = await _staged(client, login)
+    new_day = date.fromisoformat(body["next_visit_on"])
+    m = await _move(uuid.UUID(body["pending_move_ids"][0]))
+    await h.answer(client, login, (await _asks(m.id))[0], 0)
+    # Another move goes to the new day, so it has a plan of its own.
+    other = [uuid.UUID(x) for x in body["pending_move_ids"][1:]]
+    if not other:
+        pytest.skip("needs two staged moves")
+    for ask in await _asks(other[0]):
+        await h.answer(client, login, ask, ask.qty)
+    p = (await client.get(f"/v1/routes/{ROUTE_ID}/plan", params={"run_on": new_day.isoformat()},
+                          headers=await login(ADMIN))).json()
+    states = {c["move_id"]: c["state"] for c in p["changes"]}
+    assert states.get(str(m.id)) == "declined" and states.get(str(other[0])) == "approved"
