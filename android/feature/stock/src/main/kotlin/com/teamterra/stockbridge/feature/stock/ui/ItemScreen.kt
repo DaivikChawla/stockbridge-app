@@ -1,0 +1,167 @@
+package com.teamterra.stockbridge.feature.stock.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.teamterra.stockbridge.core.designsystem.component.ButtonKind
+import com.teamterra.stockbridge.core.designsystem.component.EmptyState
+import com.teamterra.stockbridge.core.designsystem.component.FateTag
+import com.teamterra.stockbridge.core.designsystem.component.LoadingState
+import com.teamterra.stockbridge.core.designsystem.component.LotCode
+import com.teamterra.stockbridge.core.designsystem.component.PaperChit
+import com.teamterra.stockbridge.core.designsystem.component.RedHand
+import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
+import com.teamterra.stockbridge.core.designsystem.component.formatRupees
+import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
+import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
+import com.teamterra.stockbridge.core.model.api.StockItemOut
+import com.teamterra.stockbridge.core.ui.SbTopBar
+import com.teamterra.stockbridge.feature.counter.ui.packPhoto
+import com.teamterra.stockbridge.feature.stock.R
+import com.teamterra.stockbridge.feature.stock.data.Doing
+import com.teamterra.stockbridge.feature.stock.data.StockRules
+import java.util.Locale
+
+/** One item (DESIGN.md 07 detail): on shelf, pace, MRP, its batches with their fates, and what Stockbridge is doing. */
+@Composable
+fun StockItemRoute(
+    onBack: () -> Unit,
+    openOffer: (String) -> Unit,
+    openDocument: (String) -> Unit,
+    vm: StockItemViewModel = hiltViewModel()
+) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    StockItemContent(ui, onBack, openOffer, openDocument)
+}
+
+@Composable
+fun StockItemContent(ui: ItemUi, onBack: () -> Unit, openOffer: (String) -> Unit, openDocument: (String) -> Unit) {
+    val item = ui.item
+    Scaffold(topBar = { SbTopBar(item?.let { "${it.name} ${it.pack}" } ?: stringResource(R.string.stock_title), onBack) }) { padding ->
+        when {
+            item != null -> ItemBody(item, Modifier.padding(padding), openOffer, openDocument)
+            ui.state.stock == null -> LoadingState(Modifier.padding(padding))
+            else -> EmptyState(stringResource(R.string.stock_title), stringResource(R.string.stock_item_missing), Modifier.padding(padding))
+        }
+    }
+}
+
+@Composable
+private fun ItemBody(item: StockItemOut, modifier: Modifier, openOffer: (String) -> Unit, openDocument: (String) -> Unit) {
+    val spacing = StockbridgeTheme.spacing
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(spacing.gutter),
+        verticalArrangement = Arrangement.spacedBy(spacing.l)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            packPhoto(item.itemId)?.let {
+                Image(painterResource(it), contentDescription = null, modifier = Modifier.size(spacing.xxxl * 2))
+                Spacer(Modifier.width(spacing.l))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                Fact(stringResource(R.string.stock_on_shelf_l), item.onShelf.toString())
+                item.sold30d?.let { Fact(stringResource(R.string.stock_sold30), it.toString()) }
+                Fact(stringResource(R.string.stock_mrp), formatRupees(item.mrpPaise.toLong()))
+            }
+        }
+        item.perDay?.takeIf { it > 0 }?.let {
+            Text(
+                stringResource(R.string.stock_per_week, String.format(Locale.getDefault(), "%.0f", it * WEEK)),
+                style = MaterialTheme.typography.bodyLarge
+            )
+        }
+        Doing(item, openOffer, openDocument)
+        if (item.lots.isNotEmpty()) {
+            Text(
+                stringResource(R.string.stock_batches),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics {
+                    heading()
+                }
+            )
+            item.lots.forEach { lot ->
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        LotCode(lot.batchCode, Modifier.weight(1f))
+                        StockRules.fateOf(lot.fate)?.let { FateTag(it) }
+                    }
+                    Text(
+                        stringResource(R.string.stock_batch_line, lot.qty, shortDate(lot.expiryOn)),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    lot.unsoldAtExpiry?.takeIf {
+                        it > 0
+                    }?.let { Text(stringResource(R.string.stock_batch_unsold, it), style = MaterialTheme.typography.bodyMedium) }
+                    lot.reservedQty.takeIf {
+                        it > 0
+                    }?.let { Text(stringResource(R.string.stock_batch_reserved, it), style = MaterialTheme.typography.bodyMedium) }
+                    HorizontalDivider(color = StockbridgeTheme.colors.rule)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Fact(label: String, value: String) {
+    val spacing = StockbridgeTheme.spacing
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(spacing.xxxl * 3))
+        Text(value, style = MaterialTheme.typography.titleLarge.tabularFigures(), fontWeight = FontWeight.Bold)
+    }
+}
+
+/** "What Stockbridge is doing about it": the agent's answer in its red hand, with the way to act on it. */
+@Composable
+private fun Doing(item: StockItemOut, openOffer: (String) -> Unit, openDocument: (String) -> Unit) {
+    val spacing = StockbridgeTheme.spacing
+    val doing = StockRules.doing(item)
+    PaperChit(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
+            Text(stringResource(R.string.stock_doing_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            when (doing) {
+                is Doing.Offer -> {
+                    RedHand(stringResource(if (doing.take) R.string.stock_doing_offer_take else R.string.stock_doing_offer_give))
+                    StockbridgeButton(stringResource(R.string.stock_see_offer), { openOffer(doing.requestId) })
+                }
+
+                is Doing.Claim -> {
+                    RedHand(stringResource(R.string.stock_doing_claim))
+                    StockbridgeButton(stringResource(R.string.stock_see_draft), {
+                        openDocument(doing.documentId)
+                    }, kind = ButtonKind.Outlined)
+                }
+
+                Doing.Watching -> RedHand(stringResource(R.string.stock_doing_watching))
+
+                Doing.Nothing -> Text(stringResource(R.string.stock_doing_nothing), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+    }
+}
+
+private const val WEEK = 7

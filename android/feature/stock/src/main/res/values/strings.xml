@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Stock tab (task 23, DESIGN.md 07). English first; Hindi in values-hi (needs native review). -->
+    <string name="stock_title">Stock</string>
+    <string name="stock_subtitle">Stock · %1$s</string>
+    <string name="stock_all">All</string>
+    <string name="stock_expiring">Expiring</string>
+    <string name="stock_low">Running low</string>
+    <string name="stock_on_your_shelf">On your shelf</string>
+    <string name="stock_packs_left">Packs left</string>
+    <string name="stock_by_date">by %1$s</string>
+    <string name="stock_sold_out">Sold out</string>
+    <string name="stock_sold_out_offer">Sold out · 1 offer waiting</string>
+    <string name="stock_offer_waiting">1 offer waiting</string>
+    <string name="stock_not_selling">Not selling</string>
+    <string name="stock_no_pace">Not enough sales yet</string>
+    <string name="stock_cover">Lasts about %1$d days</string>
+    <string name="stock_cover_less_day">Lasts less than a day</string>
+    <string name="stock_synthetic">Synthetic sales</string>
+    <string name="stock_saved_copy">Saved on this phone at %1$s. Couldn\'t load the latest.</string>
+    <string name="stock_retry">Try again</string>
+    <string name="stock_count">Count stock</string>
+    <string name="stock_loading">Loading stock…</string>
+    <string name="stock_failed_title">Couldn\'t load your stock</string>
+    <string name="stock_failed_body">Check the internet and try again. Bills still save.</string>
+    <string name="stock_empty_title">No stock yet</string>
+    <string name="stock_empty_body">Stock appears here once your distributor\'s bill is loaded.</string>
+    <string name="stock_empty_filter_expiring">Nothing is close to expiry. Every pack sells in time.</string>
+    <string name="stock_empty_filter_low">Nothing is running low.</string>
+    <string name="stock_needs_sold_out">%1$s is sold out</string>
+    <string name="stock_needs_at_risk">%1$s won\'t all sell in time</string>
+    <string name="stock_needs_offer_take">An offer for %1$d packs is waiting.</string>
+    <string name="stock_needs_offer_give">A nearby shop can sell it in time. An offer is waiting.</string>
+    <string name="stock_see_offer">See offer</string>
+    <string name="stock_row_label">%1$s, %2$d packs left. %3$s</string>
+    <string name="stock_open_item">Open %1$s</string>
+
+    <!-- Item detail -->
+    <string name="stock_on_shelf_l">On shelf</string>
+    <string name="stock_sold30">Sold in 30 days</string>
+    <string name="stock_per_week">You sell about %1$s a week</string>
+    <string name="stock_mrp">MRP</string>
+    <string name="stock_batches">Batches</string>
+    <string name="stock_batch_line">%1$d packs · expires %2$s</string>
+    <string name="stock_batch_unsold">%1$d may be left on the shelf by then</string>
+    <string name="stock_batch_reserved">%1$d already leaving on a move</string>
+    <string name="stock_doing_title">What Stockbridge is doing about it</string>
+    <string name="stock_doing_offer_give">Asking you to send some to a shop that sells it in time</string>
+    <string name="stock_doing_offer_take">Offering you packs a nearby shop can\'t sell in time</string>
+    <string name="stock_doing_claim">Too late to move. Claim drafted for the brand</string>
+    <string name="stock_doing_watching">Watching it. The agent checks it on its next run</string>
+    <string name="stock_doing_nothing">Nothing needed. It sells in time</string>
+    <string name="stock_see_draft">See the claim</string>
+    <string name="stock_item_missing">This item is no longer on your shelf.</string>
+
+    <!-- Stock check (helper) -->
+    <string name="stock_check_title">Stock check</string>
+    <string name="stock_helper_mode">Helper mode · %1$s</string>
+    <string name="stock_helper_mode_plain">Helper mode</string>
+    <string name="stock_pick_batch">Batch</string>
+    <string name="stock_counted">Counted on the shelf</string>
+    <string name="stock_app_says">The app expected %1$d</string>
+    <string name="stock_diff_fewer">%1$d fewer than expected. The distributor will see it.</string>
+    <string name="stock_diff_more">%1$d more than expected. The distributor will see it.</string>
+    <string name="stock_diff_same">Matches what the app expected.</string>
+    <string name="stock_save_count">Save count</string>
+    <string name="stock_less">One less</string>
+    <string name="stock_more">One more</string>
+    <string name="stock_count_value">Counted: %1$d</string>
+    <string name="stock_result_applied">Saved. The shelf now shows %1$d.</string>
+    <string name="stock_result_flagged">Saved for the distributor to check. The shelf changed after this count.</string>
+    <string name="stock_result_saved">Saved on this phone. It goes when you\'re online.</string>
+    <string name="stock_result_refused">Couldn\'t save this count. Ask the owner.</string>
+    <string name="stock_recent">Recent counts</string>
+    <string name="stock_recent_line">%1$s · counted %2$d, expected %3$d</string>
+    <string name="stock_status_applied">Applied</string>
+    <string name="stock_status_flagged">For the distributor</string>
+    <string name="stock_nothing_to_count">Nothing to count yet.</string>
+
+    <!-- Daily expiry alert -->
+    <string name="stock_alert_channel">Expiry alerts</string>
+    <string name="stock_alert_channel_desc">Once a day: stock that will expire in your shop this week</string>
+    <plurals name="stock_alert_title">
+        <item quantity="one">1 item needs you this week</item>
+        <item quantity="other">%1$d items need you this week</item>
+    </plurals>
+    <string name="stock_alert_body">%1$s. See what Stockbridge is doing about it.</string>
+    <string name="stock_alert_body_more">%1$s and %2$d more. See what Stockbridge is doing about it.</string>
+</resources>
