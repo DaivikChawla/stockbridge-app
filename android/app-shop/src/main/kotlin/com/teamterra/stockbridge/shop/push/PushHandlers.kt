@@ -12,6 +12,10 @@ import com.teamterra.stockbridge.feature.requests.data.OfferStatus
 import com.teamterra.stockbridge.feature.requests.data.RequestsRepository
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** What a push can make the phone show. Kept apart from Android so the rules are unit-tested. */
@@ -44,7 +48,9 @@ class PushHandler(
     suspend fun handle(data: Map<String, String>): PushOutcome {
         val session = tokens.current() ?: return PushOutcome.Dropped
         val shop = data["shop_id"] ?: return PushOutcome.Dropped
-        if (shop !in session.shopIds) return PushOutcome.Dropped
+        // Addressed to one login (the server sends each user's push with its user_id): a push for another login
+        // that shares this phone, or for the one signed out, shows nothing.
+        if (data["user_id"] != session.userId || shop !in session.shopIds) return PushOutcome.Dropped
         val id = data["entity_id"] ?: return PushOutcome.Dropped
         return when (data["type"]) {
             "request.created" -> {
@@ -93,6 +99,17 @@ class PushHandler(
     }
 }
 
+/** Who is signed in, for notifications: server, user and shops (a token refresh alone is the same login). */
+internal fun identity(s: StoredSession) = Triple(s.baseUrl, s.userId, s.shopIds)
+
+/**
+ * Runs [clear] at every login change after the first value (sign-out, another user, another server or shop). Nothing
+ * slow sits in this path, so the old login's notifications go as part of the transition itself.
+ */
+suspend fun clearOnLoginChange(sessions: Flow<StoredSession?>, clear: suspend () -> Unit) {
+    sessions.map { it?.let(::identity) }.distinctUntilChanged().drop(1).collect { clear() }
+}
+
 /** What an Approve or Decline from the notification shade did. */
 enum class ActionOutcome { SavedYes, SavedNo, Already, Changed, OpenApp }
 
@@ -102,6 +119,9 @@ enum class ActionOutcome { SavedYes, SavedNo, Already, Changed, OpenApp }
  * the app instead. The answer goes through the same outbox path as a tap in the app.
  */
 class OfferActionHandler(private val tokens: TokenStore, private val answer: suspend (StoredSession, Offer, Int) -> AnswerResult) {
+    /** The login the button was issued to is still the one signed in (owner or not). */
+    suspend fun stillSignedIn(ticket: OfferTicket): Boolean = tokens.current()?.let { AlertTicket.of(it) } == ticket.alert
+
     suspend fun act(ticket: OfferTicket, approve: Boolean): ActionOutcome {
         val session = tokens.current() ?: return ActionOutcome.OpenApp
         if (AlertTicket.of(session) != ticket.alert || !RequestsRepository.isOwner(session)) return ActionOutcome.OpenApp

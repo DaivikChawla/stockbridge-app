@@ -28,3 +28,11 @@ Reviewers: Codex (`2026-12-06-p22-pr-codex.md`, ran `git diff origin/main...HEAD
 | P2-3 | Read offer and words together | Fixed (`async`). |
 
 Also found on the emulator and fixed: a concurrent `POST /v1/devices` gave 500 (now a refresh; deterministic test), and a demo reset left ghost "Answered just now" lines (a resync now follows the server).
+
+## Round 2 (parent's Codex check, `2026-12-06-2026-12-06-p22-parent-codex.md`): items 1 and 2 only
+| # | Finding | Decision |
+|---|---|---|
+| 1 | Old-login notifications: pushes checked by shop only; cleanup queued behind registration; the shade result posted for any login | **Fixed.** The server adds the recipient's `user_id` to each push (`push_data`; test asserts it), and the app drops a push for any other user or with none. Sign-out and every login change clear notifications in their own collector with nothing slow in it (`clearOnLoginChange`); registration runs under `collectLatest`, and the old device delete no longer blocks it. The shade receiver posts its result under the notifier's lock only if the button's login is still signed in, and otherwise removes the notification. Tests: another user's push dropped, clearing at sign-out and user change (not at a token refresh), result only for the issuing login. |
+| 2 | A retained button could be rebound to a new login by `FLAG_UPDATE_CURRENT` | **Fixed.** The action's data URI and request code are `actionKey(ticket, action)`: the offer, the action, and the server, shop, user and login digest. Test: a different user, a re-login, another server or the other action give a different identity. |
+| 3 | Documents API serves the clearance draft to the counterparty | Not in this PR: a product call (a GST bill normally names the supplier). The parent takes it to Daivik on #56. |
+| 4 | Failed-stop date rewrite without an owner tap | Not in this PR: pre-existing, task 26. The parent takes it to #56. |

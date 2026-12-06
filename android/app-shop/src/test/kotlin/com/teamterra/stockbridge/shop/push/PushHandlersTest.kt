@@ -13,6 +13,8 @@ import com.teamterra.stockbridge.feature.requests.data.OfferKind
 import com.teamterra.stockbridge.feature.requests.data.OfferStatus
 import com.teamterra.stockbridge.shop.navigation.DeepLink
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -47,8 +49,9 @@ class PushHandlersTest {
             ttsAvailable = true
         )
 
-    private fun push(type: String = "request.created", shop: String = "shop-1") =
+    private fun push(type: String = "request.created", shop: String = "shop-1", user: String? = "user-1") =
         mapOf("type" to type, "shop_id" to shop, "entity_id" to "r1", "deep_link" to "stockbridge://shop/$shop/requests/r1")
+            .plus(listOfNotNull(user?.let { "user_id" to it }))
 
     private fun handler(session: StoredSession?, found: Offer = offer, slow: Boolean = false) = PushHandler(
         FakeTokenStore(session),
@@ -103,6 +106,54 @@ class PushHandlersTest {
             )
         assertEquals(PushOutcome.Dropped, handler.handle(push()))
         assertEquals(false, handler.sameLogin(owner))
+    }
+
+    @Test
+    fun aPushForAnotherLoginOnThisPhoneShowsNothing() = runTest {
+        // Same shop, but addressed to another user (a helper who used this phone, or the login signed out).
+        assertEquals(PushOutcome.Dropped, handler(owner).handle(push(user = "user-9")))
+        assertEquals(PushOutcome.Dropped, handler(owner).handle(push(user = null)))
+    }
+
+    @Test
+    fun theOldLoginsNotificationsGoAtEveryLoginChange() = runTest {
+        val sessions = kotlinx.coroutines.flow.MutableStateFlow<StoredSession?>(owner)
+        var cleared = 0
+        val job = backgroundScope.launch { clearOnLoginChange(sessions) { cleared++ } }
+        runCurrent()
+        assertEquals(0, cleared)
+        sessions.value = owner.copy(token = "refreshed") // a token refresh is the same login
+        runCurrent()
+        assertEquals(0, cleared)
+        sessions.value = null // sign-out
+        runCurrent()
+        assertEquals(1, cleared)
+        sessions.value = owner.copy(userId = "user-2") // another login
+        runCurrent()
+        assertEquals(2, cleared)
+        job.cancel()
+    }
+
+    @Test
+    fun aResultIsShownOnlyToTheLoginTheButtonWasIssuedTo() = runTest {
+        assertTrue(actions(owner).stillSignedIn(ticket))
+        assertEquals(false, actions(owner.copy(token = "new-token")).stillSignedIn(ticket))
+        assertEquals(false, actions(null).stillSignedIn(ticket))
+    }
+
+    @Test
+    fun eachLoginGetsItsOwnActionIdentity() {
+        val other = OfferTicket(requireNotNull(AlertTicket.of(owner.copy(userId = "user-2", token = "t2"))), "r1", 12)
+        val relogin = OfferTicket(requireNotNull(AlertTicket.of(owner.copy(token = "t3"))), "r1", 12)
+        val approve = OfferNotifier.actionKey(ticket, OfferActionReceiver.APPROVE)
+        assertEquals(approve, OfferNotifier.actionKey(ticket, OfferActionReceiver.APPROVE))
+        assertTrue(approve != OfferNotifier.actionKey(ticket, OfferActionReceiver.DECLINE))
+        assertTrue(approve != OfferNotifier.actionKey(other, OfferActionReceiver.APPROVE))
+        assertTrue(approve != OfferNotifier.actionKey(relogin, OfferActionReceiver.APPROVE))
+        assertTrue(
+            approve !=
+                OfferNotifier.actionKey(ticket.copy(alert = ticket.alert.copy(baseUrl = "https://other.test")), OfferActionReceiver.APPROVE)
+        )
     }
 
     @Test

@@ -126,8 +126,10 @@ def deep_link(rec: dict[str, Any], v: Viewer) -> str:
 
 
 def push_data(rec: dict[str, Any], v: Viewer) -> dict[str, str]:
+    # user_id: the login this push is for. One phone can hold several logins' FCM registrations (a shared counter
+    # phone, a re-login), so the app shows a push only when it is for the user signed in now (task 22).
     data = {"type": rec["type"], "seq": str(rec["seq"]), "route_id": str(v.route_id), "entity": rec["entity"],
-            "entity_id": rec["entity_id"], "deep_link": deep_link(rec, v)}
+            "entity_id": rec["entity_id"], "deep_link": deep_link(rec, v), "user_id": str(v.user_id)}
     if v.shop_id is not None:
         data["shop_id"] = str(v.shop_id)
     return data

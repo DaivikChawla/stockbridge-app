@@ -25,6 +25,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -56,16 +57,19 @@ constructor(
     private val lock = Mutex()
 
     fun start() {
+        // The session transition itself clears the old login's notifications: its own collector, with nothing slow
+        // in it, so it never waits behind a registration or a server call.
+        scope.launch { clearOnLoginChange(tokens.session) { notifier.clearAll() } }
         if (!PushSetup.configured) return
         scope.launch {
             var last: StoredSession? = null
-            tokens.session.distinctUntilChanged().collect { now ->
+            // collectLatest: a new login cancels a registration still running for the old one.
+            tokens.session.distinctUntilChanged().collectLatest { now ->
                 val before = last
                 last = now
-                if (before != null && (now == null || now.userId != before.userId || now.baseUrl != before.baseUrl)) {
-                    // The old login's notifications go at once, before the (maybe slow) server call.
-                    notifier.clearAll()
-                    unregister(before)
+                if (before != null && (now == null || identity(now) != identity(before))) {
+                    // Deleted with the old login, without holding up the new one.
+                    scope.launch { unregister(before) }
                 }
                 if (now != null && pushed(now)) fcmToken()?.let { register(now, it) }
             }

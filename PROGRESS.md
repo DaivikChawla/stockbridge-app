@@ -26,10 +26,12 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - **p18 notes:** outbox pending count per account, sign-out clears only the refused token, stream backoff kept after a failing handler.
 - **Live check on the emulator** against a local API and throwaway Postgres: sign-in, inbox, Only 8 saved as `partial`, a real FCM push with actions, Approve from the shade saved as `accepted`, offline Decline (No space) sent on reconnect, the invoice draft opened. Screens: `docs/screens/android/shop/p22/` (light and dark).
 
+- **Review round 2 (parent):** each push now carries its recipient `user_id` and the app drops pushes for any other login; sign-out clears notifications at once; a shade result shows only for the login the button was issued to; action identity includes server, shop, user and login digest.
+
 **Not done / next step:** S24 checks (HUMAN): two-device run and recording, One UI lock-screen actions, haptics. For task 24: retry device registration on reconnect, keep a cold-start deep link across rotation during onboarding, the delivery app's push (task 25).
 **Decisions:** ADR-029 (Firebase without the plugin, outbox-first answers, actions bound to the login, privacy by whitelist).
-**Gates:** backend ruff ✓, pytest 323 ✓ (local throwaway Postgres) · android spotlessCheck lint testDebugUnitTest assembleDebug ✓ (also built without the Firebase file) · web lint, typecheck, vitest 46, build ✓ · reviewed by agy ✓, codex ✓ (3 P0 fixed) (decision in docs/reviews/2026-12-06-p22-pr-decision.md)
-**Blockers / questions for Daivik:** migration 0007 is not applied to the shared Supabase; apply it when this merges. The S24 build needs `google-services.json` on the building machine (secrets folder).
+**Gates:** backend ruff ✓, pytest 323 ✓ (local throwaway Postgres) · android spotlessCheck lint testDebugUnitTest assembleDebug ✓ (also built without the Firebase file) · web lint, typecheck, vitest 46, build ✓ · reviewed by agy ✓, codex ✓ (3 P0 fixed; parent round 2: items 1 and 2 fixed, 3 and 4 with the parent on #56) (decision in docs/reviews/2026-12-06-p22-pr-decision.md)
+**Blockers / questions for Daivik:** migration 0007 is not applied to the shared Supabase (the parent coordinates it on #56). The S24 build needs `google-services.json` on the building machine (secrets folder).
 
 ---
 

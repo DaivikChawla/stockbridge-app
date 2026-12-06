@@ -30,7 +30,7 @@ from tests.demo_ids import (
     SHARMA_OWNER,
 )
 
-ALLOWED_DATA = {"type", "seq", "route_id", "entity", "entity_id", "deep_link", "shop_id"}
+ALLOWED_DATA = {"type", "seq", "route_id", "entity", "entity_id", "deep_link", "shop_id", "user_id"}
 
 
 class FakeSender:
@@ -132,6 +132,9 @@ async def test_push_reaches_only_the_addressed_shop(seeded, client, login):
         [p] = sender.sent
         assert p.token == tok("bansal") and set(p.data) == ALLOWED_DATA
         assert p.data["deep_link"] == f"stockbridge://shop/{BANSAL}/requests/req-1"
+        async with sessionmaker()() as s:  # addressed to the recipient login, so another login on the phone drops it
+            bansal_owner = (await s.exec(select(AppUser).where(AppUser.phone == BANSAL_OWNER))).one()
+        assert p.data["user_id"] == str(bansal_owner.id)
         assert p.data["seq"] == str(ev.seq) and all(isinstance(v, str) for v in p.data.values())
 
         # A socket-only type: no push.

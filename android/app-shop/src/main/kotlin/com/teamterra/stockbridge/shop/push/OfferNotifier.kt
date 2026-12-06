@@ -156,12 +156,12 @@ class OfferNotifier(private val context: Context) {
             ticket.into(
                 Intent(context, OfferActionReceiver::class.java)
                     .setAction(which)
-                    .setData(Uri.parse("stockbridge-action://offer/${Uri.encode(ticket.requestId)}"))
+                    .setData(Uri.parse(actionKey(ticket, which)))
             )
         val pending =
             PendingIntent.getBroadcast(
                 context,
-                "${ticket.requestId}:$which".hashCode(),
+                actionKey(ticket, which).hashCode(),
                 intent,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
@@ -179,6 +179,22 @@ class OfferNotifier(private val context: Context) {
 
         /** One id for all; the tag (the full offer or sale id) tells notifications apart. */
         private const val ID = 1
+
+        /**
+         * An action's identity: the offer, the action and the login it was issued to (server, shop, user, token
+         * digest). A button shown to one login is never the same PendingIntent as one shown to another, so
+         * FLAG_UPDATE_CURRENT can never move a retained button's ticket to a new login.
+         */
+        fun actionKey(ticket: OfferTicket, which: String): String = buildString {
+            append("stockbridge-action://offer/").append(enc(ticket.requestId))
+            append('/').append(enc(which))
+            append("?server=").append(enc(ticket.alert.baseUrl))
+            append("&shop=").append(enc(ticket.alert.shopId))
+            append("&user=").append(enc(ticket.alert.userId))
+            append("&login=").append(enc(ticket.alert.login))
+        }
+
+        private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
 
         fun link(shopId: String, kind: String, id: String): Uri = Uri.parse("stockbridge://shop/$shopId/$kind/$id")
     }

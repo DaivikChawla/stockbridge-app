@@ -69,7 +69,14 @@ class OfferActionReceiver : BroadcastReceiver() {
                         ActionOutcome.Changed -> context.getString(R.string.notif_changed)
                         ActionOutcome.OpenApp -> context.getString(R.string.notif_open_app)
                     }
-                notifier.showResult(ticket.requestId, ticket.alert.shopId, text)
+                // A result only for the login the button was issued to; otherwise its notification just goes.
+                notifier.posting {
+                    if (actions.stillSignedIn(ticket)) {
+                        notifier.showResult(ticket.requestId, ticket.alert.shopId, text)
+                    } else {
+                        notifier.cancel(ticket.requestId)
+                    }
+                }
             } finally {
                 pending.finish()
             }
