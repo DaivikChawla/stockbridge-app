@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-06 13:42 · p30 dashboard polish, shell, sign-in, delivery and Settings · Daivik's Mac (Claude Code, autopilot W)
-**Branch / PR:** p30-dashboard-polish · PR to follow
+**Branch / PR:** p30-dashboard-polish · #67
 **Done:**
 - **Weekly figure, honest:** the overview counted moves in a Monday-to-Sunday week, so after a Sunday run it showed ₹0 while the book showed ₹4,655 (the van is Tuesday). Now "Agreed to move, next 7 days" over the route's today + 6 days, with the dates in words, "at what the receiving shops pay", and the part resting on Simulated yeses shown apart (`lib/twin.ts` `kpis`, `nextSevenDays`).
 - **API (additive):** `MoveOut.simulated` from the write-time `move.approved` audit row (ADR-025), the same on `/moves` and cycle detail (`moves_out()`); the `stop.failed` audit detail also carries shop, route and van day. Contract, web types and Android models regenerated.
