@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -79,7 +80,10 @@ constructor(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), BillsUi())
 
     init {
-        refresh()
+        // Load for the shop signed in now, and again whenever it changes (sign-in finishing, another shop).
+        viewModelScope.launch {
+            counter.state.map { it.shopId }.distinctUntilChanged().collect { if (it != null) refresh() }
+        }
         viewModelScope.launch {
             realtime.events.collect { e ->
                 if (e.type == EventType.SALE_SAVED || e.type == EventType.SALE_UPDATED || e.type == EventType.SALE_NEEDS_ANSWER) refresh()
@@ -187,22 +191,27 @@ constructor(
 
     // ---------------------------------------------------------------- the one-tap answer
 
-    /** Shown as chosen at once; sent after the undo window. */
-    fun answer(line: Int?, itemId: String) {
+    /** A pack: shown as chosen at once; sent after the undo window. */
+    fun answer(line: Int?, itemId: String) = send(itemId, SaleAnswer(line = line, itemId = itemId))
+
+    /** "Yes, this is the bill" or "Not this bill" on a confirm question, with the same undo window. */
+    fun confirm(yes: Boolean) = send(if (yes) CHOSE_YES else CHOSE_NO, SaleAnswer(confirm = yes))
+
+    private fun send(chosen: String, answer: SaleAnswer) {
         val sale = local.value.sale ?: return
-        local.update { it.copy(chosen = itemId) }
+        local.update { it.copy(chosen = chosen, problem = null) }
         answerJob?.cancel()
         answerJob =
             viewModelScope.launch {
                 delay(CounterRules.UNDO_MS)
-                val key = UUID.nameUUIDFromBytes("answer|$saleId|${sale.version}|$itemId".toByteArray()).toString()
-                when (val r = api.answer(saleId, SaleAnswer(line = line, itemId = itemId, version = sale.version), key)) {
+                val body = answer.copy(version = sale.version)
+                val key = UUID.nameUUIDFromBytes("answer|$saleId|${sale.version}|$chosen".toByteArray()).toString()
+                when (val r = api.answer(saleId, body, key)) {
                     is ApiResult.Ok -> local.update { it.copy(sale = r.value, chosen = null) }
 
                     is ApiResult.Failure -> {
-                        local.update {
-                            it.copy(chosen = null, problem = if (r.error.offline()) EditProblem.Offline else EditProblem.Changed)
-                        }
+                        val p = editProblem(r.error).let { if (it == EditProblem.NotEditable) EditProblem.Changed else it }
+                        local.update { it.copy(chosen = null, problem = p) }
                         reload()
                     }
                 }
@@ -225,7 +234,10 @@ constructor(
 
     fun cancelEdit() = local.update { it.copy(editing = null, problem = null) }
 
-    fun editDraft(change: (ManualDraft) -> ManualDraft) = local.update { u -> u.editing?.let { u.copy(editing = change(it), problem = null) } ?: u }
+    fun editDraft(change: (ManualDraft) -> ManualDraft) = local.update { u ->
+        u.editing?.let { u.copy(editing = change(it), problem = null) }
+            ?: u
+    }
 
     /** Sends the change with the version the owner saw; a cash bill sends the new total they saw. */
     fun saveEdit() {
@@ -244,15 +256,22 @@ constructor(
             )
         local.update { it.copy(saving = true, problem = null) }
         viewModelScope.launch {
-            val key = UUID.nameUUIDFromBytes("edit|$saleId|${sale.version}|${draft.id}".toByteArray()).toString()
+            // One key per exact change: other items after a refusal are a new request, not a replay.
+            val items = body.items.joinToString(",") { "${it.itemId}x${it.qty}" }
+            val key = UUID.nameUUIDFromBytes(
+                "edit|$saleId|${sale.version}|${draft.id}|$items|${body.confirmedTotalPaise}".toByteArray()
+            ).toString()
             when (val r = api.editSale(saleId, body, key)) {
                 is ApiResult.Ok -> local.update { it.copy(sale = r.value, editing = null, saving = false) }
 
                 is ApiResult.Failure -> {
                     val p = editProblem(r.error)
-                    // The draft is kept, so the owner can look again; a changed bill is read again.
-                    local.update { it.copy(saving = false, problem = p) }
-                    if (p == EditProblem.Changed || p == EditProblem.WindowClosed || p == EditProblem.NotEditable) reload()
+                    // A bill that changed or can no longer be changed leaves the editor: the owner looks at the bill as
+                    // it is now before trying again, so an old draft never overwrites a newer bill. Otherwise the
+                    // draft stays for a fix (items that don't add up, offline).
+                    val leave = p == EditProblem.Changed || p == EditProblem.WindowClosed || p == EditProblem.NotEditable
+                    local.update { it.copy(saving = false, problem = p, editing = if (leave) null else it.editing) }
+                    if (leave) reload()
                 }
             }
         }
@@ -262,6 +281,9 @@ constructor(
         const val STOP_MS = 5_000L
     }
 }
+
+const val CHOSE_YES = "yes"
+const val CHOSE_NO = "no"
 
 internal fun editProblem(e: ApiError): EditProblem = when {
     e.offline() -> EditProblem.Offline

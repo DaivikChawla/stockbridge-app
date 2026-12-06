@@ -45,7 +45,8 @@ class ManualMicTest {
     fun noServerYesNoMic() = runTest {
         val engine = Engine("do maggi")
         val states = mutableListOf<MicState>()
-        val mic = ManualMic(backgroundScope, { MicStart.Blocked(StopReason.NoConsent) }, { true }, { engine }, { states += it }, {})
+        val mic =
+            ManualMic(backgroundScope, { MicStart.Blocked(StopReason.NoConsent) }, { true }, { engine }, { states += it }, { _, _ -> })
         mic.press()
         runCurrent()
         assertEquals(0, engine.opened)
@@ -56,7 +57,7 @@ class ManualMicTest {
     fun releasedWhileTheServerIsAskedTheMicNeverOpens() = runTest {
         val engine = Engine("do maggi")
         val answer = CompletableDeferred<MicStart>()
-        val mic = ManualMic(backgroundScope, { answer.await() }, { true }, { engine }, {}, {})
+        val mic = ManualMic(backgroundScope, { answer.await() }, { true }, { engine }, {}, { _, _ -> })
         mic.press()
         runCurrent()
         mic.release()
@@ -68,7 +69,7 @@ class ManualMicTest {
     @Test
     fun aNewSessionAfterTheYesNeverOpensTheMic() = runTest {
         val engine = Engine("do maggi")
-        val mic = ManualMic(backgroundScope, { MicStart.Allowed(ticket) }, { false }, { engine }, {}, {})
+        val mic = ManualMic(backgroundScope, { MicStart.Allowed(ticket) }, { false }, { engine }, {}, { _, _ -> })
         mic.press()
         runCurrent()
         assertEquals(0, engine.opened)
@@ -79,7 +80,7 @@ class ManualMicTest {
         val engine = Engine("do maggi aur ek lays")
         val heard = mutableListOf<String>()
         val states = mutableListOf<MicState>()
-        val mic = ManualMic(backgroundScope, { MicStart.Allowed(ticket) }, { true }, { engine }, { states += it }, { heard += it })
+        val mic = ManualMic(backgroundScope, { MicStart.Allowed(ticket) }, { true }, { engine }, { states += it }, { w, _ -> heard += w })
         mic.press()
         runCurrent()
         assertEquals(1, engine.opened)

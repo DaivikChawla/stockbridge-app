@@ -59,4 +59,9 @@
     <string name="bills_problem_not_editable">यह बिल अभी नहीं बदल सकता।</string>
     <string name="bills_problem_offline">बिल बदलने के लिए इंटरनेट जोड़ें।</string>
     <string name="bills_problem_failed">बदलाव सेव नहीं हुआ। फिर कोशिश करें।</string>
+    <string name="bills_retry">फिर कोशिश करें</string>
+    <string name="bills_on_khata">खाते में · %1$s</string>
+    <string name="bills_ask_confirm">यह सामान %1$s का होता है। क्या यही बिल है?</string>
+    <string name="bills_confirm_yes">हाँ, यही बिल है</string>
+    <string name="bills_confirm_no">यह बिल नहीं</string>
 </resources>

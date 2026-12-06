@@ -40,7 +40,7 @@ class ManualMic(
     private val isCurrent: suspend (AlertTicket) -> Boolean,
     private val newEngine: () -> OneShotEngine,
     private val onState: (MicState) -> Unit,
-    private val onWords: (String) -> Unit
+    private val onWords: (String, AlertTicket) -> Unit
 ) {
     private var held = false
     private var ticket: AlertTicket? = null
@@ -123,7 +123,8 @@ class ManualMic(
         } finally {
             if (engine === e) engine = null
         }
-        words?.let(onWords)
+        // The words go on only under the session and shop the mic's yes was for.
+        words?.let { if (isCurrent(t)) onWords(it, t) }
         onState(stopped?.let { MicState.Blocked(it) } ?: MicState.Idle)
     }
 

@@ -14,6 +14,7 @@ android {
 dependencies {
     implementation(projects.core.ui)
     implementation(projects.feature.counter)
+    implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)

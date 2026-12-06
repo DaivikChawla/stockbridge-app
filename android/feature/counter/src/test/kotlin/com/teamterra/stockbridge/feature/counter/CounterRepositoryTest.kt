@@ -498,6 +498,40 @@ class CounterRepositoryTest {
     }
 
     @Test
+    fun aLateAlertClosedAsCashIsConsumedNotOfferedToTheNextCustomer() = runTest {
+        val repo = repository()
+        runCurrent()
+        val late = handedOff(repo)
+        answer =
+            {
+                respondJson(
+                    StockbridgeJson.encodeToString(SaleOut.serializer(), Samples.sale("cash_confirmed", paid = null)),
+                    HttpStatusCode.Created
+                )
+            }
+        repo.saveManual(draft(late), ManualClose.Cash(31300))
+        assertNull(repo.state.value.handoff)
+        assertNull(repo.paymentForManual())
+    }
+
+    @Test
+    fun aRetryOfTheSameManualBillSendsTheSameKeyAndBody() = runTest {
+        val repo = repository()
+        runCurrent()
+        offline = true
+        val d = draft(ManualPayment.Typed(31300)).copy(stampedAt = 1_000)
+        repo.saveManual(d, ManualClose.Upi)
+        advanceTimeBy(5_000)
+        repo.saveManual(d, ManualClose.Upi)
+        val (a, b) = dao.rows.value
+        assertEquals(a.idempotencyKey, b.idempotencyKey)
+        assertEquals(a.bodyJson, b.bodyJson)
+        // Other items are another request, with another key.
+        repo.saveManual(d.add("parle_g_10"), ManualClose.Upi)
+        assertNotEquals(a.idempotencyKey, dao.rows.value.last().idempotencyKey)
+    }
+
+    @Test
     fun aWaitingPaymentTakenByAutoFirstSaysSo() = runTest {
         val repo = repository()
         runCurrent()

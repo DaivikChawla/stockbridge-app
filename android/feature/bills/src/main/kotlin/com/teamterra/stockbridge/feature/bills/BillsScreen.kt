@@ -1,5 +1,6 @@
 package com.teamterra.stockbridge.feature.bills
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -58,6 +59,7 @@ import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.model.api.SaleOut
 import com.teamterra.stockbridge.core.ui.SbTopBar
 import com.teamterra.stockbridge.feature.counter.data.BasketLine
+import com.teamterra.stockbridge.feature.counter.data.Question
 import com.teamterra.stockbridge.feature.counter.data.parseQuestion
 import com.teamterra.stockbridge.feature.counter.ui.BasketChit
 import com.teamterra.stockbridge.feature.counter.ui.ChitState
@@ -67,6 +69,7 @@ import com.teamterra.stockbridge.feature.counter.ui.OneTapOption
 import com.teamterra.stockbridge.feature.counter.ui.OneTapQuestion
 import com.teamterra.stockbridge.feature.counter.ui.QtyLine
 import com.teamterra.stockbridge.feature.counter.ui.ShopZone
+import com.teamterra.stockbridge.feature.counter.ui.UndoLine
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -102,7 +105,8 @@ fun BillsContent(ui: BillsUi, onRange: (BillRange) -> Unit, onRetry: () -> Unit,
         when {
             ui.load == Load.Loading && ui.summary.days.isEmpty() -> LoadingState()
 
-            ui.load == Load.Failed -> ErrorState(
+            // Bills waiting on this phone still show when the server can't be read (the offline demo).
+            ui.load == Load.Failed && ui.summary.days.isEmpty() -> ErrorState(
                 stringResource(R.string.bills_error_title),
                 stringResource(R.string.bills_error_body),
                 onRetry = onRetry
@@ -114,7 +118,19 @@ fun BillsContent(ui: BillsUi, onRange: (BillRange) -> Unit, onRetry: () -> Unit,
                 icon = DsR.drawable.sb_ic_receipt_long
             )
 
-            else -> BillList(ui, openBill)
+            else -> {
+                if (ui.load == Load.Failed) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.bills_error_title),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        StockbridgeButton(stringResource(R.string.bills_retry), onRetry, kind = ButtonKind.Text)
+                    }
+                }
+                BillList(ui, openBill)
+            }
         }
     }
 }
@@ -242,6 +258,8 @@ fun BillDetailContent(ui: BillDetailUi, vm: BillDetailViewModel?, onBack: () -> 
     val spacing = StockbridgeTheme.spacing
     val sale = ui.sale
     val title = sale?.let { s -> parseInstant(s.clientCreatedAt)?.let { stringResource(R.string.bills_detail_title, clock(it)) } }
+    // Predictive back while changing the bill leaves the editor, not the bill.
+    BackHandler(enabled = ui.editing != null) { vm?.cancelEdit() }
     Column(Modifier.fillMaxSize().ledgerPaper()) {
         SbTopBar(
             title ?: stringResource(R.string.bills_title),
@@ -301,8 +319,24 @@ private fun Detail(ui: BillDetailUi, sale: SaleOut, vm: BillDetailViewModel?) {
             stringResource(R.string.bills_check_note, formatRupees(sale.totalPaise.toLong()), formatRupees((sale.paidPaise ?: 0).toLong()))
         )
     }
-    // A bill waiting for the owner: the shared one-tap question.
-    sale.question?.let(::parseQuestion)?.takeIf { it.options.isNotEmpty() }?.let { q ->
+    // A bill waiting for the owner: the shared one-tap question, or yes / no on the bill that adds up.
+    val question = sale.question?.let(::parseQuestion)
+    if (question?.kind == Question.Kind.Confirm) {
+        RedHand(stringResource(R.string.bills_ask_confirm, formatRupees((sale.paidPaise ?: 0).toLong())))
+        val bill = question.bill.map { BasketLine(it.itemId, it.qty, it.pricePaise, differs = false) }
+        BasketChit(stringResource(R.string.bills_items), bill, ui::label, ChitState.Open, null)
+        if (ui.chosen == null) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
+                StockbridgeButton(stringResource(R.string.bills_confirm_yes), {
+                    vm?.confirm(true)
+                }, confirms = true, modifier = Modifier.testTag("confirm-yes"))
+                StockbridgeButton(stringResource(R.string.bills_confirm_no), { vm?.confirm(false) }, kind = ButtonKind.Outlined)
+            }
+        } else {
+            UndoLine(seconds = UNDO_SECONDS, onUndo = { vm?.undoAnswer() }, key = ui.chosen)
+        }
+    }
+    question?.takeIf { it.kind == Question.Kind.Pack && it.options.isNotEmpty() }?.let { q ->
         OneTapQuestion(
             question = q.heard?.let { stringResource(R.string.bills_ask_pack, it) } ?: stringResource(R.string.bills_ask_pack_unknown),
             options = q.options.map { OneTapOption(it.itemId, ui.label(it.itemId), it.pricePaise) },
@@ -404,7 +438,8 @@ private fun Editor(ui: BillDetailUi, vm: BillDetailViewModel?) {
                 stringResource(R.string.bills_save)
             },
             { vm?.saveEdit() },
-            enabled = draft.lines.isNotEmpty() && !ui.saving,
+            // A cash bill is confirmed at the total shown: no total, no Save.
+            enabled = draft.lines.isNotEmpty() && !ui.saving && (!cash || total != null),
             confirms = true,
             modifier = Modifier.fillMaxWidth().testTag("save-edit")
         )
@@ -435,7 +470,7 @@ private fun ProblemTag(p: EditProblem, sale: SaleOut) {
 private fun paidBy(sale: SaleOut): String {
     val at = parseInstant(sale.clientCreatedAt)?.let(::clock).orEmpty()
     return when (sale.paymentSource) {
-        "cash" -> stringResource(R.string.bills_paid_cash, at)
+        "cash" -> if (sale.onKhata) stringResource(R.string.bills_on_khata, at) else stringResource(R.string.bills_paid_cash, at)
 
         else -> sale.upiApp?.let { stringResource(R.string.bills_paid_by_app, appLabel(it), at) }
             ?: stringResource(R.string.bills_paid_by, at)
@@ -485,5 +520,7 @@ private fun dayName(day: LocalDate, today: LocalDate): String = when (day) {
 
 private val clockFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a")
 private val dayFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM")
+
+private const val UNDO_SECONDS = 5
 
 internal fun clock(at: Instant): String = clockFormat.format(at.atZone(ShopZone)).lowercase()

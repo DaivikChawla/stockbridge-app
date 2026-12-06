@@ -192,6 +192,8 @@ fun CounterRoute(nav: CounterNav, vm: CounterViewModel = hiltViewModel()) {
             Header(ui, controls, nav, vm)
             GateCards(gates.copy(manual = false), controls, nav)
             HintLine(ui, vm)
+            // An alert that needs the owner's yes must not sit unseen while Manual is open.
+            ui.counter.unverified?.let { ConfirmPayment(it.amountPaise, appName(it.app.wire), vm) }
         })
         return
     }

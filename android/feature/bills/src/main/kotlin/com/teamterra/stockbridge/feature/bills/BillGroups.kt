@@ -3,6 +3,7 @@ package com.teamterra.stockbridge.feature.bills
 import com.teamterra.stockbridge.core.data.outbox.OutboxEntity
 import com.teamterra.stockbridge.core.data.outbox.OutboxKind
 import com.teamterra.stockbridge.core.data.outbox.OutboxState
+import com.teamterra.stockbridge.core.model.api.CounterClose
 import com.teamterra.stockbridge.core.model.api.ManualSaleIn
 import com.teamterra.stockbridge.core.model.api.SaleOut
 import com.teamterra.stockbridge.core.network.StockbridgeJson
@@ -67,13 +68,21 @@ fun rowOf(sale: SaleOut): BillRow? {
 fun rowOf(entry: OutboxEntity): BillRow? {
     if (entry.kind != OutboxKind.Sale || entry.state == OutboxState.Sent) return null
     val body = runCatching { StockbridgeJson.decodeFromString(ManualSaleIn.serializer(), entry.bodyJson) }.getOrNull()
+    // An Auto cash close queued offline has another shape: its total is the amount.
+    val close = if (body ==
+        null
+    ) {
+        runCatching { StockbridgeJson.decodeFromString(CounterClose.serializer(), entry.bodyJson) }.getOrNull()
+    } else {
+        null
+    }
     val at = body?.clientCreatedAt?.let(::parseInstant) ?: Instant.ofEpochMilli(entry.createdAt)
     return BillRow(
         id = "outbox-${entry.id}",
         day = at.atZone(ShopZone).toLocalDate(),
         at = at,
         itemIds = body?.items.orEmpty().map { it.itemId to it.qty },
-        amountPaise = body?.paidPaise?.toLong(),
+        amountPaise = body?.paidPaise?.toLong() ?: body?.confirmedTotalPaise?.toLong() ?: close?.totalPaise?.toLong(),
         status = if (entry.state == OutboxState.Pending) BillStatus.Waiting else BillStatus.CouldNotSend,
         source = body?.paymentSource ?: "cash",
         simulated = body?.paymentSource == "simulated_upi"

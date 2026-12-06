@@ -864,17 +864,11 @@ class CounterRepository(
             if (!still(late.ticket)) return dropLate(late)
         }
         val body = manualBody(shop, draft, close) ?: return ManualSave.Failed(CounterProblem.ServerError)
-        val key = UUID.nameUUIDFromBytes("manual|$shop|${draft.id}".toByteArray()).toString()
+        // One key per exact request: a retry of the same bill (same items, close and time) is the same bill.
+        val key = UUID.nameUUIDFromBytes("manual|$shop|${draft.id}|${json(body)}".toByteArray()).toString()
         return when (val r = api.createSale(body, key)) {
             is ApiResult.Ok -> {
-                late?.let { dispatch(CounterEvent.HandoffDone(it.hash)) }
-                (draft.payment as? ManualPayment.Waiting)?.let {
-                    if (mutable.value.payment?.paymentId ==
-                        it.paymentId
-                    ) {
-                        dispatch(CounterEvent.NextCustomer)
-                    }
-                }
+                consumed(draft)
                 if (r.value.status in SAVED) loadShelf(shop)
                 ManualSave.Saved(r.value)
             }
@@ -895,7 +889,12 @@ class CounterRepository(
 
         e.isNetwork() -> {
             val row = outbox.enqueue(OutboxKind.Sale, CounterApi.SALES_PATH, json(body), OutboxScope.shop(shop), idempotencyKey = key)
-            if (row != null) ManualSave.Queued else ManualSave.Failed(CounterProblem.ServerError)
+            if (row != null) {
+                consumed(draft)
+                ManualSave.Queued
+            } else {
+                ManualSave.Failed(CounterProblem.ServerError)
+            }
         }
 
         e is ApiError.Http && e.code == "payment_used" -> {
@@ -913,6 +912,18 @@ class CounterRepository(
         }
     }
 
+    /**
+     * The bill is made (or queued): the payment it carried is used. A late alert is consumed even when the owner closed
+     * the bill as cash, and a waiting payment leaves the counter, so neither is offered to the next customer.
+     */
+    private fun consumed(draft: ManualDraft) {
+        when (val p = draft.payment) {
+            is ManualPayment.Late -> dispatch(CounterEvent.HandoffDone(p.hash))
+            is ManualPayment.Waiting -> if (mutable.value.payment?.paymentId == p.paymentId) dispatch(CounterEvent.NextCustomer)
+            else -> Unit
+        }
+    }
+
     private fun dropLate(late: ManualPayment.Late): ManualSave {
         dispatch(CounterEvent.HandoffDone(late.hash))
         return ManualSave.PaymentDropped
@@ -925,7 +936,7 @@ class CounterRepository(
 
     private fun manualBody(shop: String, draft: ManualDraft, close: ManualClose): ManualSaleIn? {
         val items = draft.lines.map { ManualItem(it.itemId, it.qty) }
-        val created = iso(clock())
+        val created = iso(draft.stampedAt ?: clock())
         return when (close) {
             is ManualClose.Cash -> ManualSaleIn(
                 shopId = shop,

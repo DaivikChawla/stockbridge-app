@@ -57,7 +57,10 @@ class HoldToTalkEngine(private val context: Context, private val languageTag: St
             }
         recognizer.setRecognitionListener(
             object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) = Unit
+                // "Speak now" only once the recognizer is really listening, so the first words are not clipped.
+                override fun onReadyForSpeech(params: Bundle?) {
+                    trySend(SpeechEvent.Ready(if (onDevice) EngineLabel.OnDevice else EngineLabel.PhoneService))
+                }
 
                 override fun onBeginningOfSpeech() {
                     trySend(SpeechEvent.Speaking(true))
@@ -95,7 +98,6 @@ class HoldToTalkEngine(private val context: Context, private val languageTag: St
                 override fun onEvent(eventType: Int, params: Bundle?) = Unit
             }
         )
-        trySend(SpeechEvent.Ready(if (onDevice) EngineLabel.OnDevice else EngineLabel.PhoneService))
         recognizer.startListening(intent)
         awaitClose {
             active = null

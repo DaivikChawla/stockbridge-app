@@ -2,6 +2,8 @@ package com.teamterra.stockbridge.feature.counter.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -253,6 +255,9 @@ private fun SayTile(ui: ManualUi, actions: ManualActions, modifier: Modifier) {
     val enabled = !ui.autoListening && ui.micConsent
     val listening = ui.mic is MicState.Listening || ui.mic == MicState.Checking
     val hint = stringResource(R.string.manual_say_hint)
+    // Android's own mic permission is asked on the first hold; the server's consent is asked by the mic gate.
+    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val granted = { context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED }
     Column(
         modifier
             .heightIn(min = tileMin())
@@ -261,7 +266,11 @@ private fun SayTile(ui: ManualUi, actions: ManualActions, modifier: Modifier) {
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 detectTapGestures(onPress = {
-                    actions.holdStart(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+                    if (!granted()) {
+                        askMic.launch(Manifest.permission.RECORD_AUDIO)
+                        return@detectTapGestures
+                    }
+                    actions.holdStart(true)
                     tryAwaitRelease()
                     actions.holdEnd()
                 })
@@ -269,6 +278,17 @@ private fun SayTile(ui: ManualUi, actions: ManualActions, modifier: Modifier) {
             .semantics(mergeDescendants = true) {
                 role = Role.Button
                 contentDescription = hint
+                // TalkBack and Switch Access can't hold: a double tap starts listening, the next one stops it.
+                if (enabled) {
+                    onClick {
+                        when {
+                            !granted() -> askMic.launch(Manifest.permission.RECORD_AUDIO)
+                            listening -> actions.holdEnd()
+                            else -> actions.holdStart(true)
+                        }
+                        true
+                    }
+                }
             }
             .padding(spacing.s)
             .testTag("say-items"),

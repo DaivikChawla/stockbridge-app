@@ -150,7 +150,9 @@ constructor(
         }
     }
 
-    private fun edit(change: (ManualDraft) -> ManualDraft) = local.update { it.copy(draft = change(it.draft), undo = null) }
+    private fun edit(change: (ManualDraft) -> ManualDraft) = local.update {
+        it.copy(draft = change(it.draft).copy(stampedAt = null), undo = null)
+    }
 
     override fun tap(itemId: String) = edit { it.add(itemId) }
 
@@ -199,7 +201,11 @@ constructor(
     override fun confirmCash(khataLabel: String?) {
         // Prices live in the shop's catalogue, merged into [ui]; the local state has none.
         val u = ui.value
-        val total = u.draft.totalPaise(u::priceOf) ?: return
+        val total = u.draft.totalPaise(u::priceOf)
+        if (total == null) {
+            local.update { it.copy(step = ManualStep.Building, notice = ManualSave.TotalChanged) }
+            return
+        }
         save(ManualClose.Cash(total, khataLabel))
     }
 
@@ -213,7 +219,8 @@ constructor(
 
     override fun holdStart(hasPermission: Boolean) {
         hasMic = hasPermission
-        if (local.value.autoListening) return
+        // One mic owner: Auto's listening state lives in the combined [ui], not in the local state.
+        if (ui.value.autoListening || !ui.value.micConsent) return
         local.update { it.copy(unread = null) }
         mic.press()
     }
@@ -223,9 +230,10 @@ constructor(
     private fun save(close: ManualClose) {
         val u = local.value
         if (u.step == ManualStep.Saving) return
-        local.update { it.copy(step = ManualStep.Saving, notice = null) }
+        val draft = u.draft.copy(stampedAt = u.draft.stampedAt ?: System.currentTimeMillis())
+        local.update { it.copy(step = ManualStep.Saving, notice = null, draft = draft) }
         viewModelScope.launch {
-            val result = repository.saveManual(u.draft, close)
+            val result = repository.saveManual(draft, close)
             local.update {
                 when (result) {
                     is ManualSave.Saved, ManualSave.Queued, is ManualSave.PaymentTaken -> it.copy(step = ManualStep.Done(result))
@@ -239,8 +247,9 @@ constructor(
         }
     }
 
-    private fun heard(words: String) {
+    private fun heard(words: String, ticket: com.teamterra.stockbridge.feature.counter.data.AlertTicket) {
         viewModelScope.launch {
+            if (!repository.isCurrent(ticket)) return@launch
             when (val r = repository.parseSpoken(words)) {
                 is ApiResult.Ok -> {
                     val lines: List<ParsedLineOut> = r.value.lines

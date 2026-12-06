@@ -39,7 +39,9 @@ data class ManualDraft(
     val id: String,
     val lines: List<DraftLine> = emptyList(),
     val asking: List<ParsedLineOut> = emptyList(),
-    val payment: ManualPayment? = null
+    val payment: ManualPayment? = null,
+    /** The bill's time, fixed at the first Save, so a retry sends the very same request. */
+    val stampedAt: Long? = null
 ) {
     val isEmpty: Boolean get() = lines.isEmpty() && asking.isEmpty()
 
