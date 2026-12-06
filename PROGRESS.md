@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-06 15:00 · p21 shop Manual mode, one-tap, cash, bills · Parv's Mac (Claude Code, autopilot A)
-**Branch / PR:** p21-shop-manual-bills · #PR (open, not merged)
+**Branch / PR:** p21-shop-manual-bills · #66 (open, not merged)
 **Done:**
 - **Backend (additive; migration 0006, not applied to Supabase):**
   - `GET /v1/shops/{id}/top-items`: the 12 most-sold items over the 30 days before today (IST), so the tiles stay put for the day; padded from the catalogue.
