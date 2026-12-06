@@ -205,11 +205,13 @@ private fun Summary(day: RouteDay) {
     val s = day.summary
     PaperChit {
         Text(
-            listOf(
-                pluralStringResource(R.plurals.rt_stops, s.stops, s.stops),
-                pluralStringResource(R.plurals.rt_pickups, s.pickUps, s.pickUps),
-                pluralStringResource(R.plurals.rt_drops, s.drops, s.drops)
-            ).joinToString(stringResource(R.string.rt_item_sep)),
+            joinWords(
+                listOf(
+                    pluralStringResource(R.plurals.rt_stops, s.stops, s.stops),
+                    pluralStringResource(R.plurals.rt_pickups, s.pickUps, s.pickUps),
+                    pluralStringResource(R.plurals.rt_drops, s.drops, s.drops)
+                )
+            ),
             style = MaterialTheme.typography.titleMedium
         )
         Spacer(Modifier.padding(top = spacing.s))

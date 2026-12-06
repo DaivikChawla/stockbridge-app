@@ -107,9 +107,15 @@ fun actionIcon(action: StopAction): Int = if (action ==
 
 @Composable
 private fun itemsText(visit: Visit): String {
-    val sep = stringResource(R.string.rt_item_sep)
     val parts = visit.items.map { stringResource(R.string.rt_item, it.qty, it.name) }
-    return parts.joinToString(sep)
+    return joinWords(parts)
+}
+
+/** "a, b, c" with the separator from resources (a bare ", " resource loses its space). */
+@Composable
+fun joinWords(parts: List<String>): String {
+    val join = stringResource(R.string.rt_join)
+    return parts.reduceOrNull { acc, p -> join.format(acc, p) }.orEmpty()
 }
 
 /** The status tag for a row: word, icon and colour (never colour alone). Changes win over Later. */
@@ -210,10 +216,11 @@ fun VisitRow(
 @Composable
 fun ActionText(visit: Visit, muted: Boolean) {
     val spacing = StockbridgeTheme.spacing
-    val color = if (muted) StockbridgeTheme.colors.inkSoft else StockbridgeTheme.colors.inkSoft
+    val color = if (muted) StockbridgeTheme.colors.inkSoft else MaterialTheme.colorScheme.onSurfaceVariant
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
         Icon(painterResource(actionIcon(visit.action)), contentDescription = null, tint = color, modifier = Modifier.size(ICON))
-        val change = visit.change as? StopChange.Count
+        // The struck number is the old total; it reads right only next to a single line.
+        val change = (visit.change as? StopChange.Count)?.takeIf { visit.items.size == 1 }
         if (change == null) {
             Text(actionLine(visit), style = MaterialTheme.typography.bodyMedium, color = color)
         } else {

@@ -68,7 +68,7 @@
     <string name="rt_drop">Drop</string>
     <string name="rt_line" translatable="false">%1$s %2$s</string>
     <string name="rt_item" translatable="false">%1$d %2$s</string>
-    <string name="rt_item_sep" translatable="false">, </string>
+    <string name="rt_join" translatable="false">%1$s, %2$s</string>
     <string name="rt_row_a11y">Stop %1$d, %2$s. %3$s. %4$s</string>
 
     <!-- Map and list -->
