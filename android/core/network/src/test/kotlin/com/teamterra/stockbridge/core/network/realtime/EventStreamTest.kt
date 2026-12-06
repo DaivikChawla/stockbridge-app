@@ -3,6 +3,7 @@ package com.teamterra.stockbridge.core.network.realtime
 import com.teamterra.stockbridge.core.model.api.EventOut
 import com.teamterra.stockbridge.core.network.StockbridgeJson
 import com.teamterra.stockbridge.core.network.auth.SessionEvents
+import com.teamterra.stockbridge.core.network.auth.SignOut
 import com.teamterra.stockbridge.core.network.di.stockbridgeHttpClient
 import com.teamterra.stockbridge.core.testing.EventFixtures
 import com.teamterra.stockbridge.core.testing.FakeCursorStore
@@ -167,7 +168,7 @@ class EventStreamTest {
         conn.close(CloseCodes.SIGN_IN_AGAIN, "token_expired")
 
         assertEquals(StreamState.Stopped(StopReason.SignedOut), stream.awaitState { it is StreamState.Stopped })
-        assertEquals("ws_4401", signOut.await())
+        assertEquals(SignOut("ws_4401", "test-token"), signOut.await())
         job.join()
     }
 
@@ -285,5 +286,35 @@ class EventStreamTest {
         assertTrue(stream.awaitState { it is StreamState.Waiting } is StreamState.Waiting)
         third.nextMessage()
         job.cancel()
+    }
+
+    /** p18 review note: a handler that fails after Live must not reset the backoff, and repeats must show. */
+    @Test
+    fun aHandlerThatKeepsFailingOnOneEventBacksOffAndIsShown() = runBlocking {
+        val conns = List(4) { server.accept() }
+        val failing =
+            object : StreamHandler {
+                override suspend fun onSnapshot(target: StreamTarget, headSeq: Int) = Unit
+
+                override suspend fun onEvent(event: EventOut): Unit = error("can't apply ${event.seq}")
+
+                override suspend fun onReset() = Unit
+            }
+        val stream = stream()
+        val waits = Collections.synchronizedList(mutableListOf<StreamState.Waiting>())
+        val watcher = launch(Dispatchers.IO) { stream.state.collect { if (it is StreamState.Waiting) waits += it } }
+        val job = launch(Dispatchers.IO) { stream.run(target, failing) }
+        for (conn in conns.take(3)) {
+            conn.nextMessage()
+            conn.send(EventFixtures.ready(10), EventFixtures.event(11))
+        }
+        conns[3].nextMessage()
+        withTimeout(FakeStreamServer.TIMEOUT_MS) { while (waits.size < 3) kotlinx.coroutines.delay(5) }
+        job.cancel()
+        watcher.cancel()
+        val attempts = waits.map { it.attempt }
+        assertEquals(listOf(0, 1, 2), attempts.take(3)) // never reset to 0 after going live
+        assertEquals(listOf(false, false, true), waits.take(3).map { it.applyFailed })
+        assertNull(cursors.cursors[key]?.takeIf { it.seq > 10 }) // the event was never skipped
     }
 }

@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Asked only after the owner's microphone consent is saved (prompt 19); the counter service uses it (prompt 20). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Offers from the distributor as notifications (task 22). Asked in context on the Requests tab, never at launch. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".ShopApplication"
@@ -21,12 +23,33 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- A push opens an offer or a bill: stockbridge://shop/{shop}/requests/{id} (backend app/realtime/push.py). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="stockbridge" android:host="shop" />
+            </intent-filter>
         </activity>
+
+        <!-- FCM data messages (task 22): ids and a deep link only; details are read from the server. -->
+        <service
+            android:name=".push.ShopMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- Approve and Decline from the notification shade. Not exported: only this app's own PendingIntents reach it. -->
+        <receiver
+            android:name=".push.OfferActionReceiver"
+            android:exported="false" />
 
         <!--
             The UPI payment-alert listener (prompt 20). It reads an alert only from a UPI app, and only while the

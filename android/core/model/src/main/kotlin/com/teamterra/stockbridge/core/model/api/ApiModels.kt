@@ -48,6 +48,10 @@ data class AnswerCreate(
      */
     @SerialName("accepted_qty") val acceptedQty: Int,
     /**
+     * Only with a Decline (accepted_qty 0): why, from the app's optional chips
+     */
+    @SerialName("reason") val reason: String? = null,
+    /**
      * When the owner tapped, on the device (outbox)
      */
     @SerialName("answered_at") val answeredAt: String? = null,
@@ -853,6 +857,14 @@ data class RequestOut(
      * When the WhatsApp fallback went (Simulated: nothing is sent)
      */
     @SerialName("whatsapp_at") val whatsappAt: String? = null,
+    /**
+     * The owner's optional reason for a No
+     */
+    @SerialName("decline_reason") val declineReason: String? = null,
+    /**
+     * Drafts that came of this request (its move, or for a give the moves of its round and lot), only those this shop is party to
+     */
+    @SerialName("document_ids") val documentIds: List<String>? = null,
 )
 
 @Serializable

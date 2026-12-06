@@ -38,6 +38,11 @@ class KeystoreTokenStore(private val dataStore: DataStore<Preferences>) : TokenS
         dataStore.edit { it.remove(KEY) }
     }
 
+    /** DataStore runs each edit alone, so the compare and the remove can't be split by a new sign-in. */
+    override suspend fun clearIf(token: String) {
+        dataStore.edit { prefs -> if (prefs[KEY]?.let(::decrypt)?.token == token) prefs.remove(KEY) }
+    }
+
     private fun encrypt(plain: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())

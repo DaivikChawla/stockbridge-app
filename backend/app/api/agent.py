@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from agent.rules import shown_params
 from app.agent import service, worker
 from app.agent.service import Ctx
 from app.authz import ACCOUNTANT, ADMIN, DRIVER, OFFICE, OWNER, Principal, get_route, principal, sees_shop
@@ -26,6 +27,7 @@ from app.models.tables import (
     Answer,
     AppUser,
     AuditEvent,
+    Document,
     Move,
     Proposal,
     Route,
@@ -150,6 +152,7 @@ async def requests_out(session: AsyncSession, rows: Sequence[AskRow]) -> list[Re
     cycle_of = {pid: cid for pid, cid in (await session.exec(
         select(Proposal.id, Proposal.cycle_id).where(col(Proposal.id).in_(props)))).all()} if props else {}
     sim_lots = {(cycle_of.get(pid), lot) for pid, lot in sim_gives}
+    docs = await _request_documents(session, rows)
     out = []
     for r in rows:
         a, role = answers.get(r.id, (None, None))
@@ -157,7 +160,36 @@ async def requests_out(session: AsyncSession, rows: Sequence[AskRow]) -> list[Re
             and (cycle_of.get(r.proposal_id), r.lot_id) in sim_lots
         out.append(RequestOut.model_validate(r).model_copy(update={
             "accepted_qty": a.accepted_qty if a else None, "answered_at": a.answered_at if a else None,
+            "decline_reason": a.reason if a else None, "document_ids": docs.get(r.id, []),
+            "message_params": shown_params(r.kind, r.message_params),
             "simulated": (a is not None and role != Role.shop_owner) or carried_sim}))
+    return out
+
+
+async def _request_documents(session: AsyncSession, rows: Sequence[AskRow]) -> dict[uuid.UUID, list[uuid.UUID]]:
+    """Each request's drafts: a take's move; a give's moves of the same round and lot. Only drafts issued to the
+    asked shop itself (`shop_id`): a receiver gets its invoice, never the giver's credit note or clearance bill, whose
+    PDF names the giving shop (task 22 review)."""
+    answered = [r for r in rows if r.status in ("accepted", "partial")]
+    if not answered:
+        return {}
+    props = {r.proposal_id for r in answered}
+    moves = (await session.exec(select(Move.id, Move.proposal_id, Move.lot_id)
+                                .where(col(Move.proposal_id).in_(props)))).all()
+    move_ids = [m for m, _, _ in moves]
+    found = (await session.exec(select(Document).where(col(Document.move_id).in_(move_ids))
+                                .order_by(col(Document.created_at)))).all() if move_ids else []
+    by_move: dict[uuid.UUID, list[Document]] = {}
+    for d in found:
+        by_move.setdefault(d.move_id, []).append(d)  # type: ignore[arg-type]
+    out: dict[uuid.UUID, list[uuid.UUID]] = {}
+    for r in answered:
+        if r.kind == "take":
+            mine = [r.move_id] if r.move_id else []
+        else:
+            mine = [m for m, pid, lot in moves if pid == r.proposal_id and lot == r.lot_id]
+        out[r.id] = [d.id for m in mine for d in by_move.get(m, [])
+                     if d.shop_id == r.shop_id]
     return out
 
 
@@ -216,15 +248,28 @@ async def moves_out(session: AsyncSession, distributor_id: uuid.UUID, rows: Sequ
             responses=responses(401, 404))
 async def shop_requests(shop_id: uuid.UUID, status_: str | None = Query("pending", alias="status"),
                         p: Principal = Depends(principal)) -> RequestPage:
-    """The shop's inbox: what the agent is asking it. Only this shop's own requests and numbers."""
+    """The shop's inbox: what the agent is asking it. Only this shop's own requests and numbers. `status=all` (or
+    an empty value) lists every state, newest first: the app's past offers."""
     shop = await shop_for_own_data(p, shop_id)
     if p.role == ACCOUNTANT:
         raise not_found("shop")  # requests quote the shop's selling rate
     q = select(AskRow).where(AskRow.shop_id == shop.id)
-    if status_:
+    if status_ and status_ != "all":
         q = q.where(AskRow.status == status_)
     rows = (await p.session.exec(q.order_by(col(AskRow.created_at).desc()).limit(100))).all()
     return RequestPage(items=await requests_out(p.session, rows))
+
+
+@router.get("/requests/{request_id}", response_model=RequestOut, operation_id="get_request", tags=["requests"],
+            responses=responses(401, 404))
+async def get_request(request_id: uuid.UUID, p: Principal = Depends(principal)) -> RequestOut:
+    """One request, for a push notification or a deep link: the same access as the shop's inbox (its own owner and
+    counter helpers, and the office admin). The accountant gets 404 (requests quote the shop's selling rate)."""
+    req = await p.session.get(AskRow, request_id)
+    if req is None or req.distributor_id != p.distributor_id or p.role == ACCOUNTANT:
+        raise not_found("request")
+    await shop_for_own_data(p, req.shop_id)
+    return (await requests_out(p.session, [req]))[0]
 
 
 @router.post("/requests/{request_id}/answer", response_model=RequestOut, operation_id="answer_request",
@@ -241,6 +286,8 @@ async def answer(request_id: uuid.UUID, body: AnswerCreate, request: Request, id
         raise forbidden("Only the shop's owner approves an offer.")
     if body.accepted_qty > req.qty:
         raise ApiError(422, "validation_error", "Check the request", f"accepted_qty is at most {req.qty}")
+    if body.reason is not None and body.accepted_qty != 0:
+        raise ApiError(422, "validation_error", "Check the request", "a reason goes only with a Decline (accepted_qty 0)")
     idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
 
     async def mutate(route: Route) -> tuple[RequestOut, list[EventDraft]]:
@@ -250,10 +297,13 @@ async def answer(request_id: uuid.UUID, body: AnswerCreate, request: Request, id
             raise ApiError(409, "request_closed", "This offer changed", f"status {fresh.status}"
                            + (f" ({fresh.cancel_reason})" if fresh.cancel_reason else ""))
         now = utcnow()
+        if now >= fresh.expires_at:  # past its deadline: the worker's sweep will close it; a late tap can't take it
+            raise ApiError(409, "request_closed", "This offer changed", "expired")
         # A device clock (or an old outbox item) can't stretch the shop's learned answer time.
         tapped = min(max(body.answered_at or now, fresh.created_at), now)
         ctx = Ctx(session=p.session, route=route, now=now, actor=p.id)
-        await service.apply_answer(ctx, fresh, body.accepted_qty, p.user, tapped, idempotency_key, body.channel)
+        await service.apply_answer(ctx, fresh, body.accepted_qty, p.user, tapped, idempotency_key, body.channel,
+                                   reason=body.reason)
         await p.session.flush()
         return (await requests_out(p.session, [fresh]))[0], ctx.drafts
 

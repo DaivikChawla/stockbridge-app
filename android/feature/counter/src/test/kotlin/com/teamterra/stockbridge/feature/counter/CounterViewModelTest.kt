@@ -78,9 +78,12 @@ class CounterViewModelTest {
 
         override suspend fun finish(id: Long, state: OutboxState, attempts: Int, errorCode: String?, now: Long) = Unit
 
-        override fun observe(scopeKind: String, scopeId: String): Flow<List<OutboxEntity>> = flowOf(emptyList())
+        override fun observe(scopeKind: String, scopeId: String, baseUrl: String, userId: String): Flow<List<OutboxEntity>> =
+            flowOf(emptyList())
 
-        override fun pendingCount(): Flow<Int> = flowOf(0)
+        override fun pendingCount(baseUrl: String, userId: String): Flow<Int> = flowOf(0)
+
+        override suspend fun pendingFor(baseUrl: String, userId: String, path: String): OutboxEntity? = null
 
         override suspend fun deleteSentBefore(before: Long) = Unit
     }

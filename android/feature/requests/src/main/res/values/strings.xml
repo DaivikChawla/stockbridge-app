@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Requests (task 22): offers from the distributor's agent. English first (ADR-020); Hindi in values-hi. -->
+<resources>
+    <string name="requests_title">Requests</string>
+    <string name="requests_recent">Recent offers</string>
+    <string name="requests_empty_title">No offers waiting</string>
+    <string name="requests_empty_body">When the distributor\'s agent has stock for you, or wants some back, it shows up here.</string>
+    <string name="requests_error_title">Couldn\'t load your offers</string>
+    <string name="requests_error_saved">Showing the list saved at %1$s. Your answers still save on this phone.</string>
+    <string name="requests_error_body">Check the internet and try again. Your answers still save on this phone.</string>
+    <string name="requests_retry">Try again</string>
+    <string name="requests_offline">You\'re offline. Answers save on this phone and go when you\'re back.</string>
+    <string name="requests_answered_title">Answered just now</string>
+
+    <string name="offer_verb_return">Return %1$d</string>
+    <string name="offer_verb_sell">Sell %1$d to a nearby shop</string>
+    <string name="offer_verb_take">Take %1$d</string>
+    <string name="offer_verb_take_clearance">Take %1$d at clearance price</string>
+    <string name="offer_get_credit">You get a credit note of %1$s</string>
+    <string name="offer_get_paid">You get %1$s, at %2$s each</string>
+    <string name="offer_pay">You pay %1$s, at %2$s each</string>
+    <string name="offer_pay_instead">You pay %1$s each instead of %2$s</string>
+    <string name="offer_expiry">Expires %1$s</string>
+    <string name="offer_open">Open offer for %1$s</string>
+
+    <string name="note_withdrawn">The plan changed: the offer for %1$s was withdrawn.</string>
+    <string name="note_smaller">The plan changed: the offer for %1$s is now %2$d.</string>
+    <string name="note_expired">The offer for %1$s ran out of time.</string>
+    <string name="note_dismiss">OK</string>
+
+    <string name="local_sending">Saved on this phone. Sending.</string>
+    <string name="local_sent">Sent to your distributor</string>
+    <string name="local_changed">This offer changed before your answer reached it.</string>
+    <string name="local_failed">Couldn\'t send this answer.</string>
+    <string name="answered_yes">You said yes to %1$d × %2$s</string>
+    <string name="answered_only">You took only %1$d of %2$d × %3$s</string>
+    <string name="answered_no">You said no to %1$s</string>
+
+    <string name="notif_card_title">Get offers as notifications</string>
+    <string name="notif_card_body">So you can answer from the notification, even when the app is closed.</string>
+    <string name="notif_card_allow">Allow notifications</string>
+    <string name="notif_card_settings">Open settings</string>
+    <string name="notif_card_later">Not now</string>
+
+    <string name="offer_title">Offer</string>
+    <string name="offer_listen">Listen</string>
+    <string name="chit_title">Stock chit</string>
+    <string name="chit_draft">Draft until you answer</string>
+    <string name="offer_from">From</string>
+    <string name="offer_from_distributor">Your distributor</string>
+    <string name="offer_from_nearby">A nearby shop on your route</string>
+    <string name="offer_to">To</string>
+    <string name="offer_to_distributor">Your distributor, for a credit note</string>
+    <string name="offer_to_nearby">A nearby shop that sells it faster</string>
+    <string name="offer_you_pay">You pay</string>
+    <string name="offer_you_get">You get</string>
+    <string name="offer_credit_note">Credit note</string>
+    <string name="offer_a_pack">%1$s a pack</string>
+    <string name="offer_instead">%1$s a pack instead of %2$s</string>
+    <string name="offer_van">On the van, %1$s</string>
+    <string name="hand_all_sell">All %1$d sell by %2$s at your pace.</string>
+    <string name="hand_some_sell">About %1$d sell by %2$s at your pace.</string>
+    <string name="hand_return">These won\'t sell here before %1$s.</string>
+    <string name="hand_sell">Past the return window. A nearby shop sells it faster.</string>
+    <string name="offer_your_rate">You sell about %1$d a week.</string>
+    <string name="offer_q_take">How many will you take?</string>
+    <string name="offer_q_return">How many will you return?</string>
+    <string name="offer_q_sell">How many will you sell?</string>
+    <string name="offer_less">One less</string>
+    <string name="offer_more">One more</string>
+    <string name="offer_count">%1$d packs</string>
+    <string name="offer_take_all">Take all %1$d</string>
+    <string name="offer_take_only">Take only %1$d</string>
+    <string name="offer_return_all">Return all %1$d</string>
+    <string name="offer_return_only">Return only %1$d</string>
+    <string name="offer_sell_all">Sell all %1$d</string>
+    <string name="offer_sell_only">Sell only %1$d</string>
+    <string name="offer_decline">Decline</string>
+    <string name="offer_privacy">Other shops never see your sales, and you never see theirs.</string>
+    <string name="offer_owner_only">Only the shop\'s owner answers offers.</string>
+    <string name="offer_closed_title">This offer changed</string>
+    <string name="offer_closed_body">The agent changed its plan. Nothing was saved for this offer.</string>
+    <string name="offer_expired_body">It ran out of time. The agent planned around it.</string>
+    <string name="offer_not_found">This offer isn\'t here any more.</string>
+    <string name="offer_error_title">Couldn\'t open this offer</string>
+    <string name="offer_error_body">Check the internet and try again.</string>
+    <string name="offer_back_to_inbox">Back to requests</string>
+
+    <string name="decline_title">Decline this offer?</string>
+    <string name="decline_why">Why not? You can skip this.</string>
+    <string name="reason_no_space">No space</string>
+    <string name="reason_not_selling">Doesn\'t sell here</string>
+    <string name="reason_price">Price too high</string>
+    <string name="reason_have_enough">I have enough</string>
+    <string name="decline_confirm">Decline</string>
+    <string name="decline_keep">Keep the offer</string>
+
+    <string name="stamp_yes">Yes %1$d</string>
+    <string name="stamp_only">Only %1$d</string>
+    <string name="stamp_no">Declined</string>
+    <string name="stamp_waiting">Waiting</string>
+
+    <string name="history_empty_title">No past offers yet</string>
+    <string name="history_empty_body">Offers you answer, and the drafts they make, are kept here.</string>
+    <string name="history_error_title">Couldn\'t load past offers</string>
+    <string name="history_waiting">Waiting for your answer</string>
+    <string name="history_yes">Yes to %1$d</string>
+    <string name="history_only">Only %1$d of %2$d</string>
+    <string name="history_no">Declined</string>
+    <string name="history_no_reason">Declined: %1$s</string>
+    <string name="history_expired">Ran out of time</string>
+    <string name="history_withdrawn">Withdrawn by the agent</string>
+    <string name="history_answered_on">Answered %1$s</string>
+    <string name="history_no_docs">No draft yet: it is made when both shops agree.</string>
+
+    <string name="doc_credit_note">Credit note %1$s</string>
+    <string name="doc_invoice">Invoice %1$s</string>
+    <string name="doc_clearance_bill">Clearance bill %1$s</string>
+    <string name="doc_brand_claim">Brand claim %1$s</string>
+    <string name="doc_title">Draft</string>
+    <string name="doc_draft_note">A draft for your accountant. Nothing is posted until they check it.</string>
+    <string name="doc_error_title">Couldn\'t open this draft</string>
+    <string name="doc_page">Page %1$d of %2$d</string>
+</resources>

@@ -6,11 +6,15 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import com.teamterra.stockbridge.core.network.auth.StoredSession
 import com.teamterra.stockbridge.core.network.auth.TokenStore
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,6 +33,7 @@ data class OutboxScope(val kind: String, val id: String) {
  * Sending happens in-process at once (on enqueue, when the network returns, when the stream goes live) so the
  * owner sees "Sent" within seconds; WorkManager is the backstop when the app is in the background.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class Outbox(
     private val dao: OutboxDao,
     private val sender: OutboxSender,
@@ -40,9 +45,14 @@ class Outbox(
 ) {
     private val drainLock = Mutex()
 
-    val pendingCount: Flow<Int> = dao.pendingCount()
+    /** The signed-in session's waiting rows; 0 when nobody is signed in. Rows left by another account don't count. */
+    val pendingCount: Flow<Int> =
+        tokenStore.session.flatMapLatest { s -> if (s == null) flowOf(0) else dao.pendingCount(s.baseUrl, s.userId) }
 
-    fun observe(scope: OutboxScope): Flow<List<OutboxEntity>> = dao.observe(scope.kind, scope.id)
+    /** One shop's or route's rows, for the signed-in session only. */
+    fun observe(scope: OutboxScope): Flow<List<OutboxEntity>> = tokenStore.session.flatMapLatest { s ->
+        if (s == null) flowOf(emptyList()) else dao.observe(scope.kind, scope.id, s.baseUrl, s.userId)
+    }
 
     /**
      * Saves a write for the signed-in session. Returns the row id, or null when nobody is signed in. Pass the
@@ -57,6 +67,22 @@ class Outbox(
         idempotencyKey: String = UUID.randomUUID().toString()
     ): Long? {
         val session = tokenStore.current() ?: return null
+        return enqueueFor(session, kind, path, bodyJson, scope, method, idempotencyKey)
+    }
+
+    /**
+     * Saves a write for exactly [session] (the login that made it, for example the one a notification was shown
+     * to), never whatever session is current by the time this runs. The drain only sends it under that session.
+     */
+    suspend fun enqueueFor(
+        session: StoredSession,
+        kind: OutboxKind,
+        path: String,
+        bodyJson: String,
+        scope: OutboxScope,
+        method: String = "POST",
+        idempotencyKey: String = UUID.randomUUID().toString()
+    ): Long {
         val id =
             dao.insert(
                 OutboxEntity(
@@ -77,6 +103,9 @@ class Outbox(
         flushNow()
         return id
     }
+
+    /** The waiting row [session] already has for [path], so one answer is never queued twice. */
+    suspend fun pendingFor(session: StoredSession, path: String): OutboxEntity? = dao.pendingFor(session.baseUrl, session.userId, path)
 
     /** Tries to send now; if anything is left, schedules the background worker (also called at app start). */
     fun flushNow() {

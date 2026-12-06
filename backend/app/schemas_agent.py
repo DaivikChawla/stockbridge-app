@@ -9,6 +9,8 @@ from pydantic import AwareDatetime, BaseModel, Field
 
 from app.schemas import Out, Utc
 
+DeclineReason = Literal["no_space", "not_selling", "price", "have_enough"]  # models/enums.py DECLINE_REASON
+
 
 class TraceLine(BaseModel):
     at: str
@@ -80,6 +82,10 @@ class RequestOut(Out):
     simulated: bool = Field(False, description="Answered from the dashboard's demo panel (Simulated), not by the owner")
     reminded_at: Utc | None = Field(None, description="When the agent sent the in-app reminder")
     whatsapp_at: Utc | None = Field(None, description="When the WhatsApp fallback went (Simulated: nothing is sent)")
+    decline_reason: DeclineReason | None = Field(None, description="The owner's optional reason for a No")
+    document_ids: list[uuid.UUID] = Field(default_factory=list,
+                                          description="Drafts that came of this request (its move, or for a give the "
+                                                      "moves of its round and lot), only those this shop is party to")
 
 
 class AgentCycleDetail(AgentCycleOut):
@@ -106,6 +112,8 @@ class RequestPage(BaseModel):
 
 class AnswerCreate(BaseModel):
     accepted_qty: int = Field(ge=0, description="0 = Decline, qty = Approve, anything between = Only N")
+    reason: DeclineReason | None = Field(None, description="Only with a Decline (accepted_qty 0): why, from the app's "
+                                                           "optional chips")
     answered_at: AwareDatetime | None = Field(None, description="When the owner tapped, on the device (outbox)")
     channel: Literal["app", "whatsapp"] = Field("app", description="whatsapp = answered after the simulated "
                                                                    "WhatsApp fallback")

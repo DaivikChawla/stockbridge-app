@@ -520,6 +520,8 @@ class Answer(Tenant, Stamped, table=True):
         sa.UniqueConstraint("request_id"),
         sa.CheckConstraint("accepted_qty >= 0", name="accepted_nonneg"),
         one_of("channel", E.ANSWER_CHANNEL),
+        one_of("reason", E.DECLINE_REASON, nullable=True),
+        sa.CheckConstraint("reason IS NULL OR accepted_qty = 0", name="reason_only_on_decline"),
     )
     id: uuid.UUID = Field(default_factory=new_id, primary_key=True)
     request_id: uuid.UUID
@@ -528,6 +530,7 @@ class Answer(Tenant, Stamped, table=True):
     answered_at: datetime = Field(**tz())
     idempotency_key: uuid.UUID
     channel: str = Field(default="app", sa_column_kwargs={"server_default": "app"})
+    reason: str | None = Field(default=None, description="Why the owner said no (optional): " + ", ".join(E.DECLINE_REASON))
 
 
 class Document(Tenant, Mutable, table=True):

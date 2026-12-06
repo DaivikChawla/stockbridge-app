@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -56,6 +57,10 @@ import com.teamterra.stockbridge.feature.onboarding.OnboardingHost
 import com.teamterra.stockbridge.feature.onboarding.OnboardingViewModel
 import com.teamterra.stockbridge.feature.onboarding.ShopSettingsSections
 import com.teamterra.stockbridge.feature.onboarding.Step
+import com.teamterra.stockbridge.feature.requests.ui.DocumentRoute
+import com.teamterra.stockbridge.feature.requests.ui.HistoryRoute
+import com.teamterra.stockbridge.feature.requests.ui.InboxRoute
+import com.teamterra.stockbridge.feature.requests.ui.OfferRoute
 import com.teamterra.stockbridge.shop.DebugMenu
 import com.teamterra.stockbridge.shop.R
 
@@ -72,19 +77,45 @@ private val TopLevels =
 
 /** The shop app: five destinations in the bottom bar; Khata, Reorder, the report and Settings open from Home. */
 @Composable
-fun ShopApp(shell: ShellViewModel, onboarding: OnboardingViewModel = hiltViewModel()) {
+fun ShopApp(
+    shell: ShellViewModel,
+    link: DeepLink? = null,
+    onLinkOpened: () -> Unit = {},
+    onboarding: OnboardingViewModel = hiltViewModel()
+) {
     // Language, sign-in and consent come first (prompt 19); the main screens open only when onboarding is done.
     val entry by onboarding.state.collectAsStateWithLifecycle()
     if (entry.step != Step.Done) {
         OnboardingHost(onboarding)
         return
     }
-    MainShell(shell)
+    MainShell(shell, link, onLinkOpened)
 }
 
 @Composable
-private fun MainShell(shell: ShellViewModel) {
+private fun MainShell(shell: ShellViewModel, link: DeepLink?, onLinkOpened: () -> Unit, links: ShopLinksViewModel = hiltViewModel()) {
     val nav = rememberNavController()
+    // A tapped notification opens its offer or bill, only for the shop this login belongs to.
+    LaunchedEffect(link) {
+        val l = link ?: return@LaunchedEffect
+        if (links.allowed(l)) {
+            // Not launchSingleTop: that would reuse an open offer's screen (and its ViewModel) for another offer.
+            // The same offer already on top is left as it is.
+            val top = nav.currentBackStackEntry
+            val open =
+                when (l.kind) {
+                    DeepLink.Kind.Offer -> top?.destination?.hasRoute<OfferDetail>() == true && top.toRoute<OfferDetail>().requestId == l.id
+                    DeepLink.Kind.Bill -> top?.destination?.hasRoute<BillDetail>() == true && top.toRoute<BillDetail>().saleId == l.id
+                }
+            if (!open) {
+                when (l.kind) {
+                    DeepLink.Kind.Offer -> nav.navigate(OfferDetail(l.id))
+                    DeepLink.Kind.Bill -> nav.navigate(BillDetail(l.id))
+                }
+            }
+        }
+        onLinkOpened()
+    }
     val entry by nav.currentBackStackEntryAsState()
     val destination = entry?.destination
     val onTopLevel = TopLevels.any { top -> destination?.hierarchy?.any { it.hasRoute(top.route::class) } == true }
@@ -130,7 +161,9 @@ private fun ShopNavHost(nav: NavHostController, shell: ShellViewModel, modifier:
                     )
                 }
 
-                Requests -> composable<Requests> { Placeholder(spec, back) }
+                Requests -> composable<Requests> {
+                    InboxRoute(openOffer = { nav.navigate(OfferDetail(it)) }, openHistory = { nav.navigate(RecentOffers) })
+                }
 
                 Stock -> composable<Stock> { Placeholder(spec, back) }
 
@@ -149,6 +182,9 @@ private fun ShopNavHost(nav: NavHostController, shell: ShellViewModel, modifier:
             }
         }
         composable<BillDetail> { BillDetailRoute(onBack = { nav.popBackStack() }) }
+        composable<OfferDetail> { OfferRoute(onBack = { nav.popBackStack() }) }
+        composable<RecentOffers> { HistoryRoute(onBack = { nav.popBackStack() }, openDocument = { nav.navigate(DocumentView(it)) }) }
+        composable<DocumentView> { DocumentRoute(onBack = { nav.popBackStack() }) }
         composable<Settings> {
             SettingsScreen(
                 theme = settings?.theme ?: ThemeMode.System,

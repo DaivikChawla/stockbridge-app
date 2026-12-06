@@ -42,3 +42,7 @@ design/v2/directions/*/.render/
 
 # Playwright MCP screenshots and logs (scratch)
 .playwright-mcp/
+
+# Firebase client config (task 22): copied from the team secrets folder, never committed (ADR-029).
+android/app-shop/google-services.json
+android/app-delivery/google-services.json

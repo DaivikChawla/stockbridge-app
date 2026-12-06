@@ -8,6 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
 from app.authz import DRIVER, HELPER, OWNER, Principal, principal
@@ -53,11 +54,22 @@ async def register_device(request: Request, body: DeviceRegister, response: Resp
     if dev is None:
         dev = DeviceToken(distributor_id=p.distributor_id, user_id=p.id, token=body.token, app=body.app,
                           platform=body.platform)
-        p.session.add(dev)
+        try:
+            # A phone can send the same new token twice at once (sign-in and FCM's onNewToken): the second insert
+            # loses the race on (user_id, token) and becomes a refresh instead of a 500.
+            async with p.session.begin_nested():
+                p.session.add(dev)
+                await p.session.flush()
+        except IntegrityError:
+            dev = (await p.session.exec(select(DeviceToken).where(DeviceToken.user_id == p.id,
+                                                                  DeviceToken.token == body.token))).one()
+            dev.last_seen_at = utcnow()
+            response.status_code = status.HTTP_200_OK
+            await p.session.flush()
     else:
         dev.last_seen_at = utcnow()
         response.status_code = status.HTTP_200_OK
-    await p.session.flush()
+        await p.session.flush()
     out = DeviceOut.model_validate(dev)
     await commit_idempotent(p, idem, out, response_status(response, status.HTTP_201_CREATED))
     return out

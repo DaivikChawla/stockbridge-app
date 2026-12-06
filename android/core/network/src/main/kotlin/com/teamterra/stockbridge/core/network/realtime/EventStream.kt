@@ -63,6 +63,8 @@ class EventStream(
         val run = ++generation
         var attempt = 0
         var quickRetryUsed = false
+        var failedSeq: Int? = null
+        var sameFailures = 0
         try {
             while (true) {
                 val session = tokenStore.current()
@@ -72,13 +74,19 @@ class EventStream(
                 }
                 mutableState.value = StreamState.Connecting(attempt)
                 val outcome = connectOnce(session, target, handler)
-                if (outcome.reachedLive) {
+                if (outcome.failedSeq != null) {
+                    // The handler threw on an event: back off (never reset), and count repeats of the same one.
+                    sameFailures = if (outcome.failedSeq == failedSeq) sameFailures + 1 else 1
+                    failedSeq = outcome.failedSeq
+                } else if (outcome.reachedLive) {
                     attempt = 0
                     quickRetryUsed = false
+                    failedSeq = null
+                    sameFailures = 0
                 }
                 when (CloseCodes.action(outcome.closeCode)) {
                     CloseAction.SignIn -> {
-                        sessionEvents.signedOut("ws_${outcome.closeCode}")
+                        sessionEvents.signedOut("ws_${outcome.closeCode}", session.token)
                         mutableState.value = StreamState.Stopped(StopReason.SignedOut)
                         return
                     }
@@ -95,7 +103,8 @@ class EventStream(
 
                     CloseAction.ReconnectNow, CloseAction.Reconnect -> {
                         val wait = backoff.delayFor(attempt)
-                        mutableState.value = StreamState.Waiting(attempt, wait, outcome.closeCode)
+                        mutableState.value =
+                            StreamState.Waiting(attempt, wait, outcome.closeCode, applyFailed = sameFailures >= APPLY_FAILURES_SHOWN)
                         withTimeoutOrNull(wait) { wake.first() }
                         attempt++
                     }
@@ -107,16 +116,22 @@ class EventStream(
         }
     }
 
-    private class Outcome(val closeCode: Int?, val reachedLive: Boolean)
+    private class Outcome(val closeCode: Int?, val reachedLive: Boolean, val failedSeq: Int?)
+
+    /** What one connection got to, kept even when it ends in an exception. */
+    private class Progress {
+        @Volatile var live = false
+
+        @Volatile var failedSeq: Int? = null
+    }
 
     private suspend fun connectOnce(session: StoredSession, target: StreamTarget, handler: StreamHandler): Outcome {
-        var reachedLive = false
+        val progress = Progress()
         var closeCode: Int? = null
         try {
             client.webSocket(urlString = webSocketUrl(session.baseUrl, target.path)) {
                 val key = cursorKey(session.baseUrl, session.userId, target)
-                val result = Session(this, key, target, handler).run(session.token)
-                reachedLive = result
+                Session(this, key, target, handler, progress).run(session.token)
                 closeCode = withTimeoutOrNull(CLOSE_REASON_WAIT_MS) { closeReason.await() }?.code?.toInt()
             }
         } catch (_: Exception) {
@@ -125,7 +140,7 @@ class EventStream(
             // A network drop, a refused connection, or a handler failure: the cursor has not moved past
             // anything unapplied, so reconnecting resumes cleanly.
         }
-        return Outcome(closeCode, reachedLive)
+        return Outcome(closeCode, progress.live, progress.failedSeq)
     }
 
     /** One open socket: reads frames into a queue and applies them in order. */
@@ -133,7 +148,8 @@ class EventStream(
         private val socket: DefaultClientWebSocketSession,
         private val key: String,
         private val target: StreamTarget,
-        private val handler: StreamHandler
+        private val handler: StreamHandler,
+        private val progress: Progress
     ) {
         private var cursor: StreamCursor? = null
         private var floorSeq = Int.MIN_VALUE
@@ -180,12 +196,14 @@ class EventStream(
                             }
                             mutableState.value = StreamState.Live(frame.headSeq)
                             reachedLive = true
+                            progress.live = true
                         }
 
                         is ServerFrame.Resync -> {
                             snapshot(frame.headSeq, frame.routeId)
                             mutableState.value = StreamState.Live(frame.headSeq)
                             reachedLive = true
+                            progress.live = true
                         }
 
                         is ServerFrame.Event -> applyEvent(frame)
@@ -219,7 +237,13 @@ class EventStream(
         private suspend fun applyEvent(frame: ServerFrame.Event) {
             val event = frame.event
             if (event.seq <= floorSeq) return
-            handler.onEvent(event)
+            try {
+                handler.onEvent(event)
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                progress.failedSeq = event.seq
+                throw e
+            }
             if (event.type == EventType.DEMO_RESET) {
                 cursorStore.clear(key)
                 handler.onReset()
@@ -253,6 +277,9 @@ class EventStream(
         private const val NANOS_PER_MILLI = 1_000_000L
         private const val WATCHDOG_TICKS = 7
         private const val CLOSE_REASON_WAIT_MS = 1_000L
+
+        /** The same event failing this many times in a row is shown on the stream state. */
+        const val APPLY_FAILURES_SHOWN = 3
     }
 }
 

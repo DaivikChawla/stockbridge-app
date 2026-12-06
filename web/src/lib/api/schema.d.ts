@@ -812,9 +812,31 @@ export interface paths {
         };
         /**
          * Shop Requests
-         * @description The shop's inbox: what the agent is asking it. Only this shop's own requests and numbers.
+         * @description The shop's inbox: what the agent is asking it. Only this shop's own requests and numbers. `status=all` (or
+         *     an empty value) lists every state, newest first: the app's past offers.
          */
         get: operations["list_shop_requests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Request
+         * @description One request, for a push notification or a deep link: the same access as the shop's inbox (its own owner and
+         *     counter helpers, and the office admin). The accountant gets 404 (requests quote the shop's selling rate).
+         */
+        get: operations["get_request"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1533,6 +1555,11 @@ export interface components {
              * @description 0 = Decline, qty = Approve, anything between = Only N
              */
             accepted_qty: number;
+            /**
+             * Reason
+             * @description Only with a Decline (accepted_qty 0): why, from the app's optional chips
+             */
+            reason?: ("no_space" | "not_selling" | "price" | "have_enough") | null;
             /**
              * Answered At
              * @description When the owner tapped, on the device (outbox)
@@ -2864,6 +2891,16 @@ export interface components {
              * @description When the WhatsApp fallback went (Simulated: nothing is sent)
              */
             whatsapp_at?: string | null;
+            /**
+             * Decline Reason
+             * @description The owner's optional reason for a No
+             */
+            decline_reason?: ("no_space" | "not_selling" | "price" | "have_enough") | null;
+            /**
+             * Document Ids
+             * @description Drafts that came of this request (its move, or for a give the moves of its round and lot), only those this shop is party to
+             */
+            document_ids?: string[];
         };
         /** RequestPage */
         RequestPage: {
@@ -6857,6 +6894,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RequestPage"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestOut"];
                 };
             };
             /** @description Not signed in */

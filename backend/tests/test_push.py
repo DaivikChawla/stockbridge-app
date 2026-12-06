@@ -30,7 +30,7 @@ from tests.demo_ids import (
     SHARMA_OWNER,
 )
 
-ALLOWED_DATA = {"type", "seq", "route_id", "entity", "entity_id", "deep_link", "shop_id"}
+ALLOWED_DATA = {"type", "seq", "route_id", "entity", "entity_id", "deep_link", "shop_id", "user_id"}
 
 
 class FakeSender:
@@ -83,6 +83,26 @@ async def test_device_registration(seeded, client, login):
         assert len((await s.exec(select(DeviceToken))).all()) == 1
 
 
+@pytest.mark.db
+async def test_a_token_registered_meanwhile_is_a_refresh_not_an_error(seeded, client, login, monkeypatch):
+    # Sign-in and FCM's onNewToken can post the same new token together (task 22). Here the second request's
+    # look-up misses the row the first one just wrote, so its insert collides: it must answer 200, not 500.
+    import sqlalchemy
+
+    import app.api.devices as devices
+
+    h = await login(BANSAL_OWNER)
+    first = await client.post("/v1/devices", headers=h, json={"token": tok("race"), "app": "shop"})
+    assert first.status_code == 201
+    real = devices.select
+    misses = iter([True])
+    monkeypatch.setattr(devices, "select", lambda *a: real(*a).where(sqlalchemy.false()) if next(misses, False) else real(*a))
+    second = await client.post("/v1/devices", headers=h, json={"token": tok("race"), "app": "shop"})
+    assert second.status_code == 200 and second.json()["id"] == first.json()["id"]
+    async with sessionmaker()() as s:
+        assert len((await s.exec(select(DeviceToken).where(DeviceToken.token == tok("race")))).all()) == 1
+
+
 async def _register(client, login) -> None:
     for phone, name, app in ((BANSAL_OWNER, "bansal", "shop"), (SHARMA_OWNER, "sharma", "shop"),
                              (DRIVER, "driver", "delivery"), (CAFE_HELPER, "cafe", "shop")):
@@ -112,6 +132,9 @@ async def test_push_reaches_only_the_addressed_shop(seeded, client, login):
         [p] = sender.sent
         assert p.token == tok("bansal") and set(p.data) == ALLOWED_DATA
         assert p.data["deep_link"] == f"stockbridge://shop/{BANSAL}/requests/req-1"
+        async with sessionmaker()() as s:  # addressed to the recipient login, so another login on the phone drops it
+            bansal_owner = (await s.exec(select(AppUser).where(AppUser.phone == BANSAL_OWNER))).one()
+        assert p.data["user_id"] == str(bansal_owner.id)
         assert p.data["seq"] == str(ev.seq) and all(isinstance(v, str) for v in p.data.values())
 
         # A socket-only type: no push.

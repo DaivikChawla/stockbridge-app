@@ -27,4 +27,20 @@
     <string name="home_more">More</string>
     <string name="dest_about">About</string>
     <string name="alerts_listener_label">Stockbridge payment alerts</string>
+
+    <!-- Push (task 22). -->
+    <string name="notif_channel_offers">Offers from the distributor</string>
+    <string name="notif_channel_offers_desc">Stock to take or return. You can answer from the notification.</string>
+    <string name="notif_channel_bills">Bills that need you</string>
+    <string name="notif_offer_title">New offer from your distributor</string>
+    <string name="notif_offer_body">Open it to see the stock and the price.</string>
+    <string name="notif_bill_title">A bill needs your answer</string>
+    <string name="notif_bill_body">Tap to answer it in one tap.</string>
+    <string name="notif_approve">Approve</string>
+    <string name="notif_decline">Decline</string>
+    <string name="notif_saved_yes">Saved: yes to %1$d. It goes to your distributor now.</string>
+    <string name="notif_saved_no">Saved: you declined this offer.</string>
+    <string name="notif_already">You already answered this offer.</string>
+    <string name="notif_changed">This offer changed. Open the app to see it.</string>
+    <string name="notif_open_app">Open the app to answer this offer.</string>
 </resources>
