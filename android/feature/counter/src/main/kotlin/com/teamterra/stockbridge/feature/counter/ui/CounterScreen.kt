@@ -1,0 +1,935 @@
+package com.teamterra.stockbridge.feature.counter.ui
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.core.app.NotificationManagerCompat
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.teamterra.stockbridge.core.designsystem.R as DsR
+import com.teamterra.stockbridge.core.designsystem.component.AmountText
+import com.teamterra.stockbridge.core.designsystem.component.AnswerChips
+import com.teamterra.stockbridge.core.designsystem.component.ButtonKind
+import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
+import com.teamterra.stockbridge.core.designsystem.component.PaperChit
+import com.teamterra.stockbridge.core.designsystem.component.RedHand
+import com.teamterra.stockbridge.core.designsystem.component.RubberStamp
+import com.teamterra.stockbridge.core.designsystem.component.SimulatedTag
+import com.teamterra.stockbridge.core.designsystem.component.StampTone
+import com.teamterra.stockbridge.core.designsystem.component.StatusTag
+import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
+import com.teamterra.stockbridge.core.designsystem.component.TagTone
+import com.teamterra.stockbridge.core.designsystem.component.formatRupees
+import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
+import com.teamterra.stockbridge.core.designsystem.component.rememberReducedMotion
+import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
+import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
+import com.teamterra.stockbridge.core.model.api.SaleOut
+import com.teamterra.stockbridge.feature.counter.CounterService
+import com.teamterra.stockbridge.feature.counter.R
+import com.teamterra.stockbridge.feature.counter.data.Basket
+import com.teamterra.stockbridge.feature.counter.data.BasketLine
+import com.teamterra.stockbridge.feature.counter.data.Chosen
+import com.teamterra.stockbridge.feature.counter.data.CounterProblem
+import com.teamterra.stockbridge.feature.counter.data.Outcome
+import com.teamterra.stockbridge.feature.counter.data.PaymentView
+import com.teamterra.stockbridge.feature.counter.data.Question
+import com.teamterra.stockbridge.feature.counter.data.baskets
+import com.teamterra.stockbridge.feature.counter.speech.EngineLabel
+import com.teamterra.stockbridge.feature.counter.speech.ListenStatus
+import com.teamterra.stockbridge.feature.counter.speech.StopReason
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/** Where the counter sends the owner for the rest of the job. */
+data class CounterNav(val openSettings: () -> Unit, val openBills: () -> Unit, val openManual: () -> Unit)
+
+/**
+ * The Counter (Auto mode), built to `design/v2/final/boards/shop-counter.png`. One job: the bill being made now.
+ * It starts the counter service only while it is on screen, and only after the owner's consent is saved and Android's
+ * own permission is granted (prompt 19's order).
+ */
+@Composable
+fun CounterRoute(nav: CounterNav, vm: CounterViewModel = hiltViewModel()) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var micGranted by remember { mutableStateOf(context.has(Manifest.permission.RECORD_AUDIO)) }
+    var notifyGranted by remember {
+        mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || context.has(Manifest.permission.POST_NOTIFICATIONS))
+    }
+    var listenerOn by remember { mutableStateOf(context.listenerEnabled()) }
+    var resumed by remember { mutableStateOf(false) }
+    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { micGranted = it }
+    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifyGranted = it }
+
+    LifecycleResumeEffect(Unit) {
+        resumed = true
+        micGranted = context.has(Manifest.permission.RECORD_AUDIO)
+        listenerOn = context.listenerEnabled()
+        onPauseOrDispose { resumed = false }
+    }
+    val canListen = ui.auto && micGranted
+    LaunchedEffect(resumed, canListen, ui.listen, ui.stoppedByOwner) {
+        // Off, or stopped by a gate that has since opened again (Manual back to Auto, consent back on). A stop for
+        // a failing recognizer, and the owner's own Stop (screen or drawer), wait for Start, so nothing loops.
+        if (shouldAutoStart(resumed, canListen, ui.stoppedByOwner, ui.listen)) {
+            if (!CounterService.start(context)) vm.startRefused()
+        }
+    }
+
+    val gates =
+        Gates(
+            manual = ui.consentsLoaded && ui.micConsent && !ui.auto,
+            consentOff = ui.consentsLoaded && !ui.micConsent,
+            micMissing = ui.auto && !micGranted,
+            alertsMissing = ui.consentsLoaded && ui.alertsConsent && !listenerOn,
+            notifyMissing = !notifyGranted && ui.listen !is ListenStatus.Off
+        )
+    val controls =
+        ListenControls(
+            canStart = canListen,
+            pause = { CounterService.send(context, CounterService.ACTION_PAUSE) },
+            resume = { CounterService.send(context, CounterService.ACTION_RESUME) },
+            stop = { CounterService.send(context, CounterService.ACTION_STOP) },
+            start = {
+                vm.ownerStarts()
+                if (canListen && !CounterService.start(context)) vm.startRefused()
+            },
+            allowMic = { askMic.launch(Manifest.permission.RECORD_AUDIO) },
+            allowNotify = {
+                if (Build.VERSION.SDK_INT >=
+                    Build.VERSION_CODES.TIRAMISU
+                ) {
+                    askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            },
+            openAlerts = { context.openListenerSettings() }
+        )
+    CounterContent(ui, gates, controls, vm, nav)
+}
+
+/**
+ * Whether the visible Counter starts listening by itself: on screen, allowed, not stopped by the owner, and either off
+ * or stopped by a gate that has opened again. A failing recognizer and the owner's Stop wait for Start.
+ */
+internal fun shouldAutoStart(resumed: Boolean, canListen: Boolean, stoppedByOwner: Boolean, listen: ListenStatus): Boolean {
+    val stale = (listen as? ListenStatus.Stopped)?.reason in RESTARTABLE
+    return resumed && canListen && !stoppedByOwner && (listen == ListenStatus.Off || stale)
+}
+
+/** What stands between the owner and Auto mode right now. */
+data class Gates(
+    val manual: Boolean = false,
+    val consentOff: Boolean = false,
+    val micMissing: Boolean = false,
+    val alertsMissing: Boolean = false,
+    val notifyMissing: Boolean = false
+)
+
+data class ListenControls(
+    /** False while Android's mic permission is missing: the gate card asks for it instead. */
+    val canStart: Boolean = true,
+    val pause: () -> Unit = {},
+    val resume: () -> Unit = {},
+    val stop: () -> Unit = {},
+    val start: () -> Unit = {},
+    val allowMic: () -> Unit = {},
+    val allowNotify: () -> Unit = {},
+    val openAlerts: () -> Unit = {}
+)
+
+@Composable
+fun CounterContent(ui: CounterUi, gates: Gates, controls: ListenControls, actions: CounterActions, nav: CounterNav) {
+    val spacing = StockbridgeTheme.spacing
+    Column(
+        Modifier
+            .fillMaxSize()
+            .ledgerPaper()
+            .statusBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.m, bottom = spacing.xxl),
+        verticalArrangement = Arrangement.spacedBy(spacing.l)
+    ) {
+        Header(ui, controls, nav)
+        GateCards(gates, controls, nav)
+        ui.counter.problem?.let { ProblemLine(it) }
+        OutcomeSection(ui, actions, nav)
+        Shelf(ui)
+        if (ui.demo) DemoTools(ui, actions)
+    }
+}
+
+@Composable
+private fun Header(ui: CounterUi, controls: ListenControls, nav: CounterNav) {
+    val spacing = StockbridgeTheme.spacing
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                ui.shop.name ?: stringResource(R.string.counter_title),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f).semantics { heading() }
+            )
+            IconButton(onClick = nav.openSettings) {
+                Icon(painterResource(DsR.drawable.sb_ic_settings), contentDescription = stringResource(R.string.counter_settings))
+            }
+        }
+        if (ui.auto) ListenLine(ui.listen, controls)
+    }
+}
+
+@Composable
+private fun ListenLine(listen: ListenStatus, controls: ListenControls) {
+    val spacing = StockbridgeTheme.spacing
+    val text =
+        when (listen) {
+            is ListenStatus.Listening -> stringResource(
+                if (listen.speaking) R.string.counter_status_hearing else R.string.counter_status_listening
+            )
+
+            ListenStatus.Starting -> stringResource(R.string.counter_status_starting)
+
+            ListenStatus.Paused -> stringResource(R.string.counter_status_paused)
+
+            ListenStatus.Off -> stringResource(R.string.counter_status_off)
+
+            is ListenStatus.Stopped -> stringResource(stopText(listen.reason))
+        }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
+        ListeningDot(on = listen is ListenStatus.Listening, speaking = (listen as? ListenStatus.Listening)?.speaking == true)
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f).semantics {
+                liveRegion = LiveRegionMode.Polite
+            }
+        )
+    }
+    (listen as? ListenStatus.Listening)?.let {
+        Text(
+            stringResource(
+                when {
+                    it.fellBack -> R.string.counter_engine_fell_back
+                    it.label == EngineLabel.OnDevice -> R.string.counter_engine_on_device
+                    it.label == EngineLabel.PhoneService -> R.string.counter_engine_phone_service
+                    else -> R.string.counter_engine_sarvam
+                }
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = StockbridgeTheme.colors.inkSoft
+        )
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
+        when (listen) {
+            is ListenStatus.Listening, ListenStatus.Starting -> {
+                StockbridgeButton(stringResource(R.string.counter_pause), controls.pause, kind = ButtonKind.Outlined)
+                StockbridgeButton(stringResource(R.string.counter_stop), controls.stop, kind = ButtonKind.Text)
+            }
+
+            ListenStatus.Paused -> {
+                StockbridgeButton(stringResource(R.string.counter_resume), controls.resume, kind = ButtonKind.Tonal)
+                StockbridgeButton(stringResource(R.string.counter_stop), controls.stop, kind = ButtonKind.Text)
+            }
+
+            ListenStatus.Off, is ListenStatus.Stopped -> StockbridgeButton(
+                stringResource(R.string.counter_start),
+                controls.start,
+                kind = ButtonKind.Tonal
+            )
+        }
+    }
+}
+
+/** The red recording dot; it breathes while someone speaks (still under reduced motion). */
+@Composable
+private fun ListeningDot(on: Boolean, speaking: Boolean) {
+    val colors = StockbridgeTheme.colors
+    val reduced = rememberReducedMotion()
+    val pulse =
+        if (speaking && !reduced) {
+            rememberInfiniteTransition(label = "dot").animateFloat(
+                DOT_DIM,
+                1f,
+                infiniteRepeatable(tween(DOT_MS), RepeatMode.Reverse),
+                label = "dotAlpha"
+            ).value
+        } else {
+            1f
+        }
+    val color = if (on) colors.munim.copy(alpha = pulse) else colors.inkSoft
+    Canvas(Modifier.size(StockbridgeTheme.spacing.m)) {
+        drawCircle(color, radius = size.minDimension / 2)
+    }
+}
+
+@Composable
+private fun GateCards(gates: Gates, controls: ListenControls, nav: CounterNav) {
+    when {
+        gates.consentOff -> GateCard(
+            R.string.counter_consent_off_title,
+            R.string.counter_consent_off_body,
+            R.string.counter_open_settings,
+            nav.openSettings
+        )
+
+        gates.manual -> GateCard(
+            R.string.counter_manual_title,
+            R.string.counter_manual_body,
+            R.string.counter_open_settings,
+            nav.openSettings
+        )
+
+        gates.micMissing -> GateCard(
+            R.string.counter_allow_mic_title,
+            R.string.counter_allow_mic_body,
+            R.string.counter_allow,
+            controls.allowMic
+        )
+    }
+    if (gates.alertsMissing) {
+        GateCard(
+            R.string.counter_alerts_title,
+            R.string.counter_alerts_body,
+            R.string.counter_alerts_turn_on,
+            controls.openAlerts
+        )
+    }
+    if (gates.notifyMissing) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.counter_notify_body), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            StockbridgeButton(stringResource(R.string.counter_allow), controls.allowNotify, kind = ButtonKind.Text)
+        }
+    }
+}
+
+@Composable
+private fun GateCard(title: Int, body: Int, action: Int, onAction: () -> Unit) {
+    PaperChit(Modifier.testTag("gate")) {
+        Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(body),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(vertical = StockbridgeTheme.spacing.s)
+        )
+        StockbridgeButton(stringResource(action), onAction, kind = ButtonKind.Tonal)
+    }
+}
+
+@Composable
+private fun ProblemLine(p: CounterProblem) {
+    StatusTag(
+        stringResource(
+            when (p) {
+                CounterProblem.ConsentOff -> R.string.counter_problem_consent
+                CounterProblem.SignedOut -> R.string.counter_problem_signed_out
+                CounterProblem.NotAllowed -> R.string.counter_problem_not_allowed
+                CounterProblem.ServerError -> R.string.counter_problem_server
+                CounterProblem.PaymentUsed -> R.string.counter_problem_payment_used
+            }
+        ),
+        TagTone.Error,
+        DsR.drawable.sb_ic_error
+    )
+}
+
+// ---------------------------------------------------------------- the bill being made now
+
+@Composable
+private fun OutcomeSection(ui: CounterUi, actions: CounterActions, nav: CounterNav) {
+    val spacing = StockbridgeTheme.spacing
+    val s = ui.counter
+    // The baskets a sale was answered from, so the PAID stamp lands on the chit the owner tapped.
+    val asked = remember { mutableStateMapOf<String, List<Basket>>() }
+    val enter = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val exit = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+        s.payment?.let { PaymentHeader(it) }
+        Heard(ui)
+        AnimatedContent(
+            targetState = s.outcome,
+            contentKey = { it::class },
+            transitionSpec = {
+                (fadeIn(enter) + slideInVertically { it / SLIDE_FRACTION }).togetherWith(fadeOut(exit))
+            },
+            label = "outcome"
+        ) { outcome ->
+            // Only the outcome is a live region, not the words being heard, so TalkBack reads each result once.
+            Column(
+                verticalArrangement = Arrangement.spacedBy(spacing.m),
+                modifier = Modifier.semantics {
+                    liveRegion = LiveRegionMode.Polite
+                }
+            ) {
+                when (outcome) {
+                    Outcome.Idle -> Idle()
+                    Outcome.Listening -> Listening(ui, actions)
+                    is Outcome.Saved -> Saved(ui, outcome.sale, asked[outcome.sale.id], actions)
+                    is Outcome.Ask -> Ask(ui, outcome.sale, outcome.question, actions) { asked[outcome.sale.id] = it }
+                    is Outcome.Mismatch -> Mismatch(ui, outcome.sale, actions, nav)
+                    is Outcome.WaitingForWords -> Waiting(outcome.payment, expired = false, actions, nav)
+                    is Outcome.NothingHeard -> Waiting(outcome.payment, expired = true, actions, nav)
+                    is Outcome.ConfirmPayment -> ConfirmPayment(outcome.payment.amountPaise, appName(outcome.payment.app.wire), actions)
+                    is Outcome.Queued -> Queued(outcome.sale.amountPaise, outcome.sale.cash, actions)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaymentHeader(p: PaymentView) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.s)) {
+            Text(
+                stringResource(R.string.counter_upi_received, clock(p.atMillis)),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            if (p.simulated) SimulatedTag()
+        }
+        AmountText(p.amountPaise, style = MaterialTheme.typography.displayLarge.tabularFigures().copy(fontWeight = FontWeight.ExtraBold))
+    }
+}
+
+/** What the phone heard for this customer, and the words being heard now. */
+@Composable
+private fun Heard(ui: CounterUi) {
+    val s = ui.counter
+    val last = s.words.lastOrNull()
+    if (last == null && s.partial == null) return
+    Column(verticalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.xs)) {
+        last?.let {
+            Text(
+                stringResource(R.string.counter_heard_at, clock(it.atMillis)),
+                style = MaterialTheme.typography.titleSmall,
+                color = StockbridgeTheme.colors.inkSoft
+            )
+            Text(
+                stringResource(
+                    R.string.counter_quote,
+                    s.words.joinToString(" ") { w ->
+                        w.text
+                    }
+                ),
+                style = MaterialTheme.typography.titleLarge
+            )
+        }
+        s.partial?.let {
+            Text(
+                stringResource(R.string.counter_quote, it),
+                style = MaterialTheme.typography.titleMedium,
+                fontStyle = FontStyle.Italic,
+                color = StockbridgeTheme.colors.inkSoft
+            )
+        }
+    }
+}
+
+@Composable
+private fun Idle() {
+    Column {
+        RedHand(stringResource(R.string.counter_idle))
+        Text(
+            stringResource(R.string.counter_idle_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = StockbridgeTheme.colors.inkSoft
+        )
+    }
+}
+
+/** Items heard, each animating in as the server reads it; a cash close when there is no UPI payment. */
+@Composable
+private fun Listening(ui: CounterUi, actions: CounterActions) {
+    val spacing = StockbridgeTheme.spacing
+    val lines = ui.counter.counter?.lines.orEmpty()
+    if (lines.isNotEmpty()) {
+        Text(
+            stringResource(R.string.counter_items_heard),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.semantics {
+                heading()
+            }
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            lines.forEach { line ->
+                key(line.id) {
+                    val shown = remember { MutableTransitionState(false).apply { targetState = true } }
+                    AnimatedVisibility(shown, enter = fadeIn() + expandVertically()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            line.candidates.firstOrNull()?.let(::packPhoto)?.let {
+                                Image(painterResource(it), contentDescription = null, modifier = Modifier.size(spacing.xl))
+                                Spacer(Modifier.size(spacing.s))
+                            }
+                            val names = line.candidates.map { label(ui, it) }
+                            val text = if (names.size ==
+                                2
+                            ) {
+                                stringResource(R.string.counter_one_of, names[0], names[1])
+                            } else {
+                                names.joinToString(" / ")
+                            }
+                            Text(stringResource(R.string.counter_line, line.qty, text), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    val cash = ui.counter.counter?.cashTotalPaise
+    val offlineWords = ui.counter.words.any { it.delivery == com.teamterra.stockbridge.feature.counter.data.Delivery.NotDelivered }
+    if ((cash != null && lines.isNotEmpty()) || offlineWords) {
+        StockbridgeButton(
+            if (cash != null &&
+                !offlineWords
+            ) {
+                stringResource(R.string.counter_cash, formatRupees(cash.toLong()))
+            } else {
+                stringResource(R.string.counter_cash_unknown)
+            },
+            actions::closeCash,
+            kind = ButtonKind.Outlined,
+            confirms = true
+        )
+    }
+}
+
+@Composable
+private fun Ask(ui: CounterUi, sale: SaleOut, q: Question, actions: CounterActions, remember: (List<Basket>) -> Unit) {
+    val spacing = StockbridgeTheme.spacing
+    val chosen = ui.counter.chosen?.takeIf { it.saleId == sale.id }
+    val paid = q.paidPaise ?: sale.paidPaise?.toLong()
+    val drawn = baskets(q, actions::priceOf)
+    if (q.kind == Question.Kind.Confirm) {
+        RedHand(stringResource(R.string.counter_ask_confirm, formatRupees(paid ?: 0)))
+        drawn?.firstOrNull()?.let { b ->
+            BasketChit(
+                stringResource(R.string.counter_basket, "A"),
+                b.lines,
+                { label(ui, it) },
+                if (chosen !=
+                    null
+                ) {
+                    ChitState.Chosen
+                } else {
+                    ChitState.Open
+                },
+                null
+            )
+        }
+        if (q.leftOut.isNotEmpty()) {
+            Text(
+                stringResource(R.string.counter_left_out, q.leftOut.mapNotNull { it.heard }.joinToString(", ")),
+                style = MaterialTheme.typography.bodyMedium,
+                color = StockbridgeTheme.colors.inkSoft
+            )
+        }
+        if (chosen == null) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
+                StockbridgeButton(stringResource(R.string.counter_yes_bill), {
+                    actions.choose(Chosen(sale.id, null, null, true, System.currentTimeMillis()))
+                })
+                StockbridgeButton(stringResource(R.string.counter_not_bill), {
+                    actions.choose(Chosen(sale.id, null, null, false, System.currentTimeMillis()))
+                }, kind = ButtonKind.Outlined)
+            }
+        } else {
+            Reopen(actions)
+        }
+        return
+    }
+    if (drawn != null) {
+        LaunchedEffect(sale.id, drawn) { remember(drawn) }
+        RedHand(
+            if (drawn.size == 2) {
+                stringResource(R.string.counter_ask_two, formatRupees(paid ?: 0))
+            } else {
+                stringResource(R.string.counter_ask_many, drawn.size, formatRupees(paid ?: 0))
+            }
+        )
+        BasketRow(ui, drawn, chosenItem = chosen?.itemId, paid = false) { b ->
+            actions.choose(Chosen(sale.id, q.line, b.answerItemId, null, System.currentTimeMillis()))
+        }
+        if (chosen != null) Reopen(actions)
+    } else {
+        // The baskets can't be drawn whole (more than one line is unclear): ask the one line as chips.
+        RedHand(q.heard?.let { stringResource(R.string.counter_ask_pack, it) } ?: stringResource(R.string.counter_ask_pack_unknown))
+        AnswerChips(
+            options = q.options.map { "${label(ui, it.itemId)} ${formatRupees(it.pricePaise)}" },
+            selected = q.options.indexOfFirst { it.itemId == chosen?.itemId }.takeIf { it >= 0 },
+            onSelect = { i ->
+                if (chosen ==
+                    null
+                ) {
+                    actions.choose(Chosen(sale.id, q.line, q.options[i].itemId, null, System.currentTimeMillis()))
+                }
+            }
+        )
+        if (chosen != null) Reopen(actions)
+    }
+}
+
+@Composable
+private fun BasketRow(ui: CounterUi, drawn: List<Basket>, chosenItem: String?, paid: Boolean, onTap: (Basket) -> Unit) {
+    val stacked = LocalDensity.current.fontScale > STACK_FONT_SCALE
+    ChitRow(stacked, drawn.size) { i, modifier ->
+        val b = drawn[i]
+        val state =
+            when {
+                chosenItem == null -> ChitState.Open
+                b.answerItemId == chosenItem -> if (paid) ChitState.Paid else ChitState.Chosen
+                else -> ChitState.SetAside
+            }
+        BasketChit(
+            stringResource(R.string.counter_basket, basketLetter(i)),
+            b.lines,
+            { label(ui, it) },
+            state,
+            onClick = { onTap(b) },
+            modifier = modifier.testTag("basket-$i")
+        )
+    }
+}
+
+@Composable
+private fun Reopen(actions: CounterActions) {
+    StockbridgeButton(
+        stringResource(R.string.counter_reopen),
+        actions::reopen,
+        kind = ButtonKind.Text,
+        modifier = Modifier.testTag("reopen")
+    )
+}
+
+@Composable
+private fun Saved(ui: CounterUi, sale: SaleOut, asked: List<Basket>?, actions: CounterActions) {
+    val chosen = asked?.firstOrNull { b -> b.answerItemId != null && sale.lines.any { it.itemId == b.answerItemId } }
+    if (asked != null && chosen != null) {
+        BasketRow(ui, asked, chosenItem = chosen.answerItemId, paid = true) {}
+    } else {
+        val cash = sale.paymentSource == "cash"
+        BasketChit(
+            stringResource(R.string.counter_bill),
+            sale.lines.map { BasketLine(it.itemId, it.qty, it.unitPricePaise.toLong(), differs = false) },
+            { label(ui, it) },
+            if (cash) ChitState.Open else ChitState.Paid,
+            null,
+            totalPaise = sale.totalPaise.toLong()
+        )
+        if (cash) RubberStamp(stringResource(R.string.counter_stamp_cash), StampTone.Yes, land = true)
+    }
+    Text(stringResource(R.string.counter_saved_note), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("saved"))
+    StockbridgeButton(stringResource(R.string.counter_next), actions::nextCustomer, kind = ButtonKind.Text)
+}
+
+@Composable
+private fun Mismatch(ui: CounterUi, sale: SaleOut, actions: CounterActions, nav: CounterNav) {
+    val spacing = StockbridgeTheme.spacing
+    RedHand(
+        stringResource(R.string.counter_mismatch_note, formatRupees(sale.totalPaise.toLong()), formatRupees((sale.paidPaise ?: 0).toLong()))
+    )
+    if (sale.lines.isNotEmpty()) {
+        BasketChit(
+            stringResource(R.string.counter_bill),
+            sale.lines.map { BasketLine(it.itemId, it.qty, it.unitPricePaise.toLong(), differs = false) },
+            { label(ui, it) },
+            ChitState.Open,
+            null,
+            totalPaise = sale.totalPaise.toLong()
+        )
+    }
+    RubberStamp(stringResource(R.string.counter_stamp_check), StampTone.Refused)
+    Text(stringResource(R.string.counter_mismatch_body), style = MaterialTheme.typography.bodyMedium)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.s), modifier = Modifier.testTag("mismatch")) {
+        StockbridgeButton(stringResource(R.string.counter_fix_in_bills), nav.openBills)
+        StockbridgeButton(
+            stringResource(R.string.counter_switch_manual),
+            {
+                actions.switchToManual()
+                nav.openManual()
+            },
+            kind = ButtonKind.Outlined
+        )
+    }
+}
+
+@Composable
+private fun Waiting(p: PaymentView, expired: Boolean, actions: CounterActions, nav: CounterNav) {
+    if (!expired) {
+        RedHand(stringResource(R.string.counter_waiting_note, formatRupees(p.amountPaise)))
+        RubberStamp(stringResource(R.string.counter_stamp_waiting), StampTone.Waiting)
+        Text(stringResource(R.string.counter_waiting_body), style = MaterialTheme.typography.bodyMedium)
+    } else {
+        RedHand(stringResource(R.string.counter_nothing_heard, formatRupees(p.amountPaise)))
+        StockbridgeButton(stringResource(R.string.counter_enter_by_hand), nav.openManual)
+        StockbridgeButton(stringResource(R.string.counter_next), actions::nextCustomer, kind = ButtonKind.Text)
+    }
+}
+
+@Composable
+private fun ConfirmPayment(amount: Long, app: String, actions: CounterActions) {
+    PaperChit(Modifier.testTag("confirm-payment")) {
+        Text(stringResource(R.string.counter_confirm_payment, formatRupees(amount), app), style = MaterialTheme.typography.titleLarge)
+        Text(
+            stringResource(R.string.counter_confirm_payment_body),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(vertical = StockbridgeTheme.spacing.s)
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.s)) {
+            StockbridgeButton(stringResource(R.string.counter_confirm_yes), { actions.answerPayment(true) }, confirms = true)
+            StockbridgeButton(stringResource(R.string.counter_not_bill), { actions.answerPayment(false) }, kind = ButtonKind.Outlined)
+        }
+    }
+}
+
+@Composable
+private fun Queued(amount: Long?, cash: Boolean, actions: CounterActions) {
+    Row(horizontalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.m), verticalAlignment = Alignment.CenterVertically) {
+        RubberStamp(stringResource(R.string.counter_stamp_waiting), StampTone.Waiting)
+        if (cash || amount == null) RubberStamp(stringResource(R.string.counter_stamp_cash), StampTone.Yes)
+    }
+    Text(stringResource(R.string.counter_queued), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    Text(stringResource(R.string.counter_queued_body), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("queued"))
+    StockbridgeButton(stringResource(R.string.counter_next), actions::nextCustomer, kind = ButtonKind.Text)
+}
+
+// ---------------------------------------------------------------- the shelf
+
+/** Packs left of the items on this bill; the counts tick down when the bill is saved. */
+@Composable
+private fun Shelf(ui: CounterUi) {
+    val spacing = StockbridgeTheme.spacing
+    val ids = shelfItems(ui)
+    if (ids.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        Row {
+            Text(
+                stringResource(R.string.counter_shelf),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f).semantics {
+                    heading()
+                }
+            )
+            Text(
+                stringResource(R.string.counter_packs_left),
+                style = MaterialTheme.typography.bodySmall,
+                color = StockbridgeTheme.colors.inkSoft
+            )
+        }
+        HorizontalDivider(thickness = LedgerMargin.hairline, color = StockbridgeTheme.colors.ink)
+        ids.forEach { id ->
+            Row(Modifier.fillMaxWidth().padding(vertical = spacing.xxs), verticalAlignment = Alignment.CenterVertically) {
+                packPhoto(id)?.let {
+                    Image(painterResource(it), contentDescription = null, modifier = Modifier.size(spacing.xxl))
+                    Spacer(Modifier.size(spacing.m))
+                }
+                Text(label(ui, id), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                val left = ui.shop.packsLeft[id] ?: 0
+                AnimatedContent(
+                    left,
+                    transitionSpec = { slideInVertically { -it } togetherWith slideOutVertically { it } },
+                    label = "packsLeft"
+                ) { n ->
+                    Text(n.toString(), style = MaterialTheme.typography.headlineSmall.tabularFigures(), fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        }
+    }
+}
+
+private fun shelfItems(ui: CounterUi): List<String> {
+    val s = ui.counter
+    val fromSale = s.sale?.lines?.map { it.itemId }.orEmpty()
+    val fromQuestion = s.sale?.question?.let { com.teamterra.stockbridge.feature.counter.data.parseQuestion(it) }?.let { q ->
+        q.lines.flatMap { it.candidates } + q.bill.map { it.itemId }
+    }.orEmpty()
+    val fromCounter = s.counter?.lines?.flatMap { it.candidates }.orEmpty()
+    return (fromSale + fromQuestion + fromCounter).distinct().take(SHELF_ROWS)
+}
+
+// ---------------------------------------------------------------- demo
+
+/** Demo mode only: a Simulated payment, and typed words for a stage where the mic can't be used. */
+@Composable
+private fun DemoTools(ui: CounterUi, actions: CounterActions) {
+    val spacing = StockbridgeTheme.spacing
+    var amount by rememberSaveable { mutableStateOf("") }
+    var said by rememberSaveable { mutableStateOf("") }
+    val suggested = ui.counter.counter?.cashTotalPaise?.let { (it / PAISE).toString() }
+    PaperChit(Modifier.testTag("demo-tools")) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
+            Text(stringResource(R.string.counter_demo_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            SimulatedTag()
+        }
+        Spacer(Modifier.height(spacing.s))
+        OutlinedTextField(
+            value = said,
+            onValueChange = { said = it },
+            label = { Text(stringResource(R.string.counter_said)) },
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = amount,
+            onValueChange = { amount = it },
+            label = { Text(stringResource(R.string.counter_simulate_amount)) },
+            placeholder = suggested?.let { { Text(it) } },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("simulate-amount")
+        )
+        // Typed words and the amount make one Simulated bill; typed words never join what the mic hears.
+        StockbridgeButton(
+            stringResource(R.string.counter_send_said),
+            {
+                actions.simulateSale(said, amount)
+                said = ""
+                amount = ""
+            },
+            kind = ButtonKind.Text,
+            enabled = said.isNotBlank() && rupeesToPaise(amount) != null,
+            modifier = Modifier.testTag("simulate-sale")
+        )
+        StockbridgeButton(
+            stringResource(R.string.counter_simulate),
+            {
+                actions.simulatePayment(amount.ifEmpty { suggested.orEmpty() })
+                amount = ""
+            },
+            kind = ButtonKind.Tonal,
+            enabled = rupeesToPaise(amount.ifEmpty { suggested.orEmpty() }) != null,
+            modifier = Modifier.testTag("simulate")
+        )
+    }
+}
+
+// ---------------------------------------------------------------- helpers
+
+/** Basket names come from resources (A, B, C in English; क, ख, ग in Hindi). */
+@Composable
+private fun basketLetter(i: Int): String {
+    val letters = stringResource(R.string.counter_basket_letters).split(' ')
+    return letters.getOrElse(i) { (i + 1).toString() }
+}
+
+private fun label(ui: CounterUi, itemId: String): String = ui.shop.catalogue[itemId]?.let { "${it.name} ${it.pack}" } ?: itemId
+
+@Composable
+private fun appName(wire: String): String = stringResource(
+    when (wire) {
+        "phonepe" -> R.string.counter_app_phonepe
+        "gpay" -> R.string.counter_app_gpay
+        "paytm" -> R.string.counter_app_paytm
+        "bhim" -> R.string.counter_app_bhim
+        else -> R.string.counter_app_simulated
+    }
+)
+
+private fun stopText(r: StopReason): Int = when (r) {
+    StopReason.NoPermission -> R.string.counter_stopped_permission
+    StopReason.RecognizerPermission -> R.string.counter_stopped_recognizer_permission
+    StopReason.NoConsent -> R.string.counter_stopped_consent
+    StopReason.ConsentUnverified -> R.string.counter_stopped_unverified
+    StopReason.SignedOut -> R.string.counter_stopped_signed_out
+    StopReason.NoRecognizer -> R.string.counter_stopped_no_recognizer
+    StopReason.Failing -> R.string.counter_stopped_failing
+    StopReason.StartNotAllowed -> R.string.counter_stopped_start
+    StopReason.NotAllowedHere -> R.string.counter_stopped_not_here
+}
+
+private val clockFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a")
+
+private fun clock(millis: Long): String = clockFormat.format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())).lowercase()
+
+private fun Context.has(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+private fun Context.listenerEnabled() = packageName in NotificationManagerCompat.getEnabledListenerPackages(this)
+
+private fun Context.openListenerSettings() {
+    val intent =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                android.content.ComponentName(packageName, "$packageName.alerts.PaymentAlertListener").flattenToString()
+            )
+        } else {
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        }
+    runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        .onFailure {
+            runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+}
+
+private val RESTARTABLE = setOf(StopReason.NoConsent, StopReason.NoPermission, StopReason.SignedOut, StopReason.StartNotAllowed)
+private const val DOT_DIM = 0.35f
+private const val DOT_MS = 700
+private const val SLIDE_FRACTION = 8
+private const val STACK_FONT_SCALE = 1.3f
+private const val SHELF_ROWS = 4
+private const val PAISE = 100

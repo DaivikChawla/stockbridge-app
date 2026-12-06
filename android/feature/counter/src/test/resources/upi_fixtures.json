@@ -1,0 +1,32 @@
+{
+  "about": "UPI notification fixtures for prompt 20. source s24-capture-redacted: the shape captured from a real Galaxy S24 (Android 17) on 5 Dec 2026, with the payer's name replaced by a made-up one. source synthetic: written by hand; not yet seen on a device.",
+  "cases": [
+    {"id": "gpay-1-rupee", "source": "s24-capture-redacted", "package": "com.google.android.apps.nbu.paisa.user", "title": "Meena Rao paid you ₹1.00", "titleBig": "Meena Rao paid you ₹1.00", "text": "Sent using Paytm UPI", "bigText": "Sent using Paytm UPI", "expect": {"amountPaise": 100, "app": "gpay"}},
+    {"id": "gpay-group-summary", "source": "s24-capture-redacted", "package": "com.google.android.apps.nbu.paisa.user", "groupSummary": true, "expect": null},
+    {"id": "gpay-empty", "source": "s24-capture-redacted", "package": "com.google.android.apps.nbu.paisa.user", "expect": null},
+    {"id": "gpay-313", "source": "s24-capture-redacted", "package": "com.google.android.apps.nbu.paisa.user", "title": "Meena Rao paid you ₹313.00", "text": "Sent using Paytm UPI", "expect": {"amountPaise": 31300, "app": "gpay"}},
+    {"id": "gpay-grouped-amount", "source": "s24-capture-redacted", "package": "com.google.android.apps.nbu.paisa.user", "title": "Meena Rao paid you ₹1,250.50", "text": "Sent using PhonePe UPI", "expect": {"amountPaise": 125050, "app": "gpay"}},
+    {"id": "gpay-name-with-offer-word", "source": "s24-capture-redacted", "package": "com.google.android.apps.nbu.paisa.user", "title": "Offer Due Stores paid you ₹45.00", "text": "Sent using Google Pay UPI", "expect": {"amountPaise": 4500, "app": "gpay"}},
+    {"id": "gpay-you-paid", "source": "synthetic", "package": "com.google.android.apps.nbu.paisa.user", "title": "You paid ₹313.00 to Meena Rao", "text": "Payment successful", "expect": null},
+    {"id": "gpay-request", "source": "synthetic", "package": "com.google.android.apps.nbu.paisa.user", "title": "Meena Rao requested ₹200.00", "text": "Tap to pay", "expect": null},
+    {"id": "gpay-cashback", "source": "synthetic", "package": "com.google.android.apps.nbu.paisa.user", "title": "You won ₹10 cashback", "text": "Credited to your bank account", "expect": null},
+    {"id": "gpay-over-limit", "source": "synthetic", "package": "com.google.android.apps.nbu.paisa.user", "title": "Meena Rao paid you ₹2,50,000.00", "text": "Sent using Paytm UPI", "expect": null},
+    {"id": "phonepe-received", "source": "synthetic", "package": "com.phonepe.app", "title": "Received ₹240 from Meena Rao", "text": "Money has been credited to your bank account. UPI Ref No. 412345678901", "expect": {"amountPaise": 24000, "app": "phonepe", "ref": "412345678901"}},
+    {"id": "phonepe-debited", "source": "synthetic", "package": "com.phonepe.app", "title": "Paid ₹240 to Meena Rao", "text": "₹240 debited from your account", "expect": null},
+    {"id": "phonepe-collect", "source": "synthetic", "package": "com.phonepe.app", "title": "Payment request of ₹99", "text": "Meena Rao has requested money", "expect": null},
+    {"id": "paytm-received", "source": "synthetic", "package": "net.one97.paytm", "title": "Payment Received", "text": "Rs.50 received from Meena Rao", "expect": {"amountPaise": 5000, "app": "paytm"}},
+    {"id": "paytm-business-received", "source": "synthetic", "package": "com.paytm.business", "title": "₹ 1,020 received", "text": "From Meena Rao via UPI", "expect": {"amountPaise": 102000, "app": "paytm"}},
+    {"id": "paytm-otp", "source": "synthetic", "package": "net.one97.paytm", "title": "Paytm", "text": "123456 is your OTP for a payment of Rs.500", "expect": null},
+    {"id": "bhim-credited", "source": "synthetic", "package": "in.org.npci.upiapp", "title": "BHIM", "text": "Your account has been credited with INR 75.00", "expect": {"amountPaise": 7500, "app": "bhim"}},
+    {"id": "bhim-failed", "source": "synthetic", "package": "in.org.npci.upiapp", "title": "BHIM", "text": "Payment of INR 75.00 failed", "expect": null},
+    {"id": "hindi-received", "source": "synthetic", "package": "com.phonepe.app", "title": "₹313 प्राप्त हुए", "text": "मीना राव से", "expect": {"amountPaise": 31300, "app": "phonepe"}},
+    {"id": "hindi-mile", "source": "synthetic", "package": "net.one97.paytm", "title": "आपको ₹45 मिले", "text": "Paytm UPI", "expect": {"amountPaise": 4500, "app": "paytm"}},
+    {"id": "hindi-debit", "source": "synthetic", "package": "net.one97.paytm", "title": "₹45 डेबिट हुए", "text": "आपके खाते से", "expect": null},
+    {"id": "paytm-balance-after-credit", "source": "synthetic", "package": "net.one97.paytm", "title": "Paytm", "text": "Payment received: 240 INR. Available balance: ₹1,240", "expect": {"amountPaise": 24000, "app": "paytm"}},
+    {"id": "phonepe-balance-first", "source": "synthetic", "package": "com.phonepe.app", "title": "Balance ₹1,240.50 | ₹75 received from Meena Rao", "text": "UPI", "expect": null},
+    {"id": "paytm-balance-on-its-own-lines", "source": "synthetic", "package": "net.one97.paytm", "title": "Paytm", "text": "Payment received.\nAvailable balance:\n₹1,240", "expect": null},
+    {"id": "bhim-two-amounts-in-one-clause", "source": "synthetic", "package": "in.org.npci.upiapp", "title": "BHIM", "text": "Received ₹240 and ₹300 from Meena Rao", "expect": null},
+    {"id": "not-a-upi-app", "source": "synthetic", "package": "com.whatsapp", "title": "Meena Rao paid you ₹313.00", "text": "Sent using Paytm UPI", "expect": null},
+    {"id": "shell-needs-a-debug-build", "source": "synthetic", "package": "com.android.shell", "title": "Meena Rao paid you ₹313.00", "text": "Sent using Paytm UPI", "expect": null}
+  ]
+}

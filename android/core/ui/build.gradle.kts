@@ -7,6 +7,7 @@ plugins {
 
 android {
     namespace = "com.teamterra.stockbridge.core.ui"
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 dependencies {
@@ -17,4 +18,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
+
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

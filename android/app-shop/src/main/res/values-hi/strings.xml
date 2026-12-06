@@ -22,8 +22,8 @@
     <string name="purpose_reorder">अपने बजट में डिस्ट्रीब्यूटर से ऑर्डर करें।</string>
     <string name="purpose_report">इस हफ़्ते क्या बिका, क्या एक्सपायरी से बचा, और क्या क्लेम हुआ।</string>
 
-    <string name="home_soon_title">आज का काउंटर यहाँ आएगा</string>
-    <string name="home_soon_body">होम प्रॉम्प्ट 20 में बनेगा। नीचे की पट्टी से बाकी स्क्रीन खुलती हैं।</string>
+    <string name="home_soon_title">काउंटर तैयार है</string>
+    <string name="home_soon_body">सुनने और बिल बनाने के लिए काउंटर खोलें। नीचे की पट्टी से बाकी स्क्रीन खुलती हैं।</string>
     <string name="home_more">और</string>
     <string name="dest_about">जानकारी</string>
     <string name="alerts_listener_label">Stockbridge पेमेंट अलर्ट</string>

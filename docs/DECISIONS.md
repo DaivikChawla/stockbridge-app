@@ -315,3 +315,26 @@ Left on purpose:
 **Consequences.**
 - If documents ever need to outlive their audit rows (an archive, a purge), add a `document.simulated` column, backfilled from the same rows, in a migration.
 - The what-if is only as good as the twin's forecast: FEFO by selling rate, with moved stock arriving after the lead days. It shows no recovered ₹ for claims.
+
+## ADR-026: The Auto counter on the phone (prompt 20)
+**Status.** Decided by the autopilot on 5 Dec, inside the fixed stack (ADR-022 rule 4). Plan review: `docs/reviews/2026-12-05-p20-plan-decision.md`; PR review: `docs/reviews/2026-12-05-p20-pr-decision.md`.
+
+**Context.**
+- The server matches heard words and UPI payments by when they reach it (120 s of words before a payment, 30 s after). It stamps both on arrival.
+- Only Google Pay's "money received" alert has been captured on a real phone (Galaxy S24, Android 17). PhonePe, Paytm and BHIM have not.
+- The counter must keep listening with the screen off, and must stop the moment the owner's consent goes.
+
+**Decision.**
+1. **Online, the server matches; offline, the phone pairs.** Online, each final result goes to `/counter/{shop}/heard` and each payment to `/payments/notification`. Offline, a payment and the words heard before it (at most two minutes old, kept in memory only) become one `POST /sales` in the outbox, with the notification hash, so a replay can't join two customers. The outbox accepts the caller's idempotency key, treats 409 `not_waiting` and `payment_used` as already done, retries `route_changed`, and blanks a row's body once it is sent.
+2. **Only a verified alert shape closes a bill by itself.** Google Pay's captured shape is verified. A credit from any other app asks the owner "₹X received on PhonePe?" first. An app is verified once its capture is in the fixtures.
+3. **The listener reads nothing before consent.** Order: UPI package, signed-in session, live `notification_access` consent on the server (one refresh on a cold start; unknown means drop), then the text. Only app, paise, post time and a SHA-256 digest of app, amount, notification key and time leave the callback. The payer's name is never kept, logged or sent. Debug builds also read `adb shell cmd notification post` as Simulated payments.
+4. **A foreground service of type microphone**, started only from the visible Counter screen, never sticky. Pause frees the mic; Stop ends it. It stops at once when the consent, Auto mode, the session or Android's permission goes.
+5. **Two engines behind one interface.** The phone's SpeechRecognizer (on-device when the phone has it; the default and free) and Sarvam through our `WS /v1/ws/speech` proxy. If Sarvam isn't ready, the phone's own recognizer takes over and the screen says so.
+6. **A plain energy VAD** (adaptive noise floor, pre-roll, hang-over) gates the Sarvam path, instead of Silero or WebRTC VAD: no native dependency, cheap, tested on the JVM. Silero is the follow-up if the S24 counter proves too noisy.
+7. **"Wrong one? Reopen" is an undo window, not an endpoint.** A tap on a basket is sent after 4 s (or at once when the screen goes or a new payment comes). The PAID stamp lands only when the server says saved.
+
+**Consequences.**
+- PhonePe, Paytm and BHIM need one tap until their alerts are captured on the S24.
+- A bill made offline is a Manual-mode bill on the server (the same checksum), and arrives when the network is back.
+- Words heard while offline and never paid for are dropped after two minutes.
+

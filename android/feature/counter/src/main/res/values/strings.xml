@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Auto counter (prompt 20). English first; Hindi optional (ADR-020). No em dashes in UI copy. -->
+<resources>
+    <string name="counter_channel">Counter</string>
+    <string name="counter_note_listening">Listening at the counter</string>
+    <string name="counter_note_paused">Counter paused</string>
+    <string name="counter_note_body">Words become a bill. No audio is kept.</string>
+    <string name="counter_pause">Pause</string>
+    <string name="counter_resume">Resume</string>
+    <string name="counter_stop">Stop</string>
+    <string name="counter_start">Start listening</string>
+    <string name="counter_title">Counter</string>
+    <string name="counter_settings">Settings</string>
+
+    <string name="counter_status_listening">Listening at the counter</string>
+    <string name="counter_status_hearing">Hearing someone</string>
+    <string name="counter_status_starting">Starting to listen</string>
+    <string name="counter_status_paused">Paused</string>
+    <string name="counter_status_off">Not listening</string>
+    <string name="counter_engine_on_device">Speech stays on this phone</string>
+    <string name="counter_engine_phone_service">Using the phone\'s speech service</string>
+    <string name="counter_engine_sarvam">Speech by Sarvam, not kept</string>
+    <string name="counter_engine_fell_back">Sarvam is not reachable, so this phone listens</string>
+
+    <string name="counter_stopped_permission">Android\'s microphone permission is off.</string>
+    <string name="counter_stopped_consent">Listening was turned off.</string>
+    <string name="counter_stopped_signed_out">Signed out. Sign in to use the counter.</string>
+    <string name="counter_stopped_no_recognizer">No speech recognizer for this language on this phone. Download the language in Android settings, or try Sarvam.</string>
+    <string name="counter_stopped_failing">Speech keeps failing. Try again, or use Manual.</string>
+    <string name="counter_stopped_start">Open the counter to start listening.</string>
+    <string name="counter_stopped_not_here">This account can\'t use this shop\'s counter.</string>
+
+    <string name="counter_upi_received">UPI received, %1$s</string>
+    <string name="counter_heard_at">The phone heard, %1$s</string>
+    <string name="counter_quote">“%1$s”</string>
+    <string name="counter_items_heard">Items heard</string>
+    <string name="counter_line">%1$d × %2$s</string>
+    <string name="counter_one_of">%1$s or %2$s</string>
+    <string name="counter_idle">Say what the customer takes.</string>
+    <string name="counter_idle_body">The UPI payment closes the bill.</string>
+
+    <string name="counter_ask_two">Two baskets make %1$s. Tap the one you sold.</string>
+    <string name="counter_ask_many">%1$d baskets make %2$s. Tap the one you sold.</string>
+    <string name="counter_ask_pack">Which %1$s? Tap the pack you sold.</string>
+    <string name="counter_ask_pack_unknown">Which pack? Tap the one you sold.</string>
+    <string name="counter_ask_confirm">These make %1$s. Is this the bill?</string>
+    <string name="counter_left_out">Left out: %1$s</string>
+    <string name="counter_yes_bill">Yes, this is the bill</string>
+    <string name="counter_not_bill">No</string>
+    <string name="counter_basket">Basket %1$s</string>
+    <string name="counter_basket_desc">%1$s, %2$s: %3$s</string>
+    <string name="counter_chit_line">%1$s ×%2$d</string>
+    <string name="counter_total">Total</string>
+    <string name="counter_reopen">Wrong one? Reopen</string>
+    <string name="counter_saving">Saving</string>
+
+    <string name="counter_stamp_paid">Paid</string>
+    <string name="counter_stamp_cash">Cash</string>
+    <string name="counter_stamp_check">Check</string>
+    <string name="counter_stamp_waiting">Waiting</string>
+    <string name="counter_bill">Bill</string>
+    <string name="counter_saved_note">Saved. The shelf is updated.</string>
+    <string name="counter_next">Next customer</string>
+
+    <string name="counter_mismatch_note">Heard %1$s, paid %2$s.</string>
+    <string name="counter_mismatch_body">Something is missing or extra. The bill waits in Bills for you to fix.</string>
+    <string name="counter_fix_in_bills">Fix it in Bills</string>
+    <string name="counter_switch_manual">Switch to Manual</string>
+
+    <string name="counter_waiting_note">%1$s received. Say the items.</string>
+    <string name="counter_waiting_body">Words in the next 30 seconds still close this bill.</string>
+    <string name="counter_nothing_heard">Nothing heard for %1$s.</string>
+    <string name="counter_enter_by_hand">Enter it by hand</string>
+
+    <string name="counter_confirm_payment">%1$s received on %2$s?</string>
+    <string name="counter_confirm_payment_body">Alerts from this app are new to Stockbridge, so check this one.</string>
+    <string name="counter_confirm_yes">Yes, it came in</string>
+
+    <string name="counter_queued">Will send when online</string>
+    <string name="counter_queued_body">The bill is saved on this phone and goes to the server when the network is back.</string>
+    <string name="counter_cash">Paid in cash, %1$s</string>
+    <string name="counter_cash_unknown">Paid in cash</string>
+
+    <string name="counter_shelf">On your shelf</string>
+    <string name="counter_packs_left">Packs left</string>
+
+    <string name="counter_manual_title">The counter is in Manual mode</string>
+    <string name="counter_manual_body">Choose Auto in Settings to listen at the counter.</string>
+    <string name="counter_consent_off_title">Listening is off</string>
+    <string name="counter_consent_off_body">The owner has not agreed to the microphone. Manual mode works without it.</string>
+    <string name="counter_open_settings">Open Settings</string>
+    <string name="counter_allow_mic_title">Android needs its own Yes</string>
+    <string name="counter_allow_mic_body">You agreed to listening. Allow the microphone for Stockbridge too.</string>
+    <string name="counter_allow">Allow</string>
+    <string name="counter_alerts_title">Payment alerts are off on this phone</string>
+    <string name="counter_alerts_body">You agreed to payment alerts. Turn on Stockbridge in Android\'s notification access.</string>
+    <string name="counter_alerts_turn_on">Turn on</string>
+    <string name="counter_notify_body">Allow notifications so Pause and Stop also show in the drawer.</string>
+    <string name="counter_try_again">Try again</string>
+
+    <string name="counter_problem_consent">Consent is off on the server.</string>
+    <string name="counter_problem_signed_out">Signed out. Sign in again.</string>
+    <string name="counter_problem_not_allowed">This account can\'t take bills here.</string>
+    <string name="counter_problem_server">The server didn\'t answer. Try again.</string>
+    <string name="counter_problem_payment_used">That payment is already on a bill.</string>
+
+    <string name="counter_demo_title">Demo tools</string>
+    <string name="counter_simulate">Simulate payment</string>
+    <string name="counter_simulate_amount">Amount in ₹</string>
+    <string name="counter_said">Type what was said</string>
+    <string name="counter_send_said">Simulate this sale</string>
+
+    <string name="counter_app_phonepe">PhonePe</string>
+    <string name="counter_app_gpay">Google Pay</string>
+    <string name="counter_app_paytm">Paytm</string>
+    <string name="counter_app_bhim">BHIM</string>
+    <string name="counter_app_simulated">Simulated</string>
+    <string name="counter_basket_letters">A B C D E F G H</string>
+    <string name="counter_stopped_recognizer_permission">The phone\'s speech service has no microphone access. Check it in Android settings, then Start.</string>
+    <string name="counter_stopped_unverified">Can\'t check the owner\'s consent with the server, so listening stopped. Start again when online.</string>
+</resources>

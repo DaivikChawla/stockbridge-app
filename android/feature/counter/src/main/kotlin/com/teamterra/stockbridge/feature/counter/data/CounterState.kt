@@ -1,0 +1,294 @@
+package com.teamterra.stockbridge.feature.counter.data
+
+import com.teamterra.stockbridge.core.model.api.CounterOut
+import com.teamterra.stockbridge.core.model.api.HeardOut
+import com.teamterra.stockbridge.core.model.api.PaymentOut
+import com.teamterra.stockbridge.core.model.api.SaleOut
+import com.teamterra.stockbridge.feature.counter.upi.UpiApp
+
+/** One final result from the speech engine. Kept in memory only, for at most [CounterRules.POOL_MS]. */
+data class HeardWords(val text: String, val atMillis: Long, val utteranceId: String, val delivery: Delivery = Delivery.InFlight) {
+    val sent: Boolean get() = delivery == Delivery.Sent
+}
+
+/**
+ * Where one final result is. Only [NotDelivered] words (the request never reached the server) may be paired with a
+ * payment on the phone; [InFlight] and [Uncertain] (a timeout: it may have landed) never are, so speech the server
+ * already holds is never billed twice. [Paired] words are on a queued bill already.
+ */
+enum class Delivery { InFlight, Sent, NotDelivered, Uncertain, Paired }
+
+/** A UPI payment as the counter shows it. [paymentId] is null while it is held on the phone (offline). */
+data class PaymentView(
+    val amountPaise: Long,
+    val app: String,
+    val simulated: Boolean,
+    val atMillis: Long,
+    val hash: String,
+    val paymentId: String? = null
+)
+
+/** A credit from an app whose alert shape is not yet checked on a device: the owner confirms it first. */
+data class UnverifiedPayment(val amountPaise: Long, val app: UpiApp, val postedAtMillis: Long, val hash: String)
+
+/**
+ * A bill made on the phone with no network: words and payment paired here, sent by the outbox later. [createdAt] is
+ * the bill's `client_created_at`, so the sale the server makes from it can be told apart from any other.
+ */
+data class QueuedSale(val amountPaise: Long?, val words: String, val cash: Boolean, val createdAt: String = "")
+
+/** The owner's tap on a basket, held for the undo window before it is sent. */
+data class Chosen(val saleId: String, val line: Int?, val itemId: String?, val confirm: Boolean?, val atMillis: Long)
+
+/** Why the counter can't do its job right now, in the terms the screen needs. */
+enum class CounterProblem { ConsentOff, SignedOut, NotAllowed, ServerError, PaymentUsed }
+
+/** What the counter is showing: one main job at a time. */
+sealed interface Outcome {
+    /** Nothing heard and nothing paid. */
+    data object Idle : Outcome
+
+    /** Words heard, no payment yet. */
+    data object Listening : Outcome
+
+    /** The bill is saved (UPI matched, an answer, or cash). */
+    data class Saved(val sale: SaleOut) : Outcome
+
+    /** One tap decides. */
+    data class Ask(val sale: SaleOut, val question: Question) : Outcome
+
+    /** Heard and paid don't add up; the owner fixes it in Bills. */
+    data class Mismatch(val sale: SaleOut) : Outcome
+
+    /** Paid, nothing heard yet: words in the next 30 s still close it. */
+    data class WaitingForWords(val payment: PaymentView) : Outcome
+
+    /** Paid, and 30 s passed with no words: Manual, with this payment. */
+    data class NothingHeard(val payment: PaymentView) : Outcome
+
+    /** A payment from an app whose alert shape is not yet verified: Yes or No. */
+    data class ConfirmPayment(val payment: UnverifiedPayment) : Outcome
+
+    /** No network: the bill waits in the outbox. */
+    data class Queued(val sale: QueuedSale) : Outcome
+}
+
+/** The counter's state. The server decides every bill; the phone only shows it and pairs words with a payment offline. */
+data class CounterState(
+    val shopId: String? = null,
+    val words: List<HeardWords> = emptyList(),
+    val partial: String? = null,
+    val counter: CounterOut? = null,
+    val payment: PaymentView? = null,
+    val sale: SaleOut? = null,
+    val waitingExpired: Boolean = false,
+    val unverified: UnverifiedPayment? = null,
+    val queued: QueuedSale? = null,
+    val chosen: Chosen? = null,
+    val problem: CounterProblem? = null,
+    /** The demo's Simulated sale waiting for its answer; only that answer may be shown. */
+    val simulation: String? = null
+) {
+    val outcome: Outcome
+        get() {
+            val s = sale
+            val q = s?.question?.let(::parseQuestion)
+            return when {
+                queued != null -> Outcome.Queued(queued)
+                unverified != null -> Outcome.ConfirmPayment(unverified)
+                s != null && s.status == STATUS_ASK && q != null -> Outcome.Ask(s, q)
+                s != null && s.status == STATUS_FLAGGED -> Outcome.Mismatch(s)
+                s != null -> Outcome.Saved(s)
+                payment != null && waitingExpired -> Outcome.NothingHeard(payment)
+                payment != null -> Outcome.WaitingForWords(payment)
+                words.isNotEmpty() || !counter?.lines.isNullOrEmpty() -> Outcome.Listening
+                else -> Outcome.Idle
+            }
+        }
+
+    /** Words heard on the phone and not yet on the server, newer than [now] minus the pool window. */
+    fun unsentWords(now: Long): List<HeardWords> = words.filter {
+        it.delivery == Delivery.NotDelivered &&
+            now - it.atMillis <= CounterRules.POOL_MS
+    }
+
+    companion object {
+        const val STATUS_ASK = "needs_answer"
+        const val STATUS_FLAGGED = "flagged"
+    }
+}
+
+/** The server's matching windows (backend capture_flow): words up to 120 s before a payment, and 30 s after. */
+object CounterRules {
+    const val POOL_MS = 120_000L
+    const val WORDS_AFTER_PAYMENT_MS = 30_000L
+    const val UNDO_MS = 4_000L
+
+    /** Alerts older than this (a re-post after the listener reconnects) are not a payment at the counter now. */
+    const val STALE_ALERT_MS = 120_000L
+}
+
+/** What happened at the counter. [reduce] folds these into the state; it has no side effects. */
+sealed interface CounterEvent {
+    data class ShopChanged(val shopId: String?) : CounterEvent
+
+    data class Partial(val text: String?) : CounterEvent
+
+    data class WordsHeard(val words: HeardWords) : CounterEvent
+
+    data class HeardApplied(val utteranceId: String?, val out: HeardOut) : CounterEvent
+
+    data class CounterLoaded(val counter: CounterOut) : CounterEvent
+
+    data class PaymentPosted(val view: PaymentView, val out: PaymentOut) : CounterEvent
+
+    data class PaymentHeld(val view: PaymentView) : CounterEvent
+
+    data class SaleQueued(val sale: QueuedSale) : CounterEvent
+
+    data class SaleChanged(val sale: SaleOut) : CounterEvent
+
+    /** A bill made from the counter (cash close): show it. */
+    data class SaleShown(val sale: SaleOut) : CounterEvent
+
+    /** The outbox delivered the queued bill; the server's answer replaces "will send when online". */
+    data class QueuedDelivered(val sale: SaleOut) : CounterEvent
+
+    data class UnverifiedArrived(val payment: UnverifiedPayment) : CounterEvent
+
+    data object UnverifiedDismissed : CounterEvent
+
+    data class WaitExpired(val hash: String) : CounterEvent
+
+    data class Chose(val chosen: Chosen?) : CounterEvent
+
+    data class Problem(val problem: CounterProblem?) : CounterEvent
+
+    /** The owner starts the next customer (or the bill on screen is finished). */
+    data object NextCustomer : CounterEvent
+
+    /** The result of sending one final result (or of pairing it onto a queued bill). */
+    data class Delivered(val utteranceIds: Set<String>, val delivery: Delivery) : CounterEvent
+
+    /** Demo mode: typed words and a Simulated amount made one Simulated bill on the server, outside the live pool. */
+    data class SimulationRequested(val request: String) : CounterEvent
+
+    data class SimulatedSale(val request: String, val view: PaymentView, val sale: SaleOut) : CounterEvent
+
+    /** A cash close is on its way for these lines: they are no longer open on the counter. */
+    data class BasketClaimed(val lineIds: Set<String>) : CounterEvent
+
+    /** Words are kept on the phone for the pool window only (privacy and the server's matching window). */
+    data class Prune(val now: Long) : CounterEvent
+}
+
+fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event) {
+    is CounterEvent.ShopChanged -> if (event.shopId == state.shopId) state else CounterState(shopId = event.shopId)
+
+    is CounterEvent.Partial -> state.copy(partial = event.text?.takeIf { it.isNotBlank() })
+
+    is CounterEvent.WordsHeard -> {
+        // Words after a finished bill belong to the next customer.
+        val base = if (state.finished()) state.nextCustomer() else state
+        base.copy(words = base.words + event.words, partial = null)
+    }
+
+    is CounterEvent.HeardApplied -> {
+        val words = state.words.map { if (it.utteranceId == event.utteranceId) it.copy(delivery = Delivery.Sent) else it }
+        val sale = event.out.sale
+        state.copy(
+            words = words,
+            counter = event.out.counter,
+            sale = sale ?: state.sale,
+            chosen = if (sale != null) null else state.chosen,
+            problem = null
+        )
+    }
+
+    is CounterEvent.CounterLoaded -> state.copy(counter = event.counter)
+
+    is CounterEvent.PaymentPosted ->
+        if (event.out.status == "ignored") {
+            state
+        } else {
+            val view = event.view.copy(paymentId = event.out.paymentId, simulated = event.view.simulated || event.out.simulated)
+            val base = if (state.finished() && state.payment?.hash != view.hash) state.nextCustomer() else state
+            base.copy(payment = view, sale = event.out.sale, waitingExpired = false, unverified = null, chosen = null, problem = null)
+        }
+
+    is CounterEvent.PaymentHeld -> state.copy(payment = event.view, sale = null, waitingExpired = false, unverified = null)
+
+    is CounterEvent.SaleQueued -> state.copy(queued = event.sale, partial = null)
+
+    is CounterEvent.SaleChanged ->
+        if (state.sale?.id == event.sale.id) state.copy(sale = event.sale, chosen = null) else state
+
+    is CounterEvent.SaleShown -> state.copy(sale = event.sale, chosen = null, problem = null)
+
+    is CounterEvent.QueuedDelivered ->
+        if (state.queued != null && sameInstant(state.queued.createdAt, event.sale.clientCreatedAt)) {
+            state.copy(queued = null, sale = event.sale, chosen = null)
+        } else {
+            state
+        }
+
+    is CounterEvent.Delivered ->
+        state.copy(
+            words = state.words.map {
+                if (it.utteranceId in event.utteranceIds &&
+                    it.delivery != Delivery.Sent
+                ) {
+                    it.copy(delivery = event.delivery)
+                } else {
+                    it
+                }
+            }
+        )
+
+    is CounterEvent.SimulationRequested -> state.copy(simulation = event.request)
+
+    // Shown only if it is the latest request and the live counter is not in the middle of a customer: a late
+    // Simulated answer never clears a real payment or the words heard for it (the bill is in Bills either way).
+    is CounterEvent.SimulatedSale ->
+        if (event.request == state.simulation && (state.outcome == Outcome.Idle || state.finished())) {
+            state.nextCustomer().copy(payment = event.view, sale = event.sale)
+        } else {
+            state.copy(simulation = if (event.request == state.simulation) null else state.simulation)
+        }
+
+    is CounterEvent.BasketClaimed ->
+        state.copy(counter = state.counter?.let { c -> c.copy(lines = c.lines.filter { it.id !in event.lineIds }, cashTotalPaise = null) })
+
+    is CounterEvent.Prune -> {
+        val kept = state.words.filter { event.now - it.atMillis <= CounterRules.POOL_MS }
+        if (kept.size == state.words.size) state else state.copy(words = kept)
+    }
+
+    is CounterEvent.UnverifiedArrived -> state.copy(unverified = event.payment)
+
+    CounterEvent.UnverifiedDismissed -> state.copy(unverified = null)
+
+    is CounterEvent.WaitExpired ->
+        if (state.payment?.hash == event.hash && state.sale == null) state.copy(waitingExpired = true) else state
+
+    is CounterEvent.Chose -> state.copy(chosen = event.chosen)
+
+    is CounterEvent.Problem -> state.copy(problem = event.problem)
+
+    CounterEvent.NextCustomer -> state.nextCustomer()
+}
+
+/** Two ISO times for the same instant ("…Z" from the phone, "…+00:00" or with microseconds from the server). */
+internal fun sameInstant(a: String, b: String): Boolean {
+    val x = runCatching { java.time.OffsetDateTime.parse(a).toInstant().toEpochMilli() }.getOrNull() ?: return false
+    val y = runCatching { java.time.OffsetDateTime.parse(b).toInstant().toEpochMilli() }.getOrNull() ?: return false
+    return x == y
+}
+
+/** A bill on screen is done: saved, flagged, queued, or paid with nothing heard past the window. */
+private fun CounterState.finished(): Boolean = when (outcome) {
+    is Outcome.Saved, is Outcome.Mismatch, is Outcome.Queued, is Outcome.NothingHeard -> true
+    else -> false
+}
+
+private fun CounterState.nextCustomer() = CounterState(shopId = shopId, counter = counter)

@@ -22,8 +22,8 @@
     <string name="purpose_reorder">Order from the distributor within your budget.</string>
     <string name="purpose_report">What sold, what was saved from expiry, and what was claimed this week.</string>
 
-    <string name="home_soon_title">Today\'s counter comes here</string>
-    <string name="home_soon_body">Home is built in prompt 20. The bar below opens the other screens.</string>
+    <string name="home_soon_title">The counter is ready</string>
+    <string name="home_soon_body">Open Counter to listen and make bills. The bar below opens the other screens.</string>
     <string name="home_more">More</string>
     <string name="dest_about">About</string>
     <string name="alerts_listener_label">Stockbridge payment alerts</string>

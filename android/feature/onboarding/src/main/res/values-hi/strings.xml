@@ -153,4 +153,7 @@
     <string name="ob_cat_already">इस दुकान के लिए पहले से लोड है। कुछ नहीं बदला।</string>
     <string name="ob_status_withdrawing">बंद हो रहा है। अभी पक्का नहीं हुआ।</string>
     <string name="ob_stamp_waiting">रुका है</string>
+    <string name="ob_set_engine">काउंटर कौन सुने</string>
+    <string name="ob_set_engine_device">इसी फ़ोन पर (मुफ़्त)</string>
+    <string name="ob_set_engine_sarvam">सर्वम (ऑनलाइन)</string>
 </resources>
