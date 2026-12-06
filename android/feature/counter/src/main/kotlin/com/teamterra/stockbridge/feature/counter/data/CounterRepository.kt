@@ -179,7 +179,8 @@ class CounterRepository(
 
         data object Refused : TicketCheck
 
-        data object NoAnswer : TicketCheck
+        /** [ticket]: the session as it was before the server was asked. */
+        data class NoAnswer(val ticket: AlertTicket) : TicketCheck
     }
 
     /** [expected]: the session the alert arrived under; any other session (even for the same shop) is a no. */
@@ -194,7 +195,7 @@ class CounterRepository(
 
             Confirmed.No -> TicketCheck.Refused
 
-            Confirmed.NoAnswer -> TicketCheck.NoAnswer
+            Confirmed.NoAnswer -> TicketCheck.NoAnswer(ticket)
         }
     }
 
@@ -212,9 +213,12 @@ class CounterRepository(
         val first =
             when (val c = checkAlert()) {
                 is TicketCheck.Granted -> return CheckedAlert(c.ticket, late = false)
+
                 TicketCheck.Refused -> return null
-                TicketCheck.NoAnswer -> tokens.current()?.let { s -> s.shopIds.firstOrNull()?.let { AlertTicket(s.userId, it, s.baseUrl) } }
-            } ?: return null
+
+                // Held under the session as it was before the first question, never a later one.
+                is TicketCheck.NoAnswer -> c.ticket
+            }
         val deadline = postedAtMillis + CounterRules.WORDS_AFTER_PAYMENT_MS
         if (held.incrementAndGet() > MAX_HELD) {
             held.decrementAndGet()
@@ -230,7 +234,7 @@ class CounterRepository(
 
                     TicketCheck.Refused -> return null
 
-                    TicketCheck.NoAnswer -> Unit
+                    is TicketCheck.NoAnswer -> Unit
                 }
             }
         } finally {
@@ -252,22 +256,28 @@ class CounterRepository(
      */
     suspend fun micStartBlocker(hasPermission: Boolean): StopReason? {
         if (!hasPermission) return StopReason.NoPermission
-        val shop = tokens.current()?.shopIds?.firstOrNull() ?: return StopReason.SignedOut
+        val session = tokens.current() ?: return StopReason.SignedOut
+        val shop = session.shopIds.firstOrNull() ?: return StopReason.SignedOut
+        val ticket = AlertTicket(session.userId, shop, session.baseUrl)
         return when (confirmNow(shop, ConsentKind.MICROPHONE)) {
-            Confirmed.Yes -> null
+            // The yes is for this session and shop only: if either changed while the server was asked, no start.
+            Confirmed.Yes -> if (still(ticket)) null else StopReason.SignedOut
+
             Confirmed.No -> StopReason.NoConsent
+
             Confirmed.NoAnswer -> StopReason.ConsentUnverified
         }
     }
 
     /**
-     * One read from the server, now. Yes only if the server answered for this shop with the consent live; no cached
-     * or remembered grant counts. A yes also refreshes [verify]'s record; a no clears it.
+     * One read from the server, now. Yes only if the server's own answer for this shop says the consent is live and
+     * no withdrawal is pending on this phone; no cached or remembered grant counts. A yes also refreshes [verify]'s record; a no clears it.
      */
     private suspend fun confirmNow(shop: String, kind: ConsentKind): Confirmed {
-        val read = withTimeoutOrNull(GATE_TIMEOUT_MS) { consents.refresh(shop) }
+        val read = withTimeoutOrNull(GATE_TIMEOUT_MS) { consents.confirmLive(shop, kind) }
         if (read !is ApiResult.Ok) return Confirmed.NoAnswer
-        val live = read.value.shopId == shop && read.value.isLive(kind)
+        // This read's own answer; a read overtaken by a change on this phone is no answer.
+        val live = read.value ?: return Confirmed.NoAnswer
         val key = "$shop:${kind.name}"
         synchronized(verifiedAt) { if (live) verifiedAt[key] = clock() else verifiedAt.remove(key) }
         return if (live) Confirmed.Yes else Confirmed.No
@@ -406,12 +416,22 @@ class CounterRepository(
             if (!still(ticket)) return@launch
             when (confirmNow(ticket.shopId, ConsentKind.NOTIFICATION_ACCESS)) {
                 Confirmed.Yes -> Unit
+
                 Confirmed.No -> return@launch
-                Confirmed.NoAnswer -> return@launch dispatch(CounterEvent.Problem(CounterProblem.AlertUnchecked))
+
+                // Not posted; the question comes back so the owner can try again once the server answers.
+                Confirmed.NoAnswer -> return@launch askAgain(u)
             }
             if (!still(ticket)) return@launch
             post(PaymentView(u.amountPaise, u.app.wire, simulated = false, atMillis = u.postedAtMillis, hash = u.hash), ticket)
         }
+    }
+
+    private fun askAgain(u: UnverifiedPayment) {
+        synchronized(waitingToAsk) {
+            if (mutable.value.unverified == null) dispatch(CounterEvent.UnverifiedArrived(u)) else waitingToAsk.addFirst(u)
+        }
+        dispatch(CounterEvent.Problem(CounterProblem.ServerError))
     }
 
     /** Demo mode only, behind the Simulated tag: a payment that no UPI app sent. */
@@ -546,8 +566,12 @@ class CounterRepository(
                     it.atMillis <= pay.atMillis + CounterRules.WORDS_AFTER_PAYMENT_MS
             }
         if (words.isEmpty()) return@withLock
+        if (!pay.simulated && withdrawn(shop, ConsentKind.NOTIFICATION_ACCESS)) return@withLock
         // Words heard offline were never checked by the server: the mic consent must still verify (fail closed).
         if (!verify(shop, ConsentKind.MICROPHONE)) return@withLock
+        // That check can suspend: the same session, the same held payment, and no withdrawal seen meanwhile.
+        if (!still(ticket) || mutable.value.payment?.hash != pay.hash || mutable.value.queued != null) return@withLock
+        if (!pay.simulated && withdrawn(shop, ConsentKind.NOTIFICATION_ACCESS)) return@withLock
         val text = words.joinToString(", ") { it.text }.take(MAX_TEXT)
         val created = iso(pay.atMillis)
         val body =

@@ -16,6 +16,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /**
@@ -61,6 +62,7 @@ class PaymentAlertListener : NotificationListenerService() {
                 // below runs until then. Parsing and posting happen under this ticket only; a change of session or
                 // shop in between drops the alert.
                 val checked = counter.awaitAlertTicket(sbn.postTime) ?: return@launch
+                ensureActive() // the listener was unbound meanwhile: nothing is read
                 read(sbn, checked)
             }
         synchronized(checks) { checks += job }

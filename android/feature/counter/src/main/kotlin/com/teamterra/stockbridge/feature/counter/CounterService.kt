@@ -135,9 +135,14 @@ class CounterService : Service() {
                 combine(consents.state, store.prefs, repository.state) { c, p, s ->
                     when {
                         s.shopId == null -> StopReason.SignedOut
-                        !c.micAllowed -> StopReason.NoConsent
+
+                        // The consent held here must be for the shop the counter is on.
+                        c.shopId != s.shopId || !c.micAllowed -> StopReason.NoConsent
+
                         p.counterMode != CounterMode.Auto -> StopReason.NoConsent
+
                         !hasMic() -> StopReason.NoPermission
+
                         else -> null
                     }
                 }.distinctUntilChanged().collect { reason -> if (reason != null) stop(reason) }

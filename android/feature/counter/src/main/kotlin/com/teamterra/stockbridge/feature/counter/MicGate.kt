@@ -1,6 +1,7 @@
 package com.teamterra.stockbridge.feature.counter
 
 import com.teamterra.stockbridge.feature.counter.speech.StopReason
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -33,7 +34,14 @@ class MicGate(
         phase = Phase.Checking
         job =
             scope.launch {
-                val reason = check()
+                val reason =
+                    try {
+                        check()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        StopReason.Failing // a check that breaks is a no
+                    }
                 ensureActive() // paused or stopped while the server was asked: never open
                 if (reason != null) {
                     phase = Phase.Off

@@ -476,7 +476,60 @@ class CounterRepositoryTest {
         repo.answerUnverified(true)
         settle()
         assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" })
-        assertEquals(CounterProblem.AlertUnchecked, repo.state.value.problem)
+        // The question comes back, so the owner can say Yes again once the server answers.
+        assertTrue(repo.state.value.outcome is Outcome.ConfirmPayment)
+        assertEquals(CounterProblem.ServerError, repo.state.value.problem)
+    }
+
+    @Test
+    fun theListenersPathHoldsTheAlertEvenRightAfterAConfirmedRead() = runTest {
+        val consents = Consents(live = true)
+        val repo = repository(consents)
+        runCurrent()
+        assertEquals(ticket, repo.alertTicket()) // confirmed a moment ago
+        consents.unreachable = true
+        var done = false
+        backgroundScope.launch {
+            repo.awaitAlertTicket(testScheduler.currentTime)
+            done = true
+        }
+        runCurrent()
+        assertFalse("not cleared on the earlier read: held unread", done)
+    }
+
+    @Test
+    fun aSessionChangeDuringTheFirstUnansweredCheckDropsTheAlert() = runTest {
+        val consents = Consents(live = true)
+        val repo = repository(consents)
+        runCurrent()
+        consents.unreachable = true
+        var once = true
+        consents.during = {
+            if (once) {
+                once = false
+                tokens.save(testSession(base, userId = "someone-else"))
+            }
+        }
+        var done = false
+        var got: CheckedAlert? = null
+        backgroundScope.launch {
+            got = repo.awaitAlertTicket(testScheduler.currentTime)
+            done = true
+        }
+        runCurrent()
+        consents.unreachable = false
+        advanceTimeBy(6_000)
+        assertTrue(done)
+        assertNull("held under the first session; the next session never clears it", got)
+    }
+
+    @Test
+    fun theMicDoesNotStartIfTheSessionChangedWhileTheServerWasAsked() = runTest {
+        val consents = Consents(live = true)
+        val repo = repository(consents)
+        runCurrent()
+        consents.during = { tokens.save(testSession(base, userId = "someone-else")) }
+        assertEquals(StopReason.SignedOut, repo.micStartBlocker(hasPermission = true))
     }
 
     @Test

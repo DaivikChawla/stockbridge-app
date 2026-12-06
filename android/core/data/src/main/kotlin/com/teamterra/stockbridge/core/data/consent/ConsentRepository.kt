@@ -57,6 +57,15 @@ interface ConsentRepository {
     suspend fun refresh(shopId: String): ApiResult<ConsentState>
 
     /**
+     * Asks the server now whether [kind] is live for [shopId], from this read's own answer (never the state held on
+     * the phone). True only if the server says live and no withdrawal is pending here; null if the read was overtaken
+     * by a change made on this phone meanwhile (the caller treats that as no answer). The read is also published, as
+     * [refresh] does.
+     */
+    suspend fun confirmLive(shopId: String, kind: ConsentKind): ApiResult<Boolean?> =
+        refresh(shopId).map { it.shopId == shopId && it.isLive(kind) }
+
+    /**
      * Live or not per kind, from `consent-status`: for a JanAI Café helper, whose history view shows only the grants
      * they witnessed. Records carry no id (helpers can't withdraw) and no helper attribution.
      */
@@ -105,6 +114,16 @@ class ApiConsentRepository(private val api: ShopApi) : ConsentRepository {
         val since = synchronized(lock) { version }
         statusView = false
         return api.consents(shopId).map { rows -> read(since, shopId, rows.liveByKind()) }
+    }
+
+    override suspend fun confirmLive(shopId: String, kind: ConsentKind): ApiResult<Boolean?> {
+        val since = synchronized(lock) { version }
+        statusView = false
+        return api.consents(shopId).map { rows ->
+            val live = rows.liveByKind()
+            read(since, shopId, live)
+            synchronized(lock) { if (version != since) null else kind in live && kind !in pending }
+        }
     }
 
     override suspend fun refreshStatus(shopId: String): ApiResult<ConsentState> {
