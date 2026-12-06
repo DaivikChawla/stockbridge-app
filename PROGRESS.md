@@ -16,7 +16,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
-## 2026-12-06 08:00 · p30 dashboard polish, shell, sign-in, delivery and Settings · Daivik's Mac (Claude Code, autopilot W)
+## 2026-12-06 13:42 · p30 dashboard polish, shell, sign-in, delivery and Settings · Daivik's Mac (Claude Code, autopilot W)
 **Branch / PR:** p30-dashboard-polish · PR to follow
 **Done:**
 - **Weekly figure, honest:** the overview counted moves in a Monday-to-Sunday week, so after a Sunday run it showed ₹0 while the book showed ₹4,655 (the van is Tuesday). Now "Agreed to move, next 7 days" over the route's today + 6 days, with the dates in words, "at what the receiving shops pay", and the part resting on Simulated yeses shown apart (`lib/twin.ts` `kpis`, `nextSevenDays`).
@@ -32,6 +32,66 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 **Not done / next step:** Page redesigns the design critique raised (overview down to two totals, book title, carton panel widths, day book cards, twin column widths) are listed for p31/p32 in the PR decision. Lighthouse was not run (no Lighthouse install on this machine). Policy editing waits for a tested full-object save with an approval step. Stop progress ("{done} of {n}") appears once p26 records confirmations.
 **Decisions:** none new; `MoveOut.simulated` follows ADR-025.
 **Gates:** backend ruff ✓, pytest 300 ✓ (local throwaway Postgres) · web lint, typecheck, vitest 46, build ✓ · Playwright p30 6/6 ✓ (local API, throwaway DB) · android: models regenerated only, CI builds · reviewed by codex ✓ (8 points, decision in docs/reviews/2026-12-06-p30-pr-decision.md), design critique by a reviewer subagent ✓, agy ✗ (headless permission)
+**Blockers / questions for Daivik:** none.
+
+---
+
+## 2026-12-06 15:00 · p21 shop Manual mode, one-tap, cash, bills · Parv's Mac (Claude Code, autopilot A)
+**Branch / PR:** p21-shop-manual-bills · #66 (open, not merged)
+**Done:**
+- **Backend (additive; migration 0006, not applied to Supabase):**
+  - `GET /v1/shops/{id}/top-items`: the 12 most-sold items over the 30 days before today (IST), so the tiles stay put for the day; padded from the catalogue.
+  - `POST /v1/counter/{shop}/parse`: spoken items read back as lines; writes nothing; microphone consent.
+  - `POST /v1/sales/{id}/edit`: version check; saved and cash bills for 10 minutes from `settled_at`, flagged bills any time; a saved UPI bill must still add up (422 `does_not_add_up`); old units go back to their lots, FEFO retakes; `sale_edit` trail (shop data) plus a `sale.edited` audit row with statuses only; refuses khata total changes and lots counted since.
+  - `POST /v1/sales`: server consent for captured data (mic for `text`, alerts for `payment_id`/`notification_hash`), checked before a replay and under the route lock; `confirmed_total_paise` for cash; `khata_label` makes the cash bill and its linked khata entry in one transaction; empty `items` refused.
+  - `SaleAnswer.version`, `sale.taps`, `sale.settled_at`; `SaleOut` + version, created/settled times, captured_by, upi_app, taps, editable(_until), edits; `GET /sales?since=`.
+  - `SaleOut.on_khata`; `route_write` takes a `guard` run under the lock before a stored response.
+  - Tests: `backend/tests/test_bills.py` (14). 314 pass on a throwaway local Postgres.
+- **Android:**
+  - Manual mode in the Counter tab (Auto/Manual segmented switch) and as its own screen for one bill: 12 most-sold tiles (tap adds, long-press removes, morph and count), hold-to-talk through `MicGate` (server's yes first; on-device recognizer, one-shot), All items sheet, steppers, payment panel (UPI amount from the alert, typed amount with keypad, cash). Two items with the payment on the counter is three taps (checked on the emulator).
+  - Late alert hand-off: a late alert's Yes is never posted; Manual saves it with its own bill, online only, under its ticket (ADR-028). Closes the #65 matching risk.
+  - Shared one-tap answer (`OneTapQuestion`): pack photos, spoken question (TTS), squarer morph, 5 s undo with countdown; used in Auto, Manual and Bills.
+  - Cash: "Paid in cash?" with the big total read aloud, Yes, or On khata (name and existing names).
+  - New `feature:bills`: Today / Yesterday / This week by IST day, settled totals, statuses in words (incl. outbox Waiting/Couldn't send, Simulated tag), detail (source, how captured, heard, Listen, history), one-tap for needs-answer bills, 10-minute editor with refusals in words.
+  - Mode hint (Auto to Manual when many taps today; the reverse when recent Auto bills were clean).
+  - `Speaker` moved to `core:ui`. 185 Android unit tests (159 on main).
+- **Live check (emulator API 37, local API on throwaway Postgres `sblive` port 5434, nothing on Supabase):** Manual tiles, an adb-posted alert through the real listener prefilled the payment, saved in 3 taps (row checked in the DB); cash on khata (linked entry checked); Bills list, detail, an edit refused for not adding up, then a valid edit with history; dark and Hindi. Screens: `docs/screens/android/shop/p21/`.
+
+**Not done / next step:**
+- Parent: merge once CI is green.
+- S24 (HUMAN): hold-to-talk on One UI, TTS voices (en-IN, hi-IN), a real UPI alert into Manual, haptics, the 3-tap sale on the device.
+- Parent round (08f21d4): synthetic-only demo exemption with payment provenance checked under the route lock; alert identity reserved before the consent check (`admitAlert`); late alert bound to one draft and dropped when it is abandoned. Backend 316, Android 189 tests.
+- Known issues for task 24 (parent re-check, `docs/reviews/2026-12-06-p21-pr-decision.md`): an early replay lookup for a hash-only real payment; the synthetic exemption can't tell typed demo words from speech; the alert claim is taken off the callback thread and expires after 2 minutes; a late alert's Yes can bind to a later draft if the draft is left during the consent re-check; Manual sends with the current session, not the ticket's endpoint and credentials.
+- Earlier known issues for task 24 (PR review): a repost of a held alert can win the dedupe with a quick yes; the Manual request isn't bound to the ticket's endpoint and credentials (same as the 20b leftover); admin `sale.*` events carry one bill's item quantities (pre-existing projection).
+- Follow-ups (ADR-028): server claim on a waiting payment while Manual is open; khata adjustment on edit; Sarvam transcribe-only for Manual; Room cache for tiles; Hindi strings need native review.
+
+**Decisions:** ADR-028.
+**Gates:** see the PR body · backend ✓ (314) · android ✓ (185) · web ✓ (regenerated schema) · reviewed by codex ✓ / agy ✓ (`docs/reviews/2026-12-06-p21-pr-decision.md`)
+**Blockers / questions for Daivik:** none.
+
+---
+
+## 2026-12-06 12:30 · p20b consent and alert fixes (from #63) · Parv's Mac (Claude Code, autopilot A)
+**Branch / PR:** p20b-consent-fixes · #65 (open, not merged)
+**Done:**
+- **(P0) No cached consent on the alert path.** Every alert asks the server now before its text is read (`confirmNow` over the new `ConsentRepository.confirmLive`: the GET's own answer, never the state held on the phone; no 30 s cache, no 2-minute grace). No answer: the notification is held unread, under the session it arrived in, asking again every 5 s for at most 30 s (at most 8 held; cancelled if Android unbinds the listener). A yes in time becomes the owner's one-tap question (the server matches on arrival). Past the window it is dropped unread and the counter says "add this bill in Manual" (`CounterProblem.AlertUnchecked`, English and Hindi). ADR-027.
+- **(P0) Mic only after the server's yes, by construction.** New `MicGate`: Start and every Resume run the server check (bound to the same session and shop) and then the engine in one job; Pause and Stop cancel it. Resume after the owner's Stop does nothing.
+- **(P0) Tickets kept.** Held-payment retries, offline pairing and the owner's Yes run only under the ticket the alert was read under (the ticket now travels on `UnverifiedPayment`). A withdrawal seen on the phone stops retries.
+- **(P1) Parser.** The text is cut at the fragment holding the first balance word (back to the last comma or clause break) instead of dropping the whole clause: "₹75 received, details available" is ₹75; "received, ₹1,240 closing balance" and similar stay null. The captured Google Pay shape and its empty group summary are covered by an explicit test.
+- **Tests:** `feature:counter` 75 (58 on main: 17 new, 1 rewritten from the grace rule to the new rule), `core:data` +1; all 156 Android unit tests pass (138 on main). The failing-before runs are in `docs/reviews/2026-12-06-p20b-plan-decision.md`.
+- **Preview:** `CounterAlertUncheckedPreview`, rendered to `docs/screens/android/shop/p20b/` (light, dark, Hindi, 200% font).
+
+**Not done / next step:**
+- Parent: merge once CI is green.
+- No emulator live check: the local API and the throwaway Postgres were not running. The listener path (wifi off, adb notification, problem line after 30 s) is worth a run when they are.
+- Prompt 21: a late alert confirmed by the owner is matched on arrival; Manual with the payment prefilled is the real fix (PR decision).
+- Task 24 keeps: the other three P1s from #63, the EventStreamTest flake, and now also the 2-minute grace on an already-open mic's 30 s re-check, plus the backend `/sales` replay consent check.
+- S24 (HUMAN): as in #63.
+
+- **Parent round (6 Dec):** tickets carry a login digest (a new sign-in by the same owner is a different ticket); the listener reads extras only via `readUnder` (session checked with no suspension before the read); the Sarvam engine is bound to the login of the mic's yes and re-checks it before the socket, before Ready and right before the recorder; conflicting credit amounts across fragments are null. 159 Android unit tests pass. Left for task 24: a server-issued login id (same-second JWTs can match), the Sarvam URL from the bound session, the last check inside `MicAudioSource`.
+
+**Decisions:** ADR-027 (server confirms consent for every alert read and every mic start; held alerts; tickets).
+**Gates:** android spotlessCheck lint testDebugUnitTest assembleDebug ✓ (159 tests) · CI string grep ✓ · backend/web untouched · reviewed by codex ✓ / agy ✓
 **Blockers / questions for Daivik:** none.
 
 ---

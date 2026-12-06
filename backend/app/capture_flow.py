@@ -204,6 +204,8 @@ async def write_bill(session: AsyncSession, route: Route, sale: Sale, res: check
     used = [lines[i] for i in res.used] if res.used is not None else lines
     sale.status = STATUS[res.status]
     sale.checksum_result = res.status
+    if sale.status in ("saved", "cash_confirmed") and sale.settled_at is None:
+        sale.settled_at = utcnow()  # the 10-minute edit window starts when the bill is first settled
     sale.total_paise = res.heard_total or 0
     sale.question = None
     if sale.status == "needs_answer":
@@ -326,8 +328,9 @@ async def retry_waiting_payments(p: Principal, shop: Shop, route: Route, cat: Ca
                                .order_by(PaymentEvent.created_at))).all()
     for pay in pays:
         sale = await session.get(Sale, pay.sale_id) if pay.sale_id else None
+        q = (sale.question or {}) if sale is not None else {}
         if sale is not None and not (sale.status == "flagged" and sale.mode == "auto"
-                                     and not (sale.question or {}).get("owner_rejected")):
+                                     and not q.get("owner_rejected") and not q.get("owner_edited")):
             continue
         got = await fit(session, pay, cat)
         if got is None or got[1].status not in ("match", "ask"):

@@ -12,6 +12,7 @@ import com.teamterra.stockbridge.core.data.outbox.OutboxState
 import com.teamterra.stockbridge.core.model.api.ConsentKind
 import com.teamterra.stockbridge.core.model.api.EventOut
 import com.teamterra.stockbridge.core.model.api.Locale
+import com.teamterra.stockbridge.core.model.api.SaleOut
 import com.teamterra.stockbridge.core.network.ApiEndpoint
 import com.teamterra.stockbridge.core.network.StockbridgeJson
 import com.teamterra.stockbridge.core.network.http.ApiError
@@ -20,9 +21,15 @@ import com.teamterra.stockbridge.core.network.shop.ShopApi
 import com.teamterra.stockbridge.core.testing.FakeTokenStore
 import com.teamterra.stockbridge.core.testing.testSession
 import com.teamterra.stockbridge.feature.counter.data.AlertTicket
+import com.teamterra.stockbridge.feature.counter.data.CheckedAlert
 import com.teamterra.stockbridge.feature.counter.data.CounterApi
+import com.teamterra.stockbridge.feature.counter.data.CounterProblem
 import com.teamterra.stockbridge.feature.counter.data.CounterRepository
 import com.teamterra.stockbridge.feature.counter.data.Gate
+import com.teamterra.stockbridge.feature.counter.data.ManualClose
+import com.teamterra.stockbridge.feature.counter.data.ManualDraft
+import com.teamterra.stockbridge.feature.counter.data.ManualPayment
+import com.teamterra.stockbridge.feature.counter.data.ManualSave
 import com.teamterra.stockbridge.feature.counter.data.Outcome
 import com.teamterra.stockbridge.feature.counter.speech.StopReason
 import com.teamterra.stockbridge.feature.counter.upi.UpiApp
@@ -47,6 +54,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -176,7 +184,7 @@ class CounterRepositoryTest {
         runCurrent()
     }
 
-    private val ticket = AlertTicket("user-1", "shop-1", base)
+    private val ticket = requireNotNull(AlertTicket.of(testSession(base)))
 
     private val gpay = UpiCredit(31300, UpiApp.GooglePay, verified = true)
 
@@ -330,16 +338,405 @@ class CounterRepositoryTest {
     }
 
     @Test
-    fun alertsFailClosedWhenConsentCantBeVerifiedPastTheGraceWindow() = runTest {
+    fun anAlertIsNeverReadOnACachedGrantWhenTheServerCantBeReached() = runTest {
         val consents = Consents(live = true)
         val repo = repository(consents)
         runCurrent()
         assertEquals(ticket, repo.alertTicket())
+        // A grant confirmed a moment ago is not enough: with no answer from the server now, the alert is not read.
         consents.unreachable = true
+        assertNull(repo.alertTicket())
         advanceTimeBy(60_000)
-        assertEquals("inside the grace window a verified grant still counts", ticket, repo.alertTicket())
-        advanceTimeBy(61_000)
-        assertNull("past it, fail closed", repo.alertTicket())
+        assertNull(repo.alertTicket())
+        assertEquals("every alert asks the server", 3, consents.refreshed)
+    }
+
+    @Test
+    fun aHeldAlertIsReadOnceTheServerConfirms() = runTest {
+        val consents = Consents(live = true)
+        val repo = repository(consents)
+        runCurrent()
+        consents.unreachable = true
+        var got: CheckedAlert? = null
+        backgroundScope.launch { got = repo.awaitAlertTicket(testScheduler.currentTime) }
+        advanceTimeBy(12_000)
+        assertNull("held unread while the server can't answer", got)
+        consents.unreachable = false
+        advanceTimeBy(6_000)
+        assertEquals(CheckedAlert(ticket, late = true), got)
+    }
+
+    @Test
+    fun aHeldAlertIsDroppedIfTheSessionChangesWhileItWaits() = runTest {
+        val consents = Consents(live = true)
+        val repo = repository(consents)
+        runCurrent()
+        consents.unreachable = true
+        var done = false
+        var got: CheckedAlert? = null
+        backgroundScope.launch {
+            got = repo.awaitAlertTicket(testScheduler.currentTime)
+            done = true
+        }
+        advanceTimeBy(7_000)
+        // Someone else signs in for the same shop, and the server answers again: still not this alert's session.
+        tokens.save(testSession(base, userId = "someone-else"))
+        consents.unreachable = false
+        advanceTimeBy(6_000)
+        assertTrue(done)
+        assertNull(got)
+        assertNull("a session change is a no, not a missed check", repo.state.value.problem)
+    }
+
+    @Test
+    fun aLateAlertWaitsForTheOwnersYesEvenFromAVerifiedApp() = runTest {
+        val repo = repository()
+        runCurrent()
+        requests.clear()
+        repo.onAlert(gpay, 0, "hash-llllllllllllllll", ticket, late = true)
+        runCurrent()
+        assertTrue(repo.state.value.outcome is Outcome.ConfirmPayment)
+        assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" })
+        repo.answerUnverified(true)
+        runCurrent()
+        // Task 21: a late alert is never posted as a payment (the server would match it on arrival); Manual takes it.
+        assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" })
+        assertTrue(repo.state.value.outcome is Outcome.HandOff)
+        assertNull("a late alert is never offered as an ordinary payment", repo.paymentForManual())
+        assertTrue(repo.claimHandoff("draft-1") is ManualPayment.Late)
+    }
+
+    private fun TestScope.handedOff(repo: CounterRepository): ManualPayment.Late {
+        repo.onAlert(gpay, 0, "hash-mmmmmmmmmmmmmmmm", ticket, late = true)
+        runCurrent()
+        repo.answerUnverified(true)
+        runCurrent()
+        return repo.claimHandoff("draft-1") as ManualPayment.Late
+    }
+
+    private fun draft(payment: ManualPayment?) =
+        ManualDraft(id = "draft-1", payment = payment).add("bournvita_500").add("tata_salt_1kg").add("goodday_20", 2)
+
+    @Test
+    fun aLateAlertsBillGoesOnlineWithItsHashAndItsOwnItemsOnly() = runTest {
+        val repo = repository()
+        runCurrent()
+        val late = handedOff(repo)
+        requests.clear()
+        answer =
+            {
+                respondJson(
+                    StockbridgeJson.encodeToString(SaleOut.serializer(), Samples.sale("saved", lines = Samples.savedLines)),
+                    HttpStatusCode.Created
+                )
+            }
+        val result = repo.saveManual(draft(late), ManualClose.Upi)
+        assertTrue(result is ManualSave.Saved)
+        val sent = requests.single { it.url.encodedPath == "/v1/sales" }
+        val body = (sent.body as TextContent).text
+        assertTrue(body.contains("\"notification_hash\":\"hash-mmmmmmmmmmmmmmmm\""))
+        assertTrue(body.contains("\"items\""))
+        assertFalse(body.contains("\"text\""))
+        assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" })
+        assertNull(repo.state.value.handoff)
+    }
+
+    @Test
+    fun aLateAlertsBillIsNeverQueuedOffline() = runTest {
+        val repo = repository()
+        runCurrent()
+        val late = handedOff(repo)
+        offline = true
+        assertEquals(ManualSave.NeedsNetwork, repo.saveManual(draft(late), ManualClose.Upi))
+        assertTrue(dao.rows.value.isEmpty())
+        assertEquals(late, repo.state.value.handoff) // kept for when the network is back
+    }
+
+    @Test
+    fun aLateAlertUnderANewLoginIsDroppedAndNeverSent() = runTest {
+        val repo = repository()
+        runCurrent()
+        val late = handedOff(repo)
+        tokens.save(testSession(base).copy(token = "another-login"))
+        runCurrent()
+        requests.clear()
+        assertEquals(ManualSave.PaymentDropped, repo.saveManual(draft(late), ManualClose.Upi))
+        assertTrue(requests.none { it.url.encodedPath == "/v1/sales" })
+    }
+
+    @Test
+    fun aManualBillWithATypedAmountGoesToTheOutboxOfflineUnderItsOwnKey() = runTest {
+        val repo = repository()
+        runCurrent()
+        offline = true
+        val d = draft(ManualPayment.Typed(31300))
+        assertEquals(ManualSave.Queued, repo.saveManual(d, ManualClose.Upi))
+        assertEquals(ManualSave.Queued, repo.saveManual(d, ManualClose.Upi))
+        val rows = dao.rows.value
+        assertEquals(2, rows.size)
+        assertEquals(rows[0].idempotencyKey, rows[1].idempotencyKey) // a retry of the same bill is the same bill
+        assertTrue(rows[0].bodyJson.contains("\"paid_paise\":31300"))
+    }
+
+    @Test
+    fun cashSendsTheTotalTheOwnerSawAndKhataInTheSameRequest() = runTest {
+        val repo = repository()
+        runCurrent()
+        requests.clear()
+        answer =
+            {
+                respondJson(
+                    StockbridgeJson.encodeToString(SaleOut.serializer(), Samples.sale("cash_confirmed", paid = null)),
+                    HttpStatusCode.Created
+                )
+            }
+        repo.saveManual(draft(null), ManualClose.Cash(31300, " Ramesh "))
+        val body = (requests.single { it.url.encodedPath == "/v1/sales" }.body as TextContent).text
+        assertTrue(body.contains("\"payment_source\":\"cash\""))
+        assertTrue(body.contains("\"confirmed_total_paise\":31300"))
+        assertTrue(body.contains("\"khata_label\":\"Ramesh\""))
+        assertTrue(body.contains("\"owner_confirmed\":true"))
+    }
+
+    @Test
+    fun aLateAlertClosedAsCashIsConsumedNotOfferedToTheNextCustomer() = runTest {
+        val repo = repository()
+        runCurrent()
+        val late = handedOff(repo)
+        answer =
+            {
+                respondJson(
+                    StockbridgeJson.encodeToString(SaleOut.serializer(), Samples.sale("cash_confirmed", paid = null)),
+                    HttpStatusCode.Created
+                )
+            }
+        repo.saveManual(draft(late), ManualClose.Cash(31300))
+        assertNull(repo.state.value.handoff)
+        assertNull(repo.paymentForManual())
+    }
+
+    @Test
+    fun aRetryOfTheSameManualBillSendsTheSameKeyAndBody() = runTest {
+        val repo = repository()
+        runCurrent()
+        offline = true
+        val d = draft(ManualPayment.Typed(31300)).copy(stampedAt = 1_000)
+        repo.saveManual(d, ManualClose.Upi)
+        advanceTimeBy(5_000)
+        repo.saveManual(d, ManualClose.Upi)
+        val (a, b) = dao.rows.value
+        assertEquals(a.idempotencyKey, b.idempotencyKey)
+        assertEquals(a.bodyJson, b.bodyJson)
+        // Other items are another request, with another key.
+        repo.saveManual(d.add("parle_g_10"), ManualClose.Upi)
+        assertNotEquals(a.idempotencyKey, dao.rows.value.last().idempotencyKey)
+    }
+
+    @Test
+    fun aLateAlertIsBoundToOneDraftAndANewCustomerDropsIt() = runTest {
+        val repo = repository()
+        runCurrent()
+        val late = handedOff(repo) // bound to draft-1
+        assertEquals(late, repo.claimHandoff("draft-1"))
+        assertNull("another draft never gets it", repo.claimHandoff("draft-2"))
+        repo.nextCustomer()
+        assertNull(repo.state.value.handoff)
+        assertNull(repo.claimHandoff("draft-1"))
+        assertEquals(CounterProblem.LateDropped, repo.state.value.problem)
+        assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" || it.url.encodedPath == "/v1/sales" })
+    }
+
+    @Test
+    fun anAbandonedDraftDropsItsLateAlertAndTheOwnerIsTold() = runTest {
+        val repo = repository()
+        runCurrent()
+        val late = handedOff(repo)
+        repo.dropHandoff(late.hash)
+        assertNull(repo.state.value.handoff)
+        assertEquals(CounterProblem.LateDropped, repo.state.value.problem)
+        assertNull(repo.claimHandoff("draft-3"))
+    }
+
+    @Test
+    fun aRepostWhileTheFirstIsHeldNeverRunsItsOwnCheckAndStaysLate() = runTest {
+        val consents = Consents(live = true)
+        val repo = repository(consents)
+        runCurrent()
+        consents.unreachable = true
+        val reads = mutableListOf<CheckedAlert>()
+        var firstDone = false
+        backgroundScope.launch {
+            repo.admitAlert("0|com.google.android.apps.nbu.paisa.user|7|null|10123", testScheduler.currentTime) { reads += it }
+            firstDone = true
+        }
+        advanceTimeBy(6_000) // the first is held: the server didn't answer
+        consents.unreachable = false // a repost now would get a quick yes...
+        var repostRead = true
+        backgroundScope.launch {
+            repostRead = repo.admitAlert("0|com.google.android.apps.nbu.paisa.user|7|null|10123", testScheduler.currentTime) { reads += it }
+        }
+        runCurrent()
+        assertFalse("...but it is never checked or read on its own", repostRead)
+        advanceTimeBy(6_000)
+        assertTrue(firstDone)
+        assertEquals(1, reads.size)
+        assertTrue("the first callback decides, and it stays late", reads.single().late)
+        // Later reposts of a late alert are still not read again.
+        assertFalse(repo.admitAlert("0|com.google.android.apps.nbu.paisa.user|7|null|10123", testScheduler.currentTime) { reads += it })
+    }
+
+    @Test
+    fun anOrdinaryAlertReleasesItsClaimForLaterUpdates() = runTest {
+        val repo = repository()
+        runCurrent()
+        var n = 0
+        assertTrue(repo.admitAlert("k1", testScheduler.currentTime) { n++ })
+        assertTrue(repo.admitAlert("k1", testScheduler.currentTime) { n++ }) // updates are deduplicated by digest later
+        assertEquals(2, n)
+    }
+
+    @Test
+    fun aWaitingPaymentTakenByAutoFirstSaysSo() = runTest {
+        val repo = repository()
+        runCurrent()
+        answer = { respondJson("""{"type":"about:blank","title":"x","status":409,"code":"payment_used"}""", HttpStatusCode.Conflict) }
+        val result = repo.saveManual(draft(ManualPayment.Waiting("pay-1", 31300, "gpay", false)), ManualClose.Upi)
+        assertTrue(result is ManualSave.PaymentTaken)
+    }
+
+    @Test
+    fun aHeldAlertIsDroppedUnreadAfterTheWindowAndTheOwnerIsTold() = runTest {
+        val consents = Consents(live = true)
+        val repo = repository(consents)
+        runCurrent()
+        consents.unreachable = true
+        var done = false
+        var got: CheckedAlert? = null
+        backgroundScope.launch {
+            got = repo.awaitAlertTicket(testScheduler.currentTime)
+            done = true
+        }
+        advanceTimeBy(40_000)
+        assertTrue(done)
+        assertNull(got)
+        assertEquals(CounterProblem.AlertUnchecked, repo.state.value.problem)
+    }
+
+    @Test
+    fun consentOffDropsTheAlertAtOnceWithoutWaiting() = runTest {
+        val consents = Consents(live = false)
+        val repo = repository(consents)
+        runCurrent()
+        var done = false
+        backgroundScope.launch {
+            repo.awaitAlertTicket(testScheduler.currentTime)
+            done = true
+        }
+        runCurrent()
+        assertTrue(done)
+        assertEquals(1, consents.refreshed)
+        assertNull(repo.state.value.problem)
+    }
+
+    @Test
+    fun aHeldPaymentIsNeverRetriedUnderAnotherSession() = runTest {
+        val repo = repository()
+        runCurrent()
+        offline = true
+        repo.onAlert(gpay, testScheduler.currentTime, "hash-iiiiiiiiiiiiiiii", ticket)
+        runCurrent()
+        // Same shop, someone else signed in: the alert was checked for the first session only.
+        tokens.save(testSession(base, userId = "someone-else"))
+        runCurrent()
+        offline = false
+        requests.clear()
+        answer = { respondJson("""{"status":"waiting","payment_id":"p9","amount_paise":31300,"upi_app":"gpay"}""") }
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" })
+    }
+
+    @Test
+    fun theOwnersYesPostsOnlyUnderTheAlertsOwnTicket() = runTest {
+        val repo = repository()
+        runCurrent()
+        repo.onAlert(UpiCredit(24000, UpiApp.PhonePe), 0, "hash-jjjjjjjjjjjjjjjj", ticket)
+        runCurrent()
+        assertTrue(repo.state.value.outcome is Outcome.ConfirmPayment)
+        tokens.save(testSession(base, userId = "someone-else"))
+        runCurrent()
+        requests.clear()
+        repo.answerUnverified(true)
+        settle()
+        assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" })
+    }
+
+    @Test
+    fun theOwnersYesIsNotPostedWhenConsentCantBeConfirmed() = runTest {
+        val consents = Consents(live = true)
+        val repo = repository(consents)
+        runCurrent()
+        repo.onAlert(UpiCredit(24000, UpiApp.PhonePe), 0, "hash-kkkkkkkkkkkkkkkk", ticket)
+        runCurrent()
+        consents.unreachable = true
+        requests.clear()
+        repo.answerUnverified(true)
+        settle()
+        assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" })
+        // The question comes back, so the owner can say Yes again once the server answers.
+        assertTrue(repo.state.value.outcome is Outcome.ConfirmPayment)
+        assertEquals(CounterProblem.ServerError, repo.state.value.problem)
+    }
+
+    @Test
+    fun theListenersPathHoldsTheAlertEvenRightAfterAConfirmedRead() = runTest {
+        val consents = Consents(live = true)
+        val repo = repository(consents)
+        runCurrent()
+        assertEquals(ticket, repo.alertTicket()) // confirmed a moment ago
+        consents.unreachable = true
+        var done = false
+        backgroundScope.launch {
+            repo.awaitAlertTicket(testScheduler.currentTime)
+            done = true
+        }
+        runCurrent()
+        assertFalse("not cleared on the earlier read: held unread", done)
+    }
+
+    @Test
+    fun aSessionChangeDuringTheFirstUnansweredCheckDropsTheAlert() = runTest {
+        val consents = Consents(live = true)
+        val repo = repository(consents)
+        runCurrent()
+        consents.unreachable = true
+        var once = true
+        consents.during = {
+            if (once) {
+                once = false
+                tokens.save(testSession(base, userId = "someone-else"))
+            }
+        }
+        var done = false
+        var got: CheckedAlert? = null
+        backgroundScope.launch {
+            got = repo.awaitAlertTicket(testScheduler.currentTime)
+            done = true
+        }
+        runCurrent()
+        consents.unreachable = false
+        advanceTimeBy(6_000)
+        assertTrue(done)
+        assertNull("held under the first session; the next session never clears it", got)
+    }
+
+    @Test
+    fun theMicDoesNotStartIfTheSessionChangedWhileTheServerWasAsked() = runTest {
+        val consents = Consents(live = true)
+        val repo = repository(consents)
+        runCurrent()
+        consents.during = { tokens.save(testSession(base, userId = "someone-else")) }
+        assertEquals(StopReason.SignedOut, repo.micStartBlocker(hasPermission = true))
     }
 
     @Test
@@ -493,5 +890,19 @@ class CounterRepositoryTest {
         repo.closeCash()
         runCurrent()
         assertEquals(1, requests.count { it.url.encodedPath.endsWith("/close") })
+    }
+
+    @Test
+    fun aNewSignInBySameOwnerIsNotTheTicketTheServerSaidYesTo() = runTest {
+        val repo = repository()
+        runCurrent()
+        val checked = requireNotNull(repo.alertTicket())
+        var reads = 0
+        assertEquals(1, repo.readUnder(checked) { ++reads })
+        // Same user, shop and server; a new login (new token) in between the yes and the read.
+        tokens.save(testSession(base).copy(token = "another-login"))
+        runCurrent()
+        assertNull(repo.readUnder(checked) { ++reads })
+        assertEquals("the extras are never touched under another login", 1, reads)
     }
 }

@@ -254,6 +254,32 @@ class Sale(Tenant, Mutable, table=True):
     client_created_at: datetime = Field(**tz())
     idempotency_key: uuid.UUID
     created_by_user_id: uuid.UUID
+    taps: int = Field(default=0, sa_column_kwargs={"server_default": "0"})  # one-tap answers this bill needed
+    settled_at: datetime | None = Field(default=None, **tz(nullable=True))  # first saved or cash-confirmed
+
+
+class SaleEdit(Tenant, table=True):
+    """One change to a bill after it was made (task 21): who, when, and the lines before it. Shop data, like
+    sale_line: only the shop's owner and counter helpers read it. The audit_event row for it holds totals only."""
+
+    __tablename__ = "sale_edit"
+    __table_args__ = (
+        tfk(["distributor_id", "shop_id", "sale_id"], "sale", ["distributor_id", "shop_id", "id"]),
+        tfk(["distributor_id", "editor_user_id"], "app_user"),
+        sa.Index(None, "sale_id", "at"),
+        sa.CheckConstraint("before_total_paise >= 0 AND after_total_paise >= 0", name="money_nonneg"),
+    )
+    id: uuid.UUID = Field(default_factory=new_id, primary_key=True)
+    sale_id: uuid.UUID
+    shop_id: uuid.UUID
+    editor_user_id: uuid.UUID
+    editor_role: str
+    at: datetime = Field(default_factory=utcnow, **tz(now=True))
+    before: list[dict[str, Any]] = Field(default_factory=list, **jsonb(server_default="[]"))
+    before_total_paise: int
+    before_status: str
+    after_total_paise: int
+    after_status: str
 
 
 class SaleLine(Tenant, table=True):
@@ -704,6 +730,6 @@ class DeviceToken(Tenant, table=True):
 
 TENANT_MODELS: list[type[SQLModel]] = [
     Route, AppUser, Shop, UserScope, Consent, CatalogueItem, Batch, Lot, StockCount, Sale, SaleLine,
-    PaymentEvent, CounterSession, CounterLine, KhataEntry, ReorderSuggestion, AgentCycle, Proposal, Move, Request, Answer, Document,
+    SaleEdit, PaymentEvent, CounterSession, CounterLine, KhataEntry, ReorderSuggestion, AgentCycle, Proposal, Move, Request, Answer, Document,
     RoutePlan, Stop, Delivery, ShopMemory, AuditEvent, Event, IdempotencyRecord, DeviceToken,
 ]

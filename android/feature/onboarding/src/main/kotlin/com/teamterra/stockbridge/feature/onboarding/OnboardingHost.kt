@@ -28,6 +28,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.teamterra.stockbridge.core.designsystem.component.rememberReducedMotion
 import com.teamterra.stockbridge.core.model.api.ConsentKind
 import com.teamterra.stockbridge.core.ui.AppLanguage
+import com.teamterra.stockbridge.core.ui.Speaker
+import com.teamterra.stockbridge.core.ui.rememberSpeaker
 import kotlinx.coroutines.delay
 
 /**

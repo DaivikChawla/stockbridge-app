@@ -124,4 +124,35 @@ class ConsentRepositoryTest {
         late.await()
         assertFalse(consents.state.value.micAllowed)
     }
+
+    @Test
+    fun confirmUsesTheServersOwnAnswerNotTheStateHeldHere() = runTest {
+        val getArrived = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<Unit>()
+        var micLive = true
+        var gets = 0
+        val consents =
+            repo { req ->
+                if (req.method == HttpMethod.Get) {
+                    if (gets++ == 1) {
+                        getArrived.complete(Unit)
+                        answer.await()
+                    }
+                    respond("[${row("microphone", live = micLive)}]", headers = json)
+                } else {
+                    respond(row("data_use", live = true), headers = json)
+                }
+            }
+        consents.refresh("s")
+        assertTrue(consents.state.value.micAllowed)
+        // The server withdrew the mic; while that read is on its way, a grant of another kind lands on this phone.
+        micLive = false
+        val confirm = async { consents.confirmLive("s", ConsentKind.MICROPHONE) }
+        getArrived.await()
+        consents.grant("s", ConsentKind.DATA_USE, com.teamterra.stockbridge.core.model.api.Locale.EN)
+        answer.complete(Unit)
+        val got = confirm.await()
+        assertTrue(got is ApiResult.Ok)
+        assertEquals("an overtaken read is no answer, never the old yes held here", null, (got as ApiResult.Ok).value)
+    }
 }

@@ -28,8 +28,19 @@ data class PaymentView(
     val paymentId: String? = null
 )
 
-/** A credit from an app whose alert shape is not yet checked on a device: the owner confirms it first. */
-data class UnverifiedPayment(val amountPaise: Long, val app: UpiApp, val postedAtMillis: Long, val hash: String)
+/**
+ * A credit the owner confirms first: from an app whose alert shape is not yet checked on a device, or one held unread
+ * while the server couldn't confirm consent ([late]). [ticket] is the session it was read under; the Yes acts under it
+ * only. A late one's Yes hands it to Manual instead of posting it (task 21): the server would match it on arrival.
+ */
+data class UnverifiedPayment(
+    val amountPaise: Long,
+    val app: UpiApp,
+    val postedAtMillis: Long,
+    val hash: String,
+    val ticket: AlertTicket? = null,
+    val late: Boolean = false
+)
 
 /**
  * A bill made on the phone with no network: words and payment paired here, sent by the outbox later. [createdAt] is
@@ -38,10 +49,21 @@ data class UnverifiedPayment(val amountPaise: Long, val app: UpiApp, val postedA
 data class QueuedSale(val amountPaise: Long?, val words: String, val cash: Boolean, val createdAt: String = "")
 
 /** The owner's tap on a basket, held for the undo window before it is sent. */
-data class Chosen(val saleId: String, val line: Int?, val itemId: String?, val confirm: Boolean?, val atMillis: Long)
+data class Chosen(
+    val saleId: String,
+    val line: Int?,
+    val itemId: String?,
+    val confirm: Boolean?,
+    val atMillis: Long,
+    /** The bill's version when the question was shown: a newer question is never answered by this tap. */
+    val version: Int? = null
+)
 
-/** Why the counter can't do its job right now, in the terms the screen needs. */
-enum class CounterProblem { ConsentOff, SignedOut, NotAllowed, ServerError, PaymentUsed }
+/**
+ * Why the counter can't do its job right now, in the terms the screen needs. [AlertUnchecked]: a payment alert came but
+ * the server could not confirm the owner's consent in time, so it was not read; the owner adds that bill in Manual.
+ */
+enum class CounterProblem { ConsentOff, SignedOut, NotAllowed, ServerError, PaymentUsed, AlertUnchecked, LateDropped }
 
 /** What the counter is showing: one main job at a time. */
 sealed interface Outcome {
@@ -71,6 +93,9 @@ sealed interface Outcome {
 
     /** No network: the bill waits in the outbox. */
     data class Queued(val sale: QueuedSale) : Outcome
+
+    /** A late alert the owner said yes to: its items are added in Manual, where it is saved with its bill only. */
+    data class HandOff(val payment: ManualPayment.Late) : Outcome
 }
 
 /** The counter's state. The server decides every bill; the phone only shows it and pairs words with a payment offline. */
@@ -87,7 +112,11 @@ data class CounterState(
     val chosen: Chosen? = null,
     val problem: CounterProblem? = null,
     /** The demo's Simulated sale waiting for its answer; only that answer may be shown. */
-    val simulation: String? = null
+    val simulation: String? = null,
+    /** A late alert waiting for its items in Manual (task 21). */
+    val handoff: ManualPayment.Late? = null,
+    /** The one Manual draft the late alert is bound to, once a draft took it; no other draft ever gets it. */
+    val handoffDraft: String? = null
 ) {
     val outcome: Outcome
         get() {
@@ -96,6 +125,7 @@ data class CounterState(
             return when {
                 queued != null -> Outcome.Queued(queued)
                 unverified != null -> Outcome.ConfirmPayment(unverified)
+                handoff != null && s == null -> Outcome.HandOff(handoff)
                 s != null && s.status == STATUS_ASK && q != null -> Outcome.Ask(s, q)
                 s != null && s.status == STATUS_FLAGGED -> Outcome.Mismatch(s)
                 s != null -> Outcome.Saved(s)
@@ -122,7 +152,9 @@ data class CounterState(
 object CounterRules {
     const val POOL_MS = 120_000L
     const val WORDS_AFTER_PAYMENT_MS = 30_000L
-    const val UNDO_MS = 4_000L
+
+    /** The one-tap answer's undo window (task 21: 5 s). */
+    const val UNDO_MS = 5_000L
 
     /** Alerts older than this (a re-post after the listener reconnects) are not a payment at the counter now. */
     const val STALE_ALERT_MS = 120_000L
@@ -157,6 +189,15 @@ sealed interface CounterEvent {
     data class UnverifiedArrived(val payment: UnverifiedPayment) : CounterEvent
 
     data object UnverifiedDismissed : CounterEvent
+
+    /** The owner said yes to a late alert: Manual takes it. */
+    data class HandedToManual(val payment: ManualPayment.Late) : CounterEvent
+
+    /** Manual took (or dropped) the late alert with this hash. */
+    data class HandoffDone(val hash: String) : CounterEvent
+
+    /** The draft [draftId] took the late alert with this hash. */
+    data class HandoffClaimed(val hash: String, val draftId: String) : CounterEvent
 
     data class WaitExpired(val hash: String) : CounterEvent
 
@@ -268,6 +309,13 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
 
     CounterEvent.UnverifiedDismissed -> state.copy(unverified = null)
 
+    is CounterEvent.HandedToManual -> state.copy(handoff = event.payment, handoffDraft = null)
+
+    is CounterEvent.HandoffDone -> if (state.handoff?.hash == event.hash) state.copy(handoff = null, handoffDraft = null) else state
+
+    is CounterEvent.HandoffClaimed ->
+        if (state.handoff?.hash == event.hash && state.handoffDraft == null) state.copy(handoffDraft = event.draftId) else state
+
     is CounterEvent.WaitExpired ->
         if (state.payment?.hash == event.hash && state.sale == null) state.copy(waitingExpired = true) else state
 
@@ -291,4 +339,7 @@ private fun CounterState.finished(): Boolean = when (outcome) {
     else -> false
 }
 
-private fun CounterState.nextCustomer() = CounterState(shopId = shopId, counter = counter)
+// A new customer abandons a late alert that no bill took: it is dropped, never offered to the next draft, and the
+// owner is told (the payment came in, but its items were not added).
+private fun CounterState.nextCustomer() =
+    CounterState(shopId = shopId, counter = counter, problem = if (handoff != null) CounterProblem.LateDropped else null)

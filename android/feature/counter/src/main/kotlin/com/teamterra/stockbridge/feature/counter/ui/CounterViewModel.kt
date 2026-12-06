@@ -7,16 +7,21 @@ import com.teamterra.stockbridge.core.data.onboarding.CounterMode
 import com.teamterra.stockbridge.core.data.onboarding.OnboardingStore
 import com.teamterra.stockbridge.core.data.outbox.Outbox
 import com.teamterra.stockbridge.core.data.settings.SettingsRepository
+import com.teamterra.stockbridge.core.model.api.SaleOut
 import com.teamterra.stockbridge.feature.counter.data.Chosen
 import com.teamterra.stockbridge.feature.counter.data.CounterRepository
 import com.teamterra.stockbridge.feature.counter.data.CounterShop
 import com.teamterra.stockbridge.feature.counter.data.CounterState
+import com.teamterra.stockbridge.feature.counter.data.ModeHint
+import com.teamterra.stockbridge.feature.counter.data.suggestMode
 import com.teamterra.stockbridge.feature.counter.speech.ListenStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -33,7 +38,9 @@ data class CounterUi(
     val demo: Boolean = false,
     val waitingToSend: Int = 0,
     /** The owner pressed Stop (here or in the drawer): listening waits for their Start. */
-    val stoppedByOwner: Boolean = false
+    val stoppedByOwner: Boolean = false,
+    /** The other mode may suit the shop better today (task 21). */
+    val hint: ModeHint? = null
 ) {
     /** Auto runs only with the owner's live microphone consent (server truth), whatever the saved mode says. */
     val auto: Boolean get() = mode == CounterMode.Auto && micConsent
@@ -59,6 +66,12 @@ interface CounterActions {
     fun switchToManual()
 
     fun priceOf(itemId: String): Long?
+
+    /** The mode switch and the hint's Switch (task 21). */
+    fun setMode(mode: CounterMode) = Unit
+
+    /** "Not today" on the mode hint. */
+    fun dismissHint() = Unit
 }
 
 @HiltViewModel
@@ -79,9 +92,26 @@ constructor(
             CounterUi(s, shop, listen, p.counterMode, c.loaded, c.micAllowed, c.alertsAllowed)
         }
 
+    private val bills = MutableStateFlow<List<SaleOut>>(emptyList())
+    private val dismissed = MutableStateFlow(false)
+
     val ui: StateFlow<CounterUi> =
-        combine(base, settings.settings.map { it.demoMode }, outbox.pendingCount, repository.stoppedByOwner) { u, demo, pending, stopped ->
-            u.copy(demo = demo, waitingToSend = pending, stoppedByOwner = stopped)
+        combine(
+            combine(
+                base,
+                settings.settings.map {
+                    it.demoMode
+                },
+                outbox.pendingCount,
+                repository.stoppedByOwner
+            ) { u, demo, pending, stopped ->
+                u.copy(demo = demo, waitingToSend = pending, stoppedByOwner = stopped)
+            },
+            bills,
+            dismissed
+        ) { u, recent, off ->
+            val mode = if (u.auto) CounterMode.Auto else CounterMode.Manual
+            u.copy(hint = if (off || !u.consentsLoaded) null else suggestMode(mode, u.micConsent, recent, ::isToday))
         }
             .stateIn(viewModelScope, stop, CounterUi())
 
@@ -91,6 +121,12 @@ constructor(
             if (shop != null) {
                 if (!consents.state.value.loaded) consents.refresh(shop)
                 repository.load(shop)
+            }
+        }
+        // The hint reads the shop's recent bills again whenever a bill is settled on this counter.
+        viewModelScope.launch {
+            repository.state.map { it.sale?.id to it.sale?.status }.distinctUntilChanged().collect {
+                repository.recentBills()?.let { bills.value = it }
             }
         }
     }
@@ -120,6 +156,15 @@ constructor(
     }
 
     override fun priceOf(itemId: String): Long? = repository.priceOf(itemId)
+
+    override fun setMode(mode: CounterMode) {
+        viewModelScope.launch { store.setCounterMode(mode) }
+        dismissed.value = true
+    }
+
+    override fun dismissHint() {
+        dismissed.value = true
+    }
 
     /** The owner's Start: a Stop no longer holds. */
     fun ownerStarts() {
@@ -151,4 +196,12 @@ fun rupeesToPaise(text: String): Long? {
 }
 
 private const val PAISE = 100L
+
+/** Shop days are Indian days: a bill made after midnight in Bengaluru is today's. */
+val ShopZone: java.time.ZoneId = java.time.ZoneId.of("Asia/Kolkata")
+
+/** Whether [sale] was made today, shop time. */
+fun isToday(sale: SaleOut, now: java.time.Instant = java.time.Instant.now()): Boolean = runCatching {
+    java.time.OffsetDateTime.parse(sale.clientCreatedAt).atZoneSameInstant(ShopZone).toLocalDate() == now.atZone(ShopZone).toLocalDate()
+}.getOrDefault(false)
 private const val MAX_PAISE = 10_000_000L

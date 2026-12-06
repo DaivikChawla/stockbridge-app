@@ -593,6 +593,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/counter/{shop_id}/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse Words
+         * @description Manual mode, spoken items: the words become lines (candidates per line) for the owner to check before Save.
+         *     Writes nothing: no counter line, no pool, no transcript. Needs the live microphone consent.
+         */
+        post: operations["parse_counter_words"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sales/{sale_id}/answer": {
         parameters: {
             query?: never;
@@ -609,6 +630,51 @@ export interface paths {
          *     `false` flags it and puts its heard lines back for the next payment.
          */
         post: operations["answer_sale"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shops/{shop_id}/top-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Top Items
+         * @description The shop's most-sold items (units, then bills, then name) over the 30 days before today, for the Manual tiles.
+         *     A shop with little history gets the rest from its catalogue (cheapest first), with `units` 0.
+         */
+        get: operations["list_top_items"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales/{sale_id}/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Edit Sale
+         * @description Change a bill's items. Saved and cash bills: within 10 minutes of being settled. A flagged bill: any time.
+         *     A UPI bill keeps its amount paid: the new items must add up to it (422 `does_not_add_up`), except that a flagged
+         *     bill may stay flagged. A cash bill takes the new total the owner confirmed (`confirmed_total_paise`). 409:
+         *     `version_conflict` (changed meanwhile), `edit_window_closed`, `not_editable` (needs an answer or voided),
+         *     `on_khata` (a khata bill's total can't change yet), `stock_counted` (the shelf was counted since).
+         */
+        post: operations["edit_sale"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2347,6 +2413,16 @@ export interface components {
             upi_app?: ("phonepe" | "gpay" | "paytm" | "bhim" | "simulated") | null;
             /** Client Created At */
             client_created_at?: string | null;
+            /**
+             * Confirmed Total Paise
+             * @description Cash: the total the owner saw and confirmed; another total is a 409 `total_changed`
+             */
+            confirmed_total_paise?: number | null;
+            /**
+             * Khata Label
+             * @description Cash only: the customer took it on credit. The bill and its khata entry are made together
+             */
+            khata_label?: string | null;
         };
         /** Me */
         Me: {
@@ -2462,6 +2538,34 @@ export interface components {
             phone: string;
             /** Code */
             code: string;
+        };
+        /**
+         * ParseIn
+         * @description Manual mode's spoken items: turned into lines, nothing written. The words are never stored or logged.
+         */
+        ParseIn: {
+            /** Text */
+            text: string;
+            locale?: components["schemas"]["Locale"] | null;
+        };
+        /** ParseOut */
+        ParseOut: {
+            /** Lines */
+            lines: components["schemas"]["ParsedLineOut"][];
+            /** Parser */
+            parser: string;
+        };
+        /** ParsedLineOut */
+        ParsedLineOut: {
+            /** Qty */
+            qty: number;
+            /**
+             * Candidates
+             * @description Item ids; more than one = the pack is unclear, ask the owner
+             */
+            candidates: string[];
+            /** Heard */
+            heard: string | null;
         };
         /**
          * PaymentIn
@@ -2869,6 +2973,61 @@ export interface components {
             item_id?: string | null;
             /** Confirm */
             confirm?: boolean | null;
+            /**
+             * Version
+             * @description The bill's `version` when the question was shown; a newer bill is a 409 `not_waiting`, so a late tap never answers a different question
+             */
+            version?: number | null;
+        };
+        /**
+         * SaleEditIn
+         * @description Change a bill's items (task 21). UPI bills are checked against the amount paid again (never saved on a
+         *     guess); a cash bill takes the new total, with the owner's confirmation.
+         */
+        SaleEditIn: {
+            /** Items */
+            items: components["schemas"]["ManualItem"][];
+            /**
+             * Version
+             * @description The `version` of the bill the owner saw
+             */
+            version: number;
+            /**
+             * Owner Confirmed
+             * @default false
+             */
+            owner_confirmed: boolean;
+            /**
+             * Confirmed Total Paise
+             * @description Cash bills: the new total the owner saw
+             */
+            confirmed_total_paise?: number | null;
+        };
+        /**
+         * SaleEditOut
+         * @description One change to a bill (task 21): who changed it, when, and what it was before.
+         */
+        SaleEditOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Editor Role
+             * @enum {string}
+             */
+            editor_role: "owner" | "helper";
+            /** Before */
+            before: components["schemas"]["SaleLineOut"][];
+            /** Before Total Paise */
+            before_total_paise: number;
+            /** Before Status */
+            before_status: string;
+            /** After Total Paise */
+            after_total_paise: number;
+            /** After Status */
+            after_status: string;
         };
         /** SaleLineOut */
         SaleLineOut: {
@@ -2921,6 +3080,62 @@ export interface components {
             question?: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * Version
+             * @description Send it back with an edit; another change in between is a 409
+             * @default 1
+             */
+            version: number;
+            /**
+             * Created At
+             * @description When the server made the bill
+             */
+            created_at?: string | null;
+            /**
+             * Settled At
+             * @description When the bill was first saved or cash-confirmed; the 10-minute edit window starts here
+             */
+            settled_at?: string | null;
+            /**
+             * Captured By
+             * @description Who made the bill: with `mode`, how it was captured (Auto, Manual, or by the counter helper)
+             * @default owner
+             * @enum {string}
+             */
+            captured_by: "owner" | "helper";
+            /**
+             * Upi App
+             * @description The UPI app of the payment on this bill, if any
+             */
+            upi_app?: string | null;
+            /**
+             * Taps
+             * @description How many one-tap answers this bill needed
+             * @default 0
+             */
+            taps: number;
+            /**
+             * On Khata
+             * @description The customer took it on credit (a khata entry is tied to this bill)
+             * @default false
+             */
+            on_khata: boolean;
+            /**
+             * Editable
+             * @description Whether `POST /sales/{id}/edit` accepts a change now
+             * @default false
+             */
+            editable: boolean;
+            /**
+             * Editable Until
+             * @description When the edit window closes; null when the bill can't be changed, or (a flagged bill) can be fixed at any time
+             */
+            editable_until?: string | null;
+            /**
+             * Edits
+             * @description Changes after the bill was made, newest first. Filled on `GET /sales/{id}` and the edit's answer only
+             */
+            edits?: components["schemas"]["SaleEditOut"][];
         };
         /** SalePage */
         SalePage: {
@@ -3227,6 +3442,18 @@ export interface components {
             steps: number;
             /** Simulated Clock */
             simulated_clock: boolean;
+        };
+        /**
+         * TopItemOut
+         * @description One of the shop's most-sold items, for Manual mode's tiles. `units` 0 = padded from the catalogue.
+         */
+        TopItemOut: {
+            /** Item Id */
+            item_id: string;
+            /** Units */
+            units: number;
+            /** Bills */
+            bills: number;
         };
         /** TraceLine */
         TraceLine: {
@@ -5442,6 +5669,8 @@ export interface operations {
                 shop_id: string;
                 limit?: number;
                 cursor?: string | null;
+                /** @description Only bills made at or after this time */
+                since?: string | null;
             };
             header?: never;
             path?: never;
@@ -5914,6 +6143,72 @@ export interface operations {
             };
         };
     };
+    parse_counter_words: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParseOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     answer_sale: {
         parameters: {
             query?: never;
@@ -5929,6 +6224,148 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SaleAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_top_items: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopItemOut"][];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_sale: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                sale_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaleEditIn"];
             };
         };
         responses: {
