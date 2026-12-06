@@ -27,9 +27,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -39,7 +41,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.teamterra.stockbridge.core.designsystem.R as DsR
+import com.teamterra.stockbridge.core.designsystem.component.ButtonKind
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
+import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeShapeTokens
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
@@ -47,6 +51,7 @@ import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.feature.route.R
 import com.teamterra.stockbridge.feature.route.data.Paper
 import com.teamterra.stockbridge.feature.route.data.PaperType
+import com.teamterra.stockbridge.feature.route.data.RouteFreshness
 import com.teamterra.stockbridge.feature.route.data.StopAction
 import com.teamterra.stockbridge.feature.route.data.StopChange
 import com.teamterra.stockbridge.feature.route.data.StopProgress
@@ -332,3 +337,43 @@ private const val GOOGLE_MAPS = "com.google.android.apps.maps"
 private val TILE_BORDER = 2.dp
 private val ICON = 18.dp
 private val TAG_MAX = 140.dp
+
+/**
+ * Says the day on screen is being replaced (a `route.updated` arrived) or could not be replaced (the read failed).
+ * Route actions are held while it shows. Nothing while the day is current.
+ */
+@Composable
+fun StaleSlip(freshness: RouteFreshness, onRetry: (() -> Unit)?, modifier: Modifier = Modifier) {
+    if (freshness == RouteFreshness.Fresh) return
+    val spacing = StockbridgeTheme.spacing
+    val failed = freshness == RouteFreshness.OutOfDate
+    Surface(
+        shape = StockbridgeShapeTokens.card,
+        color = StockbridgeTheme.colors.warningContainer,
+        contentColor = StockbridgeTheme.colors.onWarningContainer,
+        modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
+    ) {
+        Column(Modifier.padding(spacing.l), verticalArrangement = Arrangement.spacedBy(spacing.s)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.m), verticalAlignment = Alignment.CenterVertically) {
+                Icon(painterResource(if (failed) DsR.drawable.sb_ic_warning else DsR.drawable.sb_ic_sync), contentDescription = null)
+                Text(
+                    stringResource(if (failed) R.string.rt_stale_failed_title else R.string.rt_stale_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f).semantics { heading() }
+                )
+            }
+            Text(
+                stringResource(if (failed) R.string.rt_stale_failed_body else R.string.rt_stale_body),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            if (failed && onRetry != null) {
+                StockbridgeButton(
+                    stringResource(R.string.rt_try_again),
+                    onRetry,
+                    Modifier.heightIn(min = StockbridgeTheme.spacing.touchTarget),
+                    kind = ButtonKind.Outlined
+                )
+            }
+        }
+    }
+}

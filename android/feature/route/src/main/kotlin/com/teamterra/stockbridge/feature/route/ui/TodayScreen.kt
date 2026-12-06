@@ -82,7 +82,8 @@ fun TodayContent(
                             else -> stringResource(R.string.rt_go_to, current.number)
                         },
                         onClick = onStart,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = MAIN_BUTTON)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = MAIN_BUTTON),
+                        enabled = ui.route.actionable
                     )
                 }
             }
@@ -167,6 +168,7 @@ private fun ColumnScope.Body(ui: RouteUi, day: RouteDay?, onOpenStop: (String) -
         )
 
         else -> {
+            StaleSlip(route.freshness, onRetry.takeUnless { ui.refreshing })
             route.newVersion?.let { ChangedSlip(it, day.changedCount, onChangeSeen) }
             Summary(day)
             Row(verticalAlignment = Alignment.Bottom) {

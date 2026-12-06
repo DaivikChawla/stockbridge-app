@@ -148,7 +148,7 @@ fun RouteContent(
                         DsR.drawable.sb_ic_inventory_2
                     )
 
-                else -> StopSheet(ui, day, onSelect, onOpenStop, onNavigate, onChangeSeen)
+                else -> StopSheet(ui, day, onSelect, onOpenStop, onNavigate, onChangeSeen, onRetry)
             }
         }
     ) { padding ->
@@ -192,7 +192,8 @@ private fun StopSheet(
     onSelect: (String?) -> Unit,
     onOpenStop: (String) -> Unit,
     onNavigate: (Visit) -> Unit,
-    onChangeSeen: () -> Unit
+    onChangeSeen: () -> Unit,
+    onRetry: () -> Unit
 ) {
     val spacing = StockbridgeTheme.spacing
     val list = rememberLazyListState()
@@ -210,7 +211,8 @@ private fun StopSheet(
         item(key = "focus") {
             Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
                 ui.route.newVersion?.let { ChangedSlip(it, day.changedCount, onChangeSeen) }
-                day.visit(focus ?: "")?.let { FocusCard(it, onOpenStop, onNavigate) }
+                StaleSlip(ui.route.freshness, onRetry.takeUnless { ui.refreshing })
+                day.visit(focus ?: "")?.let { FocusCard(it, ui.route.actionable, onOpenStop, onNavigate) }
                 Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = spacing.s)) {
                     Text(
                         stringResource(R.string.rt_stops_in_order),
@@ -235,7 +237,7 @@ private fun StopSheet(
 
 /** The stop in focus, opened up: what to do there and the two ways on. */
 @Composable
-private fun FocusCard(visit: Visit, onOpenStop: (String) -> Unit, onNavigate: (Visit) -> Unit) {
+private fun FocusCard(visit: Visit, actionable: Boolean, onOpenStop: (String) -> Unit, onNavigate: (Visit) -> Unit) {
     val spacing = StockbridgeTheme.spacing
     PaperChit {
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.m), verticalAlignment = Alignment.CenterVertically) {
@@ -248,7 +250,12 @@ private fun FocusCard(visit: Visit, onOpenStop: (String) -> Unit, onNavigate: (V
         }
         Box(Modifier.padding(vertical = spacing.s)) { ActionText(visit, muted = false) }
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
-            StockbridgeButton(stringResource(R.string.rt_navigate), { onNavigate(visit) }, Modifier.weight(1f).heightIn(min = MAIN_BUTTON))
+            StockbridgeButton(
+                stringResource(R.string.rt_navigate),
+                { onNavigate(visit) },
+                Modifier.weight(1f).heightIn(min = MAIN_BUTTON),
+                enabled = actionable
+            )
             StockbridgeButton(stringResource(R.string.rt_open_stop), {
                 onOpenStop(visit.key)
             }, Modifier.weight(1f).heightIn(min = MAIN_BUTTON), kind = ButtonKind.Outlined)

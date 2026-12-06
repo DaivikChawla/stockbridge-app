@@ -9,6 +9,7 @@ import com.teamterra.stockbridge.core.model.api.DeliveryPlanOut
 import com.teamterra.stockbridge.core.model.api.DeliveryStop
 import com.teamterra.stockbridge.core.network.realtime.StreamState
 import com.teamterra.stockbridge.feature.route.data.RouteAccess
+import com.teamterra.stockbridge.feature.route.data.RouteFreshness
 import com.teamterra.stockbridge.feature.route.data.RouteLoad
 import com.teamterra.stockbridge.feature.route.data.RouteState
 import com.teamterra.stockbridge.feature.route.data.StopChange
@@ -113,11 +114,23 @@ private fun RoutePreview() = StockbridgeTheme {
 
 @StockbridgePreviews
 @Composable
-private fun StopPreview() = StockbridgeTheme { StopContent(ready, "sethi:drop", {}, {}) }
+private fun StopPreview() = StockbridgeTheme { StopContent(ready, "sethi:drop", {}, {}, {}) }
 
 @StockbridgePreviews
 @Composable
-private fun StopGonePreview() = StockbridgeTheme { StopContent(ready, "gone:drop", {}, {}) }
+private fun TodayOutOfDatePreview() = StockbridgeTheme {
+    TodayContent(ready.copy(route = ready.route.copy(freshness = RouteFreshness.OutOfDate)), {}, {}, {}, {}, {})
+}
+
+@StockbridgePreviews
+@Composable
+private fun StopUpdatingPreview() = StockbridgeTheme {
+    StopContent(ready.copy(route = ready.route.copy(freshness = RouteFreshness.Updating)), "sethi:drop", {}, {}, {})
+}
+
+@StockbridgePreviews
+@Composable
+private fun StopGonePreview() = StockbridgeTheme { StopContent(ready, "gone:drop", {}, {}, {}) }
 
 @StockbridgePreviews
 @Composable

@@ -31,6 +31,13 @@ import kotlinx.coroutines.sync.withLock
 /** How the day was loaded. */
 enum class RouteLoad { Loading, Ready, Failed }
 
+/**
+ * Whether the held day is still the route. A `route.updated` makes it [Updating] at once; a read that started after
+ * that event makes it [Fresh] again; a failed read leaves it [OutOfDate] until a read succeeds. Route actions
+ * (Navigate, Start) wait for [Fresh].
+ */
+enum class RouteFreshness { Fresh, Updating, OutOfDate }
+
 /** Who is signed in, as far as the route is concerned. */
 enum class RouteAccess {
     /** The stored session is not read yet (the first frames after start). */
@@ -61,8 +68,12 @@ data class RouteState(
     val changes: Map<String, StopChange> = emptyMap(),
     val savedAt: Long? = null,
     val fromCache: Boolean = false,
-    val newVersion: Int? = null
+    val newVersion: Int? = null,
+    val freshness: RouteFreshness = RouteFreshness.Fresh
 ) {
+    /** The driver may act on this day: it is not known to be replaced. */
+    val actionable: Boolean get() = freshness == RouteFreshness.Fresh
+
     /** Worked out once per state, not on every read. */
     val day: RouteDay? by lazy { plan?.let { RouteOrder.day(it, changes) } }
 }
@@ -93,6 +104,9 @@ class RouteRepository(
     private val applyLock = Mutex()
     private var started = 0L
     private var applied = 0L
+
+    /** The read counter when the last `route.updated` arrived; only a read started after it is the new route. */
+    private var staleAfter = 0L
 
     private data class Held(val key: String? = null, val state: RouteState = RouteState())
 
@@ -157,6 +171,7 @@ class RouteRepository(
                 r is ApiResult.Ok -> {
                     applied = ticket
                     accept(key, r.value)
+                    markRead(ticket)
                     true
                 }
 
@@ -175,11 +190,16 @@ class RouteRepository(
                         )
                     }
                     persist(key, null)
+                    markRead(ticket)
                     true
                 }
 
                 else -> {
-                    held.update { if (it.state.load == RouteLoad.Loading) it.copy(state = it.state.copy(load = RouteLoad.Failed)) else it }
+                    held.update {
+                        val load = if (it.state.load == RouteLoad.Loading) RouteLoad.Failed else it.state.load
+                        val fresh = if (it.state.freshness == RouteFreshness.Updating) RouteFreshness.OutOfDate else it.state.freshness
+                        it.copy(state = it.state.copy(load = load, freshness = fresh))
+                    }
                     false
                 }
             }
@@ -197,6 +217,7 @@ class RouteRepository(
             held.update {
                 it.copy(
                     state = it.state.copy(load = RouteLoad.Ready, plan = null, changes = emptyMap(), fromCache = false, newVersion = null)
+                        .copy(freshness = RouteFreshness.Fresh)
                 )
             }
             persist(key, null)
@@ -231,6 +252,11 @@ class RouteRepository(
         persist(key, plan)
     }
 
+    /** A read that started after the last `route.updated` is the new route. Called under [applyLock]. */
+    private fun markRead(ticket: Long) {
+        if (ticket > staleAfter) held.update { it.copy(state = it.state.copy(freshness = RouteFreshness.Fresh)) }
+    }
+
     /** Keys of the stops not done yet: a Changed tag stays until its stop is done. */
     private fun openKeys(plan: DeliveryPlanOut): Set<String> {
         val sorted = plan.stops.sortedWith(compareBy<DeliveryStop> { it.seq }.thenBy { it.id })
@@ -252,6 +278,13 @@ class RouteRepository(
     override suspend fun apply(event: EventOut) {
         if (event.type !in LIVE) return
         if (held.value.state.access != RouteAccess.Ok) return
+        if (event.type == EventType.ROUTE_UPDATED) {
+            // The held day is replaced as of now: say so, and hold route actions, before the new one is read.
+            applyLock.withLock {
+                staleAfter = started
+                held.update { it.copy(state = it.state.copy(freshness = RouteFreshness.Updating)) }
+            }
+        }
         // A failed read throws, so the stream does not move its cursor and replays this event after reconnecting.
         if (!refresh() && held.value.state.access == RouteAccess.Ok) throw IOException("route read failed for ${event.type}")
     }

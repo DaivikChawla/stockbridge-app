@@ -102,4 +102,8 @@
     <string name="rt_stop_gone_title">This stop was taken off the route</string>
     <string name="rt_stop_gone_body">The plan changed while it was open. Go back to the route for the next stop.</string>
     <string name="rt_back_to_route">Back to the route</string>
+    <string name="rt_stale_title">The route has changed</string>
+    <string name="rt_stale_body">Getting the new route. Wait before you go on or hand anything over.</string>
+    <string name="rt_stale_failed_title">This route is out of date</string>
+    <string name="rt_stale_failed_body">The new route did not load. Do not go by the stops below until it does.</string>
 </resources>

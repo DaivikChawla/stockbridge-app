@@ -12,6 +12,7 @@ import com.teamterra.stockbridge.core.testing.FakeTokenStore
 import com.teamterra.stockbridge.core.testing.testSession
 import com.teamterra.stockbridge.feature.route.data.RouteAccess
 import com.teamterra.stockbridge.feature.route.data.RouteApi
+import com.teamterra.stockbridge.feature.route.data.RouteFreshness
 import com.teamterra.stockbridge.feature.route.data.RouteLoad
 import com.teamterra.stockbridge.feature.route.data.RouteRepository
 import com.teamterra.stockbridge.feature.route.data.RouteState
@@ -179,6 +180,34 @@ class RouteRepositoryTest {
         respondPlan(Plans.plan(2))
         repo.apply(event(EventType.ROUTE_UPDATED))
         assertEquals(2, repo.state.first { it.plan?.version == 2 }.plan?.version)
+    }
+
+    @Test
+    fun aRouteUpdateMarksTheDayOutOfDateUntilTheNewOneIsRead() = runTest(UnconfinedTestDispatcher()) {
+        respondPlan(Plans.plan(1))
+        val repo = repo()
+        repo.state.first { it.plan != null }
+        assertTrue(repo.now().actionable)
+        // The read fails: the old day stays on screen but is out of date, and route actions are held.
+        respondStatus(HttpStatusCode.ServiceUnavailable)
+        try {
+            repo.apply(event(EventType.ROUTE_UPDATED))
+            fail("expected the failed read to throw")
+        } catch (_: IOException) {
+            // replayed by the stream
+        }
+        assertEquals(RouteFreshness.OutOfDate, repo.now().freshness)
+        assertFalse(repo.now().actionable)
+        assertEquals(1, repo.now().plan?.version)
+        // A retry that fails again keeps it out of date; one that lands makes the day current again.
+        respondStatus(HttpStatusCode.ServiceUnavailable)
+        assertFalse(repo.refresh())
+        assertEquals(RouteFreshness.OutOfDate, repo.now().freshness)
+        respondPlan(Plans.plan(2))
+        assertTrue(repo.refresh())
+        val now = repo.state.first { it.plan?.version == 2 }
+        assertEquals(RouteFreshness.Fresh, now.freshness)
+        assertTrue(now.actionable)
     }
 
     @Test

@@ -59,11 +59,11 @@ fun StopScreen(visitKey: String, onBack: () -> Unit, vm: RouteViewModel = hiltVi
     val context = LocalContext.current
     val visit = ui.route.day?.visit(visitKey)
     val noApp = stringResource(R.string.rt_no_maps_app, visit?.address.orEmpty())
-    StopContent(ui, visitKey, onBack, onNavigate = { navigateTo(context, it, noApp) })
+    StopContent(ui, visitKey, onBack, onNavigate = { navigateTo(context, it, noApp) }, onRetry = vm::retry)
 }
 
 @Composable
-fun StopContent(ui: RouteUi, visitKey: String, onBack: () -> Unit, onNavigate: (Visit) -> Unit) {
+fun StopContent(ui: RouteUi, visitKey: String, onBack: () -> Unit, onNavigate: (Visit) -> Unit, onRetry: () -> Unit) {
     val spacing = StockbridgeTheme.spacing
     val visit = ui.route.day?.visit(visitKey)
     Scaffold(
@@ -78,7 +78,9 @@ fun StopContent(ui: RouteUi, visitKey: String, onBack: () -> Unit, onNavigate: (
                         start = LedgerMargin.contentStart,
                         end = spacing.gutter,
                         bottom = spacing.l
-                    ).fillMaxWidth().heightIn(min = MAIN_BUTTON)
+                    ).fillMaxWidth().heightIn(min = MAIN_BUTTON),
+                    // Held while the route is being replaced: these counts may already be wrong.
+                    enabled = ui.route.actionable
                 )
             }
         }
@@ -93,7 +95,10 @@ fun StopContent(ui: RouteUi, visitKey: String, onBack: () -> Unit, onNavigate: (
             verticalArrangement = Arrangement.spacedBy(spacing.m)
         ) {
             when {
-                visit != null -> StopBody(visit)
+                visit != null -> {
+                    StaleSlip(ui.route.freshness, onRetry.takeUnless { ui.refreshing })
+                    StopBody(visit)
+                }
 
                 ui.route.load == RouteLoad.Loading -> LoadingState()
 

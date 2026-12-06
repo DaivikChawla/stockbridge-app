@@ -89,4 +89,8 @@
     <string name="rt_stop_gone_title">यह स्टॉप रूट से हटा दिया गया</string>
     <string name="rt_stop_gone_body">खुले रहते योजना बदल गई। अगले स्टॉप के लिए रूट पर लौटें।</string>
     <string name="rt_back_to_route">रूट पर वापस</string>
+    <string name="rt_stale_title">रूट बदल गया है</string>
+    <string name="rt_stale_body">नया रूट आ रहा है। आगे जाने या कुछ सौंपने से पहले रुकिए।</string>
+    <string name="rt_stale_failed_title">यह रूट पुराना है</string>
+    <string name="rt_stale_failed_body">नया रूट नहीं आया। जब तक वह न आए, नीचे के स्टॉप के हिसाब से न चलें।</string>
 </resources>
