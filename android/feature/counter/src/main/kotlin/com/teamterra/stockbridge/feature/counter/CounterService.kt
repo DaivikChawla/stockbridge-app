@@ -58,8 +58,22 @@ class CounterService : Service() {
     @Inject lateinit var engines: SpeechEngines
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var engine: Job? = null
     private var gates: Job? = null
+
+    /**
+     * Start and Resume both go through here: the live server consent is confirmed, then the engine runs, in one job.
+     * There is no other way to the engine.
+     */
+    private val mic =
+        MicGate(
+            scope,
+            check = { repository.micStartBlocker(hasMic()) },
+            blocked = ::stop,
+            listen = {
+                watchGates()
+                run(store.prefs.first().speechEngine)
+            }
+        )
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -68,25 +82,17 @@ class CounterService : Service() {
             ACTION_START ->
                 // The owner's Stop holds: only their Start (which clears it first) may start listening again.
                 if (repository.stoppedByOwner.value) {
-                    if (engine == null) stopSelf()
+                    if (mic.phase == MicGate.Phase.Off) stopSelf()
                 } else if (promote()) {
-                    // Verify before the mic opens: Android's permission and the live server consent. A check that
-                    // fails or can't complete means no start (fail closed).
-                    repository.listen.value = ListenStatus.Starting
-                    scope.launch {
-                        val blocked = repository.micStartBlocker(hasMic())
-                        if (blocked != null) {
-                            stop(blocked)
-                        } else {
-                            watchGates()
-                            resume()
-                        }
-                    }
+                    // The gate asks first (Android's permission, then the server's consent now); a check that fails or
+                    // can't complete means no start (fail closed).
+                    resume()
                 }
 
-            ACTION_PAUSE -> pause()
+            ACTION_PAUSE -> if (mic.phase != MicGate.Phase.Off) pause()
 
-            ACTION_RESUME -> if (engine == null && repository.listen.value != ListenStatus.Off) resume()
+            // Resume asks the server again, through the same gate.
+            ACTION_RESUME -> if (mic.phase == MicGate.Phase.Paused && !repository.stoppedByOwner.value) resume()
 
             ACTION_STOP -> {
                 // The owner's Stop, from the screen or the drawer: nothing restarts listening until they press Start.
@@ -145,7 +151,7 @@ class CounterService : Service() {
     private suspend fun consentTimer() {
         while (true) {
             delay(CONSENT_CHECK_MS)
-            if (engine == null) continue
+            if (mic.phase != MicGate.Phase.Open) continue
             if (!repository.micVerified()) {
                 stop(if (consents.state.value.micAllowed) StopReason.ConsentUnverified else StopReason.NoConsent)
                 return
@@ -154,10 +160,9 @@ class CounterService : Service() {
     }
 
     private fun resume() {
-        engine?.cancel()
         repository.listen.value = ListenStatus.Starting
-        engine = scope.launch { run(store.prefs.first().speechEngine) }
         update(paused = false)
+        mic.open()
     }
 
     private suspend fun run(choice: SpeechEngineChoice) {
@@ -205,16 +210,14 @@ class CounterService : Service() {
     }
 
     private fun pause() {
-        engine?.cancel()
-        engine = null
+        mic.pause()
         repository.onPartial(null)
         repository.listen.value = ListenStatus.Paused
         update(paused = true)
     }
 
     private fun stop(reason: StopReason?) {
-        engine?.cancel()
-        engine = null
+        mic.close()
         gates?.cancel()
         gates = null
         repository.onPartial(null)

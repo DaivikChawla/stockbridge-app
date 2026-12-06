@@ -21,11 +21,13 @@ import com.teamterra.stockbridge.core.network.http.ApiError
 import com.teamterra.stockbridge.core.network.http.ApiResult
 import com.teamterra.stockbridge.core.network.shop.ShopApi
 import com.teamterra.stockbridge.feature.counter.speech.ListenStatus
+import com.teamterra.stockbridge.feature.counter.speech.StopReason
 import com.teamterra.stockbridge.feature.counter.upi.UpiApp
 import com.teamterra.stockbridge.feature.counter.upi.UpiCredit
 import com.teamterra.stockbridge.feature.counter.upi.notificationHash
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -46,6 +48,12 @@ enum class Gate { Allowed, SignedOut, NoConsent }
 
 /** Who was signed in, for which shop, when an alert's consent was verified. The alert is used under it only. */
 data class AlertTicket(val userId: String, val shopId: String, val baseUrl: String)
+
+/** A consent asked of the server now: it said yes, it said no (or the session changed), or it didn't answer. */
+enum class Confirmed { Yes, No, NoAnswer }
+
+/** An alert cleared to be read under [ticket]. [late]: it was held while the server couldn't answer. */
+data class CheckedAlert(val ticket: AlertTicket, val late: Boolean)
 
 /** The counter's shelf and names: the shop, its catalogue and its packs left per item. */
 data class CounterShop(
@@ -96,6 +104,12 @@ class CounterRepository(
     private val verifiedAt = mutableMapOf<String, Long>()
     private var closing = false
     private val alertIds = LinkedHashMap<String, Pair<Long, String>>()
+
+    /** Each alert keeps the ticket it was read under, by its hash: retries, pairing and the owner's Yes use that one. */
+    private val tickets = LinkedHashMap<String, AlertTicket>()
+
+    /** Alerts held unread right now, waiting for the server to confirm consent. */
+    private val held = AtomicInteger(0)
     private val waitingToAsk = ArrayDeque<UnverifiedPayment>()
     private val undoLock = Any()
     private var undoSending = false
@@ -146,25 +160,84 @@ class CounterRepository(
 
     // ---------------------------------------------------------------- gates
 
-    /** Payment alerts may be read only with the owner's live notification consent, checked on the server. */
+    /** Payment alerts may be read only with the owner's live notification consent, confirmed by the server now. */
     suspend fun alertsGate(): Gate {
         val session = tokens.current() ?: return Gate.SignedOut
         val shop = session.shopIds.firstOrNull() ?: return Gate.SignedOut
-        return if (verify(shop, ConsentKind.NOTIFICATION_ACCESS)) Gate.Allowed else Gate.NoConsent
+        return if (confirmNow(shop, ConsentKind.NOTIFICATION_ACCESS) == Confirmed.Yes) Gate.Allowed else Gate.NoConsent
     }
 
     /**
      * One snapshot of who is signed in and for which shop, taken before the alert's text is read, with the alerts
-     * consent verified for that shop. The alert is parsed and posted under this ticket only; if the session or the
-     * shop changes in between, it is dropped.
+     * consent confirmed by the server for that shop now (never a cached grant: no answer means no ticket). The alert
+     * is parsed and posted under this ticket only; if the session or the shop changes in between, it is dropped.
      */
-    suspend fun alertTicket(): AlertTicket? {
-        val session = tokens.current() ?: return null
-        val shop = session.shopIds.firstOrNull() ?: return null
+    suspend fun alertTicket(): AlertTicket? = (checkAlert() as? TicketCheck.Granted)?.ticket
+
+    private sealed interface TicketCheck {
+        data class Granted(val ticket: AlertTicket) : TicketCheck
+
+        data object Refused : TicketCheck
+
+        data object NoAnswer : TicketCheck
+    }
+
+    /** [expected]: the session the alert arrived under; any other session (even for the same shop) is a no. */
+    private suspend fun checkAlert(expected: AlertTicket? = null): TicketCheck {
+        val session = tokens.current() ?: return TicketCheck.Refused
+        val shop = session.shopIds.firstOrNull() ?: return TicketCheck.Refused
         val ticket = AlertTicket(session.userId, shop, session.baseUrl)
-        if (!verify(shop, ConsentKind.NOTIFICATION_ACCESS)) return null
-        // The check suspends: the session or shop may have changed meanwhile. Same snapshot, or nothing.
-        return ticket.takeIf { still(it) }
+        if (expected != null && ticket != expected) return TicketCheck.Refused
+        return when (confirmNow(shop, ConsentKind.NOTIFICATION_ACCESS)) {
+            // The check suspends: the session or shop may have changed meanwhile. Same snapshot, or nothing.
+            Confirmed.Yes -> if (still(ticket)) TicketCheck.Granted(ticket) else TicketCheck.Refused
+
+            Confirmed.No -> TicketCheck.Refused
+
+            Confirmed.NoAnswer -> TicketCheck.NoAnswer
+        }
+    }
+
+    /**
+     * For the listener: clears an alert posted at [postedAtMillis] to be read, before any of its text is touched.
+     * - The server says yes now: read it.
+     * - It says no, or the session changes: dropped unread at once.
+     * - No answer: held unread, under the session it arrived in, and the server asked again every few seconds until
+     *   the alert is older than the server's window for a payment to meet its words. A yes in time clears it as
+     *   [CheckedAlert.late]: the owner confirms it with one tap, since the server matches it on arrival and the
+     *   customer may have gone. Past the window (or with too many held), it is dropped unread and the owner is told
+     *   to add the bill in Manual.
+     */
+    suspend fun awaitAlertTicket(postedAtMillis: Long): CheckedAlert? {
+        val first =
+            when (val c = checkAlert()) {
+                is TicketCheck.Granted -> return CheckedAlert(c.ticket, late = false)
+                TicketCheck.Refused -> return null
+                TicketCheck.NoAnswer -> tokens.current()?.let { s -> s.shopIds.firstOrNull()?.let { AlertTicket(s.userId, it, s.baseUrl) } }
+            } ?: return null
+        val deadline = postedAtMillis + CounterRules.WORDS_AFTER_PAYMENT_MS
+        if (held.incrementAndGet() > MAX_HELD) {
+            held.decrementAndGet()
+            dispatch(CounterEvent.Problem(CounterProblem.AlertUnchecked))
+            return null
+        }
+        try {
+            while (clock() + HELD_RETRY_MS <= deadline) {
+                delay(HELD_RETRY_MS)
+                when (val c = checkAlert(expected = first)) {
+                    // The deadline is checked after the answer too, before anything is read.
+                    is TicketCheck.Granted -> if (clock() <= deadline) return CheckedAlert(c.ticket, late = true) else break
+
+                    TicketCheck.Refused -> return null
+
+                    TicketCheck.NoAnswer -> Unit
+                }
+            }
+        } finally {
+            held.decrementAndGet()
+        }
+        dispatch(CounterEvent.Problem(CounterProblem.AlertUnchecked))
+        return null
     }
 
     private suspend fun still(ticket: AlertTicket): Boolean {
@@ -174,31 +247,43 @@ class CounterRepository(
     }
 
     /**
-     * Before the mic opens: Android's permission, then the microphone consent verified with the server now (a cached
-     * copy is not enough). Null means start; otherwise why not. If the check can't complete, the answer is no.
+     * Before the mic opens: Android's permission, then the microphone consent confirmed by the server now (a cached
+     * copy is never enough). Null means start; otherwise why not. If the server can't answer, the answer is no.
      */
-    suspend fun micStartBlocker(hasPermission: Boolean): com.teamterra.stockbridge.feature.counter.speech.StopReason? {
-        if (!hasPermission) return com.teamterra.stockbridge.feature.counter.speech.StopReason.NoPermission
-        val shop = tokens.current()?.shopIds?.firstOrNull() ?: return com.teamterra.stockbridge.feature.counter.speech.StopReason.SignedOut
-        synchronized(verifiedAt) { verifiedAt.remove("$shop:${ConsentKind.MICROPHONE.name}") } // force a fresh read
-        if (verify(shop, ConsentKind.MICROPHONE)) return null
-        return if (consents.state.value.let { it.shopId == shop && it.loaded && !it.micAllowed }) {
-            com.teamterra.stockbridge.feature.counter.speech.StopReason.NoConsent
-        } else {
-            com.teamterra.stockbridge.feature.counter.speech.StopReason.ConsentUnverified
+    suspend fun micStartBlocker(hasPermission: Boolean): StopReason? {
+        if (!hasPermission) return StopReason.NoPermission
+        val shop = tokens.current()?.shopIds?.firstOrNull() ?: return StopReason.SignedOut
+        return when (confirmNow(shop, ConsentKind.MICROPHONE)) {
+            Confirmed.Yes -> null
+            Confirmed.No -> StopReason.NoConsent
+            Confirmed.NoAnswer -> StopReason.ConsentUnverified
         }
     }
 
-    /** The microphone consent, verified as for alerts: the counter service calls this on a timer while it listens. */
+    /**
+     * One read from the server, now. Yes only if the server answered for this shop with the consent live; no cached
+     * or remembered grant counts. A yes also refreshes [verify]'s record; a no clears it.
+     */
+    private suspend fun confirmNow(shop: String, kind: ConsentKind): Confirmed {
+        val read = withTimeoutOrNull(GATE_TIMEOUT_MS) { consents.refresh(shop) }
+        if (read !is ApiResult.Ok) return Confirmed.NoAnswer
+        val live = read.value.shopId == shop && read.value.isLive(kind)
+        val key = "$shop:${kind.name}"
+        synchronized(verifiedAt) { if (live) verifiedAt[key] = clock() else verifiedAt.remove(key) }
+        return if (live) Confirmed.Yes else Confirmed.No
+    }
+
+    /** The microphone consent for a mic already open: the counter service calls this on a timer while it listens. */
     suspend fun micVerified(): Boolean {
         val shop = tokens.current()?.shopIds?.firstOrNull() ?: return false
         return verify(shop, ConsentKind.MICROPHONE)
     }
 
     /**
-     * Consent checked with the server, not a cached copy: a read younger than [CONSENT_FRESH_MS] is trusted, else the
-     * server is asked again. If the server can't be reached, a grant verified within [CONSENT_GRACE_MS] (the matching
-     * window) still counts; after that it fails closed. A read that says off clears the grant at once.
+     * For a mic that is already open (the service's timer) and for words already heard: a read younger than
+     * [CONSENT_FRESH_MS] is trusted, else the server is asked again. If the server can't be reached, a grant verified
+     * within [CONSENT_GRACE_MS] still counts; after that it fails closed. A read that says off clears the grant at once.
+     * Never used to read an alert or to open the mic: those use [confirmNow].
      */
     private suspend fun verify(shop: String, kind: ConsentKind): Boolean {
         val now = clock()
@@ -289,13 +374,15 @@ class CounterRepository(
 
     /**
      * From the listener, already parsed under [ticket] (only app, amount, time and digest leave the callback). A
-     * verified shape is posted at once; any other waits for the owner's Yes.
+     * verified shape is posted at once; any other, or one held while consent couldn't be confirmed ([late]), waits for
+     * the owner's Yes.
      */
-    fun onAlert(credit: UpiCredit, postedAtMillis: Long, hash: String, ticket: AlertTicket) {
+    fun onAlert(credit: UpiCredit, postedAtMillis: Long, hash: String, ticket: AlertTicket, late: Boolean = false) {
         if (ticket.shopId != shopId) return // the session changed while the alert was checked
         if (!remember(hash)) return
-        if (!credit.verified) {
-            val u = UnverifiedPayment(credit.amountPaise, credit.app, postedAtMillis, hash)
+        keepTicket(hash, ticket)
+        if (!credit.verified || late) {
+            val u = UnverifiedPayment(credit.amountPaise, credit.app, postedAtMillis, hash, ticket)
             // One question at a time; a second unverified credit waits for the owner's answer to the first.
             synchronized(waitingToAsk) {
                 if (mutable.value.unverified == null) dispatch(CounterEvent.UnverifiedArrived(u)) else waitingToAsk.addLast(u)
@@ -312,9 +399,17 @@ class CounterRepository(
             waitingToAsk.removeFirstOrNull()?.let { dispatch(CounterEvent.UnverifiedArrived(it)) }
         }
         if (!yes) return
-        // Time has passed since the alert: verify the consent and the session again before it is posted.
+        // Posted only under the ticket the alert was read under: the same session and shop, with the consent confirmed
+        // by the server again now (time has passed). No answer means not posted, and the owner is told.
+        val ticket = u.ticket ?: return
         scope.launch {
-            val ticket = alertTicket() ?: return@launch
+            if (!still(ticket)) return@launch
+            when (confirmNow(ticket.shopId, ConsentKind.NOTIFICATION_ACCESS)) {
+                Confirmed.Yes -> Unit
+                Confirmed.No -> return@launch
+                Confirmed.NoAnswer -> return@launch dispatch(CounterEvent.Problem(CounterProblem.AlertUnchecked))
+            }
+            if (!still(ticket)) return@launch
             post(PaymentView(u.amountPaise, u.app.wire, simulated = false, atMillis = u.postedAtMillis, hash = u.hash), ticket)
         }
     }
@@ -325,10 +420,9 @@ class CounterRepository(
         scope.launch {
             val session = tokens.current() ?: return@launch
             val shop = session.shopIds.firstOrNull() ?: return@launch
-            post(
-                PaymentView(amountPaise, UpiApp.Simulated.wire, simulated = true, atMillis = clock(), hash = hash),
-                AlertTicket(session.userId, shop, session.baseUrl)
-            )
+            val ticket = AlertTicket(session.userId, shop, session.baseUrl)
+            keepTicket(hash, ticket)
+            post(PaymentView(amountPaise, UpiApp.Simulated.wire, simulated = true, atMillis = clock(), hash = hash), ticket)
         }
     }
 
@@ -388,7 +482,7 @@ class CounterRepository(
                         dispatch(CounterEvent.PaymentHeld(view))
                         expireWait(view.hash)
                         pairOffline()
-                        retryHeld(shop, view, key, body)
+                        retryHeld(ticket, view, key, body)
                     } else {
                         forget(view.hash) // a refused post may be tried again if Android posts the alert again
                         problem(r.error)
@@ -401,15 +495,20 @@ class CounterRepository(
      * A payment held on the phone is sent again while the customer can still be at the counter (the server's 30 s
      * window). If words arrive offline first, [pairOffline] makes the bill instead; either way it is sent once.
      */
-    private suspend fun retryHeld(shop: String, view: PaymentView, key: String, body: PaymentIn) {
+    private suspend fun retryHeld(ticket: AlertTicket, view: PaymentView, key: String, body: PaymentIn) {
+        val shop = ticket.shopId
         while (clock() - view.atMillis <= CounterRules.WORDS_AFTER_PAYMENT_MS) {
             delay(HELD_RETRY_MS)
+            // Under the alert's own ticket only: another session (even for the same shop) never posts it. A withdrawal
+            // seen on this phone stops it too (the server checks the consent again on every post).
+            if (!still(ticket) || withdrawn(shop, ConsentKind.NOTIFICATION_ACCESS)) return
             val held = pairing.withLock {
                 val s = mutable.value
                 s.shopId == shop && s.payment?.hash == view.hash && s.payment.paymentId == null && s.queued == null && s.sale == null
             }
             if (!held) return
             val r = api.payment(body, key)
+            if (!still(ticket)) return
             if (r is ApiResult.Ok) {
                 pairing.withLock { if (mutable.value.queued == null) dispatch(CounterEvent.PaymentPosted(view, r.value)) }
                 if (r.value.sale?.status in SAVED) loadShelf(shop)
@@ -438,6 +537,9 @@ class CounterRepository(
         val s = mutable.value
         val shop = s.shopId ?: return@withLock
         val pay = s.payment?.takeIf { it.paymentId == null && s.sale == null && s.queued == null } ?: return@withLock
+        // The held payment's own ticket must still hold: same session, same shop.
+        val ticket = ticketOf(pay.hash) ?: return@withLock
+        if (ticket.shopId != shop || !still(ticket)) return@withLock
         val words =
             s.words.filter {
                 it.delivery == Delivery.NotDelivered && it.atMillis >= pay.atMillis - CounterRules.POOL_MS &&
@@ -661,6 +763,17 @@ class CounterRepository(
 
     private fun forget(hash: String) = synchronized(recent) { recent.remove(hash) }
 
+    /** The consent for [shop] is known to be off on this phone (withdrawn here, or the last server read said off). */
+    private fun withdrawn(shop: String, kind: ConsentKind) = consents.state.value.let { it.shopId == shop && it.loaded && !it.isLive(kind) }
+
+    private fun keepTicket(hash: String, ticket: AlertTicket) = synchronized(tickets) {
+        tickets.remove(hash)
+        tickets[hash] = ticket
+        while (tickets.size > RECENT) tickets.remove(tickets.keys.first())
+    }
+
+    private fun ticketOf(hash: String): AlertTicket? = synchronized(tickets) { tickets[hash] }
+
     /** False if this notification was already handled (an update or a re-post). */
     private fun remember(hash: String): Boolean = synchronized(recent) {
         if (hash in recent) return false
@@ -684,6 +797,7 @@ class CounterRepository(
         private const val CONSENT_FRESH_MS = 30_000L
         private const val CONSENT_GRACE_MS = 120_000L
         private const val GATE_TIMEOUT_MS = 5_000L
+        private const val MAX_HELD = 8
 
         fun newUtteranceId(): String = "dv-" + UUID.randomUUID().toString().replace("-", "").take(UTTERANCE_CHARS)
 

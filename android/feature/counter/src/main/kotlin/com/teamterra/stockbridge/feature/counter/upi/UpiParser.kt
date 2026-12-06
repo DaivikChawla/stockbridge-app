@@ -75,7 +75,10 @@ object UpiParser {
 
     // Clause breaks: a new line, "|", ";", or a full stop followed by a space (not "Rs. 50" or "No. 4123").
     private val clauseBreak = Regex("[\\n|;]+|(?<!rs)(?<!no)\\.\\s+")
-    private val balance = Regex("balance|\\bbal\\b|\\bavl\\b|available|बैलेंस|शेष")
+    private val balance = Regex("balance|\\bbal\\b|\\bavl\\b|\\bavailable|बैलेंस|शेष")
+
+    // An amount right before the balance word is the balance ("₹1,240 available balance"), not the credit.
+    private val amountAtEnd = Regex("(?:(?:₹|rs\\.?|inr|रु\\.?|रुपये)\\s*$NUMBER|$NUMBER\\s*(?:₹|rs\\.?|inr|रुपये|रु\\.?)?)[\\s:=-]*$")
     private val credit = Regex("received|paid you|credited|has sent you|sent you|प्राप्त|मिले|मिला|जमा")
     private val notCredit =
         Regex(
@@ -107,15 +110,17 @@ object UpiParser {
     }
 
     /**
-     * The amount of the credit itself, never a balance: it must be in the clause that says received or credited, and
-     * that clause must come before any balance wording (balance, bal, avl, available); everything from the first such
-     * clause on is ignored, across line breaks. No amount there, or two different ones, means null: the alert never
-     * closes a bill and the owner enters it by hand.
+     * The amount of the credit itself, never a balance: the text is cut at the first balance word (balance, bal, avl,
+     * available), so nothing from there on counts, across line breaks; the part of the credit clause before it still
+     * does ("₹75 received, details available" is ₹75), except an amount right before the balance word, which is the
+     * balance ("received, ₹1,240 available balance" is null). The amount must be in the clause that says received or
+     * credited. No amount there, or two different ones, means null: the alert never closes a bill and the owner enters
+     * it by hand.
      */
     private fun creditAmount(full: String): Long? {
-        val clauses = full.split(clauseBreak).map { it.trim() }.filter { it.isNotEmpty() }
-        val beforeBalance = clauses.takeWhile { !balance.containsMatchIn(it) }
-        val creditClause = beforeBalance.firstOrNull { credit.containsMatchIn(it) && amountsIn(it).isNotEmpty() } ?: return null
+        val beforeBalance = balance.find(full)?.let { full.substring(0, it.range.first).replace(amountAtEnd, "") } ?: full
+        val clauses = beforeBalance.split(clauseBreak).map { it.trim() }.filter { it.isNotEmpty() }
+        val creditClause = clauses.firstOrNull { credit.containsMatchIn(it) && amountsIn(it).isNotEmpty() } ?: return null
         return amountsIn(creditClause).singleOrNull()
     }
 

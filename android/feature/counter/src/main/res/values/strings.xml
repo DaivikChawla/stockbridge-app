@@ -103,6 +103,7 @@
     <string name="counter_problem_not_allowed">This account can\'t take bills here.</string>
     <string name="counter_problem_server">The server didn\'t answer. Try again.</string>
     <string name="counter_problem_payment_used">That payment is already on a bill.</string>
+    <string name="counter_problem_alert_unchecked">A payment came in, but consent couldn\'t be checked with the server, so it wasn\'t read. Add this bill in Manual.</string>
 
     <string name="counter_demo_title">Demo tools</string>
     <string name="counter_simulate">Simulate payment</string>
