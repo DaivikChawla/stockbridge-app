@@ -16,6 +16,37 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-06 15:00 · p21 shop Manual mode, one-tap, cash, bills · Parv's Mac (Claude Code, autopilot A)
+**Branch / PR:** p21-shop-manual-bills · #PR (open, not merged)
+**Done:**
+- **Backend (additive; migration 0006, not applied to Supabase):**
+  - `GET /v1/shops/{id}/top-items`: the 12 most-sold items over the 30 days before today (IST), so the tiles stay put for the day; padded from the catalogue.
+  - `POST /v1/counter/{shop}/parse`: spoken items read back as lines; writes nothing; microphone consent.
+  - `POST /v1/sales/{id}/edit`: version check; saved and cash bills for 10 minutes from `settled_at`, flagged bills any time; a saved UPI bill must still add up (422 `does_not_add_up`); old units go back to their lots, FEFO retakes; `sale_edit` trail (shop data) plus a `sale.edited` audit row with statuses only; refuses khata total changes and lots counted since.
+  - `POST /v1/sales`: server consent for captured data (mic for `text`, alerts for `payment_id`/`notification_hash`), checked before a replay and under the route lock; `confirmed_total_paise` for cash; `khata_label` makes the cash bill and its linked khata entry in one transaction; empty `items` refused.
+  - `SaleAnswer.version`, `sale.taps`, `sale.settled_at`; `SaleOut` + version, created/settled times, captured_by, upi_app, taps, editable(_until), edits; `GET /sales?since=`.
+  - Tests: `backend/tests/test_bills.py` (11). 311 pass on a throwaway local Postgres.
+- **Android:**
+  - Manual mode in the Counter tab (Auto/Manual segmented switch) and as its own screen for one bill: 12 most-sold tiles (tap adds, long-press removes, morph and count), hold-to-talk through `MicGate` (server's yes first; on-device recognizer, one-shot), All items sheet, steppers, payment panel (UPI amount from the alert, typed amount with keypad, cash). Two items with the payment on the counter is three taps (checked on the emulator).
+  - Late alert hand-off: a late alert's Yes is never posted; Manual saves it with its own bill, online only, under its ticket (ADR-028). Closes the #65 matching risk.
+  - Shared one-tap answer (`OneTapQuestion`): pack photos, spoken question (TTS), squarer morph, 5 s undo with countdown; used in Auto, Manual and Bills.
+  - Cash: "Paid in cash?" with the big total read aloud, Yes, or On khata (name and existing names).
+  - New `feature:bills`: Today / Yesterday / This week by IST day, settled totals, statuses in words (incl. outbox Waiting/Couldn't send, Simulated tag), detail (source, how captured, heard, Listen, history), one-tap for needs-answer bills, 10-minute editor with refusals in words.
+  - Mode hint (Auto to Manual when many taps today; the reverse when recent Auto bills were clean).
+  - `Speaker` moved to `core:ui`. 183 Android unit tests (159 on main).
+- **Live check (emulator API 37, local API on throwaway Postgres `sblive` port 5434, nothing on Supabase):** Manual tiles, an adb-posted alert through the real listener prefilled the payment, saved in 3 taps (row checked in the DB); cash on khata (linked entry checked); Bills list, detail, an edit refused for not adding up, then a valid edit with history; dark and Hindi. Screens: `docs/screens/android/shop/p21/`.
+
+**Not done / next step:**
+- Parent: merge once CI is green.
+- S24 (HUMAN): hold-to-talk on One UI, TTS voices (en-IN, hi-IN), a real UPI alert into Manual, haptics, the 3-tap sale on the device.
+- Follow-ups (ADR-028): server claim on a waiting payment while Manual is open; khata adjustment on edit; Sarvam transcribe-only for Manual; Room cache for tiles; Hindi strings need native review.
+
+**Decisions:** ADR-028.
+**Gates:** see the PR body · backend ✓ (311) · android ✓ (183) · web ✓ (regenerated schema) · reviewed by codex / agy (see `docs/reviews/2026-12-06-p21-pr-decision.md`)
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-12-06 12:30 · p20b consent and alert fixes (from #63) · Parv's Mac (Claude Code, autopilot A)
 **Branch / PR:** p20b-consent-fixes · #65 (open, not merged)
 **Done:**
