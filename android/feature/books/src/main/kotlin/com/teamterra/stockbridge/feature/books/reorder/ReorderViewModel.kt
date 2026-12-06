@@ -60,7 +60,7 @@ constructor(private val api: BooksApi, private val shops: ShopApi, private val t
     fun load(fresh: Boolean = false) {
         viewModelScope.launch {
             val session = tokens.current() ?: return@launch
-            if (session.role != OWNER) {
+            if (!session.role.equals(OWNER, ignoreCase = true)) {
                 state.update { it.copy(load = ReorderLoad.OwnerOnly) }
                 return@launch
             }
@@ -145,7 +145,7 @@ constructor(private val api: BooksApi, private val shops: ShopApi, private val t
     }
 
     companion object {
-        const val OWNER = "shop_owner"
+        const val OWNER = "SHOP_OWNER"
         private val OPEN = setOf("suggested", "edited")
 
         fun problemOf(e: ApiError): SendProblem = when {

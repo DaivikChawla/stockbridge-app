@@ -48,10 +48,10 @@ data class StockState(
     /** The last read failed and [stock] is the copy saved on this phone. */
     val stale: Boolean = false
 ) {
-    val isOwner: Boolean get() = role == OWNER
+    val isOwner: Boolean get() = role.equals(OWNER, ignoreCase = true)
 
     private companion object {
-        const val OWNER = "shop_owner"
+        const val OWNER = "SHOP_OWNER"
     }
 }
 
@@ -93,17 +93,16 @@ class StockRepository(
 
     val state: StateFlow<StockState> = held.asStateFlow()
 
-    private val asked = MutableStateFlow<StockFilter?>(null)
+    private val chosen = MutableStateFlow(StockFilter.All)
 
-    /** A filter asked for from outside the tab (the daily alert's link opens Stock on Expiring). */
-    val askedFilter: StateFlow<StockFilter?> = asked.asStateFlow()
+    /**
+     * The filter on the Stock tab. It lives here, not in a screen, so the daily alert's link can open Stock on Expiring
+     * whichever Stock screen is showing or about to show.
+     */
+    val filter: StateFlow<StockFilter> = chosen.asStateFlow()
 
-    fun askFilter(f: StockFilter) {
-        asked.value = f
-    }
-
-    fun filterShown() {
-        asked.value = null
+    fun setFilter(f: StockFilter) {
+        chosen.value = f
     }
 
     private val sessionShop: Flow<Pair<StoredSession, String>?> =

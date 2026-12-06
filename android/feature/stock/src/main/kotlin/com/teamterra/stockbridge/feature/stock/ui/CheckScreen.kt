@@ -66,7 +66,7 @@ fun StockCheckContent(ui: CheckUi, onBack: () -> Unit, onSelect: (String) -> Uni
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(spacing.gutter),
             verticalArrangement = Arrangement.spacedBy(spacing.l)
         ) {
-            if (ui.state.role == HELPER) {
+            if (ui.state.role.equals(HELPER, ignoreCase = true)) {
                 StatusTag(
                     ui.who.helperOrg?.let { stringResource(R.string.stock_helper_mode, it) }
                         ?: stringResource(R.string.stock_helper_mode_plain),
@@ -211,5 +211,5 @@ private fun Recent(ui: CheckUi) {
     }
 }
 
-private const val HELPER = "helper"
+private const val HELPER = "HELPER"
 private const val SHORT_ID = 8

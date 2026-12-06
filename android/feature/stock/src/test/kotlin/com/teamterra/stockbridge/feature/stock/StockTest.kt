@@ -27,6 +27,7 @@ import com.teamterra.stockbridge.feature.stock.data.StockFilter
 import com.teamterra.stockbridge.feature.stock.data.StockLoad
 import com.teamterra.stockbridge.feature.stock.data.StockRepository
 import com.teamterra.stockbridge.feature.stock.data.StockRules
+import com.teamterra.stockbridge.feature.stock.data.StockState
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
@@ -52,6 +53,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -93,6 +95,14 @@ private fun item(
 )
 
 class StockRulesTest {
+    @Test
+    fun ownerMatchesTheStoredRoleName() {
+        // The session stores the role enum's name (SHOP_OWNER); the wire value (shop_owner) also counts.
+        assertTrue(StockState(role = "SHOP_OWNER").isOwner)
+        assertTrue(StockState(role = "shop_owner").isOwner)
+        assertFalse(StockState(role = "HELPER").isOwner)
+    }
+
     private val bread = item("bread", "cutting_close", listOf(lot("b1", 2, 6, "cutting_close")), low = true)
     private val horlicks =
         item("horlicks", "will_expire", listOf(lot("h1", 27, 14, "will_expire"), lot("h2", 60, 4, "sells_in_time")), request = "r1")
@@ -243,6 +253,15 @@ class StockRepositoryTest {
         val outbox =
             Outbox(dao, OutboxSender(dao, { _, _ -> ApiResult.Failure(ApiError.Offline) }, tokens), tokens, { null }, backgroundScope)
         return StockRepository(StockApi(client, ApiEndpoint { base }), tokens, outbox, cache, backgroundScope) { testScheduler.currentTime }
+    }
+
+    @Test
+    fun theAlertLinksFilterIsSharedByEveryStockScreen() = runTest {
+        val repo = repository()
+        assertEquals(StockFilter.All, repo.filter.value)
+        repo.setFilter(StockFilter.Expiring)
+        // A Stock screen made after the link (or one already showing) reads the same value; nothing consumes it.
+        assertEquals(StockFilter.Expiring, repo.filter.value)
     }
 
     @Test

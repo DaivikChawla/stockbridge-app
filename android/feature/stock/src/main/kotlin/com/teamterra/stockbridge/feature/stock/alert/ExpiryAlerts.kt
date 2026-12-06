@@ -137,7 +137,7 @@ constructor(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val session = tokens.current() ?: return Result.success()
-        if (session.role != OWNER) return Result.success() // a helper's phone gets no owner alerts
+        if (!session.role.equals(OWNER, ignoreCase = true)) return Result.success() // a helper's phone gets no owner alerts
         val shop = session.shopIds.firstOrNull() ?: return Result.success()
         return when (val r = api.stock(shop)) {
             is ApiResult.Ok -> {
@@ -152,7 +152,7 @@ constructor(
     }
 
     private companion object {
-        const val OWNER = "shop_owner"
+        const val OWNER = "SHOP_OWNER"
         const val MAX_TRIES = 3
     }
 }

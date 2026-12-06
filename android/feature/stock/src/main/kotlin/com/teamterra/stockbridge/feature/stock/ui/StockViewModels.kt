@@ -36,41 +36,28 @@ data class StockUi(val state: StockState = StockState(), val filter: StockFilter
     val synthetic: Boolean get() = state.stock?.synthetic == true
 }
 
-/** The Stock tab (task 23). A deep link from the daily alert opens it on Expiring (`filter` = "expiring"). */
+/** The Stock tab (task 23). The daily alert's link opens it on Expiring through the repository's filter. */
 @HiltViewModel
 class StockViewModel
 @Inject
-constructor(private val repo: StockRepository, sessions: Sessions, handle: SavedStateHandle) : ViewModel() {
-    private val filter = MutableStateFlow(if (handle.get<String>(FILTER) == EXPIRING) StockFilter.Expiring else StockFilter.All)
+constructor(private val repo: StockRepository, sessions: Sessions) : ViewModel() {
     private val who = MutableStateFlow(Who())
 
     val ui: StateFlow<StockUi> =
-        combine(repo.state, filter, who) { s, f, w -> StockUi(s, f, w) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), StockUi(repo.state.value, filter.value))
+        combine(repo.state, repo.filter, who) { s, f, w -> StockUi(s, f, w) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), StockUi(repo.state.value, repo.filter.value))
 
     init {
         viewModelScope.launch { who.value = whoOf(sessions) }
-        viewModelScope.launch {
-            repo.askedFilter.collect { f ->
-                if (f != null) {
-                    filter.value = f
-                    repo.filterShown()
-                }
-            }
-        }
     }
 
-    fun setFilter(f: StockFilter) {
-        filter.value = f
-    }
+    fun setFilter(f: StockFilter) = repo.setFilter(f)
 
     fun refresh() {
         viewModelScope.launch { repo.refresh() }
     }
 
     companion object {
-        const val FILTER = "filter"
-        const val EXPIRING = "expiring"
         private const val STOP_MS = 5_000L
     }
 }

@@ -15,5 +15,5 @@ constructor(private val tokens: TokenStore, private val stock: StockRepository) 
     suspend fun allowed(link: DeepLink): Boolean = tokens.current()?.shopIds?.contains(link.shopId) == true
 
     /** The daily expiry alert: the Stock tab opens on Expiring. */
-    fun showExpiring() = stock.askFilter(StockFilter.Expiring)
+    fun showExpiring() = stock.setFilter(StockFilter.Expiring)
 }

@@ -35,7 +35,7 @@ constructor(private val api: BooksApi, private val tokens: TokenStore) : ViewMod
         viewModelScope.launch {
             val session = tokens.current() ?: return@launch
             val shop = session.shopIds.firstOrNull()
-            if (session.role != OWNER || shop == null) {
+            if (!session.role.equals(OWNER, ignoreCase = true) || shop == null) {
                 state.update { it.copy(load = ReportLoad.OwnerOnly) }
                 return@launch
             }
@@ -60,7 +60,7 @@ constructor(private val api: BooksApi, private val tokens: TokenStore) : ViewMod
     }
 
     private companion object {
-        const val OWNER = "shop_owner"
+        const val OWNER = "SHOP_OWNER"
         const val HTTP_NOT_FOUND = 404
     }
 }

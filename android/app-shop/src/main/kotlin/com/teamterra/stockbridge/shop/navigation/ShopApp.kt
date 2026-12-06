@@ -122,7 +122,11 @@ private fun MainShell(shell: ShellViewModel, link: DeepLink?, onLinkOpened: () -
 
                     DeepLink.Kind.Stock -> {
                         links.showExpiring()
-                        nav.navigateTopLevel(Stock)
+                        // The alert opens the Stock list itself, not a saved item or count screen on its tab.
+                        nav.navigate(Stock) {
+                            popUpTo(nav.graph.findStartDestination().id)
+                            launchSingleTop = true
+                        }
                     }
                 }
             }
