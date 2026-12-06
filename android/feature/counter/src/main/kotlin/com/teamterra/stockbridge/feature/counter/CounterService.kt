@@ -20,7 +20,9 @@ import com.teamterra.stockbridge.core.data.onboarding.CounterMode
 import com.teamterra.stockbridge.core.data.onboarding.OnboardingStore
 import com.teamterra.stockbridge.core.data.onboarding.SpeechEngineChoice
 import com.teamterra.stockbridge.core.designsystem.R as DsR
+import com.teamterra.stockbridge.feature.counter.data.AlertTicket
 import com.teamterra.stockbridge.feature.counter.data.CounterRepository
+import com.teamterra.stockbridge.feature.counter.data.MicStart
 import com.teamterra.stockbridge.feature.counter.speech.EngineLabel
 import com.teamterra.stockbridge.feature.counter.speech.ListenStatus
 import com.teamterra.stockbridge.feature.counter.speech.SpeechEvent
@@ -67,13 +69,32 @@ class CounterService : Service() {
     private val mic =
         MicGate(
             scope,
-            check = { repository.micStartBlocker(hasMic()) },
+            check = {
+                when (val r = repository.micStart(hasMic())) {
+                    is MicStart.Allowed -> {
+                        checked = r.ticket
+                        null
+                    }
+
+                    is MicStart.Blocked -> r.reason
+                }
+            },
             blocked = ::stop,
             listen = {
-                watchGates()
-                run(store.prefs.first().speechEngine)
+                val ticket = checked
+                val choice = store.prefs.first().speechEngine
+                // The engine starts only for the session and shop the server's yes was for.
+                if (ticket == null || !repository.isCurrent(ticket)) {
+                    stop(StopReason.SignedOut)
+                } else {
+                    watchGates()
+                    run(choice, ticket)
+                }
             }
         )
+
+    /** The session and shop of the last server yes for the mic. */
+    private var checked: AlertTicket? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -170,8 +191,8 @@ class CounterService : Service() {
         mic.open()
     }
 
-    private suspend fun run(choice: SpeechEngineChoice) {
-        val shopId = repository.state.value.shopId ?: return stop(StopReason.SignedOut)
+    private suspend fun run(choice: SpeechEngineChoice, ticket: AlertTicket) {
+        val shopId = ticket.shopId
         var fellBack = false
         val sarvam = choice == SpeechEngineChoice.Sarvam
         var next = if (sarvam) engines.sarvam(shopId) else engines.device()
@@ -206,7 +227,8 @@ class CounterService : Service() {
                 return
             }
             if (!fallback || fellBack) break
-            // Sarvam is not there: the phone's own recognizer takes over, and the screen says so.
+            // Sarvam is not there: the phone's own recognizer takes over, and the screen says so (same session only).
+            if (!repository.isCurrent(ticket)) return stop(StopReason.SignedOut)
             fellBack = true
             next = engines.device()
         }

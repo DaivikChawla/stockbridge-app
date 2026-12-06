@@ -52,6 +52,13 @@ data class AlertTicket(val userId: String, val shopId: String, val baseUrl: Stri
 /** A consent asked of the server now: it said yes, it said no (or the session changed), or it didn't answer. */
 enum class Confirmed { Yes, No, NoAnswer }
 
+/** Whether the mic may start: [Allowed.ticket] is the session and shop the server's yes was for. */
+sealed interface MicStart {
+    data class Allowed(val ticket: AlertTicket) : MicStart
+
+    data class Blocked(val reason: StopReason) : MicStart
+}
+
 /** An alert cleared to be read under [ticket]. [late]: it was held while the server couldn't answer. */
 data class CheckedAlert(val ticket: AlertTicket, val late: Boolean)
 
@@ -184,12 +191,12 @@ class CounterRepository(
     }
 
     /** [expected]: the session the alert arrived under; any other session (even for the same shop) is a no. */
-    private suspend fun checkAlert(expected: AlertTicket? = null): TicketCheck {
+    private suspend fun checkAlert(expected: AlertTicket? = null, timeoutMs: Long = GATE_TIMEOUT_MS): TicketCheck {
         val session = tokens.current() ?: return TicketCheck.Refused
         val shop = session.shopIds.firstOrNull() ?: return TicketCheck.Refused
         val ticket = AlertTicket(session.userId, shop, session.baseUrl)
         if (expected != null && ticket != expected) return TicketCheck.Refused
-        return when (confirmNow(shop, ConsentKind.NOTIFICATION_ACCESS)) {
+        return when (confirmNow(shop, ConsentKind.NOTIFICATION_ACCESS, timeoutMs)) {
             // The check suspends: the session or shop may have changed meanwhile. Same snapshot, or nothing.
             Confirmed.Yes -> if (still(ticket)) TicketCheck.Granted(ticket) else TicketCheck.Refused
 
@@ -228,7 +235,8 @@ class CounterRepository(
         try {
             while (clock() + HELD_RETRY_MS <= deadline) {
                 delay(HELD_RETRY_MS)
-                when (val c = checkAlert(expected = first)) {
+                // The question itself may not run past the deadline.
+                when (val c = checkAlert(expected = first, timeoutMs = minOf(GATE_TIMEOUT_MS, deadline - clock()))) {
                     // The deadline is checked after the answer too, before anything is read.
                     is TicketCheck.Granted -> if (clock() <= deadline) return CheckedAlert(c.ticket, late = true) else break
 
@@ -254,27 +262,34 @@ class CounterRepository(
      * Before the mic opens: Android's permission, then the microphone consent confirmed by the server now (a cached
      * copy is never enough). Null means start; otherwise why not. If the server can't answer, the answer is no.
      */
-    suspend fun micStartBlocker(hasPermission: Boolean): StopReason? {
-        if (!hasPermission) return StopReason.NoPermission
-        val session = tokens.current() ?: return StopReason.SignedOut
-        val shop = session.shopIds.firstOrNull() ?: return StopReason.SignedOut
+    suspend fun micStartBlocker(hasPermission: Boolean): StopReason? = (micStart(hasPermission) as? MicStart.Blocked)?.reason
+
+    /** As [micStartBlocker], with the session and shop the yes was given for: the engine starts for that shop only. */
+    suspend fun micStart(hasPermission: Boolean): MicStart {
+        if (!hasPermission) return MicStart.Blocked(StopReason.NoPermission)
+        val session = tokens.current() ?: return MicStart.Blocked(StopReason.SignedOut)
+        val shop = session.shopIds.firstOrNull() ?: return MicStart.Blocked(StopReason.SignedOut)
         val ticket = AlertTicket(session.userId, shop, session.baseUrl)
         return when (confirmNow(shop, ConsentKind.MICROPHONE)) {
             // The yes is for this session and shop only: if either changed while the server was asked, no start.
-            Confirmed.Yes -> if (still(ticket)) null else StopReason.SignedOut
+            Confirmed.Yes -> if (still(ticket)) MicStart.Allowed(ticket) else MicStart.Blocked(StopReason.SignedOut)
 
-            Confirmed.No -> StopReason.NoConsent
+            Confirmed.No -> MicStart.Blocked(StopReason.NoConsent)
 
-            Confirmed.NoAnswer -> StopReason.ConsentUnverified
+            Confirmed.NoAnswer -> MicStart.Blocked(StopReason.ConsentUnverified)
         }
     }
+
+    /** True while [ticket]'s user, server and shop are still the ones signed in and on the counter. */
+    suspend fun isCurrent(ticket: AlertTicket): Boolean = still(ticket)
 
     /**
      * One read from the server, now. Yes only if the server's own answer for this shop says the consent is live and
      * no withdrawal is pending on this phone; no cached or remembered grant counts. A yes also refreshes [verify]'s record; a no clears it.
      */
-    private suspend fun confirmNow(shop: String, kind: ConsentKind): Confirmed {
-        val read = withTimeoutOrNull(GATE_TIMEOUT_MS) { consents.confirmLive(shop, kind) }
+    private suspend fun confirmNow(shop: String, kind: ConsentKind, timeoutMs: Long = GATE_TIMEOUT_MS): Confirmed {
+        if (timeoutMs <= 0) return Confirmed.NoAnswer
+        val read = withTimeoutOrNull(timeoutMs) { consents.confirmLive(shop, kind) }
         if (read !is ApiResult.Ok) return Confirmed.NoAnswer
         // This read's own answer; a read overtaken by a change on this phone is no answer.
         val live = read.value ?: return Confirmed.NoAnswer
@@ -427,7 +442,9 @@ class CounterRepository(
         }
     }
 
-    private fun askAgain(u: UnverifiedPayment) {
+    private suspend fun askAgain(u: UnverifiedPayment) {
+        // Only for the session the alert was read under: another owner never sees it.
+        if (u.ticket == null || !still(u.ticket)) return
         synchronized(waitingToAsk) {
             if (mutable.value.unverified == null) dispatch(CounterEvent.UnverifiedArrived(u)) else waitingToAsk.addFirst(u)
         }

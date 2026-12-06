@@ -114,8 +114,8 @@ object UpiParser {
      * The amount of the credit itself, never a balance: the text is cut at the first balance word (balance, bal, avl,
      * available), so nothing from there on counts, across line breaks; the part of the credit clause before it still
      * does ("₹75 received, details available" is ₹75), except the fragment holding the balance word, back to the last
-     * comma or clause break ("received, ₹1,240 closing balance" is null). The amount must be in the clause that says
-     * received or credited. No amount there, or two different ones, means null: the alert never closes a bill and the
+     * comma or clause break ("received, ₹1,240 closing balance" is null). The amount must be in the same fragment as
+     * the word that says received or credited. No amount there, or two different ones, means null: the alert never closes a bill and the
      * owner enters it by hand.
      */
     private fun creditAmount(full: String): Long? {
@@ -126,7 +126,9 @@ object UpiParser {
                 val head = full.substring(0, b.range.first)
                 fragmentBreak.findAll(head).lastOrNull()?.let { head.substring(0, it.range.last + 1) } ?: ""
             } ?: full
-        val clauses = beforeBalance.split(clauseBreak).map { it.trim() }.filter { it.isNotEmpty() }
+        // The amount must sit in the same fragment as the credit word ("₹75 received"), so an amount set off by a comma
+        // before a balance ("received, ₹1,240, available balance") is never the credit.
+        val clauses = beforeBalance.split(fragmentBreak).map { it.trim() }.filter { it.isNotEmpty() }
         val creditClause = clauses.firstOrNull { credit.containsMatchIn(it) && amountsIn(it).isNotEmpty() } ?: return null
         return amountsIn(creditClause).singleOrNull()
     }
