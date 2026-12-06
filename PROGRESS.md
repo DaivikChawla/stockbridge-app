@@ -29,7 +29,14 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
   - Tests: `RouteOrderTest` (7), `RouteRepositoryTest` (7), `RouteViewModelTest` (2), and a route reconnect test in `EventStreamTest`.
 - Emulator run against a local API with seeded data (throwaway Postgres on the T7): empty day, then the plan arriving live after the agent cycle and Simulated answers, map, pin selection, location, the Navigate hand-off opening Google Maps, stop detail, dark theme, and offline then Live on reconnect. Screens in `docs/screens/android/delivery/`.
 - Backend test fix: `conftest.py` clears the in-process OTP limiter before each test, so run order can't lock a phone.
-**Not done / next step:** task 26 (confirm, failed stop, re-plan screens, delivery push). Open P1s for 26 are in `docs/reviews/2026-12-06-p25-pr-decision.md`: stable leg identity, co-located pins, and reading the plan and papers in one snapshot.
+- Parent's review round: the delivery plan is now readable only by the admin or the plan's own driver (accountant 403, another driver on the route 404). A `route.updated` marks the day out of date at once and holds Navigate and Start until the new day is read, with Try again if that read fails.
+**Not done / next step:** task 26 (confirm, failed stop, re-plan screens, delivery push). Open items for 26 are in `docs/reviews/2026-12-06-p25-pr-decision.md`:
+- stable leg identity;
+- co-located pins;
+- reading the plan and papers in one snapshot;
+- marking the day stale without waiting on the lock;
+- dropping pre-event 404s;
+- the same driver signing back in with a read in flight.
 **Decisions:** ADR-032 (driver's day read, re-read on events, visit keys, OpenFreeMap).
 **Gates:** backend tests ✓ (349) · android build ✓ · web build ✓ (52 tests) · reviewed by codex/agy ✓ (2 rounds)
 **Blockers / questions for Daivik:** the biscuit item reads "Good Day ₹20 pack" (the pack variant from the catalogue, not a price). Keep it, or rename the variant? HUMAN: S24 checks (GPS in the van, sunlight contrast, map at 120 Hz).
