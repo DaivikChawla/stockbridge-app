@@ -51,3 +51,8 @@ Gates after both rounds:
 | 3. An owner's late read in a café helper's view | `StockRepository.refresh` is bound to the session that started it (token, user, role). A late answer after a sign-out and new sign-in is dropped, even for the same shop. Test: `anOwnersLateReadNeverLandsInTheHelpersView`. I checked that it fails without the fix. |
 | 4. Simulated UPI unlabelled in the report | `WeeklyReportOut.simulated` is true when any bill in the week was paid by simulated UPI. The card, which is also the shared PNG, shows "Simulated UPI payments" next to "Synthetic demo data" (string resources, English and Hindi). Tests: backend `test_weekly_report_is_marked_simulated_when_any_bill_was_simulated_upi`, Android `theCardCarriesEachLabelItsDataCallsFor`. |
 | 2. Khata replay after the 7-day idempotency expiry | **Task 24:** a durable mutation id on the khata entry, with a per-shop unique constraint (migration). |
+
+### Codex re-check of a0a1e55..HEAD (`2026-12-07-p23-parent-recheck-codex.md`): no P0. Three P1s go to task 24.
+- **Stock refresh:** move the session check inside the atomic `held.update`; StockState would carry the user id. This closes a window between the check and the publish.
+- **Reorder:** add a shop-scoped lookup of the sent order by id and by van day, independent of the 20-row list.
+- **Reorder:** a receipt should win only when its `for_on` is the van day the server is suggesting for.
