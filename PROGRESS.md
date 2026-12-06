@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-06 18:10 · p22 shop approvals inbox · Parv's Mac (Claude Code, autopilot A)
-**Branch / PR:** p22-shop-approvals-inbox · #PRNUM (open, not merged)
+**Branch / PR:** p22-shop-approvals-inbox · #68 (open, not merged)
 **Done:**
 - **Requests tab** (`android/feature/requests`): the inbox (waiting offers, "Answered just now", a "plan changed" line when the agent withdraws or cuts an offer, offline and saved-at states, a notification card asked in context), the **stock chit** per `design/v2/final/boards/shop-offer.png` (pack photo, lot code, fate tag, From/To with "A nearby shop on your route", You pay / You get / credit note, the red-hand line "All 13 sell by Thu 31 Dec at your pace", van day, Simulated tag), the big stepper (Only N) with a button that rewrites itself, Decline with optional reason chips, the rubber stamp, Listen (TTS of the server's own words), **Recent offers** with answers, reasons and drafts, and the **draft PDF** drawn on the phone.
 - **Answers go through the outbox first** under the login that saw the offer, one per offer, idempotent; offline they wait as "Saved on this phone. Sending." and survive a restart; a closed or cut-down offer is refused as "This offer changed".
