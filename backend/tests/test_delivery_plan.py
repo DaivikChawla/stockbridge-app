@@ -49,7 +49,12 @@ async def test_driver_gets_names_places_batches_and_papers_without_prices(seeded
     assert papers, "the committed moves have drafts to hand over"
     for s, p in papers:
         d = docs[uuid.UUID(p["id"])]
-        assert str(d.shop_id) == s["shop_id"] and str(d.move_id) in {it["move_id"] for it in s["items"]}
+        assert s["shop_id"] in (str(d.shop_id), str(d.counterparty_shop_id))
+        assert str(d.move_id) in {it["move_id"] for it in s["items"]} and d.status != "void"
+        if d.type == "credit_note":
+            assert s["action"] == "pick_up"
+        if d.type == "invoice":
+            assert s["action"] == "drop"
         assert set(p) == {"id", "type", "number"}
     # The driver projection: no prices, amounts or rates anywhere.
     assert not [k for k in _keys(body) if any(w in k for w in PRICE_WORDS)]

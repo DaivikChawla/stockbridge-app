@@ -2060,8 +2060,11 @@ export interface components {
              * @enum {string}
              */
             action: "pick_up" | "drop";
-            /** Status */
-            status: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "awaiting_owner" | "done" | "retry" | "skipped";
             /** Fail Reason */
             fail_reason?: string | null;
             /**

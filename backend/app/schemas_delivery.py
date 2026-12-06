@@ -37,7 +37,7 @@ class DeliveryStop(BaseModel):
     lat: float
     lng: float
     action: Literal["pick_up", "drop"]
-    status: str
+    status: Literal["pending", "awaiting_owner", "done", "retry", "skipped"]
     fail_reason: str | None = None
     changed_in_version: int | None = Field(None, description="The plan version that last changed this stop")
     items: list[DeliveryItem]

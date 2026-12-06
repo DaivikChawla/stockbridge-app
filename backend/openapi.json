@@ -9272,6 +9272,13 @@
           },
           "status": {
             "type": "string",
+            "enum": [
+              "pending",
+              "awaiting_owner",
+              "done",
+              "retry",
+              "skipped"
+            ],
             "title": "Status"
           },
           "fail_reason": {

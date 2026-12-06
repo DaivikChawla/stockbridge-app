@@ -36,17 +36,18 @@ async def delivery_plan(route_id: uuid.UUID, run_on: date | None = None,
     stops = (await s.exec(select(Stop).where(Stop.route_plan_id == rp.id).order_by(Stop.seq))).all()
     shop_ids = {st.shop_id for st in stops}
     shops = {sh.id: sh for sh in (await s.exec(select(Shop).where(col(Shop.id).in_(shop_ids)))).all()} if shop_ids else {}
-    lot_ids = {uuid.UUID(str(it["lot_id"])) for st in stops for it in st.items if it.get("lot_id")}
+    lot_ids = {uuid.UUID(str(it["lot_id"])) for st in stops for it in st.items}
     batches: dict[uuid.UUID, Batch] = {}
     if lot_ids:
         rows = (await s.exec(select(Lot.id, Batch).join(Batch, Batch.id == Lot.batch_id)
                              .where(col(Lot.id).in_(lot_ids), Lot.distributor_id == route.distributor_id))).all()
         batches = {lot_id: b for lot_id, b in rows}
-    move_ids = {uuid.UUID(str(it["move_id"])) for st in stops for it in st.items if it.get("move_id")}
+    move_ids = {uuid.UUID(str(it["move_id"])) for st in stops for it in st.items}
     docs: list[Document] = []
     if move_ids:
         docs = list((await s.exec(select(Document).where(col(Document.move_id).in_(move_ids),
-                                                         Document.distributor_id == route.distributor_id)
+                                                         Document.distributor_id == route.distributor_id,
+                                                         Document.status != "void")
                                   .order_by(Document.number))).all())
     dist = await s.get(Distributor, route.distributor_id)
 
@@ -56,12 +57,14 @@ async def delivery_plan(route_id: uuid.UUID, run_on: date | None = None,
         moves = {str(it.get("move_id")) for it in st.items}
         items = []
         for it in st.items:
-            b = batches.get(uuid.UUID(str(it["lot_id"]))) if it.get("lot_id") else None
+            b = batches.get(uuid.UUID(str(it["lot_id"])))
             items.append(DeliveryItem(move_id=it["move_id"], item_id=it["item_id"], name=it.get("name") or it["item_id"],
                                       qty=int(it["qty"]), kind=it.get("kind") or st.action, lot_id=it["lot_id"],
                                       batch_code=b.batch_code if b else None, expiry_on=b.expiry_on if b else None))
+        # A paper goes with a stop when it is for one of the stop's moves and the stop's shop is on it: a credit note
+        # at the giver's pick-up, an invoice at the taker's drop, a clearance bill at both ends (seller and buyer).
         papers = [DeliveryDocument(id=d.id, type=d.type, number=d.number) for d in docs  # type: ignore[arg-type]
-                  if d.shop_id == st.shop_id and str(d.move_id) in moves]
+                  if str(d.move_id) in moves and st.shop_id in (d.shop_id, d.counterparty_shop_id)]
         out.append(DeliveryStop(id=st.id, seq=st.seq, shop_id=st.shop_id, shop_name=sh.name, address=sh.address,
                                 lat=sh.lat, lng=sh.lng, action=st.action, status=st.status,  # type: ignore[arg-type]
                                 fail_reason=st.fail_reason, changed_in_version=st.changed_in_version,
