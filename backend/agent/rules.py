@@ -54,6 +54,17 @@ def ask_text(kind: str, mode: str, qty: int, label: str, batch: str, expiry: dat
             f"You sell about {weekly:.0f} a week. Accept for {van}?"), params
 
 
+# What a receiving shop's request may carry (task 22): its own numbers only. Anything else is dropped on the way
+# out (REST and events), so a field added to the producer later can't leak the giving shop's name or sales.
+TAKE_PARAMS = frozenset({"qty", "item", "batch", "expiry_on", "van_on", "unit_price_paise", "weekly_sales",
+                         "distributor_price_paise", "item_id", "reduced"})
+
+
+def shown_params(kind: str, params: dict) -> dict:
+    """The message params as the asked shop sees them: a take keeps only [TAKE_PARAMS]."""
+    return {k: v for k, v in params.items() if k in TAKE_PARAMS} if kind == "take" else dict(params)
+
+
 @dataclass(frozen=True)
 class Take:
     request_id: str

@@ -4522,7 +4522,7 @@
           "agent"
         ],
         "summary": "Shop Requests",
-        "description": "The shop's inbox: what the agent is asking it. Only this shop's own requests and numbers.",
+        "description": "The shop's inbox: what the agent is asking it. Only this shop's own requests and numbers. `status=all` (or\nan empty value) lists every state, newest first: the app's past offers.",
         "operationId": "list_shop_requests",
         "security": [
           {
@@ -4565,6 +4565,78 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RequestPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/requests/{request_id}": {
+      "get": {
+        "tags": [
+          "agent",
+          "requests"
+        ],
+        "summary": "Get Request",
+        "description": "One request, for a push notification or a deep link: the same access as the shop's inbox (its own owner and\ncounter helpers, and the office admin). The accountant gets 404 (requests quote the shop's selling rate).",
+        "operationId": "get_request",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestOut"
                 }
               }
             }
@@ -7917,6 +7989,24 @@
             "title": "Accepted Qty",
             "description": "0 = Decline, qty = Approve, anything between = Only N"
           },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "no_space",
+                  "not_selling",
+                  "price",
+                  "have_enough"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Only with a Decline (accepted_qty 0): why, from the app's optional chips"
+          },
           "answered_at": {
             "anyOf": [
               {
@@ -11025,6 +11115,33 @@
             ],
             "title": "Whatsapp At",
             "description": "When the WhatsApp fallback went (Simulated: nothing is sent)"
+          },
+          "decline_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "no_space",
+                  "not_selling",
+                  "price",
+                  "have_enough"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decline Reason",
+            "description": "The owner's optional reason for a No"
+          },
+          "document_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Document Ids",
+            "description": "Drafts that came of this request (its move, or for a give the moves of its round and lot), only those this shop is party to"
           }
         },
         "type": "object",

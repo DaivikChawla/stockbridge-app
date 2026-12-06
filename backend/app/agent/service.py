@@ -36,6 +36,7 @@ from agent.rules import (
     ask_text,
     day_label,
     next_visit,
+    shown_params,
 )
 from app.models.enums import Role
 from app.models.tables import (
@@ -459,7 +460,8 @@ async def send_whatsapp(ctx: Ctx, r: Request, reason: str) -> None:
 
 def request_payload(r: Request, reason: str | None = None) -> dict:
     out = {"request_id": str(r.id), "shop_id": str(r.shop_id), "kind": r.kind, "qty": r.qty, "status": r.status,
-           "unit_price_paise": r.unit_price_paise, "message_key": r.message_key, "message_params": r.message_params,
+           "unit_price_paise": r.unit_price_paise, "message_key": r.message_key,
+           "message_params": shown_params(r.kind, r.message_params),
            "expires_at": r.expires_at.isoformat(), "lot_id": str(r.lot_id),
            "move_id": str(r.move_id) if r.move_id else None, "cancel_reason": r.cancel_reason}
     if reason:
@@ -587,8 +589,13 @@ async def void_docs(ctx: Ctx, move_id: uuid.UUID) -> list[str]:
 # ---------------------------------------------------------------- answers and lot resolution
 
 
+DECLINE_WORDS = {"no_space": "no space on the shelf", "not_selling": "it doesn't sell here",
+                 "price": "the price is too high", "have_enough": "they have enough"}
+
+
 async def apply_answer(ctx: Ctx, req: Request, accepted: int, user: AppUser | None, answered_at: datetime,
-                       idem_key: uuid.UUID | None, channel: str = "app", simulated: bool = False) -> AgentCycle:
+                       idem_key: uuid.UUID | None, channel: str = "app", simulated: bool = False,
+                       reason: str | None = None) -> AgentCycle:
     """An owner answered (or the request expired: user None). Resolves the lot when all its requests are final,
     then re-plans or finishes the cycle when the whole round is final.
 
@@ -607,9 +614,10 @@ async def apply_answer(ctx: Ctx, req: Request, accepted: int, user: AppUser | No
     else:
         req.status = "accepted" if accepted == req.qty else ("declined" if accepted == 0 else "partial")
         s.add(Answer(distributor_id=req.distributor_id, request_id=req.id, user_id=user.id, accepted_qty=accepted,
-                     answered_at=answered_at, idempotency_key=idem_key or uuid.uuid4(), channel=channel))
+                     answered_at=answered_at, idempotency_key=idem_key or uuid.uuid4(), channel=channel,
+                     reason=reason if accepted == 0 else None))
         detail = {"kind": req.kind, "qty": req.qty, "accepted_qty": accepted, "shop_id": req.shop_id,
-                  "channel": channel}
+                  "channel": channel, **({"reason": reason} if reason and accepted == 0 else {})}
         audit(s, req.distributor_id, user.id, f"request.{req.status}", "request", req.id,
               {**detail, "simulated": True} if simulated else detail)
     req.version += 1
@@ -617,7 +625,11 @@ async def apply_answer(ctx: Ctx, req: Request, accepted: int, user: AppUser | No
     s.add(req)
     ctx.event("request.answered", "request", req.id, request_payload(req), shops=(req.shop_id,), version=req.version)
 
+    why = f" Their reason: {DECLINE_WORDS[reason]}." if reason in DECLINE_WORDS and accepted == 0 else ""
+
     def step(kind: str, msg: str, rnd: int, **data: Any) -> None:
+        if kind == "decline":
+            msg += why
         if simulated:  # the day book must never read as if the owner tapped
             msg, data = f"{msg} (Simulated answer from the dashboard.)", {**data, "simulated": True}
         ctx.step(cycle, kind, msg, rnd, **data)
