@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-06 19:40 · c3 failed stop needs owner approval · Daivik's Mac (Claude Code, autopilot W)
-**Branch / PR:** c3-failed-stop-approval · PR pending
+**Branch / PR:** c3-failed-stop-approval · #69
 **Done:**
 - **A failed stop now waits for both owners** (AGENTS.md §5; ADR-030):
   - `POST /v1/stops/{id}/fail` records the failure at once: the stop goes to `retry`, and the `stop.failed` audit keeps shop, route and van day and adds `staged`. A trace line is written. No route plan is rebuilt and the plan version stays.
