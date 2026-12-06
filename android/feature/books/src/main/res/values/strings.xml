@@ -87,6 +87,7 @@
     <string name="books_report_title">This week</string>
     <string name="books_report_range">%1$s to %2$s</string>
     <string name="books_report_synthetic">Synthetic demo data</string>
+    <string name="books_report_simulated">Simulated UPI payments</string>
     <string name="books_report_sales">Sales</string>
     <string name="books_report_bills">Bills</string>
     <string name="books_report_upi">UPI</string>

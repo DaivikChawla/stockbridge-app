@@ -285,6 +285,7 @@ async def test_weekly_report_adds_up_from_the_shops_own_bills(seeded, client, lo
     assert r.status_code == 200, r.text
     rep = r.json()
     assert rep["end"] == DEMO_TODAY.isoformat() and len(rep["days"]) == 7 and rep["synthetic"] is True
+    assert rep["simulated"] is True  # the seeded bills are simulated UPI
     assert rep["first_week"] is False and rep["bills"] > 0
     assert rep["sales_paise"] == sum(d["sales_paise"] for d in rep["days"])
     assert rep["sales_paise"] == rep["upi_paise"] + rep["cash_paise"] + rep["khata_paise"]
@@ -296,6 +297,28 @@ async def test_weekly_report_adds_up_from_the_shops_own_bills(seeded, client, lo
     # Bansal's bills are not in Sharma's report.
     bansal = (await client.get(f"/v1/shops/{BANSAL}/weekly-report", headers=await login(BANSAL_OWNER))).json()
     assert bansal["sales_paise"] != rep["sales_paise"] or bansal["bills"] != rep["bills"]
+
+
+async def test_weekly_report_is_marked_simulated_when_any_bill_was_simulated_upi(seeded, client, login):
+    """The label follows the bills themselves, not only the distributor's seed flag."""
+    from sqlmodel import update as sql_update
+
+    from app.api.shopview import SOLD
+    from app.models.tables import Sale
+
+    h = await login(SHARMA_OWNER)
+    url = f"/v1/shops/{SHARMA}/weekly-report"
+    async with sessionmaker()() as s:
+        await s.exec(sql_update(Sale).where(Sale.shop_id == SHARMA).values(payment_source="upi"))
+        await s.commit()
+    assert (await client.get(url, headers=h)).json()["simulated"] is False
+    async with sessionmaker()() as s:
+        one = (await s.exec(select(Sale).where(Sale.shop_id == SHARMA, Sale.status.in_(SOLD))
+                            .order_by(Sale.client_created_at.desc()))).first()
+        one.payment_source = "simulated_upi"
+        s.add(one)
+        await s.commit()
+    assert (await client.get(url, headers=h)).json()["simulated"] is True
 
 
 async def test_weekly_report_is_the_owners_only_and_has_a_first_week(seeded, client, login):

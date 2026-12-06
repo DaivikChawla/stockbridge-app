@@ -174,7 +174,7 @@ fun ShareCard(r: WeeklyReportOut, modifier: Modifier = Modifier) {
                 stringResource(R.string.books_report_range, fmt.format(LocalDate.parse(r.start)), fmt.format(LocalDate.parse(r.end))),
                 style = MaterialTheme.typography.titleMedium
             )
-            if (r.synthetic) StatusTag(stringResource(R.string.books_report_synthetic), TagTone.Info, DsR.drawable.sb_ic_science)
+            ReportWords.labels(r).forEach { StatusTag(stringResource(it), TagTone.Info, DsR.drawable.sb_ic_science) }
             Text(
                 stringResource(R.string.books_report_sales),
                 style = MaterialTheme.typography.labelLarge,

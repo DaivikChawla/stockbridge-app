@@ -280,6 +280,7 @@ async def weekly_report(shop_id: uuid.UUID, end: date | None = Query(None, descr
 
     return WeeklyReportOut(
         shop_id=shop.id, start=start, end=last, synthetic=synthetic, first_week=not settled and earlier == 0,
+        simulated=any(b.payment_source == "simulated_upi" for b in settled),
         sales_paise=sum(b.total_paise for b in settled), bills=len(settled), upi_paise=upi, cash_paise=cash, khata_paise=khata,
         days=[ReportDay(day=d, sales_paise=v[0], bills=v[1]) for d, v in sorted(per_day.items())],
         top=top, slow=slow, saved=saved,

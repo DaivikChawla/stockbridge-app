@@ -12,6 +12,15 @@ data class Advice(val text: Int, val item: String?, val requestId: String? = nul
 enum class ReportState { FirstWeek, EmptyWeek, Full }
 
 object ReportWords {
+    /**
+     * The labels on the card, and so on the shared image: "Synthetic" for seeded sales, "Simulated" when any bill in
+     * the week was paid by simulated UPI. Each comes from the report's own data, never from the screen.
+     */
+    fun labels(r: WeeklyReportOut): List<Int> = listOfNotNull(
+        R.string.books_report_synthetic.takeIf { r.synthetic },
+        R.string.books_report_simulated.takeIf { r.simulated }
+    )
+
     fun state(r: WeeklyReportOut): ReportState = when {
         r.firstWeek -> ReportState.FirstWeek
         r.bills == 0 -> ReportState.EmptyWeek

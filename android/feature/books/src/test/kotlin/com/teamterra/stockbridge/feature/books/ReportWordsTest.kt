@@ -45,4 +45,15 @@ class ReportWordsTest {
         assertEquals(R.string.books_report_clearance, ReportWords.savedText("clearance_bill"))
         assertEquals(R.string.books_report_claim, ReportWords.savedText("brand_claim"))
     }
+
+    @Test
+    fun theCardCarriesEachLabelItsDataCallsFor() {
+        val real = Samples.report.copy(synthetic = false, simulated = false)
+        assertEquals(emptyList<Int>(), ReportWords.labels(real))
+        assertEquals(listOf(R.string.books_report_simulated), ReportWords.labels(real.copy(simulated = true)))
+        assertEquals(
+            listOf(R.string.books_report_synthetic, R.string.books_report_simulated),
+            ReportWords.labels(real.copy(synthetic = true, simulated = true))
+        )
+    }
 }

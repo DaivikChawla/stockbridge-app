@@ -14418,6 +14418,12 @@
             "type": "boolean",
             "title": "Synthetic"
           },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated",
+            "description": "At least one bill in the week was paid by simulated UPI (demo mode): the report and its shared image carry a 'Simulated' tag",
+            "default": false
+          },
           "first_week": {
             "type": "boolean",
             "title": "First Week",

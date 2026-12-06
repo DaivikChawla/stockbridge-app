@@ -447,6 +447,8 @@ class WeeklyReportOut(BaseModel):
     start: date
     end: date = Field(description="The last IST day in the report (inclusive)")
     synthetic: bool
+    simulated: bool = Field(False, description="At least one bill in the week was paid by simulated UPI (demo mode): "
+                                               "the report and its shared image carry a 'Simulated' tag")
     first_week: bool = Field(description="No settled bill before or in the range: show the first-week state "
                                          "(a later week with no bills has first_week false and bills 0)")
     sales_paise: int
