@@ -43,3 +43,11 @@ Gates after both rounds:
 - backend: ruff clean, 363 passed;
 - Android: spotlessCheck, lint, testDebugUnitTest (276 tests) and assembleDebug all green;
 - web: lint, typecheck, 52 tests and build all green.
+
+## Parent's Codex check of #72 (`2026-12-07-2026-12-07-p23-parent-codex.md`): one bounded round
+| Item | Fix |
+|---|---|
+| 1. Double reorder after a lost send | **Server:** a send is refused (409 `already_sent`, naming the sent order) when the shop already has a sent order for that van day. The check runs under the shop row lock that every send takes, so two sends can't both pass. No migration: the lock already serializes sends for a shop, and a partial unique index would need 0009 on shared Supabase for no extra safety. **App:** Reorder always reads the list first. A van day's sent order opens as its receipt, ahead of any open suggestion. A failed list read never makes a fresh suggestion. `already_sent` loads the receipt the server names. Tests: `test_one_sent_order_per_shop_and_van_day`, `ReorderRecoveryTest` (2). `test_agent_books` now expects `already_sent` for a second same-day order; over-budget refusal keeps its own test. |
+| 3. An owner's late read in a café helper's view | `StockRepository.refresh` is bound to the session that started it (token, user, role). A late answer after a sign-out and new sign-in is dropped, even for the same shop. Test: `anOwnersLateReadNeverLandsInTheHelpersView`. I checked that it fails without the fix. |
+| 4. Simulated UPI unlabelled in the report | `WeeklyReportOut.simulated` is true when any bill in the week was paid by simulated UPI. The card, which is also the shared PNG, shows "Simulated UPI payments" next to "Synthetic demo data" (string resources, English and Hindi). Tests: backend `test_weekly_report_is_marked_simulated_when_any_bill_was_simulated_upi`, Android `theCardCarriesEachLabelItsDataCallsFor`. |
+| 2. Khata replay after the 7-day idempotency expiry | **Task 24:** a durable mutation id on the khata entry, with a per-shop unique constraint (migration). |

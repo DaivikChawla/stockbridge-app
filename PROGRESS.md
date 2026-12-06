@@ -45,14 +45,15 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
   - owner checks compared `shop_owner` with the stored `SHOP_OWNER`;
   - the alert link reopened a saved item screen;
   - the alert worker had no Hilt module.
-**Not done / next step:** task 24. Open P1s are in `docs/reviews/2026-12-07-p23-pr-decision.md`:
+- Parent's review round: at most one sent order per shop and van day (server, under the shop lock), and reopening Reorder shows the receipt. A shelf read is bound to its session, so an owner's late read never reaches a café helper. The weekly report and its shared card say "Simulated" when any bill was simulated UPI.
+**Not done / next step:** task 24. First: khata replay after the 7-day idempotency expiry (a durable mutation id on the khata entry, with a per-shop unique constraint). Open P1s are in `docs/reviews/2026-12-07-p23-pr-decision.md`:
 - an alert for shops with no sales history;
 - a report week with zero bills;
 - a retryable receipt lookup after `already_sent`;
 - a retention window for shared report images;
 - a stale-token check in the stock refresh.
 **Decisions:** ADR-033 (shop stock view, weekly report, exact budget override, khata read-back, khata adjustment on bill edit).
-**Gates:** backend tests ✓ (363) · android build ✓ (276 unit tests, lint, spotless) · web build ✓ (52 tests) · reviewed by codex/agy ✓ (2 rounds)
+**Gates:** backend tests ✓ (365) · contract check ✓ · CI Text() grep ✓ · android build ✓ (280 unit tests, lint, spotless) · web build ✓ (52 tests) · reviewed by codex/agy ✓ (2 rounds)
 **Blockers / questions for Daivik:** HUMAN: S24 checks (voice khata in shop noise, the 9:00 alert on a locked phone, sharing the report image to WhatsApp, haptics). Hindi strings need a native read.
 
 ## 2026-12-06 23:10 · p25 Delivery route · Parv's Mac (Claude Code, autopilot runner)
