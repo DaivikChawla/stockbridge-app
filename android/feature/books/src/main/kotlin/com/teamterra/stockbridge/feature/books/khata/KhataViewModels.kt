@@ -22,6 +22,7 @@ import com.teamterra.stockbridge.feature.counter.speech.StopReason
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -123,7 +124,11 @@ constructor(
 
     fun refresh() {
         viewModelScope.launch {
-            val shop = tokens.current()?.shopIds?.firstOrNull() ?: return@launch
+            val shop = tokens.current()?.shopIds?.firstOrNull()
+            if (shop == null) {
+                state.update { it.copy(load = KhataLoad.NotOurs) }
+                return@launch
+            }
             if (state.value.book == null) state.update { it.copy(load = KhataLoad.Loading) }
             when (val r = api.khata(shop)) {
                 is ApiResult.Ok -> state.update { it.copy(load = KhataLoad.Ready, book = r.value) }
@@ -151,6 +156,7 @@ constructor(
     }
 
     fun dismissVoice() {
+        parse?.cancel()
         mic.close()
         state.update { it.copy(voice = Voice.Idle) }
     }
@@ -158,6 +164,7 @@ constructor(
     fun clearSave() = state.update { it.copy(save = null) }
 
     fun holdStart(hasPermission: Boolean) {
+        parse?.cancel()
         hasMic = hasPermission
         mic.press()
     }
@@ -177,8 +184,12 @@ constructor(
         }
     }
 
+    /** The read-back in flight; a dismissed sheet or a new recording cancels it so a late answer never lands. */
+    private var parse: Job? = null
+
     private fun heard(words: String) {
-        viewModelScope.launch {
+        parse?.cancel()
+        parse = viewModelScope.launch {
             val shop = tokens.current()?.shopIds?.firstOrNull() ?: return@launch
             state.update { it.copy(voice = Voice.Reading) }
             val v =
@@ -235,7 +246,11 @@ constructor(
 
     fun refresh() {
         viewModelScope.launch {
-            val shop = tokens.current()?.shopIds?.firstOrNull() ?: return@launch
+            val shop = tokens.current()?.shopIds?.firstOrNull()
+            if (shop == null) {
+                state.update { it.copy(load = KhataLoad.NotOurs) }
+                return@launch
+            }
             when (val r = api.khata(shop, state.value.label)) {
                 is ApiResult.Ok -> state.update { it.copy(load = KhataLoad.Ready, book = r.value) }
                 is ApiResult.Failure -> state.update { it.copy(load = if (it.book != null) KhataLoad.Ready else loadOf(r)) }

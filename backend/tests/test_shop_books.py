@@ -140,6 +140,9 @@ async def test_reorder_cannot_exceed_the_budget_without_the_owners_explicit_over
     # An override for less than the real overage (the budget moved since the dialog) is refused too.
     r = await client.post(url, headers=h, json={"lines": lines, "over_budget_accepted_paise": over - 1})
     assert r.status_code == 409 and r.json()["code"] == "over_budget"
+    # So is one for more than the overage: the yes is for the exact amount the owner saw.
+    r = await client.post(url, headers=h, json={"lines": lines, "over_budget_accepted_paise": over + 1})
+    assert r.status_code == 409 and r.json()["code"] == "over_budget"
     # The owner's explicit override for this overage sends it, and the overspend is on the record.
     r = await client.post(url, headers=h, json={"lines": lines, "over_budget_accepted_paise": over})
     assert r.status_code == 200, r.text

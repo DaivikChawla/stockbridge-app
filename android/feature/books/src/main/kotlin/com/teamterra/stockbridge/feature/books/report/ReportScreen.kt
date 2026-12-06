@@ -323,7 +323,9 @@ private suspend fun share(context: Context, layer: GraphicsLayer, chooserTitle: 
     val file =
         withContext(Dispatchers.IO) {
             val dir = File(context.cacheDir, "share").apply { mkdirs() }
-            File(dir, "stockbridge-week.png").also { f ->
+            // A new name each time, and older cards removed: a grant on an earlier share never shows a later card.
+            dir.listFiles()?.forEach { it.delete() }
+            File(dir, "stockbridge-week-${System.currentTimeMillis()}.png").also { f ->
                 f.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it) }
             }
         }

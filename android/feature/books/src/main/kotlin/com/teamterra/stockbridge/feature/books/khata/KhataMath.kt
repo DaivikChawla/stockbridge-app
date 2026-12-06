@@ -9,8 +9,11 @@ data class Customer(val label: String, val duePaise: Long, val since: Instant?)
 
 /** One dated line in a customer's ledger. */
 data class LedgerLine(val id: String, val at: Instant, val amountPaise: Long, val fromBill: Boolean, val byVoice: Boolean) {
+    /** A bill edited down after it went on khata: less owed, but no money came in. */
+    val isBillCorrection: Boolean get() = fromBill && amountPaise < 0
+
     /** Money back from the customer (shown in stamp green with "Paid"). */
-    val isPayment: Boolean get() = amountPaise < 0
+    val isPayment: Boolean get() = amountPaise < 0 && !fromBill
 }
 
 /** Which way an entry goes: udhar given (the customer owes more) or got paid (owes less). */
@@ -55,10 +58,28 @@ object KhataMath {
         else -> -paise
     }
 
-    /** Rupees typed by the owner (digits only, at most 6) as paise, or null when empty or not a number. */
-    fun typedPaise(text: String): Long? = text.trim().takeIf { it.isNotEmpty() && it.length <= MAX_DIGITS && it.all(Char::isDigit) }
-        ?.toLong()?.times(PAISE)
+    /**
+     * Rupees typed by the owner as paise: up to 6 digits of rupees and at most 2 of paise ("120", "28.50"). Null when
+     * empty, not a number or zero, so nothing can be saved for ₹0.
+     */
+    fun typedPaise(text: String): Long? {
+        val t = text.trim()
+        val m = TYPED.matchEntire(t) ?: return null
+        val rupees = m.groupValues[1].toLong()
+        val paise = m.groupValues[2].padEnd(2, '0').ifEmpty { "00" }.toLong()
+        return (rupees * PAISE + paise).takeIf { it > 0 }
+    }
 
-    private const val MAX_DIGITS = 6
+    /** A balance as the owner would type it: "28" for whole rupees, "28.50" otherwise. */
+    fun typedOf(paise: Long): String = if (paise % PAISE ==
+        0L
+    ) {
+        (paise / PAISE).toString()
+    } else {
+        "%d.%02d".format(paise / PAISE, paise % PAISE)
+    }
+
+    private val TYPED = Regex("""(\d{1,6})(?:\.(\d{0,2}))?""")
+
     private const val PAISE = 100L
 }

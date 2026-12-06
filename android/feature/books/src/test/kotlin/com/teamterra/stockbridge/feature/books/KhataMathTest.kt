@@ -3,6 +3,7 @@ package com.teamterra.stockbridge.feature.books
 import com.teamterra.stockbridge.core.network.http.ApiError
 import com.teamterra.stockbridge.feature.books.khata.Direction
 import com.teamterra.stockbridge.feature.books.khata.KhataMath
+import com.teamterra.stockbridge.feature.books.khata.LedgerLine
 import com.teamterra.stockbridge.feature.books.khata.Voice
 import com.teamterra.stockbridge.feature.books.khata.voiceOf
 import com.teamterra.stockbridge.feature.counter.speech.StopReason
@@ -52,6 +53,14 @@ class KhataMathTest {
         assertNull(KhataMath.typedPaise(""))
         assertNull(KhataMath.typedPaise("12a"))
         assertNull(KhataMath.typedPaise("1234567"))
+        // Paise can be typed, so a balance like ₹28.50 can be settled in full; ₹0 never saves.
+        assertEquals(2850L, KhataMath.typedPaise("28.50"))
+        assertEquals(2850L, KhataMath.typedPaise("28.5"))
+        assertEquals(2800L, KhataMath.typedPaise("28."))
+        assertNull(KhataMath.typedPaise("0"))
+        assertNull(KhataMath.typedPaise("28.505"))
+        assertEquals("28.50", KhataMath.typedOf(2850L))
+        assertEquals("120", KhataMath.typedOf(12000L))
     }
 
     @Test
@@ -66,5 +75,16 @@ class KhataMathTest {
     fun namesForTheChips() {
         assertEquals("Lakshmi akka", KhataMath.names(book).first())
         assertEquals(4, KhataMath.names(book).size)
+    }
+
+    @Test
+    fun aBillEditedDownIsACorrectionNotAPayment() {
+        val at = Instant.parse("2026-12-07T10:00:00Z")
+        val correction = LedgerLine("a", at, -2000, fromBill = true, byVoice = false)
+        val paid = LedgerLine("b", at, -2000, fromBill = false, byVoice = false)
+        assertTrue(correction.isBillCorrection)
+        assertFalse(correction.isPayment)
+        assertTrue(paid.isPayment)
+        assertFalse(paid.isBillCorrection)
     }
 }

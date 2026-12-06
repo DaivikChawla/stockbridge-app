@@ -3,6 +3,7 @@ package com.teamterra.stockbridge.feature.books.reorder
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.teamterra.stockbridge.core.model.api.ReorderOut
+import com.teamterra.stockbridge.core.model.api.ReorderSend
 import com.teamterra.stockbridge.core.model.api.ShopOut
 import com.teamterra.stockbridge.core.network.auth.TokenStore
 import com.teamterra.stockbridge.core.network.http.ApiError
@@ -23,7 +24,7 @@ import kotlinx.coroutines.launch
 enum class ReorderLoad { Loading, Ready, Failed, OwnerOnly }
 
 /** Why the last send didn't go, in the terms the screen needs. */
-enum class SendProblem { BudgetChanged, Stale, Offline, Failed }
+enum class SendProblem { BudgetChanged, AlreadySent, Stale, Offline, Failed }
 
 data class ReorderUi(
     val load: ReorderLoad = ReorderLoad.Loading,
@@ -59,12 +60,12 @@ constructor(private val api: BooksApi, private val shops: ShopApi, private val t
 
     fun load(fresh: Boolean = false) {
         viewModelScope.launch {
-            val session = tokens.current() ?: return@launch
-            if (!session.role.equals(OWNER, ignoreCase = true)) {
+            val session = tokens.current()
+            val shopId = session?.shopIds?.firstOrNull()
+            if (session == null || shopId == null || !session.role.equals(OWNER, ignoreCase = true)) {
                 state.update { it.copy(load = ReorderLoad.OwnerOnly) }
                 return@launch
             }
-            val shopId = session.shopIds.firstOrNull() ?: return@launch
             if (state.value.order == null) state.update { it.copy(load = ReorderLoad.Loading) }
             val shop = (shops.shop(shopId) as? ApiResult.Ok)?.value
             val today = LocalDate.now(ShopZone)
@@ -121,6 +122,18 @@ constructor(private val api: BooksApi, private val shops: ShopApi, private val t
         post(over)
     }
 
+    /** The suggestion id, the body and the key of the last send, reused when the owner retries the same order. */
+    private var lastSend: Triple<String, ReorderSend, String>? = null
+
+    /** This order already went (an earlier tap whose answer was lost): show that receipt, never a fresh order. */
+    private fun showSent(id: String) {
+        viewModelScope.launch {
+            val shopId = tokens.current()?.shopIds?.firstOrNull() ?: return@launch
+            val sent = (api.reorders(shopId) as? ApiResult.Ok)?.value?.items?.firstOrNull { it.id == id }
+            state.update { if (sent != null) it.copy(sent = sent, problem = null) else it }
+        }
+    }
+
     private fun post(acceptedOver: Long) {
         val s = state.value
         val o = s.order ?: return
@@ -128,7 +141,11 @@ constructor(private val api: BooksApi, private val shops: ShopApi, private val t
         if (s.sending) return
         viewModelScope.launch {
             state.update { it.copy(sending = true, problem = null) }
-            when (val r = api.sendReorder(id, o.body(acceptedOver), UUID.randomUUID().toString())) {
+            val body = o.body(acceptedOver)
+            // A retry of the same order keeps its key, so a send whose answer was lost is never applied twice.
+            val key = lastSend?.takeIf { it.first == id && it.second == body }?.third ?: UUID.randomUUID().toString()
+            lastSend = Triple(id, body, key)
+            when (val r = api.sendReorder(id, body, key)) {
                 is ApiResult.Ok -> state.update { it.copy(sending = false, sent = r.value) }
 
                 is ApiResult.Failure -> {
@@ -136,6 +153,7 @@ constructor(private val api: BooksApi, private val shops: ShopApi, private val t
                     state.update { it.copy(sending = false, problem = problem) }
                     when (problem) {
                         SendProblem.BudgetChanged -> load()
+                        SendProblem.AlreadySent -> showSent(id)
                         SendProblem.Stale -> load(fresh = true)
                         else -> Unit
                     }
@@ -151,7 +169,8 @@ constructor(private val api: BooksApi, private val shops: ShopApi, private val t
         fun problemOf(e: ApiError): SendProblem = when {
             e is ApiError.Offline || e is ApiError.Timeout -> SendProblem.Offline
             e is ApiError.Http && e.code == "over_budget" -> SendProblem.BudgetChanged
-            e is ApiError.Http && (e.code == "suggestion_stale" || e.code == "already_sent") -> SendProblem.Stale
+            e is ApiError.Http && e.code == "already_sent" -> SendProblem.AlreadySent
+            e is ApiError.Http && e.code == "suggestion_stale" -> SendProblem.Stale
             else -> SendProblem.Failed
         }
     }

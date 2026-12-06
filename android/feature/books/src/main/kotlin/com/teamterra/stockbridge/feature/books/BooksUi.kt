@@ -42,10 +42,18 @@ fun Figure(label: String, value: String, modifier: Modifier = Modifier) {
 
 /** Minus, the count, plus: 48 dp each, with the item's name in the TalkBack labels. */
 @Composable
-fun Stepper(value: Int, onMinus: () -> Unit, onPlus: () -> Unit, minusLabel: String, plusLabel: String, modifier: Modifier = Modifier) {
+fun Stepper(
+    value: Int,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit,
+    minusLabel: String,
+    plusLabel: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
     val spacing = StockbridgeTheme.spacing
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
-        FilledTonalIconButton(onClick = onMinus, enabled = value > 0, modifier = Modifier.size(spacing.touchTarget)) {
+        FilledTonalIconButton(onClick = onMinus, enabled = enabled && value > 0, modifier = Modifier.size(spacing.touchTarget)) {
             Icon(painterResource(DsR.drawable.sb_ic_remove), contentDescription = minusLabel)
         }
         Text(
@@ -54,7 +62,7 @@ fun Stepper(value: Int, onMinus: () -> Unit, onPlus: () -> Unit, minusLabel: Str
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(min = spacing.xxl)
         )
-        FilledTonalIconButton(onClick = onPlus, modifier = Modifier.size(spacing.touchTarget)) {
+        FilledTonalIconButton(onClick = onPlus, enabled = enabled, modifier = Modifier.size(spacing.touchTarget)) {
             Icon(painterResource(DsR.drawable.sb_ic_add), contentDescription = plusLabel)
         }
     }

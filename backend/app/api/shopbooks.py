@@ -116,7 +116,7 @@ async def send_reorder(suggestion_id: uuid.UUID, body: ReorderSend, request: Req
                        idempotency_key: IdempotencyKey = None, p: Principal = Depends(principal)) -> ReorderOut:
     """The owner sends the (edited) order to the distributor. Lines are the suggested items with the owner's
     quantities (0 drops a line). Nothing is ordered before this. Over the weekly budget → 409 `over_budget`, unless
-    the owner explicitly chose "Send anyway" for at least this overage (`over_budget_accepted_paise`); the overspend
+    the owner explicitly chose "Send anyway" for exactly this overage (`over_budget_accepted_paise`); the overspend
     is then recorded in the audit row. An all-zero order → 422."""
     row = await p.session.get(ReorderSuggestion, suggestion_id)
     if row is None or row.distributor_id != p.distributor_id:
@@ -162,7 +162,8 @@ async def send_reorder(suggestion_id: uuid.UUID, body: ReorderSend, request: Req
                                    .execution_options(populate_existing=True))).one()
     left = max(0, locked.weekly_budget_paise - locked.spent_this_week_paise)
     over = max(0, total - left)
-    if over > body.over_budget_accepted_paise:
+    # The owner's yes covers exactly the overage the dialog showed; any other overage needs a fresh yes.
+    if over > 0 and over != body.over_budget_accepted_paise:
         await p.session.rollback()
         raise ApiError(409, "over_budget", "This order is over this week's budget",
                        f"over by {over} paise. Lower a quantity, or accept the overage (over_budget_accepted_paise).")

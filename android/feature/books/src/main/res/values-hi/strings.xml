@@ -21,6 +21,7 @@
     <string name="books_khata_got_paid">पैसे मिले</string>
     <string name="books_khata_udhar_given">उधार दिया</string>
     <string name="books_khata_paid">पैसे दिए</string>
+    <string name="books_khata_bill_changed">बिल बदला</string>
     <string name="books_khata_udhar">उधार</string>
     <string name="books_khata_from_bill">बिल से</string>
     <string name="books_khata_by_voice">बोलकर लिखा</string>

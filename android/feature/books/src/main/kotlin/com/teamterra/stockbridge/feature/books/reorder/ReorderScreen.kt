@@ -155,7 +155,7 @@ private fun OrderPage(ui: ReorderUi, order: Order, actions: ReorderActions) {
         verticalArrangement = Arrangement.spacedBy(spacing.m)
     ) {
         item { BudgetCard(ui, order) }
-        items(order.items, key = { it.itemId }) { ItemRow(it, order.qtyOf(it.itemId), actions) }
+        items(order.items, key = { it.itemId }) { ItemRow(it, order.qtyOf(it.itemId), actions, enabled = !ui.sending) }
         item { Footer(ui, order, actions) }
     }
 }
@@ -214,7 +214,7 @@ fun BudgetBar(budgetPaise: Long, spentPaise: Long, orderPaise: Long, modifier: M
 }
 
 @Composable
-private fun ItemRow(item: OrderItem, qty: Int, actions: ReorderActions) {
+private fun ItemRow(item: OrderItem, qty: Int, actions: ReorderActions, enabled: Boolean) {
     val spacing = StockbridgeTheme.spacing
     val amount = formatRupees(item.amountFor(qty))
     Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
@@ -250,7 +250,8 @@ private fun ItemRow(item: OrderItem, qty: Int, actions: ReorderActions) {
             onMinus = { actions.change(item.itemId, -1) },
             onPlus = { actions.change(item.itemId, 1) },
             minusLabel = stringResource(R.string.books_reorder_less, item.name),
-            plusLabel = stringResource(R.string.books_reorder_more, item.name)
+            plusLabel = stringResource(R.string.books_reorder_more, item.name),
+            enabled = enabled
         )
         HorizontalDivider(color = StockbridgeTheme.colors.rule)
     }
@@ -315,7 +316,7 @@ private fun Footer(ui: ReorderUi, order: Order, actions: ReorderActions) {
 @Composable
 private fun problemText(p: SendProblem?): String? = when (p) {
     SendProblem.BudgetChanged -> stringResource(R.string.books_reorder_budget_changed)
-    SendProblem.Stale -> stringResource(R.string.books_reorder_stale)
+    SendProblem.Stale, SendProblem.AlreadySent -> stringResource(R.string.books_reorder_stale)
     SendProblem.Offline -> stringResource(R.string.books_reorder_offline)
     SendProblem.Failed -> stringResource(R.string.books_reorder_failed)
     null -> null

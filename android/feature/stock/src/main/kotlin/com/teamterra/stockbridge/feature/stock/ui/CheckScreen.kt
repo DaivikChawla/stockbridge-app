@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.ButtonKind
 import com.teamterra.stockbridge.core.designsystem.component.EmptyState
+import com.teamterra.stockbridge.core.designsystem.component.ErrorState
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
@@ -48,17 +49,25 @@ import com.teamterra.stockbridge.core.model.api.StockCountStatus
 import com.teamterra.stockbridge.core.ui.SbTopBar
 import com.teamterra.stockbridge.feature.stock.R
 import com.teamterra.stockbridge.feature.stock.data.CountResult
+import com.teamterra.stockbridge.feature.stock.data.StockLoad
 import kotlin.math.abs
 
 /** The weekly stock check (DESIGN.md 07): pick a batch, count it, see the difference, save. */
 @Composable
 fun StockCheckRoute(onBack: () -> Unit, vm: StockCheckViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    StockCheckContent(ui, onBack, vm::select, vm::setCount, vm::save)
+    StockCheckContent(ui, onBack, vm::select, vm::setCount, vm::save, vm::retry)
 }
 
 @Composable
-fun StockCheckContent(ui: CheckUi, onBack: () -> Unit, onSelect: (String) -> Unit, onCount: (Int) -> Unit, onSave: () -> Unit) {
+fun StockCheckContent(
+    ui: CheckUi,
+    onBack: () -> Unit,
+    onSelect: (String) -> Unit,
+    onCount: (Int) -> Unit,
+    onSave: () -> Unit,
+    onRetry: () -> Unit = {}
+) {
     val spacing = StockbridgeTheme.spacing
     Scaffold(topBar = { SbTopBar(stringResource(R.string.stock_check_title), onBack) }) { padding ->
         val current = ui.current
@@ -75,6 +84,9 @@ fun StockCheckContent(ui: CheckUi, onBack: () -> Unit, onSelect: (String) -> Uni
                 )
             }
             when {
+                ui.state.stock == null && ui.state.load == StockLoad.Failed ->
+                    ErrorState(stringResource(R.string.stock_failed_title), stringResource(R.string.stock_failed_body), onRetry = onRetry)
+
                 ui.state.stock == null -> LoadingState()
 
                 current == null -> EmptyState(stringResource(R.string.stock_check_title), stringResource(R.string.stock_nothing_to_count))

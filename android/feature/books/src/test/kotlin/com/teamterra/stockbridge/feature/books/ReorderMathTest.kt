@@ -71,7 +71,7 @@ class ReorderMathTest {
         assertEquals(SendProblem.Offline, ReorderViewModel.problemOf(ApiError.Offline))
         assertEquals(SendProblem.BudgetChanged, ReorderViewModel.problemOf(http(409, "over_budget")))
         assertEquals(SendProblem.Stale, ReorderViewModel.problemOf(http(409, "suggestion_stale")))
-        assertEquals(SendProblem.Stale, ReorderViewModel.problemOf(http(409, "already_sent")))
+        assertEquals(SendProblem.AlreadySent, ReorderViewModel.problemOf(http(409, "already_sent")))
         assertEquals(SendProblem.Failed, ReorderViewModel.problemOf(http(422, "validation_error")))
     }
 }

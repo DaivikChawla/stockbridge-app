@@ -191,16 +191,15 @@ private fun SavedCopy(savedAt: Long?, onRetry: () -> Unit) {
 private fun NeedsYou(item: StockItemOut, openOffer: (String) -> Unit) {
     val spacing = StockbridgeTheme.spacing
     val title =
-        if (item.onShelf ==
-            0
-        ) {
+        if (item.onShelf == 0) {
             stringResource(R.string.stock_needs_sold_out, item.name)
         } else {
             stringResource(R.string.stock_needs_at_risk, item.name)
         }
     val body =
         if (item.waitingRequestKind == "take") {
-            stringResource(R.string.stock_needs_offer_take, item.lots.sumOf { it.qty }.takeIf { it > 0 } ?: item.onShelf)
+            // The offer's own quantity is on the offer screen; the shelf count is not it.
+            stringResource(R.string.stock_needs_offer_take)
         } else {
             stringResource(R.string.stock_needs_offer_give)
         }

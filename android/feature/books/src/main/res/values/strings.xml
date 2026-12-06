@@ -23,6 +23,7 @@
     <string name="books_khata_got_paid">Got paid</string>
     <string name="books_khata_udhar_given">Udhar given</string>
     <string name="books_khata_paid">Paid</string>
+    <string name="books_khata_bill_changed">Bill changed</string>
     <string name="books_khata_udhar">Udhar</string>
     <string name="books_khata_from_bill">From a bill</string>
     <string name="books_khata_by_voice">Said aloud</string>

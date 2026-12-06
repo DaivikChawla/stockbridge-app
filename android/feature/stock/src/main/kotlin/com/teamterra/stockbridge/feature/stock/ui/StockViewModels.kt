@@ -98,6 +98,8 @@ data class CheckUi(
     val who: Who = Who(),
     val selected: String? = null,
     val counted: Int? = null,
+    /** The batch [counted] was entered for; a number never moves to another batch when the shelf reloads. */
+    val countedFor: String? = null,
     val saving: Boolean = false,
     val result: CountResult? = null,
     val recent: List<StockCountOut> = emptyList()
@@ -109,7 +111,7 @@ data class CheckUi(
     val current: CountLot? get() = lots.firstOrNull { it.lot.lotId == selected } ?: lots.firstOrNull()
 
     /** The number on the stepper: what was entered, else what the app expects. */
-    val shown: Int get() = counted ?: current?.lot?.qty ?: 0
+    val shown: Int get() = counted?.takeIf { countedFor != null && countedFor == current?.lot?.lotId } ?: current?.lot?.qty ?: 0
 
     val difference: Int get() = current?.let { StockRules.difference(shown, it.lot.qty) } ?: 0
 
@@ -132,9 +134,12 @@ constructor(private val repo: StockRepository, private val sessions: Sessions) :
         loadRecent()
     }
 
-    fun select(lotId: String) = local.update { it.copy(selected = lotId, counted = null, result = null) }
+    fun select(lotId: String) = local.update { it.copy(selected = lotId, counted = null, countedFor = null, result = null) }
 
-    fun setCount(n: Int) = local.update { it.copy(counted = n.coerceIn(0, MAX_COUNT), result = null) }
+    fun setCount(n: Int) {
+        val lot = ui.value.current?.lot?.lotId ?: return
+        local.update { it.copy(selected = lot, counted = n.coerceIn(0, MAX_COUNT), countedFor = lot, result = null) }
+    }
 
     /** Saves the count shown now. The time of the count is fixed here, so a late send is judged by when it was made. */
     fun save() {
@@ -149,13 +154,18 @@ constructor(private val repo: StockRepository, private val sessions: Sessions) :
                 loadRecent()
                 // Next batch on the walk, with its own expected number.
                 val next = ui.value.lots.map { it.lot.lotId }.let { ids -> ids.getOrNull(ids.indexOf(lot.lot.lotId) + 1) }
-                if (next != null) local.update { it.copy(selected = next, counted = null) }
+                if (next != null) local.update { it.copy(selected = next, counted = null, countedFor = null) }
             }
         }
     }
 
     fun loadRecent() {
         viewModelScope.launch { local.update { it.copy(recent = repo.recentCounts()) } }
+    }
+
+    fun retry() {
+        viewModelScope.launch { repo.refresh() }
+        loadRecent()
     }
 
     private companion object {

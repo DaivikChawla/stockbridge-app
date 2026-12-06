@@ -273,11 +273,11 @@ internal fun NewEntrySheet(ui: KhataUi, actions: KhataActions) {
         }
         OutlinedTextField(
             value = amount,
-            onValueChange = { amount = it.filter(Char::isDigit).take(AMOUNT_DIGITS) },
+            onValueChange = { amount = it.filter { c -> c.isDigit() || c == '.' }.take(AMOUNT_CHARS) },
             label = { Text(stringResource(R.string.books_khata_amount)) },
             prefix = { Text("₹") },
             singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.fillMaxWidth()
         )
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
@@ -549,7 +549,13 @@ private fun CustomerLedger(ui: CustomerUi, actions: CustomerActions, onPaid: () 
 @Composable
 private fun LedgerRow(l: LedgerLine) {
     val spacing = StockbridgeTheme.spacing
-    val kind = stringResource(if (l.isPayment) R.string.books_khata_paid else R.string.books_khata_udhar)
+    val kind = stringResource(
+        when {
+            l.isPayment -> R.string.books_khata_paid
+            l.isBillCorrection -> R.string.books_khata_bill_changed
+            else -> R.string.books_khata_udhar
+        }
+    )
     val amount = formatRupees(kotlin.math.abs(l.amountPaise))
     val date = dateLabel(l.at)
     val desc = stringResource(R.string.books_khata_line_desc, date, kind, amount)
@@ -588,7 +594,7 @@ private fun LedgerRow(l: LedgerLine) {
 /** Got paid: the full due already filled in; the owner can lower it for a part payment. */
 @Composable
 private fun GotPaidDialog(prefill: Long, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
-    var amount by rememberSaveable { mutableStateOf((prefill / PAISE).toString()) }
+    var amount by rememberSaveable { mutableStateOf(KhataMath.typedOf(prefill)) }
     val paise = KhataMath.typedPaise(amount)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -596,11 +602,11 @@ private fun GotPaidDialog(prefill: Long, onDismiss: () -> Unit, onSave: (Long) -
         text = {
             OutlinedTextField(
                 value = amount,
-                onValueChange = { amount = it.filter(Char::isDigit).take(AMOUNT_DIGITS) },
+                onValueChange = { amount = it.filter { c -> c.isDigit() || c == '.' }.take(AMOUNT_CHARS) },
                 label = { Text(stringResource(R.string.books_khata_amount)) },
                 prefix = { Text("₹") },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
             )
         },
         confirmButton = {
@@ -612,5 +618,6 @@ private fun GotPaidDialog(prefill: Long, onDismiss: () -> Unit, onSave: (Long) -
 
 private const val MAX_CHIPS = 6
 private const val NAME_MAX = 60
-private const val AMOUNT_DIGITS = 6
-private const val PAISE = 100L
+
+// Six digits of rupees, a point and two of paise.
+private const val AMOUNT_CHARS = 9
