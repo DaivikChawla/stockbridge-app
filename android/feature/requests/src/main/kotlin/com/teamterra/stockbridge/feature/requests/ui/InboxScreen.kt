@@ -118,23 +118,39 @@ fun InboxScreen(
             inbox.note?.let { n -> item("note-${n.at}") { PlanNoteLine(n, onNoteSeen, Modifier.animateItem()) } }
             when {
                 inbox.load == InboxLoad.Loading && inbox.offers.isEmpty() -> item("loading") { LoadingState() }
+
                 inbox.load == InboxLoad.Failed && inbox.offers.isEmpty() ->
                     item("error") {
-                        ErrorState(stringResource(R.string.requests_error_title), stringResource(R.string.requests_error_body), onRetry = onRetry)
+                        ErrorState(
+                            stringResource(R.string.requests_error_title),
+                            stringResource(R.string.requests_error_body),
+                            onRetry = onRetry
+                        )
                     }
+
                 inbox.waiting.isEmpty() && inbox.answeredHere.isEmpty() ->
-                    item("empty") { EmptyState(stringResource(R.string.requests_empty_title), stringResource(R.string.requests_empty_body)) }
+                    item("empty") {
+                        EmptyState(stringResource(R.string.requests_empty_title), stringResource(R.string.requests_empty_body))
+                    }
             }
             if (inbox.load == InboxLoad.Failed && inbox.offers.isNotEmpty()) {
                 item("stale") {
                     val at = inbox.savedAt?.let { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) }.orEmpty()
-                    ErrorState(stringResource(R.string.requests_error_title), stringResource(R.string.requests_error_saved, at), onRetry = onRetry)
+                    ErrorState(
+                        stringResource(R.string.requests_error_title),
+                        stringResource(R.string.requests_error_saved, at),
+                        onRetry = onRetry
+                    )
                 }
             }
             items(inbox.waiting, key = { it.id }) { o -> OfferCard(o, onClick = { openOffer(o.id) }, modifier = Modifier.animateItem()) }
             if (inbox.answeredHere.isNotEmpty()) {
                 item("answered-title") {
-                    Text(stringResource(R.string.requests_answered_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.animateItem())
+                    Text(
+                        stringResource(R.string.requests_answered_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.animateItem()
+                    )
                 }
                 items(inbox.answeredHere, key = { "done-${it.id}" }) { o ->
                     AnsweredLine(o, inbox.local[o.id], Modifier.animateItem().clickable { openOffer(o.id) })
@@ -160,7 +176,13 @@ fun OfferCard(o: Offer, onClick: () -> Unit, modifier: Modifier = Modifier) {
                 Text(verbLine(o), style = MaterialTheme.typography.bodyLarge)
                 Text(consequenceLine(o), style = MaterialTheme.typography.bodyLarge, color = StockbridgeTheme.colors.ink)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.s), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                    o.expiryOn?.let { Text(stringResource(R.string.offer_expiry, dayLabel(it)), style = MaterialTheme.typography.bodyMedium, color = StockbridgeTheme.colors.inkSoft) }
+                    o.expiryOn?.let {
+                        Text(
+                            stringResource(R.string.offer_expiry, dayLabel(it)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = StockbridgeTheme.colors.inkSoft
+                        )
+                    }
                     FateTag(fateOf(o))
                     if (o.simulated) SimulatedTag()
                 }
@@ -191,10 +213,18 @@ private fun AnsweredLine(o: Offer, local: LocalAnswer?, modifier: Modifier = Mod
 fun LocalStateTag(state: LocalAnswerState?, status: OfferStatus) {
     val m = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     when {
-        state == LocalAnswerState.Changed -> StatusTag(stringResource(R.string.local_changed), TagTone.Warning, DsR.drawable.sb_ic_warning, m)
+        state == LocalAnswerState.Changed -> StatusTag(
+            stringResource(R.string.local_changed),
+            TagTone.Warning,
+            DsR.drawable.sb_ic_warning,
+            m
+        )
+
         state == LocalAnswerState.Failed -> StatusTag(stringResource(R.string.local_failed), TagTone.Error, DsR.drawable.sb_ic_error, m)
+
         state == LocalAnswerState.Sent || (state != null && status != OfferStatus.Waiting) ->
             StatusTag(stringResource(R.string.local_sent), TagTone.Success, DsR.drawable.sb_ic_check_circle, m)
+
         state == LocalAnswerState.Sending -> StatusTag(stringResource(R.string.local_sending), TagTone.Info, DsR.drawable.sb_ic_sync, m)
     }
 }
@@ -234,7 +264,9 @@ private fun NotificationCard() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     val context = LocalContext.current
     var granted by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        )
     }
     var dismissed by rememberSaveable { mutableStateOf(false) }
     var refusedOnce by rememberSaveable { mutableStateOf(false) }
@@ -247,7 +279,11 @@ private fun NotificationCard() {
     val spacing = StockbridgeTheme.spacing
     PaperChit {
         Text(stringResource(R.string.notif_card_title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.notif_card_body), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = spacing.s))
+        Text(
+            stringResource(R.string.notif_card_body),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(vertical = spacing.s)
+        )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
             if (refusedOnce) {
                 StockbridgeButton(stringResource(R.string.notif_card_settings), {
@@ -257,7 +293,9 @@ private fun NotificationCard() {
                     )
                 }, kind = ButtonKind.Tonal)
             } else {
-                StockbridgeButton(stringResource(R.string.notif_card_allow), { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) }, kind = ButtonKind.Tonal)
+                StockbridgeButton(stringResource(R.string.notif_card_allow), {
+                    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }, kind = ButtonKind.Tonal)
             }
             StockbridgeButton(stringResource(R.string.notif_card_later), { dismissed = true }, kind = ButtonKind.Text)
         }

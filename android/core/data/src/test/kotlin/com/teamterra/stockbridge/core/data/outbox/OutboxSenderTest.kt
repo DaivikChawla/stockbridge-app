@@ -6,8 +6,8 @@ import com.teamterra.stockbridge.core.network.http.ApiResult
 import com.teamterra.stockbridge.core.testing.FakeTokenStore
 import com.teamterra.stockbridge.core.testing.testSession
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -53,7 +53,6 @@ private class FakeOutboxDao : OutboxDao {
 
     override suspend fun pendingFor(baseUrl: String, userId: String, path: String): OutboxEntity? =
         rows.value.firstOrNull { it.baseUrl == baseUrl && it.userId == userId && it.path == path && it.state == OutboxState.Pending }
-
 
     override suspend fun deleteSentBefore(before: Long) = Unit
 

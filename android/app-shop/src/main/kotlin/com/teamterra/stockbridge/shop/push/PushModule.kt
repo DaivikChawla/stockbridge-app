@@ -18,8 +18,9 @@ object PushModule {
     fun notifier(@ApplicationContext context: Context): OfferNotifier = OfferNotifier(context)
 
     @Provides
-    fun pushHandler(tokens: TokenStore, repo: RequestsRepository): PushHandler = PushHandler(tokens, repo)
+    fun pushHandler(tokens: TokenStore, repo: RequestsRepository): PushHandler = PushHandler(tokens, repo::offer, repo::message)
 
     @Provides
-    fun actionHandler(tokens: TokenStore, repo: RequestsRepository): OfferActionHandler = OfferActionHandler(tokens, repo)
+    fun actionHandler(tokens: TokenStore, repo: RequestsRepository): OfferActionHandler =
+        OfferActionHandler(tokens) { session, offer, n -> repo.answer(session, offer, n) }
 }

@@ -15,6 +15,7 @@ import com.teamterra.stockbridge.core.model.api.EventType
 import com.teamterra.stockbridge.core.model.api.Locale
 import com.teamterra.stockbridge.core.model.api.MessageOut
 import com.teamterra.stockbridge.core.model.api.RequestOut
+import com.teamterra.stockbridge.core.model.api.Role
 import com.teamterra.stockbridge.core.network.StockbridgeJson
 import com.teamterra.stockbridge.core.network.auth.StoredSession
 import com.teamterra.stockbridge.core.network.auth.TokenStore
@@ -157,7 +158,7 @@ class RequestsRepository(
                 local = overlay(mine, rows),
                 savedAt = h.savedAt,
                 note = n,
-                canAnswer = s?.role == OWNER_ROLE
+                canAnswer = isOwner(s)
             )
         }
 
@@ -233,7 +234,7 @@ class RequestsRepository(
      */
     suspend fun answer(session: StoredSession, offer: Offer, acceptedQty: Int, reason: DeclineReason? = null): AnswerResult =
         answerLock.withLock {
-            if (offer.shopId !in session.shopIds || session.role != OWNER_ROLE) return@withLock AnswerResult.Refused
+            if (offer.shopId !in session.shopIds || !isOwner(session)) return@withLock AnswerResult.Refused
             val path = RequestsApi.answerPath(offer.id)
             if (local.value[offer.id] != null || outbox.pendingFor(session, path) != null) return@withLock AnswerResult.AlreadySaved
             val current = held.value.offers[offer.id]
@@ -269,7 +270,9 @@ class RequestsRepository(
     }
 
     override suspend fun apply(event: EventOut) {
-        if (event.type != EventType.REQUEST_CREATED && event.type != EventType.REQUEST_ANSWERED && event.type != EventType.REQUEST_UPDATED) {
+        if (event.type != EventType.REQUEST_CREATED && event.type != EventType.REQUEST_ANSWERED &&
+            event.type != EventType.REQUEST_UPDATED
+        ) {
             return
         }
         val data = event.data
@@ -306,8 +309,12 @@ class RequestsRepository(
         val item = old?.let { OfferRules.fromRequest(it).item } ?: return null
         return when {
             status == "expired" -> PlanNote(item, PlanNote.Kind.Expired, at = clock())
-            status == "cancelled" && reason == "superseded" -> null // the smaller offer that follows says it
+
+            status == "cancelled" && reason == "superseded" -> null
+
+            // the smaller offer that follows says it
             status == "cancelled" -> PlanNote(item, PlanNote.Kind.Withdrawn, at = clock())
+
             else -> null
         }
     }
@@ -333,9 +340,20 @@ class RequestsRepository(
             val base = out[id] ?: continue // an answer from an earlier run: the server's state shows it
             out[id] =
                 when (row.state) {
-                    OutboxState.Pending -> base.copy(state = if (base.state == LocalAnswerState.Sent) base.state else LocalAnswerState.Sending)
+                    OutboxState.Pending -> base.copy(
+                        state = if (base.state ==
+                            LocalAnswerState.Sent
+                        ) {
+                            base.state
+                        } else {
+                            LocalAnswerState.Sending
+                        }
+                    )
+
                     OutboxState.Sent -> base.copy(state = LocalAnswerState.Sent)
+
                     OutboxState.Rejected -> base.copy(state = LocalAnswerState.Changed)
+
                     OutboxState.Failed -> base.copy(state = LocalAnswerState.Failed)
                 }
         }
@@ -354,8 +372,9 @@ class RequestsRepository(
     private fun Map<String, kotlinx.serialization.json.JsonElement>.bool(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull == "true"
 
     companion object {
-        /** `StoredSession.role` holds the `Role` enum's name. */
-        const val OWNER_ROLE = "SHOP_OWNER"
+        /** Only the owner answers offers; a helper sees them. The login keeps the role's enum name. */
+        fun isOwner(s: StoredSession?): Boolean = s != null && s.role.equals(Role.SHOP_OWNER.name, ignoreCase = true)
+
         private const val CLOSED_BUFFER = 16
     }
 }

@@ -33,10 +33,13 @@ fun consequenceLine(o: Offer, n: Int = o.qty): String {
     val each = formatRupees(o.unitPricePaise)
     return when (o.kind) {
         OfferKind.Return -> stringResource(R.string.offer_get_credit, formatRupees(o.moneyFor(n)))
+
         OfferKind.SellClearance -> stringResource(R.string.offer_get_paid, formatRupees(o.moneyFor(n)), each)
+
         OfferKind.TakeClearance ->
             o.distributorPricePaise?.let { stringResource(R.string.offer_pay_instead, each, formatRupees(it)) }
                 ?: stringResource(R.string.offer_pay, formatRupees(o.moneyFor(n)), each)
+
         OfferKind.Take -> stringResource(R.string.offer_pay, formatRupees(o.moneyFor(n)), each)
     }
 }
@@ -55,7 +58,9 @@ fun handLine(o: Offer, n: Int, today: LocalDate = today()): String? {
     val by = o.expiryOn?.let(::dayLabel)
     return when (o.kind) {
         OfferKind.Return -> by?.let { stringResource(R.string.hand_return, it) }
+
         OfferKind.SellClearance -> stringResource(R.string.hand_sell)
+
         OfferKind.Take, OfferKind.TakeClearance -> {
             val sells = o.sellsBeforeExpiry(today) ?: return null
             by ?: return null

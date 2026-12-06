@@ -146,9 +146,16 @@ fun OfferScreen(ui: OfferUi, result: AnswerResult?, actions: OfferActions) {
         ) {
             when (ui) {
                 OfferUi.Loading -> LoadingState()
+
                 OfferUi.NotFound -> ErrorState(stringResource(R.string.offer_closed_title), stringResource(R.string.offer_not_found))
+
                 OfferUi.Failed ->
-                    ErrorState(stringResource(R.string.offer_error_title), stringResource(R.string.offer_error_body), onRetry = actions.onRetry)
+                    ErrorState(
+                        stringResource(R.string.offer_error_title),
+                        stringResource(R.string.offer_error_body),
+                        onRetry = actions.onRetry
+                    )
+
                 is OfferUi.Ready -> ReadyOffer(ui, result, actions)
             }
         }
@@ -163,12 +170,15 @@ private fun ReadyOffer(ui: OfferUi.Ready, result: AnswerResult?, actions: OfferA
     StockChit(o, if (answered != null) answered.acceptedQty.coerceAtLeast(0) else n, answered)
     when {
         answered != null -> AnsweredBlock(o, ui.local, actions.onBack)
+
         o.status == OfferStatus.Withdrawn || o.status == OfferStatus.Expired || result == AnswerResult.Closed ->
             ErrorState(
                 stringResource(R.string.offer_closed_title),
                 stringResource(if (o.status == OfferStatus.Expired) R.string.offer_expired_body else R.string.offer_closed_body)
             )
+
         !ui.canAnswer -> Text(stringResource(R.string.offer_owner_only), style = MaterialTheme.typography.bodyLarge)
+
         else -> AnswerBlock(o, n, onN = { n = it }, onAnswer = actions.onAnswer)
     }
     Text(stringResource(R.string.offer_privacy), style = MaterialTheme.typography.bodyMedium, color = StockbridgeTheme.colors.inkSoft)
@@ -197,7 +207,13 @@ fun StockChit(o: Offer, n: Int, answered: LocalAnswer?) {
                 }
             }
         ) {
-            Text(stringResource(R.string.chit_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+            Text(
+                stringResource(R.string.chit_title),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.semantics {
+                    heading()
+                }
+            )
             Text(stringResource(R.string.chit_draft), style = MaterialTheme.typography.bodyMedium, color = colors.inkSoft)
             HorizontalDivider(Modifier.padding(vertical = spacing.m), color = colors.rule)
             Row(verticalAlignment = Alignment.Top) {
@@ -207,9 +223,18 @@ fun StockChit(o: Offer, n: Int, answered: LocalAnswer?) {
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     Text(o.item, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.s), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.s),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                    ) {
                         o.batch?.let { LotCode(it) }
-                        o.expiryOn?.let { Text(stringResource(R.string.offer_expiry, dayLabel(it)), style = MaterialTheme.typography.bodyMedium, color = colors.inkSoft) }
+                        o.expiryOn?.let {
+                            Text(
+                                stringResource(R.string.offer_expiry, dayLabel(it)),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.inkSoft
+                            )
+                        }
                     }
                     FateTag(fateOf(o, n))
                 }
@@ -294,7 +319,9 @@ private fun AnswerBlock(o: Offer, n: Int, onN: (Int) -> Unit, onAnswer: (Offer, 
     var declining by rememberSaveable(o.id) { mutableStateOf(false) }
     Text(questionLine(o), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedIconButton(onClick = { onN(n - 1) }, enabled = n > 1, modifier = Modifier.size(spacing.xxxl + spacing.l).testTag("offer-less")) {
+        OutlinedIconButton(onClick = {
+            onN(n - 1)
+        }, enabled = n > 1, modifier = Modifier.size(spacing.xxxl + spacing.l).testTag("offer-less")) {
             Icon(painterResource(DsR.drawable.sb_ic_remove), contentDescription = stringResource(R.string.offer_less))
         }
         val count = stringResource(R.string.offer_count, n)
@@ -307,7 +334,9 @@ private fun AnswerBlock(o: Offer, n: Int, onN: (Int) -> Unit, onAnswer: (Offer, 
                 liveRegion = LiveRegionMode.Polite
             }
         )
-        OutlinedIconButton(onClick = { onN(n + 1) }, enabled = n < o.qty, modifier = Modifier.size(spacing.xxxl + spacing.l).testTag("offer-more")) {
+        OutlinedIconButton(onClick = {
+            onN(n + 1)
+        }, enabled = n < o.qty, modifier = Modifier.size(spacing.xxxl + spacing.l).testTag("offer-more")) {
             Icon(painterResource(DsR.drawable.sb_ic_add), contentDescription = stringResource(R.string.offer_more))
         }
     }
@@ -342,8 +371,17 @@ private fun DeclineSheet(onDismiss: () -> Unit, onDecline: (DeclineReason?) -> U
     var picked by rememberSaveable { mutableStateOf<Int?>(null) }
     val reasons = DeclineReason.entries
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
-        Column(Modifier.padding(horizontal = spacing.gutter).padding(bottom = spacing.xxl), verticalArrangement = Arrangement.spacedBy(spacing.m)) {
-            Text(stringResource(R.string.decline_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+        Column(
+            Modifier.padding(horizontal = spacing.gutter).padding(bottom = spacing.xxl),
+            verticalArrangement = Arrangement.spacedBy(spacing.m)
+        ) {
+            Text(
+                stringResource(R.string.decline_title),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.semantics {
+                    heading()
+                }
+            )
             Text(stringResource(R.string.decline_why), style = MaterialTheme.typography.bodyLarge)
             AnswerChips(reasons.map { reasonWords(it) }, picked, onSelect = { picked = if (picked == it) null else it })
             StockbridgeButton(
@@ -352,7 +390,12 @@ private fun DeclineSheet(onDismiss: () -> Unit, onDecline: (DeclineReason?) -> U
                 modifier = Modifier.fillMaxWidth().testTag("decline-confirm"),
                 confirms = true
             )
-            StockbridgeButton(stringResource(R.string.decline_keep), onClick = onDismiss, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.Text)
+            StockbridgeButton(
+                stringResource(R.string.decline_keep),
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+                kind = ButtonKind.Text
+            )
         }
     }
 }
@@ -363,6 +406,11 @@ private fun AnsweredBlock(o: Offer, local: LocalAnswer?, onBack: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
         LocalStateTag(local?.state, o.status)
         o.declineReason?.let { Text(reasonWords(it), style = MaterialTheme.typography.bodyLarge) }
-        StockbridgeButton(stringResource(R.string.offer_back_to_inbox), onClick = onBack, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.Tonal)
+        StockbridgeButton(
+            stringResource(R.string.offer_back_to_inbox),
+            onClick = onBack,
+            modifier = Modifier.fillMaxWidth(),
+            kind = ButtonKind.Tonal
+        )
     }
 }

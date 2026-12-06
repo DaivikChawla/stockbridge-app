@@ -1,5 +1,7 @@
 package com.teamterra.stockbridge.shop.push
 
+import com.teamterra.stockbridge.core.model.api.MessageOut
+import com.teamterra.stockbridge.core.network.auth.StoredSession
 import com.teamterra.stockbridge.core.network.auth.TokenStore
 import com.teamterra.stockbridge.core.network.http.ApiResult
 import com.teamterra.stockbridge.feature.counter.data.AlertTicket
@@ -33,7 +35,8 @@ sealed interface PushOutcome {
  */
 class PushHandler(
     private val tokens: TokenStore,
-    private val repo: RequestsRepository,
+    private val offerOf: suspend (String) -> ApiResult<Offer>,
+    private val textOf: suspend (String) -> ApiResult<MessageOut>,
     private val timeoutMs: Long = DETAILS_TIMEOUT_MS
 ) {
     suspend fun handle(data: Map<String, String>): PushOutcome {
@@ -45,16 +48,18 @@ class PushHandler(
             "request.created" -> {
                 val details =
                     withTimeoutOrNull(timeoutMs) {
-                        val offer = (repo.offer(id) as? ApiResult.Ok)?.value ?: return@withTimeoutOrNull null
-                        val text = (repo.message(id) as? ApiResult.Ok)?.value?.text ?: return@withTimeoutOrNull null
+                        val offer = (offerOf(id) as? ApiResult.Ok)?.value ?: return@withTimeoutOrNull null
+                        val text = (textOf(id) as? ApiResult.Ok)?.value?.text ?: return@withTimeoutOrNull null
                         offer to text
                     }
                 when {
                     details == null -> PushOutcome.GenericOffer(id, shop)
+
                     details.first.status != OfferStatus.Waiting -> PushOutcome.Silent
+
                     else -> {
                         val (offer, text) = details
-                        val owner = session.role == RequestsRepository.OWNER_ROLE
+                        val owner = RequestsRepository.isOwner(session)
                         val ticket = AlertTicket.of(session)?.takeIf { owner && it.shopId == shop }?.let { OfferTicket(it, id, offer.qty) }
                         PushOutcome.Offer(id, shop, offer.item, text, ticket)
                     }
@@ -67,7 +72,7 @@ class PushHandler(
         }
     }
 
-    private companion object {
+    companion object {
         /** High-priority FCM gives the handler about 10 s; the rest is margin. */
         const val DETAILS_TIMEOUT_MS = 5_000L
     }
@@ -81,10 +86,10 @@ enum class ActionOutcome { SavedYes, SavedNo, Already, Changed, OpenApp }
  * notification was shown to (same server, user, token and shop) and that login is the owner; anything else opens
  * the app instead. The answer goes through the same outbox path as a tap in the app.
  */
-class OfferActionHandler(private val tokens: TokenStore, private val repo: RequestsRepository) {
+class OfferActionHandler(private val tokens: TokenStore, private val answer: suspend (StoredSession, Offer, Int) -> AnswerResult) {
     suspend fun act(ticket: OfferTicket, approve: Boolean): ActionOutcome {
         val session = tokens.current() ?: return ActionOutcome.OpenApp
-        if (AlertTicket.of(session) != ticket.alert || session.role != RequestsRepository.OWNER_ROLE) return ActionOutcome.OpenApp
+        if (AlertTicket.of(session) != ticket.alert || !RequestsRepository.isOwner(session)) return ActionOutcome.OpenApp
         val offer =
             Offer(
                 id = ticket.requestId,
@@ -98,7 +103,7 @@ class OfferActionHandler(private val tokens: TokenStore, private val repo: Reque
                 vanOn = null,
                 unitPricePaise = 0
             )
-        return when (repo.answer(session, offer, if (approve) ticket.qty else 0)) {
+        return when (answer(session, offer, if (approve) ticket.qty else 0)) {
             AnswerResult.Saved -> if (approve) ActionOutcome.SavedYes else ActionOutcome.SavedNo
             AnswerResult.AlreadySaved -> ActionOutcome.Already
             AnswerResult.Closed -> ActionOutcome.Changed

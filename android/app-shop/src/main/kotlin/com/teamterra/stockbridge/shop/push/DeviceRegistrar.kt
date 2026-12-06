@@ -7,6 +7,7 @@ import com.google.firebase.messaging.FirebaseMessaging
 import com.teamterra.stockbridge.core.data.di.ApplicationScope
 import com.teamterra.stockbridge.core.model.api.DeviceOut
 import com.teamterra.stockbridge.core.model.api.DeviceRegister
+import com.teamterra.stockbridge.core.model.api.Role
 import com.teamterra.stockbridge.core.network.auth.StoredSession
 import com.teamterra.stockbridge.core.network.auth.TokenStore
 import com.teamterra.stockbridge.core.network.http.ApiResult
@@ -60,14 +61,14 @@ constructor(
                     unregister(before)
                     NotificationManagerCompat.from(context).cancelAll()
                 }
-                if (now != null && now.role in PUSH_ROLES) fcmToken()?.let { register(now, it) }
+                if (now != null && pushed(now)) fcmToken()?.let { register(now, it) }
             }
         }
     }
 
     /** FCM handed this phone a new token. */
     fun onNewToken(token: String) {
-        scope.launch { tokens.current()?.takeIf { it.role in PUSH_ROLES }?.let { register(it, token) } }
+        scope.launch { tokens.current()?.takeIf(::pushed)?.let { register(it, token) } }
     }
 
     private suspend fun register(session: StoredSession, token: String) {
@@ -105,6 +106,6 @@ constructor(
         const val IDEMPOTENCY_KEY = "Idempotency-Key"
 
         /** The server sends shop pushes to owners and counter helpers (helpers get tap-only notifications). */
-        val PUSH_ROLES = setOf("SHOP_OWNER", "HELPER")
+        fun pushed(s: StoredSession): Boolean = listOf(Role.SHOP_OWNER, Role.HELPER).any { it.name.equals(s.role, ignoreCase = true) }
     }
 }

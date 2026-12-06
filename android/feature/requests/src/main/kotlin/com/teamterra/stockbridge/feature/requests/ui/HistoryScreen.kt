@@ -64,8 +64,16 @@ fun HistoryScreen(ui: HistoryUi, onBack: () -> Unit, openDocument: (String) -> U
         ) {
             when (ui) {
                 HistoryUi.Loading -> item { LoadingState() }
+
                 HistoryUi.Failed ->
-                    item { ErrorState(stringResource(R.string.history_error_title), stringResource(R.string.requests_error_body), onRetry = onRetry) }
+                    item {
+                        ErrorState(
+                            stringResource(R.string.history_error_title),
+                            stringResource(R.string.requests_error_body),
+                            onRetry = onRetry
+                        )
+                    }
+
                 is HistoryUi.Ready -> {
                     if (ui.offers.isEmpty()) {
                         item { EmptyState(stringResource(R.string.history_empty_title), stringResource(R.string.history_empty_body)) }
@@ -95,7 +103,11 @@ private fun HistoryRow(o: Offer, docs: List<DocumentOut>, openDocument: (String)
             if (o.simulated) SimulatedTag()
             if (o.status == OfferStatus.Accepted || o.status == OfferStatus.Partial) {
                 if (docs.isEmpty()) {
-                    Text(stringResource(R.string.history_no_docs), style = MaterialTheme.typography.bodyMedium, color = StockbridgeTheme.colors.inkSoft)
+                    Text(
+                        stringResource(R.string.history_no_docs),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = StockbridgeTheme.colors.inkSoft
+                    )
                 }
                 docs.forEach { d ->
                     StockbridgeButton(
@@ -115,15 +127,24 @@ private fun AnswerTag(o: Offer) {
     val accepted = o.acceptedQty ?: 0
     when (o.status) {
         OfferStatus.Waiting -> StatusTag(stringResource(R.string.history_waiting), TagTone.Warning, DsR.drawable.sb_ic_schedule)
+
         OfferStatus.Accepted -> StatusTag(stringResource(R.string.history_yes, accepted), TagTone.Success, DsR.drawable.sb_ic_check_circle)
-        OfferStatus.Partial -> StatusTag(stringResource(R.string.history_only, accepted, o.qty), TagTone.Success, DsR.drawable.sb_ic_check_circle)
+
+        OfferStatus.Partial -> StatusTag(
+            stringResource(R.string.history_only, accepted, o.qty),
+            TagTone.Success,
+            DsR.drawable.sb_ic_check_circle
+        )
+
         OfferStatus.Declined ->
             StatusTag(
                 o.declineReason?.let { stringResource(R.string.history_no_reason, reasonWords(it)) } ?: stringResource(R.string.history_no),
                 TagTone.Neutral,
                 DsR.drawable.sb_ic_remove
             )
+
         OfferStatus.Expired -> StatusTag(stringResource(R.string.history_expired), TagTone.Neutral, DsR.drawable.sb_ic_schedule)
+
         OfferStatus.Withdrawn -> StatusTag(stringResource(R.string.history_withdrawn), TagTone.Neutral, DsR.drawable.sb_ic_undo)
     }
 }
@@ -159,7 +180,9 @@ fun DocumentScreen(ui: DocumentUi, onBack: () -> Unit, onWidth: (Int) -> Unit) {
             Text(stringResource(R.string.doc_draft_note), style = MaterialTheme.typography.bodyLarge)
             when (ui) {
                 DocumentUi.Loading -> LoadingState()
+
                 DocumentUi.Failed -> ErrorState(stringResource(R.string.doc_error_title), stringResource(R.string.offer_error_body))
+
                 is DocumentUi.Ready ->
                     ui.pages.forEachIndexed { i, page ->
                         Text(stringResource(R.string.doc_page, i + 1, ui.pages.size), style = MaterialTheme.typography.bodyMedium)

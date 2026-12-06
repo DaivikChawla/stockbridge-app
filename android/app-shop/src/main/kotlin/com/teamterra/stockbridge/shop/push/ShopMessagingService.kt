@@ -42,7 +42,8 @@ class OfferActionReceiver : BroadcastReceiver() {
 
     @Inject lateinit var notifier: OfferNotifier
 
-    @Inject @ApplicationScope lateinit var scope: CoroutineScope
+    @Inject @ApplicationScope
+    lateinit var scope: CoroutineScope
 
     override fun onReceive(context: Context, intent: Intent) {
         val ticket = OfferTicket.from(intent) ?: return

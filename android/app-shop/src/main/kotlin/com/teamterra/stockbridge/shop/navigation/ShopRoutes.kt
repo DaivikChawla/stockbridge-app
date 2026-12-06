@@ -51,10 +51,11 @@ data class DeepLink(val shopId: String, val kind: Kind, val id: String) {
     enum class Kind { Offer, Bill }
 
     companion object {
-        fun parse(uri: android.net.Uri?): DeepLink? {
-            if (uri == null || uri.scheme != "stockbridge" || uri.host != "shop") return null
-            val parts = uri.pathSegments
-            if (parts.size != PARTS) return null
+        fun parse(uri: android.net.Uri?): DeepLink? = uri?.let { parse(it.scheme, it.host, it.pathSegments) }
+
+        fun parse(scheme: String?, host: String?, parts: List<String>): DeepLink? {
+            if (scheme != "stockbridge" || host != "shop") return null
+            if (parts.size != PARTS || parts.any { it.isBlank() }) return null
             val kind =
                 when (parts[1]) {
                     "requests" -> Kind.Offer

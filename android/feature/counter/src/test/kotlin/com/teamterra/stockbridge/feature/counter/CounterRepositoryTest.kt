@@ -90,7 +90,6 @@ class CounterRepositoryTest {
 
         override suspend fun pendingFor(baseUrl: String, userId: String, path: String): OutboxEntity? = null
 
-
         override suspend fun deleteSentBefore(before: Long) = Unit
     }
 

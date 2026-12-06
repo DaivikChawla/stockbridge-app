@@ -21,7 +21,10 @@ android {
         buildConfigField("String", "AZURE_URL", "\"${providers.gradleProperty("stockbridge.azureUrl").getOrElse("")}\"")
         // Push (task 22, ADR-029): Firebase's client config from a git-ignored google-services.json, read here instead
         // of by the google-services plugin. No file (CI, a fresh clone) means empty fields and push off.
-        firebaseConfig(providers.fileContents(layout.projectDirectory.file("google-services.json")).asText.orNull, "com.teamterra.stockbridge.shop")
+        firebaseConfig(
+            providers.fileContents(layout.projectDirectory.file("google-services.json")).asText.orNull,
+            "com.teamterra.stockbridge.shop"
+        )
             .forEach { (name, value) -> buildConfigField("String", name, "\"$value\"") }
     }
 
@@ -84,6 +87,7 @@ dependencies {
     baselineProfile(projects.baselineprofile)
 
     testImplementation(libs.junit)
+    testImplementation(projects.core.testing)
 }
 
 /**
@@ -96,6 +100,7 @@ fun firebaseConfig(json: String?, packageName: String): Map<String, String> {
     @Suppress("UNCHECKED_CAST")
     val root = JsonSlurper().parseText(json) as Map<String, Any?>
     val project = root["project_info"] as Map<String, Any?>
+
     @Suppress("UNCHECKED_CAST")
     val clients = root["client"] as List<Map<String, Any?>>
     val client =

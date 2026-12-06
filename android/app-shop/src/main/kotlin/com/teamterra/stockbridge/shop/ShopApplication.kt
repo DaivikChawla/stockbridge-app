@@ -4,17 +4,17 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Configuration
+import com.teamterra.stockbridge.core.data.di.ApplicationScope
 import com.teamterra.stockbridge.core.data.realtime.RealtimeRepository
 import com.teamterra.stockbridge.core.network.realtime.StreamTarget
-import com.teamterra.stockbridge.core.data.di.ApplicationScope
 import com.teamterra.stockbridge.feature.requests.data.RequestsRepository
 import com.teamterra.stockbridge.shop.push.DeviceRegistrar
 import com.teamterra.stockbridge.shop.push.OfferNotifier
 import com.teamterra.stockbridge.shop.push.PushSetup
 import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @HiltAndroidApp
 class ShopApplication :
@@ -30,7 +30,8 @@ class ShopApplication :
 
     @Inject lateinit var requests: RequestsRepository
 
-    @Inject @ApplicationScope lateinit var scope: CoroutineScope
+    @Inject @ApplicationScope
+    lateinit var scope: CoroutineScope
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
