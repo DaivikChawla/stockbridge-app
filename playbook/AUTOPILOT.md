@@ -99,7 +99,7 @@ The two parents talk on GitHub issue **#56** ("Autopilot coordination"), so Daiv
 | 20 | Shop: Auto counter mode | A | emulator; S24 for the final check | 19 | done (#63) |
 | 20b | Shop: consent and alert fixes from #63 before 21 (Daivik's option a on #56). The 3 P0s: no cached consent on the alert path when offline; Pause→Resume never opens the mic before the server confirms consent; held-payment retries and the owner's confirmation keep the original alert ticket. Plus the P1 parser fix "₹75 received, details available" (truncate at the balance keyword) | A | emulator | 20 | done (#65) |
 | 21 | Shop: Manual mode, checksum, bills | A | emulator; S24 for the final check | 20b | done (#66) |
-| 22 | Shop: approvals inbox, push, clearance. Also pick up the three non-blocking p18 review notes in PR #58 (outbox pending count per account, token compare before sign-out clear, EventStream backoff reset). | A | emulator with Google Play; FCM credentials (Parv has them) | 18 | ready |
+| 22 | Shop: approvals inbox, push, clearance. Also pick up the three non-blocking p18 review notes in PR #58 (outbox pending count per account, token compare before sign-out clear, EventStream backoff reset). | A | emulator with Google Play; FCM credentials (Parv has them) | 18 | running (Parv) |
 | 23 | Shop: stock, expiry, khata, reorder, report | A | emulator; S24 for the final check | 22 | waiting |
 | 25 | Delivery: route and stops | A | emulator; S24 for the final check | 18 | ready |
 | 26 | Delivery: confirm and live re-plan | A | emulator; S24 for the final check | 25 | waiting |
