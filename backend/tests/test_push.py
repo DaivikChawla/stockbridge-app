@@ -195,3 +195,15 @@ async def _settle(sender: FakeSender, n: int) -> None:
             await asyncio.sleep(0.02)
     await asyncio.sleep(0.1)
     assert len(sender.sent) == n, [p.token for p in sender.sent]
+
+
+def test_reschedule_questions_are_not_pushed_until_the_shop_app_shows_them():
+    """Task c3: the shop app would render a new-van-day question as a take offer at ₹0, so no push for it yet."""
+    from app.realtime.push import pushable
+
+    def rec(kind: str | None, type_: str = "request.created") -> dict:
+        return {"type": type_, "payload": {"kind": kind} if kind else {}}
+
+    assert pushable(rec("give")) and pushable(rec("take")) and pushable(rec(None))
+    assert not pushable(rec("reschedule"))
+    assert pushable(rec("reschedule", "route.updated"))

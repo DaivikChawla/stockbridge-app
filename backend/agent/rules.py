@@ -60,9 +60,18 @@ TAKE_PARAMS = frozenset({"qty", "item", "batch", "expiry_on", "van_on", "unit_pr
                          "distributor_price_paise", "item_id", "reduced"})
 
 
+# A failed stop's new-van-day question (task c3) goes to both owners of a move with the same words: no shop, no price.
+RESCHEDULE_PARAMS = frozenset({"qty", "item", "item_id", "from_on", "van_on", "change"})
+
+
 def shown_params(kind: str, params: dict) -> dict:
-    """The message params as the asked shop sees them: a take keeps only [TAKE_PARAMS]."""
-    return {k: v for k, v in params.items() if k in TAKE_PARAMS} if kind == "take" else dict(params)
+    """The message params as the asked shop sees them: a take keeps only [TAKE_PARAMS], a reschedule only
+    [RESCHEDULE_PARAMS]."""
+    if kind == "take":
+        return {k: v for k, v in params.items() if k in TAKE_PARAMS}
+    if kind == "reschedule":
+        return {k: v for k, v in params.items() if k in RESCHEDULE_PARAMS}
+    return dict(params)
 
 
 @dataclass(frozen=True)

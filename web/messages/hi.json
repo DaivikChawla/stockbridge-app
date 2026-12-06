@@ -517,8 +517,9 @@
       "pending": "इंतज़ार",
       "awaiting_owner": "मालिक के पास",
       "done": "पूरा",
-      "retry": "अगली गाड़ी के दिन",
-      "skipped": "छोड़ा"
+      "retry": "पूरा नहीं हुआ",
+      "skipped": "छोड़ा",
+      "waiting_owners": "मालिकों का इंतज़ार"
     },
     "reason": {
       "shop_closed": "दुकान बंद थी",
@@ -529,6 +530,31 @@
     "exceptionLine": "{shop}: {reason}, {time}",
     "exceptionAfter": "{moved, plural, =0 {कोई मूव नहीं} one {# मूव} other {# मूव}} {date} की गाड़ी पर; {cancelled, plural, =0 {कोई रद्द नहीं} one {# रद्द, वह पहले एक्सपायर होता} other {# रद्द, वे पहले एक्सपायर होते}}",
     "exceptionCancelled": "{cancelled, plural, =0 {भेजने को कुछ नहीं} one {# मूव रद्द} other {# मूव रद्द}}",
+    "change": {
+      "waiting": "मालिकों का इंतज़ार: दोनों के हाँ कहने पर ही यह {date} की गाड़ी पर जाएगा।",
+      "approved": "दोनों मालिकों ने हाँ कहा: यह {date} की गाड़ी पर जाएगा।",
+      "declined": "{shops} ने ना कहा। यह {date} की सूची पर ही रहेगा; आगे क्या हो, दफ़्तर तय करेगा।",
+      "expired": "समय पर जवाब नहीं आया। यह {date} की सूची पर ही रहेगा; आगे क्या हो, दफ़्तर तय करेगा।",
+      "cancelled": "यह मूव रद्द हुआ।",
+      "cancelledFirst": "{cancelled, plural, one {# मूव रद्द: वह पहले एक्सपायर होता।} other {# मूव रद्द: वे पहले एक्सपायर होते।}}",
+      "stopWaiting": "अगली गाड़ी {date}, अगर दोनों मालिक हाँ कहें",
+      "stopApproved": "{date} की गाड़ी पर गया",
+      "stopKept": "इसी दिन पर रहेगा; दफ़्तर तय करेगा",
+      "answerLine": "{shop}: {answer}",
+      "answer": {
+        "pending": "इंतज़ार",
+        "accepted": "हाँ कहा",
+        "declined": "ना कहा",
+        "expired": "जवाब नहीं",
+        "cancelled": "वापस लिया"
+      },
+      "simYes": "{shop} की ओर से हाँ (सिम्युलेटेड)",
+      "simNo": "{shop} की ओर से ना (सिम्युलेटेड)",
+      "simFailed": "जवाब नहीं भेज सके। फिर कोशिश करें।",
+      "yes": "हाँ",
+      "no": "ना",
+      "asked": "दोनों मालिकों से {date} की गाड़ी के बारे में पूछा गया।"
+    },
     "noRoute": "आपको अभी कोई रूट नहीं दिया गया"
   },
   "settings": {

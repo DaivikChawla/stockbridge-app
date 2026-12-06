@@ -25,7 +25,7 @@ from sqlmodel import select
 from app.db import sessionmaker
 from app.models.enums import Role
 from app.models.tables import AppUser, DeviceToken, Route, Shop, UserScope
-from app.realtime.events import PUSH_TYPES, EventType
+from app.realtime.events import PUSH_TYPES, SHOP_APP_REQUEST_KINDS, EventType
 from app.realtime.hub import Broker
 from app.realtime.projection import Audience, Viewer, project
 
@@ -111,6 +111,16 @@ class FcmSender:
 
 def build_sender(credentials_file: str) -> PushSender:
     return FcmSender(credentials_file) if credentials_file else OffSender()
+
+
+PUSHED_REQUEST_KINDS = SHOP_APP_REQUEST_KINDS  # see events.py (task c3)
+
+
+def pushable(rec: dict[str, Any]) -> bool:
+    if rec.get("type") != EventType.request_created:
+        return True
+    payload = rec.get("payload") if isinstance(rec.get("payload"), dict) else {}
+    return payload.get("kind", "take") in PUSHED_REQUEST_KINDS
 
 
 def deep_link(rec: dict[str, Any], v: Viewer) -> str:
@@ -220,6 +230,8 @@ class PushDispatcher:
                 log.exception("push failed for %s seq %s", rec["type"], rec["seq"])
 
     async def dispatch(self, rec: dict[str, Any]) -> int:
+        if not pushable(rec):
+            return 0
         pushes = pushes_for(rec, await recipients(rec))
         if not pushes:
             return 0

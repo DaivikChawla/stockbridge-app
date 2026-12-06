@@ -388,3 +388,30 @@ Left on purpose:
 - Push needs the Firebase file on the building machine; the S24 build must be made where the file is.
 - A resync makes the server's list the truth: an answer still in the outbox stays, "Answered just now" lines for offers the server no longer has go.
 - Follow-ups: One UI lock-screen behaviour of the actions and haptics on the S24 (HUMAN), the delivery app's push (task 25).
+
+## ADR-030: A failed stop's new van day needs both owners' yes (task c3)
+**Status.** Decided by the autopilot on 6 Dec (ADR-022). Additive API and one additive migration (0008, not applied to the shared Supabase). Plan and reviews: `docs/reviews/2026-12-06-c3-plan.md`, `-plan-decision.md`, `-pr-decision.md`.
+
+**Context.** Until now `POST /v1/stops/{id}/fail` moved each move on the stop to the next van day, rebuilt both days' route plans and published them, with no owner tap. AGENTS.md §5: the owner approves every route change. Raised by the A track in #56.
+
+**Decision.**
+1. **Record at once, change nothing yet.** The stop becomes `retry`. The `stop.failed` audit row keeps shop, route and van day, and adds `staged` (`rescheduled` is now always empty). A trace line says what happened. No route plan is rebuilt and the plan version stays.
+2. **Stage, then ask both owners.** Each approved move on the stop that still sells in time gets `move.pending_run_on` = the next van day after the later of the plan day and today. Both its owners get a `reschedule` request through the usual request and answer flow: the same words for both (item, quantity, old and new day), no shop names and no prices (`RESCHEDULE_PARAMS` whitelist). The two questions share a `change` id. A move already staged, or already on another day, is not asked again.
+3. **Settle under the route lock.** Both yes: `run_on` becomes the new day and only that day's route is rebuilt and published (`route.updated`). A No, or no answer by midnight before the new day: the staged day is dropped, the other question is withdrawn and the move keeps its day. The dashboard says "the office decides what next". A new van day is a yes or a no; a partial answer is 422. These questions never reserve, draft, remember or count toward a planning round.
+4. **Protective cancels stay immediate.** A move that would expire before the next van day is cancelled at once: the reservation is released and the drafts voided. No money moves and nothing new is promised.
+5. **API (additive):**
+   - `RequestOut.kind` gains `reschedule`; `MoveOut.pending_run_on`;
+   - `StopOut.change` (state, new day, who is waiting, who said no);
+   - `RoutePlanOut.changes` and `awaiting_owners`;
+   - `StopFailOut.pending_move_ids` and `awaiting_owners`;
+   - `GET /shops/{id}/requests?kind=`, whose default stays give and take.
+6. **Gated in the shop app until it can show them.** The shop app renders an unknown kind as a take offer at ₹0. So the inbox default leaves `reschedule` out, and the push dispatcher skips its `request.created` (`PUSHED_REQUEST_KINDS`). The questions can be answered through `GET /requests/{id}` and `POST /requests/{id}/answer`, from the dashboard's Simulated demo answers, and through the Simulated WhatsApp fallback.
+
+**Consequences.**
+- The A track adds a Yes/No card for `reschedule` in the shop app (inbox and push), then asks with `kind=all` and adds `reschedule` to `PUSHED_REQUEST_KINDS`.
+- Task 26:
+  - the delivery app reads `StopOut.change` and `RoutePlanOut.changes`;
+  - a confirm must refuse a move whose `run_on` is not the plan day, or whose `pending_run_on` is set;
+  - a failed drop after a confirmed pick-up (stock on the van) is its case to design;
+  - rebuilding a day still resets its stops' statuses.
+- An approved move kept on a past day after a No waits for an office action (ask again or cancel), which is not built yet.

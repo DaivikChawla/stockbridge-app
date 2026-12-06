@@ -4,29 +4,44 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   Ban,
+  CalendarCheck,
+  CalendarX,
+  Check,
   CircleCheck,
   CircleDashed,
   FileText,
   Hand,
+  Hourglass,
   RotateCw,
   TriangleAlert,
   Truck,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel, PanelHeader } from "@/components/common/panel";
 import { SyntheticTag, Tag } from "@/components/common/tag";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHead } from "@/features/agent/page-head";
 import { useLatestCycle, useNames } from "@/features/agent/use-agent";
-import type { StopOut } from "@/lib/api/types";
+import { idempotencyKey } from "@/lib/api/client";
+import type { RouteChangeOut, StopOut } from "@/lib/api/types";
 import type { DocumentOut } from "@/lib/insights";
 import { clock, longDate, shortDate, type Locale } from "@/lib/format";
-import { useDocuments, useMoves, useRoutePlan, useStopFailures, useUsers, type StopFailure } from "@/lib/queries";
+import {
+  useDocuments,
+  useMoves,
+  useRoutePlan,
+  useSimulateAnswer,
+  useStopFailures,
+  useUsers,
+  type StopFailure,
+} from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 type StopItem = { move_id?: string; item_id?: string; name?: string; qty?: number };
@@ -41,6 +56,30 @@ const STATUS: Record<StatusKey, { icon: LucideIcon; tone: string }> = {
   skipped: { icon: Ban, tone: "text-on-surface-variant" },
 };
 const REASONS = new Set(["shop_closed", "owner_absent", "other"]);
+
+type ChangeState = RouteChangeOut["state"];
+/**
+ * A failed stop's new van day (task c3): the route changes only after both owners say yes (AGENTS.md §5). The most
+ * pressing state wins when a stop carries several moves; each state is a word and an icon, never colour alone.
+ */
+const CHANGE_ORDER: ChangeState[] = ["waiting_owners", "declined", "expired", "cancelled", "approved"];
+const CHANGE_ICON: Record<ChangeState, LucideIcon> = {
+  waiting_owners: Hourglass,
+  approved: CalendarCheck,
+  declined: CalendarX,
+  expired: CalendarX,
+  cancelled: Ban,
+};
+type AnswerStatus = "pending" | "accepted" | "declined" | "expired" | "cancelled";
+const ANSWERS = new Set<AnswerStatus>(["pending", "accepted", "declined", "expired", "cancelled"]);
+
+function answerKey(status: string): AnswerStatus {
+  return ANSWERS.has(status as AnswerStatus) ? (status as AnswerStatus) : "pending";
+}
+
+function topState(changes: RouteChangeOut[]): ChangeState | null {
+  return [...changes].sort((a, b) => CHANGE_ORDER.indexOf(a.state) - CHANGE_ORDER.indexOf(b.state))[0]?.state ?? null;
+}
 
 /**
  * The van's next plan, stop by stop (prompt 29's delivery view, built in p30). It shows what the data holds today:
@@ -81,7 +120,14 @@ export function DeliveryPage() {
   const exceptions = (failures.data ?? []).filter((f) => p && (f.runOn === p.run_on || f.nextVisitOn === p.run_on));
 
   const exceptionsPanel = exceptions.length ? (
-    <Exceptions items={exceptions} shop={names.shop} locale={locale} />
+    <Exceptions
+      items={exceptions}
+      changes={p?.changes ?? []}
+      shop={names.shop}
+      item={names.item}
+      locale={locale}
+      demo={a.demo}
+    />
   ) : null;
   // Drafts, moves and failures are secondary reads: if one fails, say so with a retry, never show it as "none".
   const secondaryFailed = docs.isError || failures.isError || moves.isError;
@@ -144,6 +190,7 @@ export function DeliveryPage() {
                     shop={names.shop(s.shop_id)}
                     docsByMove={docsByMove}
                     simulated={simulated}
+                    locale={locale}
                   />
                 ))}
               </ol>
@@ -159,39 +206,183 @@ export function DeliveryPage() {
 }
 
 /** Stops the van couldn't finish, in ink with an icon: a fact the driver reported, not the agent's judgement. */
-function Exceptions({ items, shop, locale }: { items: StopFailure[]; shop: (id: string) => string; locale: Locale }) {
+function Exceptions({
+  items,
+  changes,
+  shop,
+  item,
+  locale,
+  demo,
+}: {
+  items: StopFailure[];
+  changes: RouteChangeOut[];
+  shop: (id: string) => string;
+  item: (id: string) => string;
+  locale: Locale;
+  demo: boolean;
+}) {
   const t = useTranslations("delivery");
   return (
     <Panel aria-labelledby="exceptions-title">
       <PanelHeader id="exceptions-title" title={t("exceptionsTitle")} />
       <ul className="flex flex-col">
-        {items.map((f) => (
-          <li key={f.id} className="flex gap-3 border-t border-outline-variant px-5 py-3">
-            <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-on-surface" />
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <p className="text-title-small text-on-surface">
-                {t("exceptionLine", {
-                  shop: shop(f.shopId),
-                  reason: t(
-                    `reason.${REASONS.has(f.reason) ? (f.reason as "shop_closed" | "owner_absent" | "other") : "other"}`,
-                  ),
-                  time: clock(f.at, locale),
-                })}
-              </p>
-              <p className="text-body-medium text-on-surface-variant">
-                {f.nextVisitOn
-                  ? t("exceptionAfter", {
+        {items.map((f) => {
+          const mine = changes.filter((c) => f.staged.includes(c.move_id));
+          return (
+            <li key={f.id} className="flex gap-3 border-t border-outline-variant px-5 py-3">
+              <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-on-surface" />
+              <div className="flex min-w-0 flex-col gap-1">
+                <p className="text-title-small text-on-surface">
+                  {t("exceptionLine", {
+                    shop: shop(f.shopId),
+                    reason: t(
+                      `reason.${REASONS.has(f.reason) ? (f.reason as "shop_closed" | "owner_absent" | "other") : "other"}`,
+                    ),
+                    time: clock(f.at, locale),
+                  })}
+                </p>
+                {f.staged.length ? (
+                  <ChangeSummary failure={f} changes={mine} shop={shop} item={item} locale={locale} demo={demo} />
+                ) : f.nextVisitOn && f.rescheduled ? (
+                  // Reported before task c3: the moves went to the next van at once.
+                  <p className="text-body-medium text-on-surface-variant">
+                    {t("exceptionAfter", {
                       moved: f.rescheduled,
                       date: shortDate(f.nextVisitOn, locale),
                       cancelled: f.cancelled,
-                    })
-                  : t("exceptionCancelled", { cancelled: f.cancelled })}
-              </p>
-            </div>
-          </li>
-        ))}
+                    })}
+                  </p>
+                ) : (
+                  <p className="text-body-medium text-on-surface-variant">
+                    {t("exceptionCancelled", { cancelled: f.cancelled })}
+                  </p>
+                )}
+                {f.staged.length && f.cancelled ? (
+                  <p className="text-body-medium text-on-surface-variant">
+                    {t("change.cancelledFirst", { cancelled: f.cancelled })}
+                  </p>
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </Panel>
+  );
+}
+
+/** Where a failed stop's new van day stands: one line for the stop, then each move and both owners' answers. */
+function ChangeSummary({
+  failure,
+  changes,
+  shop,
+  item,
+  locale,
+  demo,
+}: {
+  failure: StopFailure;
+  changes: RouteChangeOut[];
+  shop: (id: string) => string;
+  item: (id: string) => string;
+  locale: Locale;
+  demo: boolean;
+}) {
+  const t = useTranslations("delivery");
+  const tc = useTranslations("common");
+  // No answers to read (not loaded yet): say what was asked, never guess a state.
+  const state = topState(changes);
+  const Icon = state ? CHANGE_ICON[state] : Hourglass;
+  const to = changes[0]?.to_run_on ?? failure.nextVisitOn ?? failure.runOn;
+  const from = changes[0]?.from_run_on ?? failure.runOn;
+  const saidNo = [
+    ...new Set(changes.flatMap((c) => c.answers.filter((x) => x.status === "declined").map((x) => shop(x.shop_id)))),
+  ];
+  const line = !state
+    ? t("change.asked", { date: shortDate(to, locale) })
+    : state === "waiting_owners"
+      ? t("change.waiting", { date: shortDate(to, locale) })
+      : state === "approved"
+        ? t("change.approved", { date: shortDate(to, locale) })
+        : state === "declined"
+          ? t("change.declined", { shops: saidNo.join(", "), date: shortDate(from, locale) })
+          : state === "expired"
+            ? t("change.expired", { date: shortDate(from, locale) })
+            : t("change.cancelled");
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="flex items-start gap-1.5 text-body-medium text-on-surface">
+        <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
+        <span>{line}</span>
+      </p>
+      {changes.length ? (
+        <ul className="flex flex-col gap-2">
+          {changes.map((c) => (
+            <li key={c.move_id} className="flex flex-col gap-1 text-body-medium text-on-surface-variant">
+              <span className="tabular-figures text-on-surface">
+                {t("itemLine", { qty: c.qty, name: item(c.item_id) })}
+              </span>
+              <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                {c.answers.map((x) => (
+                  <span key={x.request_id} className="inline-flex flex-wrap items-center gap-1.5">
+                    {t("change.answerLine", {
+                      shop: shop(x.shop_id),
+                      answer: t(`change.answer.${answerKey(x.status)}`),
+                    })}
+                    {x.simulated ? <Tag className="border-dashed">{tc("simulated")}</Tag> : null}
+                    {demo && c.state === "waiting_owners" && x.status === "pending" ? (
+                      <SimulateChangeAnswer requestId={x.request_id} qty={c.qty} shop={shop(x.shop_id)} />
+                    ) : null}
+                  </span>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+/** Demo mode only: answer a new-van-day question for an owner with no phone at hand (Simulated, as the admin's). */
+function SimulateChangeAnswer({ requestId, qty, shop }: { requestId: string; qty: number; shop: string }) {
+  const t = useTranslations("delivery");
+  const tc = useTranslations("common");
+  const answer = useSimulateAnswer();
+  // One key per answer: pressing it again after a lost response replays it instead of conflicting.
+  const keys = useRef(new Map<number, string>());
+  const send = (acceptedQty: number) => {
+    const key = keys.current.get(acceptedQty) ?? idempotencyKey();
+    keys.current.set(acceptedQty, key);
+    answer.mutate({ requestId, acceptedQty, key });
+  };
+  // Compact on purpose: one Yes and one No beside the owner's name, both saying who and Simulated to a screen reader.
+  return (
+    <span className="inline-flex items-center gap-1">
+      <Button
+        variant="outline"
+        aria-label={t("change.simYes", { shop })}
+        onClick={() => send(qty)}
+        disabled={answer.isPending}
+      >
+        <Check aria-hidden />
+        {t("change.yes")}
+      </Button>
+      <Button
+        variant="outline"
+        aria-label={t("change.simNo", { shop })}
+        onClick={() => send(0)}
+        disabled={answer.isPending}
+      >
+        <X aria-hidden />
+        {t("change.no")}
+      </Button>
+      <Tag className="border-dashed">{tc("simulated")}</Tag>
+      {answer.isError ? (
+        <span role="alert" className="text-body-small text-error">
+          {t("change.simFailed")}
+        </span>
+      ) : null}
+    </span>
   );
 }
 
@@ -200,17 +391,22 @@ function StopRow({
   shop,
   docsByMove,
   simulated,
+  locale,
 }: {
   stop: StopOut;
   shop: string;
   docsByMove: Map<string, DocumentOut[]>;
   simulated: Set<string>;
+  locale: Locale;
 }) {
   const t = useTranslations("delivery");
   const tc = useTranslations("common");
   const items = stop.items as StopItem[];
   const key = (stop.status in STATUS ? stop.status : "pending") as StatusKey;
-  const { icon: StatusIcon, tone } = STATUS[key];
+  const change = stop.change ?? null;
+  const waiting = change?.state === "waiting_owners";
+  const { icon: StatusIcon, tone } = waiting ? { icon: Hourglass, tone: "text-on-surface" } : STATUS[key];
+  const ChangeIcon = change ? CHANGE_ICON[change.state] : null;
   const pickup = stop.action === "pick_up";
   const ActionIcon = pickup ? ArrowUpFromLine : ArrowDownToLine;
   const drafts = items.flatMap((i) => (i.move_id ? (docsByMove.get(i.move_id) ?? []) : []));
@@ -233,7 +429,7 @@ function StopRow({
           </h3>
           <p className={cn("flex items-center gap-1.5 self-center text-label-large", tone)}>
             <StatusIcon aria-hidden className="size-4" />
-            {t(`status.${key}`)}
+            {waiting ? t("status.waiting_owners") : t(`status.${key}`)}
           </p>
           {sim ? <Tag className="self-center border-dashed">{tc("simulated")}</Tag> : null}
         </div>
@@ -252,6 +448,18 @@ function StopRow({
           <p className="flex items-center gap-1.5 text-body-medium text-on-surface">
             <TriangleAlert aria-hidden className="size-4 shrink-0" />
             {t(`reason.${reason as "shop_closed" | "owner_absent" | "other"}`)}
+          </p>
+        ) : null}
+        {change && ChangeIcon ? (
+          <p className="flex items-center gap-1.5 text-body-medium text-on-surface">
+            <ChangeIcon aria-hidden className="size-4 shrink-0" />
+            {change.state === "waiting_owners"
+              ? t("change.stopWaiting", { date: shortDate(change.to_run_on, locale) })
+              : change.state === "approved"
+                ? t("change.stopApproved", { date: shortDate(change.to_run_on, locale) })
+                : change.state === "cancelled"
+                  ? t("change.cancelled")
+                  : t("change.stopKept")}
           </p>
         ) : null}
         {drafts.length ? (

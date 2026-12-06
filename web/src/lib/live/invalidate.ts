@@ -35,10 +35,12 @@ export function invalidationsFor(type: EventType | "resync", routeId: string): I
       return [qk.twin(routeId), ["what-if", routeId], qk.consents(routeId)];
     case "agent.cycle_started":
     case "agent.step":
+      return [qk.cycles(routeId), ["cycle"]];
     case "request.created":
     case "request.answered":
     case "request.updated":
-      return [qk.cycles(routeId), ["cycle"]];
+      // A failed stop's new-van-day question (task c3) is a request too: the delivery view shows who is waiting.
+      return [qk.cycles(routeId), ["cycle"], qk.plan(routeId), ["stop-failures", routeId]];
     case "document.drafted":
       return [qk.cycles(routeId), ["cycle"], ["documents"], ["document"]];
     case "move.committed":

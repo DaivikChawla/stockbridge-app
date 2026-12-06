@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
+from app.realtime.events import SHOP_APP_REQUEST_KINDS
 from app.realtime.events import EventType as T
 
 
@@ -168,6 +169,13 @@ def _shop_route_plan(data: dict[str, Any], v: Viewer) -> dict[str, Any] | None:
     return {**head, "stop": for_shop(stops[0], v) if stops else None}
 
 
+def _shop_request(data: dict[str, Any], v: Viewer) -> dict[str, Any] | None:
+    """The shop's own request, if it is a kind the shop app can show (task c3: not `reschedule` yet)."""
+    if data.get("kind", "take") not in SHOP_APP_REQUEST_KINDS:
+        return None
+    return for_shop(data, v) if _same_shop(data, v, "shop_id") else None
+
+
 def _driver(spec: Spec) -> Rule:
     def rule(data: dict[str, Any], _: Viewer) -> dict[str, Any]:
         return pick(data, spec)
@@ -184,9 +192,9 @@ RULES: dict[tuple[str, Audience], Rule] = {
     (T.twin_updated, A): _full, (T.twin_updated, S): _shop_twin,
     (T.agent_cycle_started, A): _full, (T.agent_cycle_started, C): _accountant(T.agent_cycle_started),
     (T.agent_step, A): _full, (T.agent_step, C): _accountant(T.agent_step),
-    (T.request_created, A): _full, (T.request_created, S): _shop_match("shop_id"),
-    (T.request_answered, A): _full, (T.request_answered, S): _shop_match("shop_id"),
-    (T.request_updated, A): _full, (T.request_updated, S): _shop_match("shop_id"),
+    (T.request_created, A): _full, (T.request_created, S): _shop_request,
+    (T.request_answered, A): _full, (T.request_answered, S): _shop_request,
+    (T.request_updated, A): _full, (T.request_updated, S): _shop_request,
     (T.move_committed, A): _full, (T.move_committed, C): _accountant(T.move_committed),
     (T.move_committed, S): _shop_match("from_shop_id", "to_shop_id"),
     (T.move_updated, A): _full, (T.move_updated, C): _accountant(T.move_updated),

@@ -66,6 +66,20 @@
         "brand": "needs brand review"
       }
     },
+    "request.reschedule": {
+      "params": [
+        "qty",
+        "item",
+        "from_on",
+        "van_on"
+      ],
+      "en": "{qty} pcs of {item} could not go on the van on {from_on}. Move them to the van on {van_on}?",
+      "hi": "{item} के {qty} पीस {from_on} की गाड़ी में नहीं जा सके। क्या इन्हें {van_on} की गाड़ी में भेज दें?",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
     "request.reminder": {
       "params": [
         "qty",
@@ -253,6 +267,18 @@
       ],
       "en": "You sell about {weekly_sales} a week, so this should sell before {expiry_on}. It comes only if you say yes.",
       "hi": "आप हफ़्ते में लगभग {weekly_sales} बेचते हैं, इसलिए यह {expiry_on} से पहले बिक जाना चाहिए। यह तभी आएगा जब आप हाँ कहेंगे।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
+    "explain.why.reschedule": {
+      "params": [
+        "from_on",
+        "van_on"
+      ],
+      "en": "The van could not finish its stop on {from_on}. It goes on the van on {van_on} only if both shops say yes. If either says no, it stays as it was and the distributor decides what next. No money changes.",
+      "hi": "गाड़ी {from_on} को अपना स्टॉप पूरा नहीं कर सकी। यह {van_on} की गाड़ी पर तभी जाएगा जब दोनों दुकानें हाँ कहें। कोई ना कहे तो जैसा था वैसा रहेगा और आगे क्या हो, डिस्ट्रीब्यूटर तय करेगा। पैसों में कोई बदलाव नहीं।",
       "review": {
         "hi": "needs native review",
         "brand": "needs brand review"

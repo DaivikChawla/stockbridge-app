@@ -195,7 +195,8 @@ async def answer_minutes(session: AsyncSession, shop_id: uuid.UUID) -> float | N
     """Median minutes from ask to answer over the shop's last 10 answers."""
     rows = (await session.exec(select(Request.created_at, Answer.answered_at).join(
         Answer, Answer.request_id == Request.id).join(AppUser, AppUser.id == Answer.user_id)
-        .where(Request.shop_id == shop_id, AppUser.role == Role.shop_owner)  # never a simulated (admin) answer
+        .where(Request.shop_id == shop_id, AppUser.role == Role.shop_owner,  # never a simulated (admin) answer
+               Request.kind != "reschedule")  # a new-van-day question is not an offer (task c3)
         .order_by(col(Answer.answered_at).desc()).limit(10))).all()
     mins = sorted(max(0.0, (a - c).total_seconds() / 60) for c, a in rows)
     if not mins:
@@ -419,7 +420,8 @@ async def run_round(ctx: Ctx, cycle: AgentCycle, pre: tuple[PlanInput, list[Plan
     s.add(cycle)
 
 
-async def ask(ctx: Ctx, cycle: AgentCycle, r: Request, shop: str, text: str, mem: list[ShopMemory], rnd: int) -> None:
+async def ask(ctx: Ctx, cycle: AgentCycle, r: Request, shop: str, text: str, mem: list[ShopMemory],
+              rnd: int | None) -> None:
     await ctx.session.flush()
     ctx.step(cycle, "ask", f"Asked {shop} in the app: {text}", rnd, request_id=str(r.id), shop_id=str(r.shop_id),
              kind=r.kind)
@@ -504,7 +506,8 @@ async def finish(ctx: Ctx, cycle: AgentCycle, why: str | None = None) -> None:
     sim = (await ctx.session.exec(select(Answer.id).join(Request, Request.id == Answer.request_id)
                                   .join(Proposal, Proposal.id == Request.proposal_id)
                                   .join(AppUser, AppUser.id == Answer.user_id)
-                                  .where(Proposal.cycle_id == cycle.id, AppUser.role != Role.shop_owner))).first()
+                                  .where(Proposal.cycle_id == cycle.id, Request.kind != "reschedule",
+                                         AppUser.role != Role.shop_owner))).first()
     if sim is not None:
         msg = (f"{why} Some answers were Simulated from the dashboard." if why
                else "Plan complete. Some answers were Simulated from the dashboard.")
@@ -593,22 +596,11 @@ DECLINE_WORDS = {"no_space": "no space on the shelf", "not_selling": "it doesn't
                  "price": "the price is too high", "have_enough": "they have enough"}
 
 
-async def apply_answer(ctx: Ctx, req: Request, accepted: int, user: AppUser | None, answered_at: datetime,
-                       idem_key: uuid.UUID | None, channel: str = "app", simulated: bool = False,
-                       reason: str | None = None) -> AgentCycle:
-    """An owner answered (or the request expired: user None). Resolves the lot when all its requests are final,
-    then re-plans or finishes the cycle when the whole round is final.
-
-    `simulated`: the demo admin answered for an owner who has no phone at hand (**Simulated**). `user` is then the
-    admin, never the owner; the audit and the trace say so, and no answer habit is learnt from it."""
+def record_answer(ctx: Ctx, req: Request, accepted: int, user: AppUser | None, answered_at: datetime,
+                  idem_key: uuid.UUID | None, channel: str, simulated: bool, reason: str | None) -> int:
+    """The answer row, its audit line and the `request.answered` event (user None: the request expired)."""
     s = ctx.session
-    prop = await s.get(Proposal, req.proposal_id)
-    assert prop is not None
-    cycle = (await s.exec(select(AgentCycle).where(AgentCycle.id == prop.cycle_id).with_for_update())).one()
-    rnd = prop.round
     accepted = max(0, min(int(accepted), req.qty))
-    who = await ctx.shop_name(req.shop_id)
-    label = req.message_params.get("item", "the item")
     if user is None:
         req.status, req.cancel_reason = "expired", "expired"
     else:
@@ -624,6 +616,32 @@ async def apply_answer(ctx: Ctx, req: Request, accepted: int, user: AppUser | No
     req.updated_at = ctx.now
     s.add(req)
     ctx.event("request.answered", "request", req.id, request_payload(req), shops=(req.shop_id,), version=req.version)
+    return accepted
+
+
+async def apply_answer(ctx: Ctx, req: Request, accepted: int, user: AppUser | None, answered_at: datetime,
+                       idem_key: uuid.UUID | None, channel: str = "app", simulated: bool = False,
+                       reason: str | None = None) -> AgentCycle | None:
+    """An owner answered (or the request expired: user None). Resolves the lot when all its requests are final,
+    then re-plans or finishes the cycle when the whole round is final.
+
+    `simulated`: the demo admin answered for an owner who has no phone at hand (**Simulated**). `user` is then the
+    admin, never the owner; the audit and the trace say so, and no answer habit is learnt from it.
+
+    A `reschedule` request (a failed stop's new van day, task c3) is only recorded here and then settled by
+    `settle_reschedule`: it never reserves, drafts, remembers or counts towards a planning round."""
+    s = ctx.session
+    if req.kind == "reschedule":
+        record_answer(ctx, req, accepted, user, answered_at, idem_key, channel, simulated, reason)
+        await settle_reschedule(ctx, req, simulated)
+        return await trace_cycle(ctx)
+    prop = await s.get(Proposal, req.proposal_id)
+    assert prop is not None
+    cycle = (await s.exec(select(AgentCycle).where(AgentCycle.id == prop.cycle_id).with_for_update())).one()
+    rnd = prop.round
+    accepted = record_answer(ctx, req, accepted, user, answered_at, idem_key, channel, simulated, reason)
+    who = await ctx.shop_name(req.shop_id)
+    label = req.message_params.get("item", "the item")
 
     why = f" Their reason: {DECLINE_WORDS[reason]}." if reason in DECLINE_WORDS and accepted == 0 else ""
 
@@ -864,6 +882,11 @@ async def cancel_move(ctx: Ctx, cycle: AgentCycle | None, m: Move, reason: str, 
         voided = await void_docs(ctx, m.id)
         ctx.event("stock.changed", "lot", m.lot_id, {"shop_id": str(m.from_shop_id), "lot_ids": [str(m.lot_id)],
                                                      "reason": "released"}, shops=(m.from_shop_id,))
+    if m.pending_run_on is not None:  # a new van day was being asked about: the question is moot now
+        m.pending_run_on = None
+        for r in (await s.exec(select(Request).where(Request.move_id == m.id, Request.kind == "reschedule",
+                                                     Request.status == "pending").with_for_update())).all():
+            await cancel_request(ctx, r, "offer_changed")
     m.status, m.version, m.updated_at = "cancelled", m.version + 1, ctx.now
     s.add(m)
     ctx.event("move.updated", "move", m.id, move_payload(m, reason), shops=(m.from_shop_id, m.to_shop_id),
@@ -874,7 +897,9 @@ async def cancel_move(ctx: Ctx, cycle: AgentCycle | None, m: Move, reason: str, 
 async def close_round_if_final(ctx: Ctx, cycle: AgentCycle, prop: Proposal) -> None:
     s = ctx.session
     await s.flush()
-    reqs = list((await s.exec(select(Request).where(Request.proposal_id == prop.id))).all())
+    # A failed stop's new-van-day question hangs off the move's proposal but is not part of its round (task c3).
+    reqs = list((await s.exec(select(Request).where(Request.proposal_id == prop.id,
+                                                    Request.kind != "reschedule"))).all())
     if any(r.status == "pending" for r in reqs):
         return
     prop.status = "resolved"
@@ -947,8 +972,10 @@ async def rebuild_route_plans(ctx: Ctx, cycle: AgentCycle | None, days: set[date
     driver = await driver_for(s, ctx.route.id)
     shops = await ctx.shops()
     for day in sorted(d for d in days if d):
+        # A move whose new van day is still with the owners (a failed stop, task c3) rides no van until they answer.
         moves = list((await s.exec(select(Move).where(Move.distributor_id == ctx.route.distributor_id,
                                                       Move.run_on == day, Move.status == "approved",
+                                                      col(Move.pending_run_on).is_(None),
                                                       col(Move.from_shop_id).in_(list(shops)))
                                    .order_by(Move.id))).all())
         prev = (await s.exec(select(RoutePlan).where(RoutePlan.route_id == ctx.route.id, RoutePlan.run_on == day)
@@ -1014,10 +1041,32 @@ async def item_names(s: AsyncSession, distributor_id: uuid.UUID, ids: set[str]) 
     return {c.id: f"{c.name} {c.pack}" for c in rows}
 
 
+
+
+# ---------------------------------------------------------------- a failed stop: the new van day needs both owners
+
+
+RESCHEDULE_KEY = "request.reschedule"
+STOP_WHY = {"shop_closed": "the shop was closed", "owner_absent": "the owner was not there"}
+
+
+async def trace_cycle(ctx: Ctx) -> AgentCycle | None:
+    """Where delivery lines go in the day book: the open cycle, else the route's latest."""
+    s = ctx.session
+    return await open_cycle(s, ctx.route.id) or (await s.exec(select(AgentCycle).where(
+        AgentCycle.route_id == ctx.route.id).order_by(col(AgentCycle.created_at).desc()))).first()
+
+
+def van_words(d: date) -> str:
+    return f"{d.strftime('%A')} {day_label(d)}"
+
+
 async def fail_stop(ctx: Ctx, stop: Stop, reason: str) -> dict:
-    """The van could not finish a stop (shop closed). Its moves go to the next van day if the stock still sells in
-    time at the receiver; otherwise the move is cancelled (reservation released, drafts voided) and the lot goes
-    back to the planner. Both owners hear about it."""
+    """The van could not finish a stop (shop closed). Recorded at once; nothing on the route moves yet (AGENTS.md §5,
+    task c3). Each move on the stop that can still sell in time at the receiver gets the next van day **staged**
+    (`pending_run_on`) and both its owners are asked; the day changes only after both say yes (`settle_reschedule`).
+    A move that would expire before that day is cancelled now (reservation released, drafts voided): nothing new is
+    promised, and its stock goes back to the planner. A move already waiting on its owners is not asked twice."""
     s = ctx.session
     rp = await s.get(RoutePlan, stop.route_plan_id)
     assert rp is not None
@@ -1027,40 +1076,196 @@ async def fail_stop(ctx: Ctx, stop: Stop, reason: str) -> dict:
     min_sell = int((dist.policy or {}).get("min_sell_days", 7))
     move_ids = [uuid.UUID(i["move_id"]) for i in stop.items]
     moves = list((await s.exec(select(Move).where(col(Move.id).in_(move_ids), Move.status == "approved")
-                               .with_for_update())).all())
-    new_day = next_visit(ctx.route.visit_days, rp.run_on)
+                               .order_by(Move.id).with_for_update())).all())
+    new_day = next_visit(ctx.route.visit_days, max(rp.run_on, ctx.today))  # a late report never proposes a past day
     cycle = await open_cycle(s, ctx.route.id)
-    log_cycle = cycle or (await s.exec(select(AgentCycle).where(AgentCycle.route_id == ctx.route.id)
-                                       .order_by(col(AgentCycle.created_at).desc()))).first()
+    log_cycle = await trace_cycle(ctx)
     shop = await ctx.shop_name(stop.shop_id)
-    why = {"shop_closed": "the shop was closed", "owner_absent": "the owner was not there"}.get(reason, "of a problem")
-    moved, cancelled = [], []
+    why = STOP_WHY.get(reason, "of a problem")
+    names = await item_names(s, ctx.route.distributor_id, {m.item_id for m in moves})
+    # Moves whose owners were already asked about this van day (the other leg failed first). They are not asked
+    # again, whatever they answered: a No stands until the office asks again.
+    asked = set((await s.exec(select(Request.move_id).where(
+        col(Request.move_id).in_([m.id for m in moves] or [uuid.uuid4()]), Request.kind == "reschedule",
+        Request.message_params["from_on"].astext == rp.run_on.isoformat()))).all())
+    staged, cancelled, waiting = [], [], []
     for m in moves:
+        if m.pending_run_on is not None or m.id in asked:
+            waiting.append(m)  # the other stop of this move failed first: its owners are already asked
+            continue
+        if m.run_on != rp.run_on:
+            continue  # the owners already moved it to another van day
         expiry = (await s.exec(select(Batch.expiry_on).join(Lot, Lot.batch_id == Batch.id)
                                .where(Lot.id == m.lot_id))).one()
         if (expiry - new_day).days < min_sell:
             await cancel_move(ctx, log_cycle, m, "expires_before_next_visit", None)
             cancelled.append(m)
-        else:
-            m.run_on, m.version, m.updated_at = new_day, m.version + 1, ctx.now
-            s.add(m)
-            ctx.event("move.updated", "move", m.id, move_payload(m, "rescheduled"),
-                      shops=(m.from_shop_id, m.to_shop_id), version=m.version)
-            moved.append(m)
+            continue
+        m.pending_run_on, m.version, m.updated_at = new_day, m.version + 1, ctx.now
+        s.add(m)
+        ctx.event("move.updated", "move", m.id, move_payload(m, "awaiting_owners"),
+                  shops=(m.from_shop_id, m.to_shop_id), version=m.version)
+        staged.append(m)
     audit(s, ctx.route.distributor_id, ctx.actor, "stop.failed", "stop", stop.id,
-          {"reason": reason, "rescheduled": [str(m.id) for m in moved], "cancelled": [str(m.id) for m in cancelled],
-           "next_visit_on": new_day, "shop_id": str(stop.shop_id), "route_id": str(ctx.route.id),
-           "run_on": rp.run_on})
+          {"reason": reason, "staged": [str(m.id) for m in staged], "rescheduled": [],
+           "cancelled": [str(m.id) for m in cancelled], "next_visit_on": new_day, "shop_id": str(stop.shop_id),
+           "route_id": str(ctx.route.id), "run_on": rp.run_on})
     if log_cycle is not None:
-        ctx.step(log_cycle, "recover", f"The van couldn't finish the stop at {shop} because {why}. "
-                                       f"{plural(len(moved), 'move')} go on {new_day.strftime('%A')} {day_label(new_day)}'s van "
-                                       f"instead; {len(cancelled)} would expire before then, so they are cancelled "
-                                       "and their drafts voided. Both owners were told.", None,
-                 stop_id=str(stop.id), rescheduled=len(moved), cancelled=len(cancelled))
+        parts = [f"The van couldn't finish the stop at {shop} because {why}."]
+        if staged:
+            parts.append(f"{plural(len(staged), 'move')} can go on {van_words(new_day)}'s van once both owners say "
+                         "yes; asked them. Until then the route stays as it is.")
+        if waiting:
+            parts.append(f"The owners of {plural(len(waiting), 'move')} were already asked about this.")
+        if cancelled:
+            parts.append(f"{plural(len(cancelled), 'move')} would expire before then, so cancelled and the drafts "
+                         "voided.")
+        ctx.step(log_cycle, "recover", " ".join(parts), None, stop_id=str(stop.id), staged=len(staged),
+                 cancelled=len(cancelled), next_visit_on=new_day.isoformat())
+    if staged:
+        assert log_cycle is not None  # a move exists, so the cycle that planned it does
+        mem = await active_memory(s, list({m.from_shop_id for m in staged} | {m.to_shop_id for m in staged}), ctx.now)
+        for m in staged:
+            await ask_reschedule(ctx, log_cycle, m, names.get(m.item_id, m.item_id), rp.run_on, new_day, mem,
+                                 stop.id)
     if cancelled and cycle is None:
         c = new_cycle(ctx, "recovery")
         await s.flush()
         ctx.step(c, "recover", "Planning again for stock freed by the failed stop.", None)
-    await rebuild_route_plans(ctx, log_cycle, {rp.run_on, new_day})
-    return {"rescheduled": [str(m.id) for m in moved], "cancelled": [str(m.id) for m in cancelled],
+    return {"staged": [str(m.id) for m in staged], "cancelled": [str(m.id) for m in cancelled],
             "next_visit_on": new_day}
+
+
+async def ask_reschedule(ctx: Ctx, cycle: AgentCycle, m: Move, label: str, from_day: date, to_day: date,
+                         mem: list[ShopMemory], stop_id: uuid.UUID) -> None:
+    """Ask both owners of a move about its new van day. The same words for both: item, quantity and the two days,
+    never the other shop's name or prices (a receiver learns nothing about the giver)."""
+    change = str(uuid.uuid4())
+    params = {"qty": m.approved_qty, "item": label, "item_id": m.item_id, "from_on": from_day.isoformat(),
+              "van_on": to_day.isoformat(), "change": change, "stop_id": str(stop_id)}
+    text = (f"{m.approved_qty} × {label} couldn't go on {van_words(from_day)}'s van. Move it to "
+            f"{van_words(to_day)}'s van?")
+    lot = await ctx.session.get(Lot, m.lot_id)
+    for shop_id in (m.from_shop_id, m.to_shop_id):
+        r = Request(distributor_id=m.distributor_id, proposal_id=m.proposal_id, move_id=m.id, lot_id=m.lot_id,
+                    shop_id=shop_id, kind="reschedule", qty=m.approved_qty, unit_price_paise=0,
+                    message_key=RESCHEDULE_KEY, message_params=dict(params), lot_version=lot.version if lot else 0,
+                    expires_at=ist_midnight(to_day), status="pending")
+        ctx.session.add(r)
+        await ask(ctx, cycle, r, await ctx.shop_name(shop_id), text, mem, None)
+
+
+async def reschedule_pair(s: AsyncSession, req: Request) -> list[Request]:
+    """The two questions (giver and receiver) asked about the same new van day."""
+    rows = (await s.exec(select(Request).where(Request.move_id == req.move_id, Request.kind == "reschedule")
+                         .order_by(Request.id).with_for_update())).all()
+    return [r for r in rows if r.message_params.get("change") == req.message_params.get("change")]
+
+
+async def settle_reschedule(ctx: Ctx, req: Request, simulated: bool) -> None:
+    """One owner answered (or did not, by the deadline) about a failed stop's new van day.
+    Both yes → the move goes on the new day and that day's route is rebuilt and sent to the delivery app.
+    A no or no answer → the staged day is dropped, the other question is withdrawn and the move keeps its old day.
+    One yes → wait for the other owner; nothing on the route changes."""
+    s = ctx.session
+    m = (await s.exec(select(Move).where(Move.id == req.move_id).with_for_update()
+                      .execution_options(populate_existing=True))).one()
+    to_day = date.fromisoformat(req.message_params["van_on"])
+    from_day = date.fromisoformat(req.message_params["from_on"])
+    if m.status != "approved" or m.pending_run_on != to_day:
+        return  # withdrawn meanwhile (the move was cancelled): nothing left to settle
+    pair = await reschedule_pair(s, req)
+    cycle = await trace_cycle(ctx)
+    who = await ctx.shop_name(req.shop_id)
+    label = req.message_params.get("item", "the item")
+    what = f"{m.approved_qty} × {label}"
+    answers = (await s.exec(select(Answer.user_id, AppUser.role).join(AppUser, AppUser.id == Answer.user_id)
+                            .where(col(Answer.request_id).in_([r.id for r in pair])))).all()
+    sim = simulated or any(role != Role.shop_owner for _, role in answers)
+    note = " (Simulated answer from the dashboard.)" if simulated else ""
+    data: dict[str, Any] = {"move_id": str(m.id), "request_id": str(req.id), **({"simulated": True} if simulated else {})}
+
+    def step(kind: str, msg: str, **more: Any) -> None:
+        if cycle is not None:
+            ctx.step(cycle, kind, msg, None, **{**data, **more})
+
+    if req.status in ("declined", "expired"):
+        for r in pair:
+            if r.status == "pending":
+                await cancel_request(ctx, r, "offer_changed")
+        m.pending_run_on, m.version, m.updated_at = None, m.version + 1, ctx.now
+        s.add(m)
+        ctx.event("move.updated", "move", m.id, move_payload(m, "reschedule_declined"),
+                  shops=(m.from_shop_id, m.to_shop_id), version=m.version)
+        audit(s, m.distributor_id, None, "move.reschedule_declined", "move", m.id,
+              {"by_shop_id": req.shop_id, "from_run_on": from_day, "to_run_on": to_day,
+               "expired": req.status == "expired", **({"simulated": True} if simulated else {})})
+        said = (f"No answer from {who} by the deadline about moving {what} to {van_words(to_day)}'s van."
+                if req.status == "expired" else f"{who} said no to moving {what} to {van_words(to_day)}'s van.")
+        step("decline", f"{said} It stays on {van_words(from_day)}'s list; the office decides what next.{note}")
+        return
+    if req.status != "accepted":
+        return
+    if all(r.status == "accepted" for r in pair):
+        m.run_on, m.pending_run_on, m.version, m.updated_at = to_day, None, m.version + 1, ctx.now
+        s.add(m)
+        ctx.event("move.updated", "move", m.id, move_payload(m, "rescheduled"),
+                  shops=(m.from_shop_id, m.to_shop_id), version=m.version)
+        detail = {"from_run_on": from_day, "to_run_on": to_day, "approved_by": sorted({str(u) for u, _ in answers})}
+        audit(s, m.distributor_id, None, "move.rescheduled", "move", m.id,
+              {**detail, "simulated": True} if sim else detail)
+        said = "Both answers are in (Simulated from the dashboard)" if sim else "Both owners said yes"
+        step("commit", f"{said}: {what} goes on {van_words(to_day)}'s van.", **({"simulated": True} if sim else {}))
+        await rebuild_route_plans(ctx, cycle, {to_day})
+        return
+    step("approve", f"{who} agreed to move {what} to {van_words(to_day)}'s van. Waiting for the other owner.{note}")
+
+
+# ---------------------------------------------------------------- the staged change as the API shows it
+
+
+@dataclass
+class RouteChange:
+    move: Move
+    from_run_on: date
+    to_run_on: date
+    state: str  # waiting_owners | approved | declined | expired | cancelled
+    asks: list[Request]
+    simulated: set[uuid.UUID] = field(default_factory=set)  # request ids answered from the dashboard's demo panel
+
+
+async def route_changes(s: AsyncSession, move_ids: list[uuid.UUID]) -> dict[uuid.UUID, RouteChange]:
+    """The latest new-van-day question per move (task c3), from its two requests."""
+    if not move_ids:
+        return {}
+    reqs = (await s.exec(select(Request).where(col(Request.move_id).in_(move_ids), Request.kind == "reschedule")
+                         .order_by(col(Request.created_at).desc(), Request.id))).all()
+    latest: dict[uuid.UUID, list[Request]] = {}
+    for r in reqs:
+        assert r.move_id is not None
+        group = latest.setdefault(r.move_id, [])
+        if not group or group[0].message_params.get("change") == r.message_params.get("change"):
+            group.append(r)
+    moves = {m.id: m for m in (await s.exec(select(Move).where(col(Move.id).in_(list(latest))))).all()}
+    asked = [r.id for group in latest.values() for r in group]
+    sim = set((await s.exec(select(Answer.request_id).join(AppUser, AppUser.id == Answer.user_id).where(
+        col(Answer.request_id).in_(asked or [uuid.uuid4()]), AppUser.role != Role.shop_owner))).all())
+    out: dict[uuid.UUID, RouteChange] = {}
+    for mid, asks in latest.items():
+        m = moves[mid]
+        st = {r.status for r in asks}
+        if m.pending_run_on is not None and "pending" in st:
+            state = "waiting_owners"
+        elif "declined" in st:
+            state = "declined"
+        elif "expired" in st:
+            state = "expired"
+        elif st == {"accepted"}:
+            state = "approved"
+        else:
+            state = "cancelled"
+        p = asks[0].message_params
+        out[mid] = RouteChange(m, date.fromisoformat(p["from_on"]), date.fromisoformat(p["van_on"]), state,
+                               sorted(asks, key=lambda r: (r.shop_id != m.from_shop_id, r.id)),
+                               {r.id for r in asks if r.id in sim})
+    return out

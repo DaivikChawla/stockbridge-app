@@ -107,6 +107,14 @@ describe("approvalRows", () => {
     expect(rows.every((r) => !r.whatsapp && r.reminders === 0)).toBe(true);
   });
 
+  it("leaves a failed stop's new-van-day questions out: they are not offers (task c3)", () => {
+    const r0 = DONE.requests[0];
+    const ask = { ...r0, id: "00000000-0000-0000-0000-00000000c3c3", kind: "reschedule" as const, status: "pending" };
+    const rows = approvalRows({ ...DONE, requests: [...DONE.requests, ask] });
+    expect(rows).toHaveLength(DONE.requests.length);
+    expect(rows.some((r) => r.id === ask.id)).toBe(false);
+  });
+
   it("works without the trace (the accountant)", () => {
     const rows = approvalRows({ ...DONE, trace: [], at_risk: [] });
     // The two carried round-2 gives have no answer of their own: still "not asked again", and their yes is simulated.

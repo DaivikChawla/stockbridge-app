@@ -479,6 +479,9 @@ class Move(Tenant, Mutable, table=True):
     unit_price_paise: int
     status: str
     run_on: date | None = None  # the van day this move rides on; moves to the next visit day if a stop fails
+    # The next van day a failed stop proposes, while both owners are asked (task c3). `run_on` changes only after
+    # both say yes; a No or no answer clears this and the move keeps its day.
+    pending_run_on: date | None = None
 
 
 class Request(Tenant, Mutable, table=True):

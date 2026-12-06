@@ -274,11 +274,17 @@ export type ApprovalRow = {
   simulated: boolean;
 };
 
+/** A give or take offer. A failed stop's new-van-day question (`reschedule`, task c3) is not one. */
+export function isOffer(r: RequestOut): r is RequestOut & { kind: "give" | "take" } {
+  return r.kind === "give" || r.kind === "take";
+}
+
 /** Who was asked, how, whether reminded, and what they said (from the request records; the trace adds counts). */
 export function approvalRows(cycle: AgentCycleDetail): ApprovalRow[] {
   const rounds = new Map(cycle.proposals.map((p) => [p.id, p.round]));
   const lines = linesByRequest(cycle.trace);
-  return [...cycle.requests]
+  return cycle.requests
+    .filter(isOffer)
     .map((r) => {
       const ls = lines.get(r.id) ?? [];
       const asked = wasAsked(cycle, r, ls);
