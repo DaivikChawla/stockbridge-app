@@ -40,7 +40,9 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 **Not done / next step:**
 - Parent: merge once CI is green.
 - S24 (HUMAN): hold-to-talk on One UI, TTS voices (en-IN, hi-IN), a real UPI alert into Manual, haptics, the 3-tap sale on the device.
-- Known issues for task 24 (PR review): a repost of a held alert can win the dedupe with a quick yes; the Manual request isn't bound to the ticket's endpoint and credentials (same as the 20b leftover); admin `sale.*` events carry one bill's item quantities (pre-existing projection).
+- Parent round (08f21d4): synthetic-only demo exemption with payment provenance checked under the route lock; alert identity reserved before the consent check (`admitAlert`); late alert bound to one draft and dropped when it is abandoned. Backend 316, Android 189 tests.
+- Known issues for task 24 (parent re-check, `docs/reviews/2026-12-06-p21-pr-decision.md`): an early replay lookup for a hash-only real payment; the synthetic exemption can't tell typed demo words from speech; the alert claim is taken off the callback thread and expires after 2 minutes; a late alert's Yes can bind to a later draft if the draft is left during the consent re-check; Manual sends with the current session, not the ticket's endpoint and credentials.
+- Earlier known issues for task 24 (PR review): a repost of a held alert can win the dedupe with a quick yes; the Manual request isn't bound to the ticket's endpoint and credentials (same as the 20b leftover); admin `sale.*` events carry one bill's item quantities (pre-existing projection).
 - Follow-ups (ADR-028): server claim on a waiting payment while Manual is open; khata adjustment on edit; Sarvam transcribe-only for Manual; Room cache for tiles; Hindi strings need native review.
 
 **Decisions:** ADR-028.
