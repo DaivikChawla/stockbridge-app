@@ -10,6 +10,8 @@ import com.teamterra.stockbridge.feature.requests.data.Offer
 import com.teamterra.stockbridge.feature.requests.data.OfferKind
 import com.teamterra.stockbridge.feature.requests.data.OfferStatus
 import com.teamterra.stockbridge.feature.requests.data.RequestsRepository
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** What a push can make the phone show. Kept apart from Android so the rules are unit-tested. */
@@ -48,12 +50,17 @@ class PushHandler(
             "request.created" -> {
                 val details =
                     withTimeoutOrNull(timeoutMs) {
-                        val offer = (offerOf(id) as? ApiResult.Ok)?.value ?: return@withTimeoutOrNull null
-                        val text = (textOf(id) as? ApiResult.Ok)?.value?.text ?: return@withTimeoutOrNull null
-                        offer to text
+                        coroutineScope {
+                            val offer = async { (offerOf(id) as? ApiResult.Ok)?.value }
+                            val text = async { (textOf(id) as? ApiResult.Ok)?.value?.text }
+                            offer.await()?.let { o -> text.await()?.let { o to it } }
+                        }
                     }
                 when {
                     details == null -> PushOutcome.GenericOffer(id, shop)
+
+                    // The payload's shop must be the offer's own: never bind a notification to another shop.
+                    details.first.shopId != shop -> PushOutcome.Dropped
 
                     details.first.status != OfferStatus.Waiting -> PushOutcome.Silent
 

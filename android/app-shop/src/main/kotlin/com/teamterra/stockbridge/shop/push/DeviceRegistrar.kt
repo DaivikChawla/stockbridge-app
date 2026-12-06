@@ -63,8 +63,9 @@ constructor(
                 val before = last
                 last = now
                 if (before != null && (now == null || now.userId != before.userId || now.baseUrl != before.baseUrl)) {
-                    unregister(before)
+                    // The old login's notifications go at once, before the (maybe slow) server call.
                     NotificationManagerCompat.from(context).cancelAll()
+                    unregister(before)
                 }
                 if (now != null && pushed(now)) fcmToken()?.let { register(now, it) }
             }

@@ -83,6 +83,12 @@ class PushHandlersTest {
     }
 
     @Test
+    fun aPayloadNamingAnotherShopThanTheOffersIsDropped() = runTest {
+        val owner2 = owner.copy(shopIds = listOf("shop-1", "shop-2"))
+        assertEquals(PushOutcome.Dropped, handler(owner2, found = offer.copy(shopId = "shop-2")).handle(push(shop = "shop-1")))
+    }
+
+    @Test
     fun aSlowServerGivesAPlainNote() = runTest {
         assertEquals(PushOutcome.GenericOffer("r1", "shop-1"), handler(owner, slow = true).handle(push()))
     }

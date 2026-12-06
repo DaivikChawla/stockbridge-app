@@ -371,3 +371,20 @@ Left on purpose:
 - A late alert's bill needs the network; a typed amount or cash always works offline.
 - The `/sales` consent check also covers task 24's "replay consent" item for Manual bills.
 - Follow-ups: a server claim on a waiting payment while Manual is open (today a 409 `payment_used` shows the bill that took it), a khata balance adjustment on edit, Sarvam transcribe-only mode for Manual, a Room cache for the tiles.
+
+## ADR-029: Shop offers: push without the Firebase plugin, answers through the outbox, actions bound to the login (task 22)
+**Status.** Decided by the autopilot on 6 Dec (ADR-022). Additive API and one additive migration (0007, not applied to the shared Supabase). Plan and reviews: `docs/reviews/2026-12-06-p22-plan.md`, `-plan-decision.md`, `-pr-decision.md`.
+
+**Context.** Prompt 22 makes the agent's offers reach the owner: an FCM push, an inbox, the stock chit and an answer from the app or from the notification. Three risks: the Firebase client config is a per-project file that must not be committed and that CI does not have; a tap from the shade answers money without opening the app; and a receiving shop must never see the giving shop.
+
+**Decision.**
+1. **Firebase without the google-services plugin.** `app-shop/build.gradle.kts` reads a git-ignored `google-services.json` with `providers.fileContents`, picks the client for the app's package (a file without one fails the build) and writes four `BuildConfig` fields. `PushSetup.init` starts Firebase by hand in `Application.onCreate`. With no file (CI, a fresh clone) the fields are empty and push is off; everything else works. The delivery app's file is copied and ignored but not wired (task 25).
+2. **Every answer goes through the outbox first**, under the login that saw the offer (`Outbox.enqueueFor(session, …)`), with its own idempotency key; one answer per offer (held answer or pending row), checked under a lock. Offline it waits as "Saved on this phone. Sending."; a 409 `request_closed` shows "This offer changed".
+3. **Notification actions are bound to the login.** Approve and Decline carry a ticket (server, user, shop, a digest of the token) and answer only if the phone is still signed in as exactly that owner; otherwise the app opens. Android 12+ only, with `setAuthenticationRequired(true)`, immutable PendingIntents with a request code per (offer, action), an unexported receiver. Helpers and Android 10 to 11 get a tap-only notification. The push carries ids and a deep link only; the summary is read again from the server with the signed-in login, with a 5 s cap and a plain note if it is slow.
+4. **Privacy by whitelist.** The server drops the giver's fields from a take offer (`shown_params`, REST and events), and the app reads only a fixed list of params (a take never holds a credit note), with "A nearby shop on your route" in place of a name.
+5. **API (additive):** `GET /v1/requests/{id}`, `status=all` on the list (Recent offers), an optional decline `reason` (`no_space`, `not_selling`, `price`, `have_enough`; only with 0), `RequestOut.decline_reason` and `document_ids`, and a 409 after the deadline. `POST /v1/devices` turns a concurrent duplicate into a refresh.
+
+**Consequences.**
+- Push needs the Firebase file on the building machine; the S24 build must be made where the file is.
+- A resync makes the server's list the truth: an answer still in the outbox stays, "Answered just now" lines for offers the server no longer has go.
+- Follow-ups: One UI lock-screen behaviour of the actions and haptics on the S24 (HUMAN), the delivery app's push (task 25).

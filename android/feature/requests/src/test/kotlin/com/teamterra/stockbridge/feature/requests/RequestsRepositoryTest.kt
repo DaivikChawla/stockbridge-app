@@ -278,6 +278,24 @@ class RequestsRepositoryTest {
     }
 
     @Test
+    fun anAnswerStillQueuedShowsAfterARestart() = runTest {
+        server["r1"] = request("r1")
+        val first = repository()
+        runCurrent()
+        offline = true
+        first.answer(owner, first.state().offers.getValue("r1"), 0, DeclineReason.HaveEnough)
+        // The app is closed and opened again, still offline: the same outbox, a new repository.
+        val again = repository()
+        runCurrent()
+        val local = again.state().local.getValue("r1")
+        assertEquals(0, local.acceptedQty)
+        assertEquals(DeclineReason.HaveEnough, local.reason)
+        assertEquals(LocalAnswerState.Sending, local.state)
+        assertTrue(again.state().waiting.isEmpty())
+        assertEquals(AnswerResult.AlreadySaved, again.answer(owner, again.state().offers.getValue("r1"), 12))
+    }
+
+    @Test
     fun aHelperOrAnotherShopCannotAnswer() = runTest {
         server["r1"] = request("r1")
         val repo = repository()
@@ -308,6 +326,18 @@ class RequestsRepositoryTest {
         assertEquals(PlanNote.Kind.Withdrawn, s.note?.kind)
         assertEquals(listOf("r1"), closed)
         assertEquals(AnswerResult.Closed, repo.answer(owner, offer, 12))
+    }
+
+    @Test
+    fun anOfferCutDownSinceItWasShownIsNotAnswered() = runTest {
+        server["r1"] = request("r1")
+        val repo = repository()
+        runCurrent()
+        val shown = repo.state().offers.getValue("r1")
+        repo.apply(event(EventType.REQUEST_UPDATED, "r1", 2, "pending") { JsonObject(this + ("qty" to JsonPrimitive(4))) })
+        runCurrent()
+        assertEquals(AnswerResult.Closed, repo.answer(owner, shown, 12))
+        assertTrue(dao.rows.value.isEmpty())
     }
 
     @Test

@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -164,12 +165,13 @@ class RequestsRepository(
 
     init {
         scope.launch {
-            sessionShop.collect { p ->
+            // collectLatest: a sign-out or another account cancels a refresh still waiting on the old login.
+            sessionShop.collectLatest { p ->
                 local.value = emptyMap()
                 note.value = null
                 if (p == null) {
                     held.value = Held(load = InboxLoad.Ready)
-                    return@collect
+                    return@collectLatest
                 }
                 val key = cacheKey(p.first, p.second)
                 val entry = cache.observe(key).first()
@@ -254,7 +256,8 @@ class RequestsRepository(
             val path = RequestsApi.answerPath(offer.id)
             if (local.value[offer.id] != null || outbox.pendingFor(session, path) != null) return@withLock AnswerResult.AlreadySaved
             val current = held.value.offers[offer.id]
-            if (current != null && current.status != "pending") return@withLock AnswerResult.Closed
+            // Closed, or cut down since it was shown (a notification shows the count at push time): never answer it.
+            if (current != null && (current.status != "pending" || current.qty != offer.qty)) return@withLock AnswerResult.Closed
             val qty = acceptedQty.coerceIn(0, offer.qty)
             val body =
                 AnswerCreate(
@@ -335,8 +338,18 @@ class RequestsRepository(
         }
     }
 
+    /** Holds [r] unless a newer version is held already (a slow read must not roll an offer back). */
     private fun put(r: RequestOut) {
-        held.update { h -> if (h.shopId != r.shopId) h else h.copy(offers = h.offers + (r.id to r), load = InboxLoad.Ready) }
+        held.update { h ->
+            val held = h.offers[r.id]
+            if (h.shopId != r.shopId ||
+                (held != null && held.version > r.version)
+            ) {
+                h
+            } else {
+                h.copy(offers = h.offers + (r.id to r), load = InboxLoad.Ready)
+            }
+        }
         if (r.status != "pending") local.update { m -> m[r.id]?.let { m + (r.id to it.copy(state = LocalAnswerState.Sent)) } ?: m }
     }
 
@@ -347,13 +360,17 @@ class RequestsRepository(
         cache.put(CacheEntry(key, StockbridgeJson.encodeToString(ListSerializer(RequestOut.serializer()), list), null, clock()))
     }
 
-    /** This phone's answers, with what the outbox did with each. */
+    /**
+     * This phone's answers, with what the outbox did with each. Rows come newest first, so the newest row for an
+     * offer wins. An answer from an earlier run that is not sent yet (the app was closed offline) is read back from
+     * its row, so the offer does not look unanswered; a sent one is left to the server's state.
+     */
     private fun overlay(mine: Map<String, LocalAnswer>, rows: List<OutboxEntity>): Map<String, LocalAnswer> {
-        val byRequest = rows.filter { it.kind == OutboxKind.Answer }.associateBy { RequestsApi.requestOf(it.path) }
+        val byRequest = rows.filter { it.kind == OutboxKind.Answer }.distinctBy { RequestsApi.requestOf(it.path) }
         val out = mine.toMutableMap()
-        for ((id, row) in byRequest) {
-            if (id == null) continue
-            val base = out[id] ?: continue // an answer from an earlier run: the server's state shows it
+        for (row in byRequest) {
+            val id = RequestsApi.requestOf(row.path) ?: continue
+            val base = out[id] ?: (if (row.state == OutboxState.Sent) null else fromRow(row)) ?: continue
             out[id] =
                 when (row.state) {
                     OutboxState.Pending -> base.copy(
@@ -375,6 +392,11 @@ class RequestsRepository(
         }
         return out
     }
+
+    private fun fromRow(row: OutboxEntity): LocalAnswer? = runCatching {
+        val body = StockbridgeJson.decodeFromString(AnswerCreate.serializer(), row.bodyJson)
+        LocalAnswer(body.acceptedQty, DeclineReason.of(body.reason))
+    }.getOrNull()
 
     private fun decodeList(json: String): List<RequestOut>? =
         runCatching { StockbridgeJson.decodeFromString(ListSerializer(RequestOut.serializer()), json) }.getOrNull()
