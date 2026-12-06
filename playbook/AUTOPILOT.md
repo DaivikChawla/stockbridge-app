@@ -97,12 +97,13 @@ The two parents talk on GitHub issue **#56** ("Autopilot coordination"), so Daiv
 | 18 | Android foundation: bundle Anek and Kalam, launcher icons (shop haldi tile, delivery white tile) | A | Parv's laptop set up (HUMAN_NEEDED) | none | done (#58) |
 | 19 | Shop: onboarding, consent, language | A | emulator; S24 for the final check | 18 | done (#62) |
 | 20 | Shop: Auto counter mode | A | emulator; S24 for the final check | 19 | done (#63) |
-| 21 | Shop: Manual mode, checksum, bills | A | emulator; S24 for the final check | 20 | ready |
+| 20b | Shop: consent and alert fixes from #63 before 21 (Daivik's option a on #56). The 3 P0s: no cached consent on the alert path when offline; Pause→Resume never opens the mic before the server confirms consent; held-payment retries and the owner's confirmation keep the original alert ticket. Plus the P1 parser fix "₹75 received, details available" (truncate at the balance keyword) | A | emulator | 20 | running (Parv) |
+| 21 | Shop: Manual mode, checksum, bills | A | emulator; S24 for the final check | 20b | waiting |
 | 22 | Shop: approvals inbox, push, clearance. Also pick up the three non-blocking p18 review notes in PR #58 (outbox pending count per account, token compare before sign-out clear, EventStream backoff reset). | A | emulator with Google Play; FCM credentials (Parv has them) | 18 | ready |
 | 23 | Shop: stock, expiry, khata, reorder, report | A | emulator; S24 for the final check | 22 | waiting |
 | 25 | Delivery: route and stops | A | emulator; S24 for the final check | 18 | ready |
 | 26 | Delivery: confirm and live re-plan | A | emulator; S24 for the final check | 25 | waiting |
-| 24 | Shop polish. Also fix the 7 known issues from #63 (Codex round 3, listed in its PR body: consent re-check on the alert path and Pause→Resume, original alert ticket on retries, cash-close claim, "details available" parser regression, late Simulated result, failed close releasing the claim) and make EventStreamTest deterministic (flaky on CI) | A | emulator; S24 for the final check | 19–23 | waiting |
+| 24 | Shop polish. Also fix the 3 remaining P1 known issues from #63 (Codex round 3, listed in its PR body: cash-close claim and stale refresh, late Simulated result, failed close releasing the claim; the P0s and the parser fix go in 20b)) and make EventStreamTest deterministic (flaky on CI) | A | emulator; S24 for the final check | 19–23 | waiting |
 | 31 | Integration, demo seed, failure drills | F | S24; `backend/.env` | 24, 26, 30 | waiting |
 | 32 | QA, performance, crash sweep | F | S24 | 31 | waiting |
 | 33 | Submission pack: video and deck | F | human: voice-over and portal upload | 32 | waiting |
