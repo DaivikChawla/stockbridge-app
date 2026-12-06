@@ -93,7 +93,7 @@ The two parents talk on GitHub issue **#56** ("Autopilot coordination"), so Daiv
 | c2 | **Bengaluru demo (ADR-021).** Move the demo seed's shops, route and owner names to Jayanagar to JP Nagar; update AGENTS.md §6, PRD, DEMO_SCRIPT (and remove its projector lines) and README. Keep the products, prices and numbers' sources. | W | `backend/.env` for a local seed check (CI covers tests) | c1 | done (#55) |
 | 28 | Dashboard: at-risk, planner, approvals, trace, in the v2 look (master book, carton unfold, stamps) | W | none | c2 | done (#59) |
 | 29 | Dashboard: documents, what-if, impact, evals | W | none | 28 | done (#64) |
-| 30 | Dashboard polish, plus restyling the p27 shell, sign-in and OG image to v2 | W | none | 29 | running (Daivik Chawla) |
+| 30 | Dashboard polish, plus restyling the p27 shell, sign-in and OG image to v2 | W | none | 29 | done (#67) |
 | 18 | Android foundation: bundle Anek and Kalam, launcher icons (shop haldi tile, delivery white tile) | A | Parv's laptop set up (HUMAN_NEEDED) | none | done (#58) |
 | 19 | Shop: onboarding, consent, language | A | emulator; S24 for the final check | 18 | done (#62) |
 | 20 | Shop: Auto counter mode | A | emulator; S24 for the final check | 19 | done (#63) |
