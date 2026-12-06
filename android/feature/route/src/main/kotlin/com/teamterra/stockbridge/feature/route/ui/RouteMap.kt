@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.feature.route.data.MapFeatures
 import com.teamterra.stockbridge.feature.route.data.RouteDay
+import kotlin.math.hypot
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -50,6 +51,7 @@ import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Point
 
 /** The map's colours, from the theme's tokens (converted once per theme for MapLibre). */
 private data class PinColors(val ink: Int, val paper: Int, val next: Int, val selected: Int, val done: Int, val line: Int)
@@ -151,9 +153,13 @@ fun RouteMap(
                 val screen = map.projection.toScreenLocation(point)
                 val half = touchPx / 2
                 val box = RectF(screen.x - half, screen.y - half, screen.x + half, screen.y + half)
-                val hit = map.queryRenderedFeatures(box, PINS, LABELS).firstNotNullOfOrNull {
-                    it.getStringProperty(MapFeatures.PROP_KEY)
-                }
+                // The pin nearest the finger wins, so a near neighbour never steals a direct tap.
+                val hit = map.queryRenderedFeatures(box, PINS, LABELS).mapNotNull { f ->
+                    val key = f.getStringProperty(MapFeatures.PROP_KEY) ?: return@mapNotNull null
+                    val at = f.geometry() as? Point ?: return@mapNotNull null
+                    val s = map.projection.toScreenLocation(LatLng(at.latitude(), at.longitude()))
+                    key to hypot(s.x - screen.x, s.y - screen.y)
+                }.minByOrNull { it.second }?.first
                 hit?.let { pin(it) }
                 hit != null
             }

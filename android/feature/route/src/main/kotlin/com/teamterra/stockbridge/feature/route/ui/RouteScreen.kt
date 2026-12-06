@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -64,6 +65,7 @@ import com.teamterra.stockbridge.feature.route.data.Visit
 fun RouteScreen(onBack: () -> Unit, onOpenStop: (String) -> Unit, vm: RouteViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     var granted by remember { mutableStateOf(hasLocation(context)) }
     var asked by rememberSaveable { mutableStateOf(false) }
     var dismissed by rememberSaveable { mutableStateOf(false) }
@@ -83,7 +85,7 @@ fun RouteScreen(onBack: () -> Unit, onOpenStop: (String) -> Unit, vm: RouteViewM
         onBack = onBack,
         onSelect = vm::select,
         onOpenStop = onOpenStop,
-        onNavigate = { v -> navigateTo(context, v, context.getString(R.string.rt_no_maps_app, v.address)) },
+        onNavigate = { v -> navigateTo(context, v, resources.getString(R.string.rt_no_maps_app, v.address)) },
         onAllowLocation = {
             launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         },

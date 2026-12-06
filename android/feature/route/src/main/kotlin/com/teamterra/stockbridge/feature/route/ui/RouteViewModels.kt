@@ -60,14 +60,17 @@ constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), RouteUi())
 
     init {
-        // The server shut the stream for this route (the driver was taken off it): read the plan once more. The
-        // server answers 404, which clears the held day and the phone's copy instead of leaving it on screen.
+        // The server shut the stream for this route (the driver was taken off it): drop the day here and on the
+        // phone, then read once more; the server answers 404 unless the route is still this driver's.
         viewModelScope.launch {
             realtime.state
                 .map { it is StreamState.Stopped && it.reason == StopReason.NoAccess }
                 .distinctUntilChanged()
                 .filter { it }
-                .collect { repo.refresh() }
+                .collect {
+                    repo.forgetDay()
+                    repo.refresh()
+                }
         }
     }
 

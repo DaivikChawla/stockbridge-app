@@ -186,6 +186,23 @@ class RouteRepository(
         }
     }
 
+    /**
+     * The server shut this login out of the route: drop the day on screen and on the phone at once, and void any read
+     * still in flight. A read afterwards brings it back only if the server still allows it.
+     */
+    suspend fun forgetDay() {
+        applyLock.withLock {
+            val key = held.value.key ?: return
+            applied = ++started
+            held.update {
+                it.copy(
+                    state = it.state.copy(load = RouteLoad.Ready, plan = null, changes = emptyMap(), fromCache = false, newVersion = null)
+                )
+            }
+            persist(key, null)
+        }
+    }
+
     /** The "Route v3 is in" line was read. The Changed tags stay until the stop is done. */
     fun changeSeen() {
         held.update { it.copy(state = it.state.copy(newVersion = null)) }
