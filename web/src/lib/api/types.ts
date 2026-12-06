@@ -22,6 +22,7 @@ export type CatalogueItem = S["CatalogueItemOut"];
 export type Role = S["UserOut"]["role"];
 export type RoutePlanOut = S["RoutePlanOut"];
 export type StopOut = S["StopOut"];
+export type RouteChangeOut = S["RouteChangeOut"];
 export type Policy = S["Policy"];
 export type ConsentStatus = S["ConsentStatus"];
 export type UserDetail = S["UserDetail"];

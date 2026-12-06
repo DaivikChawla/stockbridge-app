@@ -28,6 +28,13 @@ describe("live invalidations", () => {
       expect(invalidationsFor(type, "r"), type).toContainEqual(qk.plan("r"));
   });
 
+  it("an owner's answer refreshes the delivery plan (a failed stop's new van day waits on it, task c3)", () => {
+    for (const type of ["request.created", "request.answered", "request.updated"] as const) {
+      expect(invalidationsFor(type, "r"), type).toContainEqual(qk.plan("r"));
+      expect(invalidationsFor(type, "r"), type).toContainEqual(["stop-failures", "r"]);
+    }
+  });
+
   it("a consent change refreshes the consent records", () => {
     expect(invalidationsFor("consent.changed", "r")).toContainEqual(qk.consents("r"));
   });

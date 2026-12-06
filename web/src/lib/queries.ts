@@ -86,12 +86,19 @@ export function useCycles(routeId: string | null) {
   });
 }
 
+/**
+ * One cycle with its rounds, moves and offers. A failed stop's new-van-day questions (`reschedule`, task c3) hang off
+ * a move's proposal but are not offers: they are left out here (the book, approvals and the simulate sheet count
+ * offers only) and shown on the delivery view instead.
+ */
 export function useCycle(cycleId: string | undefined) {
   return useQuery({
     queryKey: qk.cycle(cycleId ?? ""),
     enabled: !!cycleId,
-    queryFn: async () =>
-      unwrap(await api.GET("/v1/agent-cycles/{cycle_id}", { params: { path: { cycle_id: cycleId! } } })),
+    queryFn: async () => {
+      const c = unwrap(await api.GET("/v1/agent-cycles/{cycle_id}", { params: { path: { cycle_id: cycleId! } } }));
+      return { ...c, requests: c.requests.filter((r) => r.kind !== "reschedule") };
+    },
   });
 }
 
@@ -144,7 +151,8 @@ export function useSimulateAnswer() {
         }),
       ),
     onSettled: () => {
-      for (const key of [["cycle"], ["cycles"], ["moves"], ["twin"]]) void qc.invalidateQueries({ queryKey: key });
+      for (const key of [["cycle"], ["cycles"], ["moves"], ["twin"], ["route-plan"], ["stop-failures"]])
+        void qc.invalidateQueries({ queryKey: key });
     },
   });
 }
@@ -249,6 +257,8 @@ export type StopFailure = {
   reason: string;
   runOn: string;
   nextVisitOn: string | null;
+  /** Moves whose new van day waits for both owners (task c3). Older rows moved them at once: `rescheduled`. */
+  staged: string[];
   rescheduled: number;
   cancelled: number;
 };
@@ -276,6 +286,7 @@ export function useStopFailures(routeId: string | null) {
             reason: String(d.reason ?? "other"),
             runOn: d.run_on,
             nextVisitOn: typeof d.next_visit_on === "string" ? d.next_visit_on : null,
+            staged: Array.isArray(d.staged) ? d.staged.map(String) : [],
             rescheduled: Array.isArray(d.rescheduled) ? d.rescheduled.length : 0,
             cancelled: Array.isArray(d.cancelled) ? d.cancelled.length : 0,
           },
