@@ -95,7 +95,7 @@ The two parents talk on GitHub issue **#56** ("Autopilot coordination"), so Daiv
 | 29 | Dashboard: documents, what-if, impact, evals | W | none | 28 | done (#64) |
 | 30 | Dashboard polish, plus restyling the p27 shell, sign-in and OG image to v2 | W | none | 29 | done (#67) |
 | c3 | **Failed stop needs owner approval.** A failed stop records at once, but the new van date is staged and committed only after both owners say yes (AGENTS.md §5). Raised by A in #56. | W | none | 30 | done (#69) |
-| c4 | **c3 follow-ups.** Stale legs on the failed day, the /delivery "waiting for owners" line, one list of shop-app request kinds, move events scoped per shop (minimal data). | W | none | c3 | pr #70 |
+| c4 | **c3 follow-ups.** Stale legs on the failed day, the /delivery "waiting for owners" line, one list of shop-app request kinds, move events scoped per shop (minimal data). | W | none | c3 | done (#70) |
 | 18 | Android foundation: bundle Anek and Kalam, launcher icons (shop haldi tile, delivery white tile) | A | Parv's laptop set up (HUMAN_NEEDED) | none | done (#58) |
 | 19 | Shop: onboarding, consent, language | A | emulator; S24 for the final check | 18 | done (#62) |
 | 20 | Shop: Auto counter mode | A | emulator; S24 for the final check | 19 | done (#63) |
