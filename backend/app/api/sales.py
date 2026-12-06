@@ -18,7 +18,7 @@ from app.api.stock import _cursor
 from app.authz import HELPER, Principal, principal, sees_shop
 from app.errors import ApiError, not_found, responses
 from app.models.base import utcnow
-from app.models.tables import AppUser, PaymentEvent, Sale, SaleEdit, SaleLine, Shop
+from app.models.tables import AppUser, KhataEntry, PaymentEvent, Sale, SaleEdit, SaleLine, Shop
 from app.schemas import SaleEditOut, SaleLineOut, SaleOut, SalePage
 
 EDIT_WINDOW = timedelta(minutes=10)  # a saved or cash bill can be changed this long after it was made (task 21)
@@ -51,6 +51,7 @@ async def _out(p: Principal, sales: list[Sale], *, history: bool = False) -> lis
     edits: dict[uuid.UUID, list[SaleEdit]] = {i: [] for i in ids}
     apps: dict[uuid.UUID, str] = {}
     helpers: set[uuid.UUID] = set()
+    khata: set = set()
     if ids:
         ses = p.session
         for ln in (await ses.exec(select(SaleLine).where(col(SaleLine.sale_id).in_(ids)).order_by(SaleLine.id))).all():
@@ -61,6 +62,7 @@ async def _out(p: Principal, sales: list[Sale], *, history: bool = False) -> lis
         for sid, app in (await ses.exec(select(PaymentEvent.sale_id, PaymentEvent.upi_app)
                                         .where(col(PaymentEvent.sale_id).in_(ids)))).all():
             apps[sid] = app  # type: ignore[index]
+        khata = set((await ses.exec(select(KhataEntry.sale_id).where(col(KhataEntry.sale_id).in_(ids)))).all())
         makers = {s.created_by_user_id for s in sales}
         helpers = set((await ses.exec(select(AppUser.id).where(col(AppUser.id).in_(makers),
                                                                 AppUser.role == HELPER))).all())
@@ -76,7 +78,7 @@ async def _out(p: Principal, sales: list[Sale], *, history: bool = False) -> lis
             lines=[SaleLineOut.model_validate(ln) for ln in lines[s.id]],
             version=s.version, created_at=s.created_at, settled_at=s.settled_at,
             captured_by="helper" if s.created_by_user_id in helpers else "owner",
-            upi_app=apps.get(s.id), taps=s.taps, editable=editable, editable_until=until,
+            upi_app=apps.get(s.id), taps=s.taps, on_khata=s.id in khata, editable=editable, editable_until=until,
             edits=[SaleEditOut(at=e.at, editor_role="helper" if e.editor_role == HELPER else "owner",
                                before=[SaleLineOut(item_id=b["item_id"], qty=b["qty"],
                                                    unit_price_paise=b["unit_price_paise"], heard=None)

@@ -248,7 +248,7 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
         raise ApiError(422, "khata_needs_cash", "Only a bill not paid by UPI can go on khata")
     # Captured data needs its consent, checked here (before a replay is returned) and again under the route lock:
     # spoken words need the microphone consent, a payment from an alert the notification consent (task 21).
-    kinds = manual_sale_consents(body)
+    kinds = manual_sale_consents(body, get_settings().demo_mode)
     for kind in kinds:
         await cf.require_consent(p.session, shop.id, kind)
     cat = await cf.load_catalogue(p.session, p.distributor_id)
@@ -270,8 +270,6 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
 
     async def mutate(route: Route) -> tuple[SaleOut, list[EventDraft]]:
         s = p.session
-        for kind in kinds:
-            await cf.require_consent(s, shop.id, kind)
         pay = None
         if body.payment_id or body.notification_hash:
             q = select(PaymentEvent).where(PaymentEvent.shop_id == shop.id)
@@ -284,6 +282,9 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
                 raise ApiError(409, "payment_used", "This payment is already on a bill")
             if pay is not None and pay.amount_paise != body.paid_paise:
                 raise ApiError(422, "payment_amount_differs", "paid_paise is not this payment's amount")
+            # The label on the request is not proof: a real UPI payment needs the alerts consent whatever it says.
+            if pay is not None and pay.upi_app != "simulated" and "notification_access" not in kinds:
+                await cf.require_consent(s, shop.id, "notification_access")
         sale = cf.new_sale(p, shop, mode="manual", parser=parser, paid=body.paid_paise, source=body.payment_source,
                            key=idempotency_key or uuid.uuid4(), created=body.client_created_at)
         events = await cf.write_bill(s, route, sale, res, lines)
@@ -304,12 +305,18 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
                              source="tap", created_by_user_id=p.id))
         return await sale_out(p, sale), events
 
-    return await route_write(request, p, shop.route_id, mutate, idem, status_code=201)
+    async def consent_now() -> None:
+        # Under the route lock, before a stored response is returned or anything is written.
+        for kind in kinds:
+            await cf.require_consent(p.session, shop.id, kind)
+
+    return await route_write(request, p, shop.route_id, mutate, idem, status_code=201, guard=consent_now)
 
 
-def manual_sale_consents(body: ManualSaleIn) -> list[str]:
-    """The consents a Manual bill's captured data needs. Typed demo words (`simulated_upi`) capture nothing."""
-    if body.payment_source == "simulated_upi":
+def manual_sale_consents(body: ManualSaleIn, demo_mode: bool) -> list[str]:
+    """The consents a Manual bill's captured data needs. Only in demo mode do typed words with a Simulated amount
+    (`simulated_upi`) count as capturing nothing; a referenced payment is checked for what it really is."""
+    if body.payment_source == "simulated_upi" and demo_mode:
         return []
     kinds = []
     if body.text is not None:

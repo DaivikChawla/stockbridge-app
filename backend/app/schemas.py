@@ -338,6 +338,7 @@ class SaleOut(Out):
                                                     "was captured (Auto, Manual, or by the counter helper)")
     upi_app: str | None = Field(None, description="The UPI app of the payment on this bill, if any")
     taps: int = Field(0, description="How many one-tap answers this bill needed")
+    on_khata: bool = Field(False, description="The customer took it on credit (a khata entry is tied to this bill)")
     editable: bool = Field(False, description="Whether `POST /sales/{id}/edit` accepts a change now")
     editable_until: Utc | None = Field(None, description="When the edit window closes; null when the bill can't be "
                                        "changed, or (a flagged bill) can be fixed at any time")

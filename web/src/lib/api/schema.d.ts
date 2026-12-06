@@ -3109,6 +3109,12 @@ export interface components {
              */
             taps: number;
             /**
+             * On Khata
+             * @description The customer took it on credit (a khata entry is tied to this bill)
+             * @default false
+             */
+            on_khata: boolean;
+            /**
              * Editable
              * @description Whether `POST /sales/{id}/edit` accepts a change now
              * @default false

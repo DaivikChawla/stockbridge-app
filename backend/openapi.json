@@ -11565,6 +11565,12 @@
             "description": "How many one-tap answers this bill needed",
             "default": 0
           },
+          "on_khata": {
+            "type": "boolean",
+            "title": "On Khata",
+            "description": "The customer took it on credit (a khata entry is tied to this bill)",
+            "default": false
+          },
           "editable": {
             "type": "boolean",
             "title": "Editable",

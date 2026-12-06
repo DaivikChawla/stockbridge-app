@@ -24,7 +24,7 @@ from app.api.sales import _out, edit_window
 from app.authz import Principal, principal
 from app.errors import ApiError, not_found, responses
 from app.models.base import utcnow
-from app.models.tables import AuditEvent, KhataEntry, Lot, Route, Sale, SaleEdit, SaleLine, StockCount
+from app.models.tables import AuditEvent, Batch, KhataEntry, Lot, Route, Sale, SaleEdit, SaleLine, StockCount
 from app.schemas import SaleEditIn, SaleOut, TopItemOut
 from app.writes import EventDraft, IdempotencyKey, begin_idempotent, body_hash, route_write
 from capture import checksum
@@ -120,6 +120,7 @@ async def edit_sale(request: Request, sale_id: uuid.UUID, body: SaleEditIn, idem
             raise ApiError(409, "on_khata", "This bill is on khata; its total can't change here")
         old = list((await s.exec(select(SaleLine).where(SaleLine.sale_id == fresh.id)
                                  .order_by(SaleLine.id))).all())
+        await _not_counted_since(s, fresh, {ln.item_id for ln in old} | {i.item_id for i in body.items})
         returned = await _give_back(s, fresh, old, now)
         before = [{"item_id": ln.item_id, "qty": ln.qty, "unit_price_paise": ln.unit_price_paise} for ln in old]
         before_total, before_status = fresh.total_paise, fresh.status
@@ -151,18 +152,24 @@ async def edit_sale(request: Request, sale_id: uuid.UUID, body: SaleEditIn, idem
     return await route_write(request, p, shop.route_id, mutate, idem)
 
 
+async def _not_counted_since(s, sale: Sale, items: set[str]) -> None:
+    """Refused if any of this shop's lots of the bill's items, before or after the change, was counted since the bill
+    was made: the count already holds the truth, so giving units back would invent stock and taking them again (a
+    flagged bill being fixed, or a new item) would take them twice. A person reconciles it from Stock."""
+    since = sale.settled_at or sale.created_at
+    counted = (await s.exec(
+        select(StockCount.id).join(Lot, Lot.id == StockCount.lot_id).join(Batch, Batch.id == Lot.batch_id)
+        .where(Lot.shop_id == sale.shop_id, col(Batch.item_id).in_(items), StockCount.status == "applied",
+               StockCount.created_at > since))).first()
+    if counted is not None:
+        raise ApiError(409, "stock_counted", "The shelf was counted after this bill; it can't be changed here")
+
+
 async def _give_back(s, sale: Sale, old: list[SaleLine], now: datetime) -> list[uuid.UUID]:
-    """Put a settled bill's units back on the lots they came from, in lot id order. Refused if the shelf was counted
-    after the bill was settled: the count already holds the truth, and giving units back would invent stock."""
+    """Put a settled bill's units back on the lots they came from, in lot id order."""
     took = sorted({ln.lot_id for ln in old if ln.lot_id is not None})
     if not took:
         return []
-    since = sale.settled_at or sale.created_at
-    counted = (await s.exec(select(StockCount.id).where(col(StockCount.lot_id).in_(took),
-                                                         StockCount.status == "applied",
-                                                         StockCount.created_at > since))).first()
-    if counted is not None:
-        raise ApiError(409, "stock_counted", "The shelf was counted after this bill; it can't be changed here")
     lots = {lot.id: lot for lot in (await s.exec(select(Lot).where(col(Lot.id).in_(took)).order_by(Lot.id)
                                                  .with_for_update())).all()}
     for ln in old:

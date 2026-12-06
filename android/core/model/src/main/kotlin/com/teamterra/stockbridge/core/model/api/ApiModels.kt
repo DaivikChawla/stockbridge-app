@@ -1006,6 +1006,10 @@ data class SaleOut(
      */
     @SerialName("taps") val taps: Int = 0,
     /**
+     * The customer took it on credit (a khata entry is tied to this bill)
+     */
+    @SerialName("on_khata") val onKhata: Boolean = false,
+    /**
      * Whether `POST /sales/{id}/edit` accepts a change now
      */
     @SerialName("editable") val editable: Boolean = false,

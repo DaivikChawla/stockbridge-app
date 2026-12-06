@@ -243,3 +243,38 @@ async def test_since_keeps_only_recent_bills(client, login, seeded):
     past = (datetime.now(UTC) - timedelta(minutes=5)).isoformat()
     r = await client.get("/v1/sales", headers=h, params={"shop_id": str(SHARMA), "since": past})
     assert len(r.json()["items"]) >= 1
+
+
+async def test_a_real_payment_labelled_simulated_still_needs_the_alerts_consent(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    waiting = (await pay(client, h, 1000)).json()  # a real (phonepe) payment, nothing heard
+    async with sessionmaker()() as s:
+        await s.exec(update(Consent).where(Consent.shop_id == SHARMA, Consent.kind == "notification_access")  # type: ignore[call-overload]
+                     .values(revoked_at=datetime.now(UTC)))
+        await s.commit()
+    r = await manual(client, h, [("lays_10", 1)], paid=1000, source="simulated_upi", payment_id=waiting["payment_id"])
+    assert r.status_code == 403 and r.json()["code"] == "consent_missing"
+
+
+async def test_fixing_a_flagged_bill_after_the_shelf_was_counted_is_refused(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    flagged = (await manual(client, h, [("horlicks_500", 1)], paid=99900)).json()
+    assert flagged["status"] == "flagged"
+    lot = await horlicks_lot()
+    async with sessionmaker()() as s:
+        row = await s.get(Lot, lot)
+        s.add(StockCount(distributor_id=row.distributor_id, shop_id=SHARMA, lot_id=lot, counted_qty=row.qty,
+                         system_qty=row.qty, observed_at=datetime.now(UTC), status="applied",
+                         counted_by_user_id=await owner_id()))
+        await s.commit()
+    r = await edit(client, h, flagged, [("horlicks_500", 1)])
+    assert r.status_code == 409 and r.json()["code"] == "stock_counted"
+
+
+async def test_a_khata_bill_says_so(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    r = await manual(client, h, [("lays_10", 1)], source="cash", owner_confirmed=True, confirmed_total_paise=1000,
+                     khata_label="Lakshmi")
+    assert r.json()["on_khata"] is True
+    plain = await manual(client, h, [("lays_10", 1)], source="cash", owner_confirmed=True)
+    assert plain.json()["on_khata"] is False
