@@ -18,6 +18,7 @@ from sqlmodel import col, select
 from agent import khata as khata_rules
 from agent import reorder as reorder_rules
 from agent.rules import next_visit
+from app import capture_flow as cf
 from app.agent.service import load_route_twin
 from app.api.agent import shop_for_own_data
 from app.authz import ADMIN, OFFICE, OWNER, Principal, get_route, principal
@@ -30,6 +31,7 @@ from app.schemas_agent import (
     KhataCreate,
     KhataEntryOut,
     KhataHeard,
+    KhataParsed,
     ReorderOut,
     ReorderPage,
     ReorderSend,
@@ -43,9 +45,13 @@ router = APIRouter(prefix="/v1")
 # ---------------------------------------------------------------- reorder
 
 
-def _reorder_out(r: ReorderSuggestion) -> ReorderOut:
-    return ReorderOut(id=r.id, shop_id=r.shop_id, for_on=r.for_on, lines=r.lines, budget_left_paise=r.budget_left_paise,
-                      total_paise=sum(ln["amount_paise"] for ln in r.lines), status=r.status, created_at=r.created_at)
+def _reorder_out(r: ReorderSuggestion, office: bool = False) -> ReorderOut:
+    total = sum(ln["amount_paise"] for ln in r.lines)
+    # A take-back line's lot is another shop's: only the office sees which one (minimal data).
+    lines = r.lines if office else [{**ln, "lot_id": None} for ln in r.lines]
+    return ReorderOut(id=r.id, shop_id=r.shop_id, for_on=r.for_on, lines=lines, budget_left_paise=r.budget_left_paise,
+                      total_paise=total, status=r.status, created_at=r.created_at,
+                      over_budget_paise=max(0, total - r.budget_left_paise) if r.status == "sent" else 0)
 
 
 @router.post("/shops/{shop_id}/reorder-suggestions", response_model=ReorderOut, status_code=status.HTTP_201_CREATED,
@@ -76,7 +82,7 @@ async def create_reorder(shop_id: uuid.UUID, request: Request, idempotency_key: 
                                     "reason": ln.reason} for ln in lines])
     p.session.add(row)
     await p.session.flush()
-    out = _reorder_out(row)
+    out = _reorder_out(row, p.role in OFFICE)
     await commit_idempotent(p, idem, out, 201)
     return out
 
@@ -87,7 +93,7 @@ async def list_reorders(shop_id: uuid.UUID, p: Principal = Depends(principal)) -
     shop = await shop_for_own_data(p, shop_id)
     rows = (await p.session.exec(select(ReorderSuggestion).where(ReorderSuggestion.shop_id == shop.id)
                                  .order_by(col(ReorderSuggestion.created_at).desc()).limit(20))).all()
-    return ReorderPage(items=[_reorder_out(r) for r in rows])
+    return ReorderPage(items=[_reorder_out(r, p.role in OFFICE) for r in rows])
 
 
 @router.get("/routes/{route_id}/reorders", response_model=ReorderPage, operation_id="list_route_reorders",
@@ -101,7 +107,7 @@ async def route_reorders(route_id: uuid.UUID, status_: str = Query("sent", alias
     rows = (await p.session.exec(select(ReorderSuggestion).join(Shop, Shop.id == ReorderSuggestion.shop_id).where(
         Shop.route_id == route_id, ReorderSuggestion.status == status_)
         .order_by(col(ReorderSuggestion.updated_at).desc()).limit(200))).all()
-    return ReorderPage(items=[_reorder_out(r) for r in rows])
+    return ReorderPage(items=[_reorder_out(r, office=True) for r in rows])
 
 
 @router.post("/reorder-suggestions/{suggestion_id}/send", response_model=ReorderOut, operation_id="send_reorder",
@@ -109,7 +115,9 @@ async def route_reorders(route_id: uuid.UUID, status_: str = Query("sent", alias
 async def send_reorder(suggestion_id: uuid.UUID, body: ReorderSend, request: Request,
                        idempotency_key: IdempotencyKey = None, p: Principal = Depends(principal)) -> ReorderOut:
     """The owner sends the (edited) order to the distributor. Lines are the suggested items with the owner's
-    quantities (0 drops a line). Nothing is ordered before this; over the weekly budget → 409."""
+    quantities (0 drops a line). Nothing is ordered before this. Over the weekly budget → 409 `over_budget`, unless
+    the owner explicitly chose "Send anyway" for exactly this overage (`over_budget_accepted_paise`); the overspend
+    is then recorded in the audit row. An all-zero order → 422."""
     row = await p.session.get(ReorderSuggestion, suggestion_id)
     if row is None or row.distributor_id != p.distributor_id:
         raise not_found("suggestion")
@@ -146,21 +154,38 @@ async def send_reorder(suggestion_id: uuid.UUID, body: ReorderSend, request: Req
             new_lines.append({**ln, "qty": q, "amount_paise": q * ln["unit_price_paise"], "source": "fresh",
                               "lot_id": None})
     total = sum(ln["amount_paise"] for ln in new_lines)
-    ok = (await p.session.exec(update(Shop).where(
-        Shop.id == shop.id, Shop.spent_this_week_paise + total <= Shop.weekly_budget_paise).values(
-        spent_this_week_paise=Shop.spent_this_week_paise + total, version=Shop.version + 1,
-        updated_at=utcnow()))).rowcount
-    if not ok:
+    if total == 0:
+        raise ApiError(422, "validation_error", "Order at least one pack", "every line is 0")
+    # The shop row is locked while the budget is checked and spent, so two sends (or a send and the agent's own
+    # conditional update for a move) can't both pass on the same rupees.
+    locked = (await p.session.exec(select(Shop).where(Shop.id == shop.id).with_for_update()
+                                   .execution_options(populate_existing=True))).one()
+    # One sent order per shop and van day. Checked under the shop lock that every send takes, so a second
+    # suggestion for the same day (after a lost answer) can never be sent and charged as well.
+    other = (await p.session.exec(select(ReorderSuggestion.id).where(
+        ReorderSuggestion.shop_id == shop.id, ReorderSuggestion.for_on == fresh.for_on,
+        ReorderSuggestion.status == "sent", ReorderSuggestion.id != fresh.id))).first()
+    if other is not None:
+        await p.session.rollback()
+        raise ApiError(409, "already_sent", "This van day's order was already sent", str(other))
+    left = max(0, locked.weekly_budget_paise - locked.spent_this_week_paise)
+    over = max(0, total - left)
+    # The owner's yes covers exactly the overage the dialog showed; any other overage needs a fresh yes.
+    if over > 0 and over != body.over_budget_accepted_paise:
         await p.session.rollback()
         raise ApiError(409, "over_budget", "This order is over this week's budget",
-                       "Lower a quantity, or raise the weekly budget in settings.")
+                       f"over by {over} paise. Lower a quantity, or accept the overage (over_budget_accepted_paise).")
+    await p.session.exec(update(Shop).where(Shop.id == shop.id).values(
+        spent_this_week_paise=Shop.spent_this_week_paise + total, version=Shop.version + 1, updated_at=utcnow()))
     edited = new_lines != fresh.lines
+    fresh.budget_left_paise = left  # what this order was checked against, so over_budget_paise reads true
     fresh.lines, fresh.status = new_lines, "sent"
     fresh.version, fresh.updated_at = fresh.version + 1, utcnow()
     p.session.add(fresh)
     audit(p.session, p.distributor_id, p.id, "reorder.sent", "reorder_suggestion", fresh.id,
-          {"shop_id": shop.id, "total_paise": total, "edited": edited, "lines": len(new_lines)})
-    out = _reorder_out(fresh)
+          {"shop_id": shop.id, "total_paise": total, "edited": edited, "lines": len(new_lines),
+           "over_budget": bool(over), "over_paise": over})
+    out = _reorder_out(fresh, p.role in OFFICE)
     await commit_idempotent(p, idem, out, 200)
     return out
 
@@ -177,16 +202,33 @@ async def _khata_shop(p: Principal, shop_id: uuid.UUID) -> Shop:
 
 @router.get("/shops/{shop_id}/khata", response_model=KhataBook, operation_id="get_khata", tags=["khata"],
             responses=responses(401, 404))
-async def get_khata(shop_id: uuid.UUID, p: Principal = Depends(principal)) -> KhataBook:
-    """The udhaar book: entries (newest first) and what each customer owes."""
+async def get_khata(shop_id: uuid.UUID, customer: str | None = Query(None, max_length=60,
+                                                                      description="Only this customer's entries"),
+                    p: Principal = Depends(principal)) -> KhataBook:
+    """The udhaar book: entries (newest first, at most 200; pass `customer` for one customer's ledger) and what
+    each customer owes, with the date the current due started."""
     shop = await _khata_shop(p, shop_id)
     rows = (await p.session.exec(select(KhataEntry).where(KhataEntry.shop_id == shop.id)
                                  .order_by(col(KhataEntry.noted_at).desc(), col(KhataEntry.id).desc()))).all()
+    return khata_book(rows, customer)
+
+
+def khata_book(rows: list[KhataEntry], customer: str | None = None) -> KhataBook:
+    """Balances and dues from every entry (newest first in `rows`). Pure, so the math is tested on its own."""
     bal: dict[str, int] = {}
-    for r in rows:
-        bal[r.customer_label] = bal.get(r.customer_label, 0) + r.amount_paise
-    balances = [KhataBalance(customer_label=k, balance_paise=v) for k, v in sorted(bal.items(), key=lambda kv: -kv[1])]
-    return KhataBook(entries=[KhataEntryOut.model_validate(r) for r in rows[:200]], balances=balances,
+    since: dict[str, object] = {}
+    for r in reversed(rows):  # oldest first: the due starts again each time the balance goes above zero
+        before = bal.get(r.customer_label, 0)
+        after = before + r.amount_paise
+        bal[r.customer_label] = after
+        if after <= 0:
+            since[r.customer_label] = None
+        elif before <= 0:
+            since[r.customer_label] = r.noted_at
+    balances = [KhataBalance(customer_label=k, balance_paise=v, since=since.get(k) if v > 0 else None)
+                for k, v in sorted(bal.items(), key=lambda kv: (-kv[1], kv[0]))]
+    shown = [r for r in rows if customer is None or r.customer_label == customer.strip()]
+    return KhataBook(entries=[KhataEntryOut.model_validate(r) for r in shown[:200]], balances=balances,
                      total_due_paise=sum(max(0, v) for v in bal.values()))
 
 
@@ -212,8 +254,22 @@ async def add_khata(shop_id: uuid.UUID, body: KhataCreate, request: Request, ide
     shop = await _khata_shop(p, shop_id)
     if body.amount_paise == 0:
         raise ApiError(422, "validation_error", "Check the request", "amount_paise can't be 0")
-    return await _add_khata(p, request, shop, body.customer_label, body.amount_paise, "tap", body.noted_at,
+    return await _add_khata(p, request, shop, body.customer_label, body.amount_paise, body.source, body.noted_at,
                             idempotency_key, body_hash(body.model_dump_json()))
+
+
+@router.post("/shops/{shop_id}/khata/parse", response_model=KhataParsed, operation_id="parse_khata_words",
+             tags=["khata"], responses=responses(401, 403, 404, 422))
+async def parse_khata(shop_id: uuid.UUID, body: KhataHeard, p: Principal = Depends(principal)) -> KhataParsed:
+    """Read what the owner said ("Sharma ji 120 udhaar") back as a name and an amount. Writes nothing and keeps
+    nothing: the app shows it, and the owner's tap saves it with `POST /khata` (`source="voice"`). Needs the shop's
+    live microphone consent. 422 `not_understood` when the name or amount is missing."""
+    shop = await _khata_shop(p, shop_id)
+    await cf.require_consent(p.session, shop.id, "microphone")
+    line = khata_rules.parse(body.text)
+    if line is None:
+        raise ApiError(422, "not_understood", "Say the name and the amount", "e.g. 'Sharma ji 120 udhaar'")
+    return KhataParsed(customer_label=line.customer_label, amount_paise=line.amount_rupees * 100)
 
 
 @router.post("/shops/{shop_id}/khata/heard", response_model=KhataEntryOut, status_code=status.HTTP_201_CREATED,
@@ -221,8 +277,11 @@ async def add_khata(shop_id: uuid.UUID, body: KhataCreate, request: Request, ide
 async def add_khata_heard(shop_id: uuid.UUID, body: KhataHeard, request: Request,
                           idempotency_key: IdempotencyKey = None, p: Principal = Depends(principal)) -> KhataEntryOut:
     """Add an entry from what the owner said ("Sharma ji 120 udhaar", "Sharma ji ne 50 diye"). The text is
-    parsed by rules and not stored. 422 `not_understood` when the name or amount is missing."""
+    parsed by rules and not stored. Needs the shop's live microphone consent (403 `consent_missing`). 422
+    `not_understood` when the name or amount is missing."""
     shop = await _khata_shop(p, shop_id)
+    # The words came from the microphone: the shop's microphone consent must be live now (like the counter).
+    await cf.require_consent(p.session, shop.id, "microphone")
     line = khata_rules.parse(body.text)
     if line is None:
         raise ApiError(422, "not_understood", "Say the name and the amount", "e.g. 'Sharma ji 120 udhaar'")

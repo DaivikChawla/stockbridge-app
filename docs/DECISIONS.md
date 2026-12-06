@@ -449,3 +449,42 @@ Left on purpose:
 - Task 26 adds confirm and failed-stop actions on top of `Visit.stopId` (the latest row) and can keep the same re-read rule.
 - The item name for biscuits reads "Good Day ₹20 pack": that is the pack variant printed on the pack, from the catalogue, not a price shown to the driver. Daivik may still prefer a name without ₹.
 - Not checked on a real phone yet: GPS in the van, sunlight contrast, the map at 120 Hz (S24, HUMAN item).
+
+## ADR-033: The shop's own stock view, weekly report, exact budget override and khata read-back (task 23)
+**Status.** Decided by the autopilot on 7 Dec (ADR-022). No migration (Alembic head stays 0008). The API change is additive:
+- `GET /v1/shops/{id}/stock` and `GET /v1/shops/{id}/weekly-report`;
+- `POST /v1/shops/{id}/khata/parse`;
+- `?customer=` on khata;
+- new fields: `ReorderOut.over_budget_paise`, `ReorderSend.over_budget_accepted_paise`, `KhataCreate.source`, `KhataBalance.since`, `KhataEntryOut.sale_id`.
+
+Plan and reviews: `docs/reviews/2026-12-06-p23-plan.md`, `2026-12-07-p23-plan-decision.md`, `2026-12-07-p23-pr-decision.md`.
+
+**Context.** The shop app needs its own shelf by urgency with each batch's fate, a daily expiry alert, khata by voice or tap, a weekly order that can't pass the budget by accident, and a weekly report. The distributor's twin covers the whole route; a shop must never see another shop's sales.
+
+**Decision.**
+1. **The shop's stock is read from a twin of that shop alone.** `GET /shops/{id}/stock` builds a `RouteTwin` from this shop's lots and its own 14-day selling rates.
+   - Fates follow the agent: `claim`, `will_expire`, `cutting_close`, `sells_in_time`. With no sales history the fate is null, never guessed.
+   - The owner and a counter helper see rates, fates, waiting offers and claims. A JanAI Café helper sees the shelf and batches only, for the stock count.
+   - Lot ids are stripped from reorder lines for shop roles.
+2. **The over-budget override is exact.** A send over the budget is refused (409 `over_budget`) unless `over_budget_accepted_paise` equals the overage, computed under a row lock on the shop. The owner's "Send anyway" dialog shows that amount. The overspend goes on the audit row.
+   - At most one sent order per shop and van day, checked under the same shop lock (409 `already_sent`, naming the sent order).
+   - A retry of the same order keeps its idempotency key.
+   - A van day's order that is already sent opens as its receipt.
+   - Orders never go through the outbox: a money step waits for the owner on screen.
+3. **Voice khata is read back before it is saved.** `/khata/parse` turns the words into a name and an amount and writes nothing; it needs the microphone consent. The owner's tap saves the entry with `source="voice"`.
+4. **A bill edited after it went on khata adds a linked adjustment** for the difference (the same customer, `sale_id` set). This replaces the old 409 `on_khata`. The app shows it as "Bill changed", not as a payment.
+5. **The weekly report is the owner's alone.** It covers sales, bills, UPI, cash and khata counted apart, 7 days, top and slow items, documents saved from expiring, taps and flags, and one suggestion. It is labelled synthetic while the sales are seeded, and "Simulated" when any bill was paid by simulated UPI (`simulated`). It is shared as a fixed-size image through a FileProvider.
+6. **The daily expiry alert is a local WorkManager job** around 9:00 shop time, for the signed-in owner only. It lists will-expire and claim items due within 7 days. Its link `stockbridge://shop/{id}/stock/expiring` opens the Stock list on Expiring.
+
+**Consequences.**
+- Task 24 can build on `/stock` for the counter's "running low" hints.
+- Open P1s are listed in `docs/reviews/2026-12-07-p23-pr-decision.md`:
+  - an alert for shops with no history;
+  - a report week with zero bills;
+  - a retryable receipt lookup;
+  - a retention window for shared images.
+- Not checked on a real phone yet (S24, HUMAN):
+  - voice khata in shop noise;
+  - the 9:00 alert on a locked phone;
+  - sharing the report to WhatsApp;
+  - haptics.

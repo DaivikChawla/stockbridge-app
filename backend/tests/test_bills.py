@@ -130,9 +130,23 @@ async def test_cash_confirms_the_total_shown_and_khata_is_one_command(client, lo
     assert any(e["customer_label"] == "Ramesh" and e["amount_paise"] == 2800 for e in book["entries"])
     async with sessionmaker()() as s:
         assert (await s.exec(select(KhataEntry).where(KhataEntry.sale_id == uuid.UUID(sale["id"])))).one()
-    # A khata bill's total can't change by an edit (no balance adjustment yet).
+    # A khata bill's total may change (task 23, ADR-028 follow-up): the difference goes on the customer's khata as
+    # its own line linked to the bill, so Ramesh owes the new total. The first line is never rewritten.
     r = await edit(client, h, sale, [("tata_salt_1kg", 2)], owner_confirmed=True, confirmed_total_paise=5600)
-    assert r.status_code == 409 and r.json()["code"] == "on_khata"
+    assert r.status_code == 200, r.text
+    book = (await client.get(f"/v1/shops/{SHARMA}/khata", headers=h)).json()
+    assert {b["customer_label"]: b["balance_paise"] for b in book["balances"]}["Ramesh"] == 5600
+    async with sessionmaker()() as s:
+        lines = (await s.exec(select(KhataEntry).where(KhataEntry.sale_id == uuid.UUID(sale["id"]))
+                              .order_by(KhataEntry.created_at))).all()
+        assert [ln.amount_paise for ln in lines] == [2800, 2800]
+    # Back down to one pack: a line of minus ₹28; the balance follows the bill again.
+    r = await edit(client, h, r.json(), [("tata_salt_1kg", 1)], owner_confirmed=True, confirmed_total_paise=2800)
+    assert r.status_code == 200, r.text
+    book = (await client.get(f"/v1/shops/{SHARMA}/khata?customer=Ramesh", headers=h)).json()
+    assert {b["customer_label"]: b["balance_paise"] for b in book["balances"]}["Ramesh"] == 2800
+    assert [e["amount_paise"] for e in book["entries"]] == [-2800, 2800, 2800]
+    assert all(e["sale_id"] == sale["id"] for e in book["entries"])
 
 
 async def test_edit_a_saved_upi_bill_moves_stock_back_and_keeps_the_trail(client, login, seeded):

@@ -76,7 +76,8 @@ async def edit_sale(request: Request, sale_id: uuid.UUID, body: SaleEditIn, idem
     A UPI bill keeps its amount paid: the new items must add up to it (422 `does_not_add_up`), except that a flagged
     bill may stay flagged. A cash bill takes the new total the owner confirmed (`confirmed_total_paise`). 409:
     `version_conflict` (changed meanwhile), `edit_window_closed`, `not_editable` (needs an answer or voided),
-    `on_khata` (a khata bill's total can't change yet), `stock_counted` (the shelf was counted since)."""
+    `stock_counted` (the shelf was counted since). A cash bill on khata may change its total: the difference is
+    added to the customer's khata as a line linked to the bill."""
     sale = await p.session.get(Sale, sale_id)
     if sale is None or sale.distributor_id != p.distributor_id:
         raise not_found("sale")
@@ -115,9 +116,11 @@ async def edit_sale(request: Request, sale_id: uuid.UUID, body: SaleEditIn, idem
             if res.status != "match" and fresh.status == "saved":
                 raise ApiError(422, "does_not_add_up", "These items don't add up to the amount paid",
                                f"items {res.heard_total} paise, paid {fresh.paid_paise} paise")
-        khata = (await s.exec(select(KhataEntry.id).where(KhataEntry.sale_id == fresh.id))).first()
-        if khata is not None and res.heard_total != fresh.total_paise:
-            raise ApiError(409, "on_khata", "This bill is on khata; its total can't change here")
+        # A cash bill on khata: the customer owes the new total. The change goes in as its own linked line (the
+        # ledger is corrected by a new entry, never by rewriting an old one), in this same transaction.
+        khata = (await s.exec(select(KhataEntry).where(KhataEntry.sale_id == fresh.id)
+                              .order_by(col(KhataEntry.created_at)))).first()
+        khata_change = res.heard_total - fresh.total_paise if khata is not None else 0
         old = list((await s.exec(select(SaleLine).where(SaleLine.sale_id == fresh.id)
                                  .order_by(SaleLine.id))).all())
         await _not_counted_since(s, fresh, {ln.item_id for ln in old} | {i.item_id for i in body.items})
@@ -137,6 +140,10 @@ async def edit_sale(request: Request, sale_id: uuid.UUID, body: SaleEditIn, idem
                                                   "reason": "sale_edit"}))
             else:
                 taken.payload["lot_ids"] = list(dict.fromkeys([*returned, *taken.payload["lot_ids"]]))
+        if khata is not None and khata_change != 0:
+            s.add(KhataEntry(distributor_id=p.distributor_id, shop_id=fresh.shop_id,
+                             customer_label=khata.customer_label, amount_paise=khata_change, sale_id=fresh.id,
+                             noted_at=now, source="tap", created_by_user_id=p.id))
         s.add(SaleEdit(distributor_id=p.distributor_id, sale_id=fresh.id, shop_id=fresh.shop_id,
                        editor_user_id=p.id, editor_role=p.role, at=now, before=before,
                        before_total_paise=before_total, before_status=before_status,

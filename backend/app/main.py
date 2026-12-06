@@ -29,6 +29,7 @@ from app.api import (
     org,
     sales,
     shopbooks,
+    shopview,
     speech,
     stock,
     twin,
@@ -87,7 +88,7 @@ def create_app() -> FastAPI:
                   servers=[{"url": "/", "description": "This server"}])
     errors.install(app)
     for module in (auth, org, stock, consents, sales, counter, bills, speech, devices, agent, delivery, messages, documents,
-                   shopbooks, twin, whatif, evals, demo, routes):
+                   shopbooks, shopview, twin, whatif, evals, demo, routes):
         app.include_router(module.router)
     app.include_router(legacy.router)
     return app

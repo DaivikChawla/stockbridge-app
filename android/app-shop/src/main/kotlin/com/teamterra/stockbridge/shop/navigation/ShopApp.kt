@@ -41,13 +41,16 @@ import com.teamterra.stockbridge.core.ui.CatalogueScreen
 import com.teamterra.stockbridge.core.ui.ConnectionStatus
 import com.teamterra.stockbridge.core.ui.LinkRow
 import com.teamterra.stockbridge.core.ui.NavItem
-import com.teamterra.stockbridge.core.ui.PlaceholderScreen
 import com.teamterra.stockbridge.core.ui.SbNavigationBar
 import com.teamterra.stockbridge.core.ui.SbTopBar
 import com.teamterra.stockbridge.core.ui.SettingsScreen
 import com.teamterra.stockbridge.core.ui.ShellViewModel
 import com.teamterra.stockbridge.feature.bills.BillDetailRoute
 import com.teamterra.stockbridge.feature.bills.BillsRoute
+import com.teamterra.stockbridge.feature.books.khata.KhataCustomerRoute
+import com.teamterra.stockbridge.feature.books.khata.KhataRoute
+import com.teamterra.stockbridge.feature.books.reorder.ReorderRoute
+import com.teamterra.stockbridge.feature.books.report.ReportRoute
 import com.teamterra.stockbridge.feature.counter.ui.CounterNav
 import com.teamterra.stockbridge.feature.counter.ui.CounterRoute
 import com.teamterra.stockbridge.feature.counter.ui.ManualRoute
@@ -61,6 +64,9 @@ import com.teamterra.stockbridge.feature.requests.ui.DocumentRoute
 import com.teamterra.stockbridge.feature.requests.ui.HistoryRoute
 import com.teamterra.stockbridge.feature.requests.ui.InboxRoute
 import com.teamterra.stockbridge.feature.requests.ui.OfferRoute
+import com.teamterra.stockbridge.feature.stock.ui.StockCheckRoute
+import com.teamterra.stockbridge.feature.stock.ui.StockItemRoute
+import com.teamterra.stockbridge.feature.stock.ui.StockRoute
 import com.teamterra.stockbridge.shop.DebugMenu
 import com.teamterra.stockbridge.shop.R
 
@@ -106,11 +112,22 @@ private fun MainShell(shell: ShellViewModel, link: DeepLink?, onLinkOpened: () -
                 when (l.kind) {
                     DeepLink.Kind.Offer -> top?.destination?.hasRoute<OfferDetail>() == true && top.toRoute<OfferDetail>().requestId == l.id
                     DeepLink.Kind.Bill -> top?.destination?.hasRoute<BillDetail>() == true && top.toRoute<BillDetail>().saleId == l.id
+                    DeepLink.Kind.Stock -> false
                 }
             if (!open) {
                 when (l.kind) {
                     DeepLink.Kind.Offer -> nav.navigate(OfferDetail(l.id))
+
                     DeepLink.Kind.Bill -> nav.navigate(BillDetail(l.id))
+
+                    DeepLink.Kind.Stock -> {
+                        links.showExpiring()
+                        // The alert opens the Stock list itself, not a saved item or count screen on its tab.
+                        nav.navigate(Stock) {
+                            popUpTo(nav.graph.findStartDestination().id)
+                            launchSingleTop = true
+                        }
+                    }
                 }
             }
         }
@@ -147,8 +164,6 @@ private fun ShopNavHost(nav: NavHostController, shell: ShellViewModel, modifier:
     NavHost(navController = nav, startDestination = Home, modifier = modifier) {
         composable<Home> { HomeScreen(shell, open = { nav.navigate(it) }) }
         ShopPlaceholders.forEach { spec ->
-            val isTop = TopLevels.any { it.route == spec.route }
-            val back: (() -> Unit)? = if (isTop) null else ({ nav.popBackStack() })
             when (spec.route) {
                 Counter -> composable<Counter> {
                     CounterRoute(
@@ -165,7 +180,13 @@ private fun ShopNavHost(nav: NavHostController, shell: ShellViewModel, modifier:
                     InboxRoute(openOffer = { nav.navigate(OfferDetail(it)) }, openHistory = { nav.navigate(RecentOffers) })
                 }
 
-                Stock -> composable<Stock> { Placeholder(spec, back) }
+                Stock -> composable<Stock> {
+                    StockRoute(
+                        openItem = { nav.navigate(StockItem(it)) },
+                        openOffer = { nav.navigate(OfferDetail(it)) },
+                        openCheck = { nav.navigate(StockCheck) }
+                    )
+                }
 
                 Bills -> composable<Bills> { BillsRoute(openBill = { nav.navigate(BillDetail(it)) }) }
 
@@ -174,14 +195,25 @@ private fun ShopNavHost(nav: NavHostController, shell: ShellViewModel, modifier:
                     ManualRoute(onBack = { nav.popBackStack() }, openBill = { nav.navigate(BillDetail(it)) })
                 }
 
-                Khata -> composable<Khata> { Placeholder(spec, back) }
+                Khata -> composable<Khata> {
+                    KhataRoute(onBack = { nav.popBackStack() }, openCustomer = { nav.navigate(KhataCustomer(it)) })
+                }
 
-                Reorder -> composable<Reorder> { Placeholder(spec, back) }
+                Reorder -> composable<Reorder> { ReorderRoute(onBack = { nav.popBackStack() }) }
 
-                Report -> composable<Report> { Placeholder(spec, back) }
+                Report -> composable<Report> { ReportRoute(onBack = { nav.popBackStack() }, openOffer = { nav.navigate(OfferDetail(it)) }) }
             }
         }
         composable<BillDetail> { BillDetailRoute(onBack = { nav.popBackStack() }) }
+        composable<StockItem> {
+            StockItemRoute(
+                onBack = { nav.popBackStack() },
+                openOffer = { nav.navigate(OfferDetail(it)) },
+                openDocument = { nav.navigate(DocumentView(it)) }
+            )
+        }
+        composable<StockCheck> { StockCheckRoute(onBack = { nav.popBackStack() }) }
+        composable<KhataCustomer> { KhataCustomerRoute(onBack = { nav.popBackStack() }) }
         composable<OfferDetail> { OfferRoute(onBack = { nav.popBackStack() }) }
         composable<RecentOffers> { HistoryRoute(onBack = { nav.popBackStack() }, openDocument = { nav.navigate(DocumentView(it)) }) }
         composable<DocumentView> { DocumentRoute(onBack = { nav.popBackStack() }) }
@@ -213,11 +245,6 @@ private fun ShopNavHost(nav: NavHostController, shell: ShellViewModel, modifier:
         composable<Catalogue> { CatalogueScreen(onBack = { nav.popBackStack() }) }
         composable<Debug> { DebugMenu?.invoke { nav.popBackStack() } }
     }
-}
-
-@Composable
-private fun Placeholder(spec: Placeholder, onBack: (() -> Unit)?) {
-    PlaceholderScreen(stringResource(spec.title), stringResource(spec.purpose), spec.prompt, onBack)
 }
 
 /** Home for now: who is live, and the screens that open from Home. Prompt 20 builds the real one. */

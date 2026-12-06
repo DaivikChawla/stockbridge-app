@@ -40,15 +40,25 @@ import kotlinx.serialization.Serializable
 /** Past offers, their answers and drafts (task 22). */
 @Serializable data object RecentOffers
 
+/** One item on the shelf: its batches and what Stockbridge is doing about it (task 23). */
+@Serializable data class StockItem(val itemId: String)
+
+/** The weekly stock check, for a JanAI Café helper or the owner (task 23). */
+@Serializable data object StockCheck
+
+/** One customer's khata page (task 23). */
+@Serializable data class KhataCustomer(val label: String)
+
 /** One draft's PDF (task 22). */
 @Serializable data class DocumentView(val documentId: String)
 
 /**
  * Where a push or a link opens: `stockbridge://shop/{shop}/requests/{id}` or `.../sales/{id}` (backend
- * app/realtime/push.py). The shop is checked against the signed-in login before anything opens.
+ * app/realtime/push.py), or `.../stock/expiring` (the daily expiry alert, task 23). The shop is checked against the
+ * signed-in login before anything opens.
  */
 data class DeepLink(val shopId: String, val kind: Kind, val id: String) {
-    enum class Kind { Offer, Bill }
+    enum class Kind { Offer, Bill, Stock }
 
     companion object {
         fun parse(uri: android.net.Uri?): DeepLink? = uri?.let { parse(it.scheme, it.host, it.pathSegments) }
@@ -60,12 +70,14 @@ data class DeepLink(val shopId: String, val kind: Kind, val id: String) {
                 when (parts[1]) {
                     "requests" -> Kind.Offer
                     "sales" -> Kind.Bill
+                    "stock" -> if (parts[2] == EXPIRING) Kind.Stock else return null
                     else -> return null
                 }
             return DeepLink(parts[0], kind, parts[2])
         }
 
         private const val PARTS = 3
+        private const val EXPIRING = "expiring"
     }
 }
 
@@ -84,5 +96,5 @@ val ShopPlaceholders: List<Placeholder> =
         Placeholder(Manual, R.string.dest_manual, R.string.purpose_manual, 21),
         Placeholder(Khata, R.string.dest_khata, R.string.purpose_khata, 23),
         Placeholder(Reorder, R.string.dest_reorder, R.string.purpose_reorder, 23),
-        Placeholder(Report, R.string.dest_report, R.string.purpose_report, 24)
+        Placeholder(Report, R.string.dest_report, R.string.purpose_report, 23)
     )

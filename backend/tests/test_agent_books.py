@@ -92,12 +92,13 @@ async def test_reorder_suggestion_respects_budget_and_owner_sends_it(seeded, cli
         shop = (await s.exec(select(Shop).where(Shop.id == SHARMA))).one()
         assert shop.spent_this_week_paise <= shop.weekly_budget_paise
         assert (await s.exec(select(AuditEvent).where(AuditEvent.action == "reorder.sent"))).first()
-    # Over the budget: refused.
+    # A second order for the same van day is refused, whatever its size (one sent order per shop and van day,
+    # ADR-033). Over-budget refusal on a first order is covered in test_shop_books.py.
     big = await client.post(f"/v1/shops/{SHARMA}/reorder-suggestions", headers=sh)
     lines = [{"item_id": ln["item_id"], "qty": 500} for ln in big.json()["lines"]][:1]
     if lines:
         r = await client.post(f"/v1/reorder-suggestions/{big.json()['id']}/send", headers=sh, json={"lines": lines})
-        assert r.status_code == 409 and r.json()["code"] == "over_budget"
+        assert r.status_code == 409 and r.json()["code"] == "already_sent"
     # Another shop's owner can't read or send it.
     bh = await login(BANSAL_OWNER)
     assert (await client.get(f"/v1/shops/{SHARMA}/reorder-suggestions", headers=bh)).status_code == 404

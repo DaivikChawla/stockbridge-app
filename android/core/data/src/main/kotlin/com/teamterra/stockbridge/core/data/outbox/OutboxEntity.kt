@@ -5,7 +5,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /** What a row is, which decides its endpoint and its order (rows go out in order per kind). ARCHITECTURE section 7. */
-enum class OutboxKind { Sale, Answer, DeliveryCount, DeliveryConfirm, StockCount }
+enum class OutboxKind { Sale, Answer, DeliveryCount, DeliveryConfirm, StockCount, Khata }
 
 enum class OutboxState {
     /** Waiting to send. */
