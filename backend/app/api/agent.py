@@ -133,7 +133,7 @@ async def get_cycle(cycle_id: uuid.UUID, p: Principal = Depends(principal)) -> A
     return AgentCycleDetail(**AgentCycleOut.model_validate(cycle).model_dump(),
                             at_risk=cycle.at_risk if full else [], trace=cycle.trace if full else [],
                             proposals=[ProposalOut.model_validate(x) for x in props],
-                            moves=[MoveOut.model_validate(m) for m in sorted(moves, key=lambda m: m.id)],
+                            moves=await moves_out(p.session, cycle.distributor_id, sorted(moves, key=lambda m: m.id)),
                             requests=[_for_viewer(p, r) for r in await requests_out(p.session, reqs)])
 
 
@@ -191,13 +191,22 @@ async def tick(route_id: uuid.UUID, body: TickIn, request: Request, idempotency_
             responses=responses(401, 404))
 async def list_moves(route_id: uuid.UUID, status_: str | None = Query(None, alias="status"),
                      p: Principal = Depends(principal)) -> MovePage:
-    await _office_route(p, route_id)
+    route = await _office_route(p, route_id)
     shop_ids = list((await p.session.exec(select(Shop.id).where(Shop.route_id == route_id))).all())
     q = select(Move).where(col(Move.from_shop_id).in_(shop_ids or [uuid.uuid4()]))
     if status_:
         q = q.where(Move.status == status_)
-    rows = (await p.session.exec(q.order_by(Move.id).limit(500))).all()
-    return MovePage(items=[MoveOut.model_validate(m) for m in rows])
+    # Newest van days first, and within a day the newest moves (ids are UUIDv7), so the 500-row cap drops old history,
+    # never the coming week's moves (the weekly figure). Moves with no van day yet come last.
+    rows = (await p.session.exec(q.order_by(col(Move.run_on).desc().nulls_last(), col(Move.id).desc())
+                                 .limit(500))).all()
+    return MovePage(items=await moves_out(p.session, route.distributor_id, rows))
+
+
+async def moves_out(session: AsyncSession, distributor_id: uuid.UUID, rows: Sequence[Move]) -> list[MoveOut]:
+    """Moves as the API shows them, each with its write-time Simulated flag (ADR-025), the same on every endpoint."""
+    sim = await service.simulated_moves(session, distributor_id, [m.id for m in rows])
+    return [MoveOut.model_validate(m).model_copy(update={"simulated": m.id in sim}) for m in rows]
 
 
 # ---------------------------------------------------------------- requests and answers

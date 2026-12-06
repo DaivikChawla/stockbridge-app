@@ -1037,7 +1037,8 @@ async def fail_stop(ctx: Ctx, stop: Stop, reason: str) -> dict:
             moved.append(m)
     audit(s, ctx.route.distributor_id, ctx.actor, "stop.failed", "stop", stop.id,
           {"reason": reason, "rescheduled": [str(m.id) for m in moved], "cancelled": [str(m.id) for m in cancelled],
-           "next_visit_on": new_day})
+           "next_visit_on": new_day, "shop_id": str(stop.shop_id), "route_id": str(ctx.route.id),
+           "run_on": rp.run_on})
     if log_cycle is not None:
         ctx.step(log_cycle, "recover", f"The van couldn't finish the stop at {shop} because {why}. "
                                        f"{plural(len(moved), 'move')} go on {new_day.strftime('%A')} {day_label(new_day)}'s van "

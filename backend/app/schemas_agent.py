@@ -52,6 +52,8 @@ class MoveOut(Out):
     status: str
     run_on: date | None = None
     version: int
+    simulated: bool = Field(False, description="The approval used a Simulated answer from the dashboard's demo panel "
+                                               "(the write-time `move.approved` audit row, ADR-025)")
 
 
 class RequestOut(Out):

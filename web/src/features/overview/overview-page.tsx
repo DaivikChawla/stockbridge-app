@@ -11,7 +11,7 @@ import { useCallback, useMemo } from "react";
 import { CountUp } from "@/components/common/count-up";
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel, PanelHeader } from "@/components/common/panel";
-import { SyntheticTag } from "@/components/common/tag";
+import { SyntheticTag, Tag } from "@/components/common/tag";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AgentCycleDetail, AgentCycleOut, MoveOut, RouteTwinOut, TwinLot } from "@/lib/api/types";
@@ -132,6 +132,7 @@ export function OverviewPage() {
 function KpiStrip({ twin, moves, cycle, locale }: { twin?: RouteTwinOut; moves?: MoveOut[]; cycle?: AgentCycleDetail; locale: Locale }) {
   const t = useTranslations("overview");
   const tc = useTranslations("common");
+  const synthetic = !!sessionStore.use()?.me.distributor.synthetic;
   if (!twin || !moves) {
     return <Skeleton className="h-36 w-full rounded-card" aria-label={tc("loading")} />;
   }
@@ -147,9 +148,21 @@ function KpiStrip({ twin, moves, cycle, locale }: { twin?: RouteTwinOut; moves?:
       value: k.movingUnits,
       fmt: count,
       unit: tc("unitsWord", { count: k.movingUnits }),
-      sub: t("kpiMovingSub", { count: k.movingMoves }),
+      sub: k.simulatedMoves ? t("kpiMovingSubSimulated", { count: k.movingMoves }) : t("kpiMovingSub", { count: k.movingMoves }),
     },
-    { label: t("kpiKept"), value: k.keptPaise, fmt: money, sub: t("kpiKeptSub") },
+    {
+      // Our own data only: the agreed moves' approved quantity at the price the receiving shop pays (ADR-025 flag).
+      label: t("kpiAgreed"),
+      value: k.agreedPaise,
+      fmt: money,
+      sub: t("kpiAgreedSub", { from: shortDate(k.window[0], locale), to: shortDate(k.window[1], locale) }),
+      simulated:
+        k.simulatedPaise === 0
+          ? undefined
+          : k.simulatedPaise === k.agreedPaise
+            ? t("kpiAgreedAllSimulated")
+            : t("kpiAgreedSimulated", { amount: money(k.simulatedPaise) }),
+    },
     { label: t("kpiWaiting"), value: k.waiting, fmt: count, sub: t("kpiWaitingSub", { count: k.waiting }) },
     {
       label: t("kpiStockOuts"),
@@ -177,15 +190,23 @@ function KpiStrip({ twin, moves, cycle, locale }: { twin?: RouteTwinOut; moves?:
                   {c.unit ? <span className="ml-1.5 text-title-medium text-on-surface-variant">{c.unit}</span> : null}
                 </dd>
                 <dd className="text-body-small text-on-surface-variant">{c.sub}</dd>
+                {"simulated" in c && c.simulated ? (
+                  <dd className="flex flex-wrap items-center gap-1.5 text-body-small text-on-surface-variant">
+                    <Tag className="border-dashed">{tc("simulated")}</Tag>
+                    {c.simulated}
+                  </dd>
+                ) : null}
               </>
             )}
           </div>
         ))}
       </dl>
-      <p className="flex flex-wrap items-center gap-2 text-body-small text-on-surface-variant">
-        <SyntheticTag />
-        {tc("syntheticNote")}
-      </p>
+      {synthetic ? (
+        <p className="flex flex-wrap items-center gap-2 text-body-small text-on-surface-variant">
+          <SyntheticTag />
+          {tc("syntheticNote")}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -220,13 +241,12 @@ function RefusalCard({ twin, locale }: { twin: RouteTwinOut; locale: Locale }) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={dashboardSprings.effectsDefault}
-      className="flex items-start gap-4 rounded-card bg-info-container p-5 text-on-info-container"
+      // The refusal as the carbon claim slip it becomes (design v2): a dashed carbon edge on white, not a tinted banner.
+      className="flex items-start gap-4 rounded-card border-2 border-dashed border-carbon bg-surface-container-lowest p-5 text-on-surface"
     >
-      <span className="flex size-12 shrink-0 items-center justify-center rounded-medium bg-info text-on-info">
-        <Ban aria-hidden className="size-6" />
-      </span>
+      <Ban aria-hidden className="mt-0.5 size-6 shrink-0 text-carbon" />
       <div className="min-w-0">
-        <h2 className="text-title-large">{t("overview.refusalTitle", { days: lot.days_to_expiry })}</h2>
+        <h2 className="text-title-large text-carbon">{t("overview.refusalTitle", { days: lot.days_to_expiry })}</h2>
         <p className="mt-1 text-body-large">
           {t("overview.refusalBody", {
             item: `${lot.item_name} ${lot.pack}`,
@@ -236,7 +256,7 @@ function RefusalCard({ twin, locale }: { twin: RouteTwinOut; locale: Locale }) {
             date: shortDate(lot.expiry_on, locale),
           })}
         </p>
-        <p className="mt-1 text-body-medium">{t("overview.refusalWhy")}</p>
+        <p className="mt-1 text-body-medium text-on-surface-variant">{t("overview.refusalWhy")}</p>
       </div>
     </motion.section>
   );

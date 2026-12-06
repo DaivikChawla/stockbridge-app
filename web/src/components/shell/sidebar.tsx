@@ -4,8 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 
+import { SyntheticTag } from "@/components/common/tag";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { sessionStore } from "@/lib/auth";
+import { useRouteId } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 import { Brand } from "./brand";
@@ -16,6 +18,8 @@ export function Sidebar() {
   const t = useTranslations("nav");
   const session = sessionStore.use();
   const role = session?.me.user.role;
+  const routeId = useRouteId();
+  const route = session?.me.routes.find((r) => r.id === routeId);
   return (
     // Transparent over the ruled page; the page's one munim margin rule runs down its right edge (app-shell).
     <aside className="sticky top-0 hidden h-dvh shrink-0 flex-col md:flex md:w-20 xl:w-64">
@@ -29,7 +33,7 @@ export function Sidebar() {
         {MAIN_NAV.map((n) => (
           <NavItem key={n.href} item={n} />
         ))}
-        <div className="mt-auto px-4 pb-1">
+        <div className="mt-6 px-4 pb-1">
           <p className="text-label-medium text-on-surface-variant md:sr-only xl:not-sr-only">{t("more")}</p>
         </div>
         {MORE_NAV.map((n) => (
@@ -37,8 +41,11 @@ export function Sidebar() {
         ))}
       </nav>
       {session ? (
-        <div className="hidden flex-col items-start gap-1 border-t border-rule px-6 py-4 text-body-small text-on-surface-variant xl:flex">
+        // As on the board: whose books these are, which route, and that the data is synthetic.
+        <div className="hidden flex-col items-start gap-1.5 border-t border-rule px-6 py-4 text-body-small text-on-surface-variant xl:flex">
           <span>{session.me.distributor.name}</span>
+          {route ? <span>{route.name}</span> : null}
+          {session.me.distributor.synthetic ? <SyntheticTag /> : null}
         </div>
       ) : null}
     </aside>

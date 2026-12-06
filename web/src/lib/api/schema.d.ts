@@ -2502,6 +2502,12 @@ export interface components {
             run_on?: string | null;
             /** Version */
             version: number;
+            /**
+             * Simulated
+             * @description The approval used a Simulated answer from the dashboard's demo panel (the write-time `move.approved` audit row, ADR-025)
+             * @default false
+             */
+            simulated: boolean;
         };
         /** MovePage */
         MovePage: {

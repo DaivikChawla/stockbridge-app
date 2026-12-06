@@ -197,6 +197,11 @@ async def test_a5_failed_stop_moves_to_next_van_day_or_cancels(seeded, client, l
                                  .order_by(col(RoutePlan.version).desc()))).first()
         assert new_plan is not None or not body["rescheduled_move_ids"]
     assert (await client.post(f"/v1/stops/{stop.id}/fail", headers=dh, json={"reason": "shop_closed"})).status_code == 409
+    # The dashboard's delivery view lists the exception after the stop leaves the plan: which shop, which van day.
+    from tests.demo_ids import ACCOUNTANT
+    rows = (await client.get("/v1/audit-events", params={"action": "stop.failed"}, headers=await login(ACCOUNTANT))).json()
+    d = rows["items"][0]["detail"]
+    assert d["shop_id"] == str(stop.shop_id) and d["run_on"] == plan.run_on.isoformat() and d["reason"] == "shop_closed"
 
 
 def date_of(s: str):

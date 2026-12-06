@@ -23,6 +23,15 @@ describe("live invalidations", () => {
     expect(invalidationsFor("move.committed", "r")).toContainEqual(qk.twin("r"));
   });
 
+  it("a new route version, a count or a failed stop refreshes the delivery plan", () => {
+    for (const type of ["route.updated", "delivery.updated", "stop.confirmed", "move.updated"] as const)
+      expect(invalidationsFor(type, "r"), type).toContainEqual(qk.plan("r"));
+  });
+
+  it("a consent change refreshes the consent records", () => {
+    expect(invalidationsFor("consent.changed", "r")).toContainEqual(qk.consents("r"));
+  });
+
   it("resync and demo reset refetch everything", () => {
     expect(invalidationsFor("resync", "r")).toBe("all");
     expect(invalidationsFor("demo.reset", "r")).toBe("all");

@@ -35,8 +35,11 @@ const OSM_STYLE: StyleSpecification = {
 /** Served from public/ (scripts/copy-map-worker.mjs); MapLibre can't find its own worker after bundling. */
 maplibregl.setWorkerUrl("/vendor/maplibre-gl-worker.mjs");
 
-/** Map padding around the shops, in CSS px (the --spacing-gutter token × 3). */
-const FIT_PADDING = 48;
+/**
+ * Map padding around the shops, in CSS px (multiples of the 16 px gutter). A pin hangs above its point (anchor
+ * "bottom", icon plus name), so the top needs room for the pin's height as well; the sides leave room for a name.
+ */
+const FIT_PADDING = { top: 96, bottom: 32, left: 64, right: 64 };
 
 type Pin = { shop: ShopOut; state: LotState | null; label: string };
 
@@ -47,6 +50,8 @@ export function RouteMap({ route, pins, onOpenShop }: { route: RouteOut; pins: P
   const markers = useRef<{ marker: maplibregl.Marker; root: Root }[]>([]);
   // Fit the view once per route; live refetches redraw pins without undoing the user's pan and zoom.
   const fitted = useRef<string | null>(null);
+  const fitBox = useRef<maplibregl.LngLatBounds | null>(null);
+  const moved = useRef(false);
 
   useEffect(() => {
     if (!box.current) return;
@@ -61,7 +66,14 @@ export function RouteMap({ route, pins, onOpenShop }: { route: RouteOut; pins: P
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     map.current = m;
     // The container settles after the dynamic import and the grid layout; keep the canvas in step with it.
-    const ro = new ResizeObserver(() => m.resize());
+    // Until the user pans or zooms, a resize fits the shops again (the first fit can run on a half-laid-out box).
+    m.on("movestart", (e) => {
+      if ((e as { originalEvent?: unknown }).originalEvent) moved.current = true;
+    });
+    const ro = new ResizeObserver(() => {
+      m.resize();
+      if (!moved.current && fitBox.current) m.fitBounds(fitBox.current, { padding: FIT_PADDING, maxZoom: 14, duration: 0 });
+    });
     ro.observe(box.current);
     return () => {
       ro.disconnect();
@@ -125,6 +137,7 @@ export function RouteMap({ route, pins, onOpenShop }: { route: RouteOut; pins: P
     if (pins.length && fitted.current !== route.id) {
       m.fitBounds(bounds, { padding: FIT_PADDING, maxZoom: 14, duration: 0 });
       fitted.current = route.id;
+      fitBox.current = bounds;
     }
   }, [pins, route.id, route.depot_lat, route.depot_lng, onOpenShop, t]);
 
