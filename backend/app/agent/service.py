@@ -1185,6 +1185,17 @@ async def ask_reschedule(ctx: Ctx, cycle: AgentCycle, m: Move, label: str, from_
         await ask(ctx, cycle, r, await ctx.shop_name(shop_id), text, mem, None)
 
 
+async def listed_on(ctx: Ctx, move_id: uuid.UUID, day: date) -> bool:
+    """Whether the latest route plan for `day` has a stop carrying this move."""
+    s = ctx.session
+    rp = (await s.exec(select(RoutePlan).where(RoutePlan.route_id == ctx.route.id, RoutePlan.run_on == day)
+                       .order_by(col(RoutePlan.version).desc()))).first()
+    if rp is None:
+        return False
+    stops = (await s.exec(select(Stop).where(Stop.route_plan_id == rp.id))).all()
+    return any(i.get("move_id") == str(move_id) for st in stops for i in st.items)
+
+
 async def reschedule_pair(s: AsyncSession, req: Request) -> list[Request]:
     """The two questions (giver and receiver) asked about the same new van day."""
     rows = (await s.exec(select(Request).where(Request.move_id == req.move_id, Request.kind == "reschedule")
@@ -1233,6 +1244,10 @@ async def settle_reschedule(ctx: Ctx, req: Request, simulated: bool) -> None:
         said = (f"No answer from {who} by the deadline about moving {what} to {van_words(to_day)}'s van."
                 if req.status == "expired" else f"{who} said no to moving {what} to {van_words(to_day)}'s van.")
         step("decline", f"{said} It stays on {van_words(from_day)}'s list; the office decides what next.{note}")
+        # It stays on its day: if a rebuild of that day left it off while its owners were asked, put it back
+        # (its failed stop keeps its failed state, see `rebuild_route_plans`). No date moves (task c4).
+        if not await listed_on(ctx, m.id, from_day):
+            await rebuild_route_plans(ctx, cycle, {from_day})
         return
     if req.status != "accepted":
         return

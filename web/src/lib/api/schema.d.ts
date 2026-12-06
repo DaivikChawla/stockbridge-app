@@ -3556,7 +3556,7 @@ export interface components {
             next_visit_on: string;
             /**
              * Pending Move Ids
-             * @description Moves whose new van day waits for both owners' yes
+             * @description Moves whose new van day waits for both owners' yes, including those asked when their other stop failed first
              */
             pending_move_ids?: string[];
             /**

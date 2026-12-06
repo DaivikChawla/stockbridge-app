@@ -131,9 +131,11 @@ async def test_route_changes_only_after_both_yeses(seeded, client, login):
     async with sessionmaker()() as s:
         assert (await s.exec(select(AuditEvent).where(AuditEvent.action == "move.rescheduled",
                                                       AuditEvent.entity_id == str(m.id)))).first() is not None
+    # The old day is rebuilt too (task c4): the move is listed on one day only.
     old = (await client.get(f"/v1/routes/{ROUTE_ID}/plan", params={"run_on": plan.run_on.isoformat()},
                             headers=await login(ADMIN))).json()
-    assert old["version"] == plan.version  # the day the van already ran is not rewritten
+    assert old["version"] == plan.version + 1
+    assert not any(i.get("move_id") == str(m.id) for st in old["stops"] for i in st["items"])
 
 
 async def test_one_no_keeps_the_old_day_and_says_so(seeded, client, login):
@@ -180,10 +182,12 @@ async def test_repeat_reports_are_idempotent(seeded, client, login):
     if drop is not None:
         r = await _fail(client, login, drop)
         assert r.status_code == 200, r.text
-        assert not set(r.json()["pending_move_ids"]) & staged
         async with sessionmaker()() as s:
+            a = (await s.exec(select(AuditEvent).where(AuditEvent.action == "stop.failed",
+                                                       AuditEvent.entity_id == str(drop.id)))).one()
             assert (await s.exec(select(func.count()).select_from(Request)
-                                 .where(Request.kind == "reschedule"))).one() == n + 2 * len(r.json()["pending_move_ids"])
+                                 .where(Request.kind == "reschedule"))).one() == n + 2 * len(a.detail["staged"])
+        assert not set(a.detail["staged"]) & staged
 
 
 async def test_no_answer_by_the_deadline_keeps_the_old_day(seeded, client, login):
@@ -265,3 +269,124 @@ async def test_a_decided_change_shows_on_the_new_days_plan(seeded, client, login
                           headers=await login(ADMIN))).json()
     states = {c["move_id"]: c["state"] for c in p["changes"]}
     assert states.get(str(m.id)) == "declined" and states.get(str(other[0])) == "approved"
+
+
+# ---------------------------------------------------------------- task c4: one day per move, and the second leg
+
+
+async def _plan(day: date, login, client) -> dict:
+    r = await client.get(f"/v1/routes/{ROUTE_ID}/plan", params={"run_on": day.isoformat()},
+                         headers=await login(ADMIN))
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _legs(plan: dict, move_id: uuid.UUID) -> dict[str, dict]:
+    """The stops of a plan that carry this move, by action."""
+    return {st["action"]: st for st in plan["stops"] if any(i.get("move_id") == str(move_id) for i in st["items"])}
+
+
+async def test_the_second_leg_says_the_owners_are_already_asked(seeded, client, login):
+    """The drop of a move whose pick-up failed first: nothing new is asked, but the audit row and the answer say the
+    move waits for its owners, so /delivery shows "Waiting for owners", not "Nothing to move"."""
+    _, _, plan, _, body = await _staged(client, login)
+    staged = set(body["pending_move_ids"])
+    async with sessionmaker()() as s:
+        drops = (await s.exec(select(Stop).where(Stop.route_plan_id == plan.id, Stop.action == "drop"))).all()
+    drop = next((d for d in drops if staged & {i["move_id"] for i in d.items}), None)
+    if drop is None:
+        pytest.skip("no drop on this plan carries a staged move")
+    mine = staged & {i["move_id"] for i in drop.items}
+    r = await _fail(client, login, drop)
+    assert r.status_code == 200, r.text
+    assert mine <= set(r.json()["pending_move_ids"]) and r.json()["awaiting_owners"] is True
+    async with sessionmaker()() as s:
+        a = (await s.exec(select(AuditEvent).where(AuditEvent.action == "stop.failed",
+                                                   AuditEvent.entity_id == str(drop.id)))).one()
+        from app.models.tables import Event
+        ev = (await s.exec(select(Event).where(Event.type == "move.updated",
+                                               col(Event.entity_id).in_(list(mine)))
+                           .order_by(col(Event.seq).desc()))).first()
+    assert mine <= set(a.detail["waiting"]) and a.detail["cancelled"] == []
+    assert ev is not None and ev.payload["reason"] == "awaiting_owners"  # the office's views refresh
+
+
+async def test_an_expiring_move_leaves_the_failed_day(seeded, client, login):
+    """A move that would expire before the next van is cancelled at once, and the failed day's route is rebuilt
+    without its other stop. The staged moves keep their day."""
+    from app.models.tables import Batch, Lot
+
+    _, stop, plan = await _committed_stop(client, login)
+    ids = [uuid.UUID(i["move_id"]) for i in stop.items]
+    if len(ids) < 2:
+        pytest.skip("needs a stop with two moves")
+    doomed = await _move(ids[0])
+    async with sessionmaker()() as s:
+        lot = await s.get(Lot, doomed.lot_id)
+        batch = await s.get(Batch, lot.batch_id)
+        batch.expiry_on = plan.run_on + timedelta(days=1)
+        s.add(batch)
+        await s.commit()
+    r = await _fail(client, login, stop)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert str(doomed.id) in body["cancelled_move_ids"]
+    old = await _plan(plan.run_on, login, client)
+    assert old["version"] == plan.version + 1
+    assert _legs(old, doomed.id) == {}  # neither the failed pick-up nor the drop that was left behind
+    for mid in body["pending_move_ids"]:
+        m = await _move(uuid.UUID(mid))
+        assert m.run_on == plan.run_on and m.pending_run_on is not None  # no date moves without both yeses
+
+
+@pytest.mark.parametrize("no_first", [True, False])
+async def test_a_failed_leg_stays_failed_through_rebuilds(seeded, client, login, no_first):
+    """Two moves on the failed stop: one gets both yeses (the old day is rebuilt), the other a No, in either order.
+    The declined move stays on the old day's list with its failed pick-up still failed and its drop still to do."""
+    _, stop, plan, _, body = await _staged(client, login)
+    if len(body["pending_move_ids"]) < 2:
+        pytest.skip("needs two staged moves")
+    no, yes = (uuid.UUID(x) for x in body["pending_move_ids"][:2])
+
+    async def say_no():
+        await h.answer(client, login, (await _asks(no))[0], 0)
+
+    async def say_yes():
+        for ask in await _asks(yes):
+            await h.answer(client, login, ask, ask.qty)
+
+    for step in ((say_no, say_yes) if no_first else (say_yes, say_no)):
+        await step()
+    assert (await _move(no)).run_on == plan.run_on and (await _move(yes)).run_on != plan.run_on
+    old = await _plan(plan.run_on, login, client)
+    assert old["version"] > plan.version and _legs(old, yes) == {}
+    legs = _legs(old, no)
+    assert legs["pick_up"]["status"] == "retry" and legs["pick_up"]["fail_reason"] == "shop_closed"
+    assert legs["pick_up"]["shop_id"] == str(stop.shop_id)
+    assert all(st["status"] == "pending" for a, st in legs.items() if a != "pick_up")
+    # The yes move is on the new day only.
+    new = await _plan(date.fromisoformat(body["next_visit_on"]), login, client)
+    assert set(_legs(new, yes)) == {"pick_up", "drop"} and _legs(new, no) == {}
+
+
+async def test_move_events_reach_each_shop_as_its_own_side(seeded, client, login):
+    """Minimal data (task c4): a committed move's events, as each of its shops' streams project them."""
+    from app.models.tables import Event
+    from app.realtime.events import freeze
+    from app.realtime.projection import Audience, Viewer, project
+
+    await _committed_stop(client, login)
+    async with sessionmaker()() as s:
+        evs = (await s.exec(select(Event).where(Event.type == "move.committed").order_by(Event.seq))).all()
+        assert evs
+        for ev in evs:
+            rec = freeze(ev)
+            giver, taker = ev.payload["from_shop_id"], ev.payload["to_shop_id"]
+            for me, other in ((giver, taker), (taker, giver)):
+                sid = uuid.UUID(me)
+                data = project(rec, Viewer(Audience.shop, f"shop:{sid}", uuid.uuid4(), ROUTE_ID, sid))["data"]
+                assert other not in str(data)
+                assert set(data["document_ids"]) < set(ev.payload["document_ids"]) or \
+                    len(ev.payload["document_ids"]) == 1
+            assert "lot_id" not in project(rec, Viewer(Audience.shop, f"shop:{taker}", uuid.uuid4(), ROUTE_ID,
+                                                       uuid.UUID(taker)))["data"]
