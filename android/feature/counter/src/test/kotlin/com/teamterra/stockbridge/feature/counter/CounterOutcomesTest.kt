@@ -123,24 +123,23 @@ class CounterOutcomesTest {
         )
         val actions = show(chosen)
         compose.onNodeWithContentDescription(string(R.string.counter_stamp_paid), useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithTag("reopen").performScrollTo().performClick()
+        compose.onNodeWithTag("undo").performScrollTo().performClick()
         assertEquals(1, actions.reopened)
     }
 
     @Test
-    fun aMismatchOffersBillsAndManual() {
-        var bills = 0
-        var manualOpened = 0
+    fun aMismatchOpensThatBillToFixAndCanSwitchToManual() {
+        val opened = mutableListOf<String>()
         val actions =
             show(
                 state(CounterEvent.PaymentPosted(view(), payment("flagged", sale("flagged", lines = Samples.savedLines.take(2))))),
-                nav = CounterNav({}, { bills++ }, { manualOpened++ })
+                nav = CounterNav({}, {}, {}, openBill = { opened += it })
             )
         compose.onNodeWithText(string(R.string.counter_mismatch_note, "₹273", "₹313")).assertExists()
-        compose.onNodeWithText(string(R.string.counter_fix_in_bills)).performScrollTo().performClick()
+        compose.onNodeWithTag("fix-bill").performScrollTo().performClick()
         compose.onNodeWithText(string(R.string.counter_switch_manual)).performScrollTo().performClick()
-        assertEquals(1, bills)
-        assertEquals(1, manualOpened)
+        // The payment is already on that bill: fix it there, never start a second bill for the same payment.
+        assertEquals(listOf("sale-1"), opened)
         assertEquals(1, actions.manual)
     }
 

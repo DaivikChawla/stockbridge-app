@@ -17,6 +17,7 @@ from app.agent import worker as agent_worker
 from app.api import (
     agent,
     auth,
+    bills,
     consents,
     counter,
     demo,
@@ -84,7 +85,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="Stockbridge API", version="0.16.0", description=DESCRIPTION, lifespan=lifespan,
                   servers=[{"url": "/", "description": "This server"}])
     errors.install(app)
-    for module in (auth, org, stock, consents, sales, counter, speech, devices, agent, messages, documents, shopbooks,
+    for module in (auth, org, stock, consents, sales, counter, bills, speech, devices, agent, messages, documents, shopbooks,
                    twin, whatif, evals, demo, routes):
         app.include_router(module.router)
     app.include_router(legacy.router)

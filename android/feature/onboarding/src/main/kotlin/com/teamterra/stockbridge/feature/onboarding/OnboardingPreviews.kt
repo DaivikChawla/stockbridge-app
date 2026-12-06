@@ -12,6 +12,7 @@ import com.teamterra.stockbridge.core.designsystem.component.StockbridgePreviews
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.model.api.ConsentKind
 import com.teamterra.stockbridge.core.model.api.ShopBrief
+import com.teamterra.stockbridge.core.ui.SilentSpeaker
 
 // Every onboarding screen in light, dark, Hindi and 200% font (@StockbridgePreviews). Shop names are the
 // Bengaluru demo route's; numbers come from the sample bill.

@@ -31,6 +31,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object About
 
+/** One bill in Bills: its detail and its editor (task 21). */
+@Serializable data class BillDetail(val saleId: String)
+
 /** Settings: turn one consent back on, on its full page. [kind] is a ConsentKind name. */
 @Serializable data class ConsentAgain(val kind: String)
 

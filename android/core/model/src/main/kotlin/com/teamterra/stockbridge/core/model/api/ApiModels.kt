@@ -587,6 +587,14 @@ data class ManualSaleIn(
     @SerialName("notification_hash") val notificationHash: String? = null,
     @SerialName("upi_app") val upiApp: String? = null,
     @SerialName("client_created_at") val clientCreatedAt: String? = null,
+    /**
+     * Cash: the total the owner saw and confirmed; another total is a 409 `total_changed`
+     */
+    @SerialName("confirmed_total_paise") val confirmedTotalPaise: Int? = null,
+    /**
+     * Cash only: the customer took it on credit. The bill and its khata entry are made together
+     */
+    @SerialName("khata_label") val khataLabel: String? = null,
 )
 
 @Serializable
@@ -662,6 +670,31 @@ data class OtpRequested(
 data class OtpVerify(
     @SerialName("phone") val phone: String,
     @SerialName("code") val code: String,
+)
+
+/**
+ * Manual mode's spoken items: turned into lines, nothing written. The words are never stored or logged.
+ */
+@Serializable
+data class ParseIn(
+    @SerialName("text") val text: String,
+    @SerialName("locale") val locale: Locale? = null,
+)
+
+@Serializable
+data class ParseOut(
+    @SerialName("lines") val lines: List<ParsedLineOut>,
+    @SerialName("parser") val parser: String,
+)
+
+@Serializable
+data class ParsedLineOut(
+    @SerialName("qty") val qty: Int,
+    /**
+     * Item ids; more than one = the pack is unclear, ask the owner
+     */
+    @SerialName("candidates") val candidates: List<String>,
+    @SerialName("heard") val heard: String? = null,
 )
 
 /**
@@ -885,6 +918,42 @@ data class SaleAnswer(
     @SerialName("line") val line: Int? = null,
     @SerialName("item_id") val itemId: String? = null,
     @SerialName("confirm") val confirm: Boolean? = null,
+    /**
+     * The bill's `version` when the question was shown; a newer bill is a 409 `not_waiting`, so a late tap never answers a different question
+     */
+    @SerialName("version") val version: Int? = null,
+)
+
+/**
+ * Change a bill's items (task 21). UPI bills are checked against the amount paid again (never saved on a
+ * guess); a cash bill takes the new total, with the owner's confirmation.
+ */
+@Serializable
+data class SaleEditIn(
+    @SerialName("items") val items: List<ManualItem>,
+    /**
+     * The `version` of the bill the owner saw
+     */
+    @SerialName("version") val version: Int,
+    @SerialName("owner_confirmed") val ownerConfirmed: Boolean = false,
+    /**
+     * Cash bills: the new total the owner saw
+     */
+    @SerialName("confirmed_total_paise") val confirmedTotalPaise: Int? = null,
+)
+
+/**
+ * One change to a bill (task 21): who changed it, when, and what it was before.
+ */
+@Serializable
+data class SaleEditOut(
+    @SerialName("at") val at: String,
+    @SerialName("editor_role") val editorRole: String,
+    @SerialName("before") val before: List<SaleLineOut>,
+    @SerialName("before_total_paise") val beforeTotalPaise: Int,
+    @SerialName("before_status") val beforeStatus: String,
+    @SerialName("after_total_paise") val afterTotalPaise: Int,
+    @SerialName("after_status") val afterStatus: String,
 )
 
 @Serializable
@@ -912,6 +981,46 @@ data class SaleOut(
      * When status is needs_answer: the one question to ask. `kind: pack` → pick one of `options` for `line`; `kind: confirm` → yes/no on `bill` (the items that add up), with `left_out` shown
      */
     @SerialName("question") val question: JsonObject? = null,
+    /**
+     * Send it back with an edit; another change in between is a 409
+     */
+    @SerialName("version") val version: Int = 1,
+    /**
+     * When the server made the bill
+     */
+    @SerialName("created_at") val createdAt: String? = null,
+    /**
+     * When the bill was first saved or cash-confirmed; the 10-minute edit window starts here
+     */
+    @SerialName("settled_at") val settledAt: String? = null,
+    /**
+     * Who made the bill: with `mode`, how it was captured (Auto, Manual, or by the counter helper)
+     */
+    @SerialName("captured_by") val capturedBy: String = "owner",
+    /**
+     * The UPI app of the payment on this bill, if any
+     */
+    @SerialName("upi_app") val upiApp: String? = null,
+    /**
+     * How many one-tap answers this bill needed
+     */
+    @SerialName("taps") val taps: Int = 0,
+    /**
+     * The customer took it on credit (a khata entry is tied to this bill)
+     */
+    @SerialName("on_khata") val onKhata: Boolean = false,
+    /**
+     * Whether `POST /sales/{id}/edit` accepts a change now
+     */
+    @SerialName("editable") val editable: Boolean = false,
+    /**
+     * When the edit window closes; null when the bill can't be changed, or (a flagged bill) can be fixed at any time
+     */
+    @SerialName("editable_until") val editableUntil: String? = null,
+    /**
+     * Changes after the bill was made, newest first. Filled on `GET /sales/{id}` and the edit's answer only
+     */
+    @SerialName("edits") val edits: List<SaleEditOut>? = null,
 )
 
 @Serializable
@@ -1083,6 +1192,16 @@ data class TickIn(
 data class TickOut(
     @SerialName("steps") val steps: Int,
     @SerialName("simulated_clock") val simulatedClock: Boolean,
+)
+
+/**
+ * One of the shop's most-sold items, for Manual mode's tiles. `units` 0 = padded from the catalogue.
+ */
+@Serializable
+data class TopItemOut(
+    @SerialName("item_id") val itemId: String,
+    @SerialName("units") val units: Int,
+    @SerialName("bills") val bills: Int,
 )
 
 @Serializable

@@ -353,3 +353,21 @@ Left on purpose:
 - One consent read per alert (small, about one per customer).
 - If our server is down, UPI alerts are not read; the owner adds those bills in Manual. The offline pairing of ADR-026 still covers a payment whose consent was confirmed but whose post then failed.
 - Inside a listening session, recognizer restarts and the Sarvam to device fallback do not ask again; the 30 s re-check and the stop-on-withdrawal watch cover an open mic (its 2-minute grace stays, for task 24 to review).
+
+## ADR-028: Manual bills, the late-alert hand-off, and changing a bill within 10 minutes (task 21)
+**Status.** Decided by the autopilot on 6 Dec (ADR-022). Additive API and one additive migration (0006). Plan and reviews: `docs/reviews/2026-12-06-p21-plan.md`, `-plan-decision.md`, `-pr-decision.md`.
+
+**Context.** Prompt 21 adds Manual mode, a shared one-tap answer, cash with khata and Bills with edits. Two risks were open: a late UPI alert confirmed by the owner was matched by the server on arrival (two customers with the same total could get the wrong basket, #65), and `POST /sales` accepted captured data (spoken words, an alert's payment) without the server checking consent.
+
+**Decision.**
+1. **Late alerts go to Manual.** A late alert's Yes is never posted as a payment. It is handed to Manual and saved with that bill only (`notification_hash`), online only, under the ticket it was read under, with the alerts consent confirmed right before. It never enters the outbox; without a network the draft waits, or the owner types the amount or takes cash, which drops the alert.
+2. **Consent on Manual bills.** `POST /sales` needs a live `microphone` consent when it carries `text` and a live `notification_access` consent when it carries a `payment_id` or `notification_hash` (not for `simulated_upi`), checked before an idempotent replay and again under the route lock.
+3. **Spoken items are read back first.** `POST /counter/{shop}/parse` turns words into lines and writes nothing (no pool, no transcript); an unclear pack is asked with the one-tap chips. Manual always saves `items`. Hold-to-talk opens the on-device recognizer only through a `MicGate` whose check is the counter's `micStart`; Sarvam is not used in Manual (its socket writes into the Auto pool).
+4. **Cash is the total the owner saw.** `confirmed_total_paise` must equal the server's total (409 `total_changed`). `khata_label` makes the cash bill and its khata entry (with `sale_id`) in one transaction.
+5. **Changing a bill.** `POST /sales/{id}/edit` with the `version` the owner saw. Saved and cash bills: 10 minutes from `settled_at` (when first saved; an answer given later starts the clock then). Flagged bills: any time. A saved UPI bill must still add up to the amount paid (422 `does_not_add_up`); a khata bill can't change its total; a bill whose lots were counted since is refused (409 `stock_counted`). Old units go back to their own lots, then FEFO takes the new ones, all under the route lock. Each change keeps the lines it replaced in `sale_edit` (shop data, RLS, no API grants); `audit_event` gets `sale.edited` with statuses only, no amounts or lines.
+6. **Answers carry the bill's version**, so a late tap never answers a newer question; `sale.taps` counts answers, for the counter's mode hint.
+
+**Consequences.**
+- A late alert's bill needs the network; a typed amount or cash always works offline.
+- The `/sales` consent check also covers task 24's "replay consent" item for Manual bills.
+- Follow-ups: a server claim on a waiting payment while Manual is open (today a 409 `payment_used` shows the bill that took it), a khata balance adjustment on edit, Sarvam transcribe-only mode for Manual, a Room cache for the tiles.

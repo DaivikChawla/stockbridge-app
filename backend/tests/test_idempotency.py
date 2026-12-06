@@ -19,7 +19,8 @@ from tests.demo_ids import ADMIN, BANSAL, BANSAL_OWNER, ROUTE_ID, SHARMA, SHARMA
 
 NO_KEY = {("post", "/v1/auth/otp/request"), ("post", "/v1/auth/otp/verify"),  # signed-out: no actor to key on
           ("post", "/v1/requests/{request_id}/ask"),  # a question changes no data: asking again asks again
-          ("post", "/v1/routes/{route_id}/what-if")}  # a dry run: writes nothing
+          ("post", "/v1/routes/{route_id}/what-if"),  # a dry run: writes nothing
+          ("post", "/v1/counter/{shop_id}/parse")}  # Manual's spoken items read back: writes nothing
 
 
 def test_every_write_endpoint_takes_the_key():

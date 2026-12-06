@@ -167,7 +167,8 @@ def response_status(response: Response | None, default: int) -> int:
 
 
 async def route_write(request: Request, p: Principal, route_id: uuid.UUID, mutate: Mutation[T],
-                      idem: Idem | None = None, status_code: int = 200, response: Response | None = None) -> T:
+                      idem: Idem | None = None, status_code: int = 200, response: Response | None = None,
+                      guard: Callable[[], Awaitable[None]] | None = None) -> T:
     session: AsyncSession = p.session
     lock = route_locks(request).setdefault(route_id, asyncio.Lock())
     # End the read-only transaction from auth and checks, so a request queued on the lock holds no pooled
@@ -178,6 +179,8 @@ async def route_write(request: Request, p: Principal, route_id: uuid.UUID, mutat
         try:
             route = (await session.exec(select(Route).where(Route.id == route_id).with_for_update()
                                         .execution_options(populate_existing=True))).one()
+            if guard is not None:
+                await guard()  # e.g. consent, checked under the lock before a stored response is returned
             if idem is not None and (replay := await stored_response(p, idem)) is not None:
                 await session.rollback()
                 raise IdempotentReplay(replay)  # a retry that waited on the route lock while the first finished

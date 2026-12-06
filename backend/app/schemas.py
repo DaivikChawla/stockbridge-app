@@ -303,6 +303,18 @@ class SaleLineOut(Out):
     heard: str | None
 
 
+class SaleEditOut(Out):
+    """One change to a bill (task 21): who changed it, when, and what it was before."""
+
+    at: Utc
+    editor_role: Literal["owner", "helper"]
+    before: list[SaleLineOut]
+    before_total_paise: int
+    before_status: str
+    after_total_paise: int
+    after_status: str
+
+
 class SaleOut(Out):
     id: uuid.UUID
     shop_id: uuid.UUID
@@ -318,6 +330,20 @@ class SaleOut(Out):
     question: dict | None = Field(None, description="When status is needs_answer: the one question to ask. "
                                   "`kind: pack` → pick one of `options` for `line`; `kind: confirm` → yes/no on "
                                   "`bill` (the items that add up), with `left_out` shown")
+    version: int = Field(1, description="Send it back with an edit; another change in between is a 409")
+    created_at: Utc | None = Field(None, description="When the server made the bill")
+    settled_at: Utc | None = Field(None, description="When the bill was first saved or cash-confirmed; the "
+                                   "10-minute edit window starts here")
+    captured_by: Literal["owner", "helper"] = Field("owner", description="Who made the bill: with `mode`, how it "
+                                                    "was captured (Auto, Manual, or by the counter helper)")
+    upi_app: str | None = Field(None, description="The UPI app of the payment on this bill, if any")
+    taps: int = Field(0, description="How many one-tap answers this bill needed")
+    on_khata: bool = Field(False, description="The customer took it on credit (a khata entry is tied to this bill)")
+    editable: bool = Field(False, description="Whether `POST /sales/{id}/edit` accepts a change now")
+    editable_until: Utc | None = Field(None, description="When the edit window closes; null when the bill can't be "
+                                       "changed, or (a flagged bill) can be fixed at any time")
+    edits: list[SaleEditOut] = Field(default_factory=list, description="Changes after the bill was made, newest "
+                                     "first. Filled on `GET /sales/{id}` and the edit's answer only")
 
 
 class SalePage(BaseModel):
@@ -404,12 +430,48 @@ class ManualItem(BaseModel):
     qty: int = Field(ge=1, le=50)
 
 
+class SaleEditIn(BaseModel):
+    """Change a bill's items (task 21). UPI bills are checked against the amount paid again (never saved on a
+    guess); a cash bill takes the new total, with the owner's confirmation."""
+
+    items: list[ManualItem] = Field(min_length=1, max_length=30)
+    version: int = Field(ge=1, description="The `version` of the bill the owner saw")
+    owner_confirmed: bool = False
+    confirmed_total_paise: int | None = Field(None, ge=0, description="Cash bills: the new total the owner saw")
+
+
+class ParseIn(BaseModel):
+    """Manual mode's spoken items: turned into lines, nothing written. The words are never stored or logged."""
+
+    text: Annotated[str, StringConstraints(min_length=1, max_length=500)]
+    locale: LocaleEnum | None = None
+
+
+class ParsedLineOut(BaseModel):
+    qty: int
+    candidates: list[str] = Field(description="Item ids; more than one = the pack is unclear, ask the owner")
+    heard: str | None
+
+
+class ParseOut(BaseModel):
+    lines: list[ParsedLineOut]
+    parser: str
+
+
+class TopItemOut(BaseModel):
+    """One of the shop's most-sold items, for Manual mode's tiles. `units` 0 = padded from the catalogue."""
+
+    item_id: str
+    units: int
+    bills: int
+
+
 class ManualSaleIn(BaseModel):
     """Manual mode: the owner says or taps the items. Same checksum as Auto mode."""
 
     shop_id: uuid.UUID
     text: Annotated[str, StringConstraints(min_length=1, max_length=500)] | None = None
-    items: list[ManualItem] | None = Field(None, max_length=30)
+    items: list[ManualItem] | None = Field(None, min_length=1, max_length=30)
     paid_paise: int | None = Field(None, gt=0, le=10_000_000)
     payment_source: Literal["upi", "cash", "simulated_upi"]
     owner_confirmed: bool = False
@@ -417,6 +479,11 @@ class ManualSaleIn(BaseModel):
     notification_hash: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{16,128}$")] | None = None
     upi_app: Literal["phonepe", "gpay", "paytm", "bhim", "simulated"] | None = None
     client_created_at: AwareDatetime | None = None
+    confirmed_total_paise: int | None = Field(None, ge=0, description="Cash: the total the owner saw and "
+                                              "confirmed; another total is a 409 `total_changed`")
+    khata_label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)] | None = \
+        Field(None, description="Cash only: the customer took it on credit. The bill and its khata entry are "
+              "made together")
 
 
 class SaleAnswer(BaseModel):
@@ -425,6 +492,8 @@ class SaleAnswer(BaseModel):
     line: int | None = Field(None, ge=0)
     item_id: str | None = None
     confirm: bool | None = None
+    version: int | None = Field(None, ge=1, description="The bill's `version` when the question was shown; a newer "
+                                "bill is a 409 `not_waiting`, so a late tap never answers a different question")
 
 
 # ---------------------------------------------------------------- consents and stock counts

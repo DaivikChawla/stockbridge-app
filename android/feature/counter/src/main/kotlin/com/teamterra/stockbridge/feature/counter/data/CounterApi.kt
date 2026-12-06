@@ -4,19 +4,26 @@ import com.teamterra.stockbridge.core.model.api.CounterClose
 import com.teamterra.stockbridge.core.model.api.CounterOut
 import com.teamterra.stockbridge.core.model.api.HeardIn
 import com.teamterra.stockbridge.core.model.api.HeardOut
+import com.teamterra.stockbridge.core.model.api.KhataBook
 import com.teamterra.stockbridge.core.model.api.Locale
 import com.teamterra.stockbridge.core.model.api.LotView
 import com.teamterra.stockbridge.core.model.api.ManualSaleIn
+import com.teamterra.stockbridge.core.model.api.ParseIn
+import com.teamterra.stockbridge.core.model.api.ParseOut
 import com.teamterra.stockbridge.core.model.api.PaymentIn
 import com.teamterra.stockbridge.core.model.api.PaymentOut
 import com.teamterra.stockbridge.core.model.api.SaleAnswer
+import com.teamterra.stockbridge.core.model.api.SaleEditIn
 import com.teamterra.stockbridge.core.model.api.SaleOut
+import com.teamterra.stockbridge.core.model.api.SalePage
+import com.teamterra.stockbridge.core.model.api.TopItemOut
 import com.teamterra.stockbridge.core.network.ApiEndpoint
 import com.teamterra.stockbridge.core.network.http.ApiResult
 import com.teamterra.stockbridge.core.network.http.safeApiCall
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
@@ -60,7 +67,7 @@ class CounterApi(private val client: HttpClient, private val endpoint: ApiEndpoi
         }
     }
 
-    /** Manual-mode bill; the counter uses it only for the demo's Simulated sale (`simulated_upi`). */
+    /** A Manual-mode bill (task 21), and the demo's Simulated sale (`simulated_upi`). */
     suspend fun createSale(body: ManualSaleIn, key: String): ApiResult<SaleOut> = safeApiCall {
         client.post(url("/sales")) {
             header(IDEMPOTENCY_KEY, key)
@@ -73,9 +80,42 @@ class CounterApi(private val client: HttpClient, private val endpoint: ApiEndpoi
 
     suspend fun lots(shopId: String): ApiResult<List<LotView>> = safeApiCall { client.get(url("/shops/$shopId/lots")) }
 
+    /** Manual's tiles: the shop's most-sold items, fixed for the day. */
+    suspend fun topItems(shopId: String): ApiResult<List<TopItemOut>> = safeApiCall { client.get(url("/shops/$shopId/top-items")) }
+
+    /** Manual's spoken items read back as lines; the server writes nothing. */
+    suspend fun parse(shopId: String, body: ParseIn): ApiResult<ParseOut> = safeApiCall {
+        client.post(url("/counter/$shopId/parse")) {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+    }
+
+    /** The shop's bills, newest first, made at or after [since] (ISO time). */
+    suspend fun sales(shopId: String, since: String?, cursor: String? = null): ApiResult<SalePage> = safeApiCall {
+        client.get(url("/sales")) {
+            parameter("shop_id", shopId)
+            parameter("limit", PAGE)
+            since?.let { parameter("since", it) }
+            cursor?.let { parameter("cursor", it) }
+        }
+    }
+
+    suspend fun editSale(saleId: String, body: SaleEditIn, key: String): ApiResult<SaleOut> = safeApiCall {
+        client.post(url("/sales/$saleId/edit")) {
+            header(IDEMPOTENCY_KEY, key)
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+    }
+
+    /** The khata's customer names, for "On khata". */
+    suspend fun khata(shopId: String): ApiResult<KhataBook> = safeApiCall { client.get(url("/shops/$shopId/khata")) }
+
     companion object {
         const val IDEMPOTENCY_KEY = "Idempotency-Key"
         const val SALES_PATH = "/v1/sales"
+        private const val PAGE = 100
 
         fun answerPath(saleId: String) = "/v1/sales/$saleId/answer"
 
