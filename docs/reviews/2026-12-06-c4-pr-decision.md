@@ -28,3 +28,15 @@ Reviewers: Codex (`2026-12-06-c4-pr-codex.md`) and a fresh reviewer subagent (it
   always written together, so a lone accepted row cannot exist; the No path moves no date.
 - **Codex 5: no driver assigned leaves old stops published; an emptied old day hides the next van.** Both predate
   c3 (every failure rebuilt the day before c3). Listed.
+
+## Parent review round (coordinator)
+- **ADR-031 overclaimed "the giver never gets the receiver's id".** True for `move.*` events only. The giver's clearance
+  bill names its buyer by design (a GST invoice names both parties; `/documents` serves it to both, issue #56
+  point 1). ADR-031 and the PR body now say so, and `test_documents_between_two_shops_name_each_other` pins it.
+- **A day that is over was rebuilt.** The No/expiry path, and the both-yes path, now rebuild the old day only while
+  `from_day >= today`; otherwise a route update and a push went out about a past van. The both-yes guard goes one step
+  past the request, for the same reason. Test: `test_a_day_that_is_over_is_not_rebuilt` (fails without the guard).
+- **The trace line "Until then the route stays as it is" was false when the same failure cancelled a move.** It now
+  says the van day does not change until both say yes, and, when a move was cancelled, that the day's route was rebuilt
+  without the cancelled moves and those waiting for their owners; "The route stays as it is" only when nothing was
+  cancelled.

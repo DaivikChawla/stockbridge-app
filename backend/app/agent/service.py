@@ -1140,12 +1140,15 @@ async def fail_stop(ctx: Ctx, stop: Stop, reason: str) -> dict:
         parts = [f"The van couldn't finish the stop at {shop} because {why}."]
         if staged:
             parts.append(f"{plural(len(staged), 'move')} can go on {van_words(new_day)}'s van once both owners say "
-                         "yes; asked them. Until then the route stays as it is.")
+                         "yes; asked them. Until then their van day does not change.")
         if waiting:
             parts.append(f"The owners of {plural(len(waiting), 'move')} were already asked about this.")
         if cancelled:
+            held = " and those waiting for their owners" if staged or any(m.pending_run_on for m in waiting) else ""
             parts.append(f"{plural(len(cancelled), 'move')} would expire before then, so cancelled and the drafts "
-                         "voided.")
+                         f"voided. {van_words(rp.run_on)}'s route was rebuilt without the cancelled moves{held}.")
+        elif staged:
+            parts.append("The route stays as it is.")
         ctx.step(log_cycle, "recover", " ".join(parts), None, stop_id=str(stop.id), staged=len(staged),
                  cancelled=len(cancelled), next_visit_on=new_day.isoformat())
     if staged:
@@ -1245,8 +1248,9 @@ async def settle_reschedule(ctx: Ctx, req: Request, simulated: bool) -> None:
                 if req.status == "expired" else f"{who} said no to moving {what} to {van_words(to_day)}'s van.")
         step("decline", f"{said} It stays on {van_words(from_day)}'s list; the office decides what next.{note}")
         # It stays on its day: if a rebuild of that day left it off while its owners were asked, put it back
-        # (its failed stop keeps its failed state, see `rebuild_route_plans`). No date moves (task c4).
-        if not await listed_on(ctx, m.id, from_day):
+        # (its failed stop keeps its failed state, see `rebuild_route_plans`). No date moves (task c4). A day that is
+        # already over is history: it is not rebuilt, so no route update or push goes out about a past van.
+        if from_day >= ctx.today and not await listed_on(ctx, m.id, from_day):
             await rebuild_route_plans(ctx, cycle, {from_day})
         return
     if req.status != "accepted":
@@ -1265,7 +1269,8 @@ async def settle_reschedule(ctx: Ctx, req: Request, simulated: bool) -> None:
         said = "Both answers are in (Simulated from the dashboard)" if sim else "Both owners said yes"
         step("commit", f"{said}: {what} goes on {van_words(to_day)}'s van.", **({"simulated": True} if sim else {}))
         # Both days: the move leaves the old day's list and joins the new one, so it is never listed twice (task c4).
-        await rebuild_route_plans(ctx, cycle, {from_day, to_day})
+        # The old day only while it is not over: a past van's plan is history and gets no route update or push.
+        await rebuild_route_plans(ctx, cycle, {to_day} | ({from_day} if from_day >= ctx.today else set()))
         return
     step("approve", f"{who} agreed to move {what} to {van_words(to_day)}'s van. Waiting for the other owner.{note}")
 

@@ -165,3 +165,21 @@ def test_a_shop_gets_its_pending_stop_and_no_givers_lot_on_a_drop():
     stop = project(rec(EventType.route_updated, plan), SHOP)["data"]["stop"]
     assert stop["stop_id"] == "s2" and stop["items"] == [{"move_id": "m1", "qty": 3, "kind": "drop"}]
     assert project(rec(EventType.route_updated, plan), DRIVER)["data"]["stops"][0]["fail_reason"] == "shop_closed"
+
+
+def test_documents_between_two_shops_name_each_other():
+    """Deliberate (task c4, issue #56 point 1): move events are scoped per shop, but a clearance bill is a GST invoice
+    between the two parties, so each party's copy of `document.drafted` names the other one."""
+    doc = {"document_id": "d1", "kind": "clearance_bill", "number": "CLR-101", "status": "draft",
+           "shop_id": str(SHOP_A), "counterparty_shop_id": str(SHOP_B), "move_id": "m1", "total_paise": 1300}
+    giver = project(rec(EventType.document_drafted, doc), SHOP)["data"]
+    assert giver["counterparty_shop_id"] == str(SHOP_B)
+    # The buyer hears about the bill too, through its own copy addressed to it (service.draft); the full bill with
+    # both parties is served to both by /documents.
+    receiver = Viewer(Audience.shop, f"shop:{SHOP_B}", ME, ROUTE, SHOP_B)
+    theirs = project(rec(EventType.document_drafted, {**doc, "shop_id": str(SHOP_B)}), receiver)["data"]
+    assert theirs["number"] == "CLR-101" and theirs["shop_id"] == str(SHOP_B)
+    # The giver's own copy is never projected to the buyer, and a third shop gets neither.
+    assert project(rec(EventType.document_drafted, doc), receiver) is None
+    third = uuid.uuid4()
+    assert project(rec(EventType.document_drafted, doc), Viewer(Audience.shop, f"shop:{third}", ME, ROUTE, third)) is None

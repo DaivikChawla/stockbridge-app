@@ -392,3 +392,30 @@ async def test_move_events_reach_each_shop_as_its_own_side(seeded, client, login
                     len(ev.payload["document_ids"]) == 1
             assert "lot_id" not in project(rec, Viewer(Audience.shop, f"shop:{taker}", uuid.uuid4(), ROUTE_ID,
                                                        uuid.UUID(taker)))["data"]
+
+
+async def test_a_day_that_is_over_is_not_rebuilt(seeded, client, login):
+    """The answers come in after the failed van day is over: the new day is rebuilt, the past day is history (no new
+    version, so no route update or push about it), and a No does not put the move back on a past day's plan."""
+    from app.models.tables import Event, Route
+
+    _, _, plan, _, body = await _staged(client, login)
+    if len(body["pending_move_ids"]) < 2:
+        pytest.skip("needs two staged moves")
+    no, yes = (uuid.UUID(x) for x in body["pending_move_ids"][:2])
+    async with sessionmaker()() as s:
+        route = await s.get(Route, ROUTE_ID)
+        route.twin_today = plan.run_on + timedelta(days=1)  # the failed van day is now over
+        s.add(route)
+        await s.commit()
+        head = (await s.exec(select(func.max(Event.seq)))).one() or 0
+    versions = await _plans(plan.run_on)
+    for ask in await _asks(yes):
+        await h.answer(client, login, ask, ask.qty)
+    await h.answer(client, login, (await _asks(no))[0], 0)
+    assert (await _move(yes)).run_on == date.fromisoformat(body["next_visit_on"])
+    assert (await _move(no)).run_on == plan.run_on and await _plans(plan.run_on) == versions
+    async with sessionmaker()() as s:
+        days = [e.payload.get("date") for e in (await s.exec(select(Event).where(
+            Event.type == "route.updated", Event.seq > head))).all()]
+    assert days and plan.run_on.isoformat() not in days
