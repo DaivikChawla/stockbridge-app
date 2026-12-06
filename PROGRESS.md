@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-07 01:35 · p23 Shop stock, khata, reorder, report · Parv's Mac (Claude Code, autopilot runner)
-**Branch / PR:** p23-shop-stock-khata · PR below
+**Branch / PR:** p23-shop-stock-khata · #72
 **Done:**
 - **Backend** (`backend/app/api/shopview.py`, `shopbooks.py`, `bills.py`):
   - `GET /shops/{id}/stock`: the shop's own twin, fates as the agent, café helper count-only;
