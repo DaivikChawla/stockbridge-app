@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-06 12:30 · p20b consent and alert fixes (from #63) · Parv's Mac (Claude Code, autopilot A)
-**Branch / PR:** p20b-consent-fixes · PR to follow (open, not merged)
+**Branch / PR:** p20b-consent-fixes · #65 (open, not merged)
 **Done:**
 - **(P0) No cached consent on the alert path.** Every alert asks the server now before its text is read (`confirmNow` over the new `ConsentRepository.confirmLive`: the GET's own answer, never the state held on the phone; no 30 s cache, no 2-minute grace). No answer: the notification is held unread, under the session it arrived in, asking again every 5 s for at most 30 s (at most 8 held; cancelled if Android unbinds the listener). A yes in time becomes the owner's one-tap question (the server matches on arrival). Past the window it is dropped unread and the counter says "add this bill in Manual" (`CounterProblem.AlertUnchecked`, English and Hindi). ADR-027.
 - **(P0) Mic only after the server's yes, by construction.** New `MicGate`: Start and every Resume run the server check (bound to the same session and shop) and then the engine in one job; Pause and Stop cancel it. Resume after the owner's Stop does nothing.
