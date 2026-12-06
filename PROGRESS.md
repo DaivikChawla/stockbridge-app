@@ -16,6 +16,31 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-06 20:30 · c4 c3 follow-ups · Daivik's Mac (Claude Code, autopilot W)
+**Branch / PR:** c4-c3-followups · #N
+**Done:**
+- **One van day per move** (`backend/app/agent/service.py`, ADR-031):
+  - `fail_stop` rebuilds the failed day when a move was cancelled (would expire first), so its other stop leaves the list.
+  - Both yeses rebuild the old day and the new day. A No rebuilds the old day only if an earlier rebuild left the move off it. No date moves without both yeses; the pair check is strict (giver and receiver, both accepted, move still on the asked day).
+  - `rebuild_route_plans` keeps each failed leg's state (per move and action, from every earlier version of that day): a failed pick-up stays `retry` with its reason, never pending again.
+- **/delivery second leg:** the `stop.failed` audit row adds `waiting`; the move gets a `move.updated` so the page refreshes; `StopFailOut.pending_move_ids` and `awaiting_owners` include those moves. The page shows "Waiting for owners" instead of "Nothing to move" (`web/src/lib/delivery.ts`, `delivery-page.tsx`).
+- **One list of shop-app kinds:** the default inbox filter uses `SHOP_APP_REQUEST_KINDS` (`backend/app/api/agent.py`).
+- **Move events per shop** (`backend/app/realtime/projection.py` `_shop_move`, `move_payload` `by_shop`): the giver never gets the receiver's id, the receiver never the giver's id or lot; each shop gets only its own draft ids; old events give none. Office and accountant unchanged. The Android shop app does not read `move.*` events (grep in `android/`).
+- **Tests:** backend 5 new in `test_failed_stop_approval.py` (second leg, expiring move, failed leg through rebuilds in both answer orders, per-shop events from the DB) and `test_projection.py`; web `src/lib/delivery.test.ts`; Playwright `web/e2e/c4.spec.ts`, `c3.spec.ts` updated for the rebuilt old day.
+- **Screens:** `docs/screens/c4/` (second leg, 1440 and 390, light and dark); `docs/screens/c3/delivery-decided-*` refreshed.
+- `playbook/AUTOPILOT.md`: c3 done (#69), c4 row added.
+
+**Not done / next step:**
+- The take offer's `lot_id` to the receiver (`RequestOut`, read by the shop app: A track), REST `MoveOut`/`RouteChangeOut` if shops ever read them.
+- A day picker on /delivery when the old day's plan is emptied by a rebuild (same as before c3).
+- An office action after a No (ADR-030).
+
+**Decisions:** ADR-031.
+**Gates:** see the PR body.
+**Blockers / questions for Daivik:** none. No migration.
+
+---
+
 ## 2026-12-06 19:40 · c3 failed stop needs owner approval · Daivik's Mac (Claude Code, autopilot W)
 **Branch / PR:** c3-failed-stop-approval · #69
 **Done:**
