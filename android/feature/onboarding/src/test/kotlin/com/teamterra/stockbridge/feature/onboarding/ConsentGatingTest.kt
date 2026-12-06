@@ -1,5 +1,6 @@
 package com.teamterra.stockbridge.feature.onboarding
 
+import com.teamterra.stockbridge.core.ui.SilentSpeaker
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf

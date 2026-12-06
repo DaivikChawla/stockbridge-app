@@ -2,6 +2,8 @@
 
 package com.teamterra.stockbridge.feature.onboarding
 
+import com.teamterra.stockbridge.core.ui.Speaker
+import com.teamterra.stockbridge.core.ui.rememberSpeaker
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState

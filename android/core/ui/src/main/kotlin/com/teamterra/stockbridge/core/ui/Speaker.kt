@@ -1,4 +1,4 @@
-package com.teamterra.stockbridge.feature.onboarding
+package com.teamterra.stockbridge.core.ui
 
 import android.content.Context
 import android.speech.tts.TextToSpeech

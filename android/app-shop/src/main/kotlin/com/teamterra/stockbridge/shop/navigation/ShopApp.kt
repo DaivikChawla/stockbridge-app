@@ -46,7 +46,10 @@ import com.teamterra.stockbridge.core.ui.SbTopBar
 import com.teamterra.stockbridge.core.ui.SettingsScreen
 import com.teamterra.stockbridge.core.ui.ShellViewModel
 import com.teamterra.stockbridge.feature.counter.ui.CounterNav
+import com.teamterra.stockbridge.feature.bills.BillDetailRoute
+import com.teamterra.stockbridge.feature.bills.BillsRoute
 import com.teamterra.stockbridge.feature.counter.ui.CounterRoute
+import com.teamterra.stockbridge.feature.counter.ui.ManualRoute
 import com.teamterra.stockbridge.feature.onboarding.AboutContent
 import com.teamterra.stockbridge.feature.onboarding.ConsentAgainScreen
 import com.teamterra.stockbridge.feature.onboarding.OnboardingHost
@@ -121,7 +124,8 @@ private fun ShopNavHost(nav: NavHostController, shell: ShellViewModel, modifier:
                         CounterNav(
                             openSettings = { nav.navigate(Settings) },
                             openBills = { nav.navigateTopLevel(Bills) },
-                            openManual = { nav.navigate(Manual) }
+                            openManual = { nav.navigate(Manual) },
+                            openBill = { nav.navigate(BillDetail(it)) }
                         )
                     )
                 }
@@ -130,9 +134,12 @@ private fun ShopNavHost(nav: NavHostController, shell: ShellViewModel, modifier:
 
                 Stock -> composable<Stock> { Placeholder(spec, back) }
 
-                Bills -> composable<Bills> { Placeholder(spec, back) }
+                Bills -> composable<Bills> { BillsRoute(openBill = { nav.navigate(BillDetail(it)) }) }
 
-                Manual -> composable<Manual> { Placeholder(spec, back) }
+                // One Manual bill from the Auto counter (a payment with nothing heard, a late alert, or Home).
+                Manual -> composable<Manual> {
+                    ManualRoute(onBack = { nav.popBackStack() }, openBill = { nav.navigate(BillDetail(it)) })
+                }
 
                 Khata -> composable<Khata> { Placeholder(spec, back) }
 
@@ -141,6 +148,7 @@ private fun ShopNavHost(nav: NavHostController, shell: ShellViewModel, modifier:
                 Report -> composable<Report> { Placeholder(spec, back) }
             }
         }
+        composable<BillDetail> { BillDetailRoute(onBack = { nav.popBackStack() }) }
         composable<Settings> {
             SettingsScreen(
                 theme = settings?.theme ?: ThemeMode.System,

@@ -1,5 +1,14 @@
 package com.teamterra.stockbridge.feature.counter.ui
 
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.contentDescription
+import com.teamterra.stockbridge.core.data.onboarding.CounterMode
+import com.teamterra.stockbridge.feature.counter.data.CounterRules
+import com.teamterra.stockbridge.feature.counter.data.ModeHint
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -108,7 +117,13 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /** Where the counter sends the owner for the rest of the job. */
-data class CounterNav(val openSettings: () -> Unit, val openBills: () -> Unit, val openManual: () -> Unit)
+data class CounterNav(
+    val openSettings: () -> Unit,
+    val openBills: () -> Unit,
+    val openManual: () -> Unit,
+    /** Opens one bill in Bills (its detail and editor). */
+    val openBill: (String) -> Unit = { openBills() }
+)
 
 /**
  * The Counter (Auto mode), built to `design/v2/final/boards/shop-counter.png`. One job: the bill being made now.
@@ -171,6 +186,15 @@ fun CounterRoute(nav: CounterNav, vm: CounterViewModel = hiltViewModel()) {
             },
             openAlerts = { context.openListenerSettings() }
         )
+    if (ui.consentsLoaded && !ui.auto) {
+        // Manual mode lives in the Counter tab (task 21): the same header with the mode switch, then the tiles.
+        ManualRoute(onBack = null, openBill = nav.openBill, header = {
+            Header(ui, controls, nav, vm)
+            GateCards(gates.copy(manual = false), controls, nav)
+            HintLine(ui, vm)
+        })
+        return
+    }
     CounterContent(ui, gates, controls, vm, nav)
 }
 
@@ -216,8 +240,9 @@ fun CounterContent(ui: CounterUi, gates: Gates, controls: ListenControls, action
             .padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.m, bottom = spacing.xxl),
         verticalArrangement = Arrangement.spacedBy(spacing.l)
     ) {
-        Header(ui, controls, nav)
+        Header(ui, controls, nav, actions)
         GateCards(gates, controls, nav)
+        HintLine(ui, actions)
         ui.counter.problem?.let { ProblemLine(it) }
         OutcomeSection(ui, actions, nav)
         Shelf(ui)
@@ -226,7 +251,7 @@ fun CounterContent(ui: CounterUi, gates: Gates, controls: ListenControls, action
 }
 
 @Composable
-private fun Header(ui: CounterUi, controls: ListenControls, nav: CounterNav) {
+private fun Header(ui: CounterUi, controls: ListenControls, nav: CounterNav, actions: CounterActions) {
     val spacing = StockbridgeTheme.spacing
     Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -240,7 +265,48 @@ private fun Header(ui: CounterUi, controls: ListenControls, nav: CounterNav) {
                 Icon(painterResource(DsR.drawable.sb_ic_settings), contentDescription = stringResource(R.string.counter_settings))
             }
         }
+        if (ui.consentsLoaded) ModeSwitch(ui, actions)
         if (ui.auto) ListenLine(ui.listen, controls)
+    }
+}
+
+/** Auto or Manual: M3 segmented buttons that morph squarer on select. Auto needs the microphone consent. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ModeSwitch(ui: CounterUi, actions: CounterActions) {
+    val label = stringResource(R.string.mode_switch_label)
+    val options = listOf(CounterMode.Auto to R.string.mode_auto, CounterMode.Manual to R.string.mode_manual)
+    val current = if (ui.auto) CounterMode.Auto else CounterMode.Manual
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = label }.testTag("mode-switch")) {
+        options.forEachIndexed { i, (mode, text) ->
+            SegmentedButton(
+                selected = current == mode,
+                onClick = { actions.setMode(mode) },
+                enabled = mode == CounterMode.Manual || ui.micConsent,
+                shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                modifier = Modifier.testTag("mode-${mode.name.lowercase()}")
+            ) { Text(stringResource(text)) }
+        }
+    }
+}
+
+/** The other mode may suit the shop better today: one line, never a dialog. */
+@Composable
+private fun HintLine(ui: CounterUi, actions: CounterActions) {
+    val hint = ui.hint ?: return
+    PaperChit(Modifier.testTag("mode-hint")) {
+        Text(
+            stringResource(if (hint == ModeHint.TryManual) R.string.hint_try_manual else R.string.hint_try_auto),
+            style = MaterialTheme.typography.bodyMedium
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.s)) {
+            StockbridgeButton(
+                stringResource(R.string.hint_switch),
+                { actions.setMode(if (hint == ModeHint.TryManual) CounterMode.Manual else CounterMode.Auto) },
+                kind = ButtonKind.Tonal
+            )
+            StockbridgeButton(stringResource(R.string.hint_dismiss), actions::dismissHint, kind = ButtonKind.Text)
+        }
     }
 }
 
@@ -437,6 +503,7 @@ private fun OutcomeSection(ui: CounterUi, actions: CounterActions, nav: CounterN
                     is Outcome.NothingHeard -> Waiting(outcome.payment, expired = true, actions, nav)
                     is Outcome.ConfirmPayment -> ConfirmPayment(outcome.payment.amountPaise, appName(outcome.payment.app.wire), actions)
                     is Outcome.Queued -> Queued(outcome.sale.amountPaise, outcome.sale.cash, actions)
+                    is Outcome.HandOff -> HandOff(outcome.payment, nav)
                 }
             }
         }
@@ -593,10 +660,10 @@ private fun Ask(ui: CounterUi, sale: SaleOut, q: Question, actions: CounterActio
         if (chosen == null) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
                 StockbridgeButton(stringResource(R.string.counter_yes_bill), {
-                    actions.choose(Chosen(sale.id, null, null, true, System.currentTimeMillis()))
+                    actions.choose(Chosen(sale.id, null, null, true, System.currentTimeMillis(), sale.version))
                 })
                 StockbridgeButton(stringResource(R.string.counter_not_bill), {
-                    actions.choose(Chosen(sale.id, null, null, false, System.currentTimeMillis()))
+                    actions.choose(Chosen(sale.id, null, null, false, System.currentTimeMillis(), sale.version))
                 }, kind = ButtonKind.Outlined)
             }
         } else {
@@ -606,6 +673,13 @@ private fun Ask(ui: CounterUi, sale: SaleOut, q: Question, actions: CounterActio
     }
     if (drawn != null) {
         LaunchedEffect(sale.id, drawn) { remember(drawn) }
+        SpeakOnce(
+            if (drawn.size == 2) {
+                stringResource(R.string.counter_ask_two, formatRupees(paid ?: 0))
+            } else {
+                stringResource(R.string.counter_ask_many, drawn.size, formatRupees(paid ?: 0))
+            }
+        )
         RedHand(
             if (drawn.size == 2) {
                 stringResource(R.string.counter_ask_two, formatRupees(paid ?: 0))
@@ -614,24 +688,18 @@ private fun Ask(ui: CounterUi, sale: SaleOut, q: Question, actions: CounterActio
             }
         )
         BasketRow(ui, drawn, chosenItem = chosen?.itemId, paid = false) { b ->
-            actions.choose(Chosen(sale.id, q.line, b.answerItemId, null, System.currentTimeMillis()))
+            actions.choose(Chosen(sale.id, q.line, b.answerItemId, null, System.currentTimeMillis(), sale.version))
         }
         if (chosen != null) Reopen(actions)
     } else {
-        // The baskets can't be drawn whole (more than one line is unclear): ask the one line as chips.
-        RedHand(q.heard?.let { stringResource(R.string.counter_ask_pack, it) } ?: stringResource(R.string.counter_ask_pack_unknown))
-        AnswerChips(
-            options = q.options.map { "${label(ui, it.itemId)} ${formatRupees(it.pricePaise)}" },
-            selected = q.options.indexOfFirst { it.itemId == chosen?.itemId }.takeIf { it >= 0 },
-            onSelect = { i ->
-                if (chosen ==
-                    null
-                ) {
-                    actions.choose(Chosen(sale.id, q.line, q.options[i].itemId, null, System.currentTimeMillis()))
-                }
-            }
+        // The baskets can't be drawn whole (more than one line is unclear): the shared one-tap question for the line.
+        OneTapQuestion(
+            question = q.heard?.let { stringResource(R.string.counter_ask_pack, it) } ?: stringResource(R.string.counter_ask_pack_unknown),
+            options = q.options.map { OneTapOption(it.itemId, label(ui, it.itemId), it.pricePaise) },
+            chosen = chosen?.itemId,
+            onPick = { id -> actions.choose(Chosen(sale.id, q.line, id, null, System.currentTimeMillis(), sale.version)) },
+            onUndo = actions::reopen
         )
-        if (chosen != null) Reopen(actions)
     }
 }
 
@@ -657,14 +725,25 @@ private fun BasketRow(ui: CounterUi, drawn: List<Basket>, chosenItem: String?, p
     }
 }
 
+/** The tap is held for the undo window (5 s) before it is sent: the seconds left, and Undo. */
 @Composable
-private fun Reopen(actions: CounterActions) {
-    StockbridgeButton(
-        stringResource(R.string.counter_reopen),
-        actions::reopen,
-        kind = ButtonKind.Text,
-        modifier = Modifier.testTag("reopen")
-    )
+private fun Reopen(actions: CounterActions, key: Any? = null) {
+    Box(Modifier.testTag("reopen")) {
+        UndoLine(seconds = (CounterRules.UNDO_MS / MILLIS).toInt(), onUndo = actions::reopen, key = key ?: Unit)
+    }
+}
+
+/** A late alert the owner said yes to: its items go in Manual, where it is saved with that bill only. */
+@Composable
+private fun HandOff(p: com.teamterra.stockbridge.feature.counter.data.ManualPayment.Late, nav: CounterNav) {
+    PaperChit(Modifier.testTag("handoff")) {
+        Text(
+            stringResource(R.string.counter_handoff, formatRupees(p.amountPaise), appName(p.app.wire)),
+            style = MaterialTheme.typography.titleMedium
+        )
+        Spacer(Modifier.height(StockbridgeTheme.spacing.s))
+        StockbridgeButton(stringResource(R.string.counter_handoff_open), nav.openManual)
+    }
 }
 
 @Composable
@@ -707,15 +786,9 @@ private fun Mismatch(ui: CounterUi, sale: SaleOut, actions: CounterActions, nav:
     RubberStamp(stringResource(R.string.counter_stamp_check), StampTone.Refused)
     Text(stringResource(R.string.counter_mismatch_body), style = MaterialTheme.typography.bodyMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.s), modifier = Modifier.testTag("mismatch")) {
-        StockbridgeButton(stringResource(R.string.counter_fix_in_bills), nav.openBills)
-        StockbridgeButton(
-            stringResource(R.string.counter_switch_manual),
-            {
-                actions.switchToManual()
-                nav.openManual()
-            },
-            kind = ButtonKind.Outlined
-        )
+        // The payment is already on this bill: fix it, rather than start a second bill for the same payment.
+        StockbridgeButton(stringResource(R.string.counter_fix_bill), { nav.openBill(sale.id) }, modifier = Modifier.testTag("fix-bill"))
+        StockbridgeButton(stringResource(R.string.counter_switch_manual), actions::switchToManual, kind = ButtonKind.Outlined)
     }
 }
 
@@ -934,3 +1007,4 @@ private const val SLIDE_FRACTION = 8
 private const val STACK_FONT_SCALE = 1.3f
 private const val SHELF_ROWS = 4
 private const val PAISE = 100
+private const val MILLIS = 1_000L

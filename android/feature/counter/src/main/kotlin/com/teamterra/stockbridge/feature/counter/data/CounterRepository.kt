@@ -11,10 +11,14 @@ import com.teamterra.stockbridge.core.model.api.EventOut
 import com.teamterra.stockbridge.core.model.api.EventType
 import com.teamterra.stockbridge.core.model.api.HeardOut
 import com.teamterra.stockbridge.core.model.api.Locale
+import com.teamterra.stockbridge.core.model.api.ManualItem
 import com.teamterra.stockbridge.core.model.api.ManualSaleIn
+import com.teamterra.stockbridge.core.model.api.ParseIn
+import com.teamterra.stockbridge.core.model.api.ParseOut
 import com.teamterra.stockbridge.core.model.api.PaymentIn
 import com.teamterra.stockbridge.core.model.api.SaleAnswer
 import com.teamterra.stockbridge.core.model.api.SaleOut
+import com.teamterra.stockbridge.core.model.api.TopItemOut
 import com.teamterra.stockbridge.core.network.StockbridgeJson
 import com.teamterra.stockbridge.core.network.auth.StoredSession
 import com.teamterra.stockbridge.core.network.auth.TokenStore
@@ -116,6 +120,11 @@ class CounterRepository(
     private val shopInfo = MutableStateFlow(CounterShop())
     val shop: StateFlow<CounterShop> = shopInfo.asStateFlow()
 
+    private val topItemsFlow = MutableStateFlow<List<TopItemOut>>(emptyList())
+
+    /** Manual's tiles: the shop's most-sold items, fixed for the day by the server. */
+    val topItems: StateFlow<List<TopItemOut>> = topItemsFlow.asStateFlow()
+
     /** Set by the counter service: listening, paused, or stopped and why. */
     val listen = MutableStateFlow<ListenStatus>(ListenStatus.Off)
 
@@ -148,6 +157,7 @@ class CounterRepository(
                 undo?.cancel()
                 synchronized(recent) { recent.clear() }
                 shopInfo.value = CounterShop()
+                topItemsFlow.value = emptyList()
                 dispatch(CounterEvent.ShopChanged(shopId))
                 if (shopId != null) load(shopId)
             }
@@ -431,7 +441,7 @@ class CounterRepository(
         if (!remember(hash)) return
         keepTicket(hash, ticket)
         if (!credit.verified || late) {
-            val u = UnverifiedPayment(credit.amountPaise, credit.app, postedAtMillis, hash, ticket)
+            val u = UnverifiedPayment(credit.amountPaise, credit.app, postedAtMillis, hash, ticket, late)
             // One question at a time; a second unverified credit waits for the owner's answer to the first.
             synchronized(waitingToAsk) {
                 if (mutable.value.unverified == null) dispatch(CounterEvent.UnverifiedArrived(u)) else waitingToAsk.addLast(u)
@@ -462,6 +472,12 @@ class CounterRepository(
                 Confirmed.NoAnswer -> return@launch askAgain(u)
             }
             if (!still(ticket)) return@launch
+            if (u.late) {
+                // Never posted as a payment: the server would match it on arrival against whatever words are in the
+                // pool, maybe the next customer's. Manual saves it with its own items only (task 21).
+                dispatch(CounterEvent.HandedToManual(ManualPayment.Late(u.amountPaise, u.app, u.hash, u.postedAtMillis, ticket)))
+                return@launch
+            }
             post(PaymentView(u.amountPaise, u.app.wire, simulated = false, atMillis = u.postedAtMillis, hash = u.hash), ticket)
         }
     }
@@ -671,7 +687,7 @@ class CounterRepository(
 
     private suspend fun send(c: Chosen) {
         val key = UUID.nameUUIDFromBytes("answer|${c.saleId}|${c.atMillis}".toByteArray()).toString()
-        val body = SaleAnswer(line = c.line, itemId = c.itemId, confirm = c.confirm)
+        val body = SaleAnswer(line = c.line, itemId = c.itemId, confirm = c.confirm, version = c.version)
         when (val r = api.answer(c.saleId, body, key)) {
             is ApiResult.Ok -> {
                 dispatch(CounterEvent.SaleChanged(r.value))
@@ -785,6 +801,169 @@ class CounterRepository(
         dispatch(CounterEvent.NextCustomer)
     }
 
+    // ---------------------------------------------------------------- Manual mode (task 21)
+
+    suspend fun loadTopItems() {
+        val shop = shopId ?: return
+        (api.topItems(shop) as? ApiResult.Ok)?.let { if (shopId == shop) topItemsFlow.value = it.value }
+    }
+
+    /**
+     * The payment Manual should close, if any: a late alert the owner said yes to, or a payment the server holds with
+     * no bill yet (Auto heard nothing for it).
+     */
+    fun paymentForManual(): ManualPayment? {
+        val s = mutable.value
+        s.handoff?.let { return it }
+        val p = s.payment ?: return null
+        val id = p.paymentId ?: return null
+        return if (s.sale == null && s.queued == null) ManualPayment.Waiting(id, p.amountPaise, p.app, p.simulated) else null
+    }
+
+    /**
+     * Spoken items read back as lines (the server writes nothing). The words were heard through the mic gate; the
+     * server checks the microphone consent again. Null when it can't be read now (offline, refused).
+     */
+    suspend fun parseSpoken(text: String): ApiResult<ParseOut>? {
+        val shop = shopId ?: return null
+        return api.parse(shop, ParseIn(text.take(MAX_TEXT), locale()))
+    }
+
+    /** The shop's bills of the last 7 days, newest first (the Counter's mode hint). Null when they can't be read. */
+    suspend fun recentBills(): List<SaleOut>? {
+        val shop = shopId ?: return null
+        val since = iso(clock() - WEEK_MS)
+        return (api.sales(shop, since) as? ApiResult.Ok)?.value?.items
+    }
+
+    /** The khata's customer names, most owed first, for "On khata". */
+    suspend fun khataNames(): List<String> {
+        val shop = shopId ?: return emptyList()
+        return (api.khata(shop) as? ApiResult.Ok)?.value?.balances?.map { it.customerLabel }.orEmpty()
+    }
+
+    /**
+     * Saves a Manual bill. Tiles and spoken lines go as `items`; the server runs the same checksum as Auto.
+     * - A waiting payment goes by its id (the server ties it to this bill).
+     * - A late alert goes with its hash, online only, under the ticket it was read under, with the alerts consent
+     *   confirmed by the server right before: no answer keeps the draft; a no or a new session drops the payment.
+     * - Cash needs the total the owner saw; "On khata" travels in the same request.
+     * Offline (not a late alert): one outbox row with the bill's own key.
+     */
+    suspend fun saveManual(draft: ManualDraft, close: ManualClose): ManualSave {
+        val shop = shopId ?: return ManualSave.Failed(CounterProblem.SignedOut)
+        if (draft.lines.isEmpty() || draft.asking.isNotEmpty()) return ManualSave.Failed(CounterProblem.ServerError)
+        val late = (draft.payment as? ManualPayment.Late)?.takeIf { close is ManualClose.Upi }
+        if (late != null) {
+            if (late.ticket.shopId != shop || !still(late.ticket)) return dropLate(late)
+            when (confirmNow(shop, ConsentKind.NOTIFICATION_ACCESS)) {
+                Confirmed.Yes -> Unit
+                Confirmed.No -> return dropLate(late)
+                Confirmed.NoAnswer -> return ManualSave.NeedsNetwork
+            }
+            if (!still(late.ticket)) return dropLate(late)
+        }
+        val body = manualBody(shop, draft, close) ?: return ManualSave.Failed(CounterProblem.ServerError)
+        val key = UUID.nameUUIDFromBytes("manual|$shop|${draft.id}".toByteArray()).toString()
+        return when (val r = api.createSale(body, key)) {
+            is ApiResult.Ok -> {
+                late?.let { dispatch(CounterEvent.HandoffDone(it.hash)) }
+                (draft.payment as? ManualPayment.Waiting)?.let { if (mutable.value.payment?.paymentId == it.paymentId) dispatch(CounterEvent.NextCustomer) }
+                if (r.value.status in SAVED) loadShelf(shop)
+                ManualSave.Saved(r.value)
+            }
+
+            is ApiResult.Failure -> manualFailure(r.error, shop, draft, body, key, late)
+        }
+    }
+
+    private suspend fun manualFailure(
+        e: ApiError,
+        shop: String,
+        draft: ManualDraft,
+        body: ManualSaleIn,
+        key: String,
+        late: ManualPayment.Late?
+    ): ManualSave = when {
+        e.isNetwork() && late != null -> ManualSave.NeedsNetwork
+
+        e.isNetwork() -> {
+            val row = outbox.enqueue(OutboxKind.Sale, CounterApi.SALES_PATH, json(body), OutboxScope.shop(shop), idempotencyKey = key)
+            if (row != null) ManualSave.Queued else ManualSave.Failed(CounterProblem.ServerError)
+        }
+
+        e is ApiError.Http && e.code == "payment_used" -> {
+            val id = (draft.payment as? ManualPayment.Waiting)?.paymentId
+            ManualSave.PaymentTaken(mutable.value.sale?.takeIf { id != null && mutable.value.payment?.paymentId == id }?.id)
+        }
+
+        e is ApiError.Http && e.code == "total_changed" -> ManualSave.TotalChanged
+
+        e is ApiError.Http && e.code == "consent_missing" && late != null -> dropLate(late)
+
+        else -> {
+            problem(e)
+            ManualSave.Failed(mutable.value.problem ?: CounterProblem.ServerError)
+        }
+    }
+
+    private fun dropLate(late: ManualPayment.Late): ManualSave {
+        dispatch(CounterEvent.HandoffDone(late.hash))
+        return ManualSave.PaymentDropped
+    }
+
+    /** The owner closed Manual without saving the late alert's bill: it is dropped, never posted. */
+    fun dropHandoff() {
+        mutable.value.handoff?.let { dispatch(CounterEvent.HandoffDone(it.hash)) }
+    }
+
+    private fun manualBody(shop: String, draft: ManualDraft, close: ManualClose): ManualSaleIn? {
+        val items = draft.lines.map { ManualItem(it.itemId, it.qty) }
+        val created = iso(clock())
+        return when (close) {
+            is ManualClose.Cash -> ManualSaleIn(
+                shopId = shop,
+                items = items,
+                paymentSource = "cash",
+                ownerConfirmed = true,
+                clientCreatedAt = created,
+                confirmedTotalPaise = close.confirmedPaise.toInt(),
+                khataLabel = close.khataLabel?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_LABEL)
+            )
+
+            ManualClose.Upi -> when (val p = draft.payment) {
+                null -> null
+
+                is ManualPayment.Typed -> ManualSaleIn(
+                    shopId = shop,
+                    items = items,
+                    paidPaise = p.amountPaise.toInt(),
+                    paymentSource = "upi",
+                    clientCreatedAt = created
+                )
+
+                is ManualPayment.Waiting -> ManualSaleIn(
+                    shopId = shop,
+                    items = items,
+                    paidPaise = p.amountPaise.toInt(),
+                    paymentSource = if (p.simulated) "simulated_upi" else "upi",
+                    paymentId = p.paymentId,
+                    clientCreatedAt = created
+                )
+
+                is ManualPayment.Late -> ManualSaleIn(
+                    shopId = shop,
+                    items = items,
+                    paidPaise = p.amountPaise.toInt(),
+                    paymentSource = "upi",
+                    notificationHash = p.hash,
+                    upiApp = p.app.wire,
+                    clientCreatedAt = iso(p.postedAtMillis)
+                )
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- live events
 
     private suspend fun onEvent(e: EventOut) {
@@ -856,6 +1035,8 @@ class CounterRepository(
         private const val FORBIDDEN = 403
         private const val RECENT = 64
         private const val MAX_TEXT = 500
+        private const val MAX_LABEL = 60
+        private const val WEEK_MS = 7L * 24 * 60 * 60 * 1000
         private const val PRUNE_MS = 30_000L
         private const val HELD_RETRY_MS = 5_000L
         private const val CONSENT_FRESH_MS = 30_000L

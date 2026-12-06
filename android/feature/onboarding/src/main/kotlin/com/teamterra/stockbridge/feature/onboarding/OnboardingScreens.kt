@@ -2,6 +2,8 @@
 
 package com.teamterra.stockbridge.feature.onboarding
 
+import com.teamterra.stockbridge.core.ui.SilentSpeaker
+import com.teamterra.stockbridge.core.ui.Speaker
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope

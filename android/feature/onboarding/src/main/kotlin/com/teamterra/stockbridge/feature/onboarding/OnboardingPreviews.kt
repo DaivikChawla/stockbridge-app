@@ -1,5 +1,6 @@
 package com.teamterra.stockbridge.feature.onboarding
 
+import com.teamterra.stockbridge.core.ui.SilentSpeaker
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable

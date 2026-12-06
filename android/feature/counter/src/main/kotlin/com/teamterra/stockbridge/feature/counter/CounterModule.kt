@@ -14,6 +14,7 @@ import com.teamterra.stockbridge.feature.counter.data.AlertTicket
 import com.teamterra.stockbridge.feature.counter.data.CounterApi
 import com.teamterra.stockbridge.feature.counter.data.CounterRepository
 import com.teamterra.stockbridge.feature.counter.speech.DeviceSpeechEngine
+import com.teamterra.stockbridge.feature.counter.speech.HoldToTalkEngine
 import com.teamterra.stockbridge.feature.counter.speech.MicAudioSource
 import com.teamterra.stockbridge.feature.counter.speech.SarvamSpeechEngine
 import com.teamterra.stockbridge.feature.counter.speech.SpeechEngine
@@ -39,6 +40,9 @@ constructor(
     private val hindi get() = AppLanguage.current() == AppLanguage.Hindi
 
     fun device(): SpeechEngine = DeviceSpeechEngine(context, if (hindi) "hi-IN" else "en-IN")
+
+    /** Manual's "Say items": one phrase on the device recognizer, opened only through Manual's mic gate. */
+    fun holdToTalk(): OneShotEngine = HoldToTalkEngine(context, if (hindi) "hi-IN" else "en-IN")
 
     /** Bound to [ticket]: the login, user, server and shop the mic's consent was confirmed for. */
     fun sarvam(ticket: AlertTicket): SpeechEngine = SarvamSpeechEngine(
