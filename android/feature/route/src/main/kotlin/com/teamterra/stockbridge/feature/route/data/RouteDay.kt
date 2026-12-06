@@ -29,7 +29,7 @@ sealed interface StopChange {
 
 /**
  * A visit to one shop for one action. A re-plan writes new stop rows with new ids, so a visit is known by
- * [key] (`shop_id` + action) on screens, in the list and on the map; [stopId] is the latest row, for task 26's actions.
+ * [key] (`shop_id` + action, unique per day: see [RouteOrder.keys]) on screens, in the list and on the map; [stopId] is the latest row, for task 26's actions.
  */
 data class Visit(
     val key: String,
@@ -106,15 +106,36 @@ object RouteOrder {
     fun visitKey(shopId: String, action: String): String = "$shopId:$action"
 
     /**
+     * One unique key per stop, in the given order. Usually `shop:action`. After a failed stop a day can hold two
+     * stops for the same shop and action (the failed leg keeps its state, ADR-031): the open one keeps the plain key,
+     * the other adds its status, and a counter breaks any tie left.
+     */
+    fun keys(stops: List<DeliveryStop>): List<String> {
+        val count = stops.groupingBy { visitKey(it.shopId, it.action) }.eachCount()
+        val used = mutableSetOf<String>()
+        return stops.map { s ->
+            val base = visitKey(s.shopId, s.action)
+            val first = if (count.getValue(base) == 1 || s.status in WAITING) base else "$base:${s.status}"
+            var key = first
+            var n = 2
+            while (!used.add(key)) key = "$first#${n++}"
+            key
+        }
+    }
+
+    private val WAITING = setOf("pending", "awaiting_owner")
+
+    /**
      * The plan's stops sorted by `seq` (the server sends them sorted; this does not trust it), numbered 1..n in that
      * order. The first open stop is [StopProgress.Next].
      */
     fun day(plan: DeliveryPlanOut, changes: Map<String, StopChange> = emptyMap()): RouteDay {
         val sorted = plan.stops.sortedWith(compareBy<DeliveryStop> { it.seq }.thenBy { it.id })
         val nextId = sorted.firstOrNull { it.status in OPEN }?.id
+        val keys = keys(sorted)
         val visits =
             sorted.mapIndexed { i, s ->
-                val key = visitKey(s.shopId, s.action)
+                val key = keys[i]
                 Visit(
                     key = key,
                     stopId = s.id,
@@ -166,10 +187,13 @@ object RouteOrder {
      */
     fun changes(old: DeliveryPlanOut?, new: DeliveryPlanOut, carried: Map<String, StopChange> = emptyMap()): Map<String, StopChange> {
         if (old == null || old.runOn != new.runOn || old.planId == new.planId) return carried
-        val before = old.stops.sortedBy { it.seq }.mapIndexed { i, s -> visitKey(s.shopId, s.action) to (i to s) }.toMap()
+        val oldSorted = old.stops.sortedWith(compareBy<DeliveryStop> { it.seq }.thenBy { it.id })
+        val before = keys(oldSorted).zip(oldSorted).mapIndexed { i, (k, s) -> k to (i to s) }.toMap()
         val out = mutableMapOf<String, StopChange>()
-        new.stops.sortedBy { it.seq }.forEachIndexed { i, s ->
-            val key = visitKey(s.shopId, s.action)
+        val newSorted = new.stops.sortedWith(compareBy<DeliveryStop> { it.seq }.thenBy { it.id })
+        val newKeys = keys(newSorted)
+        newSorted.forEachIndexed { i, s ->
+            val key = newKeys[i]
             val was = before[key]
             val change =
                 when {

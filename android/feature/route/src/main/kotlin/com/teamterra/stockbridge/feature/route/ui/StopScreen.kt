@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
@@ -132,10 +133,12 @@ private fun StopBody(visit: Visit) {
                 Column(horizontalAlignment = Alignment.End, modifier = Modifier.heightIn(min = spacing.touchTarget)) {
                     val change = (visit.change as? StopChange.Count)?.takeIf { visit.items.size == 1 }
                     if (change != null) {
+                        val was = stringResource(R.string.rt_was, change.before)
                         Text(
                             change.before.toString(),
                             style = MaterialTheme.typography.titleMedium.tabularFigures().copy(textDecoration = TextDecoration.LineThrough),
-                            color = StockbridgeTheme.colors.munim
+                            color = StockbridgeTheme.colors.munim,
+                            modifier = Modifier.semantics { contentDescription = was }
                         )
                     }
                     Text(item.qty.toString(), style = MaterialTheme.typography.displaySmall.tabularFigures())

@@ -77,14 +77,13 @@ fun RouteScreen(onBack: () -> Unit, onOpenStop: (String) -> Unit, vm: RouteViewM
         granted = hasLocation(context)
         onPauseOrDispose { }
     }
-    val noApp = stringResource(R.string.rt_no_maps_app, ui.route.day?.visit(ui.focusKey ?: "")?.address.orEmpty())
     RouteContent(
         ui = ui,
         location = LocationAsk(granted, asked, dismissed),
         onBack = onBack,
         onSelect = vm::select,
         onOpenStop = onOpenStop,
-        onNavigate = { v -> navigateTo(context, v, noApp) },
+        onNavigate = { v -> navigateTo(context, v, context.getString(R.string.rt_no_maps_app, v.address)) },
         onAllowLocation = {
             launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         },
@@ -152,16 +151,16 @@ fun RouteContent(
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
-            if (day != null) {
-                RouteMap(
-                    day = day,
-                    focusKey = ui.focusKey,
-                    showLocation = location.granted,
-                    bottomPadding = SHEET_PEEK,
-                    onPin = { onSelect(it) },
-                    contentDescription = stringResource(R.string.rt_map_a11y, day.visits.size)
-                )
-            }
+            // The location question and the map credit belong to the map: none without a day to draw.
+            if (day == null) return@Box
+            RouteMap(
+                day = day,
+                focusKey = ui.focusKey,
+                showLocation = location.granted,
+                bottomPadding = SHEET_PEEK,
+                onPin = { onSelect(it) },
+                contentDescription = stringResource(R.string.rt_map_a11y, day.visits.size)
+            )
             Column(Modifier.align(Alignment.TopStart).padding(spacing.m), verticalArrangement = Arrangement.spacedBy(spacing.s)) {
                 if (!location.granted &&
                     !location.dismissed
@@ -196,10 +195,9 @@ private fun StopSheet(
     val spacing = StockbridgeTheme.spacing
     val list = rememberLazyListState()
     val focus = ui.focusKey
-    // A pin tapped on the map brings its row into view.
+    // A pin tapped on the map opens its card at the top of the sheet, where Navigate and Open stop are.
     LaunchedEffect(ui.selectedKey) {
-        val i = day.visits.indexOfFirst { it.key == ui.selectedKey }
-        if (i >= 0) list.animateScrollToItem(i + HEADER_ITEMS)
+        if (ui.selectedKey != null) list.animateScrollToItem(0)
     }
     LazyColumn(
         state = list,
@@ -289,4 +287,3 @@ private fun hasLocation(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
 private val SHEET_PEEK = 300.dp
-private const val HEADER_ITEMS = 1

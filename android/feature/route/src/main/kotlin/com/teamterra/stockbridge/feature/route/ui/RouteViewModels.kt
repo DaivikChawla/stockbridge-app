@@ -6,6 +6,7 @@ import com.teamterra.stockbridge.core.data.network.NetworkMonitor
 import com.teamterra.stockbridge.core.data.realtime.RealtimeRepository
 import com.teamterra.stockbridge.core.data.session.Sessions
 import com.teamterra.stockbridge.core.network.http.ApiResult
+import com.teamterra.stockbridge.core.network.realtime.StopReason
 import com.teamterra.stockbridge.core.network.realtime.StreamState
 import com.teamterra.stockbridge.feature.onboarding.SIGN_IN_CODE
 import com.teamterra.stockbridge.feature.onboarding.SignInError
@@ -23,6 +24,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -54,6 +58,18 @@ constructor(
 
     val ui: StateFlow<RouteUi> = combineUi(repo.state, selected, realtime.state, network.isOnline, refreshing)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), RouteUi())
+
+    init {
+        // The server shut the stream for this route (the driver was taken off it): read the plan once more. The
+        // server answers 404, which clears the held day and the phone's copy instead of leaving it on screen.
+        viewModelScope.launch {
+            realtime.state
+                .map { it is StreamState.Stopped && it.reason == StopReason.NoAccess }
+                .distinctUntilChanged()
+                .filter { it }
+                .collect { repo.refresh() }
+        }
+    }
 
     /** Pick a visit from the list or a pin on the map; the other follows. Tapping the picked one again lets go. */
     fun select(key: String?) {

@@ -110,4 +110,40 @@ class RouteOrderTest {
         assertEquals(emptyMap<String, StopChange>(), RouteOrder.changes(null, Plans.plan()))
         assertEquals(emptyMap<String, StopChange>(), RouteOrder.changes(Plans.plan(4), Plans.plan(1, runOn = "2026-12-14")))
     }
+
+    @Test
+    fun aFailedLegAndItsOpenTwinGetTheirOwnKeys() {
+        // ADR-031: after a failed stop the same shop and action can sit on one day twice, a retry leg and a pending one.
+        val v1 =
+            Plans.plan(
+                1,
+                stops = listOf(
+                    Plans.stop(1, "sharma", "pick_up", 6, status = "retry", id = "f1"),
+                    Plans.stop(2, "sharma", "pick_up", 3, id = "p1")
+                )
+            )
+        val day = RouteOrder.day(v1)
+        assertEquals(listOf("sharma:pick_up:retry", "sharma:pick_up"), day.visits.map { it.key })
+        assertEquals(day.visits.size, day.visits.map { it.key }.toSet().size)
+        // Order swaps in the next version do not swap identities, and only the real change is flagged.
+        val v2 =
+            Plans.plan(
+                2,
+                stops = listOf(
+                    Plans.stop(1, "sharma", "pick_up", 5, id = "p2"),
+                    Plans.stop(2, "sharma", "pick_up", 6, status = "retry", id = "f2")
+                )
+            )
+        val changes = RouteOrder.changes(v1, v2)
+        assertEquals(StopChange.Count(3), changes["sharma:pick_up"])
+        assertEquals(StopChange.Moved, changes["sharma:pick_up:retry"])
+        // Two stops that look the same still get distinct keys.
+        val twins = Plans.plan(
+            stops = listOf(
+                Plans.stop(1, "a", "drop", 1, status = "done", id = "x"),
+                Plans.stop(2, "a", "drop", 1, status = "done", id = "y")
+            )
+        )
+        assertEquals(listOf("a:drop:done", "a:drop:done#2"), RouteOrder.day(twins).visits.map { it.key })
+    }
 }

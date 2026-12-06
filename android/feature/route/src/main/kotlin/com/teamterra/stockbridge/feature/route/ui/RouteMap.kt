@@ -3,6 +3,7 @@ package com.teamterra.stockbridge.feature.route.ui
 import android.annotation.SuppressLint
 import android.content.ComponentCallbacks2
 import android.content.res.Configuration
+import android.graphics.RectF
 import android.os.Bundle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -116,6 +117,7 @@ fun RouteMap(
     var failedOver by remember { mutableStateOf(false) }
     val padPx = with(LocalDensity.current) { bottomPadding.toPx() }
     val edgePx = with(LocalDensity.current) { StockbridgeTheme.spacing.xxl.toPx() }
+    val touchPx = with(LocalDensity.current) { StockbridgeTheme.spacing.touchTarget.toPx() }
 
     DisposableEffect(lifecycle, view) {
         val observer =
@@ -145,8 +147,11 @@ fun RouteMap(
             map.uiSettings.isRotateGesturesEnabled = false
             map.uiSettings.isTiltGesturesEnabled = false
             map.addOnMapClickListener { point ->
+                // A finger, not a pixel: look for a pin in a touch-target square around the tap.
                 val screen = map.projection.toScreenLocation(point)
-                val hit = map.queryRenderedFeatures(screen, PINS, LABELS).firstNotNullOfOrNull {
+                val half = touchPx / 2
+                val box = RectF(screen.x - half, screen.y - half, screen.x + half, screen.y + half)
+                val hit = map.queryRenderedFeatures(box, PINS, LABELS).firstNotNullOfOrNull {
                     it.getStringProperty(MapFeatures.PROP_KEY)
                 }
                 hit?.let { pin(it) }

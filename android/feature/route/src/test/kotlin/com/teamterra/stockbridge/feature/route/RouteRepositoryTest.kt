@@ -164,6 +164,24 @@ class RouteRepositoryTest {
     }
 
     @Test
+    fun aLiveEventWhoseReadFailsThrowsSoTheStreamReplaysIt() = runTest(UnconfinedTestDispatcher()) {
+        respondPlan(Plans.plan(1))
+        val repo = repo()
+        repo.state.first { it.plan != null }
+        respondStatus(HttpStatusCode.ServiceUnavailable)
+        try {
+            repo.apply(event(EventType.ROUTE_UPDATED))
+            fail("expected the event to fail so its cursor does not move")
+        } catch (_: IOException) {
+            // the stream reconnects from the old cursor and this event comes again
+        }
+        assertEquals(1, repo.now().plan?.version)
+        respondPlan(Plans.plan(2))
+        repo.apply(event(EventType.ROUTE_UPDATED))
+        assertEquals(2, repo.state.first { it.plan?.version == 2 }.plan?.version)
+    }
+
+    @Test
     fun aLiveRouteUpdateReadsThePlanAgainAndMarksWhatChanged() = runTest(UnconfinedTestDispatcher()) {
         respondPlan(Plans.plan(1))
         val repo = repo()

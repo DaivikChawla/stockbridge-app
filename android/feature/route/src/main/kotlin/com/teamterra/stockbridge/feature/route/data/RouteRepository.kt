@@ -5,6 +5,7 @@ import com.teamterra.stockbridge.core.data.cache.CacheEntry
 import com.teamterra.stockbridge.core.data.realtime.EventApplier
 import com.teamterra.stockbridge.core.data.realtime.SnapshotLoader
 import com.teamterra.stockbridge.core.model.api.DeliveryPlanOut
+import com.teamterra.stockbridge.core.model.api.DeliveryStop
 import com.teamterra.stockbridge.core.model.api.EventOut
 import com.teamterra.stockbridge.core.model.api.EventType
 import com.teamterra.stockbridge.core.model.api.Role
@@ -62,7 +63,8 @@ data class RouteState(
     val fromCache: Boolean = false,
     val newVersion: Int? = null
 ) {
-    val day: RouteDay? get() = plan?.let { RouteOrder.day(it, changes) }
+    /** Worked out once per state, not on every read. */
+    val day: RouteDay? by lazy { plan?.let { RouteOrder.day(it, changes) } }
 }
 
 /**
@@ -111,26 +113,30 @@ class RouteRepository(
         scope.launch {
             // collectLatest: a sign-out or another account cancels a read still waiting on the old login.
             login.collectLatest { l ->
+                // The login changes under the lock, so a read still in flight for the old login can never land in
+                // (or be saved under) the new one.
                 if (l.access != RouteAccess.Ok || l.session == null || l.routeId == null) {
-                    held.value = Held(state = RouteState(access = l.access, load = RouteLoad.Ready))
+                    applyLock.withLock { held.value = Held(state = RouteState(access = l.access, load = RouteLoad.Ready)) }
                     return@collectLatest
                 }
                 val key = cacheKey(l.session, l.routeId)
                 val entry = cache.observe(key).first()
                 val cached = entry?.let { decode(it.json) }
-                held.value =
-                    Held(
-                        key = key,
-                        state =
-                            RouteState(
-                                access = RouteAccess.Ok,
-                                routeId = l.routeId,
-                                load = if (cached == null) RouteLoad.Loading else RouteLoad.Ready,
-                                plan = cached,
-                                savedAt = entry?.updatedAt,
-                                fromCache = cached != null
-                            )
-                    )
+                applyLock.withLock {
+                    held.value =
+                        Held(
+                            key = key,
+                            state =
+                                RouteState(
+                                    access = RouteAccess.Ok,
+                                    routeId = l.routeId,
+                                    load = if (cached == null) RouteLoad.Loading else RouteLoad.Ready,
+                                    plan = cached,
+                                    savedAt = entry?.updatedAt,
+                                    fromCache = cached != null
+                                )
+                        )
+                }
                 refresh()
             }
         }
@@ -145,11 +151,12 @@ class RouteRepository(
         val r = api.deliveryPlan(routeId)
         return applyLock.withLock {
             if (held.value.key != key) return@withLock false
-            if (ticket < applied) return@withLock r !is ApiResult.Failure || r.error.isNoPlan()
+            // A newer read has already been applied: this answer is old news, not a failure.
+            if (ticket < applied) return@withLock true
             when {
                 r is ApiResult.Ok -> {
                     applied = ticket
-                    accept(r.value)
+                    accept(key, r.value)
                     true
                 }
 
@@ -167,7 +174,7 @@ class RouteRepository(
                             )
                         )
                     }
-                    persist(null)
+                    persist(key, null)
                     true
                 }
 
@@ -184,7 +191,7 @@ class RouteRepository(
         held.update { it.copy(state = it.state.copy(newVersion = null)) }
     }
 
-    private suspend fun accept(plan: DeliveryPlanOut) {
+    private suspend fun accept(key: String, plan: DeliveryPlanOut) {
         held.update { h ->
             val old = h.state.plan
             // Changes are worked out only against a plan read from the server this run: the cached plan may be hours
@@ -197,23 +204,23 @@ class RouteRepository(
                     h.state.copy(
                         load = RouteLoad.Ready,
                         plan = plan,
-                        changes = changes.filterKeys { k ->
-                            plan.stops.any {
-                                RouteOrder.visitKey(it.shopId, it.action) == k &&
-                                    it.status != "done"
-                            }
-                        },
+                        changes = changes.filterKeys { it in openKeys(plan) },
                         savedAt = clock(),
                         fromCache = false,
                         newVersion = if (newer) plan.version else h.state.newVersion.takeIf { old?.runOn == plan.runOn }
                     )
             )
         }
-        persist(plan)
+        persist(key, plan)
     }
 
-    private suspend fun persist(plan: DeliveryPlanOut?) {
-        val key = held.value.key ?: return
+    /** Keys of the stops not done yet: a Changed tag stays until its stop is done. */
+    private fun openKeys(plan: DeliveryPlanOut): Set<String> {
+        val sorted = plan.stops.sortedWith(compareBy<DeliveryStop> { it.seq }.thenBy { it.id })
+        return RouteOrder.keys(sorted).zip(sorted).filter { (_, s) -> s.status != "done" }.map { it.first }.toSet()
+    }
+
+    private suspend fun persist(key: String, plan: DeliveryPlanOut?) {
         val json = plan?.let { StockbridgeJson.encodeToString(DeliveryPlanOut.serializer(), it) } ?: NO_PLAN
         cache.put(CacheEntry(key, json, null, clock()))
     }
@@ -228,7 +235,8 @@ class RouteRepository(
     override suspend fun apply(event: EventOut) {
         if (event.type !in LIVE) return
         if (held.value.state.access != RouteAccess.Ok) return
-        refresh()
+        // A failed read throws, so the stream does not move its cursor and replays this event after reconnecting.
+        if (!refresh() && held.value.state.access == RouteAccess.Ok) throw IOException("route read failed for ${event.type}")
     }
 
     private fun decode(json: String): DeliveryPlanOut? =
