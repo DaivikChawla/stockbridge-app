@@ -175,6 +175,20 @@ data class CatalogueItemUpdate(
 )
 
 @Serializable
+data class ChangeAnswerOut(
+    @SerialName("shop_id") val shopId: String,
+    @SerialName("request_id") val requestId: String,
+    /**
+     * The request's status: pending, accepted, declined, expired or cancelled
+     */
+    @SerialName("status") val status: String,
+    /**
+     * Answered from the dashboard's demo panel (Simulated), not by the owner
+     */
+    @SerialName("simulated") val simulated: Boolean = false,
+)
+
+@Serializable
 data class ConsentGrant(
     @SerialName("kind") val kind: ConsentKind,
     @SerialName("text_version") val textVersion: String,
@@ -645,6 +659,10 @@ data class MoveOut(
     @SerialName("unit_price_paise") val unitPricePaise: Int,
     @SerialName("status") val status: String,
     @SerialName("run_on") val runOn: String? = null,
+    /**
+     * A failed stop's proposed new van day while both owners are asked (task c3). `run_on` changes only after both say yes
+     */
+    @SerialName("pending_run_on") val pendingRunOn: String? = null,
     @SerialName("version") val version: Int,
     /**
      * The approval used a Simulated answer from the dashboard's demo panel (the write-time `move.approved` audit row, ADR-025)
@@ -827,6 +845,9 @@ data class RequestOut(
     @SerialName("move_id") val moveId: String? = null,
     @SerialName("lot_id") val lotId: String,
     @SerialName("shop_id") val shopId: String,
+    /**
+     * give or take: an offer. reschedule: a failed stop's new van day for a move already agreed (a yes is accepted_qty = qty, a no is 0; nothing in between)
+     */
     @SerialName("kind") val kind: String,
     @SerialName("qty") val qty: Int,
     @SerialName("unit_price_paise") val unitPricePaise: Int,
@@ -887,6 +908,34 @@ data class RouteBrief(
     @SerialName("name") val name: String,
 )
 
+/**
+ * A failed stop's new van day for one move, and where both owners stand (task c3).
+ */
+@Serializable
+data class RouteChangeOut(
+    @SerialName("move_id") val moveId: String,
+    @SerialName("from_shop_id") val fromShopId: String,
+    @SerialName("to_shop_id") val toShopId: String,
+    @SerialName("item_id") val itemId: String,
+    @SerialName("qty") val qty: Int,
+    /**
+     * The van day the stop failed on; the move keeps it unless both say yes
+     */
+    @SerialName("from_run_on") val fromRunOn: String,
+    /**
+     * The proposed van day
+     */
+    @SerialName("to_run_on") val toRunOn: String,
+    /**
+     * waiting_owners until both answer; approved = on to_run_on's van; declined or expired (no answer) = it stays on from_run_on; cancelled = the move was cancelled meanwhile
+     */
+    @SerialName("state") val state: String,
+    /**
+     * The giving shop's question first, then the receiver's
+     */
+    @SerialName("answers") val answers: List<ChangeAnswerOut>,
+)
+
 @Serializable
 data class RouteOut(
     @SerialName("id") val id: String,
@@ -908,6 +957,14 @@ data class RoutePlanOut(
     @SerialName("version") val version: Int,
     @SerialName("driver_user_id") val driverUserId: String,
     @SerialName("stops") val stops: List<StopOut>,
+    /**
+     * New van days asked after a failed stop, from or to this day
+     */
+    @SerialName("changes") val changes: List<RouteChangeOut>? = null,
+    /**
+     * True while any change on this day waits for an owner
+     */
+    @SerialName("awaiting_owners") val awaitingOwners: Boolean = false,
 )
 
 @Serializable
@@ -1171,6 +1228,17 @@ enum class StockCountStatus {
     @SerialName("flagged") FLAGGED,
 }
 
+/**
+ * The stop's moves' new van day at a glance: waiting_owners if any still waits, else the decided state.
+ */
+@Serializable
+data class StopChangeOut(
+    @SerialName("state") val state: String,
+    @SerialName("to_run_on") val toRunOn: String,
+    @SerialName("waiting_on_shop_ids") val waitingOnShopIds: List<String>? = null,
+    @SerialName("declined_by_shop_ids") val declinedByShopIds: List<String>? = null,
+)
+
 @Serializable
 data class StopFail(
     @SerialName("reason") val reason: String,
@@ -1180,9 +1248,23 @@ data class StopFail(
 data class StopFailOut(
     @SerialName("stop_id") val stopId: String,
     @SerialName("status") val status: String,
+    /**
+     * Moves already on another van day. Always empty when a stop is reported: a new day needs both owners' yes first (see pending_move_ids)
+     */
     @SerialName("rescheduled_move_ids") val rescheduledMoveIds: List<String>,
     @SerialName("cancelled_move_ids") val cancelledMoveIds: List<String>,
+    /**
+     * The proposed van day for the pending moves
+     */
     @SerialName("next_visit_on") val nextVisitOn: String,
+    /**
+     * Moves whose new van day waits for both owners' yes
+     */
+    @SerialName("pending_move_ids") val pendingMoveIds: List<String>? = null,
+    /**
+     * True when at least one move waits for its owners
+     */
+    @SerialName("awaiting_owners") val awaitingOwners: Boolean = false,
 )
 
 @Serializable
@@ -1194,6 +1276,10 @@ data class StopOut(
     @SerialName("items") val items: List<JsonObject>,
     @SerialName("status") val status: String,
     @SerialName("fail_reason") val failReason: String? = null,
+    /**
+     * A failed stop's new van day and where the owners stand (task c3); null when none was asked
+     */
+    @SerialName("change") val change: StopChangeOut? = null,
 )
 
 @Serializable

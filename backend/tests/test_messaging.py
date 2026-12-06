@@ -41,7 +41,7 @@ def test_every_key_renders_in_every_language(locale):
     base = {"qty": 6, "item": "Horlicks 500g", "batch": "B2307", "expiry_on": "2026-12-28", "van_on": "2026-12-15",
             "credit_paise": 138000, "unit_price_paise": 24500, "amount_paise": 147000, "weekly_sales": 4,
             "distributor_price_paise": 23000, "accepted_qty": 3, "total_paise": 5000, "paid_paise": 5000,
-            "lines": 2}
+            "lines": 2, "from_on": "2026-12-08"}
     for key in T.keys():
         r = T.render(key, locale, base)
         assert r.text and "{" not in r.text and "}" not in r.text, key

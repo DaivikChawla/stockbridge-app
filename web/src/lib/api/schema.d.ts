@@ -959,8 +959,10 @@ export interface paths {
         put?: never;
         /**
          * Fail Stop
-         * @description The van could not finish this stop (shop closed). The agent moves its moves to the next van day, or
-         *     cancels the ones that would expire first and plans that stock again.
+         * @description The van could not finish this stop (shop closed). Recorded at once. Each of its moves gets the next van day
+         *     proposed and both its owners are asked; the route changes only after both say yes (AGENTS.md §5). A move that
+         *     would expire before that day is cancelled and its stock planned again. Repeat with the same Idempotency-Key for
+         *     the same answer; a second report without one is 409 `stop_closed`.
          */
         post: operations["fail_stop"];
         delete?: never;
@@ -1775,6 +1777,30 @@ export interface components {
             /** Active */
             active?: boolean | null;
         };
+        /** ChangeAnswerOut */
+        ChangeAnswerOut: {
+            /**
+             * Shop Id
+             * Format: uuid
+             */
+            shop_id: string;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /**
+             * Status
+             * @description The request's status: pending, accepted, declined, expired or cancelled
+             */
+            status: string;
+            /**
+             * Simulated
+             * @description Answered from the dashboard's demo panel (Simulated), not by the owner
+             * @default false
+             */
+            simulated: boolean;
+        };
         /** ConsentGrant */
         ConsentGrant: {
             kind: components["schemas"]["ConsentKind"];
@@ -2527,6 +2553,11 @@ export interface components {
             status: string;
             /** Run On */
             run_on?: string | null;
+            /**
+             * Pending Run On
+             * @description A failed stop's proposed new van day while both owners are asked (task c3). `run_on` changes only after both say yes
+             */
+            pending_run_on?: string | null;
             /** Version */
             version: number;
             /**
@@ -2836,9 +2867,10 @@ export interface components {
             shop_id: string;
             /**
              * Kind
+             * @description give or take: an offer. reschedule: a failed stop's new van day for a move already agreed (a yes is accepted_qty = qty, a no is 0; nothing in between)
              * @enum {string}
              */
-            kind: "give" | "take";
+            kind: "give" | "take" | "reschedule";
             /** Qty */
             qty: number;
             /** Unit Price Paise */
@@ -2922,6 +2954,54 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * RouteChangeOut
+         * @description A failed stop's new van day for one move, and where both owners stand (task c3).
+         */
+        RouteChangeOut: {
+            /**
+             * Move Id
+             * Format: uuid
+             */
+            move_id: string;
+            /**
+             * From Shop Id
+             * Format: uuid
+             */
+            from_shop_id: string;
+            /**
+             * To Shop Id
+             * Format: uuid
+             */
+            to_shop_id: string;
+            /** Item Id */
+            item_id: string;
+            /** Qty */
+            qty: number;
+            /**
+             * From Run On
+             * Format: date
+             * @description The van day the stop failed on; the move keeps it unless both say yes
+             */
+            from_run_on: string;
+            /**
+             * To Run On
+             * Format: date
+             * @description The proposed van day
+             */
+            to_run_on: string;
+            /**
+             * State
+             * @description waiting_owners until both answer; approved = on to_run_on's van; declined or expired (no answer) = it stays on from_run_on; cancelled = the move was cancelled meanwhile
+             * @enum {string}
+             */
+            state: "waiting_owners" | "approved" | "declined" | "expired" | "cancelled";
+            /**
+             * Answers
+             * @description The giving shop's question first, then the receiver's
+             */
+            answers: components["schemas"]["ChangeAnswerOut"][];
+        };
         /** RouteOut */
         RouteOut: {
             /**
@@ -2969,6 +3049,17 @@ export interface components {
             driver_user_id: string;
             /** Stops */
             stops: components["schemas"]["StopOut"][];
+            /**
+             * Changes
+             * @description New van days asked after a failed stop, from or to this day
+             */
+            changes?: components["schemas"]["RouteChangeOut"][];
+            /**
+             * Awaiting Owners
+             * @description True while any change on this day waits for an owner
+             * @default false
+             */
+            awaiting_owners: boolean;
         };
         /** RouteTwinOut */
         RouteTwinOut: {
@@ -3413,6 +3504,26 @@ export interface components {
          * @enum {string}
          */
         StockCountStatus: "applied" | "flagged";
+        /**
+         * StopChangeOut
+         * @description The stop's moves' new van day at a glance: waiting_owners if any still waits, else the decided state.
+         */
+        StopChangeOut: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting_owners" | "approved" | "declined" | "expired" | "cancelled";
+            /**
+             * To Run On
+             * Format: date
+             */
+            to_run_on: string;
+            /** Waiting On Shop Ids */
+            waiting_on_shop_ids?: string[];
+            /** Declined By Shop Ids */
+            declined_by_shop_ids?: string[];
+        };
         /** StopFail */
         StopFail: {
             /**
@@ -3430,15 +3541,30 @@ export interface components {
             stop_id: string;
             /** Status */
             status: string;
-            /** Rescheduled Move Ids */
+            /**
+             * Rescheduled Move Ids
+             * @description Moves already on another van day. Always empty when a stop is reported: a new day needs both owners' yes first (see pending_move_ids)
+             */
             rescheduled_move_ids: string[];
             /** Cancelled Move Ids */
             cancelled_move_ids: string[];
             /**
              * Next Visit On
              * Format: date
+             * @description The proposed van day for the pending moves
              */
             next_visit_on: string;
+            /**
+             * Pending Move Ids
+             * @description Moves whose new van day waits for both owners' yes
+             */
+            pending_move_ids?: string[];
+            /**
+             * Awaiting Owners
+             * @description True when at least one move waits for its owners
+             * @default false
+             */
+            awaiting_owners: boolean;
         };
         /** StopOut */
         StopOut: {
@@ -3464,6 +3590,8 @@ export interface components {
             status: string;
             /** Fail Reason */
             fail_reason?: string | null;
+            /** @description A failed stop's new van day and where the owners stand (task c3); null when none was asked */
+            change?: components["schemas"]["StopChangeOut"] | null;
         };
         /** TickIn */
         TickIn: {
@@ -6878,6 +7006,8 @@ export interface operations {
         parameters: {
             query?: {
                 status?: string | null;
+                /** @description Default: offers only (give and take). `reschedule` or `all` also lists a failed stop's new-van-day questions (task c3) */
+                kind?: ("give" | "take" | "reschedule" | "all") | null;
             };
             header?: never;
             path: {

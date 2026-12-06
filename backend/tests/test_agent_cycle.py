@@ -173,7 +173,8 @@ async def test_a5_resumes_after_a_restart(seeded, client, login):
     assert (await h.steps(cid))[0] == "detect"
 
 
-async def test_a5_failed_stop_moves_to_next_van_day_or_cancels(seeded, client, login):
+async def test_a5_failed_stop_asks_owners_for_next_van_day_or_cancels(seeded, client, login):
+    """A failed stop is recorded at once; its moves wait for both owners' yes before the new van day (task c3)."""
     cid = await h.start(client, login)
     await h.answer_all(client, login, cid, yes)
     async with sessionmaker()() as s:
@@ -184,20 +185,23 @@ async def test_a5_failed_stop_moves_to_next_van_day_or_cancels(seeded, client, l
     r = await client.post(f"/v1/stops/{stop.id}/fail", headers=dh, json={"reason": "shop_closed"})
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["rescheduled_move_ids"] or body["cancelled_move_ids"]
+    assert body["pending_move_ids"] or body["cancelled_move_ids"]
+    assert body["rescheduled_move_ids"] == []  # nothing moves before both owners say yes
     text = "\n".join(t["msg"] for t in (await h.cycle(cid)).trace)
-    assert "couldn't finish the stop" in text and "Both owners were told" in text
+    assert "couldn't finish the stop" in text
+    assert "asked them" in text or not body["pending_move_ids"]
     async with sessionmaker()() as s:
-        for mid in body["rescheduled_move_ids"]:
+        for mid in body["pending_move_ids"]:
             m = await s.get(Move, uuid.UUID(mid))
-            assert m.run_on == date_of(body["next_visit_on"]) and m.status == "approved"
+            assert m.run_on == plan.run_on and m.pending_run_on == date_of(body["next_visit_on"])
+            assert m.status == "approved"
         for mid in body["cancelled_move_ids"]:
             assert (await s.get(Move, uuid.UUID(mid))).status == "cancelled"
         new_plan = (await s.exec(select(RoutePlan).where(RoutePlan.run_on == date_of(body["next_visit_on"]))
                                  .order_by(col(RoutePlan.version).desc()))).first()
-        assert new_plan is not None or not body["rescheduled_move_ids"]
+        assert new_plan is None  # the new day's route waits for the owners
     assert (await client.post(f"/v1/stops/{stop.id}/fail", headers=dh, json={"reason": "shop_closed"})).status_code == 409
-    # The dashboard's delivery view lists the exception after the stop leaves the plan: which shop, which van day.
+    # The dashboard's delivery view lists the exception: which shop, which van day.
     from tests.demo_ids import ACCOUNTANT
     rows = (await client.get("/v1/audit-events", params={"action": "stop.failed"}, headers=await login(ACCOUNTANT))).json()
     d = rows["items"][0]["detail"]
