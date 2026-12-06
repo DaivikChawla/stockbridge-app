@@ -294,6 +294,8 @@ class ReorderOut(Out):
     budget_left_paise: int
     total_paise: int
     status: Literal["suggested", "edited", "sent", "accepted"]
+    over_budget_paise: int = Field(0, description="How far the sent order went over the weekly budget, with the "
+                                                  "owner's explicit override; 0 inside the budget")
     created_at: Utc
 
 
@@ -308,6 +310,9 @@ class ReorderSendLine(BaseModel):
 
 class ReorderSend(BaseModel):
     lines: list[ReorderSendLine] = Field(max_length=200)
+    over_budget_accepted_paise: int = Field(0, ge=0, description="The overage the owner saw and accepted with "
+                                                                "'Send anyway'. The send is refused (409 over_budget) "
+                                                                "if the order is over the budget by more than this.")
 
 
 # ---------------------------------------------------------------- khata
@@ -317,6 +322,15 @@ class KhataCreate(BaseModel):
     customer_label: str = Field(min_length=1, max_length=60)
     amount_paise: int = Field(description="Positive = given on credit (udhaar), negative = paid back")
     noted_at: AwareDatetime | None = None
+    source: Literal["voice", "tap"] = Field("tap", description="voice = said aloud, read back by /khata/parse and "
+                                                              "confirmed by a tap")
+
+
+class KhataParsed(BaseModel):
+    """What the owner said, read back before anything is written."""
+
+    customer_label: str
+    amount_paise: int = Field(description="Positive = udhaar given, negative = paid back")
 
 
 class KhataHeard(BaseModel):
@@ -331,14 +345,123 @@ class KhataEntryOut(Out):
     amount_paise: int
     source: Literal["voice", "tap"]
     noted_at: Utc
+    sale_id: uuid.UUID | None = Field(None, description="The bill this entry came from (a cash bill on khata, or "
+                                                        "the change to it when the bill was edited)")
 
 
 class KhataBalance(BaseModel):
     customer_label: str
     balance_paise: int
+    since: Utc | None = Field(None, description="When the current due started (the first entry after the balance "
+                                                "was last zero or less); null when nothing is due")
 
 
 class KhataBook(BaseModel):
     entries: list[KhataEntryOut]
     balances: list[KhataBalance]
     total_due_paise: int
+
+
+# ---------------------------------------------------------------- the shop's own stock (task 23)
+
+Fate = Literal["sells_in_time", "cutting_close", "will_expire", "claim"]
+
+
+class StockLotOut(BaseModel):
+    lot_id: uuid.UUID
+    batch_code: str
+    expiry_on: date
+    days_to_expiry: int
+    qty: int
+    reserved_qty: int
+    version: int
+    stock_changed_at: Utc
+    fate: Fate | None = Field(None, description="Null when the shop has no selling rate yet")
+    unsold_at_expiry: int | None = Field(None, description="Units still on the shelf when this lot expires, at "
+                                                           "this shop's own pace (first expiry first out)")
+
+
+class StockItemOut(BaseModel):
+    item_id: str
+    name: str
+    pack: str
+    mrp_paise: int
+    on_shelf: int
+    per_day: float | None = Field(None, description="This shop's own units per day over the rate window; null "
+                                                    "for a helper from the JanAI Café (no sales figures)")
+    days_of_cover: float | None = Field(None, description="On shelf ÷ per day; null when nothing sold")
+    sold_30d: int | None = None
+    fate: Fate | None = Field(None, description="The worst fate of its lots")
+    running_low: bool = False
+    waiting_request_id: uuid.UUID | None = Field(None, description="An offer about this item waiting for the owner")
+    waiting_request_kind: Literal["give", "take", "reschedule"] | None = None
+    claim_document_id: uuid.UUID | None = Field(None, description="A brand claim drafted for one of its lots")
+    lots: list[StockLotOut]
+
+
+class ShopStockOut(BaseModel):
+    shop_id: uuid.UUID
+    today: date
+    synthetic: bool = Field(description="Seeded demo sales: the app shows a 'Synthetic sales' tag")
+    lead_days: int
+    items: list[StockItemOut] = Field(description="Most urgent first: will expire or claim (soonest first), "
+                                                  "cutting close, running low, sold out, then the rest by name")
+
+
+# ---------------------------------------------------------------- the weekly report (task 23)
+
+
+class ReportDay(BaseModel):
+    day: date
+    sales_paise: int
+    bills: int
+
+
+class ReportItem(BaseModel):
+    item_id: str
+    name: str
+    pack: str
+    sold: int
+    on_shelf: int
+
+
+class ReportSaved(BaseModel):
+    document_id: uuid.UUID
+    type: Literal["credit_note", "clearance_bill", "brand_claim"]
+    item_name: str
+    qty: int
+    amount_paise: int
+
+
+class ReportSuggestion(BaseModel):
+    kind: Literal["answer_offer", "order_less", "order_more", "none"] = Field(
+        description="answer_offer: an offer is waiting; order_less: nothing sold of an item on the shelf; "
+                    "order_more: the top seller will run out before the van; none")
+    item_id: str | None = None
+    item_name: str | None = None
+    request_id: uuid.UUID | None = None
+
+
+class WeeklyReportOut(BaseModel):
+    shop_id: uuid.UUID
+    start: date
+    end: date = Field(description="The last IST day in the report (inclusive)")
+    synthetic: bool
+    first_week: bool = Field(description="No settled bill before or in the range: show the first-week state "
+                                         "(a later week with no bills has first_week false and bills 0)")
+    sales_paise: int
+    bills: int
+    upi_paise: int
+    cash_paise: int = Field(description="Cash bills paid at the counter (bills on khata are not cash)")
+    khata_paise: int = Field(description="Bills put on khata (owed, not collected)")
+    days: list[ReportDay]
+    top: list[ReportItem]
+    slow: list[ReportItem]
+    saved: list[ReportSaved] = Field(description="This shop's credit notes, clearance bills and brand claims "
+                                                 "drafted in the range: drafts for the accountant, made when both "
+                                                 "owners said yes")
+    saved_paise: int = Field(description="Credit notes plus clearance bills drafted (claims not counted)")
+    claimed_paise: int
+    tapped: int = Field(description="Bills that needed a one-tap answer")
+    flagged: int = Field(description="Bills that didn't add up")
+    suggestion: ReportSuggestion

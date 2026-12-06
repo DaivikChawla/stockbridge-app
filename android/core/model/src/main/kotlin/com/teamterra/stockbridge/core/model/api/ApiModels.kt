@@ -579,6 +579,10 @@ data class ImportResult(
 data class KhataBalance(
     @SerialName("customer_label") val customerLabel: String,
     @SerialName("balance_paise") val balancePaise: Int,
+    /**
+     * When the current due started (the first entry after the balance was last zero or less); null when nothing is due
+     */
+    @SerialName("since") val since: String? = null,
 )
 
 @Serializable
@@ -596,6 +600,10 @@ data class KhataCreate(
      */
     @SerialName("amount_paise") val amountPaise: Int,
     @SerialName("noted_at") val notedAt: String? = null,
+    /**
+     * voice = said aloud, read back by /khata/parse and confirmed by a tap
+     */
+    @SerialName("source") val source: String = "tap",
 )
 
 @Serializable
@@ -606,6 +614,10 @@ data class KhataEntryOut(
     @SerialName("amount_paise") val amountPaise: Int,
     @SerialName("source") val source: String,
     @SerialName("noted_at") val notedAt: String,
+    /**
+     * The bill this entry came from (a cash bill on khata, or the change to it when the bill was edited)
+     */
+    @SerialName("sale_id") val saleId: String? = null,
 )
 
 @Serializable
@@ -615,6 +627,18 @@ data class KhataHeard(
      */
     @SerialName("text") val text: String,
     @SerialName("noted_at") val notedAt: String? = null,
+)
+
+/**
+ * What the owner said, read back before anything is written.
+ */
+@Serializable
+data class KhataParsed(
+    @SerialName("customer_label") val customerLabel: String,
+    /**
+     * Positive = udhaar given, negative = paid back
+     */
+    @SerialName("amount_paise") val amountPaise: Int,
 )
 
 @Serializable
@@ -883,6 +907,10 @@ data class ReorderOut(
     @SerialName("budget_left_paise") val budgetLeftPaise: Int,
     @SerialName("total_paise") val totalPaise: Int,
     @SerialName("status") val status: String,
+    /**
+     * How far the sent order went over the weekly budget, with the owner's explicit override; 0 inside the budget
+     */
+    @SerialName("over_budget_paise") val overBudgetPaise: Int = 0,
     @SerialName("created_at") val createdAt: String,
 )
 
@@ -894,12 +922,52 @@ data class ReorderPage(
 @Serializable
 data class ReorderSend(
     @SerialName("lines") val lines: List<ReorderSendLine>,
+    /**
+     * The overage the owner saw and accepted with 'Send anyway'. The send is refused (409 over_budget) if the order is over the budget by more than this.
+     */
+    @SerialName("over_budget_accepted_paise") val overBudgetAcceptedPaise: Int = 0,
 )
 
 @Serializable
 data class ReorderSendLine(
     @SerialName("item_id") val itemId: String,
     @SerialName("qty") val qty: Int,
+)
+
+@Serializable
+data class ReportDay(
+    @SerialName("day") val day: String,
+    @SerialName("sales_paise") val salesPaise: Int,
+    @SerialName("bills") val bills: Int,
+)
+
+@Serializable
+data class ReportItem(
+    @SerialName("item_id") val itemId: String,
+    @SerialName("name") val name: String,
+    @SerialName("pack") val pack: String,
+    @SerialName("sold") val sold: Int,
+    @SerialName("on_shelf") val onShelf: Int,
+)
+
+@Serializable
+data class ReportSaved(
+    @SerialName("document_id") val documentId: String,
+    @SerialName("type") val type: String,
+    @SerialName("item_name") val itemName: String,
+    @SerialName("qty") val qty: Int,
+    @SerialName("amount_paise") val amountPaise: Int,
+)
+
+@Serializable
+data class ReportSuggestion(
+    /**
+     * answer_offer: an offer is waiting; order_less: nothing sold of an item on the shelf; order_more: the top seller will run out before the van; none
+     */
+    @SerialName("kind") val kind: String,
+    @SerialName("item_id") val itemId: String? = null,
+    @SerialName("item_name") val itemName: String? = null,
+    @SerialName("request_id") val requestId: String? = null,
 )
 
 /**
@@ -1242,6 +1310,21 @@ data class ShopSetup(
 )
 
 @Serializable
+data class ShopStockOut(
+    @SerialName("shop_id") val shopId: String,
+    @SerialName("today") val today: String,
+    /**
+     * Seeded demo sales: the app shows a 'Synthetic sales' tag
+     */
+    @SerialName("synthetic") val synthetic: Boolean,
+    @SerialName("lead_days") val leadDays: Int,
+    /**
+     * Most urgent first: will expire or claim (soonest first), cutting close, running low, sold out, then the rest by name
+     */
+    @SerialName("items") val items: List<StockItemOut>,
+)
+
+@Serializable
 data class ShopUpdate(
     @SerialName("name") val name: String? = null,
     @SerialName("shop_type") val shopType: String? = null,
@@ -1294,6 +1377,59 @@ enum class StockCountStatus {
     @SerialName("applied") APPLIED,
     @SerialName("flagged") FLAGGED,
 }
+
+@Serializable
+data class StockItemOut(
+    @SerialName("item_id") val itemId: String,
+    @SerialName("name") val name: String,
+    @SerialName("pack") val pack: String,
+    @SerialName("mrp_paise") val mrpPaise: Int,
+    @SerialName("on_shelf") val onShelf: Int,
+    /**
+     * This shop's own units per day over the rate window; null for a helper from the JanAI Café (no sales figures)
+     */
+    @SerialName("per_day") val perDay: Double? = null,
+    /**
+     * On shelf ÷ per day; null when nothing sold
+     */
+    @SerialName("days_of_cover") val daysOfCover: Double? = null,
+    @SerialName("sold_30d") val sold30d: Int? = null,
+    /**
+     * The worst fate of its lots
+     */
+    @SerialName("fate") val fate: String? = null,
+    @SerialName("running_low") val runningLow: Boolean = false,
+    /**
+     * An offer about this item waiting for the owner
+     */
+    @SerialName("waiting_request_id") val waitingRequestId: String? = null,
+    @SerialName("waiting_request_kind") val waitingRequestKind: String? = null,
+    /**
+     * A brand claim drafted for one of its lots
+     */
+    @SerialName("claim_document_id") val claimDocumentId: String? = null,
+    @SerialName("lots") val lots: List<StockLotOut>,
+)
+
+@Serializable
+data class StockLotOut(
+    @SerialName("lot_id") val lotId: String,
+    @SerialName("batch_code") val batchCode: String,
+    @SerialName("expiry_on") val expiryOn: String,
+    @SerialName("days_to_expiry") val daysToExpiry: Int,
+    @SerialName("qty") val qty: Int,
+    @SerialName("reserved_qty") val reservedQty: Int,
+    @SerialName("version") val version: Int,
+    @SerialName("stock_changed_at") val stockChangedAt: String,
+    /**
+     * Null when the shop has no selling rate yet
+     */
+    @SerialName("fate") val fate: String? = null,
+    /**
+     * Units still on the shelf when this lot expires, at this shop's own pace (first expiry first out)
+     */
+    @SerialName("unsold_at_expiry") val unsoldAtExpiry: Int? = null,
+)
 
 /**
  * The stop's moves' new van day at a glance: waiting_owners if any still waits, else the decided state.
@@ -1498,6 +1634,53 @@ data class UserUpdate(
      * Replaces the user's route assignments
      */
     @SerialName("route_ids") val routeIds: List<String>? = null,
+)
+
+@Serializable
+data class WeeklyReportOut(
+    @SerialName("shop_id") val shopId: String,
+    @SerialName("start") val start: String,
+    /**
+     * The last IST day in the report (inclusive)
+     */
+    @SerialName("end") val end: String,
+    @SerialName("synthetic") val synthetic: Boolean,
+    /**
+     * No settled bill before or in the range: show the first-week state (a later week with no bills has first_week false and bills 0)
+     */
+    @SerialName("first_week") val firstWeek: Boolean,
+    @SerialName("sales_paise") val salesPaise: Int,
+    @SerialName("bills") val bills: Int,
+    @SerialName("upi_paise") val upiPaise: Int,
+    /**
+     * Cash bills paid at the counter (bills on khata are not cash)
+     */
+    @SerialName("cash_paise") val cashPaise: Int,
+    /**
+     * Bills put on khata (owed, not collected)
+     */
+    @SerialName("khata_paise") val khataPaise: Int,
+    @SerialName("days") val days: List<ReportDay>,
+    @SerialName("top") val top: List<ReportItem>,
+    @SerialName("slow") val slow: List<ReportItem>,
+    /**
+     * This shop's credit notes, clearance bills and brand claims drafted in the range: drafts for the accountant, made when both owners said yes
+     */
+    @SerialName("saved") val saved: List<ReportSaved>,
+    /**
+     * Credit notes plus clearance bills drafted (claims not counted)
+     */
+    @SerialName("saved_paise") val savedPaise: Int,
+    @SerialName("claimed_paise") val claimedPaise: Int,
+    /**
+     * Bills that needed a one-tap answer
+     */
+    @SerialName("tapped") val tapped: Int,
+    /**
+     * Bills that didn't add up
+     */
+    @SerialName("flagged") val flagged: Int,
+    @SerialName("suggestion") val suggestion: ReportSuggestion,
 )
 
 @Serializable

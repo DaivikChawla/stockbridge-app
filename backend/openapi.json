@@ -3766,7 +3766,7 @@
           "counter"
         ],
         "summary": "Edit Sale",
-        "description": "Change a bill's items. Saved and cash bills: within 10 minutes of being settled. A flagged bill: any time.\nA UPI bill keeps its amount paid: the new items must add up to it (422 `does_not_add_up`), except that a flagged\nbill may stay flagged. A cash bill takes the new total the owner confirmed (`confirmed_total_paise`). 409:\n`version_conflict` (changed meanwhile), `edit_window_closed`, `not_editable` (needs an answer or voided),\n`on_khata` (a khata bill's total can't change yet), `stock_counted` (the shelf was counted since).",
+        "description": "Change a bill's items. Saved and cash bills: within 10 minutes of being settled. A flagged bill: any time.\nA UPI bill keeps its amount paid: the new items must add up to it (422 `does_not_add_up`), except that a flagged\nbill may stay flagged. A cash bill takes the new total the owner confirmed (`confirmed_total_paise`). 409:\n`version_conflict` (changed meanwhile), `edit_window_closed`, `not_editable` (needs an answer or voided),\n`stock_counted` (the shelf was counted since). A cash bill on khata may change its total: the difference is\nadded to the customer's khata as a line linked to the bill.",
         "operationId": "edit_sale",
         "security": [
           {
@@ -6741,7 +6741,7 @@
           "reorder"
         ],
         "summary": "Send Reorder",
-        "description": "The owner sends the (edited) order to the distributor. Lines are the suggested items with the owner's\nquantities (0 drops a line). Nothing is ordered before this; over the weekly budget → 409.",
+        "description": "The owner sends the (edited) order to the distributor. Lines are the suggested items with the owner's\nquantities (0 drops a line). Nothing is ordered before this. Over the weekly budget → 409 `over_budget`, unless\nthe owner explicitly chose \"Send anyway\" for at least this overage (`over_budget_accepted_paise`); the overspend\nis then recorded in the audit row. An all-zero order → 422.",
         "operationId": "send_reorder",
         "security": [
           {
@@ -6864,7 +6864,7 @@
           "khata"
         ],
         "summary": "Get Khata",
-        "description": "The udhaar book: entries (newest first) and what each customer owes.",
+        "description": "The udhaar book: entries (newest first, at most 200; pass `customer` for one customer's ledger) and what\neach customer owes, with the date the current due started.",
         "operationId": "get_khata",
         "security": [
           {
@@ -6881,6 +6881,25 @@
               "format": "uuid",
               "title": "Shop Id"
             }
+          },
+          {
+            "name": "customer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this customer's entries",
+              "title": "Customer"
+            },
+            "description": "Only this customer's entries"
           }
         ],
         "responses": {
@@ -7027,13 +7046,106 @@
         }
       }
     },
+    "/v1/shops/{shop_id}/khata/parse": {
+      "post": {
+        "tags": [
+          "khata"
+        ],
+        "summary": "Parse Khata",
+        "description": "Read what the owner said (\"Sharma ji 120 udhaar\") back as a name and an amount. Writes nothing and keeps\nnothing: the app shows it, and the owner's tap saves it with `POST /khata` (`source=\"voice\"`). Needs the shop's\nlive microphone consent. 422 `not_understood` when the name or amount is missing.",
+        "operationId": "parse_khata_words",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KhataHeard"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KhataParsed"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        }
+      }
+    },
     "/v1/shops/{shop_id}/khata/heard": {
       "post": {
         "tags": [
           "khata"
         ],
         "summary": "Add Khata Heard",
-        "description": "Add an entry from what the owner said (\"Sharma ji 120 udhaar\", \"Sharma ji ne 50 diye\"). The text is\nparsed by rules and not stored. 422 `not_understood` when the name or amount is missing.",
+        "description": "Add an entry from what the owner said (\"Sharma ji 120 udhaar\", \"Sharma ji ne 50 diye\"). The text is\nparsed by rules and not stored. Needs the shop's live microphone consent (403 `consent_missing`). 422\n`not_understood` when the name or amount is missing.",
         "operationId": "create_khata_entry_from_voice",
         "security": [
           {
@@ -7088,6 +7200,179 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/KhataEntryOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/v1/shops/{shop_id}/stock": {
+      "get": {
+        "tags": [
+          "lots"
+        ],
+        "summary": "Shop Stock",
+        "description": "The shop's shelf, most urgent first, with this shop's own selling rate and the fate of each lot. The owner\nand the shop's helpers; a JanAI Café helper sees the stock and fates but no sales figures.",
+        "operationId": "get_shop_stock",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopStockOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/shops/{shop_id}/weekly-report": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Weekly Report",
+        "description": "The shop owner's week: sales, bills, UPI and cash, one total per day, what sold most and least, the stock\nsaved from expiring, and one suggestion. Only the shop's owner (it holds the shop's money).",
+        "operationId": "get_weekly_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last IST day (default today)",
+              "title": "End"
+            },
+            "description": "Last IST day (default today)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyReportOut"
                 }
               }
             }
@@ -10148,6 +10433,19 @@
           "balance_paise": {
             "type": "integer",
             "title": "Balance Paise"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since",
+            "description": "When the current due started (the first entry after the balance was last zero or less); null when nothing is due"
           }
         },
         "type": "object",
@@ -10210,6 +10508,16 @@
               }
             ],
             "title": "Noted At"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "voice",
+              "tap"
+            ],
+            "title": "Source",
+            "description": "voice = said aloud, read back by /khata/parse and confirmed by a tap",
+            "default": "tap"
           }
         },
         "type": "object",
@@ -10251,6 +10559,19 @@
             "type": "string",
             "format": "date-time",
             "title": "Noted At"
+          },
+          "sale_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sale Id",
+            "description": "The bill this entry came from (a cash bill on khata, or the change to it when the bill was edited)"
           }
         },
         "type": "object",
@@ -10291,6 +10612,26 @@
           "text"
         ],
         "title": "KhataHeard"
+      },
+      "KhataParsed": {
+        "properties": {
+          "customer_label": {
+            "type": "string",
+            "title": "Customer Label"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "title": "Amount Paise",
+            "description": "Positive = udhaar given, negative = paid back"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_label",
+          "amount_paise"
+        ],
+        "title": "KhataParsed",
+        "description": "What the owner said, read back before anything is written."
       },
       "Locale": {
         "type": "string",
@@ -11333,6 +11674,12 @@
             ],
             "title": "Status"
           },
+          "over_budget_paise": {
+            "type": "integer",
+            "title": "Over Budget Paise",
+            "description": "How far the sent order went over the weekly budget, with the owner's explicit override; 0 inside the budget",
+            "default": 0
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -11377,6 +11724,13 @@
             "type": "array",
             "maxItems": 200,
             "title": "Lines"
+          },
+          "over_budget_accepted_paise": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Over Budget Accepted Paise",
+            "description": "The overage the owner saw and accepted with 'Send anyway'. The send is refused (409 over_budget) if the order is over the budget by more than this.",
+            "default": 0
           }
         },
         "type": "object",
@@ -11404,6 +11758,156 @@
           "qty"
         ],
         "title": "ReorderSendLine"
+      },
+      "ReportDay": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "sales_paise": {
+            "type": "integer",
+            "title": "Sales Paise"
+          },
+          "bills": {
+            "type": "integer",
+            "title": "Bills"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "sales_paise",
+          "bills"
+        ],
+        "title": "ReportDay"
+      },
+      "ReportItem": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "pack": {
+            "type": "string",
+            "title": "Pack"
+          },
+          "sold": {
+            "type": "integer",
+            "title": "Sold"
+          },
+          "on_shelf": {
+            "type": "integer",
+            "title": "On Shelf"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "name",
+          "pack",
+          "sold",
+          "on_shelf"
+        ],
+        "title": "ReportItem"
+      },
+      "ReportSaved": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "credit_note",
+              "clearance_bill",
+              "brand_claim"
+            ],
+            "title": "Type"
+          },
+          "item_name": {
+            "type": "string",
+            "title": "Item Name"
+          },
+          "qty": {
+            "type": "integer",
+            "title": "Qty"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "title": "Amount Paise"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "type",
+          "item_name",
+          "qty",
+          "amount_paise"
+        ],
+        "title": "ReportSaved"
+      },
+      "ReportSuggestion": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "answer_offer",
+              "order_less",
+              "order_more",
+              "none"
+            ],
+            "title": "Kind",
+            "description": "answer_offer: an offer is waiting; order_less: nothing sold of an item on the shelf; order_more: the top seller will run out before the van; none"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "item_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Name"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "ReportSuggestion"
       },
       "RequestOut": {
         "properties": {
@@ -12594,6 +13098,46 @@
         "title": "ShopSetup",
         "description": "What the owner or a JanAI Café helper sets while onboarding a shop (journey h)."
       },
+      "ShopStockOut": {
+        "properties": {
+          "shop_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Shop Id"
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          },
+          "synthetic": {
+            "type": "boolean",
+            "title": "Synthetic",
+            "description": "Seeded demo sales: the app shows a 'Synthetic sales' tag"
+          },
+          "lead_days": {
+            "type": "integer",
+            "title": "Lead Days"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StockItemOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Most urgent first: will expire or claim (soonest first), cutting close, running low, sold out, then the rest by name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shop_id",
+          "today",
+          "synthetic",
+          "lead_days",
+          "items"
+        ],
+        "title": "ShopStockOut"
+      },
       "ShopUpdate": {
         "properties": {
           "name": {
@@ -12827,6 +13371,228 @@
           "flagged"
         ],
         "title": "StockCountStatus"
+      },
+      "StockItemOut": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "pack": {
+            "type": "string",
+            "title": "Pack"
+          },
+          "mrp_paise": {
+            "type": "integer",
+            "title": "Mrp Paise"
+          },
+          "on_shelf": {
+            "type": "integer",
+            "title": "On Shelf"
+          },
+          "per_day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Day",
+            "description": "This shop's own units per day over the rate window; null for a helper from the JanAI Café (no sales figures)"
+          },
+          "days_of_cover": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Of Cover",
+            "description": "On shelf ÷ per day; null when nothing sold"
+          },
+          "sold_30d": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sold 30D"
+          },
+          "fate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "sells_in_time",
+                  "cutting_close",
+                  "will_expire",
+                  "claim"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fate",
+            "description": "The worst fate of its lots"
+          },
+          "running_low": {
+            "type": "boolean",
+            "title": "Running Low",
+            "default": false
+          },
+          "waiting_request_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting Request Id",
+            "description": "An offer about this item waiting for the owner"
+          },
+          "waiting_request_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "give",
+                  "take",
+                  "reschedule"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting Request Kind"
+          },
+          "claim_document_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claim Document Id",
+            "description": "A brand claim drafted for one of its lots"
+          },
+          "lots": {
+            "items": {
+              "$ref": "#/components/schemas/StockLotOut"
+            },
+            "type": "array",
+            "title": "Lots"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "name",
+          "pack",
+          "mrp_paise",
+          "on_shelf",
+          "lots"
+        ],
+        "title": "StockItemOut"
+      },
+      "StockLotOut": {
+        "properties": {
+          "lot_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lot Id"
+          },
+          "batch_code": {
+            "type": "string",
+            "title": "Batch Code"
+          },
+          "expiry_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Expiry On"
+          },
+          "days_to_expiry": {
+            "type": "integer",
+            "title": "Days To Expiry"
+          },
+          "qty": {
+            "type": "integer",
+            "title": "Qty"
+          },
+          "reserved_qty": {
+            "type": "integer",
+            "title": "Reserved Qty"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "stock_changed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Stock Changed At"
+          },
+          "fate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "sells_in_time",
+                  "cutting_close",
+                  "will_expire",
+                  "claim"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fate",
+            "description": "Null when the shop has no selling rate yet"
+          },
+          "unsold_at_expiry": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unsold At Expiry",
+            "description": "Units still on the shelf when this lot expires, at this shop's own pace (first expiry first out)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lot_id",
+          "batch_code",
+          "expiry_on",
+          "days_to_expiry",
+          "qty",
+          "reserved_qty",
+          "version",
+          "stock_changed_at"
+        ],
+        "title": "StockLotOut"
       },
       "StopChangeOut": {
         "properties": {
@@ -13629,6 +14395,131 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WeeklyReportOut": {
+        "properties": {
+          "shop_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Shop Id"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End",
+            "description": "The last IST day in the report (inclusive)"
+          },
+          "synthetic": {
+            "type": "boolean",
+            "title": "Synthetic"
+          },
+          "first_week": {
+            "type": "boolean",
+            "title": "First Week",
+            "description": "No settled bill before or in the range: show the first-week state (a later week with no bills has first_week false and bills 0)"
+          },
+          "sales_paise": {
+            "type": "integer",
+            "title": "Sales Paise"
+          },
+          "bills": {
+            "type": "integer",
+            "title": "Bills"
+          },
+          "upi_paise": {
+            "type": "integer",
+            "title": "Upi Paise"
+          },
+          "cash_paise": {
+            "type": "integer",
+            "title": "Cash Paise",
+            "description": "Cash bills paid at the counter (bills on khata are not cash)"
+          },
+          "khata_paise": {
+            "type": "integer",
+            "title": "Khata Paise",
+            "description": "Bills put on khata (owed, not collected)"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/ReportDay"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "top": {
+            "items": {
+              "$ref": "#/components/schemas/ReportItem"
+            },
+            "type": "array",
+            "title": "Top"
+          },
+          "slow": {
+            "items": {
+              "$ref": "#/components/schemas/ReportItem"
+            },
+            "type": "array",
+            "title": "Slow"
+          },
+          "saved": {
+            "items": {
+              "$ref": "#/components/schemas/ReportSaved"
+            },
+            "type": "array",
+            "title": "Saved",
+            "description": "This shop's credit notes, clearance bills and brand claims drafted in the range: drafts for the accountant, made when both owners said yes"
+          },
+          "saved_paise": {
+            "type": "integer",
+            "title": "Saved Paise",
+            "description": "Credit notes plus clearance bills drafted (claims not counted)"
+          },
+          "claimed_paise": {
+            "type": "integer",
+            "title": "Claimed Paise"
+          },
+          "tapped": {
+            "type": "integer",
+            "title": "Tapped",
+            "description": "Bills that needed a one-tap answer"
+          },
+          "flagged": {
+            "type": "integer",
+            "title": "Flagged",
+            "description": "Bills that didn't add up"
+          },
+          "suggestion": {
+            "$ref": "#/components/schemas/ReportSuggestion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shop_id",
+          "start",
+          "end",
+          "synthetic",
+          "first_week",
+          "sales_paise",
+          "bills",
+          "upi_paise",
+          "cash_paise",
+          "khata_paise",
+          "days",
+          "top",
+          "slow",
+          "saved",
+          "saved_paise",
+          "claimed_paise",
+          "tapped",
+          "flagged",
+          "suggestion"
+        ],
+        "title": "WeeklyReportOut"
       },
       "WhatIfIn": {
         "properties": {

@@ -672,7 +672,8 @@ export interface paths {
          *     A UPI bill keeps its amount paid: the new items must add up to it (422 `does_not_add_up`), except that a flagged
          *     bill may stay flagged. A cash bill takes the new total the owner confirmed (`confirmed_total_paise`). 409:
          *     `version_conflict` (changed meanwhile), `edit_window_closed`, `not_editable` (needs an answer or voided),
-         *     `on_khata` (a khata bill's total can't change yet), `stock_counted` (the shelf was counted since).
+         *     `stock_counted` (the shelf was counted since). A cash bill on khata may change its total: the difference is
+         *     added to the customer's khata as a line linked to the bill.
          */
         post: operations["edit_sale"];
         delete?: never;
@@ -1266,7 +1267,9 @@ export interface paths {
         /**
          * Send Reorder
          * @description The owner sends the (edited) order to the distributor. Lines are the suggested items with the owner's
-         *     quantities (0 drops a line). Nothing is ordered before this; over the weekly budget → 409.
+         *     quantities (0 drops a line). Nothing is ordered before this. Over the weekly budget → 409 `over_budget`, unless
+         *     the owner explicitly chose "Send anyway" for at least this overage (`over_budget_accepted_paise`); the overspend
+         *     is then recorded in the audit row. An all-zero order → 422.
          */
         post: operations["send_reorder"];
         delete?: never;
@@ -1284,12 +1287,35 @@ export interface paths {
         };
         /**
          * Get Khata
-         * @description The udhaar book: entries (newest first) and what each customer owes.
+         * @description The udhaar book: entries (newest first, at most 200; pass `customer` for one customer's ledger) and what
+         *     each customer owes, with the date the current due started.
          */
         get: operations["get_khata"];
         put?: never;
         /** Add Khata */
         post: operations["create_khata_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shops/{shop_id}/khata/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse Khata
+         * @description Read what the owner said ("Sharma ji 120 udhaar") back as a name and an amount. Writes nothing and keeps
+         *     nothing: the app shows it, and the owner's tap saves it with `POST /khata` (`source="voice"`). Needs the shop's
+         *     live microphone consent. 422 `not_understood` when the name or amount is missing.
+         */
+        post: operations["parse_khata_words"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1308,9 +1334,52 @@ export interface paths {
         /**
          * Add Khata Heard
          * @description Add an entry from what the owner said ("Sharma ji 120 udhaar", "Sharma ji ne 50 diye"). The text is
-         *     parsed by rules and not stored. 422 `not_understood` when the name or amount is missing.
+         *     parsed by rules and not stored. Needs the shop's live microphone consent (403 `consent_missing`). 422
+         *     `not_understood` when the name or amount is missing.
          */
         post: operations["create_khata_entry_from_voice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shops/{shop_id}/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shop Stock
+         * @description The shop's shelf, most urgent first, with this shop's own selling rate and the fate of each lot. The owner
+         *     and the shop's helpers; a JanAI Café helper sees the stock and fates but no sales figures.
+         */
+        get: operations["get_shop_stock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shops/{shop_id}/weekly-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Weekly Report
+         * @description The shop owner's week: sales, bills, UPI and cash, one total per day, what sold most and least, the stock
+         *     saved from expiring, and one suggestion. Only the shop's owner (it holds the shop's money).
+         */
+        get: operations["get_weekly_report"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2463,6 +2532,11 @@ export interface components {
             customer_label: string;
             /** Balance Paise */
             balance_paise: number;
+            /**
+             * Since
+             * @description When the current due started (the first entry after the balance was last zero or less); null when nothing is due
+             */
+            since?: string | null;
         };
         /** KhataBook */
         KhataBook: {
@@ -2484,6 +2558,13 @@ export interface components {
             amount_paise: number;
             /** Noted At */
             noted_at?: string | null;
+            /**
+             * Source
+             * @description voice = said aloud, read back by /khata/parse and confirmed by a tap
+             * @default tap
+             * @enum {string}
+             */
+            source: "voice" | "tap";
         };
         /** KhataEntryOut */
         KhataEntryOut: {
@@ -2511,6 +2592,11 @@ export interface components {
              * Format: date-time
              */
             noted_at: string;
+            /**
+             * Sale Id
+             * @description The bill this entry came from (a cash bill on khata, or the change to it when the bill was edited)
+             */
+            sale_id?: string | null;
         };
         /** KhataHeard */
         KhataHeard: {
@@ -2521,6 +2607,19 @@ export interface components {
             text: string;
             /** Noted At */
             noted_at?: string | null;
+        };
+        /**
+         * KhataParsed
+         * @description What the owner said, read back before anything is written.
+         */
+        KhataParsed: {
+            /** Customer Label */
+            customer_label: string;
+            /**
+             * Amount Paise
+             * @description Positive = udhaar given, negative = paid back
+             */
+            amount_paise: number;
         };
         /**
          * Locale
@@ -2971,6 +3070,12 @@ export interface components {
              */
             status: "suggested" | "edited" | "sent" | "accepted";
             /**
+             * Over Budget Paise
+             * @description How far the sent order went over the weekly budget, with the owner's explicit override; 0 inside the budget
+             * @default 0
+             */
+            over_budget_paise: number;
+            /**
              * Created At
              * Format: date-time
              */
@@ -2985,6 +3090,12 @@ export interface components {
         ReorderSend: {
             /** Lines */
             lines: components["schemas"]["ReorderSendLine"][];
+            /**
+             * Over Budget Accepted Paise
+             * @description The overage the owner saw and accepted with 'Send anyway'. The send is refused (409 over_budget) if the order is over the budget by more than this.
+             * @default 0
+             */
+            over_budget_accepted_paise: number;
         };
         /** ReorderSendLine */
         ReorderSendLine: {
@@ -2992,6 +3103,65 @@ export interface components {
             item_id: string;
             /** Qty */
             qty: number;
+        };
+        /** ReportDay */
+        ReportDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Sales Paise */
+            sales_paise: number;
+            /** Bills */
+            bills: number;
+        };
+        /** ReportItem */
+        ReportItem: {
+            /** Item Id */
+            item_id: string;
+            /** Name */
+            name: string;
+            /** Pack */
+            pack: string;
+            /** Sold */
+            sold: number;
+            /** On Shelf */
+            on_shelf: number;
+        };
+        /** ReportSaved */
+        ReportSaved: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "credit_note" | "clearance_bill" | "brand_claim";
+            /** Item Name */
+            item_name: string;
+            /** Qty */
+            qty: number;
+            /** Amount Paise */
+            amount_paise: number;
+        };
+        /** ReportSuggestion */
+        ReportSuggestion: {
+            /**
+             * Kind
+             * @description answer_offer: an offer is waiting; order_less: nothing sold of an item on the shelf; order_more: the top seller will run out before the van; none
+             * @enum {string}
+             */
+            kind: "answer_offer" | "order_less" | "order_more" | "none";
+            /** Item Id */
+            item_id?: string | null;
+            /** Item Name */
+            item_name?: string | null;
+            /** Request Id */
+            request_id?: string | null;
         };
         /**
          * RequestOut
@@ -3568,6 +3738,31 @@ export interface components {
              */
             weekly_budget_paise: number;
         };
+        /** ShopStockOut */
+        ShopStockOut: {
+            /**
+             * Shop Id
+             * Format: uuid
+             */
+            shop_id: string;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /**
+             * Synthetic
+             * @description Seeded demo sales: the app shows a 'Synthetic sales' tag
+             */
+            synthetic: boolean;
+            /** Lead Days */
+            lead_days: number;
+            /**
+             * Items
+             * @description Most urgent first: will expire or claim (soonest first), cutting close, running low, sold out, then the rest by name
+             */
+            items: components["schemas"]["StockItemOut"][];
+        };
         /** ShopUpdate */
         ShopUpdate: {
             /** Name */
@@ -3659,6 +3854,93 @@ export interface components {
          * @enum {string}
          */
         StockCountStatus: "applied" | "flagged";
+        /** StockItemOut */
+        StockItemOut: {
+            /** Item Id */
+            item_id: string;
+            /** Name */
+            name: string;
+            /** Pack */
+            pack: string;
+            /** Mrp Paise */
+            mrp_paise: number;
+            /** On Shelf */
+            on_shelf: number;
+            /**
+             * Per Day
+             * @description This shop's own units per day over the rate window; null for a helper from the JanAI Café (no sales figures)
+             */
+            per_day?: number | null;
+            /**
+             * Days Of Cover
+             * @description On shelf ÷ per day; null when nothing sold
+             */
+            days_of_cover?: number | null;
+            /** Sold 30D */
+            sold_30d?: number | null;
+            /**
+             * Fate
+             * @description The worst fate of its lots
+             */
+            fate?: ("sells_in_time" | "cutting_close" | "will_expire" | "claim") | null;
+            /**
+             * Running Low
+             * @default false
+             */
+            running_low: boolean;
+            /**
+             * Waiting Request Id
+             * @description An offer about this item waiting for the owner
+             */
+            waiting_request_id?: string | null;
+            /** Waiting Request Kind */
+            waiting_request_kind?: ("give" | "take" | "reschedule") | null;
+            /**
+             * Claim Document Id
+             * @description A brand claim drafted for one of its lots
+             */
+            claim_document_id?: string | null;
+            /** Lots */
+            lots: components["schemas"]["StockLotOut"][];
+        };
+        /** StockLotOut */
+        StockLotOut: {
+            /**
+             * Lot Id
+             * Format: uuid
+             */
+            lot_id: string;
+            /** Batch Code */
+            batch_code: string;
+            /**
+             * Expiry On
+             * Format: date
+             */
+            expiry_on: string;
+            /** Days To Expiry */
+            days_to_expiry: number;
+            /** Qty */
+            qty: number;
+            /** Reserved Qty */
+            reserved_qty: number;
+            /** Version */
+            version: number;
+            /**
+             * Stock Changed At
+             * Format: date-time
+             */
+            stock_changed_at: string;
+            /**
+             * Fate
+             * @description Null when the shop has no selling rate yet
+             */
+            fate?: ("sells_in_time" | "cutting_close" | "will_expire" | "claim") | null;
+            /**
+             * Unsold At Expiry
+             * @description Units still on the shelf when this lot expires, at this shop's own pace (first expiry first out)
+             */
+            unsold_at_expiry?: number | null;
+        };
         /**
          * StopChangeOut
          * @description The stop's moves' new van day at a glance: waiting_owners if any still waits, else the decided state.
@@ -4003,6 +4285,77 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WeeklyReportOut */
+        WeeklyReportOut: {
+            /**
+             * Shop Id
+             * Format: uuid
+             */
+            shop_id: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             * @description The last IST day in the report (inclusive)
+             */
+            end: string;
+            /** Synthetic */
+            synthetic: boolean;
+            /**
+             * First Week
+             * @description No settled bill before or in the range: show the first-week state (a later week with no bills has first_week false and bills 0)
+             */
+            first_week: boolean;
+            /** Sales Paise */
+            sales_paise: number;
+            /** Bills */
+            bills: number;
+            /** Upi Paise */
+            upi_paise: number;
+            /**
+             * Cash Paise
+             * @description Cash bills paid at the counter (bills on khata are not cash)
+             */
+            cash_paise: number;
+            /**
+             * Khata Paise
+             * @description Bills put on khata (owed, not collected)
+             */
+            khata_paise: number;
+            /** Days */
+            days: components["schemas"]["ReportDay"][];
+            /** Top */
+            top: components["schemas"]["ReportItem"][];
+            /** Slow */
+            slow: components["schemas"]["ReportItem"][];
+            /**
+             * Saved
+             * @description This shop's credit notes, clearance bills and brand claims drafted in the range: drafts for the accountant, made when both owners said yes
+             */
+            saved: components["schemas"]["ReportSaved"][];
+            /**
+             * Saved Paise
+             * @description Credit notes plus clearance bills drafted (claims not counted)
+             */
+            saved_paise: number;
+            /** Claimed Paise */
+            claimed_paise: number;
+            /**
+             * Tapped
+             * @description Bills that needed a one-tap answer
+             */
+            tapped: number;
+            /**
+             * Flagged
+             * @description Bills that didn't add up
+             */
+            flagged: number;
+            suggestion: components["schemas"]["ReportSuggestion"];
         };
         /** WhatIfIn */
         WhatIfIn: {
@@ -8663,7 +9016,10 @@ export interface operations {
     };
     get_khata: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only this customer's entries */
+                customer?: string | null;
+            };
             header?: never;
             path: {
                 shop_id: string;
@@ -8771,6 +9127,72 @@ export interface operations {
             };
         };
     };
+    parse_khata_words: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KhataHeard"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KhataParsed"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     create_khata_entry_from_voice: {
         parameters: {
             query?: never;
@@ -8796,6 +9218,122 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KhataEntryOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_shop_stock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopStockOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_weekly_report: {
+        parameters: {
+            query?: {
+                /** @description Last IST day (default today) */
+                end?: string | null;
+            };
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyReportOut"];
                 };
             };
             /** @description Not signed in */
