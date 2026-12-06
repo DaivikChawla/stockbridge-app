@@ -69,6 +69,8 @@ dependencies {
     implementation(projects.feature.counter)
     implementation(projects.feature.bills)
     implementation(projects.feature.requests)
+    implementation(projects.feature.stock)
+    implementation(projects.feature.books)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
     implementation(libs.androidx.core.ktx)
