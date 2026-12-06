@@ -212,3 +212,20 @@ async def test_a_new_van_day_is_yes_or_no(seeded, client, login):
     # The dashboard's demo panel can answer it, and says Simulated.
     r = await client.post(f"/v1/demo/requests/{ask.id}/answer", headers=admin, json={"accepted_qty": ask.qty})
     assert r.status_code == 200 and r.json()["simulated"] is True
+
+
+async def test_simulated_yeses_commit_and_say_so(seeded, client, login):
+    """The demo panel answers for both owners: the move goes on the new van, and the day book says Simulated."""
+    cid, _, _, _, body = await _staged(client, login)
+    new_day = date.fromisoformat(body["next_visit_on"])
+    m = await _move(uuid.UUID(body["pending_move_ids"][0]))
+    admin = await login(ADMIN)
+    for ask in await _asks(m.id):
+        r = await client.post(f"/v1/demo/requests/{ask.id}/answer", headers=admin, json={"accepted_qty": ask.qty})
+        assert r.status_code == 200, r.text
+    after = await _move(m.id)
+    assert after.run_on == new_day and after.pending_run_on is None
+    assert "Both answers are in (Simulated from the dashboard)" in await h.trace_text(cid)
+    p = (await client.get(f"/v1/routes/{ROUTE_ID}/plan", params={"run_on": new_day.isoformat()}, headers=admin)).json()
+    change = next(c for c in p["changes"] if c["move_id"] == str(m.id))
+    assert change["state"] == "approved" and all(a["simulated"] for a in change["answers"])

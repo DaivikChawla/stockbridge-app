@@ -321,27 +321,18 @@ function ChangeSummary({
               </span>
               <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 {c.answers.map((x) => (
-                  <span key={x.request_id} className="inline-flex items-center gap-1.5">
+                  <span key={x.request_id} className="inline-flex flex-wrap items-center gap-1.5">
                     {t("change.answerLine", {
                       shop: shop(x.shop_id),
                       answer: t(`change.answer.${answerKey(x.status)}`),
                     })}
                     {x.simulated ? <Tag className="border-dashed">{tc("simulated")}</Tag> : null}
+                    {demo && c.state === "waiting_owners" && x.status === "pending" ? (
+                      <SimulateChangeAnswer requestId={x.request_id} qty={c.qty} shop={shop(x.shop_id)} />
+                    ) : null}
                   </span>
                 ))}
               </span>
-              {demo && c.state === "waiting_owners"
-                ? c.answers
-                    .filter((x) => x.status === "pending")
-                    .map((x) => (
-                      <SimulateChangeAnswer
-                        key={x.request_id}
-                        requestId={x.request_id}
-                        qty={c.qty}
-                        shop={shop(x.shop_id)}
-                      />
-                    ))
-                : null}
             </li>
           ))}
         </ul>
@@ -362,23 +353,34 @@ function SimulateChangeAnswer({ requestId, qty, shop }: { requestId: string; qty
     keys.current.set(acceptedQty, key);
     answer.mutate({ requestId, acceptedQty, key });
   };
+  // Compact on purpose: one Yes and one No beside the owner's name, both saying who and Simulated to a screen reader.
   return (
-    <div className="flex flex-wrap items-center gap-2 pt-1">
-      <Button variant="outline" onClick={() => send(qty)} disabled={answer.isPending}>
+    <span className="inline-flex items-center gap-1">
+      <Button
+        variant="outline"
+        aria-label={t("change.simYes", { shop })}
+        onClick={() => send(qty)}
+        disabled={answer.isPending}
+      >
         <Check aria-hidden />
-        {t("change.simYes", { shop })}
+        {t("change.yes")}
       </Button>
-      <Button variant="outline" onClick={() => send(0)} disabled={answer.isPending}>
+      <Button
+        variant="outline"
+        aria-label={t("change.simNo", { shop })}
+        onClick={() => send(0)}
+        disabled={answer.isPending}
+      >
         <X aria-hidden />
-        {t("change.simNo", { shop })}
+        {t("change.no")}
       </Button>
       <Tag className="border-dashed">{tc("simulated")}</Tag>
       {answer.isError ? (
-        <p role="alert" className="w-full text-body-small text-error">
+        <span role="alert" className="text-body-small text-error">
           {t("change.simFailed")}
-        </p>
+        </span>
       ) : null}
-    </div>
+    </span>
   );
 }
 

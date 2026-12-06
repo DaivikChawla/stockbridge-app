@@ -1181,7 +1181,7 @@ async def settle_reschedule(ctx: Ctx, req: Request, simulated: bool) -> None:
 
     def step(kind: str, msg: str, **more: Any) -> None:
         if cycle is not None:
-            ctx.step(cycle, kind, msg, None, **data, **more)
+            ctx.step(cycle, kind, msg, None, **{**data, **more})
 
     if req.status in ("declined", "expired"):
         for r in pair:

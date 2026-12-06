@@ -125,8 +125,8 @@ test("delivery: the next van's stops, a failed stop, and the live re-plan", asyn
   const before = await page.getByText(/plan version \d+/).textContent();
   await expect(page.getByRole("link", { name: /^(INV|CN|CLR)-/ }).first()).toBeVisible();
 
-  // The last drop's shop is closed: the driver (here the admin, through the API) reports it, the agent re-plans,
-  // and the page changes without a reload.
+  // The last drop's shop is closed: the driver (here the admin, through the API) reports it. The page shows it
+  // without a reload, and the plan stays as it is until both owners say yes to the new van day (task c3).
   const h = { Authorization: `Bearer ${admin.token}` };
   const plan = await (await page.request.get(`/api/v1/routes/${admin.routeId}/plan`, { headers: h })).json();
   const last = [...plan.stops].sort((a: { seq: number }, b: { seq: number }) => b.seq - a.seq)[0];
@@ -135,8 +135,10 @@ test("delivery: the next van's stops, a failed stop, and the live re-plan", asyn
     data: { reason: "shop_closed" },
   });
   expect(fail.ok()).toBeTruthy();
-  await expect(page.getByText(/plan version \d+/)).not.toHaveText(before ?? "", { timeout: 30_000 });
-  await expect(page.getByRole("heading", { name: "Exceptions" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "Exceptions" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/^Waiting for owners: /)).toBeVisible({ timeout: 15_000 });
+  const was = before?.match(/plan version (\d+)/)?.[1];
+  await expect(page.getByText(/plan version \d+/)).toHaveText(new RegExp(`plan version ${was}\\b`));
   await expect(page.getByText(/: Shop was closed, /)).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/delivery-replanned-1440-light.png`, fullPage: true });
   await shots(page, "delivery", "/delivery", async () => {

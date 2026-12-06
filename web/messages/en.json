@@ -516,7 +516,7 @@
       "pending": "Waiting",
       "awaiting_owner": "With the owner",
       "done": "Done",
-      "retry": "Next van day",
+      "retry": "Couldn't finish",
       "skipped": "Skipped",
       "waiting_owners": "Waiting for owners"
     },
@@ -536,7 +536,7 @@
       "expired": "No answer in time. It stays on the {date} list; the office decides what next.",
       "cancelled": "The move was cancelled.",
       "cancelledFirst": "{cancelled, plural, one {# move cancelled: it would expire first.} other {# moves cancelled: they would expire first.}}",
-      "stopWaiting": "New van day {date} waits for both owners",
+      "stopWaiting": "Next van day {date}, if both owners say yes",
       "stopApproved": "Moved to the {date} van",
       "stopKept": "Stays on this day; the office decides",
       "answerLine": "{shop}: {answer}",
@@ -547,9 +547,11 @@
         "expired": "no answer",
         "cancelled": "withdrawn"
       },
-      "simYes": "Yes for {shop}",
-      "simNo": "No for {shop}",
-      "simFailed": "Couldn't send that answer. Try again."
+      "simYes": "Yes for {shop} (Simulated)",
+      "simNo": "No for {shop} (Simulated)",
+      "simFailed": "Couldn't send that answer. Try again.",
+      "yes": "Yes",
+      "no": "No"
     },
     "noRoute": "No route is assigned to you yet"
   },
