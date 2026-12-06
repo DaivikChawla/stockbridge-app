@@ -117,7 +117,9 @@ private fun MainShell(shell: ShellViewModel, link: DeepLink?, onLinkOpened: () -
             if (!open) {
                 when (l.kind) {
                     DeepLink.Kind.Offer -> nav.navigate(OfferDetail(l.id))
+
                     DeepLink.Kind.Bill -> nav.navigate(BillDetail(l.id))
+
                     DeepLink.Kind.Stock -> {
                         links.showExpiring()
                         nav.navigateTopLevel(Stock)
@@ -189,7 +191,9 @@ private fun ShopNavHost(nav: NavHostController, shell: ShellViewModel, modifier:
                     ManualRoute(onBack = { nav.popBackStack() }, openBill = { nav.navigate(BillDetail(it)) })
                 }
 
-                Khata -> composable<Khata> { KhataRoute(onBack = { nav.popBackStack() }, openCustomer = { nav.navigate(KhataCustomer(it)) }) }
+                Khata -> composable<Khata> {
+                    KhataRoute(onBack = { nav.popBackStack() }, openCustomer = { nav.navigate(KhataCustomer(it)) })
+                }
 
                 Reorder -> composable<Reorder> { ReorderRoute(onBack = { nav.popBackStack() }) }
 

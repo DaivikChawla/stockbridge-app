@@ -39,7 +39,10 @@ class BooksApiTest {
 
     @Test
     fun parseReadsBackWithoutAKeyAndRefusesUnclearWords() = runTest {
-        val ok = api(HttpStatusCode.OK, """{"customer_label":"Sharma ji","amount_paise":12000}""").parseKhata("shop-1", "Sharma ji 120 udhaar")
+        val ok = api(
+            HttpStatusCode.OK,
+            """{"customer_label":"Sharma ji","amount_paise":12000}"""
+        ).parseKhata("shop-1", "Sharma ji 120 udhaar")
         assertEquals(12000, (ok as ApiResult.Ok).value.amountPaise)
         assertEquals("/v1/shops/shop-1/khata/parse", seen.last().url.encodedPath)
         assertNull(seen.last().headers[BooksApi.IDEMPOTENCY_KEY])

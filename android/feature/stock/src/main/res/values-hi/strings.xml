@@ -36,7 +36,7 @@
     <string name="stock_open_item">%1$s खोलें</string>
     <string name="stock_on_shelf_l">शेल्फ़ पर</string>
     <string name="stock_sold30">30 दिन में बिके</string>
-    <string name="stock_per_week">आप हफ़्ते में लगभग %1$s बेचते हैं</string>
+    <string name="stock_per_week">आप हफ़्ते में लगभग %1$d बेचते हैं</string>
     <string name="stock_mrp">MRP</string>
     <string name="stock_batches">बैच</string>
     <string name="stock_batch_line">%1$d पैक · %2$s को एक्सपायर</string>
@@ -75,7 +75,7 @@
     <string name="stock_alert_channel">एक्सपायरी अलर्ट</string>
     <string name="stock_alert_channel_desc">दिन में एक बार: इस हफ़्ते आपकी दुकान में एक्सपायर होने वाला स्टॉक</string>
     <plurals name="stock_alert_title">
-        <item quantity="one">इस हफ़्ते 1 सामान को आपकी ज़रूरत है</item>
+        <item quantity="one">इस हफ़्ते %1$d सामान को आपकी ज़रूरत है</item>
         <item quantity="other">इस हफ़्ते %1$d सामान को आपकी ज़रूरत है</item>
     </plurals>
     <string name="stock_alert_body">%1$s। देखें Stockbridge क्या कर रहा है।</string>

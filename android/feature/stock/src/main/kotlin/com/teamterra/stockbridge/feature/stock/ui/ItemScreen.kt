@@ -44,7 +44,6 @@ import com.teamterra.stockbridge.feature.counter.ui.packPhoto
 import com.teamterra.stockbridge.feature.stock.R
 import com.teamterra.stockbridge.feature.stock.data.Doing
 import com.teamterra.stockbridge.feature.stock.data.StockRules
-import java.util.Locale
 
 /** One item (DESIGN.md 07 detail): on shelf, pace, MRP, its batches with their fates, and what Stockbridge is doing. */
 @Composable
@@ -90,7 +89,7 @@ private fun ItemBody(item: StockItemOut, modifier: Modifier, openOffer: (String)
         }
         item.perDay?.takeIf { it > 0 }?.let {
             Text(
-                stringResource(R.string.stock_per_week, String.format(Locale.getDefault(), "%.0f", it * WEEK)),
+                stringResource(R.string.stock_per_week, Math.round(it * WEEK).toInt()),
                 style = MaterialTheme.typography.bodyLarge
             )
         }

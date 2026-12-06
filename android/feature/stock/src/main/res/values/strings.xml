@@ -38,7 +38,7 @@
     <!-- Item detail -->
     <string name="stock_on_shelf_l">On shelf</string>
     <string name="stock_sold30">Sold in 30 days</string>
-    <string name="stock_per_week">You sell about %1$s a week</string>
+    <string name="stock_per_week">You sell about %1$d a week</string>
     <string name="stock_mrp">MRP</string>
     <string name="stock_batches">Batches</string>
     <string name="stock_batch_line">%1$d packs · expires %2$s</string>

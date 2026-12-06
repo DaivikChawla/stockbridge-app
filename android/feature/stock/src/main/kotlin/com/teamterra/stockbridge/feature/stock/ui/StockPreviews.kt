@@ -38,7 +38,10 @@ private object StockSamples {
             ),
             StockItemOut(
                 itemId = "bread_400g", name = "Britannia Bread", pack = "400 g", mrpPaise = 5000, onShelf = 6, perDay = 2.0,
-                daysOfCover = 3.0, sold30d = 58, fate = "cutting_close", lots = listOf(lot("l1", "BB-1204/A", "2026-12-06", 2, 6, "cutting_close"))
+                daysOfCover = 3.0, sold30d = 58, fate = "cutting_close",
+                lots = listOf(
+                    lot("l1", "BB-1204/A", "2026-12-06", 2, 6, "cutting_close")
+                )
             ),
             StockItemOut(
                 itemId = "horlicks_500g", name = "Horlicks", pack = "500 g", mrpPaise = 24500, onShelf = 14, perDay = 0.2,
@@ -46,8 +49,11 @@ private object StockSamples {
                 lots = listOf(lot("l2", "B2307", "2026-12-31", 27, 14, "will_expire", 9))
             ),
             StockItemOut(
-                itemId = "bournvita_500g", name = "Bournvita", pack = "500 g", mrpPaise = 23000, onShelf = 4, perDay = 0.4, daysOfCover = 10.0,
-                sold30d = 12, fate = "sells_in_time", lots = listOf(lot("l3", "BV-0911", "2026-12-31", 27, 4, "sells_in_time"))
+                itemId = "bournvita_500g", name = "Bournvita", pack = "500 g", mrpPaise = 23000, onShelf = 4, perDay = 0.4,
+                daysOfCover = 10.0, sold30d = 12, fate = "sells_in_time",
+                lots = listOf(
+                    lot("l3", "BV-0911", "2026-12-31", 27, 4, "sells_in_time")
+                )
             ),
             StockItemOut(
                 itemId = "parle_g_10", name = "Parle-G", pack = "₹10", mrpPaise = 1000, onShelf = 24, perDay = 3.0, daysOfCover = 8.0,
