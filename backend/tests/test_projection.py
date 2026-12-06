@@ -60,7 +60,38 @@ def test_shop_rules_need_a_matching_shop_id():
                  SHOP)
     assert ok["data"] == {"shop_id": str(SHOP_A), "mine": 1}
     move = {"from_shop_id": str(SHOP_B), "to_shop_id": str(SHOP_A), "qty": 3}
-    assert project(rec(EventType.move_committed, move), SHOP)["data"] == move
+    assert project(rec(EventType.move_committed, move), SHOP)["data"] == {"to_shop_id": str(SHOP_A), "qty": 3,
+                                                                       "document_ids": []}  # its own side only
+
+
+def test_a_move_reaches_each_shop_as_its_own_side_only():
+    """Minimal data (AGENTS.md §5, task c4): neither shop learns the other's id or gets the other's drafts."""
+    cn, inv = str(uuid.uuid4()), str(uuid.uuid4())
+    lot = str(uuid.uuid4())
+    move = {"move_id": "m1", "status": "approved", "from_shop_id": str(SHOP_A), "to_shop_id": str(SHOP_B),
+            "item_id": "surf_excel_1kg", "lot_id": lot, "qty": 6, "document_ids": [cn, inv], "reason": None,
+            "by_shop": {str(SHOP_A): {"document_ids": [cn]}, str(SHOP_B): {"document_ids": [inv]}}}
+    receiver = Viewer(Audience.shop, f"shop:{SHOP_B}", ME, ROUTE, SHOP_B)
+    for t in (EventType.move_committed, EventType.move_updated):
+        giver = project(rec(t, move), SHOP)["data"]
+        assert giver["from_shop_id"] == str(SHOP_A) and "to_shop_id" not in giver
+        assert giver["document_ids"] == [cn] and "by_shop" not in giver
+        taker = project(rec(t, move), receiver)["data"]
+        assert taker["to_shop_id"] == str(SHOP_B) and "from_shop_id" not in taker
+        assert taker["document_ids"] == [inv] and "by_shop" not in taker
+        assert giver["lot_id"] == lot and "lot_id" not in taker  # the lot is the giver's
+        assert str(SHOP_A) not in str(taker) and str(SHOP_B) not in str(giver) and cn not in str(taker)
+        # An event written before c4 (no by_shop) gives a shop no document ids at all: fail closed.
+        old = {k: val for k, val in move.items() if k != "by_shop"}
+        assert project(rec(t, old), receiver)["data"]["document_ids"] == []
+        # The office keeps the whole move; the accountant its allow-list (both shops, every draft).
+        assert project(rec(t, move), ADMIN)["data"] == move
+        acc = project(rec(t, move), ACCOUNTANT)["data"]
+        assert acc["from_shop_id"] == str(SHOP_A) and acc["to_shop_id"] == str(SHOP_B)
+        assert acc["document_ids"] == [cn, inv]
+        # A third shop on the route gets nothing, even on its own channel.
+        third = uuid.uuid4()
+        assert project(rec(t, move, [f"shop:{third}"]), Viewer(Audience.shop, f"shop:{third}", ME, ROUTE, third)) is None
 
 
 def test_actor_is_hidden_from_shops_and_drivers():

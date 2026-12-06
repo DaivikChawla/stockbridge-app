@@ -176,6 +176,21 @@ def _shop_request(data: dict[str, Any], v: Viewer) -> dict[str, Any] | None:
     return for_shop(data, v) if _same_shop(data, v, "shop_id") else None
 
 
+def _shop_move(data: dict[str, Any], v: Viewer) -> dict[str, Any] | None:
+    """A move as one of its two shops sees it: its own side only (minimal data, AGENTS.md §5, task c4). The giver
+    never gets the receiver's shop id; the receiver never gets the giver's shop id or lot. `document_ids` become the
+    drafts this shop is a party to (its own `by_shop` entry), never the other shop's; an event without `by_shop`
+    (written before c4) gives none. The office reads the full payload."""
+    sides = [k for k in ("from_shop_id", "to_shop_id") if _same_shop(data, v, k)]
+    if not sides:
+        return None
+    hidden = {"to_shop_id"} if sides == ["from_shop_id"] else {"from_shop_id", "lot_id"}
+    out = {k: val for k, val in for_shop(data, v).items() if k not in hidden}
+    own = data.get("by_shop") if isinstance(data.get("by_shop"), dict) else {}
+    out["document_ids"] = list((own.get(str(v.shop_id)) or {}).get("document_ids") or [])
+    return out
+
+
 def _driver(spec: Spec) -> Rule:
     def rule(data: dict[str, Any], _: Viewer) -> dict[str, Any]:
         return pick(data, spec)
@@ -196,9 +211,9 @@ RULES: dict[tuple[str, Audience], Rule] = {
     (T.request_answered, A): _full, (T.request_answered, S): _shop_request,
     (T.request_updated, A): _full, (T.request_updated, S): _shop_request,
     (T.move_committed, A): _full, (T.move_committed, C): _accountant(T.move_committed),
-    (T.move_committed, S): _shop_match("from_shop_id", "to_shop_id"),
+    (T.move_committed, S): _shop_move,
     (T.move_updated, A): _full, (T.move_updated, C): _accountant(T.move_updated),
-    (T.move_updated, S): _shop_match("from_shop_id", "to_shop_id"),
+    (T.move_updated, S): _shop_move,
     (T.document_drafted, A): _full, (T.document_drafted, C): _accountant(T.document_drafted),
     (T.document_drafted, S): _shop_match("shop_id"),
     (T.route_updated, A): _full, (T.route_updated, C): _accountant(T.route_updated), (T.route_updated, D): _driver(DRIVER_ROUTE_PLAN),
