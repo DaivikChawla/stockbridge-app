@@ -1,0 +1,245 @@
+"""Task 21 on Postgres: Manual tiles, the read-only parse, consent on Manual bills, cash confirmation and khata,
+bill edits (window, checksum, stock, audit, privacy), the answer's version and taps, and `since`."""
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from sqlalchemy import update
+from sqlmodel import select
+
+from app.db import sessionmaker
+from app.models.tables import AuditEvent, Consent, KhataEntry, Lot, Sale, SaleEdit, StockCount
+from tests.demo_ids import ACCOUNTANT, ADMIN, BANSAL_OWNER, CAFE_HELPER, DHILLON, DHILLON_OWNER, SHARMA, SHARMA_OWNER
+from tests.test_counter import heard, lot_qty, pay
+
+pytestmark = pytest.mark.db
+
+
+async def manual(client, h, items, paid=None, source="upi", **extra):
+    body = {"shop_id": str(SHARMA), "items": [{"item_id": i, "qty": q} for i, q in items],
+            "payment_source": source, **extra}
+    if paid is not None:
+        body["paid_paise"] = paid
+    return await client.post("/v1/sales", headers=h, json=body)
+
+
+async def edit(client, h, sale, items, **extra):
+    body = {"items": [{"item_id": i, "qty": q} for i, q in items], "version": sale["version"], **extra}
+    return await client.post(f"/v1/sales/{sale['id']}/edit", headers=h, json=body)
+
+
+async def age(sale_id, minutes: int) -> None:
+    """Move a bill's settle time into the past."""
+    async with sessionmaker()() as s:
+        await s.exec(update(Sale).where(Sale.id == uuid.UUID(sale_id))  # type: ignore[call-overload]
+                     .values(settled_at=datetime.now(UTC) - timedelta(minutes=minutes)))
+        await s.commit()
+
+
+async def owner_id() -> uuid.UUID:
+    async with sessionmaker()() as s:
+        from app.models.tables import AppUser
+        return (await s.exec(select(AppUser.id).where(AppUser.phone == SHARMA_OWNER))).one()
+
+
+async def horlicks_lot() -> uuid.UUID:
+    async with sessionmaker()() as s:
+        from app.models.tables import Batch
+        row = (await s.exec(select(Lot).join(Batch, Batch.id == Lot.batch_id)
+                            .where(Lot.shop_id == SHARMA, Batch.item_id == "horlicks_500", Lot.qty > Lot.reserved_qty)
+                            .order_by(Batch.expiry_on))).first()
+        return row.id
+
+
+async def test_top_items_are_counted_before_today_and_padded_from_the_catalogue(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    r = await client.get(f"/v1/shops/{SHARMA}/top-items", headers=h)
+    assert r.status_code == 200, r.text
+    first = r.json()
+    assert len(first) == 12 and len({t["item_id"] for t in first}) == 12
+    sold = [t for t in first if t["units"] > 0]
+    assert sold == sorted(sold, key=lambda t: -t["units"])  # most sold first
+    assert all(t["units"] == 0 for t in first[len(sold):])  # padding after the sold ones
+    # A bill made today doesn't move the tiles until tomorrow (hands learn the positions).
+    assert (await manual(client, h, [("dettol_75", 9)], source="cash", owner_confirmed=True)).status_code == 201
+    assert (await client.get(f"/v1/shops/{SHARMA}/top-items", headers=h)).json() == first
+    assert (await client.get(f"/v1/shops/{SHARMA}/top-items?limit=3", headers=h)).json() == first[:3]
+    hc = await login(CAFE_HELPER)
+    assert (await client.get(f"/v1/shops/{DHILLON}/top-items", headers=hc)).status_code == 403
+    hb = await login(BANSAL_OWNER)
+    assert (await client.get(f"/v1/shops/{SHARMA}/top-items", headers=hb)).status_code == 404
+
+
+async def test_parse_writes_nothing_and_needs_the_mic_consent(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    r = await client.post(f"/v1/counter/{SHARMA}/parse", headers=h, json={"text": "do maggi aur ek lays"})
+    assert r.status_code == 200, r.text
+    lines = r.json()["lines"]
+    assert [(ln["qty"], ln["candidates"]) for ln in lines] == [(2, ["maggi_14", "maggi_56"]), (1, ["lays_10"])]
+    assert (await client.get(f"/v1/counter/{SHARMA}", headers=h)).json()["lines"] == []  # nothing in the pool
+    hd = await login(DHILLON_OWNER)  # no mic consent in the seed
+    r = await client.post(f"/v1/counter/{DHILLON}/parse", headers=hd, json={"text": "ek lays"})
+    assert r.status_code == 403 and r.json()["code"] == "consent_missing"
+
+
+async def test_manual_bills_with_captured_data_need_their_consent(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    async with sessionmaker()() as s:
+        await s.exec(update(Consent).where(Consent.shop_id == SHARMA, Consent.kind == "notification_access")  # type: ignore[call-overload]
+                     .values(revoked_at=datetime.now(UTC)))
+        await s.commit()
+    r = await manual(client, h, [("tata_salt_1kg", 1)], paid=2800, notification_hash="late-alert-hash-0001",
+                     upi_app="gpay")
+    assert r.status_code == 403 and r.json()["code"] == "consent_missing"
+    # Tiles and a typed amount capture nothing: still fine.
+    assert (await manual(client, h, [("tata_salt_1kg", 1)], paid=2800)).status_code == 201
+    # Spoken words need the mic consent.
+    hd = await login(DHILLON_OWNER)
+    r = await client.post("/v1/sales", headers=hd, json={"shop_id": str(DHILLON), "text": "ek lays",
+                                                         "payment_source": "cash", "owner_confirmed": True})
+    assert r.status_code == 403
+
+
+async def test_a_replay_after_the_consent_is_withdrawn_is_refused(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    key = {"Idempotency-Key": str(uuid.uuid4())}
+    body = {"shop_id": str(SHARMA), "items": [{"item_id": "lays_10", "qty": 1}], "paid_paise": 1000,
+            "payment_source": "upi", "notification_hash": "replay-hash-000001", "upi_app": "phonepe"}
+    assert (await client.post("/v1/sales", headers={**h, **key}, json=body)).status_code == 201
+    async with sessionmaker()() as s:
+        await s.exec(update(Consent).where(Consent.shop_id == SHARMA, Consent.kind == "notification_access")  # type: ignore[call-overload]
+                     .values(revoked_at=datetime.now(UTC)))
+        await s.commit()
+    assert (await client.post("/v1/sales", headers={**h, **key}, json=body)).status_code == 403
+
+
+async def test_cash_confirms_the_total_shown_and_khata_is_one_command(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    r = await manual(client, h, [("tata_salt_1kg", 1)], source="cash", owner_confirmed=True,
+                     confirmed_total_paise=2500)
+    assert r.status_code == 409 and r.json()["code"] == "total_changed"
+    r = await manual(client, h, [("tata_salt_1kg", 1)], paid=2800, khata_label="Ramesh")
+    assert r.status_code == 422
+    r = await manual(client, h, [("tata_salt_1kg", 1)], source="cash", owner_confirmed=True,
+                     confirmed_total_paise=2800, khata_label="Ramesh")
+    assert r.status_code == 201 and r.json()["status"] == "cash_confirmed"
+    sale = r.json()
+    book = (await client.get(f"/v1/shops/{SHARMA}/khata", headers=h)).json()
+    assert any(e["customer_label"] == "Ramesh" and e["amount_paise"] == 2800 for e in book["entries"])
+    async with sessionmaker()() as s:
+        assert (await s.exec(select(KhataEntry).where(KhataEntry.sale_id == uuid.UUID(sale["id"])))).one()
+    # A khata bill's total can't change by an edit (no balance adjustment yet).
+    r = await edit(client, h, sale, [("tata_salt_1kg", 2)], owner_confirmed=True, confirmed_total_paise=5600)
+    assert r.status_code == 409 and r.json()["code"] == "on_khata"
+
+
+async def test_edit_a_saved_upi_bill_moves_stock_back_and_keeps_the_trail(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    lot = await horlicks_lot()
+    before = await lot_qty(lot)
+    sale = (await manual(client, h, [("horlicks_500", 1), ("lays_10", 2)], paid=27000)).json()
+    assert sale["status"] == "saved" and sale["editable"] and sale["editable_until"]
+    assert sale["captured_by"] == "owner" and sale["taps"] == 0
+    assert await lot_qty(lot) == before - 1
+    # Items that don't add up to what was paid: refused, nothing changes.
+    r = await edit(client, h, sale, [("lays_10", 2)])
+    assert r.status_code == 422 and r.json()["code"] == "does_not_add_up"
+    assert await lot_qty(lot) == before - 1
+    r = await edit(client, h, sale, [("horlicks_500", 1), ("kurkure_10", 2)])
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["status"] == "saved" and out["version"] == sale["version"] + 1
+    assert {ln["item_id"] for ln in out["lines"]} == {"horlicks_500", "kurkure_10"}
+    assert await lot_qty(lot) == before - 1  # one back, one taken again
+    assert len(out["edits"]) == 1 and out["edits"][0]["before_total_paise"] == 27000
+    assert {b["item_id"] for b in out["edits"][0]["before"]} == {"horlicks_500", "lays_10"}
+    # The stale version is a conflict; the history shows on the detail only.
+    assert (await edit(client, h, sale, [("horlicks_500", 1), ("lays_10", 2)])).json()["code"] == "version_conflict"
+    detail = (await client.get(f"/v1/sales/{sale['id']}", headers=h)).json()
+    assert len(detail["edits"]) == 1
+    page = (await client.get(f"/v1/sales?shop_id={SHARMA}", headers=h)).json()
+    assert next(s for s in page["items"] if s["id"] == sale["id"])["edits"] == []
+    async with sessionmaker()() as s:
+        audit = (await s.exec(select(AuditEvent).where(AuditEvent.action == "sale.edited"))).one()
+        assert set(audit.detail) == {"version", "before_status", "after_status"}  # no amounts, no lines
+        assert (await s.exec(select(SaleEdit))).one().editor_role == "shop_owner"
+    # Office roles never see bills or their history.
+    for phone in (ADMIN, ACCOUNTANT):
+        ho = await login(phone)
+        assert (await client.get(f"/v1/sales/{sale['id']}", headers=ho)).status_code == 404
+        assert (await edit(client, ho, out, [("lays_10", 1)])).status_code in (403, 404)
+
+
+async def test_the_edit_window_and_what_cant_be_changed(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    sale = (await manual(client, h, [("lays_10", 1)], paid=1000)).json()
+    await age(sale["id"], 11)
+    shown = (await client.get(f"/v1/sales/{sale['id']}", headers=h)).json()
+    assert not shown["editable"] and shown["editable_until"] is None
+    r = await edit(client, h, shown, [("kurkure_10", 1)])
+    assert r.status_code == 409 and r.json()["code"] == "edit_window_closed"
+    # A flagged bill is the owner's to fix at any time, and may stay flagged until it adds up.
+    flagged = (await manual(client, h, [("lays_10", 1)], paid=3800)).json()
+    assert flagged["status"] == "flagged" and flagged["editable"] and flagged["editable_until"] is None
+    await age(flagged["id"], 60)
+    r = await edit(client, h, flagged, [("lays_10", 2)])
+    assert r.status_code == 200 and r.json()["status"] == "flagged"
+    r = await edit(client, h, r.json(), [("maggi_14", 2), ("lays_10", 1)])
+    assert r.status_code == 200 and r.json()["status"] == "saved"
+    # A bill waiting for an answer is answered, not edited.
+    await heard(client, h, "ek good day ek surf de do")
+    asked = (await pay(client, h, 3000)).json()["sale"]
+    assert asked["status"] == "needs_answer" and not asked["editable"]
+    assert (await edit(client, h, asked, [("lays_10", 3)])).json()["code"] == "not_editable"
+
+
+async def test_a_cash_edit_needs_the_new_total_confirmed(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    sale = (await manual(client, h, [("tata_salt_1kg", 1)], source="cash", owner_confirmed=True)).json()
+    r = await edit(client, h, sale, [("tata_salt_1kg", 2)])
+    assert r.status_code == 422
+    r = await edit(client, h, sale, [("tata_salt_1kg", 2)], owner_confirmed=True, confirmed_total_paise=2800)
+    assert r.status_code == 409 and r.json()["code"] == "total_changed"
+    r = await edit(client, h, sale, [("tata_salt_1kg", 2)], owner_confirmed=True, confirmed_total_paise=5600)
+    assert r.status_code == 200 and r.json()["status"] == "cash_confirmed" and r.json()["total_paise"] == 5600
+
+
+async def test_no_edit_after_the_shelf_was_counted(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    lot = await horlicks_lot()
+    sale = (await manual(client, h, [("horlicks_500", 1)], paid=25000)).json()
+    async with sessionmaker()() as s:
+        row = await s.get(Lot, lot)
+        s.add(StockCount(distributor_id=row.distributor_id, shop_id=SHARMA, lot_id=lot, counted_qty=row.qty,
+                         system_qty=row.qty, observed_at=datetime.now(UTC), status="applied",
+                         counted_by_user_id=await owner_id()))
+        await s.commit()
+    r = await edit(client, h, sale, [("kurkure_10", 25)])
+    assert r.status_code == 409 and r.json()["code"] == "stock_counted"
+
+
+async def test_answers_count_taps_and_a_stale_version_is_refused(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "ek good day ek surf de do")
+    sale = (await pay(client, h, 3000)).json()["sale"]
+    q = sale["question"]
+    pick = {"line": q["line"], "item_id": q["options"][0]["item_id"]}
+    r = await client.post(f"/v1/sales/{sale['id']}/answer", headers=h, json={**pick, "version": sale["version"] + 1})
+    assert r.status_code == 409 and r.json()["code"] == "not_waiting"
+    r = await client.post(f"/v1/sales/{sale['id']}/answer", headers=h, json={**pick, "version": sale["version"]})
+    assert r.status_code == 200 and r.json()["taps"] == 1
+    # Settled now: the 10 minutes start at the answer, not at the payment.
+    assert r.json()["editable"] and r.json()["settled_at"]
+
+
+async def test_since_keeps_only_recent_bills(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    await manual(client, h, [("lays_10", 1)], paid=1000)
+    soon = datetime(2100, 1, 1, tzinfo=UTC).isoformat()  # the seed dates its bills from its own demo day
+    r = await client.get("/v1/sales", headers=h, params={"shop_id": str(SHARMA), "since": soon})
+    assert r.status_code == 200 and r.json()["items"] == []
+    past = (datetime.now(UTC) - timedelta(minutes=5)).isoformat()
+    r = await client.get("/v1/sales", headers=h, params={"shop_id": str(SHARMA), "since": past})
+    assert len(r.json()["items"]) >= 1

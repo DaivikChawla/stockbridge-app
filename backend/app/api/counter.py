@@ -19,7 +19,7 @@ from app.authz import HELPER, OWNER, Principal, get_shop, principal
 from app.config import get_settings
 from app.errors import ApiError, forbidden, not_found, responses
 from app.models.base import utcnow
-from app.models.tables import CounterLine, CounterSession, PaymentEvent, Route, Sale, Shop
+from app.models.tables import CounterLine, CounterSession, KhataEntry, PaymentEvent, Route, Sale, Shop
 from app.schemas import (
     CounterClose,
     CounterLineOut,
@@ -27,6 +27,9 @@ from app.schemas import (
     HeardIn,
     HeardOut,
     ManualSaleIn,
+    ParsedLineOut,
+    ParseIn,
+    ParseOut,
     PaymentIn,
     PaymentOut,
     SaleAnswer,
@@ -241,6 +244,13 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
         raise ApiError(422, "paid_mismatch", "A cash bill has no paid_paise; a UPI bill must have one")
     if cash and not body.owner_confirmed:
         raise ApiError(422, "owner_confirmation_required", "A cash bill needs the owner's confirmation")
+    if body.khata_label is not None and not cash:
+        raise ApiError(422, "khata_needs_cash", "Only a bill not paid by UPI can go on khata")
+    # Captured data needs its consent, checked here (before a replay is returned) and again under the route lock:
+    # spoken words need the microphone consent, a payment from an alert the notification consent (task 21).
+    kinds = manual_sale_consents(body)
+    for kind in kinds:
+        await cf.require_consent(p.session, shop.id, kind)
     cat = await cf.load_catalogue(p.session, p.distributor_id)
     if body.items is not None:
         unknown = [i.item_id for i in body.items if i.item_id not in cat.by_id]
@@ -254,8 +264,14 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
     idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
     res = checksum.reconcile(lines, body.paid_paise, catalogue=cat)
 
+    if cash and body.confirmed_total_paise is not None and res.status == "cash_confirm" \
+            and res.heard_total != body.confirmed_total_paise:
+        raise ApiError(409, "total_changed", "The total changed; check the bill again")
+
     async def mutate(route: Route) -> tuple[SaleOut, list[EventDraft]]:
         s = p.session
+        for kind in kinds:
+            await cf.require_consent(s, shop.id, kind)
         pay = None
         if body.payment_id or body.notification_hash:
             q = select(PaymentEvent).where(PaymentEvent.shop_id == shop.id)
@@ -280,9 +296,41 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
                                    notification_hash=body.notification_hash)
             pay.sale_id = sale.id
             s.add(pay)
+        if body.khata_label is not None:
+            if sale.status != "cash_confirmed":
+                raise ApiError(409, "total_changed", "Confirm the total before it goes on khata")
+            s.add(KhataEntry(distributor_id=p.distributor_id, shop_id=shop.id, customer_label=body.khata_label,
+                             amount_paise=sale.total_paise, sale_id=sale.id, noted_at=sale.client_created_at,
+                             source="tap", created_by_user_id=p.id))
         return await sale_out(p, sale), events
 
     return await route_write(request, p, shop.route_id, mutate, idem, status_code=201)
+
+
+def manual_sale_consents(body: ManualSaleIn) -> list[str]:
+    """The consents a Manual bill's captured data needs. Typed demo words (`simulated_upi`) capture nothing."""
+    if body.payment_source == "simulated_upi":
+        return []
+    kinds = []
+    if body.text is not None:
+        kinds.append("microphone")
+    if body.payment_id is not None or body.notification_hash is not None:
+        kinds.append("notification_access")
+    return kinds
+
+
+@router.post("/counter/{shop_id}/parse", response_model=ParseOut, operation_id="parse_counter_words",
+             responses=responses(401, 403, 404, 422))
+async def parse_words(shop_id: uuid.UUID, body: ParseIn, p: Principal = Depends(principal)) -> ParseOut:
+    """Manual mode, spoken items: the words become lines (candidates per line) for the owner to check before Save.
+    Writes nothing: no counter line, no pool, no transcript. Needs the live microphone consent."""
+    shop = await counter_shop(p, shop_id)
+    await cf.require_consent(p.session, shop.id, "microphone")
+    cat = await cf.load_catalogue(p.session, p.distributor_id)
+    await p.session.commit()  # hold no pooled connection while the LLM thinks
+    parsed = await cf.parse_text(body.text, cat)
+    return ParseOut(lines=[ParsedLineOut(qty=ln.qty, candidates=list(ln.candidates), heard=ln.heard or None)
+                           for ln in parsed.lines], parser=parsed.parser)
 
 
 @router.post("/sales/{sale_id}/answer", response_model=SaleOut, operation_id="answer_sale",
@@ -305,6 +353,9 @@ async def answer_sale(request: Request, sale_id: uuid.UUID, body: SaleAnswer, id
                               .execution_options(populate_existing=True))).one()
         if fresh.status != "needs_answer" or not fresh.question:
             raise ApiError(409, "not_waiting", "This bill is not waiting for an answer")
+        if body.version is not None and body.version != fresh.version:
+            raise ApiError(409, "not_waiting", "This bill's question changed; show it again")
+        fresh.taps += 1
         q = fresh.question
         lines = [Line(int(x["qty"]), list(x["candidates"]), x.get("heard") or "") for x in q.get("lines", [])]
         paid = fresh.paid_paise
