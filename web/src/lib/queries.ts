@@ -5,6 +5,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { API_BASE, api, ApiError, idempotencyKey, unwrap } from "@/lib/api/client";
 import type { ConsentStatus } from "@/lib/api/types";
 import { currentToken, sessionStore } from "@/lib/auth";
+import { parseStopFailure, type StopFailure } from "@/lib/delivery";
 import { qk } from "@/lib/live/invalidate";
 import { routeStore } from "@/lib/prefs";
 
@@ -250,18 +251,7 @@ export function useRouteConsents(routeId: string | null, shopIds: string[], enab
   });
 }
 
-export type StopFailure = {
-  id: string;
-  at: string;
-  shopId: string;
-  reason: string;
-  runOn: string;
-  nextVisitOn: string | null;
-  /** Moves whose new van day waits for both owners (task c3). Older rows moved them at once: `rescheduled`. */
-  staged: string[];
-  rescheduled: number;
-  cancelled: number;
-};
+export type { StopFailure };
 
 /**
  * Stops the van could not finish on this route, from the `stop.failed` audit rows (admin and accountant). A failed
@@ -276,21 +266,8 @@ export function useStopFailures(routeId: string | null) {
         await api.GET("/v1/audit-events", { params: { query: { action: "stop.failed", limit: 500 } }, signal }),
       );
       return page.items.flatMap((a): StopFailure[] => {
-        const d = a.detail as Record<string, unknown>;
-        if (d.route_id !== routeId || typeof d.shop_id !== "string" || typeof d.run_on !== "string") return [];
-        return [
-          {
-            id: a.id,
-            at: a.at,
-            shopId: d.shop_id,
-            reason: String(d.reason ?? "other"),
-            runOn: d.run_on,
-            nextVisitOn: typeof d.next_visit_on === "string" ? d.next_visit_on : null,
-            staged: Array.isArray(d.staged) ? d.staged.map(String) : [],
-            rescheduled: Array.isArray(d.rescheduled) ? d.rescheduled.length : 0,
-            cancelled: Array.isArray(d.cancelled) ? d.cancelled.length : 0,
-          },
-        ];
+        const f = parseStopFailure(a, routeId);
+        return f ? [f] : [];
       });
     },
   });

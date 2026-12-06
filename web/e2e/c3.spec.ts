@@ -129,8 +129,10 @@ test("a failed stop waits for both owners; one No keeps the old day", async ({ p
   expect(after.changes.some((c) => c.state === "declined")).toBe(true);
   expect(after.changes.every((c) => c.state !== "waiting_owners")).toBe(true);
   if (open.length) expect(after.changes.some((c) => c.state === "approved")).toBe(true);
+  // After both yeses the old day is rebuilt too (task c4), so the moved move is listed on one day only.
   await shots(page, "delivery-decided", async () => {
     await expect(page.getByText(/ said no\. It stays on the /).first()).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText(/plan version \d+/)).toHaveText(sameVersion);
+    if (open.length) await expect(page.getByText(/plan version \d+/)).not.toHaveText(sameVersion);
+    else await expect(page.getByText(/plan version \d+/)).toHaveText(sameVersion);
   });
 });
