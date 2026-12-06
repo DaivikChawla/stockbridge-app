@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The weekly report image, shared with the owner's chosen app. Only this folder in the cache is exposed. -->
+<paths>
+    <cache-path name="share" path="share/" />
+</paths>
