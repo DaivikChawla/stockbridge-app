@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-06 23:10 · p25 Delivery route · Parv's Mac (Claude Code, autopilot runner)
-**Branch / PR:** p25-delivery-route · PR (see the queue row)
+**Branch / PR:** p25-delivery-route · #71
 **Done:**
 - Backend: `GET /v1/routes/{id}/delivery-plan` (`backend/app/api/delivery.py`, `schemas_delivery.py`). It returns the driver's day: stops in order with shop name, place, batches, use-by dates and papers, and no prices. The driver of the route and office roles may read it; anyone else gets 404. 4 tests. Contract and clients regenerated.
 - Android: new `:feature:route` module wired into `:app-delivery`.
