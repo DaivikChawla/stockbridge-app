@@ -158,7 +158,10 @@ fun VisitTag(visit: Visit, modifier: Modifier = Modifier) {
     }
 }
 
-/** One stop in the list: number, shop, action and items, status. The stop to go to now sits on a kraft tint. */
+/**
+ * One stop in the list: number, shop, action and items, status. The stop to go to now sits on a kraft slip.
+ * Kraft is the same paper in both themes, so the slip always uses the light ink on it.
+ */
 @Composable
 fun VisitRow(
     visit: Visit,
@@ -167,6 +170,15 @@ fun VisitRow(
     modifier: Modifier = Modifier,
     trailing: @Composable () -> Unit = { VisitTag(visit) }
 ) {
+    if (highlighted) {
+        StockbridgeTheme(darkTheme = false) { VisitRowBody(visit, true, onClick, modifier, trailing) }
+    } else {
+        VisitRowBody(visit, false, onClick, modifier, trailing)
+    }
+}
+
+@Composable
+private fun VisitRowBody(visit: Visit, highlighted: Boolean, onClick: () -> Unit, modifier: Modifier, trailing: @Composable () -> Unit) {
     val spacing = StockbridgeTheme.spacing
     val finished = visit.progress == StopProgress.Done || visit.progress == StopProgress.Skipped
     val a11y =
