@@ -278,7 +278,11 @@ fun StockRow(item: StockItemOut, openItem: (String) -> Unit) {
             }
             Spacer(Modifier.width(spacing.m))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                Text("${item.name} ${item.pack}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    stringResource(R.string.stock_item_name_pack, item.name, item.pack).trim(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (fate != null && key != null && item.onShelf > 0) {
                         FateTag(fate)

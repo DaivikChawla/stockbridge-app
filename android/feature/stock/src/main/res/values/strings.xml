@@ -86,4 +86,5 @@
     </plurals>
     <string name="stock_alert_body">%1$s. See what Stockbridge is doing about it.</string>
     <string name="stock_alert_body_more">%1$s and %2$d more. See what Stockbridge is doing about it.</string>
+    <string name="stock_item_name_pack" translatable="false">%1$s %2$s</string>
 </resources>

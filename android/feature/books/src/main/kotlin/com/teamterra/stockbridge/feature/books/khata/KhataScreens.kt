@@ -275,7 +275,7 @@ internal fun NewEntrySheet(ui: KhataUi, actions: KhataActions) {
             value = amount,
             onValueChange = { amount = it.filter { c -> c.isDigit() || c == '.' }.take(AMOUNT_CHARS) },
             label = { Text(stringResource(R.string.books_khata_amount)) },
-            prefix = { Text("₹") },
+            prefix = { Text(stringResource(R.string.books_rupee_prefix)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.fillMaxWidth()
@@ -604,7 +604,7 @@ private fun GotPaidDialog(prefill: Long, onDismiss: () -> Unit, onSave: (Long) -
                 value = amount,
                 onValueChange = { amount = it.filter { c -> c.isDigit() || c == '.' }.take(AMOUNT_CHARS) },
                 label = { Text(stringResource(R.string.books_khata_amount)) },
-                prefix = { Text("₹") },
+                prefix = { Text(stringResource(R.string.books_rupee_prefix)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
             )

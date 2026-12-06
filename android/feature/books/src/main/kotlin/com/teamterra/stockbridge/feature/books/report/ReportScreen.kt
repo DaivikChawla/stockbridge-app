@@ -295,7 +295,11 @@ private fun ItemList(title: String, items: List<ReportItem>, line: @Composable (
         Section(title)
         items.forEach {
             Row(Modifier.fillMaxWidth()) {
-                Text("${it.name} ${it.pack}".trim(), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    stringResource(R.string.books_item_name_pack, it.name, it.pack).trim(),
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge
+                )
                 Text(line(it), style = MaterialTheme.typography.bodyLarge.tabularFigures())
             }
         }

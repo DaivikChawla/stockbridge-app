@@ -120,4 +120,6 @@
     <string name="books_report_empty_body">Bills made at the counter show up here.</string>
     <string name="books_report_owner_only">Only the owner sees the weekly report.</string>
     <string name="books_report_spoken">This week: sales %1$s from %2$d bills. UPI %3$s, cash %4$s, on khata %5$s.</string>
+    <string name="books_rupee_prefix" translatable="false">₹</string>
+    <string name="books_item_name_pack" translatable="false">%1$s %2$s</string>
 </resources>
