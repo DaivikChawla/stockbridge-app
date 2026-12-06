@@ -342,3 +342,13 @@ def test_template_answer_for_a_closed_offer_says_it_is_closed():
     f = facts()
     f.status = "expired"
     assert explain.template_answer(f, "en", "kyun?").startswith("The offer for 6 pcs of Horlicks 500g has closed.")
+
+
+def test_reschedule_questions_get_a_plain_answer_without_a_model():
+    """Task c3: with no model configured, "why?" or "when?" about a new van day answers from its own template."""
+    p = {"qty": 6, "item": "Horlicks 500g", "from_on": "2026-12-08", "van_on": "2026-12-10", "item_id": "x"}
+    f = explain.OfferFacts("request.reschedule", "reschedule", "reschedule", "pending", 6, p)
+    for q in ("why?", "gaadi kab aayegi?", "paise?", "hello"):
+        text = explain.template_answer(f, "en", q)
+        assert text.endswith(T.render("explain.why.reschedule", "en", p).text)
+        assert "only if both shops say yes" in text

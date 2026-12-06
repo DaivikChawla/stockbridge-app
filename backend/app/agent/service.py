@@ -1082,10 +1082,15 @@ async def fail_stop(ctx: Ctx, stop: Stop, reason: str) -> dict:
     shop = await ctx.shop_name(stop.shop_id)
     why = STOP_WHY.get(reason, "of a problem")
     names = await item_names(s, ctx.route.distributor_id, {m.item_id for m in moves})
+    # Moves whose owners were already asked about this van day (the other leg failed first). They are not asked
+    # again, whatever they answered: a No stands until the office asks again.
+    asked = set((await s.exec(select(Request.move_id).where(
+        col(Request.move_id).in_([m.id for m in moves] or [uuid.uuid4()]), Request.kind == "reschedule",
+        Request.message_params["from_on"].astext == rp.run_on.isoformat()))).all())
     staged, cancelled, waiting = [], [], []
     for m in moves:
-        if m.pending_run_on is not None:
-            waiting.append(m)  # the other stop of this move failed first: its owners are already being asked
+        if m.pending_run_on is not None or m.id in asked:
+            waiting.append(m)  # the other stop of this move failed first: its owners are already asked
             continue
         if m.run_on != rp.run_on:
             continue  # the owners already moved it to another van day
@@ -1110,7 +1115,7 @@ async def fail_stop(ctx: Ctx, stop: Stop, reason: str) -> dict:
             parts.append(f"{plural(len(staged), 'move')} can go on {van_words(new_day)}'s van once both owners say "
                          "yes; asked them. Until then the route stays as it is.")
         if waiting:
-            parts.append(f"{plural(len(waiting), 'move')} already waiting for the owners' answer.")
+            parts.append(f"The owners of {plural(len(waiting), 'move')} were already asked about this.")
         if cancelled:
             parts.append(f"{plural(len(cancelled), 'move')} would expire before then, so cancelled and the drafts "
                          "voided.")

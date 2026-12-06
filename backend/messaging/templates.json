@@ -272,6 +272,18 @@
         "brand": "needs brand review"
       }
     },
+    "explain.why.reschedule": {
+      "params": [
+        "from_on",
+        "van_on"
+      ],
+      "en": "The van could not finish its stop on {from_on}. It goes on the van on {van_on} only if both shops say yes. If either says no, it stays as it was and the distributor decides what next. No money changes.",
+      "hi": "गाड़ी {from_on} को अपना स्टॉप पूरा नहीं कर सकी। यह {van_on} की गाड़ी पर तभी जाएगा जब दोनों दुकानें हाँ कहें। कोई ना कहे तो जैसा था वैसा रहेगा और आगे क्या हो, डिस्ट्रीब्यूटर तय करेगा। पैसों में कोई बदलाव नहीं।",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
     "explain.money.credit": {
       "params": [
         "van_on",

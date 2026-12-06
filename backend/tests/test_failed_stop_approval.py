@@ -229,3 +229,21 @@ async def test_simulated_yeses_commit_and_say_so(seeded, client, login):
     p = (await client.get(f"/v1/routes/{ROUTE_ID}/plan", params={"run_on": new_day.isoformat()}, headers=admin)).json()
     change = next(c for c in p["changes"] if c["move_id"] == str(m.id))
     assert change["state"] == "approved" and all(a["simulated"] for a in change["answers"])
+
+
+async def test_the_other_leg_failing_after_a_no_does_not_ask_again(seeded, client, login):
+    """The owners said no for the pick-up's failure; the drop of the same move fails too: no new questions."""
+    _, _, plan, _, body = await _staged(client, login)
+    staged = set(body["pending_move_ids"])
+    async with sessionmaker()() as s:
+        drops = (await s.exec(select(Stop).where(Stop.route_plan_id == plan.id, Stop.action == "drop"))).all()
+    drop = next((d for d in drops if staged & {i["move_id"] for i in d.items}), None)
+    if drop is None:
+        pytest.skip("no drop on this plan carries a staged move")
+    mid = next(uuid.UUID(i["move_id"]) for i in drop.items if i["move_id"] in staged)
+    await h.answer(client, login, (await _asks(mid))[0], 0)
+    before = len(await _asks(mid))
+    r = await _fail(client, login, drop)
+    assert r.status_code == 200, r.text
+    assert str(mid) not in r.json()["pending_move_ids"] and len(await _asks(mid)) == before
+    assert (await _move(mid)).pending_run_on is None

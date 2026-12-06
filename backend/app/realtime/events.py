@@ -45,6 +45,11 @@ class EventType(StrEnum):
 
 EVENT_TYPES = frozenset(t.value for t in EventType)
 
+# Request kinds the shop app can show today. A failed stop's new-van-day question (`reschedule`, task c3) is held
+# back from the shop's stream, push and default inbox until the app has its Yes/No card (ADR-030): today it would
+# render as a take offer at ₹0. The office still gets every kind.
+SHOP_APP_REQUEST_KINDS = frozenset({"give", "take"})
+
 # Pushed through FCM to wake a closed app (prompt 13 §4). Everything else is socket-only.
 PUSH_TYPES = frozenset({EventType.request_created, EventType.route_updated, EventType.sale_needs_answer})
 

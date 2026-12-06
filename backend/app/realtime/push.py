@@ -25,7 +25,7 @@ from sqlmodel import select
 from app.db import sessionmaker
 from app.models.enums import Role
 from app.models.tables import AppUser, DeviceToken, Route, Shop, UserScope
-from app.realtime.events import PUSH_TYPES, EventType
+from app.realtime.events import PUSH_TYPES, SHOP_APP_REQUEST_KINDS, EventType
 from app.realtime.hub import Broker
 from app.realtime.projection import Audience, Viewer, project
 
@@ -113,10 +113,7 @@ def build_sender(credentials_file: str) -> PushSender:
     return FcmSender(credentials_file) if credentials_file else OffSender()
 
 
-# Request kinds the shop app can show from a push. A failed stop's new-van-day question (`reschedule`, task c3) is
-# left out until the app has its Yes/No card: today it would render as a take offer at ₹0. The question still
-# reaches the owner's inbox once the app asks for it (`kind=all`), and the dashboard's demo panel can answer it.
-PUSHED_REQUEST_KINDS = frozenset({"give", "take"})
+PUSHED_REQUEST_KINDS = SHOP_APP_REQUEST_KINDS  # see events.py (task c3)
 
 
 def pushable(rec: dict[str, Any]) -> bool:

@@ -112,3 +112,12 @@ def test_twin_reaches_a_shop_only_as_its_own_slice():
     assert project(rec(EventType.twin_updated, payload), SHOP)["data"] == {"shop_id": str(SHOP_A),
                                                                           "rates": {"surf_20": 1.2}}
     assert project(rec(EventType.twin_updated, {"by_shop": {str(SHOP_B): {}}}), SHOP) is None
+
+
+def test_shops_do_not_get_reschedule_questions_until_the_app_shows_them():
+    """Task c3: the shop app would render a new-van-day question as a take offer; the office still gets it."""
+    ask = {"shop_id": str(SHOP_A), "kind": "reschedule", "qty": 6}
+    for t in (EventType.request_created, EventType.request_answered, EventType.request_updated):
+        assert project(rec(t, ask), SHOP) is None
+        assert project(rec(t, ask), ADMIN)["data"] == ask
+        assert project(rec(t, {**ask, "kind": "take"}), SHOP) is not None
