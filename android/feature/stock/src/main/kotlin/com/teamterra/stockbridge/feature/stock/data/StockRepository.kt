@@ -93,6 +93,19 @@ class StockRepository(
 
     val state: StateFlow<StockState> = held.asStateFlow()
 
+    private val asked = MutableStateFlow<StockFilter?>(null)
+
+    /** A filter asked for from outside the tab (the daily alert's link opens Stock on Expiring). */
+    val askedFilter: StateFlow<StockFilter?> = asked.asStateFlow()
+
+    fun askFilter(f: StockFilter) {
+        asked.value = f
+    }
+
+    fun filterShown() {
+        asked.value = null
+    }
+
     private val sessionShop: Flow<Pair<StoredSession, String>?> =
         tokens.session.map { s -> s?.shopIds?.firstOrNull()?.let { s to it } }.distinctUntilChanged()
 

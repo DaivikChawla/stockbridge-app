@@ -50,6 +50,14 @@ constructor(private val repo: StockRepository, sessions: Sessions, handle: Saved
 
     init {
         viewModelScope.launch { who.value = whoOf(sessions) }
+        viewModelScope.launch {
+            repo.askedFilter.collect { f ->
+                if (f != null) {
+                    filter.value = f
+                    repo.filterShown()
+                }
+            }
+        }
     }
 
     fun setFilter(f: StockFilter) {
