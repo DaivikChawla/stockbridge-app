@@ -28,8 +28,17 @@ data class PaymentView(
     val paymentId: String? = null
 )
 
-/** A credit from an app whose alert shape is not yet checked on a device: the owner confirms it first. */
-data class UnverifiedPayment(val amountPaise: Long, val app: UpiApp, val postedAtMillis: Long, val hash: String)
+/**
+ * A credit the owner confirms first: from an app whose alert shape is not yet checked on a device, or one held unread
+ * while the server couldn't confirm consent. [ticket] is the session it was read under; the Yes posts under it only.
+ */
+data class UnverifiedPayment(
+    val amountPaise: Long,
+    val app: UpiApp,
+    val postedAtMillis: Long,
+    val hash: String,
+    val ticket: AlertTicket? = null
+)
 
 /**
  * A bill made on the phone with no network: words and payment paired here, sent by the outbox later. [createdAt] is
@@ -40,8 +49,11 @@ data class QueuedSale(val amountPaise: Long?, val words: String, val cash: Boole
 /** The owner's tap on a basket, held for the undo window before it is sent. */
 data class Chosen(val saleId: String, val line: Int?, val itemId: String?, val confirm: Boolean?, val atMillis: Long)
 
-/** Why the counter can't do its job right now, in the terms the screen needs. */
-enum class CounterProblem { ConsentOff, SignedOut, NotAllowed, ServerError, PaymentUsed }
+/**
+ * Why the counter can't do its job right now, in the terms the screen needs. [AlertUnchecked]: a payment alert came but
+ * the server could not confirm the owner's consent in time, so it was not read; the owner adds that bill in Manual.
+ */
+enum class CounterProblem { ConsentOff, SignedOut, NotAllowed, ServerError, PaymentUsed, AlertUnchecked }
 
 /** What the counter is showing: one main job at a time. */
 sealed interface Outcome {

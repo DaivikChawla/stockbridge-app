@@ -75,7 +75,11 @@ object UpiParser {
 
     // Clause breaks: a new line, "|", ";", or a full stop followed by a space (not "Rs. 50" or "No. 4123").
     private val clauseBreak = Regex("[\\n|;]+|(?<!rs)(?<!no)\\.\\s+")
-    private val balance = Regex("balance|\\bbal\\b|\\bavl\\b|available|बैलेंस|शेष")
+    private val balance = Regex("balance|\\bbal\\b|\\bavl\\b|\\bavailable|बैलेंस|शेष")
+
+    // Where the part of the text that holds the balance word starts: a clause break or a comma.
+    // A comma between digits is part of an amount ("₹1,240"), not a break.
+    private val fragmentBreak = Regex("[\\n|;]|,(?![0-9])|(?<!rs)(?<!no)\\.\\s+")
     private val credit = Regex("received|paid you|credited|has sent you|sent you|प्राप्त|मिले|मिला|जमा")
     private val notCredit =
         Regex(
@@ -107,16 +111,27 @@ object UpiParser {
     }
 
     /**
-     * The amount of the credit itself, never a balance: it must be in the clause that says received or credited, and
-     * that clause must come before any balance wording (balance, bal, avl, available); everything from the first such
-     * clause on is ignored, across line breaks. No amount there, or two different ones, means null: the alert never
-     * closes a bill and the owner enters it by hand.
+     * The amount of the credit itself, never a balance: the text is cut at the first balance word (balance, bal, avl,
+     * available), so nothing from there on counts, across line breaks; the part of the credit clause before it still
+     * does ("₹75 received, details available" is ₹75), except the fragment holding the balance word, back to the last
+     * comma or clause break ("received, ₹1,240 closing balance" is null). The amount must be in the same fragment as
+     * the word that says received or credited, and every such fragment must agree on it. No amount there, or two
+     * different ones anywhere, means null: the alert never closes a bill and the owner enters it by hand.
      */
     private fun creditAmount(full: String): Long? {
-        val clauses = full.split(clauseBreak).map { it.trim() }.filter { it.isNotEmpty() }
-        val beforeBalance = clauses.takeWhile { !balance.containsMatchIn(it) }
-        val creditClause = beforeBalance.firstOrNull { credit.containsMatchIn(it) && amountsIn(it).isNotEmpty() } ?: return null
-        return amountsIn(creditClause).singleOrNull()
+        val beforeBalance =
+            balance.find(full)?.let { b ->
+                // Cut at the balance word, and drop the whole fragment it sits in (back to the last comma or clause
+                // break): any amount there describes the balance ("received, ₹1,240 closing balance").
+                val head = full.substring(0, b.range.first)
+                fragmentBreak.findAll(head).lastOrNull()?.let { head.substring(0, it.range.last + 1) } ?: ""
+            } ?: full
+        // The amount must sit in the same fragment as the credit word ("₹75 received"), so an amount set off by a comma
+        // before a balance ("received, ₹1,240, available balance") is never the credit.
+        val clauses = beforeBalance.split(fragmentBreak).map { it.trim() }.filter { it.isNotEmpty() }
+        // Every credit fragment left must agree on one amount: "received ₹240, credited ₹300" is null, not ₹240.
+        val credited = clauses.filter { credit.containsMatchIn(it) }.flatMap { amountsIn(it) }.toSet()
+        return credited.singleOrNull()
     }
 
     private fun amountsIn(text: String): Set<Long> =

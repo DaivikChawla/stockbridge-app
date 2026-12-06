@@ -391,6 +391,7 @@ private fun ProblemLine(p: CounterProblem) {
                 CounterProblem.NotAllowed -> R.string.counter_problem_not_allowed
                 CounterProblem.ServerError -> R.string.counter_problem_server
                 CounterProblem.PaymentUsed -> R.string.counter_problem_payment_used
+                CounterProblem.AlertUnchecked -> R.string.counter_problem_alert_unchecked
             }
         ),
         TagTone.Error,

@@ -87,6 +87,7 @@
     <string name="counter_problem_not_allowed">यह खाता यहाँ बिल नहीं बना सकता।</string>
     <string name="counter_problem_server">सर्वर ने जवाब नहीं दिया। फिर कोशिश करें।</string>
     <string name="counter_problem_payment_used">यह भुगतान पहले से एक बिल पर है।</string>
+    <string name="counter_problem_alert_unchecked">भुगतान आया, पर सर्वर से सहमति जाँच नहीं हो पाई, इसलिए उसे पढ़ा नहीं गया। यह बिल मैनुअल में जोड़ें।</string>
     <string name="counter_demo_title">डेमो टूल</string>
     <string name="counter_simulate">भुगतान का सिमुलेशन</string>
     <string name="counter_simulate_amount">रकम ₹ में</string>

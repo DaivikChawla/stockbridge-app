@@ -10,6 +10,7 @@ import android.media.MediaRecorder
 import com.teamterra.stockbridge.core.model.api.HeardOut
 import com.teamterra.stockbridge.core.network.ApiEndpoint
 import com.teamterra.stockbridge.core.network.StockbridgeJson
+import com.teamterra.stockbridge.core.network.auth.StoredSession
 import com.teamterra.stockbridge.core.network.auth.TokenStore
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
@@ -89,14 +90,17 @@ class SarvamSpeechEngine(
     private val shopId: String,
     private val locale: String,
     private val audio: AudioSource,
-    private val vad: () -> EnergyVad = { EnergyVad() }
+    private val vad: () -> EnergyVad = { EnergyVad() },
+    /** The login the mic's consent was confirmed for; any other session is never used to open the mic. */
+    private val bound: (StoredSession) -> Boolean = { true }
 ) : SpeechEngine {
     override fun events(): Flow<SpeechEvent> = channelFlow {
-        val token = tokens.current()?.token
-        if (token == null) {
+        val signedIn = tokens.current()
+        if (signedIn == null || !bound(signedIn)) {
             send(SpeechEvent.Stopped(StopReason.SignedOut))
             return@channelFlow
         }
+        val token = signedIn.token
         val url = endpoint.baseUrl().trimEnd('/').replaceFirst("http", "ws") + "/v1/ws/speech/$shopId"
         var session: DefaultClientWebSocketSession? = null
         try {
@@ -116,12 +120,22 @@ class SarvamSpeechEngine(
                     this@channelFlow.send(SpeechEvent.Fallback(ready?.str("stt") ?: "not_ready"))
                     return@webSocket
                 }
+                // Immediately before audio capture: still the same login. Otherwise stop, with the mic never opened.
+                if (!stillBound(token)) {
+                    this@channelFlow.send(SpeechEvent.Stopped(StopReason.SignedOut))
+                    return@webSocket
+                }
                 this@channelFlow.send(SpeechEvent.Ready(EngineLabel.Sarvam))
                 // The mic runs only as long as the socket: when the server closes it, the audio stops too.
                 val audioJob =
                     launch {
                         val gate = vad()
                         var wasSpeaking = false
+                        // Again inside the audio job itself, right before the recorder starts.
+                        if (!stillBound(token)) {
+                            this@channelFlow.send(SpeechEvent.Stopped(StopReason.SignedOut))
+                            return@launch
+                        }
                         audio.frames().collect { frame ->
                             val step = gate.process(frame)
                             for (f in step.send) send(Frame.Binary(true, f.toLittleEndian()))
@@ -171,6 +185,9 @@ class SarvamSpeechEngine(
             send(stopFor(reason) ?: SpeechEvent.Fallback("unreachable"))
         }
     }.flowOn(Dispatchers.IO)
+
+    /** The login that got the mic's yes ([token]) is still the one signed in. */
+    internal suspend fun stillBound(token: String): Boolean = tokens.current()?.let { it.token == token && bound(it) } == true
 
     private fun message(text: String): JsonObject? = runCatching { StockbridgeJson.parseToJsonElement(text).jsonObject }.getOrNull()
 

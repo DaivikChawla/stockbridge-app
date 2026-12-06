@@ -11,6 +11,7 @@ import com.teamterra.stockbridge.core.model.api.SaleOut
 import com.teamterra.stockbridge.core.network.StockbridgeJson
 import com.teamterra.stockbridge.feature.counter.data.Chosen
 import com.teamterra.stockbridge.feature.counter.data.CounterEvent
+import com.teamterra.stockbridge.feature.counter.data.CounterProblem
 import com.teamterra.stockbridge.feature.counter.data.CounterShop
 import com.teamterra.stockbridge.feature.counter.data.CounterState
 import com.teamterra.stockbridge.feature.counter.data.Delivery
@@ -153,4 +154,11 @@ private fun CounterMismatchPreview() {
 @Composable
 private fun CounterIdlePreview() {
     PreviewCounter(CounterState(shopId = "shop"), demo = true)
+}
+
+/** A payment alert came while the server couldn't confirm consent: dropped unread, the owner adds the bill in Manual. */
+@StockbridgePreviews
+@Composable
+private fun CounterAlertUncheckedPreview() {
+    PreviewCounter(previewState(CounterEvent.Problem(CounterProblem.AlertUnchecked)))
 }

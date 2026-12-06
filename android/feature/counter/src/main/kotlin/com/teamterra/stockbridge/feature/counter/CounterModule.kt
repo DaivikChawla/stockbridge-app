@@ -10,6 +10,7 @@ import com.teamterra.stockbridge.core.network.ApiEndpoint
 import com.teamterra.stockbridge.core.network.auth.TokenStore
 import com.teamterra.stockbridge.core.network.shop.ShopApi
 import com.teamterra.stockbridge.core.ui.AppLanguage
+import com.teamterra.stockbridge.feature.counter.data.AlertTicket
 import com.teamterra.stockbridge.feature.counter.data.CounterApi
 import com.teamterra.stockbridge.feature.counter.data.CounterRepository
 import com.teamterra.stockbridge.feature.counter.speech.DeviceSpeechEngine
@@ -39,8 +40,16 @@ constructor(
 
     fun device(): SpeechEngine = DeviceSpeechEngine(context, if (hindi) "hi-IN" else "en-IN")
 
-    fun sarvam(shopId: String): SpeechEngine =
-        SarvamSpeechEngine(client, endpoint, tokens, shopId, if (hindi) "hi" else "en", MicAudioSource(context))
+    /** Bound to [ticket]: the login, user, server and shop the mic's consent was confirmed for. */
+    fun sarvam(ticket: AlertTicket): SpeechEngine = SarvamSpeechEngine(
+        client,
+        endpoint,
+        tokens,
+        ticket.shopId,
+        if (hindi) "hi" else "en",
+        MicAudioSource(context),
+        bound = { AlertTicket.of(it) == ticket }
+    )
 }
 
 @Module

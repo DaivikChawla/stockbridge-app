@@ -75,6 +75,32 @@ class UpiParserTest {
     }
 
     @Test
+    fun aBalanceWordEndsTheCreditClauseInsteadOfDroppingIt() {
+        val got = UpiParser.parse(UpiAlert("com.phonepe.app", "₹75 received, details available", text = "Tap to view"))
+        assertEquals(7500L, got?.amountPaise)
+        // Everything from the balance word on is still ignored, and so is an amount right before it.
+        assertNull(UpiParser.parse(UpiAlert("net.one97.paytm", "Paytm", text = "Payment received, ₹1,240 available balance")))
+        assertNull(UpiParser.parse(UpiAlert("com.phonepe.app", "Balance ₹1,240.50 | ₹75 received", text = "UPI")))
+        assertEquals(
+            24000L,
+            UpiParser.parse(
+                UpiAlert("net.one97.paytm", "Paytm", text = "Payment received: 240 INR. Available balance: ₹1,240")
+            )?.amountPaise
+        )
+    }
+
+    @Test
+    fun theCapturedGooglePayShapeStillReadsAndItsEmptySummaryIsIgnored() {
+        val got = requireNotNull(UpiParser.parse(UpiAlert(GPAY, "Meena Rao paid you ₹1.00", text = "Sent using Paytm UPI")))
+        assertEquals(100L, got.amountPaise)
+        assertEquals(UpiApp.GooglePay, got.app)
+        assertTrue(got.verified)
+        assertFalse(got.toString().contains("Meena"))
+        assertNull(UpiParser.parse(UpiAlert(GPAY, isGroupSummary = true)))
+        assertNull(UpiParser.parse(UpiAlert(GPAY)))
+    }
+
+    @Test
     fun anAlertNeverPrintsItsText() {
         val alert = UpiAlert(GPAY, "Meena Rao paid you ₹313.00", text = "Sent using Paytm UPI")
         assertFalse(alert.toString().contains("Meena"))

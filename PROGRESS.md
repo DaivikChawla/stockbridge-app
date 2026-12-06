@@ -16,6 +16,31 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-06 12:30 · p20b consent and alert fixes (from #63) · Parv's Mac (Claude Code, autopilot A)
+**Branch / PR:** p20b-consent-fixes · #65 (open, not merged)
+**Done:**
+- **(P0) No cached consent on the alert path.** Every alert asks the server now before its text is read (`confirmNow` over the new `ConsentRepository.confirmLive`: the GET's own answer, never the state held on the phone; no 30 s cache, no 2-minute grace). No answer: the notification is held unread, under the session it arrived in, asking again every 5 s for at most 30 s (at most 8 held; cancelled if Android unbinds the listener). A yes in time becomes the owner's one-tap question (the server matches on arrival). Past the window it is dropped unread and the counter says "add this bill in Manual" (`CounterProblem.AlertUnchecked`, English and Hindi). ADR-027.
+- **(P0) Mic only after the server's yes, by construction.** New `MicGate`: Start and every Resume run the server check (bound to the same session and shop) and then the engine in one job; Pause and Stop cancel it. Resume after the owner's Stop does nothing.
+- **(P0) Tickets kept.** Held-payment retries, offline pairing and the owner's Yes run only under the ticket the alert was read under (the ticket now travels on `UnverifiedPayment`). A withdrawal seen on the phone stops retries.
+- **(P1) Parser.** The text is cut at the fragment holding the first balance word (back to the last comma or clause break) instead of dropping the whole clause: "₹75 received, details available" is ₹75; "received, ₹1,240 closing balance" and similar stay null. The captured Google Pay shape and its empty group summary are covered by an explicit test.
+- **Tests:** `feature:counter` 75 (58 on main: 17 new, 1 rewritten from the grace rule to the new rule), `core:data` +1; all 156 Android unit tests pass (138 on main). The failing-before runs are in `docs/reviews/2026-12-06-p20b-plan-decision.md`.
+- **Preview:** `CounterAlertUncheckedPreview`, rendered to `docs/screens/android/shop/p20b/` (light, dark, Hindi, 200% font).
+
+**Not done / next step:**
+- Parent: merge once CI is green.
+- No emulator live check: the local API and the throwaway Postgres were not running. The listener path (wifi off, adb notification, problem line after 30 s) is worth a run when they are.
+- Prompt 21: a late alert confirmed by the owner is matched on arrival; Manual with the payment prefilled is the real fix (PR decision).
+- Task 24 keeps: the other three P1s from #63, the EventStreamTest flake, and now also the 2-minute grace on an already-open mic's 30 s re-check, plus the backend `/sales` replay consent check.
+- S24 (HUMAN): as in #63.
+
+- **Parent round (6 Dec):** tickets carry a login digest (a new sign-in by the same owner is a different ticket); the listener reads extras only via `readUnder` (session checked with no suspension before the read); the Sarvam engine is bound to the login of the mic's yes and re-checks it before the socket, before Ready and right before the recorder; conflicting credit amounts across fragments are null. 159 Android unit tests pass. Left for task 24: a server-issued login id (same-second JWTs can match), the Sarvam URL from the bound session, the last check inside `MicAudioSource`.
+
+**Decisions:** ADR-027 (server confirms consent for every alert read and every mic start; held alerts; tickets).
+**Gates:** android spotlessCheck lint testDebugUnitTest assembleDebug ✓ (159 tests) · CI string grep ✓ · backend/web untouched · reviewed by codex ✓ / agy ✓
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-12-06 01:00 · p29 dashboard documents, what-if, impact and evals · Daivik's Mac (Claude Code, autopilot W)
 **Branch / PR:** p29-dashboard-docs-whatif · #64
 **Done:**

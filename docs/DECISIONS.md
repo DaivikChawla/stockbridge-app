@@ -338,3 +338,18 @@ Left on purpose:
 - A bill made offline is a Manual-mode bill on the server (the same checksum), and arrives when the network is back.
 - Words heard while offline and never paid for are dropped after two minutes.
 
+
+## ADR-027: The server confirms consent for every alert read and every mic start; no cached grant (task 20b)
+**Status.** Decided by the autopilot on 6 Dec (ADR-022), fixing the P0s left in PR #63. Amends ADR-026 point 3. Plan and review: `docs/reviews/2026-12-06-p20b-plan.md`, `-plan-decision.md`, `-pr-decision.md`.
+
+**Context.** Consent before reading notifications and before capturing audio is a judged rule (AGENTS.md section 5). After #63 the phone still trusted a consent read up to 30 s old, and a grant up to 2 minutes old when the server could not be reached, before reading a UPI alert. Pause then Resume could open the mic without asking the server.
+
+**Decision.**
+1. **Alerts.** Before any of an alert's text is read, the server is asked now (`ConsentRepository.confirmLive`: that read's own answer for the kind, masked by a withdrawal pending on the phone; a read overtaken by a local change counts as no answer). Yes: read it. No, or a different session: drop it unread. No answer: hold the notification unread, under the session it arrived in, asking again every 5 s for at most 30 s from its post time (the server's window for a payment to meet its words), at most 8 at once. A yes in time makes it a one-tap question for the owner, even from Google Pay, because the server matches it on arrival. Past the window it is dropped unread and the counter says "add this bill in Manual".
+2. **Mic.** Start and every Resume go through one `MicGate` job: Android's permission and the server's yes now, for the same session and shop, then the engine. Pause and Stop cancel the job, so a check still on its way never opens the mic.
+3. **Tickets.** A held payment's retries, its offline pairing and the owner's Yes run only under the ticket (user, shop, server) the alert was read under.
+
+**Consequences.**
+- One consent read per alert (small, about one per customer).
+- If our server is down, UPI alerts are not read; the owner adds those bills in Manual. The offline pairing of ADR-026 still covers a payment whose consent was confirmed but whose post then failed.
+- Inside a listening session, recognizer restarts and the Sarvam to device fallback do not ask again; the 30 s re-check and the stop-on-withdrawal watch cover an open mic (its 2-minute grace stays, for task 24 to review).
