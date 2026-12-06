@@ -136,7 +136,9 @@ class StockRepository(
         val session = tokens.current() ?: return false
         return when (val r = api.stock(shop)) {
             is ApiResult.Ok -> {
-                if (held.value.shopId != shop) return false
+                // Bound to the session that asked: after a sign-out and a new sign-in (an owner's read landing in a
+                // café helper's count-only view, say) the late answer is dropped, even for the same shop.
+                if (!sameSession(tokens.current(), session) || held.value.shopId != shop) return false
                 val now = clock()
                 held.update { it.copy(load = StockLoad.Ready, stock = r.value, savedAt = now, stale = false) }
                 cache.put(CacheEntry(key(session, shop), StockbridgeJson.encodeToString(ShopStockOut.serializer(), r.value), null, now))
@@ -144,10 +146,9 @@ class StockRepository(
             }
 
             is ApiResult.Failure -> {
+                if (!sameSession(tokens.current(), session)) return false
                 held.update {
-                    if (it.shopId !=
-                        shop
-                    ) {
+                    if (it.shopId != shop) {
                         it
                     } else {
                         it.copy(load = if (it.stock == null) StockLoad.Failed else StockLoad.Ready, stale = it.stock != null)
@@ -157,6 +158,9 @@ class StockRepository(
             }
         }
     }
+
+    private fun sameSession(now: StoredSession?, asked: StoredSession): Boolean =
+        now != null && now.token == asked.token && now.userId == asked.userId && now.role == asked.role
 
     /** The helper's (or the owner's) count of one lot, made now. */
     suspend fun count(lotId: String, counted: Int, observedAt: Instant = Instant.ofEpochMilli(clock())): CountResult {

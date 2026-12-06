@@ -45,7 +45,9 @@ import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import java.time.ZonedDateTime
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -225,6 +227,11 @@ class StockRepositoryTest {
     private val calls = mutableListOf<HttpRequestData>()
     private var offline = false
     private var countStatus = "applied"
+
+    /** When set, the first shelf read waits for it and answers with the owner's shelf (rates and fates). */
+    private var ownerGate: CompletableDeferred<Unit>? = null
+    private var ownerTaken = false
+    private val ownerShelf get() = shelf.copy(items = shelf.items.map { it.copy(perDay = 2.0, sold30d = 60) })
     private val shelf =
         ShopStockOut(
             shopId = "shop-1",
@@ -246,6 +253,12 @@ class StockRepositoryTest {
                             val path = req.url.encodedPath
                             val body =
                                 when {
+                                    path == "/v1/shops/shop-1/stock" && ownerGate != null && !ownerTaken -> {
+                                        ownerTaken = true
+                                        ownerGate?.await()
+                                        StockbridgeJson.encodeToString(ShopStockOut.serializer(), ownerShelf)
+                                    }
+
                                     path == "/v1/shops/shop-1/stock" -> StockbridgeJson.encodeToString(ShopStockOut.serializer(), shelf)
 
                                     path == "/v1/stock-counts" && req.method == HttpMethod.Post ->
@@ -275,6 +288,26 @@ class StockRepositoryTest {
         repo.setFilter(StockFilter.Expiring)
         // A Stock screen made after the link (or one already showing) reads the same value; nothing consumes it.
         assertEquals(StockFilter.Expiring, repo.filter.value)
+    }
+
+    @Test
+    fun anOwnersLateReadNeverLandsInTheHelpersView() = runTest {
+        val repo = repository()
+        runCurrent()
+        val gate = CompletableDeferred<Unit>()
+        ownerGate = gate
+        // The owner's refresh is in flight when the owner signs out and a café helper signs in to the same shop.
+        val late = backgroundScope.async { repo.refresh() }
+        runCurrent()
+        tokens.save(testSession(base, userId = "helper-1").copy(token = "helper-token", role = "HELPER", shopIds = listOf("shop-1")))
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+        assertFalse("the owner's answer is dropped", late.await())
+        val s = repo.state.value
+        assertEquals("HELPER", s.role)
+        assertEquals(shelf, s.stock)
+        assertTrue(cache.entries.value.keys.none { it.contains(":helper-1:") && cache.entries.value[it]!!.json.contains("sold_30d\":60") })
     }
 
     @Test
