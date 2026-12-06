@@ -85,9 +85,12 @@ def grounding(f: OfferFacts, locale: str) -> dict[str, Any]:
     """The facts a model may use. Only the params the key's template lists, so a receiver's grounding has
     nothing about the giving shop (same allow-list as the message itself)."""
     allowed = T.catalogue()[f.key]["params"]
-    out: dict[str, Any] = {"you_are_asked_to": "give stock" if f.kind == "give" else "receive stock",
-                           "type": "return to distributor" if f.mode == "take_back" else "clearance sale",
-                           "status": f.status}
+    if f.kind == "reschedule":  # a failed stop's new van day (task c3): no money, no other shop
+        out: dict[str, Any] = {"you_are_asked_to": "agree to a new van day for stock already agreed",
+                               "type": "the van could not finish an earlier stop", "status": f.status}
+    else:
+        out = {"you_are_asked_to": "give stock" if f.kind == "give" else "receive stock",
+               "type": "return to distributor" if f.mode == "take_back" else "clearance sale", "status": f.status}
     for n in allowed:
         if n not in f.params:
             continue

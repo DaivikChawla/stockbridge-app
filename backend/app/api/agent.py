@@ -9,6 +9,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlmodel import col, select
@@ -45,16 +46,19 @@ from app.schemas_agent import (
     AnswerCreate,
     AuditEventOut,
     AuditPage,
+    ChangeAnswerOut,
     CyclePage,
     MoveOut,
     MovePage,
     ProposalOut,
     RequestOut,
     RequestPage,
+    RouteChangeOut,
     RoutePlanOut,
     ShopMemoryOut,
     ShopMemoryPage,
     SimulatedAnswerIn,
+    StopChangeOut,
     StopFail,
     StopFailOut,
     StopOut,
@@ -170,7 +174,7 @@ async def _request_documents(session: AsyncSession, rows: Sequence[AskRow]) -> d
     """Each request's drafts: a take's move; a give's moves of the same round and lot. Only drafts issued to the
     asked shop itself (`shop_id`): a receiver gets its invoice, never the giver's credit note or clearance bill, whose
     PDF names the giving shop (task 22 review)."""
-    answered = [r for r in rows if r.status in ("accepted", "partial")]
+    answered = [r for r in rows if r.status in ("accepted", "partial") and r.kind != "reschedule"]
     if not answered:
         return {}
     props = {r.proposal_id for r in answered}
@@ -247,6 +251,9 @@ async def moves_out(session: AsyncSession, distributor_id: uuid.UUID, rows: Sequ
 @router.get("/shops/{shop_id}/requests", response_model=RequestPage, operation_id="list_shop_requests",
             responses=responses(401, 404))
 async def shop_requests(shop_id: uuid.UUID, status_: str | None = Query("pending", alias="status"),
+                        kind: Literal["give", "take", "reschedule", "all"] | None = Query(
+                            None, description="Default: offers only (give and take). `reschedule` or `all` also "
+                                              "lists a failed stop's new-van-day questions (task c3)"),
                         p: Principal = Depends(principal)) -> RequestPage:
     """The shop's inbox: what the agent is asking it. Only this shop's own requests and numbers. `status=all` (or
     an empty value) lists every state, newest first: the app's past offers."""
@@ -254,6 +261,12 @@ async def shop_requests(shop_id: uuid.UUID, status_: str | None = Query("pending
     if p.role == ACCOUNTANT:
         raise not_found("shop")  # requests quote the shop's selling rate
     q = select(AskRow).where(AskRow.shop_id == shop.id)
+    # Offers only by default: the shop app renders give and take; it opts in to reschedule questions once it has a
+    # Yes/No card for them (task c3, A track). Until then they are answered from GET /requests/{id} or the demo panel.
+    if kind is None:
+        q = q.where(col(AskRow.kind).in_(("give", "take")))
+    elif kind != "all":
+        q = q.where(AskRow.kind == kind)
     if status_ and status_ != "all":
         q = q.where(AskRow.status == status_)
     rows = (await p.session.exec(q.order_by(col(AskRow.created_at).desc()).limit(100))).all()
@@ -288,6 +301,7 @@ async def answer(request_id: uuid.UUID, body: AnswerCreate, request: Request, id
         raise ApiError(422, "validation_error", "Check the request", f"accepted_qty is at most {req.qty}")
     if body.reason is not None and body.accepted_qty != 0:
         raise ApiError(422, "validation_error", "Check the request", "a reason goes only with a Decline (accepted_qty 0)")
+    _yes_or_no(req, body.accepted_qty)
     idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
 
     async def mutate(route: Route) -> tuple[RequestOut, list[EventDraft]]:
@@ -330,6 +344,7 @@ async def simulate_answer(request_id: uuid.UUID, body: SimulatedAnswerIn, reques
         raise not_found("request")
     if body.accepted_qty > req.qty:
         raise ApiError(422, "validation_error", "Check the request", f"accepted_qty is at most {req.qty}")
+    _yes_or_no(req, body.accepted_qty)
     idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
 
     async def mutate(route: Route) -> tuple[RequestOut, list[EventDraft]]:
@@ -351,6 +366,13 @@ async def simulate_answer(request_id: uuid.UUID, body: SimulatedAnswerIn, reques
     out = await route_write(request, p, shop.route_id, mutate, idem)
     worker.wake(request.app.state)
     return out
+
+
+def _yes_or_no(req: AskRow, accepted_qty: int) -> None:
+    """A new van day (task c3) is a yes or a no: there is no "only some" of a day."""
+    if req.kind == "reschedule" and accepted_qty not in (0, req.qty):
+        raise ApiError(422, "validation_error", "Check the request",
+                       f"a new van day is a yes (accepted_qty {req.qty}) or a no (0)")
 
 
 # ---------------------------------------------------------------- memory
@@ -405,16 +427,55 @@ async def route_plan(route_id: uuid.UUID, run_on: date | None = None,
     if rp is None:
         raise not_found("plan")
     stops = (await p.session.exec(select(Stop).where(Stop.route_plan_id == rp.id).order_by(Stop.seq))).all()
+    # New van days asked after a failed stop (task c3): the moves on this plan, and those proposed onto this day.
+    shop_ids = list((await p.session.exec(select(Shop.id).where(Shop.route_id == route.id))).all())
+    onto = (await p.session.exec(select(Move.id).where(Move.distributor_id == route.distributor_id,
+                                                       Move.pending_run_on == rp.run_on,
+                                                       col(Move.from_shop_id).in_(shop_ids or [uuid.uuid4()])))).all()
+    ids = {uuid.UUID(i["move_id"]) for st in stops for i in st.items if i.get("move_id")} | set(onto)
+    found = await service.route_changes(p.session, sorted(ids))
+    changes = [c for c in found.values() if rp.run_on in (c.from_run_on, c.to_run_on)]
     return RoutePlanOut(id=rp.id, route_id=rp.route_id, run_on=rp.run_on, version=rp.version,
-                        driver_user_id=rp.driver_user_id, stops=[StopOut.model_validate(s) for s in stops])
+                        driver_user_id=rp.driver_user_id,
+                        stops=[StopOut.model_validate(s).model_copy(update={"change": _stop_change(s, found, rp.run_on)})
+                               for s in stops],
+                        changes=[_change_out(c) for c in sorted(changes, key=lambda c: c.move.id)],
+                        awaiting_owners=any(c.state == "waiting_owners" for c in changes))
+
+
+def _change_out(c: service.RouteChange) -> RouteChangeOut:
+    m = c.move
+    return RouteChangeOut(move_id=m.id, from_shop_id=m.from_shop_id, to_shop_id=m.to_shop_id, item_id=m.item_id,
+                          qty=m.approved_qty, from_run_on=c.from_run_on, to_run_on=c.to_run_on, state=c.state,
+                          answers=[ChangeAnswerOut(shop_id=r.shop_id, request_id=r.id, status=r.status,
+                                                   simulated=r.id in c.simulated) for r in c.asks])
+
+
+STATE_ORDER = ("waiting_owners", "declined", "expired", "cancelled", "approved")
+
+
+def _stop_change(stop: Stop, found: dict[uuid.UUID, service.RouteChange], day: date) -> StopChangeOut | None:
+    """A stop on the day it failed: where its moves' new van day stands, the most pressing state first."""
+    mine = [found[m] for m in {uuid.UUID(i["move_id"]) for i in stop.items if i.get("move_id")}
+            if m in found and found[m].from_run_on == day]
+    if not mine:
+        return None
+    mine.sort(key=lambda c: (STATE_ORDER.index(c.state), c.move.id))
+    top = mine[0]
+    waiting = sorted({r.shop_id for c in mine if c.state == "waiting_owners" for r in c.asks if r.status == "pending"})
+    declined = sorted({r.shop_id for c in mine for r in c.asks if r.status in ("declined", "expired")})
+    return StopChangeOut(state=top.state, to_run_on=top.to_run_on, waiting_on_shop_ids=waiting,
+                         declined_by_shop_ids=declined)
 
 
 @router.post("/stops/{stop_id}/fail", response_model=StopFailOut, operation_id="fail_stop", tags=["delivery"],
              responses=responses(401, 403, 404, 409))
 async def fail_stop(stop_id: uuid.UUID, body: StopFail, request: Request, idempotency_key: IdempotencyKey = None,
                     p: Principal = Depends(principal)) -> StopFailOut:
-    """The van could not finish this stop (shop closed). The agent moves its moves to the next van day, or
-    cancels the ones that would expire first and plans that stock again."""
+    """The van could not finish this stop (shop closed). Recorded at once. Each of its moves gets the next van day
+    proposed and both its owners are asked; the route changes only after both say yes (AGENTS.md §5). A move that
+    would expire before that day is cancelled and its stock planned again. Repeat with the same Idempotency-Key for
+    the same answer; a second report without one is 409 `stop_closed`."""
     stop = await p.session.get(Stop, stop_id)
     if stop is None or stop.distributor_id != p.distributor_id:
         raise not_found("stop")
@@ -436,10 +497,11 @@ async def fail_stop(stop_id: uuid.UUID, body: StopFail, request: Request, idempo
             raise ApiError(409, "plan_changed", "The route changed; refresh it", f"latest version {latest}")
         ctx = Ctx(session=p.session, route=route, now=utcnow(), actor=p.id)
         res = await service.fail_stop(ctx, fresh, body.reason)
-        return StopFailOut(stop_id=fresh.id, status=fresh.status,
-                           rescheduled_move_ids=[uuid.UUID(x) for x in res["rescheduled"]],
+        return StopFailOut(stop_id=fresh.id, status=fresh.status, rescheduled_move_ids=[],
                            cancelled_move_ids=[uuid.UUID(x) for x in res["cancelled"]],
-                           next_visit_on=res["next_visit_on"]), ctx.drafts
+                           next_visit_on=res["next_visit_on"],
+                           pending_move_ids=[uuid.UUID(x) for x in res["staged"]],
+                           awaiting_owners=bool(res["staged"])), ctx.drafts
 
     out = await route_write(request, p, rp.route_id, mutate, idem)
     worker.wake(request.app.state)

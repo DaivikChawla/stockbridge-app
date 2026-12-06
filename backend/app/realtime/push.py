@@ -113,6 +113,19 @@ def build_sender(credentials_file: str) -> PushSender:
     return FcmSender(credentials_file) if credentials_file else OffSender()
 
 
+# Request kinds the shop app can show from a push. A failed stop's new-van-day question (`reschedule`, task c3) is
+# left out until the app has its Yes/No card: today it would render as a take offer at ₹0. The question still
+# reaches the owner's inbox once the app asks for it (`kind=all`), and the dashboard's demo panel can answer it.
+PUSHED_REQUEST_KINDS = frozenset({"give", "take"})
+
+
+def pushable(rec: dict[str, Any]) -> bool:
+    if rec.get("type") != EventType.request_created:
+        return True
+    payload = rec.get("payload") if isinstance(rec.get("payload"), dict) else {}
+    return payload.get("kind", "take") in PUSHED_REQUEST_KINDS
+
+
 def deep_link(rec: dict[str, Any], v: Viewer) -> str:
     """Where the app opens. The Android apps register the `stockbridge://` scheme (prompts 18 and 25)."""
     t = rec["type"]
@@ -220,6 +233,8 @@ class PushDispatcher:
                 log.exception("push failed for %s seq %s", rec["type"], rec["seq"])
 
     async def dispatch(self, rec: dict[str, Any]) -> int:
+        if not pushable(rec):
+            return 0
         pushes = pushes_for(rec, await recipients(rec))
         if not pushes:
             return 0

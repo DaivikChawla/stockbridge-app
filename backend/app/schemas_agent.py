@@ -53,6 +53,8 @@ class MoveOut(Out):
     unit_price_paise: int
     status: str
     run_on: date | None = None
+    pending_run_on: date | None = Field(None, description="A failed stop's proposed new van day while both owners are "
+                                                          "asked (task c3). `run_on` changes only after both say yes")
     version: int
     simulated: bool = Field(False, description="The approval used a Simulated answer from the dashboard's demo panel "
                                                "(the write-time `move.approved` audit row, ADR-025)")
@@ -66,7 +68,9 @@ class RequestOut(Out):
     move_id: uuid.UUID | None = None
     lot_id: uuid.UUID
     shop_id: uuid.UUID
-    kind: Literal["give", "take"]
+    kind: Literal["give", "take", "reschedule"] = Field(
+        description="give or take: an offer. reschedule: a failed stop's new van day for a move already agreed (a yes "
+                    "is accepted_qty = qty, a no is 0; nothing in between)")
     qty: int
     unit_price_paise: int
     message_key: str
@@ -154,9 +158,49 @@ class StopFail(BaseModel):
 class StopFailOut(BaseModel):
     stop_id: uuid.UUID
     status: str
-    rescheduled_move_ids: list[uuid.UUID]
+    rescheduled_move_ids: list[uuid.UUID] = Field(
+        description="Moves already on another van day. Always empty when a stop is reported: a new day needs both "
+                    "owners' yes first (see pending_move_ids)")
     cancelled_move_ids: list[uuid.UUID]
-    next_visit_on: date
+    next_visit_on: date = Field(description="The proposed van day for the pending moves")
+    pending_move_ids: list[uuid.UUID] = Field(default_factory=list,
+                                              description="Moves whose new van day waits for both owners' yes")
+    awaiting_owners: bool = Field(False, description="True when at least one move waits for its owners")
+
+
+ChangeState = Literal["waiting_owners", "approved", "declined", "expired", "cancelled"]
+
+
+class ChangeAnswerOut(BaseModel):
+    shop_id: uuid.UUID
+    request_id: uuid.UUID
+    status: str = Field(description="The request's status: pending, accepted, declined, expired or cancelled")
+    simulated: bool = Field(False, description="Answered from the dashboard's demo panel (Simulated), not by the owner")
+
+
+class RouteChangeOut(BaseModel):
+    """A failed stop's new van day for one move, and where both owners stand (task c3)."""
+
+    move_id: uuid.UUID
+    from_shop_id: uuid.UUID
+    to_shop_id: uuid.UUID
+    item_id: str
+    qty: int
+    from_run_on: date = Field(description="The van day the stop failed on; the move keeps it unless both say yes")
+    to_run_on: date = Field(description="The proposed van day")
+    state: ChangeState = Field(description="waiting_owners until both answer; approved = on to_run_on's van; declined "
+                                           "or expired (no answer) = it stays on from_run_on; cancelled = the move "
+                                           "was cancelled meanwhile")
+    answers: list[ChangeAnswerOut] = Field(description="The giving shop's question first, then the receiver's")
+
+
+class StopChangeOut(BaseModel):
+    """The stop's moves' new van day at a glance: waiting_owners if any still waits, else the decided state."""
+
+    state: ChangeState
+    to_run_on: date
+    waiting_on_shop_ids: list[uuid.UUID] = Field(default_factory=list)
+    declined_by_shop_ids: list[uuid.UUID] = Field(default_factory=list)
 
 
 class StopOut(Out):
@@ -167,6 +211,8 @@ class StopOut(Out):
     items: list[dict[str, Any]]
     status: str
     fail_reason: str | None = None
+    change: StopChangeOut | None = Field(None, description="A failed stop's new van day and where the owners stand "
+                                                           "(task c3); null when none was asked")
 
 
 class RoutePlanOut(BaseModel):
@@ -176,6 +222,9 @@ class RoutePlanOut(BaseModel):
     version: int
     driver_user_id: uuid.UUID
     stops: list[StopOut]
+    changes: list[RouteChangeOut] = Field(default_factory=list,
+                                          description="New van days asked after a failed stop, from or to this day")
+    awaiting_owners: bool = Field(False, description="True while any change on this day waits for an owner")
 
 
 class AuditEventOut(Out):

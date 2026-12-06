@@ -66,6 +66,20 @@
         "brand": "needs brand review"
       }
     },
+    "request.reschedule": {
+      "params": [
+        "qty",
+        "item",
+        "from_on",
+        "van_on"
+      ],
+      "en": "{qty} pcs of {item} could not go on the van on {from_on}. Move them to the van on {van_on}?",
+      "hi": "{item} के {qty} पीस {from_on} की गाड़ी में नहीं जा सके। क्या इन्हें {van_on} की गाड़ी में भेज दें?",
+      "review": {
+        "hi": "needs native review",
+        "brand": "needs brand review"
+      }
+    },
     "request.reminder": {
       "params": [
         "qty",
