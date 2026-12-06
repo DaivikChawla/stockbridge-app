@@ -16,6 +16,45 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-06 19:40 · c3 failed stop needs owner approval · Daivik's Mac (Claude Code, autopilot W)
+**Branch / PR:** c3-failed-stop-approval · PR pending
+**Done:**
+- **A failed stop now waits for both owners** (AGENTS.md §5; ADR-030):
+  - `POST /v1/stops/{id}/fail` records the failure at once: the stop goes to `retry`, and the `stop.failed` audit keeps shop, route and van day and adds `staged`. A trace line is written. No route plan is rebuilt and the plan version stays.
+  - Each move gets `move.pending_run_on` (migration **0008**), and both its owners get a `reschedule` request (`request.reschedule` in en and hi). It carries the same words for both owners: no shop, no price.
+  - Both yes: `run_on` moves, and only the new day's route is rebuilt and published. A No or no answer keeps the old day, withdraws the other question, and says "the office decides". A partial answer is 422.
+  - Moves that would expire before the new day are still cancelled at once.
+  - `backend/app/agent/service.py` (`fail_stop`, `ask_reschedule`, `settle_reschedule`, `route_changes`), `backend/app/api/agent.py`.
+- **API (additive):**
+  - `RequestOut.kind` gains `reschedule`; `MoveOut.pending_run_on`;
+  - `StopOut.change`; `RoutePlanOut.changes` and `awaiting_owners`;
+  - `StopFailOut.pending_move_ids` and `awaiting_owners` (`rescheduled_move_ids` is now always empty);
+  - `GET /shops/{id}/requests?kind=` (the default stays offers only).
+  - The push dispatcher skips `reschedule` until the shop app can show it.
+  - Contract and clients regenerated.
+- **Dashboard /delivery:**
+  - Exceptions say "Waiting for owners: it goes on the 10 Dec van only after both say yes", with each move and each owner's answer. They also show "said no. It stays on the 8 Dec list", "No answer in time", and "Moved to the 10 Dec van" on the stop.
+  - In demo mode there are Simulated Yes/No buttons.
+  - Reschedule questions stay out of the round book.
+  - Strings are in en and hi.
+- **Tests:**
+  - `backend/tests/test_failed_stop_approval.py` (8): recorded at once, route unchanged until both yeses, committed after both, one No keeps the day, idempotent repeats and the sibling stop, expiry, yes-or-no only, Simulated commit.
+  - The updated A5 test, a push gate test, and web unit tests.
+  - `web/e2e/c3.spec.ts` (writes, throwaway DB only); `p30.spec.ts` follows the new rule.
+- **Screens:** `docs/screens/c3/` (waiting, one yes, decided; 1440 and 390, light and dark).
+
+**Not done / next step:**
+- **A track:**
+  - a Yes/No card for `reschedule` in the shop app (inbox and push), then `kind=all` and `PUSHED_REQUEST_KINDS`;
+  - task 26 reads `StopOut.change` and `RoutePlanOut.changes`, and its confirm refuses moves that are staged or on another day.
+- **Office:** an office action after a No (ask again or cancel).
+
+**Decisions:** ADR-030.
+**Gates:** backend ruff ✓, pytest 332 ✓ (local throwaway Postgres; migration 0008 up, down, up) · contract `--check` ✓ · web lint, typecheck, vitest 48, build ✓ · Playwright c3 1/1 and p30 6/6 ✓ (local API on throwaway Postgres) · android: models regenerated only, no SDK on this Mac (CI builds) · reviewed by codex ✓, agy ✗ (headless permission), reviewer subagent ✓
+**Blockers / questions for Daivik:** migration 0008 is not applied to the shared Supabase.
+
+---
+
 ## 2026-12-06 18:10 · p22 shop approvals inbox · Parv's Mac (Claude Code, autopilot A)
 **Branch / PR:** p22-shop-approvals-inbox · #68 (open, not merged)
 **Done:**
