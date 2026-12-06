@@ -8,6 +8,7 @@ import com.teamterra.stockbridge.core.data.di.ApplicationScope
 import com.teamterra.stockbridge.core.data.realtime.RealtimeRepository
 import com.teamterra.stockbridge.core.network.realtime.StreamTarget
 import com.teamterra.stockbridge.feature.requests.data.RequestsRepository
+import com.teamterra.stockbridge.feature.stock.alert.ExpiryAlerts
 import com.teamterra.stockbridge.shop.push.DeviceRegistrar
 import com.teamterra.stockbridge.shop.push.OfferNotifier
 import com.teamterra.stockbridge.shop.push.PushSetup
@@ -47,5 +48,8 @@ class ShopApplication :
         registrar.start()
         // An offer answered, withdrawn or expired anywhere: its notification goes.
         scope.launch { requests.closed.collect(notifier::cancel) }
+        // The daily expiry alert (task 23): around 9:00 shop time, for the signed-in owner only.
+        ExpiryAlerts.createChannel(this)
+        ExpiryAlerts.schedule(this)
     }
 }

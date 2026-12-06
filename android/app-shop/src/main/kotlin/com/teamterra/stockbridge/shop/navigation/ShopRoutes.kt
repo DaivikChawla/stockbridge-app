@@ -58,7 +58,7 @@ import kotlinx.serialization.Serializable
  * signed-in login before anything opens.
  */
 data class DeepLink(val shopId: String, val kind: Kind, val id: String) {
-    enum class Kind { Offer, Bill }
+    enum class Kind { Offer, Bill, Stock }
 
     companion object {
         fun parse(uri: android.net.Uri?): DeepLink? = uri?.let { parse(it.scheme, it.host, it.pathSegments) }

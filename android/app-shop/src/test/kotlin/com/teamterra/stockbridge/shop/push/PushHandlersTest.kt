@@ -213,6 +213,12 @@ class PushHandlersTest {
         assertNull(DeepLink.parse("https", "shop", listOf("shop-1", "requests", "r1")))
         assertNull(DeepLink.parse("stockbridge", "route", listOf("shop-1", "requests", "r1")))
         assertNull(DeepLink.parse("stockbridge", "shop", listOf("shop-1", "khata", "r1")))
+        // The daily expiry alert (task 23) opens Stock on Expiring, and nothing else under stock.
+        assertEquals(
+            DeepLink("shop-1", DeepLink.Kind.Stock, "expiring"),
+            DeepLink.parse("stockbridge", "shop", listOf("shop-1", "stock", "expiring"))
+        )
+        assertNull(DeepLink.parse("stockbridge", "shop", listOf("shop-1", "stock", "lot-1")))
         assertNull(DeepLink.parse("stockbridge", "shop", listOf("shop-1", "requests")))
     }
 
