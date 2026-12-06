@@ -29,9 +29,9 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - **Tests:** backend assertions in `test_documents_simulated.py` and `test_agent_cycle.py`; web `twin.test.ts` and `invalidate.test.ts`; `web/e2e/p30.spec.ts` (6, writes, throwaway DB only).
 - **Screens:** `docs/screens/p30/` (1440, 1280, 390, light and dark; before shots in `before/`).
 
-**Not done / next step:** Lighthouse was not run (no Lighthouse install on this machine). Policy editing waits for a tested full-object save with an approval step. Stop progress ("{done} of {n}") appears once p26 records confirmations.
+**Not done / next step:** Page redesigns the design critique raised (overview down to two totals, book title, carton panel widths, day book cards, twin column widths) are listed for p31/p32 in the PR decision. Lighthouse was not run (no Lighthouse install on this machine). Policy editing waits for a tested full-object save with an approval step. Stop progress ("{done} of {n}") appears once p26 records confirmations.
 **Decisions:** none new; `MoveOut.simulated` follows ADR-025.
-**Gates:** backend ruff ✓, pytest 300 ✓ (local throwaway Postgres) · web lint, typecheck, vitest 46, build ✓ · Playwright p30 6/6 ✓ (local API, throwaway DB) · android: models regenerated only, CI builds · reviewed by codex (see docs/reviews/2026-12-06-p30-pr-*), agy ✗ (headless permission)
+**Gates:** backend ruff ✓, pytest 300 ✓ (local throwaway Postgres) · web lint, typecheck, vitest 46, build ✓ · Playwright p30 6/6 ✓ (local API, throwaway DB) · android: models regenerated only, CI builds · reviewed by codex ✓ (8 points, decision in docs/reviews/2026-12-06-p30-pr-decision.md), design critique by a reviewer subagent ✓, agy ✗ (headless permission)
 **Blockers / questions for Daivik:** none.
 
 ---
