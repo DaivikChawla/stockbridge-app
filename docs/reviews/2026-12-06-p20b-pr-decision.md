@@ -29,3 +29,16 @@ Codex confirmed 1 and 4 (offline pairing) closed. Its remaining points, all fixe
 - CI string grep: clean.
 - `./gradlew spotlessCheck lint testDebugUnitTest assembleDebug`: BUILD SUCCESSFUL, 156 unit tests, 0 failures (138 on main).
 - A KSP incremental-cache error appeared once after the preview render ("Number of loaded files in snapshots differs"); `./gradlew --stop` and removing `build/kspCaches` cleared it. Not a code issue.
+
+## Parent round (Codex before merge, `2026-12-06-p20b-parent-codex.md`, head c05cf3c)
+One bounded round, as the parent asked; scope kept to its three items.
+1. **Sarvam could start under another session (P0).** `SpeechEngines.sarvam(ticket)` binds the engine to the ticket of the mic's yes. The engine refuses a session that is not that ticket before it opens the socket, checks the same login again after `ready` and before it says Ready, and once more inside the audio job right before the recorder starts. Tests: `SarvamBindingTest` (another login: no socket, no audio; `stillBound` false after a new sign-in).
+2. **The alert ticket did not tell two logins of the same owner apart (P0).** `AlertTicket` now carries `login`, a SHA-256 digest of the login's token (the token itself is never kept). `still()` compares the whole ticket. The listener reads the extras only through `CounterRepository.readUnder(ticket) { … }`: the session is checked and the read runs with no suspension in between; a cancellation check sits inside the callback. Test: `aNewSignInBySameOwnerIsNotTheTicketTheServerSaidYesTo` (the read lambda never runs under the new login).
+3. **"Payment received ₹240, credited ₹300" gave ₹240 (P1).** Every credit fragment left after the balance cut must agree on one amount, else null. Fixture `paytm-two-credit-amounts-across-fragments`. "₹75 received, details available" is still ₹75.
+
+Short re-check of that commit (`2026-12-06-p20b-parent-recheck-codex.md`): item 3 closed. Its listener point (a cancellation could land during the session lookup) was a regression in that commit and is fixed (the check moved inside the callback). The rest goes to task 24, per the parent's instruction:
+- two sign-ins of the same owner in the same second can get identical JWTs, so a token digest is not a unique login id; use a server-issued session id, and send the consent GET with the captured session's credentials;
+- the Sarvam socket URL comes from `ApiEndpoint`, not the bound session's `baseUrl`;
+- the last check before `AudioRecord.startRecording()` is in the audio job, not inside `MicAudioSource` itself.
+
+Gates after this round: CI grep clean; `./gradlew spotlessCheck lint testDebugUnitTest assembleDebug` BUILD SUCCESSFUL, 159 unit tests, 0 failures.

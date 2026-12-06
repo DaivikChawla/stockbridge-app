@@ -64,7 +64,10 @@ class PaymentAlertListener : NotificationListenerService() {
                 val checked = counter.awaitAlertTicket(sbn.postTime) ?: return@launch
                 ensureActive() // the listener was unbound meanwhile: nothing is read
                 // The same login as the server's yes, checked immediately before the extras are read; else unread.
-                counter.readUnder(checked.ticket) { read(sbn, checked) }
+                counter.readUnder(checked.ticket) {
+                    ensureActive() // unbound during the session lookup: still nothing is read
+                    read(sbn, checked)
+                }
             }
         synchronized(checks) { checks += job }
         job.invokeOnCompletion { synchronized(checks) { checks -= job } }

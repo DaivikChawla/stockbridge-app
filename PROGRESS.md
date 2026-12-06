@@ -33,8 +33,10 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - Task 24 keeps: the other three P1s from #63, the EventStreamTest flake, and now also the 2-minute grace on an already-open mic's 30 s re-check, plus the backend `/sales` replay consent check.
 - S24 (HUMAN): as in #63.
 
+- **Parent round (6 Dec):** tickets carry a login digest (a new sign-in by the same owner is a different ticket); the listener reads extras only via `readUnder` (session checked with no suspension before the read); the Sarvam engine is bound to the login of the mic's yes and re-checks it before the socket, before Ready and right before the recorder; conflicting credit amounts across fragments are null. 159 Android unit tests pass. Left for task 24: a server-issued login id (same-second JWTs can match), the Sarvam URL from the bound session, the last check inside `MicAudioSource`.
+
 **Decisions:** ADR-027 (server confirms consent for every alert read and every mic start; held alerts; tickets).
-**Gates:** android spotlessCheck lint testDebugUnitTest assembleDebug ✓ (156 tests) · CI string grep ✓ · backend/web untouched · reviewed by codex ✓ / agy ✓
+**Gates:** android spotlessCheck lint testDebugUnitTest assembleDebug ✓ (159 tests) · CI string grep ✓ · backend/web untouched · reviewed by codex ✓ / agy ✓
 **Blockers / questions for Daivik:** none.
 
 ---

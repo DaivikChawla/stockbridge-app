@@ -131,6 +131,11 @@ class SarvamSpeechEngine(
                     launch {
                         val gate = vad()
                         var wasSpeaking = false
+                        // Again inside the audio job itself, right before the recorder starts.
+                        if (!stillBound(token)) {
+                            this@channelFlow.send(SpeechEvent.Stopped(StopReason.SignedOut))
+                            return@launch
+                        }
                         audio.frames().collect { frame ->
                             val step = gate.process(frame)
                             for (f in step.send) send(Frame.Binary(true, f.toLittleEndian()))
