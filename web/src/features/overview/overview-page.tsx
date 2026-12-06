@@ -132,6 +132,7 @@ export function OverviewPage() {
 function KpiStrip({ twin, moves, cycle, locale }: { twin?: RouteTwinOut; moves?: MoveOut[]; cycle?: AgentCycleDetail; locale: Locale }) {
   const t = useTranslations("overview");
   const tc = useTranslations("common");
+  const synthetic = !!sessionStore.use()?.me.distributor.synthetic;
   if (!twin || !moves) {
     return <Skeleton className="h-36 w-full rounded-card" aria-label={tc("loading")} />;
   }
@@ -200,10 +201,12 @@ function KpiStrip({ twin, moves, cycle, locale }: { twin?: RouteTwinOut; moves?:
           </div>
         ))}
       </dl>
-      <p className="flex flex-wrap items-center gap-2 text-body-small text-on-surface-variant">
-        <SyntheticTag />
-        {tc("syntheticNote")}
-      </p>
+      {synthetic ? (
+        <p className="flex flex-wrap items-center gap-2 text-body-small text-on-surface-variant">
+          <SyntheticTag />
+          {tc("syntheticNote")}
+        </p>
+      ) : null}
     </div>
   );
 }

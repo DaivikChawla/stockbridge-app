@@ -19,14 +19,14 @@ import { useMemo } from "react";
 
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel, PanelHeader } from "@/components/common/panel";
-import { SyntheticTag } from "@/components/common/tag";
+import { SyntheticTag, Tag } from "@/components/common/tag";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHead } from "@/features/agent/page-head";
 import { useLatestCycle, useNames } from "@/features/agent/use-agent";
 import type { StopOut } from "@/lib/api/types";
 import type { DocumentOut } from "@/lib/insights";
 import { clock, longDate, shortDate, type Locale } from "@/lib/format";
-import { useDocuments, useRoutePlan, useStopFailures, useUsers, type StopFailure } from "@/lib/queries";
+import { useDocuments, useMoves, useRoutePlan, useStopFailures, useUsers, type StopFailure } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 type StopItem = { move_id?: string; item_id?: string; name?: string; qty?: number };
@@ -56,6 +56,12 @@ export function DeliveryPage() {
   const docs = useDocuments();
   const users = useUsers(a.isAdmin);
   const failures = useStopFailures(a.routeId);
+  const moves = useMoves(a.routeId);
+  // Moves whose yes came from the demo panel: their stops and drafts say Simulated (AGENTS.md §5).
+  const simulated = useMemo(
+    () => new Set((moves.data ?? []).filter((m) => m.simulated).map((m) => m.id)),
+    [moves.data],
+  );
   const driver = users.data?.find((u) => u.id === plan.data?.driver_user_id)?.name;
 
   // Drafts by move: a stop lists the documents of the moves it carries. Void drafts are not handed over.
@@ -74,19 +80,38 @@ export function DeliveryPage() {
   // Exceptions for this van day: stops that failed on it, or whose moves were moved onto it.
   const exceptions = (failures.data ?? []).filter((f) => p && (f.runOn === p.run_on || f.nextVisitOn === p.run_on));
 
+  const exceptionsPanel = exceptions.length ? (
+    <Exceptions items={exceptions} shop={names.shop} locale={locale} />
+  ) : null;
+  // Drafts, moves and failures are secondary reads: if one fails, say so with a retry, never show it as "none".
+  const secondaryFailed = docs.isError || failures.isError || moves.isError;
+  const secondaryNote = secondaryFailed ? (
+    <Panel>
+      <ErrorState onRetry={() => void Promise.all([docs.refetch(), failures.refetch(), moves.refetch()])} />
+    </Panel>
+  ) : null;
+
   return (
     <div className="mx-auto flex max-w-screen-2xl flex-col gap-6 pt-6">
       <PageHead
         title={t("title")}
         subtitle={
           <>
-            {p ? t("subtitle", { date: longDate(p.run_on, locale), version: p.version }) : t("subtitleNone")}
+            {p
+              ? t("subtitle", { date: longDate(p.run_on, locale), version: p.version })
+              : plan.isSuccess
+                ? t("subtitleNone")
+                : null}
             {p && driver ? ` · ${t("assigned", { driver })}` : null}
             {a.synthetic ? <SyntheticTag /> : null}
           </>
         }
       />
-      {plan.isError || names.isError ? (
+      {!a.routeId ? (
+        <Panel>
+          <EmptyState icon={Truck} title={t("noRoute")} />
+        </Panel>
+      ) : plan.isError || names.isError ? (
         <Panel>
           <ErrorState onRetry={() => void Promise.all([plan.refetch(), names.retry()])} />
         </Panel>
@@ -96,26 +121,37 @@ export function DeliveryPage() {
         <Panel>
           <EmptyState icon={Truck} title={t("noPlan")} body={t("noPlanBody")} />
         </Panel>
-      ) : stops.length === 0 ? (
-        <Panel>
-          <EmptyState icon={Truck} title={t("noStops", { version: p.version })} body={t("noStopsBody")} />
-        </Panel>
       ) : (
         <div className="flex max-w-5xl flex-col gap-6">
-        {exceptions.length ? <Exceptions items={exceptions} shop={names.shop} locale={locale} /> : null}
-        <Panel aria-labelledby="stops-title">
-          <PanelHeader
-            id="stops-title"
-            title={t("stopsTitle")}
-            subtitle={t("stopsSub", { pickups, drops: stops.length - pickups })}
-          />
-          <ol className="flex flex-col">
-            {stops.map((s) => (
-              <StopRow key={s.id} stop={s} shop={names.shop(s.shop_id)} docsByMove={docsByMove} />
-            ))}
-          </ol>
-          <p className="border-t border-outline-variant px-5 py-3 text-body-small text-on-surface-variant">{t("confirmNote")}</p>
-        </Panel>
+          {secondaryNote}
+          {exceptionsPanel}
+          {stops.length === 0 ? (
+            <Panel>
+              <EmptyState icon={Truck} title={t("noStops", { version: p.version })} body={t("noStopsBody")} />
+            </Panel>
+          ) : (
+            <Panel aria-labelledby="stops-title">
+              <PanelHeader
+                id="stops-title"
+                title={t("stopsTitle")}
+                subtitle={t("stopsSub", { pickups, drops: stops.length - pickups })}
+              />
+              <ol className="flex flex-col">
+                {stops.map((s) => (
+                  <StopRow
+                    key={s.id}
+                    stop={s}
+                    shop={names.shop(s.shop_id)}
+                    docsByMove={docsByMove}
+                    simulated={simulated}
+                  />
+                ))}
+              </ol>
+              <p className="border-t border-outline-variant px-5 py-3 text-body-small text-on-surface-variant">
+                {t("confirmNote")}
+              </p>
+            </Panel>
+          )}
         </div>
       )}
     </div>
@@ -136,13 +172,19 @@ function Exceptions({ items, shop, locale }: { items: StopFailure[]; shop: (id: 
               <p className="text-title-small text-on-surface">
                 {t("exceptionLine", {
                   shop: shop(f.shopId),
-                  reason: t(`reason.${REASONS.has(f.reason) ? (f.reason as "shop_closed" | "owner_absent" | "other") : "other"}`),
+                  reason: t(
+                    `reason.${REASONS.has(f.reason) ? (f.reason as "shop_closed" | "owner_absent" | "other") : "other"}`,
+                  ),
                   time: clock(f.at, locale),
                 })}
               </p>
               <p className="text-body-medium text-on-surface-variant">
                 {f.nextVisitOn
-                  ? t("exceptionAfter", { moved: f.rescheduled, date: shortDate(f.nextVisitOn, locale), cancelled: f.cancelled })
+                  ? t("exceptionAfter", {
+                      moved: f.rescheduled,
+                      date: shortDate(f.nextVisitOn, locale),
+                      cancelled: f.cancelled,
+                    })
                   : t("exceptionCancelled", { cancelled: f.cancelled })}
               </p>
             </div>
@@ -153,18 +195,34 @@ function Exceptions({ items, shop, locale }: { items: StopFailure[]; shop: (id: 
   );
 }
 
-function StopRow({ stop, shop, docsByMove }: { stop: StopOut; shop: string; docsByMove: Map<string, DocumentOut[]> }) {
+function StopRow({
+  stop,
+  shop,
+  docsByMove,
+  simulated,
+}: {
+  stop: StopOut;
+  shop: string;
+  docsByMove: Map<string, DocumentOut[]>;
+  simulated: Set<string>;
+}) {
   const t = useTranslations("delivery");
+  const tc = useTranslations("common");
   const items = stop.items as StopItem[];
   const key = (stop.status in STATUS ? stop.status : "pending") as StatusKey;
   const { icon: StatusIcon, tone } = STATUS[key];
   const pickup = stop.action === "pick_up";
   const ActionIcon = pickup ? ArrowUpFromLine : ArrowDownToLine;
   const drafts = items.flatMap((i) => (i.move_id ? (docsByMove.get(i.move_id) ?? []) : []));
-  const reason = stop.fail_reason && REASONS.has(stop.fail_reason) ? stop.fail_reason : stop.fail_reason ? "other" : null;
+  const sim = items.some((i) => !!i.move_id && simulated.has(i.move_id));
+  const reason =
+    stop.fail_reason && REASONS.has(stop.fail_reason) ? stop.fail_reason : stop.fail_reason ? "other" : null;
   return (
-    <li className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-4 gap-y-2 border-t border-outline-variant px-5 py-4">
-      <span aria-hidden className="font-wide text-headline-small font-extrabold text-on-surface tabular-figures">
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 border-t border-outline-variant px-5 py-4">
+      <span
+        aria-hidden
+        className="min-w-8 font-wide text-headline-small font-extrabold text-on-surface tabular-figures"
+      >
         {stop.seq}
       </span>
       <div className="flex min-w-0 flex-col gap-1.5">
@@ -177,6 +235,7 @@ function StopRow({ stop, shop, docsByMove }: { stop: StopOut; shop: string; docs
             <StatusIcon aria-hidden className="size-4" />
             {t(`status.${key}`)}
           </p>
+          {sim ? <Tag className="self-center border-dashed">{tc("simulated")}</Tag> : null}
         </div>
         <p className="flex items-center gap-1.5 text-label-large text-on-surface">
           <ActionIcon aria-hidden className="size-4" />
@@ -199,16 +258,16 @@ function StopRow({ stop, shop, docsByMove }: { stop: StopOut; shop: string; docs
           <div className="flex flex-col gap-0.5 text-body-small text-on-surface-variant md:flex-row md:flex-wrap md:items-center md:gap-x-3">
             <span>{t("drafts")}</span>
             <span className="flex flex-wrap items-center gap-x-4 md:gap-x-3">
-            {drafts.map((d) => (
-              <Link
-                key={d.id}
-                href={`/documents?doc=${d.id}`}
-                className="inline-flex min-h-touch-target items-center gap-1 rounded-small font-code text-label-large text-on-surface underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
-              >
-                <FileText aria-hidden className="size-3.5" />
-                {d.number}
-              </Link>
-            ))}
+              {drafts.map((d) => (
+                <Link
+                  key={d.id}
+                  href={`/documents?doc=${d.id}`}
+                  className="inline-flex min-h-touch-target items-center gap-1 rounded-small font-code text-label-large text-on-surface underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <FileText aria-hidden className="size-3.5" />
+                  {d.number}
+                </Link>
+              ))}
             </span>
           </div>
         ) : null}

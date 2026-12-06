@@ -196,7 +196,8 @@ async def list_moves(route_id: uuid.UUID, status_: str | None = Query(None, alia
     q = select(Move).where(col(Move.from_shop_id).in_(shop_ids or [uuid.uuid4()]))
     if status_:
         q = q.where(Move.status == status_)
-    rows = (await p.session.exec(q.order_by(Move.id).limit(500))).all()
+    # Newest van days first, so the 500-row cap drops old history, never the coming week's moves (the weekly figure).
+    rows = (await p.session.exec(q.order_by(col(Move.run_on).desc().nulls_first(), Move.id).limit(500))).all()
     return MovePage(items=await moves_out(p.session, route.distributor_id, rows))
 
 

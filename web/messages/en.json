@@ -511,7 +511,7 @@
     "drop": "Drop",
     "itemLine": "{qty} × {name}",
     "drafts": "Related drafts",
-    "confirmNote": "The driver and the owner confirm each stop in their apps; this page updates as they do.",
+    "confirmNote": "This is the plan the agent sent to the delivery app. A stop the van can't finish shows under Exceptions as soon as the driver reports it.",
     "status": {
       "pending": "Waiting",
       "awaiting_owner": "With the owner",
@@ -527,7 +527,8 @@
     "exceptionsTitle": "Exceptions",
     "exceptionLine": "{shop}: {reason}, {time}",
     "exceptionAfter": "{moved, plural, =0 {No moves go} one {# move goes} other {# moves go}} on the {date} van; {cancelled, plural, =0 {none cancelled} one {# cancelled, it would expire first} other {# cancelled, they would expire first}}",
-    "exceptionCancelled": "{cancelled, plural, =0 {Nothing to move} one {# move cancelled} other {# moves cancelled}}"
+    "exceptionCancelled": "{cancelled, plural, =0 {Nothing to move} one {# move cancelled} other {# moves cancelled}}",
+    "noRoute": "No route is assigned to you yet"
   },
   "settings": {
     "title": "Settings",
@@ -551,8 +552,8 @@
       "min_sell_days_d": "Never send stock with fewer days than this left at the receiving shop",
       "return_window_days": "Return window",
       "return_window_days_d": "We take stock back only until this many days before expiry",
-      "lead_days": "Days to the next van",
-      "lead_days_d": "How soon moved stock reaches the other shop",
+      "lead_days": "Planner's lead time",
+      "lead_days_d": "How many days the planner allows for moved stock to reach the other shop",
       "clearance_discount": "Clearance price",
       "clearance_discount_d": "What a shop pays another shop for clearance stock, as a share of our price",
       "rate_window_days": "Selling rate window",
@@ -600,6 +601,7 @@
       "answers_d": "Demo answers on the dashboard, tagged and never learned as an owner's habit",
       "reset": "Demo reset",
       "reset_d": "Puts the synthetic route back to its start"
-    }
+    },
+    "noRoute": "No route is assigned to you yet"
   }
 }

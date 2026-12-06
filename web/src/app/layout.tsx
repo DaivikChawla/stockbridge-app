@@ -29,8 +29,9 @@ const kalam = Kalam({ subsets: ["latin"], weight: "700", variable: "--font-kalam
 // The share image (opengraph-image.png, twitter-image.png) is design/brand/web/og.png. Share tags need absolute URLs:
 // NEXT_PUBLIC_SITE_URL when set, else the Vercel production domain (a preview URL may refuse scrapers), else Next's
 // own default (localhost in development).
+// A blank value counts as unset.
 const site =
-  process.env.NEXT_PUBLIC_SITE_URL ??
+  process.env.NEXT_PUBLIC_SITE_URL ||
   (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : undefined);
 
 export const metadata: Metadata = {

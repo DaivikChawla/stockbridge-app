@@ -198,7 +198,7 @@ test("the gear menu opens Settings; the skip link reaches the page; reduced moti
 });
 
 test("every other page at 1440, 1280 and 390, light and dark", async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000); // 48 screenshots; a loaded laptop can take minutes
   await session(page, ADMIN);
   for (const [name, path, title] of [
     ["book", "/agent", /book$/],

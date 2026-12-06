@@ -229,12 +229,13 @@ export function useRouteConsents(routeId: string | null, shopIds: string[], enab
   return useQuery({
     queryKey: [...qk.consents(routeId ?? ""), shopIds],
     enabled: !!routeId && enabled && shopIds.length > 0,
-    queryFn: async () =>
+    // The signal lets a live consent.changed cancel a read that started before it (it would come back stale).
+    queryFn: async ({ signal }) =>
       Object.fromEntries(
         await Promise.all(
           shopIds.map(async (id) => [
             id,
-            unwrap(await api.GET("/v1/shops/{shop_id}/consent-status", { params: { path: { shop_id: id } } })),
+            unwrap(await api.GET("/v1/shops/{shop_id}/consent-status", { params: { path: { shop_id: id } }, signal })),
           ]),
         ),
       ) as Record<string, ConsentStatus[]>,
@@ -260,8 +261,10 @@ export function useStopFailures(routeId: string | null) {
   return useQuery({
     queryKey: ["stop-failures", routeId ?? ""],
     enabled: !!routeId,
-    queryFn: async () => {
-      const page = unwrap(await api.GET("/v1/audit-events", { params: { query: { action: "stop.failed", limit: 50 } } }));
+    queryFn: async ({ signal }) => {
+      const page = unwrap(
+        await api.GET("/v1/audit-events", { params: { query: { action: "stop.failed", limit: 500 } }, signal }),
+      );
       return page.items.flatMap((a): StopFailure[] => {
         const d = a.detail as Record<string, unknown>;
         if (d.route_id !== routeId || typeof d.shop_id !== "string" || typeof d.run_on !== "string") return [];

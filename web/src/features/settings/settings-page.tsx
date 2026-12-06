@@ -41,17 +41,28 @@ export function SettingsPage() {
     <div className="mx-auto flex max-w-screen-2xl flex-col gap-6 pt-6">
       {/* The views stay a readable width; the heading lines up with every other page. */}
       <PageHead title={t("title")} subtitle={t("subtitle")} />
-      <Segmented label={t("show")} value={view} onChange={setView} options={views.map((v) => ({ value: v, label: t(`view.${v}`) }))} />
+      <Segmented
+        label={t("show")}
+        value={view}
+        onChange={setView}
+        options={views.map((v) => ({ value: v, label: t(`view.${v}`) }))}
+      />
       <div className="max-w-5xl">
-      {view === "policy" ? (
-        <PolicyView />
-      ) : view === "consent" ? (
-        <ConsentView routeId={a.routeId} />
-      ) : view === "people" ? (
-        <PeopleView />
-      ) : (
-        <SimulatedView />
-      )}
+        {view === "policy" ? (
+          <PolicyView />
+        ) : view === "consent" ? (
+          a.routeId ? (
+            <ConsentView routeId={a.routeId} />
+          ) : (
+            <Panel>
+              <EmptyState title={t("noRoute")} />
+            </Panel>
+          )
+        ) : view === "people" ? (
+          <PeopleView />
+        ) : (
+          <SimulatedView />
+        )}
       </div>
     </div>
   );
@@ -60,7 +71,12 @@ export function SettingsPage() {
 function PolicyView() {
   const t = useTranslations("settings");
   const d = useDistributor();
-  if (d.isError) return <Panel><ErrorState onRetry={() => void d.refetch()} /></Panel>;
+  if (d.isError)
+    return (
+      <Panel>
+        <ErrorState onRetry={() => void d.refetch()} />
+      </Panel>
+    );
   if (d.isPending) return <Skeleton className="h-96 w-full rounded-card" />;
   const policy = d.data.policy;
   return (
@@ -79,7 +95,10 @@ function PolicyView() {
         {POLICY.map(({ key, unit }) => {
           const v = policy[key] ?? 0;
           return (
-            <div key={key} className="flex items-baseline justify-between gap-6 border-t border-outline-variant px-5 py-4">
+            <div
+              key={key}
+              className="flex items-baseline justify-between gap-6 border-t border-outline-variant px-5 py-4"
+            >
               <div className="min-w-0">
                 <dt className="text-title-medium text-on-surface">{t(`p.${key}`)}</dt>
                 <dd className="mt-0.5 text-body-medium text-on-surface-variant">{t(`p.${key}_d`)}</dd>
@@ -91,7 +110,9 @@ function PolicyView() {
           );
         })}
       </dl>
-      <p className="border-t border-outline-variant px-5 py-3 text-body-small text-on-surface-variant">{t("policyNote")}</p>
+      <p className="border-t border-outline-variant px-5 py-3 text-body-small text-on-surface-variant">
+        {t("policyNote")}
+      </p>
     </Panel>
   );
 }
@@ -103,26 +124,48 @@ function ConsentView({ routeId }: { routeId: string | null }) {
   const ids = (shops.data ?? []).map((s) => s.id);
   const consents = useRouteConsents(routeId, ids, true);
   if (shops.isError || consents.isError)
-    return <Panel><ErrorState onRetry={() => void Promise.all([shops.refetch(), consents.refetch()])} /></Panel>;
-  if (shops.isPending || (ids.length > 0 && consents.isPending)) return <Skeleton className="h-96 w-full rounded-card" />;
-  if (ids.length === 0) return <Panel><EmptyState title={t("noShops")} /></Panel>;
+    return (
+      <Panel>
+        <ErrorState onRetry={() => void Promise.all([shops.refetch(), consents.refetch()])} />
+      </Panel>
+    );
+  if (shops.isPending || (ids.length > 0 && consents.isPending))
+    return <Skeleton className="h-96 w-full rounded-card" />;
+  if (ids.length === 0)
+    return (
+      <Panel>
+        <EmptyState title={t("noShops")} />
+      </Panel>
+    );
   return (
     <Panel aria-labelledby="consent-title">
       <PanelHeader id="consent-title" title={t("consentTitle")} subtitle={t("consentSub")} />
-      <div className="overflow-x-auto">
+      {/* A named, focusable scroller, so a keyboard user can reach the columns on a narrow screen. */}
+      <div
+        className="overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        role="region"
+        aria-labelledby="consent-title"
+        tabIndex={0}
+      >
         <table className="w-full min-w-[40rem] text-left">
           <thead>
             <tr className="border-t border-outline-variant text-title-small text-on-surface-variant">
-              <th scope="col" className="px-5 py-3 font-medium">{t("c.shop")}</th>
+              <th scope="col" className="px-5 py-3 font-medium">
+                {t("c.shop")}
+              </th>
               {KINDS.map((k) => (
-                <th key={k} scope="col" className="px-5 py-3 font-medium">{t(`c.${k}`)}</th>
+                <th key={k} scope="col" className="px-5 py-3 font-medium">
+                  {t(`c.${k}`)}
+                </th>
               ))}
             </tr>
           </thead>
           <tbody>
             {(shops.data ?? []).map((s) => (
               <tr key={s.id} className="border-t border-outline-variant align-top">
-                <th scope="row" className="px-5 py-3 text-title-small text-on-surface">{s.name}</th>
+                <th scope="row" className="px-5 py-3 text-title-small text-on-surface">
+                  {s.name}
+                </th>
                 {KINDS.map((k) => (
                   <td key={k} className="px-5 py-3">
                     <ConsentCell status={consents.data?.[s.id]?.find((c) => c.kind === k)} locale={locale} />
@@ -133,7 +176,9 @@ function ConsentView({ routeId }: { routeId: string | null }) {
           </tbody>
         </table>
       </div>
-      <p className="border-t border-outline-variant px-5 py-3 text-body-small text-on-surface-variant">{t("consentNote")}</p>
+      <p className="border-t border-outline-variant px-5 py-3 text-body-small text-on-surface-variant">
+        {t("consentNote")}
+      </p>
     </Panel>
   );
 }
@@ -143,9 +188,15 @@ function ConsentCell({ status, locale }: { status?: ConsentStatus; locale: Local
   const live = !!status?.live;
   const Icon: LucideIcon = live ? CircleCheck : CircleMinus;
   return (
-    <span className={`inline-flex items-center gap-1.5 text-body-medium ${live ? "text-on-surface" : "text-on-surface-variant"}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 text-body-medium ${live ? "text-on-surface" : "text-on-surface-variant"}`}
+    >
       <Icon aria-hidden className={`size-4 shrink-0 ${live ? "text-success" : ""}`} />
-      {live && status?.since ? t("c.given", { date: shortDate(istDay(status.since), locale) }) : live ? t("c.givenNoDate") : t("c.notGiven")}
+      {live && status?.since
+        ? t("c.given", { date: shortDate(istDay(status.since), locale) })
+        : live
+          ? t("c.givenNoDate")
+          : t("c.notGiven")}
     </span>
   );
 }
@@ -153,15 +204,25 @@ function ConsentCell({ status, locale }: { status?: ConsentStatus; locale: Local
 function PeopleView() {
   const t = useTranslations("settings");
   const users = useUsers(true);
-  if (users.isError) return <Panel><ErrorState onRetry={() => void users.refetch()} /></Panel>;
+  if (users.isError)
+    return (
+      <Panel>
+        <ErrorState onRetry={() => void users.refetch()} />
+      </Panel>
+    );
   if (users.isPending) return <Skeleton className="h-96 w-full rounded-card" />;
-  const list = [...users.data].sort((x, y) => ROLES.indexOf(x.role) - ROLES.indexOf(y.role) || x.name.localeCompare(y.name));
+  const list = [...users.data].sort(
+    (x, y) => ROLES.indexOf(x.role) - ROLES.indexOf(y.role) || x.name.localeCompare(y.name),
+  );
   return (
     <Panel aria-labelledby="people-title">
       <PanelHeader id="people-title" title={t("peopleTitle")} subtitle={t("peopleSub")} />
       <ul className="flex flex-col">
         {list.map((u) => (
-          <li key={u.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-outline-variant px-5 py-3">
+          <li
+            key={u.id}
+            className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-outline-variant px-5 py-3"
+          >
             <span className="text-title-small text-on-surface">{u.name}</span>
             <span className="text-body-medium text-on-surface-variant">
               {t(`role.${u.role}`)}
@@ -184,11 +245,18 @@ function SimulatedView() {
         id="sim-title"
         title={t("simTitle")}
         subtitle={t("simSub")}
-        action={<Tag icon={FlaskConical} className="shrink-0 border-dashed">{tc("simulated")}</Tag>}
+        action={
+          <Tag icon={FlaskConical} className="shrink-0 border-dashed">
+            {tc("simulated")}
+          </Tag>
+        }
       />
       <ul className="flex flex-col">
         {SIMULATED.map((k) => (
-          <li key={k} className="flex flex-col gap-1 border-t border-outline-variant px-5 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+          <li
+            key={k}
+            className="flex flex-col gap-1 border-t border-outline-variant px-5 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6"
+          >
             <span className="text-title-small text-on-surface">{t(`sim.${k}`)}</span>
             <span className="text-body-medium text-on-surface-variant sm:text-right">{t(`sim.${k}_d`)}</span>
           </li>

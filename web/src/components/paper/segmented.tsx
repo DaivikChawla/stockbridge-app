@@ -48,7 +48,7 @@ export function Segmented<T extends string>({
               className={cn(
                 "inline-flex h-touch-target shrink-0 items-center gap-2 px-4 text-label-large whitespace-nowrap outline-none transition-colors duration-(--sb-duration-short) focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                 i > 0 && "border-l border-outline",
-                on ? "bg-primary text-on-primary" : "text-on-surface hover:bg-on-surface/8",
+                on ? "bg-primary text-on-primary focus-visible:ring-on-primary" : "text-on-surface hover:bg-on-surface/8",
               )}
             >
               {o.label}
