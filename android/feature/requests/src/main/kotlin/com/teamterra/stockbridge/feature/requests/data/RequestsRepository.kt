@@ -187,16 +187,32 @@ class RequestsRepository(
         }
     }
 
-    /** Reads the waiting offers again. A held offer with a newer version (closed meanwhile) is kept as it is. */
-    suspend fun refresh(): Boolean {
+    /**
+     * Reads the waiting offers again. A held offer with a newer version (closed meanwhile) is kept as it is, so a
+     * just-answered offer stays under "Answered just now". With [full] (the stream resynced: the server's state is
+     * the truth, for example after a demo reset) only what the server lists is kept, plus answers still in the outbox.
+     */
+    suspend fun refresh(full: Boolean = false): Boolean {
         val shop = held.value.shopId ?: return false
         return when (val r = api.list(shop)) {
             is ApiResult.Ok -> {
                 held.update { h ->
                     if (h.shopId != shop) return@update h
                     val fresh = r.value.items.associateBy { it.id }
-                    val kept = h.offers.filter { (id, old) -> fresh[id]?.let { old.version > it.version } ?: (old.status != "pending") }
+                    val kept =
+                        h.offers.filter { (id, old) ->
+                            fresh[id]?.let { old.version > it.version } ?: (!full && old.status != "pending")
+                        }
                     h.copy(load = InboxLoad.Ready, offers = fresh + kept, savedAt = clock())
+                }
+                if (full) {
+                    val ids = held.value.offers.keys
+                    val session = tokens.current()
+                    val waiting =
+                        local.value.keys
+                            .filter { it !in ids && session != null && outbox.pendingFor(session, RequestsApi.answerPath(it)) != null }
+                            .toSet()
+                    local.update { m -> m.filterKeys { it in ids || it in waiting } }
                 }
                 persist()
                 true
@@ -266,7 +282,7 @@ class RequestsRepository(
     // ---------------------------------------------------------------- live stream
 
     override suspend fun load(target: StreamTarget, headSeq: Int) {
-        if (target is StreamTarget.Shop && target.shopId == held.value.shopId) refresh()
+        if (target is StreamTarget.Shop && target.shopId == held.value.shopId) refresh(full = true)
     }
 
     override suspend fun apply(event: EventOut) {

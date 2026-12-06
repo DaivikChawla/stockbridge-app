@@ -29,6 +29,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * This phone's FCM token on the server, for the signed-in login (prompt 13's `/v1/devices`).
@@ -49,6 +51,9 @@ constructor(
     @param:ApplicationScope private val scope: CoroutineScope
 ) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Sign-in and a new FCM token can arrive together: one registration call at a time. */
+    private val lock = Mutex()
 
     fun start() {
         if (!PushSetup.configured) return
@@ -71,7 +76,7 @@ constructor(
         scope.launch { tokens.current()?.takeIf(::pushed)?.let { register(it, token) } }
     }
 
-    private suspend fun register(session: StoredSession, token: String) {
+    private suspend fun register(session: StoredSession, token: String) = lock.withLock {
         val result =
             safeApiCall<DeviceOut> {
                 client.post("${session.baseUrl}/v1/devices") {
@@ -84,8 +89,8 @@ constructor(
         if (result is ApiResult.Ok) prefs.edit { putString(key(session), result.value.id) }
     }
 
-    private suspend fun unregister(session: StoredSession) {
-        val id = prefs.getString(key(session), null) ?: return
+    private suspend fun unregister(session: StoredSession) = lock.withLock {
+        val id = prefs.getString(key(session), null) ?: return@withLock
         safeApiCall<Unit> {
             client.delete("${session.baseUrl}/v1/devices/$id") {
                 header(HttpHeaders.Authorization, "Bearer ${session.token}")

@@ -100,7 +100,8 @@ private fun HistoryRow(o: Offer, docs: List<DocumentOut>, openDocument: (String)
                     color = StockbridgeTheme.colors.inkSoft
                 )
             }
-            if (o.simulated) SimulatedTag()
+            // An answer or a draft that came from the dashboard's demo panel, not from an owner.
+            if (o.simulated || docs.any { it.simulated }) SimulatedTag()
             if (o.status == OfferStatus.Accepted || o.status == OfferStatus.Partial) {
                 if (docs.isEmpty()) {
                     Text(

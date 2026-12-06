@@ -214,7 +214,9 @@ fun StockChit(o: Offer, n: Int, answered: LocalAnswer?) {
                     heading()
                 }
             )
-            Text(stringResource(R.string.chit_draft), style = MaterialTheme.typography.bodyMedium, color = colors.inkSoft)
+            if (answered == null) {
+                Text(stringResource(R.string.chit_draft), style = MaterialTheme.typography.bodyMedium, color = colors.inkSoft)
+            }
             HorizontalDivider(Modifier.padding(vertical = spacing.m), color = colors.rule)
             Row(verticalAlignment = Alignment.Top) {
                 o.itemId?.let(::packPhoto)?.let {

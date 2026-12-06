@@ -83,6 +83,26 @@ async def test_device_registration(seeded, client, login):
         assert len((await s.exec(select(DeviceToken))).all()) == 1
 
 
+@pytest.mark.db
+async def test_a_token_registered_meanwhile_is_a_refresh_not_an_error(seeded, client, login, monkeypatch):
+    # Sign-in and FCM's onNewToken can post the same new token together (task 22). Here the second request's
+    # look-up misses the row the first one just wrote, so its insert collides: it must answer 200, not 500.
+    import sqlalchemy
+
+    import app.api.devices as devices
+
+    h = await login(BANSAL_OWNER)
+    first = await client.post("/v1/devices", headers=h, json={"token": tok("race"), "app": "shop"})
+    assert first.status_code == 201
+    real = devices.select
+    misses = iter([True])
+    monkeypatch.setattr(devices, "select", lambda *a: real(*a).where(sqlalchemy.false()) if next(misses, False) else real(*a))
+    second = await client.post("/v1/devices", headers=h, json={"token": tok("race"), "app": "shop"})
+    assert second.status_code == 200 and second.json()["id"] == first.json()["id"]
+    async with sessionmaker()() as s:
+        assert len((await s.exec(select(DeviceToken).where(DeviceToken.token == tok("race")))).all()) == 1
+
+
 async def _register(client, login) -> None:
     for phone, name, app in ((BANSAL_OWNER, "bansal", "shop"), (SHARMA_OWNER, "sharma", "shop"),
                              (DRIVER, "driver", "delivery"), (CAFE_HELPER, "cafe", "shop")):

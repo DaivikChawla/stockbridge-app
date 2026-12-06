@@ -342,6 +342,40 @@ class RequestsRepositoryTest {
     }
 
     @Test
+    fun aResyncDropsAnswersTheServerNoLongerHas() = runTest {
+        // A demo reset: the answered offer is gone on the server. A plain refresh keeps it under "Answered just now";
+        // a resync (the stream's snapshot) follows the server.
+        server["r1"] = request("r1")
+        val repo = repository()
+        runCurrent()
+        repo.answer(owner, repo.state().offers.getValue("r1"), 12)
+        dao.rows.value = dao.rows.value.map { it.copy(state = OutboxState.Sent) }
+        server["r1"] = request("r1", status = "accepted", version = 2).copy(acceptedQty = 12)
+        repo.refresh()
+        runCurrent()
+        assertTrue("r1" in repo.state().local)
+        server.clear()
+        repo.load(com.teamterra.stockbridge.core.network.realtime.StreamTarget.Shop("shop-1"), 0)
+        runCurrent()
+        assertTrue(repo.state().offers.isEmpty())
+        assertTrue(repo.state().local.isEmpty())
+    }
+
+    @Test
+    fun aResyncKeepsAnAnswerStillWaitingToBeSent() = runTest {
+        server["r1"] = request("r1")
+        val repo = repository()
+        runCurrent()
+        offline = true
+        repo.answer(owner, repo.state().offers.getValue("r1"), 12)
+        offline = false
+        server.clear()
+        repo.load(com.teamterra.stockbridge.core.network.realtime.StreamTarget.Shop("shop-1"), 0)
+        runCurrent()
+        assertEquals(12, repo.state().local.getValue("r1").acceptedQty)
+    }
+
+    @Test
     fun aReceiverNeverHoldsTheGiversNumbers() {
         // Whatever extra the server sends, a take offer reads only its own whitelisted params.
         val leaky =
