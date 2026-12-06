@@ -42,7 +42,7 @@ export function SettingsPage() {
       {/* The views stay a readable width; the heading lines up with every other page. */}
       <PageHead title={t("title")} subtitle={t("subtitle")} />
       <Segmented label={t("show")} value={view} onChange={setView} options={views.map((v) => ({ value: v, label: t(`view.${v}`) }))} />
-      <div className="max-w-4xl">
+      <div className="max-w-5xl">
       {view === "policy" ? (
         <PolicyView />
       ) : view === "consent" ? (

@@ -163,15 +163,21 @@ function StopRow({ stop, shop, docsByMove }: { stop: StopOut; shop: string; docs
   const drafts = items.flatMap((i) => (i.move_id ? (docsByMove.get(i.move_id) ?? []) : []));
   const reason = stop.fail_reason && REASONS.has(stop.fail_reason) ? stop.fail_reason : stop.fail_reason ? "other" : null;
   return (
-    <li className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-4 gap-y-2 border-t border-outline-variant px-5 py-4 md:grid-cols-[2.5rem_minmax(0,1fr)_auto]">
+    <li className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-4 gap-y-2 border-t border-outline-variant px-5 py-4">
       <span aria-hidden className="font-wide text-headline-small font-extrabold text-on-surface tabular-figures">
         {stop.seq}
       </span>
       <div className="flex min-w-0 flex-col gap-1.5">
-        <h3 className="text-title-medium text-on-surface">
-          <span className="sr-only">{t("stopNumber", { n: stop.seq })} </span>
-          {shop}
-        </h3>
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h3 className="text-title-medium text-on-surface">
+            <span className="sr-only">{t("stopNumber", { n: stop.seq })} </span>
+            {shop}
+          </h3>
+          <p className={cn("flex items-center gap-1.5 self-center text-label-large", tone)}>
+            <StatusIcon aria-hidden className="size-4" />
+            {t(`status.${key}`)}
+          </p>
+        </div>
         <p className="flex items-center gap-1.5 text-label-large text-on-surface">
           <ActionIcon aria-hidden className="size-4" />
           {pickup ? t("pickUp") : t("drop")}
@@ -207,10 +213,6 @@ function StopRow({ stop, shop, docsByMove }: { stop: StopOut; shop: string; docs
           </div>
         ) : null}
       </div>
-      <p className={cn("col-start-2 flex items-center gap-1.5 text-label-large md:col-start-3 md:row-start-1 md:justify-end", tone)}>
-        <StatusIcon aria-hidden className="size-4" />
-        {t(`status.${key}`)}
-      </p>
     </li>
   );
 }

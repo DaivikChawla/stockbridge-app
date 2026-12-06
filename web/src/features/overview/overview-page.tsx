@@ -238,13 +238,12 @@ function RefusalCard({ twin, locale }: { twin: RouteTwinOut; locale: Locale }) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={dashboardSprings.effectsDefault}
-      className="flex items-start gap-4 rounded-card bg-info-container p-5 text-on-info-container"
+      // The refusal as the carbon claim slip it becomes (design v2): a dashed carbon edge on white, not a tinted banner.
+      className="flex items-start gap-4 rounded-card border-2 border-dashed border-carbon bg-surface-container-lowest p-5 text-on-surface"
     >
-      <span className="flex size-12 shrink-0 items-center justify-center rounded-medium bg-info text-on-info">
-        <Ban aria-hidden className="size-6" />
-      </span>
+      <Ban aria-hidden className="mt-0.5 size-6 shrink-0 text-carbon" />
       <div className="min-w-0">
-        <h2 className="text-title-large">{t("overview.refusalTitle", { days: lot.days_to_expiry })}</h2>
+        <h2 className="text-title-large text-carbon">{t("overview.refusalTitle", { days: lot.days_to_expiry })}</h2>
         <p className="mt-1 text-body-large">
           {t("overview.refusalBody", {
             item: `${lot.item_name} ${lot.pack}`,
@@ -254,7 +253,7 @@ function RefusalCard({ twin, locale }: { twin: RouteTwinOut; locale: Locale }) {
             date: shortDate(lot.expiry_on, locale),
           })}
         </p>
-        <p className="mt-1 text-body-medium">{t("overview.refusalWhy")}</p>
+        <p className="mt-1 text-body-medium text-on-surface-variant">{t("overview.refusalWhy")}</p>
       </div>
     </motion.section>
   );

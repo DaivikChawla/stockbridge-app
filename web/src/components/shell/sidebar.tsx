@@ -33,7 +33,7 @@ export function Sidebar() {
         {MAIN_NAV.map((n) => (
           <NavItem key={n.href} item={n} />
         ))}
-        <div className="mt-auto px-4 pb-1">
+        <div className="mt-6 px-4 pb-1">
           <p className="text-label-medium text-on-surface-variant md:sr-only xl:not-sr-only">{t("more")}</p>
         </div>
         {MORE_NAV.map((n) => (
