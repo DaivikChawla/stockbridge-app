@@ -89,6 +89,23 @@ class PushHandlersTest {
     }
 
     @Test
+    fun aLoginChangedWhileReadingShowsNothingOfTheOldShop() = runTest {
+        val tokens = FakeTokenStore(owner)
+        val handler =
+            PushHandler(
+                tokens,
+                offerOf = {
+                    tokens.save(owner.copy(userId = "user-2", token = "other"))
+                    ApiResult.Ok(offer)
+                },
+                textOf = { ApiResult.Ok(words) },
+                timeoutMs = 50
+            )
+        assertEquals(PushOutcome.Dropped, handler.handle(push()))
+        assertEquals(false, handler.sameLogin(owner))
+    }
+
+    @Test
     fun aSlowServerGivesAPlainNote() = runTest {
         assertEquals(PushOutcome.GenericOffer("r1", "shop-1"), handler(owner, slow = true).handle(push()))
     }

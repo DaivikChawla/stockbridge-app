@@ -16,6 +16,23 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-06 18:10 · p22 shop approvals inbox · Parv's Mac (Claude Code, autopilot A)
+**Branch / PR:** p22-shop-approvals-inbox · #PRNUM (open, not merged)
+**Done:**
+- **Requests tab** (`android/feature/requests`): the inbox (waiting offers, "Answered just now", a "plan changed" line when the agent withdraws or cuts an offer, offline and saved-at states, a notification card asked in context), the **stock chit** per `design/v2/final/boards/shop-offer.png` (pack photo, lot code, fate tag, From/To with "A nearby shop on your route", You pay / You get / credit note, the red-hand line "All 13 sell by Thu 31 Dec at your pace", van day, Simulated tag), the big stepper (Only N) with a button that rewrites itself, Decline with optional reason chips, the rubber stamp, Listen (TTS of the server's own words), **Recent offers** with answers, reasons and drafts, and the **draft PDF** drawn on the phone.
+- **Answers go through the outbox first** under the login that saw the offer, one per offer, idempotent; offline they wait as "Saved on this phone. Sending." and survive a restart; a closed or cut-down offer is refused as "This offer changed".
+- **Push** (`app-shop/.../push`): FCM data messages, the summary in the owner's language read from the server (5 s cap, plain note otherwise), Approve and Decline from the shade on Android 12+ bound to the exact login (server, user, token digest, shop) and owner role, with unlock required; helpers get tap-only notifications; deep links `stockbridge://shop/{shop}/requests/{id}` and `/sales/{id}` open only for the signed-in shop. Firebase starts by hand from a **git-ignored** `google-services.json` (no plugin; CI builds with push off). Device registration on sign-in and token change, deleted with the old login on sign-out.
+- **API (additive, migration 0007):** `GET /v1/requests/{id}`, `status=all`, decline `reason`, `RequestOut.decline_reason` and `document_ids`, giver fields dropped from take offers, 409 after the deadline; `POST /v1/devices` turns a concurrent duplicate into a refresh (found live on the emulator). Contract and clients regenerated.
+- **p18 notes:** outbox pending count per account, sign-out clears only the refused token, stream backoff kept after a failing handler.
+- **Live check on the emulator** against a local API and throwaway Postgres: sign-in, inbox, Only 8 saved as `partial`, a real FCM push with actions, Approve from the shade saved as `accepted`, offline Decline (No space) sent on reconnect, the invoice draft opened. Screens: `docs/screens/android/shop/p22/` (light and dark).
+
+**Not done / next step:** S24 checks (HUMAN): two-device run and recording, One UI lock-screen actions, haptics. For task 24: retry device registration on reconnect, keep a cold-start deep link across rotation during onboarding, the delivery app's push (task 25).
+**Decisions:** ADR-029 (Firebase without the plugin, outbox-first answers, actions bound to the login, privacy by whitelist).
+**Gates:** backend ruff ✓, pytest 323 ✓ (local throwaway Postgres) · android spotlessCheck lint testDebugUnitTest assembleDebug ✓ (also built without the Firebase file) · web lint, typecheck, vitest 46, build ✓ · reviewed by agy ✓, codex ✓ (3 P0 fixed) (decision in docs/reviews/2026-12-06-p22-pr-decision.md)
+**Blockers / questions for Daivik:** migration 0007 is not applied to the shared Supabase; apply it when this merges. The S24 build needs `google-services.json` on the building machine (secrets folder).
+
+---
+
 ## 2026-12-06 13:42 · p30 dashboard polish, shell, sign-in, delivery and Settings · Daivik's Mac (Claude Code, autopilot W)
 **Branch / PR:** p30-dashboard-polish · #67
 **Done:**

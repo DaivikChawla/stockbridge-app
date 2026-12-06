@@ -16,6 +16,8 @@ import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.feature.counter.data.AlertTicket
 import com.teamterra.stockbridge.shop.MainActivity
 import com.teamterra.stockbridge.shop.R
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * What a notification action may answer: the offer, the count shown, and the login (server, user, token digest,
@@ -54,6 +56,14 @@ data class OfferTicket(val alert: AlertTicket, val requestId: String, val qty: I
 class OfferNotifier(private val context: Context) {
     private val manager = NotificationManagerCompat.from(context)
 
+    /** Posting and the sign-out cleanup take turns, so a late push can't land after the old login's notices go. */
+    private val lock = Mutex()
+
+    suspend fun <T> posting(block: suspend () -> T): T = lock.withLock { block() }
+
+    /** Every notification of the signed-out login goes. */
+    suspend fun clearAll() = lock.withLock { manager.cancelAll() }
+
     fun createChannels() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val system = context.getSystemService(NotificationManager::class.java) ?: return
@@ -79,7 +89,7 @@ class OfferNotifier(private val context: Context) {
             builder.addAction(action(ticket, OfferActionReceiver.APPROVE, R.string.notif_approve))
             builder.addAction(action(ticket, OfferActionReceiver.DECLINE, R.string.notif_decline))
         }
-        post(requestId.hashCode(), builder)
+        post(requestId, builder)
     }
 
     /** No details could be read in time: a plain note; opening the app shows the offer. */
@@ -87,14 +97,14 @@ class OfferNotifier(private val context: Context) {
         val builder =
             base(CHANNEL_OFFERS, context.getString(R.string.notif_offer_title), context.getString(R.string.notif_offer_body))
                 .setContentIntent(open(link(shopId, "requests", requestId), requestId.hashCode()))
-        post(requestId.hashCode(), builder)
+        post(requestId, builder)
     }
 
     fun showBill(saleId: String, shopId: String) {
         val builder =
             base(CHANNEL_BILLS, context.getString(R.string.notif_bill_title), context.getString(R.string.notif_bill_body))
                 .setContentIntent(open(link(shopId, "sales", saleId), saleId.hashCode()))
-        post(saleId.hashCode(), builder)
+        post("sale:$saleId", builder)
     }
 
     /**
@@ -102,16 +112,16 @@ class OfferNotifier(private val context: Context) {
      * "offer closed" cancel that the answer itself triggers can't remove it.
      */
     fun showResult(requestId: String, shopId: String, text: String) {
-        manager.cancel(requestId.hashCode())
+        manager.cancel(requestId, ID)
         val builder =
             base(CHANNEL_OFFERS, text, null)
                 .setContentIntent(open(link(shopId, "requests", requestId), requestId.hashCode()))
                 .setOnlyAlertOnce(true)
                 .setTimeoutAfter(RESULT_TIMEOUT_MS)
-        post("result:$requestId".hashCode(), builder)
+        post("result:$requestId", builder)
     }
 
-    fun cancel(requestId: String) = manager.cancel(requestId.hashCode())
+    fun cancel(requestId: String) = manager.cancel(requestId, ID)
 
     private fun base(channel: String, title: String, body: String?) = NotificationCompat
         .Builder(context, channel)
@@ -122,11 +132,12 @@ class OfferNotifier(private val context: Context) {
         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
         .setAutoCancel(true)
 
-    private fun post(id: Int, builder: NotificationCompat.Builder) {
+    /** Tagged with the full id (no hash), so two offers never share a notification. */
+    private fun post(tag: String, builder: NotificationCompat.Builder) {
         val allowed =
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        if (allowed) manager.notify(id, builder.build())
+        if (allowed) manager.notify(tag, ID, builder.build())
     }
 
     private fun open(uri: Uri, code: Int): PendingIntent = PendingIntent.getActivity(
@@ -136,9 +147,17 @@ class OfferNotifier(private val context: Context) {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
-    /** Each (offer, action) has its own request code, so two offers' buttons never share an intent. */
+    /**
+     * Each (offer, action) has its own data URI with the full offer id, so two offers' buttons are never the same
+     * PendingIntent (a request-code hash alone could collide and swap the extras).
+     */
     private fun action(ticket: OfferTicket, which: String, label: Int): NotificationCompat.Action {
-        val intent = ticket.into(Intent(context, OfferActionReceiver::class.java).setAction(which))
+        val intent =
+            ticket.into(
+                Intent(context, OfferActionReceiver::class.java)
+                    .setAction(which)
+                    .setData(Uri.parse("stockbridge-action://offer/${Uri.encode(ticket.requestId)}"))
+            )
         val pending =
             PendingIntent.getBroadcast(
                 context,
@@ -157,6 +176,9 @@ class OfferNotifier(private val context: Context) {
         const val CHANNEL_OFFERS = "offers"
         const val CHANNEL_BILLS = "bills"
         private const val RESULT_TIMEOUT_MS = 60_000L
+
+        /** One id for all; the tag (the full offer or sale id) tells notifications apart. */
+        private const val ID = 1
 
         fun link(shopId: String, kind: String, id: String): Uri = Uri.parse("stockbridge://shop/$shopId/$kind/$id")
     }

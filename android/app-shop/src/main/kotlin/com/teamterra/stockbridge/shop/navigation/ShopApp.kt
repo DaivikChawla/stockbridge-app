@@ -99,9 +99,19 @@ private fun MainShell(shell: ShellViewModel, link: DeepLink?, onLinkOpened: () -
     LaunchedEffect(link) {
         val l = link ?: return@LaunchedEffect
         if (links.allowed(l)) {
-            when (l.kind) {
-                DeepLink.Kind.Offer -> nav.navigate(OfferDetail(l.id)) { launchSingleTop = true }
-                DeepLink.Kind.Bill -> nav.navigate(BillDetail(l.id)) { launchSingleTop = true }
+            // Not launchSingleTop: that would reuse an open offer's screen (and its ViewModel) for another offer.
+            // The same offer already on top is left as it is.
+            val top = nav.currentBackStackEntry
+            val open =
+                when (l.kind) {
+                    DeepLink.Kind.Offer -> top?.destination?.hasRoute<OfferDetail>() == true && top.toRoute<OfferDetail>().requestId == l.id
+                    DeepLink.Kind.Bill -> top?.destination?.hasRoute<BillDetail>() == true && top.toRoute<BillDetail>().saleId == l.id
+                }
+            if (!open) {
+                when (l.kind) {
+                    DeepLink.Kind.Offer -> nav.navigate(OfferDetail(l.id))
+                    DeepLink.Kind.Bill -> nav.navigate(BillDetail(l.id))
+                }
             }
         }
         onLinkOpened()

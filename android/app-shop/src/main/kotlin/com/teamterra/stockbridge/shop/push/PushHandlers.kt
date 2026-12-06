@@ -66,6 +66,8 @@ class PushHandler(
 
                     else -> {
                         val (offer, text) = details
+                        // The reads took time: if the login changed meanwhile, show nothing of the old shop's offer.
+                        if (!sameLogin(session)) return PushOutcome.Dropped
                         val owner = RequestsRepository.isOwner(session)
                         val ticket = AlertTicket.of(session)?.takeIf { owner && it.shopId == shop }?.let { OfferTicket(it, id, offer.qty) }
                         PushOutcome.Offer(id, shop, offer.item, text, ticket)
@@ -78,6 +80,12 @@ class PushHandler(
             else -> PushOutcome.Silent
         }
     }
+
+    /** Still signed in as exactly [session] (server, user, token, shop)? Checked again right before posting. */
+    suspend fun sameLogin(session: StoredSession): Boolean = tokens.current()?.let { AlertTicket.of(it) } == AlertTicket.of(session)
+
+    /** The login a push was handled for, so the service can check it again just before the notification goes up. */
+    suspend fun current(): StoredSession? = tokens.current()
 
     companion object {
         /** High-priority FCM gives the handler about 10 s; the rest is margin. */

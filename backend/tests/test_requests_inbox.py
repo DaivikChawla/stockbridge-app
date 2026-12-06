@@ -95,8 +95,11 @@ async def test_documents_come_with_the_answered_request(seeded, client, login):
         async with sessionmaker()() as s:
             for did in body["document_ids"]:
                 d = await s.get(Document, did)
-                assert r.shop_id in (d.shop_id, d.counterparty_shop_id)
+                # Only drafts issued to this shop: a receiver never gets the giver's credit note or clearance bill
+                # (that PDF names the giving shop).
+                assert d.shop_id == r.shop_id
                 if r.kind == "take":
+                    assert d.type == "invoice"
                     assert d.move_id == r.move_id
     every = [d for r in await h.requests_of(cid) if r.status == "accepted"
              for d in (await client.get(f"/v1/requests/{r.id}",

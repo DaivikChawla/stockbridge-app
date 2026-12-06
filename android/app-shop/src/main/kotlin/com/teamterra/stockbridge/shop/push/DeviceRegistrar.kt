@@ -1,7 +1,6 @@
 package com.teamterra.stockbridge.shop.push
 
 import android.content.Context
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import com.google.firebase.messaging.FirebaseMessaging
 import com.teamterra.stockbridge.core.data.di.ApplicationScope
@@ -48,7 +47,8 @@ constructor(
     @param:ApplicationContext private val context: Context,
     private val client: HttpClient,
     private val tokens: TokenStore,
-    @param:ApplicationScope private val scope: CoroutineScope
+    @param:ApplicationScope private val scope: CoroutineScope,
+    private val notifier: OfferNotifier
 ) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -64,7 +64,7 @@ constructor(
                 last = now
                 if (before != null && (now == null || now.userId != before.userId || now.baseUrl != before.baseUrl)) {
                     // The old login's notifications go at once, before the (maybe slow) server call.
-                    NotificationManagerCompat.from(context).cancelAll()
+                    notifier.clearAll()
                     unregister(before)
                 }
                 if (now != null && pushed(now)) fcmToken()?.let { register(now, it) }

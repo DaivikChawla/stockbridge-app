@@ -285,7 +285,10 @@ class RequestsRepository(
     // ---------------------------------------------------------------- live stream
 
     override suspend fun load(target: StreamTarget, headSeq: Int) {
-        if (target is StreamTarget.Shop && target.shopId == held.value.shopId) refresh(full = true)
+        // A failed read must fail the snapshot, so the stream keeps its old cursor and retries (no missed offers).
+        if (target is StreamTarget.Shop && target.shopId == held.value.shopId && !refresh(full = true)) {
+            throw java.io.IOException("requests snapshot failed")
+        }
     }
 
     override suspend fun apply(event: EventOut) {

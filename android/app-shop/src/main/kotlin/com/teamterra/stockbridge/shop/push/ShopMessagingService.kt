@@ -26,7 +26,16 @@ class ShopMessagingService : FirebaseMessagingService() {
 
     /** Runs on FCM's own background thread, which may block until it returns (about 10 s for high priority). */
     override fun onMessageReceived(message: RemoteMessage) {
-        when (val out = runBlocking { handler.handle(message.data) }) {
+        runBlocking {
+            val session = handler.current() ?: return@runBlocking
+            val out = handler.handle(message.data)
+            // Under the notifier's lock, with the login checked once more: a sign-out's cleanup can't run in between.
+            notifier.posting { if (handler.sameLogin(session)) show(out) }
+        }
+    }
+
+    private fun show(out: PushOutcome) {
+        when (out) {
             is PushOutcome.Offer -> notifier.showOffer(out.requestId, out.shopId, out.title, out.body, out.ticket)
             is PushOutcome.GenericOffer -> notifier.showGenericOffer(out.requestId, out.shopId)
             is PushOutcome.Bill -> notifier.showBill(out.saleId, out.shopId)

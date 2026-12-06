@@ -167,8 +167,9 @@ async def requests_out(session: AsyncSession, rows: Sequence[AskRow]) -> list[Re
 
 
 async def _request_documents(session: AsyncSession, rows: Sequence[AskRow]) -> dict[uuid.UUID, list[uuid.UUID]]:
-    """Each request's drafts: a take's move; a give's moves of the same round and lot. Only drafts the asked shop is
-    a party to (a receiver never gets the giver's credit note)."""
+    """Each request's drafts: a take's move; a give's moves of the same round and lot. Only drafts issued to the
+    asked shop itself (`shop_id`): a receiver gets its invoice, never the giver's credit note or clearance bill, whose
+    PDF names the giving shop (task 22 review)."""
     answered = [r for r in rows if r.status in ("accepted", "partial")]
     if not answered:
         return {}
@@ -188,7 +189,7 @@ async def _request_documents(session: AsyncSession, rows: Sequence[AskRow]) -> d
         else:
             mine = [m for m, pid, lot in moves if pid == r.proposal_id and lot == r.lot_id]
         out[r.id] = [d.id for m in mine for d in by_move.get(m, [])
-                     if r.shop_id in (d.shop_id, d.counterparty_shop_id)]
+                     if d.shop_id == r.shop_id]
     return out
 
 
