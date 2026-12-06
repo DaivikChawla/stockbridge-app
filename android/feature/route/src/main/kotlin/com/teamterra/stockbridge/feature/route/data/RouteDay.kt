@@ -174,10 +174,13 @@ object RouteOrder {
             val change =
                 when {
                     was == null -> StopChange.New
+
                     was.second.items.sumOf { it.qty } != s.items.sumOf { it.qty } ->
                         StopChange.Count((carried[key] as? StopChange.Count)?.before ?: was.second.items.sumOf { it.qty })
+
                     was.first != i || was.second.items.map { it.moveId to it.qty } != s.items.map { it.moveId to it.qty } ->
                         StopChange.Moved
+
                     else -> carried[key]
                 }
             if (change != null) out[key] = change

@@ -30,7 +30,9 @@ class RouteOrderTest {
     @Test
     fun mapPinsCarryTheListNumbersInTheSameOrder() {
         val day = RouteOrder.day(Plans.plan(stops = Plans.default().shuffled(java.util.Random(4))))
-        val pins = StockbridgeJson.parseToJsonElement(MapFeatures.pins(day, selectedKey = "verma:pick_up")).jsonObject["features"]!!.jsonArray
+        val pins = StockbridgeJson.parseToJsonElement(
+            MapFeatures.pins(day, selectedKey = "verma:pick_up")
+        ).jsonObject["features"]!!.jsonArray
         val labels = pins.map { (it.jsonObject["properties"] as JsonObject)[MapFeatures.PROP_LABEL]!!.jsonPrimitive.content }
         assertEquals(listOf("1", "2", "3", "4"), labels)
         val states = pins.map { (it.jsonObject["properties"] as JsonObject)[MapFeatures.PROP_STATE]!!.jsonPrimitive.content }

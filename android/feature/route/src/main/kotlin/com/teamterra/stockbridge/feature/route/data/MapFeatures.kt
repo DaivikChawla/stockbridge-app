@@ -64,14 +64,15 @@ object MapFeatures {
         else -> STATE_LATER
     }
 
-    private fun point(lng: Double, lat: Double, props: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit): JsonObject = buildJsonObject {
-        put("type", "Feature")
-        putJsonObject("properties", props)
-        putJsonObject("geometry") {
-            put("type", "Point")
-            put("coordinates", pair(lng, lat))
+    private fun point(lng: Double, lat: Double, props: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit): JsonObject =
+        buildJsonObject {
+            put("type", "Feature")
+            putJsonObject("properties", props)
+            putJsonObject("geometry") {
+                put("type", "Point")
+                put("coordinates", pair(lng, lat))
+            }
         }
-    }
 
     private fun pair(lng: Double, lat: Double) = buildJsonArray {
         add(kotlinx.serialization.json.JsonPrimitive(lng))

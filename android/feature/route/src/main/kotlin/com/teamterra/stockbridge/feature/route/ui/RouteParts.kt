@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -36,6 +37,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
@@ -56,18 +58,20 @@ import java.util.Locale
 
 /** Route 4 · Friday: the route's short name (before its comma) and the van day's weekday. */
 @Composable
-fun routeTitle(routeName: String, runOn: String): String = stringResource(R.string.rt_title, routeName.substringBefore(", "), weekday(runOn))
+fun routeTitle(routeName: String, runOn: String): String =
+    stringResource(R.string.rt_title, routeName.substringBefore(", "), weekday(runOn, LocalConfiguration.current.locales[0]))
 
 /** The part of the route's name after its comma ("Jayanagar to JP Nagar"), and the date. */
 @Composable
 fun routeSubtitle(routeName: String, runOn: String): String {
     val area = routeName.substringAfter(", ", "")
-    val date = runCatching { LocalDate.parse(runOn).format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())) }.getOrDefault(runOn)
+    val locale = LocalConfiguration.current.locales[0]
+    val date = runCatching { LocalDate.parse(runOn).format(DateTimeFormatter.ofPattern("d MMM", locale)) }.getOrDefault(runOn)
     return if (area.isBlank()) date else stringResource(R.string.rt_day_and_date, area, date)
 }
 
-fun weekday(runOn: String): String =
-    runCatching { LocalDate.parse(runOn).dayOfWeek.getDisplayName(JTextStyle.FULL, Locale.getDefault()) }.getOrDefault(runOn)
+fun weekday(runOn: String, locale: Locale): String =
+    runCatching { LocalDate.parse(runOn).dayOfWeek.getDisplayName(JTextStyle.FULL, locale) }.getOrDefault(runOn)
 
 /** The stop's number in a ruled square, the same number as its pin on the map. */
 @Composable
@@ -93,7 +97,13 @@ fun actionLine(visit: Visit): String = stringResource(R.string.rt_line, actionWo
 @Composable
 fun actionWord(action: StopAction): String = stringResource(if (action == StopAction.PickUp) R.string.rt_pick_up else R.string.rt_drop)
 
-fun actionIcon(action: StopAction): Int = if (action == StopAction.PickUp) DsR.drawable.sb_ic_arrow_upward else DsR.drawable.sb_ic_arrow_downward
+fun actionIcon(action: StopAction): Int = if (action ==
+    StopAction.PickUp
+) {
+    DsR.drawable.sb_ic_arrow_upward
+} else {
+    DsR.drawable.sb_ic_arrow_downward
+}
 
 @Composable
 private fun itemsText(visit: Visit): String {
@@ -106,19 +116,51 @@ private fun itemsText(visit: Visit): String {
 @Composable
 fun VisitTag(visit: Visit, modifier: Modifier = Modifier) {
     when {
-        visit.progress == StopProgress.Done -> StatusTag(stringResource(R.string.rt_tag_done), TagTone.Success, DsR.drawable.sb_ic_check_circle, modifier)
-        visit.progress == StopProgress.Skipped -> StatusTag(stringResource(R.string.rt_tag_skipped), TagTone.Neutral, DsR.drawable.sb_ic_remove, modifier)
+        visit.progress == StopProgress.Done -> StatusTag(
+            stringResource(R.string.rt_tag_done),
+            TagTone.Success,
+            DsR.drawable.sb_ic_check_circle,
+            modifier
+        )
+
+        visit.progress == StopProgress.Skipped -> StatusTag(
+            stringResource(R.string.rt_tag_skipped),
+            TagTone.Neutral,
+            DsR.drawable.sb_ic_remove,
+            modifier
+        )
+
         visit.change is StopChange.New -> StatusTag(stringResource(R.string.rt_tag_new), TagTone.Warning, DsR.drawable.sb_ic_add, modifier)
+
         visit.change != null -> StatusTag(stringResource(R.string.rt_tag_changed), TagTone.Warning, DsR.drawable.sb_ic_sync, modifier)
-        visit.progress == StopProgress.Retry -> StatusTag(stringResource(R.string.rt_tag_retry), TagTone.Warning, DsR.drawable.sb_ic_schedule, modifier)
-        visit.progress == StopProgress.Next -> StatusTag(stringResource(R.string.rt_tag_next), TagTone.Info, DsR.drawable.sb_ic_chevron_right, modifier)
+
+        visit.progress == StopProgress.Retry -> StatusTag(
+            stringResource(R.string.rt_tag_retry),
+            TagTone.Warning,
+            DsR.drawable.sb_ic_schedule,
+            modifier
+        )
+
+        visit.progress == StopProgress.Next -> StatusTag(
+            stringResource(R.string.rt_tag_next),
+            TagTone.Info,
+            DsR.drawable.sb_ic_chevron_right,
+            modifier
+        )
+
         else -> StatusTag(stringResource(R.string.rt_tag_later), TagTone.Neutral, DsR.drawable.sb_ic_schedule, modifier)
     }
 }
 
 /** One stop in the list: number, shop, action and items, status. The stop to go to now sits on a kraft tint. */
 @Composable
-fun VisitRow(visit: Visit, highlighted: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = { VisitTag(visit) }) {
+fun VisitRow(
+    visit: Visit,
+    highlighted: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit = { VisitTag(visit) }
+) {
     val spacing = StockbridgeTheme.spacing
     val finished = visit.progress == StopProgress.Done || visit.progress == StopProgress.Skipped
     val a11y =
@@ -134,8 +176,14 @@ fun VisitRow(visit: Visit, highlighted: Boolean, onClick: () -> Unit, modifier: 
         shape = StockbridgeShapeTokens.card,
         color = if (highlighted) StockbridgeTheme.colors.kraft else StockbridgeTheme.colors.card,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(if (highlighted) TILE_BORDER else 1.dp, if (highlighted) MaterialTheme.colorScheme.onSurface else StockbridgeTheme.colors.rule),
-        modifier = modifier.fillMaxWidth().heightIn(min = StockbridgeTheme.spacing.touchTarget).clearAndSetSemantics { contentDescription = a11y }
+        border = BorderStroke(
+            if (highlighted) TILE_BORDER else 1.dp,
+            if (highlighted) MaterialTheme.colorScheme.onSurface else StockbridgeTheme.colors.rule
+        ),
+        modifier = modifier.fillMaxWidth().heightIn(min = StockbridgeTheme.spacing.touchTarget).clearAndSetSemantics {
+            contentDescription =
+                a11y
+        }
     ) {
         Row(
             Modifier.padding(horizontal = spacing.m, vertical = spacing.m),
@@ -221,10 +269,20 @@ fun ChangedSlip(version: Int, changed: Int, onSeen: () -> Unit, modifier: Modifi
         onClick = onSeen,
         modifier = modifier.fillMaxWidth()
     ) {
-        Row(Modifier.padding(spacing.l), horizontalArrangement = Arrangement.spacedBy(spacing.m), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.padding(spacing.l),
+            horizontalArrangement = Arrangement.spacedBy(spacing.m),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Icon(painterResource(DsR.drawable.sb_ic_sync), contentDescription = null)
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.rt_changed_title, version), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                Text(
+                    stringResource(R.string.rt_changed_title, version),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.semantics {
+                        heading()
+                    }
+                )
                 Text(pluralStringResource(R.plurals.rt_changed_body, changed, changed), style = MaterialTheme.typography.bodyMedium)
             }
             Text(stringResource(R.string.rt_got_it), style = MaterialTheme.typography.labelLarge)
@@ -237,8 +295,9 @@ fun ChangedSlip(version: Int, changed: Int, onSeen: () -> Unit, modifier: Modifi
  * message if there is none.
  */
 fun navigateTo(context: Context, visit: Visit, noAppText: String) {
-    val google = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=${visit.lat},${visit.lng}")).setPackage(GOOGLE_MAPS)
-    val any = Intent(Intent.ACTION_VIEW, Uri.parse("geo:${visit.lat},${visit.lng}?q=${visit.lat},${visit.lng}(${Uri.encode(visit.shopName)})"))
+    val google = Intent(Intent.ACTION_VIEW, "google.navigation:q=${visit.lat},${visit.lng}".toUri()).setPackage(GOOGLE_MAPS)
+    val any =
+        Intent(Intent.ACTION_VIEW, "geo:${visit.lat},${visit.lng}?q=${visit.lat},${visit.lng}(${Uri.encode(visit.shopName)})".toUri())
     for (intent in listOf(google, any)) {
         try {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

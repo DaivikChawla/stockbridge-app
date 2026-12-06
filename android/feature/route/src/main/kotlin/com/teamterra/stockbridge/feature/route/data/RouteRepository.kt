@@ -155,7 +155,18 @@ class RouteRepository(
 
                 r is ApiResult.Failure && r.error.isNoPlan() -> {
                     applied = ticket
-                    held.update { it.copy(state = it.state.copy(load = RouteLoad.Ready, plan = null, changes = emptyMap(), fromCache = false, newVersion = null, savedAt = clock())) }
+                    held.update {
+                        it.copy(
+                            state = it.state.copy(
+                                load = RouteLoad.Ready,
+                                plan = null,
+                                changes = emptyMap(),
+                                fromCache = false,
+                                newVersion = null,
+                                savedAt = clock()
+                            )
+                        )
+                    }
                     persist(null)
                     true
                 }
@@ -186,7 +197,12 @@ class RouteRepository(
                     h.state.copy(
                         load = RouteLoad.Ready,
                         plan = plan,
-                        changes = changes.filterKeys { k -> plan.stops.any { RouteOrder.visitKey(it.shopId, it.action) == k && it.status != "done" } },
+                        changes = changes.filterKeys { k ->
+                            plan.stops.any {
+                                RouteOrder.visitKey(it.shopId, it.action) == k &&
+                                    it.status != "done"
+                            }
+                        },
                         savedAt = clock(),
                         fromCache = false,
                         newVersion = if (newer) plan.version else h.state.newVersion.takeIf { old?.runOn == plan.runOn }

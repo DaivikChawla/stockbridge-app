@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.EmptyState
 import com.teamterra.stockbridge.core.designsystem.component.ErrorState
 import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
@@ -38,7 +39,6 @@ import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
-import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.ui.ConnectionStatus
 import com.teamterra.stockbridge.feature.route.R
 import com.teamterra.stockbridge.feature.route.data.RouteDay
@@ -72,7 +72,9 @@ fun TodayContent(
         bottomBar = {
             if (day != null && day.visits.isNotEmpty()) {
                 val current = day.current
-                Column(Modifier.navigationBarsPadding().padding(start = LedgerMargin.contentStart, end = spacing.gutter, bottom = spacing.l)) {
+                Column(
+                    Modifier.navigationBarsPadding().padding(start = LedgerMargin.contentStart, end = spacing.gutter, bottom = spacing.l)
+                ) {
                     StockbridgeButton(
                         text = when {
                             current == null -> stringResource(R.string.rt_see_map)
@@ -110,10 +112,26 @@ private fun Header(day: RouteDay?, menu: @Composable () -> Unit) {
     Row(verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
             if (day != null) {
-                Text(routeTitle(day.routeName, day.runOn), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-                Text(routeSubtitle(day.routeName, day.runOn), style = MaterialTheme.typography.bodyLarge, color = StockbridgeTheme.colors.inkSoft)
+                Text(
+                    routeTitle(day.routeName, day.runOn),
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.semantics {
+                        heading()
+                    }
+                )
+                Text(
+                    routeSubtitle(day.routeName, day.runOn),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = StockbridgeTheme.colors.inkSoft
+                )
             } else {
-                Text(stringResource(R.string.rt_map_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+                Text(
+                    stringResource(R.string.rt_map_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.semantics {
+                        heading()
+                    }
+                )
             }
         }
         menu()
@@ -126,16 +144,44 @@ private fun ColumnScope.Body(ui: RouteUi, day: RouteDay?, onOpenStop: (String) -
     val route = ui.route
     when {
         day == null && route.load == RouteLoad.Loading -> LoadingState()
+
         day == null && route.load == RouteLoad.Failed ->
-            ErrorState(stringResource(R.string.rt_load_failed_title), stringResource(R.string.rt_load_failed_body), onRetry = onRetry.takeUnless { ui.refreshing })
-        day == null -> EmptyState(stringResource(R.string.rt_no_plan_title), stringResource(R.string.rt_no_plan_body), icon = DsR.drawable.sb_ic_inventory_2)
-        day.visits.isEmpty() -> EmptyState(stringResource(R.string.rt_no_stops_title), stringResource(R.string.rt_no_stops_body), icon = DsR.drawable.sb_ic_inventory_2)
+            ErrorState(
+                stringResource(R.string.rt_load_failed_title),
+                stringResource(R.string.rt_load_failed_body),
+                onRetry = onRetry.takeUnless {
+                    ui.refreshing
+                }
+            )
+
+        day == null -> EmptyState(
+            stringResource(R.string.rt_no_plan_title),
+            stringResource(R.string.rt_no_plan_body),
+            icon = DsR.drawable.sb_ic_inventory_2
+        )
+
+        day.visits.isEmpty() -> EmptyState(
+            stringResource(R.string.rt_no_stops_title),
+            stringResource(R.string.rt_no_stops_body),
+            icon = DsR.drawable.sb_ic_inventory_2
+        )
+
         else -> {
             route.newVersion?.let { ChangedSlip(it, day.changedCount, onChangeSeen) }
             Summary(day)
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(stringResource(R.string.rt_stops_in_order), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
-                Text(stringResource(R.string.rt_progress, day.summary.done, day.summary.stops), style = MaterialTheme.typography.bodyMedium.tabularFigures(), color = StockbridgeTheme.colors.inkSoft)
+                Text(
+                    stringResource(R.string.rt_stops_in_order),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f).semantics {
+                        heading()
+                    }
+                )
+                Text(
+                    stringResource(R.string.rt_progress, day.summary.done, day.summary.stops),
+                    style = MaterialTheme.typography.bodyMedium.tabularFigures(),
+                    color = StockbridgeTheme.colors.inkSoft
+                )
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.onSurface)
             val focus = day.current?.key

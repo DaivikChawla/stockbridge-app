@@ -44,13 +44,13 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.ButtonKind
 import com.teamterra.stockbridge.core.designsystem.component.EmptyState
 import com.teamterra.stockbridge.core.designsystem.component.ErrorState
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
-import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.ui.ConnectionStatus
 import com.teamterra.stockbridge.core.ui.SbTopBar
@@ -130,10 +130,23 @@ fun RouteContent(
         sheetContent = {
             when {
                 day == null && ui.route.load == RouteLoad.Loading -> LoadingState(Modifier.padding(spacing.l))
+
                 day == null && ui.route.load == RouteLoad.Failed ->
-                    ErrorState(stringResource(R.string.rt_load_failed_title), stringResource(R.string.rt_load_failed_body), Modifier.padding(spacing.l), onRetry)
+                    ErrorState(
+                        stringResource(R.string.rt_load_failed_title),
+                        stringResource(R.string.rt_load_failed_body),
+                        Modifier.padding(spacing.l),
+                        onRetry
+                    )
+
                 day == null || day.visits.isEmpty() ->
-                    EmptyState(stringResource(R.string.rt_no_plan_title), stringResource(R.string.rt_no_plan_body), Modifier.padding(spacing.l), DsR.drawable.sb_ic_inventory_2)
+                    EmptyState(
+                        stringResource(R.string.rt_no_plan_title),
+                        stringResource(R.string.rt_no_plan_body),
+                        Modifier.padding(spacing.l),
+                        DsR.drawable.sb_ic_inventory_2
+                    )
+
                 else -> StopSheet(ui, day, onSelect, onOpenStop, onNavigate, onChangeSeen)
             }
         }
@@ -150,21 +163,36 @@ fun RouteContent(
                 )
             }
             Column(Modifier.align(Alignment.TopStart).padding(spacing.m), verticalArrangement = Arrangement.spacedBy(spacing.s)) {
-                if (!location.granted && !location.dismissed) LocationCard(location.asked, onAllowLocation, onLocationSettings, onDismissLocation)
+                if (!location.granted &&
+                    !location.dismissed
+                ) {
+                    LocationCard(location.asked, onAllowLocation, onLocationSettings, onDismissLocation)
+                }
             }
             Surface(
                 color = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = spacing.s, bottom = SHEET_PEEK + spacing.xs)
             ) {
-                Text(stringResource(R.string.rt_osm_credit), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = spacing.xs))
+                Text(
+                    stringResource(R.string.rt_osm_credit),
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(horizontal = spacing.xs)
+                )
             }
         }
     }
 }
 
 @Composable
-private fun StopSheet(ui: RouteUi, day: RouteDay, onSelect: (String?) -> Unit, onOpenStop: (String) -> Unit, onNavigate: (Visit) -> Unit, onChangeSeen: () -> Unit) {
+private fun StopSheet(
+    ui: RouteUi,
+    day: RouteDay,
+    onSelect: (String?) -> Unit,
+    onOpenStop: (String) -> Unit,
+    onNavigate: (Visit) -> Unit,
+    onChangeSeen: () -> Unit
+) {
     val spacing = StockbridgeTheme.spacing
     val list = rememberLazyListState()
     val focus = ui.focusKey
@@ -184,8 +212,18 @@ private fun StopSheet(ui: RouteUi, day: RouteDay, onSelect: (String?) -> Unit, o
                 ui.route.newVersion?.let { ChangedSlip(it, day.changedCount, onChangeSeen) }
                 day.visit(focus ?: "")?.let { FocusCard(it, onOpenStop, onNavigate) }
                 Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = spacing.s)) {
-                    Text(stringResource(R.string.rt_stops_in_order), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
-                    Text(stringResource(R.string.rt_progress, day.summary.done, day.summary.stops), style = MaterialTheme.typography.bodyMedium, color = StockbridgeTheme.colors.inkSoft)
+                    Text(
+                        stringResource(R.string.rt_stops_in_order),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f).semantics {
+                            heading()
+                        }
+                    )
+                    Text(
+                        stringResource(R.string.rt_progress, day.summary.done, day.summary.stops),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = StockbridgeTheme.colors.inkSoft
+                    )
                 }
             }
         }
@@ -211,7 +249,9 @@ private fun FocusCard(visit: Visit, onOpenStop: (String) -> Unit, onNavigate: (V
         Box(Modifier.padding(vertical = spacing.s)) { ActionText(visit, muted = false) }
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
             StockbridgeButton(stringResource(R.string.rt_navigate), { onNavigate(visit) }, Modifier.weight(1f).heightIn(min = MAIN_BUTTON))
-            StockbridgeButton(stringResource(R.string.rt_open_stop), { onOpenStop(visit.key) }, Modifier.weight(1f).heightIn(min = MAIN_BUTTON), kind = ButtonKind.Outlined)
+            StockbridgeButton(stringResource(R.string.rt_open_stop), {
+                onOpenStop(visit.key)
+            }, Modifier.weight(1f).heightIn(min = MAIN_BUTTON), kind = ButtonKind.Outlined)
         }
     }
 }
@@ -221,7 +261,13 @@ private fun FocusCard(visit: Visit, onOpenStop: (String) -> Unit, onNavigate: (V
 private fun LocationCard(asked: Boolean, onAllow: () -> Unit, onSettings: () -> Unit, onDismiss: () -> Unit) {
     val spacing = StockbridgeTheme.spacing
     PaperChit(Modifier.padding(end = spacing.xxxl)) {
-        Text(stringResource(R.string.rt_location_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Text(
+            stringResource(R.string.rt_location_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics {
+                heading()
+            }
+        )
         Text(
             stringResource(if (asked) R.string.rt_location_off else R.string.rt_location_body),
             style = MaterialTheme.typography.bodyMedium,

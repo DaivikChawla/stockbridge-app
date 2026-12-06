@@ -43,8 +43,12 @@ data class RouteUi(
 @HiltViewModel
 class RouteViewModel
 @Inject
-constructor(private val repo: RouteRepository, private val sessions: Sessions, realtime: RealtimeRepository, network: NetworkMonitor) :
-    ViewModel() {
+constructor(
+    private val repo: RouteRepository,
+    private val sessions: Sessions,
+    realtime: RealtimeRepository,
+    network: NetworkMonitor
+) : ViewModel() {
     private val selected = MutableStateFlow<String?>(null)
     private val refreshing = MutableStateFlow(false)
 
@@ -115,6 +119,7 @@ constructor(private val sessions: Sessions) : ViewModel() {
             when (val r = sessions.verifyOtp(request.phone, code.trim(), request.baseUrl)) {
                 // The session flow moves the app on.
                 is ApiResult.Ok -> state.value = SignInUi()
+
                 is ApiResult.Failure -> fail(r.error.toSignIn(code = true), request)
             }
         }

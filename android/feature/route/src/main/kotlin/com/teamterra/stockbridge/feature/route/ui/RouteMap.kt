@@ -146,7 +146,9 @@ fun RouteMap(
             map.uiSettings.isTiltGesturesEnabled = false
             map.addOnMapClickListener { point ->
                 val screen = map.projection.toScreenLocation(point)
-                val hit = map.queryRenderedFeatures(screen, PINS, LABELS).firstNotNullOfOrNull { it.getStringProperty(MapFeatures.PROP_KEY) }
+                val hit = map.queryRenderedFeatures(screen, PINS, LABELS).firstNotNullOfOrNull {
+                    it.getStringProperty(MapFeatures.PROP_KEY)
+                }
                 hit?.let { pin(it) }
                 hit != null
             }
@@ -178,7 +180,13 @@ fun RouteMap(
     // Load the style for the theme; on each load add the sources and layers again.
     LaunchedEffect(styleTick, dark) {
         val map = holder.map ?: return@LaunchedEffect
-        val url = if (failedOver) Tiles.FALLBACK else if (dark) Tiles.DARK else Tiles.LIGHT
+        val url = if (failedOver) {
+            Tiles.FALLBACK
+        } else if (dark) {
+            Tiles.DARK
+        } else {
+            Tiles.LIGHT
+        }
         if (holder.styleUrl == url && holder.style != null) return@LaunchedEffect
         holder.styleUrl = url
         holder.style = null
@@ -241,7 +249,9 @@ private fun fit(map: MapLibreMap, day: RouteDay, edge: Float, bottom: Float) {
     val points = MapFeatures.bounds(day).filter { (lat, lng) -> lat != 0.0 || lng != 0.0 }
     when {
         points.isEmpty() -> Unit
+
         points.size == 1 -> map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(points[0].first, points[0].second), SINGLE_ZOOM))
+
         else -> {
             val bounds = LatLngBounds.Builder().apply { points.forEach { include(LatLng(it.first, it.second)) } }.build()
             map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, edge.toInt(), edge.toInt(), edge.toInt(), (bottom + edge).toInt()))
@@ -260,7 +270,9 @@ private fun addLayers(style: Style, colors: PinColors) {
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND)
         )
     )
-    style.addLayer(CircleLayer(DEPOT, SRC_DEPOT).withProperties(PropertyFactory.circleRadius(DEPOT_RADIUS), PropertyFactory.circleStrokeWidth(STROKE)))
+    style.addLayer(
+        CircleLayer(DEPOT, SRC_DEPOT).withProperties(PropertyFactory.circleRadius(DEPOT_RADIUS), PropertyFactory.circleStrokeWidth(STROKE))
+    )
     style.addLayer(CircleLayer(PINS, SRC_PINS).withProperties(PropertyFactory.circleStrokeWidth(STROKE)))
     style.addLayer(
         SymbolLayer(LABELS, SRC_PINS).withProperties(

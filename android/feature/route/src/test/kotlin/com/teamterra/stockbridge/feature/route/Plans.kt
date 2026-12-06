@@ -30,17 +30,18 @@ object Plans {
         documents = papers
     )
 
-    fun plan(version: Int = 1, runOn: String = "2026-12-11", stops: List<DeliveryStop> = default(), id: String = "plan-$runOn-$version") = DeliveryPlanOut(
-        planId = id,
-        routeId = "route-1",
-        routeName = "Route 4, Jayanagar to JP Nagar",
-        runOn = runOn,
-        version = version,
-        depotLat = 12.8985,
-        depotLng = 77.57,
-        synthetic = true,
-        stops = stops
-    )
+    fun plan(version: Int = 1, runOn: String = "2026-12-11", stops: List<DeliveryStop> = default(), id: String = "plan-$runOn-$version") =
+        DeliveryPlanOut(
+            planId = id,
+            routeId = "route-1",
+            routeName = "Route 4, Jayanagar to JP Nagar",
+            runOn = runOn,
+            version = version,
+            depotLat = 12.8985,
+            depotLng = 77.57,
+            synthetic = true,
+            stops = stops
+        )
 
     fun default() = listOf(
         stop(1, "sharma", "pick_up", 9, papers = listOf(DeliveryDocument("d1", "credit_note", "CN-101"))),

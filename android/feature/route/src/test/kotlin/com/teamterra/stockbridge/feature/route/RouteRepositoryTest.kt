@@ -63,7 +63,10 @@ class RouteRepositoryTest {
     }
 
     private val base = "https://api.test"
-    private val driver = testSession(base, userId = "imran").copy(role = "DELIVERY_PARTNER", shopIds = emptyList(), routeIds = listOf("route-1"))
+    private val driver = testSession(
+        base,
+        userId = "imran"
+    ).copy(role = "DELIVERY_PARTNER", shopIds = emptyList(), routeIds = listOf("route-1"))
     private val tokens = FakeTokenStore(driver)
     private val cache = Cache()
 
@@ -71,9 +74,15 @@ class RouteRepositoryTest {
     private val answers = ArrayDeque<suspend () -> Pair<HttpStatusCode, String>>()
     var calls = 0
 
-    private fun respondPlan(plan: DeliveryPlanOut) = answers.addLast { HttpStatusCode.OK to StockbridgeJson.encodeToString(DeliveryPlanOut.serializer(), plan) }
+    private fun respondPlan(plan: DeliveryPlanOut) = answers.addLast {
+        HttpStatusCode.OK to
+            StockbridgeJson.encodeToString(DeliveryPlanOut.serializer(), plan)
+    }
 
-    private fun respondStatus(code: HttpStatusCode) = answers.addLast { code to """{"type":"about:blank","title":"x","status":${code.value},"code":"not_found"}""" }
+    private fun respondStatus(code: HttpStatusCode) = answers.addLast {
+        code to
+            """{"type":"about:blank","title":"x","status":${code.value},"code":"not_found"}"""
+    }
 
     private fun api(): RouteApi {
         val engine =
@@ -162,7 +171,15 @@ class RouteRepositoryTest {
         val v2 =
             Plans.plan(
                 2,
-                stops = Plans.default().map { if (it.shopId == "sharma") it.copy(id = "new", items = it.items.map { i -> i.copy(qty = 13) }) else it }
+                stops = Plans.default().map {
+                    if (it.shopId ==
+                        "sharma"
+                    ) {
+                        it.copy(id = "new", items = it.items.map { i -> i.copy(qty = 13) })
+                    } else {
+                        it
+                    }
+                }
             )
         respondPlan(v2)
         repo.apply(event(EventType.ROUTE_UPDATED))

@@ -9,7 +9,7 @@
     <string name="rt_no_route_body">Ask the office to give you a route, then sign in again.</string>
 
     <!-- Today -->
-    <string name="rt_title">%1$s · %2$s</string>
+    <string name="rt_title" translatable="false">%1$s · %2$s</string>
     <string name="rt_stops_in_order">Stops in order</string>
     <string name="rt_progress">%1$d of %2$d done</string>
     <plurals name="rt_stops">
@@ -44,7 +44,7 @@
     <string name="rt_load_failed_body">Check the connection and try again.</string>
     <string name="rt_try_again">Try again</string>
     <string name="rt_saved_at">Saved on this phone at %1$s</string>
-    <string name="rt_day_and_date">%1$s, %2$s</string>
+    <string name="rt_day_and_date" translatable="false">%1$s, %2$s</string>
 
     <!-- Live change -->
     <string name="rt_changed_title">Route v%1$d is in</string>
@@ -66,15 +66,15 @@
     <!-- A visit -->
     <string name="rt_pick_up">Pick up</string>
     <string name="rt_drop">Drop</string>
-    <string name="rt_line">%1$s %2$s</string>
-    <string name="rt_item">%1$d %2$s</string>
-    <string name="rt_item_sep">, </string>
+    <string name="rt_line" translatable="false">%1$s %2$s</string>
+    <string name="rt_item" translatable="false">%1$d %2$s</string>
+    <string name="rt_item_sep" translatable="false">, </string>
     <string name="rt_row_a11y">Stop %1$d, %2$s. %3$s. %4$s</string>
 
     <!-- Map and list -->
     <string name="rt_map_title">Today\'s route</string>
     <string name="rt_map_a11y">Map of today\'s route with %1$d numbered stops. The same stops are in the list below.</string>
-    <string name="rt_osm_credit">© OpenStreetMap contributors</string>
+    <string name="rt_osm_credit" translatable="false">© OpenStreetMap contributors</string>
     <string name="rt_navigate">Navigate</string>
     <string name="rt_open_stop">Open stop</string>
     <string name="rt_no_maps_app">No maps app on this phone. The address is %1$s.</string>

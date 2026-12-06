@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.EmptyState
 import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
@@ -35,7 +36,6 @@ import com.teamterra.stockbridge.core.designsystem.component.LotCode
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
-import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.ui.SbTopBar
@@ -73,7 +73,11 @@ fun StopContent(ui: RouteUi, visitKey: String, onBack: () -> Unit, onNavigate: (
                 StockbridgeButton(
                     stringResource(R.string.rt_navigate),
                     { onNavigate(visit) },
-                    Modifier.navigationBarsPadding().padding(start = LedgerMargin.contentStart, end = spacing.gutter, bottom = spacing.l).fillMaxWidth().heightIn(min = MAIN_BUTTON)
+                    Modifier.navigationBarsPadding().padding(
+                        start = LedgerMargin.contentStart,
+                        end = spacing.gutter,
+                        bottom = spacing.l
+                    ).fillMaxWidth().heightIn(min = MAIN_BUTTON)
                 )
             }
         }
@@ -89,9 +93,15 @@ fun StopContent(ui: RouteUi, visitKey: String, onBack: () -> Unit, onNavigate: (
         ) {
             when {
                 visit != null -> StopBody(visit)
+
                 ui.route.load == RouteLoad.Loading -> LoadingState()
+
                 else -> {
-                    EmptyState(stringResource(R.string.rt_stop_gone_title), stringResource(R.string.rt_stop_gone_body), icon = DsR.drawable.sb_ic_info)
+                    EmptyState(
+                        stringResource(R.string.rt_stop_gone_title),
+                        stringResource(R.string.rt_stop_gone_body),
+                        icon = DsR.drawable.sb_ic_info
+                    )
                     StockbridgeButton(stringResource(R.string.rt_back_to_route), onBack, Modifier.fillMaxWidth())
                 }
             }
@@ -133,23 +143,43 @@ private fun StopBody(visit: Visit) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     Text(item.name, style = MaterialTheme.typography.titleMedium)
                     item.batchCode?.let { LotCode(stringResource(R.string.rt_batch, it)) }
-                    item.expiryOn?.let { Text(stringResource(R.string.rt_use_by, shortDate(it)), style = MaterialTheme.typography.bodyMedium, color = StockbridgeTheme.colors.inkSoft) }
+                    item.expiryOn?.let {
+                        Text(
+                            stringResource(R.string.rt_use_by, shortDate(it)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = StockbridgeTheme.colors.inkSoft
+                        )
+                    }
                 }
             }
         }
     }
-    Text(stringResource(R.string.rt_papers_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+    Text(
+        stringResource(R.string.rt_papers_title),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.semantics {
+            heading()
+        }
+    )
     if (visit.papers.isEmpty()) {
         Text(stringResource(R.string.rt_papers_none), style = MaterialTheme.typography.bodyMedium, color = StockbridgeTheme.colors.inkSoft)
     } else {
         PaperChit {
             visit.papers.forEachIndexed { i, p ->
                 if (i > 0) HorizontalDivider(color = StockbridgeTheme.colors.rule, modifier = Modifier.padding(vertical = spacing.s))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.m), modifier = Modifier.heightIn(min = spacing.touchTarget)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.m),
+                    modifier = Modifier.heightIn(min = spacing.touchTarget)
+                ) {
                     Icon(painterResource(DsR.drawable.sb_ic_description), contentDescription = null)
                     Column(Modifier.weight(1f)) {
                         Text(paperText(p), style = MaterialTheme.typography.titleSmall)
-                        Text(stringResource(R.string.rt_draft_note), style = MaterialTheme.typography.bodySmall, color = StockbridgeTheme.colors.inkSoft)
+                        Text(
+                            stringResource(R.string.rt_draft_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = StockbridgeTheme.colors.inkSoft
+                        )
                     }
                 }
             }

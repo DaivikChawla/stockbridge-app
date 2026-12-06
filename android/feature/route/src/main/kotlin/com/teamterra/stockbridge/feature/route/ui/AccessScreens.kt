@@ -17,7 +17,13 @@ import com.teamterra.stockbridge.feature.route.data.RouteAccess
 @Composable
 fun DeliverySignIn(vm: DeliverySignInViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    SignInScreen(ui = ui, onSend = vm::requestCode, onVerify = vm::verifyCode, onChangeNumber = vm::changeNumber, body = stringResource(R.string.rt_signin_body))
+    SignInScreen(
+        ui = ui,
+        onSend = vm::requestCode,
+        onVerify = vm::verifyCode,
+        onChangeNumber = vm::changeNumber,
+        body = stringResource(R.string.rt_signin_body)
+    )
 }
 
 /** Signed in, but this app can't show a route: another role, or no route assigned. One way out: sign out. */
