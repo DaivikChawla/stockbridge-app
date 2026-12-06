@@ -69,29 +69,23 @@ constructor(private val api: BooksApi, private val shops: ShopApi, private val t
             if (state.value.order == null) state.update { it.copy(load = ReorderLoad.Loading) }
             val shop = (shops.shop(shopId) as? ApiResult.Ok)?.value
             val today = LocalDate.now(ShopZone)
-            val open =
-                if (fresh) {
-                    null
-                } else {
-                    (api.reorders(shopId) as? ApiResult.Ok)?.value?.items?.firstOrNull {
-                        it.status in OPEN && LocalDate.parse(it.forOn).isAfter(today)
-                    }
-                }
+            // The list is read first, every time. If it can't be read, nothing new is made: a fresh suggestion over
+            // an order whose answer was lost could be sent again.
+            val listed = (api.reorders(shopId) as? ApiResult.Ok)?.value?.items
+            if (listed == null || shop == null) {
+                state.update { it.copy(load = if (it.order != null) ReorderLoad.Ready else ReorderLoad.Failed) }
+                return@launch
+            }
+            val ahead = listed.filter { LocalDate.parse(it.forOn).isAfter(today) }
             // One order per van day: if it already went (even from a tap whose answer was lost), show that receipt.
-            val alreadySent =
-                if (fresh) {
-                    null
-                } else {
-                    (api.reorders(shopId) as? ApiResult.Ok)?.value?.items?.firstOrNull {
-                        it.status == SENT && LocalDate.parse(it.forOn).isAfter(today)
-                    }
-                }
-            if (open == null && alreadySent != null && shop != null) {
+            val alreadySent = ahead.firstOrNull { it.status == SENT }
+            if (alreadySent != null) {
                 state.update { it.copy(load = ReorderLoad.Ready, suggestion = alreadySent, shop = shop, sent = alreadySent) }
                 return@launch
             }
+            val open = if (fresh) null else ahead.firstOrNull { it.status in OPEN }
             val suggestion = open ?: (api.newReorder(shopId, UUID.randomUUID().toString()) as? ApiResult.Ok)?.value
-            if (suggestion == null || shop == null) {
+            if (suggestion == null) {
                 state.update { it.copy(load = if (it.order != null) ReorderLoad.Ready else ReorderLoad.Failed) }
                 return@launch
             }
@@ -142,8 +136,9 @@ constructor(private val api: BooksApi, private val shops: ShopApi, private val t
     private fun showSent(id: String) {
         viewModelScope.launch {
             val shopId = tokens.current()?.shopIds?.firstOrNull() ?: return@launch
-            val sent = (api.reorders(shopId) as? ApiResult.Ok)?.value?.items?.firstOrNull { it.id == id }
-            state.update { if (sent != null) it.copy(sent = sent, problem = null) else it }
+            val sent = (api.reorders(shopId) as? ApiResult.Ok)?.value?.items?.firstOrNull { it.id == id && it.status == SENT }
+            // Found: the receipt. Not found (the read failed): a full reload, which also lands on the receipt.
+            if (sent != null) state.update { it.copy(sent = sent, suggestion = sent, problem = null) } else load()
         }
     }
 
@@ -166,7 +161,7 @@ constructor(private val api: BooksApi, private val shops: ShopApi, private val t
                     state.update { it.copy(sending = false, problem = problem) }
                     when (problem) {
                         SendProblem.BudgetChanged -> load()
-                        SendProblem.AlreadySent -> showSent(id)
+                        SendProblem.AlreadySent -> showSent((r.error as? ApiError.Http)?.problem?.detail ?: id)
                         SendProblem.Stale -> load(fresh = true)
                         else -> Unit
                     }

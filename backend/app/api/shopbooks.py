@@ -160,6 +160,14 @@ async def send_reorder(suggestion_id: uuid.UUID, body: ReorderSend, request: Req
     # conditional update for a move) can't both pass on the same rupees.
     locked = (await p.session.exec(select(Shop).where(Shop.id == shop.id).with_for_update()
                                    .execution_options(populate_existing=True))).one()
+    # One sent order per shop and van day. Checked under the shop lock that every send takes, so a second
+    # suggestion for the same day (after a lost answer) can never be sent and charged as well.
+    other = (await p.session.exec(select(ReorderSuggestion.id).where(
+        ReorderSuggestion.shop_id == shop.id, ReorderSuggestion.for_on == fresh.for_on,
+        ReorderSuggestion.status == "sent", ReorderSuggestion.id != fresh.id))).first()
+    if other is not None:
+        await p.session.rollback()
+        raise ApiError(409, "already_sent", "This van day's order was already sent", str(other))
     left = max(0, locked.weekly_budget_paise - locked.spent_this_week_paise)
     over = max(0, total - left)
     # The owner's yes covers exactly the overage the dialog showed; any other overage needs a fresh yes.

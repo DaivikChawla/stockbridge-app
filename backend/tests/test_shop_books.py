@@ -191,6 +191,25 @@ async def test_two_sends_cannot_both_spend_the_same_rupees(seeded, client, login
         assert shop.spent_this_week_paise <= shop.weekly_budget_paise
 
 
+async def test_one_sent_order_per_shop_and_van_day(seeded, client, login):
+    """A lost answer, then a fresh suggestion for the same van day: the second send is refused, nothing spent twice."""
+    h = await login(SHARMA_OWNER)
+    a = await _suggestion(client, h)
+    ln = a["lines"][0]
+    body = {"lines": [{"item_id": x["item_id"], "qty": 1 if x["item_id"] == ln["item_id"] else 0} for x in a["lines"]]}
+    r = await client.post(f"/v1/reorder-suggestions/{a['id']}/send", headers=h, json=body)
+    assert r.status_code == 200, r.text
+    async with sessionmaker()() as s:
+        spent = (await s.exec(select(Shop).where(Shop.id == SHARMA))).one().spent_this_week_paise
+    b = await _suggestion(client, h)
+    assert b["for_on"] == a["for_on"] and b["id"] != a["id"]
+    r = await client.post(f"/v1/reorder-suggestions/{b['id']}/send", headers=h, json=body)
+    assert r.status_code == 409 and r.json()["code"] == "already_sent"
+    assert a["id"] in r.json()["detail"]  # the app shows that receipt
+    async with sessionmaker()() as s:
+        assert (await s.exec(select(Shop).where(Shop.id == SHARMA))).one().spent_this_week_paise == spent
+
+
 # ---------------------------------------------------------------- khata
 
 
