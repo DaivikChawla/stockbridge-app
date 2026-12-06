@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-06 20:30 · c4 c3 follow-ups · Daivik's Mac (Claude Code, autopilot W)
-**Branch / PR:** c4-c3-followups · #N
+**Branch / PR:** c4-c3-followups · #70
 **Done:**
 - **One van day per move** (`backend/app/agent/service.py`, ADR-031):
   - `fail_stop` rebuilds the failed day when a move was cancelled (would expire first), so its other stop leaves the list.
@@ -36,7 +36,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - An office action after a No (ADR-030).
 
 **Decisions:** ADR-031.
-**Gates:** see the PR body.
+**Gates:** backend ruff ✓, pytest 343 ✓ (local throwaway Postgres) · contract --check ✓ · web lint, typecheck, vitest 52, build ✓ · Playwright c3 and c4 ✓ (local API, throwaway DB) · android: models regenerated only (CI builds) · reviewed by codex ✓, reviewer subagent ✓, agy ✗ (empty answer)
 **Blockers / questions for Daivik:** none. No migration.
 
 ---
