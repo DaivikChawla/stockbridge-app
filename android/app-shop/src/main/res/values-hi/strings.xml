@@ -27,4 +27,19 @@
     <string name="home_more">और</string>
     <string name="dest_about">जानकारी</string>
     <string name="alerts_listener_label">Stockbridge पेमेंट अलर्ट</string>
+
+    <string name="notif_channel_offers">वितरक के ऑफ़र</string>
+    <string name="notif_channel_offers_desc">लेने या लौटाने का माल। आप सूचना से ही जवाब दे सकते हैं।</string>
+    <string name="notif_channel_bills">बिल जिन पर आपका जवाब चाहिए</string>
+    <string name="notif_offer_title">वितरक का नया ऑफ़र</string>
+    <string name="notif_offer_body">माल और दाम देखने के लिए खोलें।</string>
+    <string name="notif_bill_title">एक बिल पर आपका जवाब चाहिए</string>
+    <string name="notif_bill_body">एक टैप में जवाब देने के लिए खोलें।</string>
+    <string name="notif_approve">मंज़ूर</string>
+    <string name="notif_decline">मना</string>
+    <string name="notif_saved_yes">सहेजा: %1$d के लिए हाँ। अभी वितरक को जा रहा है।</string>
+    <string name="notif_saved_no">सहेजा: आपने यह ऑफ़र मना किया।</string>
+    <string name="notif_already">आप इस ऑफ़र का जवाब दे चुके हैं।</string>
+    <string name="notif_changed">यह ऑफ़र बदल गया। देखने के लिए ऐप खोलें।</string>
+    <string name="notif_open_app">इस ऑफ़र का जवाब देने के लिए ऐप खोलें।</string>
 </resources>

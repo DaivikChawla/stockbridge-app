@@ -1,0 +1,108 @@
+package com.teamterra.stockbridge.shop.push
+
+import com.teamterra.stockbridge.core.network.auth.TokenStore
+import com.teamterra.stockbridge.core.network.http.ApiResult
+import com.teamterra.stockbridge.feature.counter.data.AlertTicket
+import com.teamterra.stockbridge.feature.requests.data.AnswerResult
+import com.teamterra.stockbridge.feature.requests.data.Offer
+import com.teamterra.stockbridge.feature.requests.data.OfferKind
+import com.teamterra.stockbridge.feature.requests.data.OfferStatus
+import com.teamterra.stockbridge.feature.requests.data.RequestsRepository
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** What a push can make the phone show. Kept apart from Android so the rules are unit-tested. */
+sealed interface PushOutcome {
+    /** Not for this login's shop (or nobody is signed in): nothing is shown. */
+    data object Dropped : PushOutcome
+
+    /** An offer with its summary; [ticket] null means tap only (a helper, or the actions aren't safe here). */
+    data class Offer(val requestId: String, val shopId: String, val title: String, val body: String, val ticket: OfferTicket?) : PushOutcome
+
+    /** The details could not be read in time: a plain note with the tap only. */
+    data class GenericOffer(val requestId: String, val shopId: String) : PushOutcome
+
+    data class Bill(val saleId: String, val shopId: String) : PushOutcome
+
+    /** Route changes and the rest: the live stream shows them in the app. */
+    data object Silent : PushOutcome
+}
+
+/**
+ * Turns an FCM data message (ids and a deep link only, never prices or names) into a notification. FCM is a hint:
+ * the details are read again from the server with the signed-in login before anything is shown.
+ */
+class PushHandler(
+    private val tokens: TokenStore,
+    private val repo: RequestsRepository,
+    private val timeoutMs: Long = DETAILS_TIMEOUT_MS
+) {
+    suspend fun handle(data: Map<String, String>): PushOutcome {
+        val session = tokens.current() ?: return PushOutcome.Dropped
+        val shop = data["shop_id"] ?: return PushOutcome.Dropped
+        if (shop !in session.shopIds) return PushOutcome.Dropped
+        val id = data["entity_id"] ?: return PushOutcome.Dropped
+        return when (data["type"]) {
+            "request.created" -> {
+                val details =
+                    withTimeoutOrNull(timeoutMs) {
+                        val offer = (repo.offer(id) as? ApiResult.Ok)?.value ?: return@withTimeoutOrNull null
+                        val text = (repo.message(id) as? ApiResult.Ok)?.value?.text ?: return@withTimeoutOrNull null
+                        offer to text
+                    }
+                when {
+                    details == null -> PushOutcome.GenericOffer(id, shop)
+                    details.first.status != OfferStatus.Waiting -> PushOutcome.Silent
+                    else -> {
+                        val (offer, text) = details
+                        val owner = session.role == RequestsRepository.OWNER_ROLE
+                        val ticket = AlertTicket.of(session)?.takeIf { owner && it.shopId == shop }?.let { OfferTicket(it, id, offer.qty) }
+                        PushOutcome.Offer(id, shop, offer.item, text, ticket)
+                    }
+                }
+            }
+
+            "sale.needs_answer" -> PushOutcome.Bill(id, shop)
+
+            else -> PushOutcome.Silent
+        }
+    }
+
+    private companion object {
+        /** High-priority FCM gives the handler about 10 s; the rest is margin. */
+        const val DETAILS_TIMEOUT_MS = 5_000L
+    }
+}
+
+/** What an Approve or Decline from the notification shade did. */
+enum class ActionOutcome { SavedYes, SavedNo, Already, Changed, OpenApp }
+
+/**
+ * Approve or Decline from the shade. Answers only when the phone is still signed in as exactly the login the
+ * notification was shown to (same server, user, token and shop) and that login is the owner; anything else opens
+ * the app instead. The answer goes through the same outbox path as a tap in the app.
+ */
+class OfferActionHandler(private val tokens: TokenStore, private val repo: RequestsRepository) {
+    suspend fun act(ticket: OfferTicket, approve: Boolean): ActionOutcome {
+        val session = tokens.current() ?: return ActionOutcome.OpenApp
+        if (AlertTicket.of(session) != ticket.alert || session.role != RequestsRepository.OWNER_ROLE) return ActionOutcome.OpenApp
+        val offer =
+            Offer(
+                id = ticket.requestId,
+                shopId = ticket.alert.shopId,
+                kind = OfferKind.Take,
+                qty = ticket.qty,
+                item = "",
+                itemId = null,
+                batch = null,
+                expiryOn = null,
+                vanOn = null,
+                unitPricePaise = 0
+            )
+        return when (repo.answer(session, offer, if (approve) ticket.qty else 0)) {
+            AnswerResult.Saved -> if (approve) ActionOutcome.SavedYes else ActionOutcome.SavedNo
+            AnswerResult.AlreadySaved -> ActionOutcome.Already
+            AnswerResult.Closed -> ActionOutcome.Changed
+            AnswerResult.Refused -> ActionOutcome.OpenApp
+        }
+    }
+}

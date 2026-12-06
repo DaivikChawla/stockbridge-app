@@ -34,6 +34,40 @@ import kotlinx.serialization.Serializable
 /** One bill in Bills: its detail and its editor (task 21). */
 @Serializable data class BillDetail(val saleId: String)
 
+/** One offer from the agent: the stock chit and the answer (task 22). */
+@Serializable data class OfferDetail(val requestId: String)
+
+/** Past offers, their answers and drafts (task 22). */
+@Serializable data object RecentOffers
+
+/** One draft's PDF (task 22). */
+@Serializable data class DocumentView(val documentId: String)
+
+/**
+ * Where a push or a link opens: `stockbridge://shop/{shop}/requests/{id}` or `.../sales/{id}` (backend
+ * app/realtime/push.py). The shop is checked against the signed-in login before anything opens.
+ */
+data class DeepLink(val shopId: String, val kind: Kind, val id: String) {
+    enum class Kind { Offer, Bill }
+
+    companion object {
+        fun parse(uri: android.net.Uri?): DeepLink? {
+            if (uri == null || uri.scheme != "stockbridge" || uri.host != "shop") return null
+            val parts = uri.pathSegments
+            if (parts.size != PARTS) return null
+            val kind =
+                when (parts[1]) {
+                    "requests" -> Kind.Offer
+                    "sales" -> Kind.Bill
+                    else -> return null
+                }
+            return DeepLink(parts[0], kind, parts[2])
+        }
+
+        private const val PARTS = 3
+    }
+}
+
 /** Settings: turn one consent back on, on its full page. [kind] is a ConsentKind name. */
 @Serializable data class ConsentAgain(val kind: String)
 

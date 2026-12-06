@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Requests (task 22). Hindi is optional (ADR-020) and needs native review. -->
+<resources>
+    <string name="requests_title">अनुरोध</string>
+    <string name="requests_recent">हाल के ऑफ़र</string>
+    <string name="requests_empty_title">कोई ऑफ़र बाकी नहीं</string>
+    <string name="requests_empty_body">जब वितरक के एजेंट के पास आपके लिए माल हो, या वह कुछ वापस चाहे, तो यहाँ दिखेगा।</string>
+    <string name="requests_error_title">आपके ऑफ़र नहीं खुल सके</string>
+    <string name="requests_error_saved">%1$s पर सहेजी सूची दिख रही है। आपके जवाब इस फ़ोन पर सहेजे जाते रहेंगे।</string>
+    <string name="requests_error_body">इंटरनेट देखें और फिर कोशिश करें। आपके जवाब इस फ़ोन पर सहेजे जाते रहेंगे।</string>
+    <string name="requests_retry">फिर कोशिश करें</string>
+    <string name="requests_offline">आप ऑफ़लाइन हैं। जवाब इस फ़ोन पर सहेजे जाएँगे और नेट आने पर जाएँगे।</string>
+    <string name="requests_answered_title">अभी जवाब दिया</string>
+
+    <string name="offer_verb_return">%1$d वापस करें</string>
+    <string name="offer_verb_sell">%1$d पास की दुकान को बेचें</string>
+    <string name="offer_verb_take">%1$d लें</string>
+    <string name="offer_verb_take_clearance">%1$d क्लीयरेंस दाम पर लें</string>
+    <string name="offer_get_credit">आपको %1$s का क्रेडिट नोट मिलेगा</string>
+    <string name="offer_get_paid">आपको %1$s मिलेंगे, %2$s प्रति पैक</string>
+    <string name="offer_pay">आप %1$s देंगे, %2$s प्रति पैक</string>
+    <string name="offer_pay_instead">आप %2$s की जगह %1$s प्रति पैक देंगे</string>
+    <string name="offer_expiry">%1$s को एक्सपायर</string>
+    <string name="offer_open">%1$s का ऑफ़र खोलें</string>
+
+    <string name="note_withdrawn">योजना बदली: %1$s का ऑफ़र वापस ले लिया गया।</string>
+    <string name="note_smaller">योजना बदली: %1$s का ऑफ़र अब %2$d का है।</string>
+    <string name="note_expired">%1$s के ऑफ़र का समय खत्म हो गया।</string>
+    <string name="note_dismiss">ठीक है</string>
+
+    <string name="local_sending">इस फ़ोन पर सहेजा। भेज रहे हैं।</string>
+    <string name="local_sent">वितरक को भेज दिया</string>
+    <string name="local_changed">आपका जवाब पहुँचने से पहले यह ऑफ़र बदल गया।</string>
+    <string name="local_failed">यह जवाब नहीं भेजा जा सका।</string>
+    <string name="answered_yes">आपने %1$d × %2$s के लिए हाँ कहा</string>
+    <string name="answered_only">आपने %2$d में से केवल %1$d × %3$s लिए</string>
+    <string name="answered_no">आपने %1$s के लिए मना किया</string>
+
+    <string name="notif_card_title">ऑफ़र सूचना में पाएँ</string>
+    <string name="notif_card_body">ताकि ऐप बंद होने पर भी आप सूचना से ही जवाब दे सकें।</string>
+    <string name="notif_card_allow">सूचनाएँ चालू करें</string>
+    <string name="notif_card_settings">सेटिंग खोलें</string>
+    <string name="notif_card_later">अभी नहीं</string>
+
+    <string name="offer_title">ऑफ़र</string>
+    <string name="offer_listen">सुनें</string>
+    <string name="chit_title">माल की पर्ची</string>
+    <string name="chit_draft">आपके जवाब तक ड्राफ़्ट</string>
+    <string name="offer_from">कहाँ से</string>
+    <string name="offer_from_distributor">आपका वितरक</string>
+    <string name="offer_from_nearby">आपके रूट की पास की दुकान</string>
+    <string name="offer_to">किसको</string>
+    <string name="offer_to_distributor">आपका वितरक, क्रेडिट नोट के बदले</string>
+    <string name="offer_to_nearby">पास की दुकान जहाँ यह जल्दी बिकता है</string>
+    <string name="offer_you_pay">आप देंगे</string>
+    <string name="offer_you_get">आपको मिलेगा</string>
+    <string name="offer_credit_note">क्रेडिट नोट</string>
+    <string name="offer_a_pack">%1$s प्रति पैक</string>
+    <string name="offer_instead">%2$s की जगह %1$s प्रति पैक</string>
+    <string name="offer_van">गाड़ी से, %1$s</string>
+    <string name="hand_all_sell">सारे %1$d आपकी रफ़्तार से %2$s तक बिकेंगे।</string>
+    <string name="hand_some_sell">लगभग %1$d आपकी रफ़्तार से %2$s तक बिकेंगे।</string>
+    <string name="hand_return">ये %1$s से पहले यहाँ नहीं बिकेंगे।</string>
+    <string name="hand_sell">वापसी का समय निकल गया। पास की दुकान इसे जल्दी बेचती है।</string>
+    <string name="offer_your_rate">आप हफ़्ते में लगभग %1$d बेचते हैं।</string>
+    <string name="offer_q_take">आप कितने लेंगे?</string>
+    <string name="offer_q_return">आप कितने वापस करेंगे?</string>
+    <string name="offer_q_sell">आप कितने बेचेंगे?</string>
+    <string name="offer_less">एक कम</string>
+    <string name="offer_more">एक ज़्यादा</string>
+    <string name="offer_count">%1$d पैक</string>
+    <string name="offer_take_all">सारे %1$d लें</string>
+    <string name="offer_take_only">केवल %1$d लें</string>
+    <string name="offer_return_all">सारे %1$d वापस करें</string>
+    <string name="offer_return_only">केवल %1$d वापस करें</string>
+    <string name="offer_sell_all">सारे %1$d बेचें</string>
+    <string name="offer_sell_only">केवल %1$d बेचें</string>
+    <string name="offer_decline">मना करें</string>
+    <string name="offer_privacy">दूसरी दुकानें आपकी बिक्री कभी नहीं देखतीं, और आप उनकी नहीं।</string>
+    <string name="offer_owner_only">ऑफ़र का जवाब केवल दुकान के मालिक देते हैं।</string>
+    <string name="offer_closed_title">यह ऑफ़र बदल गया</string>
+    <string name="offer_closed_body">एजेंट ने योजना बदली। इस ऑफ़र के लिए कुछ सहेजा नहीं गया।</string>
+    <string name="offer_expired_body">इसका समय खत्म हो गया। एजेंट ने इसके बिना योजना बनाई।</string>
+    <string name="offer_not_found">यह ऑफ़र अब यहाँ नहीं है।</string>
+    <string name="offer_error_title">यह ऑफ़र नहीं खुला</string>
+    <string name="offer_error_body">इंटरनेट देखें और फिर कोशिश करें।</string>
+    <string name="offer_back_to_inbox">अनुरोधों पर वापस</string>
+
+    <string name="decline_title">यह ऑफ़र मना करें?</string>
+    <string name="decline_why">क्यों नहीं? चाहें तो छोड़ दें।</string>
+    <string name="reason_no_space">जगह नहीं</string>
+    <string name="reason_not_selling">यहाँ नहीं बिकता</string>
+    <string name="reason_price">दाम ज़्यादा</string>
+    <string name="reason_have_enough">मेरे पास काफ़ी है</string>
+    <string name="decline_confirm">मना करें</string>
+    <string name="decline_keep">ऑफ़र रखें</string>
+
+    <string name="stamp_yes">हाँ %1$d</string>
+    <string name="stamp_only">केवल %1$d</string>
+    <string name="stamp_no">मना</string>
+    <string name="stamp_waiting">बाकी</string>
+
+    <string name="history_empty_title">अभी कोई पुराना ऑफ़र नहीं</string>
+    <string name="history_empty_body">जिन ऑफ़र का आप जवाब देते हैं, और उनसे बने ड्राफ़्ट, यहाँ रहते हैं।</string>
+    <string name="history_error_title">पुराने ऑफ़र नहीं खुले</string>
+    <string name="history_waiting">आपके जवाब का इंतज़ार</string>
+    <string name="history_yes">%1$d के लिए हाँ</string>
+    <string name="history_only">%2$d में से केवल %1$d</string>
+    <string name="history_no">मना किया</string>
+    <string name="history_no_reason">मना किया: %1$s</string>
+    <string name="history_expired">समय खत्म</string>
+    <string name="history_withdrawn">एजेंट ने वापस लिया</string>
+    <string name="history_answered_on">%1$s को जवाब दिया</string>
+    <string name="history_no_docs">अभी ड्राफ़्ट नहीं: दोनों दुकानों के मानने पर बनता है।</string>
+
+    <string name="doc_credit_note">क्रेडिट नोट %1$s</string>
+    <string name="doc_invoice">बिल %1$s</string>
+    <string name="doc_clearance_bill">क्लीयरेंस बिल %1$s</string>
+    <string name="doc_brand_claim">ब्रांड क्लेम %1$s</string>
+    <string name="doc_title">ड्राफ़्ट</string>
+    <string name="doc_draft_note">आपके अकाउंटेंट के लिए ड्राफ़्ट। उनके जाँचने तक कुछ दर्ज नहीं होता।</string>
+    <string name="doc_error_title">यह ड्राफ़्ट नहीं खुला</string>
+    <string name="doc_page">पेज %1$d / %2$d</string>
+</resources>
