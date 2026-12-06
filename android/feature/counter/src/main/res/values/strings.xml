@@ -148,6 +148,7 @@
     <string name="manual_say_hint">Say items. Hold to speak, release when done.</string>
     <string name="manual_all_items">All items</string>
     <string name="manual_search">Find an item</string>
+    <string name="manual_item_name" translatable="false">%1$s %2$s</string>
     <string name="manual_times">%1$d×</string>
     <string name="manual_done">Done</string>
     <string name="manual_speak_now">Speak now…</string>

@@ -225,7 +225,7 @@ constructor(
 
     fun cancelEdit() = local.update { it.copy(editing = null, problem = null) }
 
-    fun editDraft(change: (ManualDraft) -> ManualDraft) = local.update { u -> u.editing?.let { u.copy(editing = change(it)) } ?: u }
+    fun editDraft(change: (ManualDraft) -> ManualDraft) = local.update { u -> u.editing?.let { u.copy(editing = change(it), problem = null) } ?: u }
 
     /** Sends the change with the version the owner saw; a cash bill sends the new total they saw. */
     fun saveEdit() {

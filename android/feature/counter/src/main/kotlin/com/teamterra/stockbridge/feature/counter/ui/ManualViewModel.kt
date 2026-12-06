@@ -197,7 +197,8 @@ constructor(
     }
 
     override fun confirmCash(khataLabel: String?) {
-        val u = local.value
+        // Prices live in the shop's catalogue, merged into [ui]; the local state has none.
+        val u = ui.value
         val total = u.draft.totalPaise(u::priceOf) ?: return
         save(ManualClose.Cash(total, khataLabel))
     }

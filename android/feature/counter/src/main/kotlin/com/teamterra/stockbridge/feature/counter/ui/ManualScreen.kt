@@ -338,7 +338,11 @@ fun ItemPickerSheet(
                             .padding(vertical = spacing.s),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("${item.name} ${item.pack}", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        Text(
+                            stringResource(R.string.manual_item_name, item.name, item.pack),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f)
+                        )
                         val n = qtyOf(item.id)
                         if (n > 0) Text(stringResource(R.string.manual_times, n), style = MaterialTheme.typography.labelLarge)
                         Spacer(Modifier.size(spacing.m))
