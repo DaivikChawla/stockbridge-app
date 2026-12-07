@@ -5,6 +5,7 @@ import com.teamterra.stockbridge.core.data.onboarding.CounterMode
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgePreviews
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.model.api.CatalogueItemOut
+import com.teamterra.stockbridge.core.model.api.DemoLineOut
 import com.teamterra.stockbridge.core.model.api.PaymentOut
 import com.teamterra.stockbridge.core.model.api.SaleLineOut
 import com.teamterra.stockbridge.core.model.api.SaleOut
@@ -71,7 +72,7 @@ private object PreviewActions : CounterActions {
 
     override fun simulatePayment(rupees: String) = Unit
 
-    override fun simulateSale(text: String, rupees: String) = Unit
+    override fun simulateSale(line: Int, rupees: String) = Unit
 
     override fun switchToManual() = Unit
 
@@ -99,7 +100,14 @@ private fun PreviewCounter(state: CounterState, demo: Boolean = false) {
                 consentsLoaded = true,
                 micConsent = true,
                 alertsConsent = true,
-                demo = demo
+                demo = demo,
+                demoLines = DemoLines.Loaded(
+                    listOf(
+                        DemoLineOut(0, "bhaiya teen parle g ek surf dena", 5000),
+                        DemoLineOut(2, "do maggi aur ek lays", 3800),
+                        DemoLineOut(4, "tata namak ek packet", null)
+                    )
+                )
             ),
             Gates(),
             ListenControls(),

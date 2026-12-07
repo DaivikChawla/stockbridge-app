@@ -86,10 +86,11 @@ class Parsed:
     parse_ms: int
 
 
-async def parse_text(text: str, cat: Catalogue) -> Parsed:
-    """LLM (constrained to this catalogue) with the rule parser behind it. Runs off the event loop."""
+async def parse_text(text: str, cat: Catalogue, use_llm: bool = True) -> Parsed:
+    """LLM (constrained to this catalogue) with the rule parser behind it. Runs off the event loop. [use_llm] False
+    reads with the rules only (the server's own demo lines: fixed words, so the same bill every time)."""
     t0 = time.perf_counter()
-    want_llm = llm.available()
+    want_llm = use_llm and llm.available()
     lines, parser = await asyncio.to_thread(capture.parse, text, want_llm, cat, get_settings().llm_timeout_s)
     ms = int((time.perf_counter() - t0) * 1000)
     return Parsed(lines, parser, "rules" if want_llm and parser == "rules" else None, ms)
@@ -315,6 +316,17 @@ async def bill_payment(session: AsyncSession, route: Route, sale: Sale, pay: Pay
     return events
 
 
+def simulated_off(*, upi_app: str | None = None, source: str | None = None) -> bool:
+    """A Simulated payment or bill outside demo mode: it never settles anything (task 24c). Stored ones made while
+    demo mode was on stay as they are; nothing matches them, attaches them or answers them."""
+    return not get_settings().demo_mode and (upi_app == "simulated" or source == "simulated_upi")
+
+
+def refuse_simulated_off(*, upi_app: str | None = None, source: str | None = None) -> None:
+    if simulated_off(upi_app=upi_app, source=source):
+        raise ApiError(422, "demo_only", "Simulated payments work only in demo mode")
+
+
 def payment_sale(p: Principal, shop: Shop, pay: PaymentEvent) -> Sale:
     return new_sale(p, shop, mode="auto", parser="rules", paid=pay.amount_paise,
                     source="simulated_upi" if pay.upi_app == "simulated" else "upi",
@@ -331,6 +343,8 @@ async def retry_waiting_payments(p: Principal, shop: Shop, route: Route, cat: Ca
                                .order_by(PaymentEvent.created_at))).all()
     alerts = None
     for pay in pays:
+        if simulated_off(upi_app=pay.upi_app):
+            continue  # a stored Simulated alert closes nothing once demo mode is off (task 24c)
         if pay.upi_app != "simulated":  # a real alert is used only while the alerts consent is live (task 24b)
             if alerts is None:
                 alerts = await consent_live(session, shop.id, "notification_access")

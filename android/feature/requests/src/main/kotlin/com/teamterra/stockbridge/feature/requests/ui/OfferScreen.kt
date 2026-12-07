@@ -1,6 +1,8 @@
 package com.teamterra.stockbridge.feature.requests.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -64,11 +66,15 @@ import com.teamterra.stockbridge.core.designsystem.component.LotCode
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.RedHand
 import com.teamterra.stockbridge.core.designsystem.component.RubberStamp
+import com.teamterra.stockbridge.core.designsystem.component.SharedKeys
 import com.teamterra.stockbridge.core.designsystem.component.SimulatedTag
 import com.teamterra.stockbridge.core.designsystem.component.StampTone
+import com.teamterra.stockbridge.core.designsystem.component.StepperShapes
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
+import com.teamterra.stockbridge.core.designsystem.component.rememberReducedMotion
+import com.teamterra.stockbridge.core.designsystem.component.sharedPaper
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.ui.SbTopBar
@@ -229,7 +235,11 @@ fun StockChit(o: Offer, n: Int, answered: LocalAnswer?) {
             HorizontalDivider(Modifier.padding(vertical = spacing.m), color = colors.rule)
             Row(verticalAlignment = Alignment.Top) {
                 o.itemId?.let(::packPhoto)?.let {
-                    Image(painterResource(it), contentDescription = null, modifier = Modifier.size(spacing.xxxl + spacing.xl))
+                    Image(
+                        painterResource(it),
+                        contentDescription = null,
+                        modifier = Modifier.sharedPaper(SharedKeys.offer(o.id)).size(spacing.xxxl + spacing.xl)
+                    )
                     Spacer(Modifier.width(spacing.m))
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
@@ -330,7 +340,7 @@ private fun AnswerBlock(o: Offer, n: Int, onN: (Int) -> Unit, onAnswer: (Offer, 
     var declining by rememberSaveable(o.id) { mutableStateOf(false) }
     Text(questionLine(o), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedIconButton(onClick = {
+        OutlinedIconButton(shapes = StepperShapes, onClick = {
             onN(n - 1)
         }, enabled = n > 1, modifier = Modifier.size(spacing.xxxl + spacing.l).testTag("offer-less")) {
             Icon(painterResource(DsR.drawable.sb_ic_remove), contentDescription = stringResource(R.string.offer_less))
@@ -345,13 +355,27 @@ private fun AnswerBlock(o: Offer, n: Int, onN: (Int) -> Unit, onAnswer: (Offer, 
                 liveRegion = LiveRegionMode.Polite
             }
         )
-        OutlinedIconButton(onClick = {
+        OutlinedIconButton(shapes = StepperShapes, onClick = {
             onN(n + 1)
         }, enabled = n < o.qty, modifier = Modifier.size(spacing.xxxl + spacing.l).testTag("offer-more")) {
             Icon(painterResource(DsR.drawable.sb_ic_add), contentDescription = stringResource(R.string.offer_more))
         }
     }
-    AnimatedContent(targetState = n, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "answer") { count ->
+    // The button rewrites itself ("Take only 9") on the expressive effects spring.
+    val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val reduced = rememberReducedMotion()
+    AnimatedContent(
+        targetState = n,
+        transitionSpec = {
+            if (reduced) {
+                EnterTransition.None togetherWith ExitTransition.None
+            } else {
+                fadeIn(effects) togetherWith
+                    fadeOut(effects)
+            }
+        },
+        label = "answer"
+    ) { count ->
         StockbridgeButton(
             answerButton(o, count),
             onClick = { onAnswer(o, count, null) },
@@ -446,7 +470,11 @@ fun RescheduleChit(o: Offer, answered: LocalAnswer?) {
             HorizontalDivider(Modifier.padding(vertical = spacing.m), color = colors.rule)
             Row(verticalAlignment = Alignment.Top) {
                 o.itemId?.let(::packPhoto)?.let {
-                    Image(painterResource(it), contentDescription = null, modifier = Modifier.size(spacing.xxxl + spacing.xl))
+                    Image(
+                        painterResource(it),
+                        contentDescription = null,
+                        modifier = Modifier.sharedPaper(SharedKeys.offer(o.id)).size(spacing.xxxl + spacing.xl)
+                    )
                     Spacer(Modifier.width(spacing.m))
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {

@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import com.teamterra.stockbridge.core.designsystem.R as DsR
+import com.teamterra.stockbridge.core.designsystem.component.StepperShapes
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.feature.counter.ui.ShopZone
@@ -53,7 +54,12 @@ fun Stepper(
 ) {
     val spacing = StockbridgeTheme.spacing
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
-        FilledTonalIconButton(onClick = onMinus, enabled = enabled && value > 0, modifier = Modifier.size(spacing.touchTarget)) {
+        FilledTonalIconButton(
+            shapes = StepperShapes,
+            onClick = onMinus,
+            enabled = enabled && value > 0,
+            modifier = Modifier.size(spacing.touchTarget)
+        ) {
             Icon(painterResource(DsR.drawable.sb_ic_remove), contentDescription = minusLabel)
         }
         Text(
@@ -62,7 +68,7 @@ fun Stepper(
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(min = spacing.xxl)
         )
-        FilledTonalIconButton(onClick = onPlus, enabled = enabled, modifier = Modifier.size(spacing.touchTarget)) {
+        FilledTonalIconButton(shapes = StepperShapes, onClick = onPlus, enabled = enabled, modifier = Modifier.size(spacing.touchTarget)) {
             Icon(painterResource(DsR.drawable.sb_ic_add), contentDescription = plusLabel)
         }
     }

@@ -24,6 +24,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,10 +34,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -45,6 +49,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -60,12 +65,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -82,7 +91,9 @@ import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.AmountText
 import com.teamterra.stockbridge.core.designsystem.component.AnswerChips
 import com.teamterra.stockbridge.core.designsystem.component.ButtonKind
+import com.teamterra.stockbridge.core.designsystem.component.ErrorState
 import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
+import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.RedHand
 import com.teamterra.stockbridge.core.designsystem.component.RubberStamp
@@ -195,6 +206,12 @@ fun CounterRoute(nav: CounterNav, vm: CounterViewModel = hiltViewModel()) {
             ui.counter.problem?.let { ProblemLine(it) }
             // An alert that needs the owner's yes must not sit unseen while Manual is open.
             ui.counter.unverified?.let { ConfirmPayment(it.amountPaise, appName(it.app.wire), vm) }
+        }, footer = {
+            // Demo mode: the panel works in Manual too, so a stage with both consents off can still show a bill (24c).
+            if (ui.demo) {
+                if (ui.counter.payment?.simulated == true) OutcomeSection(ui, vm, nav)
+                DemoTools(ui, vm)
+            }
         })
         return
     }
@@ -578,6 +595,7 @@ private fun Idle() {
 /** Items heard, each animating in as the server reads it; a cash close when there is no UPI payment. */
 @Composable
 private fun Listening(ui: CounterUi, actions: CounterActions) {
+    val reducedMotion = rememberReducedMotion()
     val spacing = StockbridgeTheme.spacing
     val lines = ui.counter.counter?.lines.orEmpty()
     if (lines.isNotEmpty()) {
@@ -591,8 +609,14 @@ private fun Listening(ui: CounterUi, actions: CounterActions) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
             lines.forEach { line ->
                 key(line.id) {
-                    val shown = remember { MutableTransitionState(false).apply { targetState = true } }
-                    AnimatedVisibility(shown, enter = fadeIn() + expandVertically()) {
+                    // Reduced motion: the line is simply there.
+                    val shown = remember { MutableTransitionState(reducedMotion).apply { targetState = true } }
+                    AnimatedVisibility(
+                        shown,
+                        enter =
+                            fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                                expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec())
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             line.candidates.firstOrNull()?.let(::packPhoto)?.let {
                                 Image(painterResource(it), contentDescription = null, modifier = Modifier.size(spacing.xl))
@@ -893,25 +917,78 @@ private fun shelfItems(ui: CounterUi): List<String> {
 
 // ---------------------------------------------------------------- demo
 
-/** Demo mode only: a Simulated payment, and typed words for a stage where the mic can't be used. */
+/**
+ * Demo mode only, behind the Simulated tag: one of the server's demo lines as a Simulated bill (the server supplies the
+ * words, so nothing is captured and no consent is needed), and a Simulated payment alert (task 24c).
+ */
 @Composable
 private fun DemoTools(ui: CounterUi, actions: CounterActions) {
     val spacing = StockbridgeTheme.spacing
     var amount by rememberSaveable { mutableStateOf("") }
-    var said by rememberSaveable { mutableStateOf("") }
+    var chosen by rememberSaveable { mutableStateOf<Int?>(null) }
     val suggested = ui.counter.counter?.cashTotalPaise?.let { (it / PAISE).toString() }
+    val haptics = LocalHapticFeedback.current
+    // Folded by default, so the bill stays the hero on screen; the presenter opens it (task 24c, reviewers' top 10).
+    var open by rememberSaveable { mutableStateOf(false) }
+    val toggle = stringResource(if (open) R.string.counter_demo_close else R.string.counter_demo_open)
     PaperChit(Modifier.testTag("demo-tools")) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = spacing.touchTarget)
+                .clickable(onClickLabel = toggle, role = Role.Button) { open = !open }
+                .testTag("demo-toggle"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.s)
+        ) {
             Text(stringResource(R.string.counter_demo_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
             SimulatedTag()
+            Icon(
+                painterResource(DsR.drawable.sb_ic_chevron_right),
+                contentDescription = null,
+                modifier = Modifier.graphicsLayer { rotationZ = if (open) QUARTER_TURN else 0f }
+            )
         }
+        if (!open) return@PaperChit
         Spacer(Modifier.height(spacing.s))
-        OutlinedTextField(
-            value = said,
-            onValueChange = { said = it },
-            label = { Text(stringResource(R.string.counter_said)) },
-            modifier = Modifier.fillMaxWidth()
-        )
+        when (val lines = ui.demoLines) {
+            DemoLines.Loading -> LoadingState()
+
+            DemoLines.Failed ->
+                ErrorState(
+                    stringResource(R.string.counter_demo_lines_error_title),
+                    stringResource(R.string.counter_demo_lines_error_body),
+                    onRetry = actions::reloadDemoLines
+                )
+
+            is DemoLines.Loaded -> {
+                // A demo bill is a Simulated UPI bill: only lines with a story amount are offered (the cash line is not).
+                val upi = lines.lines.filter { it.paidPaise != null }
+                if (upi.isEmpty()) {
+                    Text(stringResource(R.string.counter_demo_lines_empty), style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    Text(stringResource(R.string.counter_demo_pick), style = MaterialTheme.typography.bodyMedium)
+                    Column(Modifier.selectableGroup()) {
+                        upi.forEach { line ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = spacing.touchTarget)
+                                    .selectable(selected = chosen == line.id, role = Role.RadioButton) {
+                                        chosen = line.id
+                                        amount = line.paidPaise?.let { (it / PAISE).toString() }.orEmpty()
+                                    }.testTag("demo-line-${line.id}"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(spacing.s)
+                            ) {
+                                RadioButton(selected = chosen == line.id, onClick = null)
+                                Text(stringResource(R.string.counter_demo_line, line.text), style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         OutlinedTextField(
             value = amount,
             onValueChange = { amount = it },
@@ -921,16 +998,17 @@ private fun DemoTools(ui: CounterUi, actions: CounterActions) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("simulate-amount")
         )
-        // Typed words and the amount make one Simulated bill; typed words never join what the mic hears.
+        // The chosen server line and the amount make one Simulated bill; it never joins what the mic hears.
         StockbridgeButton(
             stringResource(R.string.counter_send_said),
             {
-                actions.simulateSale(said, amount)
-                said = ""
+                chosen?.let { actions.simulateSale(it, amount) }
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                chosen = null
                 amount = ""
             },
             kind = ButtonKind.Text,
-            enabled = said.isNotBlank() && rupeesToPaise(amount) != null,
+            enabled = chosen != null && rupeesToPaise(amount) != null,
             modifier = Modifier.testTag("simulate-sale")
         )
         StockbridgeButton(
@@ -1011,4 +1089,5 @@ private const val SLIDE_FRACTION = 8
 private const val STACK_FONT_SCALE = 1.3f
 private const val SHELF_ROWS = 4
 private const val PAISE = 100
+private const val QUARTER_TURN = 90f
 private const val MILLIS = 1_000L

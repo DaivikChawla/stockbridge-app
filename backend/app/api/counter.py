@@ -36,7 +36,7 @@ from app.schemas import (
     SaleAnswer,
     SaleOut,
 )
-from app.seed.demo_data import DEMO_LINES
+from app.seed.demo_data import DEMO_LINES, SAMPLE_SALES
 from app.writes import EventDraft, IdempotencyKey, begin_idempotent, body_hash, route_write
 from capture import checksum, upi
 from capture.capture import Line
@@ -80,7 +80,8 @@ async def demo_lines(p: Principal = Depends(principal)) -> list[DemoLineOut]:
     outside demo mode."""
     if not get_settings().demo_mode:
         raise not_found("demo lines")
-    return [DemoLineOut(id=i, text=t) for i, t in enumerate(DEMO_LINES)]
+    return [DemoLineOut(id=i, text=t, paid_paise=None if rupees is None else rupees * 100)
+            for i, (t, rupees) in enumerate(SAMPLE_SALES)]
 
 
 @router.get("/counter/{shop_id}", response_model=CounterOut, operation_id="get_counter",
@@ -205,6 +206,9 @@ async def payment_notification(request: Request, body: PaymentIn, idempotency_ke
         amount, app_name, ref = got.amount_paise, got.upi_app, got.ref
     if amount is None or app_name is None:
         raise ApiError(422, "payment_unreadable", "Send amount_paise and upi_app, or the notification text")
+    if app_name == "simulated" and not get_settings().demo_mode:
+        # A Simulated alert is a demo tool: outside demo mode it would close a real basket with no money (task 24c).
+        raise ApiError(422, "demo_only", "Simulated payments work only in demo mode")
     digest = body.notification_hash or cf.notification_hash(app_name, amount, ref, body.posted_at)
     # A replay is returned only after the alerts consent is checked again under the route lock (task 24b).
     idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()), early=False)
@@ -263,6 +267,8 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
         raise ApiError(422, "items_or_text", "Send either text or items")
     if body.demo_line is not None:
         check_demo_line(body, get_settings().demo_mode)
+    if (body.payment_source == "simulated_upi" or body.upi_app == "simulated") and not get_settings().demo_mode:
+        raise ApiError(422, "demo_only", "Simulated payments work only in demo mode")
     cash = body.payment_source == "cash"
     if cash != (body.paid_paise is None):
         raise ApiError(422, "paid_mismatch", "A cash bill has no paid_paise; a UPI bill must have one")
@@ -285,7 +291,9 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
         await p.session.commit()  # hold no pooled connection while the LLM thinks
         # A demo line is parsed as the server's own words; the client sends only its number (task 24b).
         words = DEMO_LINES[body.demo_line] if body.demo_line is not None else body.text
-        parsed = await cf.parse_text(words or "", cat)
+        # The demo lines are fixtures: the rule parser reads them the same way every time, so the story amount the
+        # panel pre-fills always matches on stage (task 24c). Owners' words still go to the LLM first.
+        parsed = await cf.parse_text(words or "", cat, use_llm=body.demo_line is None)
         lines, parser = parsed.lines, parsed.parser
     # A bill that references a payment, or whose captured data needs a consent, is replayed only after the consent
     # guard, under the route lock (tasks 24 and 24b): what the payment really is decides the consent, not the label on
@@ -314,6 +322,8 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
             pay = (await s.exec(q.with_for_update())).first()
             if body.payment_id and pay is None:
                 raise not_found("payment")
+            if pay is not None:
+                cf.refuse_simulated_off(upi_app=pay.upi_app)  # a stored Simulated alert, demo mode now off
             if pay is not None and pay.sale_id is not None:
                 raise ApiError(409, "payment_used", "This payment is already on a bill")
             if pay is not None and pay.amount_paise != body.paid_paise:
@@ -428,6 +438,7 @@ async def answer_sale(request: Request, sale_id: uuid.UUID, body: SaleAnswer, id
                               .execution_options(populate_existing=True))).one()
         if fresh.status != "needs_answer" or not fresh.question:
             raise ApiError(409, "not_waiting", "This bill is not waiting for an answer")
+        cf.refuse_simulated_off(source=fresh.payment_source)  # a Simulated bill is not settled outside demo mode
         if body.version is not None and body.version != fresh.version:
             raise ApiError(409, "not_waiting", "This bill's question changed; show it again")
         fresh.taps += 1

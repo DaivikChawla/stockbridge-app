@@ -374,14 +374,22 @@ async def test_a_server_demo_line_skips_the_mic_consent_only_as_a_simulated_bill
     h = await login(SHARMA_OWNER)
     lines = (await client.get("/v1/counter/demo-lines", headers=h)).json()
     assert lines[2]["text"] == "do maggi aur ek lays"
+    assert lines[2]["paid_paise"] == 3800 and lines[4]["paid_paise"] is None  # task 24c: the panel pre-fills the amount
     async with sessionmaker()() as s:
         await s.exec(update(Consent).where(Consent.shop_id == SHARMA, Consent.kind == "microphone")  # type: ignore[call-overload]
                      .values(revoked_at=datetime.now(UTC)))
         await s.commit()
     body = {"shop_id": str(SHARMA), "demo_line": 2, "paid_paise": 3800, "payment_source": "simulated_upi",
             "upi_app": "simulated"}
+    # Task 24c: a demo line is read by the rules only (fixed words, the same bill every time), even with the LLM on.
+    from app import capture_flow as cf
+    asked: list[bool] = []
+    real_parse = cf.capture.parse
+    monkeypatch.setattr(cf.llm, "available", lambda: True)
+    monkeypatch.setattr(cf.capture, "parse", lambda text, use_llm, *a, **k: (asked.append(use_llm), real_parse(text, False, *a, **k))[1])
     ok = await client.post("/v1/sales", headers=h, json=body)
     assert ok.status_code == 201, ok.text
+    assert asked == [False] and ok.json()["total_paise"] == 3800
     for extra in ({"notification_hash": "demo-line-hash-00001"}, {"payment_id": str(uuid.uuid4())},
                   {"payment_source": "upi", "upi_app": "phonepe"}, {"text": "ek lays"}, {"demo_line": 99}):
         r = await client.post("/v1/sales", headers=h, json={**body, **extra})
@@ -390,6 +398,18 @@ async def test_a_server_demo_line_skips_the_mic_consent_only_as_a_simulated_bill
     r = await client.post("/v1/sales", headers=h, json=body)
     assert r.status_code == 422 and r.json()["code"] == "demo_only"
     assert (await client.get("/v1/counter/demo-lines", headers=h)).status_code == 404
+    # Task 24c: outside demo mode no Simulated payment closes a basket or makes a bill.
+    async with sessionmaker()() as s:
+        await s.exec(update(Consent).where(Consent.shop_id == SHARMA)  # type: ignore[call-overload]
+                     .values(revoked_at=None))
+        await s.commit()
+    alert = {"shop_id": str(SHARMA), "amount_paise": 3800, "upi_app": "simulated",
+             "posted_at": datetime.now(UTC).isoformat()}
+    r = await client.post("/v1/payments/notification", headers=h, json=alert)
+    assert r.status_code == 422 and r.json()["code"] == "demo_only", r.text
+    r = await client.post("/v1/sales", headers=h, json={"shop_id": str(SHARMA), "text": "ek lays", "paid_paise": 1000,
+                                                       "payment_source": "simulated_upi"})
+    assert r.status_code == 422 and r.json()["code"] == "demo_only", r.text
 
 
 async def test_a_spoken_replay_after_the_mic_consent_is_withdrawn_during_parsing_is_refused(client, login, seeded,
@@ -404,7 +424,7 @@ async def test_a_spoken_replay_after_the_mic_consent_is_withdrawn_during_parsing
     assert (await client.post("/v1/sales", headers={**h, **key}, json=body)).status_code == 201
     real = cf.parse_text
 
-    async def withdraw_then_parse(text, cat):
+    async def withdraw_then_parse(text, cat, use_llm=True):
         async with sessionmaker()() as s:
             await s.exec(update(Consent).where(Consent.shop_id == SHARMA, Consent.kind == "microphone")  # type: ignore[call-overload]
                          .values(revoked_at=datetime.now(UTC)))
@@ -443,7 +463,7 @@ async def test_a_committed_spoken_cash_bill_retried_after_the_total_changed_retu
     assert first.status_code == 201, first.text
     real = cf.parse_text
 
-    async def now_two(text, cat):  # the same words now parse to a bigger bill
+    async def now_two(text, cat, use_llm=True):  # the same words now parse to a bigger bill
         parsed = await real(text, cat)
         parsed.lines = [type(ln)(ln.qty * 2, ln.candidates, ln.heard) for ln in parsed.lines]
         return parsed
@@ -457,3 +477,37 @@ async def test_a_committed_spoken_cash_bill_retried_after_the_total_changed_retu
                                                     Sale.id == uuid.UUID(first.json()["id"])))).all()) == 1
         bills = (await s.exec(select(Sale).where(Sale.idempotency_key == uuid.UUID(key["Idempotency-Key"])))).all()
         assert len(bills) == 1
+
+
+async def test_a_stored_simulated_payment_settles_nothing_once_demo_mode_is_off(client, login, seeded, monkeypatch):
+    """Task 24c (parent's review P0): a Simulated alert or bill stored while demo mode was on never settles a real
+    basket after demo mode is off: not by heard words, not attached to /sales, not by an edit. Stock stays put."""
+    from sqlalchemy import func
+
+    from app.config import get_settings
+    from tests.test_counter import heard, pay
+
+    async def shelf() -> int:  # every pack on Sharma's shelf
+        async with sessionmaker()() as s:
+            return (await s.exec(select(func.sum(Lot.qty)).where(Lot.shop_id == SHARMA))).one()
+
+    h = await login(SHARMA_OWNER)
+    waiting = await pay(client, h, 2400, upi_app="simulated")  # nothing heard yet: the alert waits
+    assert waiting.status_code == 200 and waiting.json()["status"] == "waiting", waiting.text
+    flagged = await client.post("/v1/sales", headers=h, json={"shop_id": str(SHARMA), "demo_line": 2,
+                                                             "paid_paise": 9900, "payment_source": "simulated_upi"})
+    assert flagged.status_code == 201 and flagged.json()["status"] == "flagged", flagged.text
+    monkeypatch.setattr(get_settings(), "demo_mode", False)
+    before = await shelf()
+    await heard(client, h, "ek maggi aur ek lays")  # fits ₹24 exactly against the ₹24 Simulated alert
+    async with sessionmaker()() as s:
+        from app.models.tables import PaymentEvent
+        stored = await s.get(PaymentEvent, uuid.UUID(waiting.json()["payment_id"]))
+        assert stored.sale_id is None
+    assert await shelf() == before
+
+    r = await manual(client, h, [("maggi_14", 1), ("lays_10", 1)], paid=2400, payment_id=waiting.json()["payment_id"])
+    assert r.status_code == 422 and r.json()["code"] == "demo_only", r.text
+    r = await edit(client, h, flagged.json(), [("maggi_14", 2), ("lays_10", 1)])
+    assert r.status_code == 422 and r.json()["code"] == "demo_only", r.text
+    assert await shelf() == before

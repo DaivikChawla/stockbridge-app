@@ -37,6 +37,7 @@ import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.RubberStamp
 import com.teamterra.stockbridge.core.designsystem.component.StampTone
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
+import com.teamterra.stockbridge.core.designsystem.component.StepperShapes
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
@@ -55,7 +56,7 @@ fun CountLine(item: VisitItem, n: Int, onCount: (Int) -> Unit, enabled: Boolean)
         Text(item.name, style = MaterialTheme.typography.titleMedium)
         item.batchCode?.let { LotCode(stringResource(R.string.rt_batch, it)) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedIconButton(onClick = {
+            OutlinedIconButton(shapes = StepperShapes, onClick = {
                 onCount(n - 1)
             }, enabled = enabled && n > 0, modifier = Modifier.size(spacing.xxxl + spacing.l)) {
                 Icon(painterResource(DsR.drawable.sb_ic_remove), contentDescription = stringResource(R.string.rt_count_less))
@@ -77,7 +78,7 @@ fun CountLine(item: VisitItem, n: Int, onCount: (Int) -> Unit, enabled: Boolean)
                     color = if (n < item.qty) StockbridgeTheme.colors.munim else StockbridgeTheme.colors.inkSoft
                 )
             }
-            OutlinedIconButton(onClick = {
+            OutlinedIconButton(shapes = StepperShapes, onClick = {
                 onCount(n + 1)
             }, enabled = enabled && n < item.qty, modifier = Modifier.size(spacing.xxxl + spacing.l)) {
                 Icon(painterResource(DsR.drawable.sb_ic_add), contentDescription = stringResource(R.string.rt_count_more))

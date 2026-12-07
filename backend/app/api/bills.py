@@ -96,6 +96,7 @@ async def edit_sale(request: Request, sale_id: uuid.UUID, body: SaleEditIn, idem
         await s.refresh(shop)
         if shop.route_id != route.id:
             raise ApiError(409, "route_changed", "The shop moved to another route; try again")
+        cf.refuse_simulated_off(source=fresh.payment_source)  # a Simulated bill is not settled outside demo mode
         if fresh.version != body.version:
             raise ApiError(409, "version_conflict", "This bill changed; show it again")
         now = utcnow()

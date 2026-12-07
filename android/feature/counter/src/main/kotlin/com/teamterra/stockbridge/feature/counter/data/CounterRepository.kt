@@ -7,6 +7,7 @@ import com.teamterra.stockbridge.core.data.outbox.OutboxScope
 import com.teamterra.stockbridge.core.model.api.CatalogueItemOut
 import com.teamterra.stockbridge.core.model.api.ConsentKind
 import com.teamterra.stockbridge.core.model.api.CounterClose
+import com.teamterra.stockbridge.core.model.api.DemoLineOut
 import com.teamterra.stockbridge.core.model.api.EventOut
 import com.teamterra.stockbridge.core.model.api.EventType
 import com.teamterra.stockbridge.core.model.api.HeardOut
@@ -538,33 +539,37 @@ class CounterRepository(
         }
     }
 
+    /** Demo mode only: the server's demo lines for the panel. */
+    suspend fun demoLines(): ApiResult<List<DemoLineOut>> = api.demoLines()
+
     /**
-     * Demo mode only: typed words and a Simulated amount become one Simulated bill (`simulated_upi`) on the server.
-     * Typed words never enter the live speech pool, so they can't close against a real UPI payment.
+     * Demo mode only: one of the server's demo lines ([line], by its number) and a Simulated amount become one Simulated
+     * bill (`simulated_upi`). The server supplies the words, so nothing was captured on this phone: no mic consent is
+     * needed, and no payment reference is sent (task 24c, ADR-036). The words never enter the live speech pool.
      */
-    fun simulateSale(text: String, amountPaise: Long) {
+    fun simulateSale(line: Int, amountPaise: Long) {
         val shop = shopId ?: return
         val request = UUID.randomUUID().toString()
         dispatch(CounterEvent.SimulationRequested(request))
         scope.launch {
             val created = iso(clock())
-            val hash = UUID.randomUUID().toString().replace("-", "")
             val body =
                 ManualSaleIn(
                     shopId = shop,
-                    text = text.take(MAX_TEXT),
                     paidPaise = amountPaise.toInt(),
                     paymentSource = "simulated_upi",
-                    notificationHash = hash,
                     upiApp = UpiApp.Simulated.wire,
                     clientCreatedAt = created,
-                    // Typed in the demo tools, never spoken: only these words may skip the mic consent (task 24).
-                    typed = true
+                    demoLine = line
                 )
             when (val r = api.createSale(body, UUID.randomUUID().toString())) {
                 is ApiResult.Ok -> {
                     dispatch(
-                        CounterEvent.SimulatedSale(request, PaymentView(amountPaise, UpiApp.Simulated.wire, true, clock(), hash), r.value)
+                        CounterEvent.SimulatedSale(
+                            request,
+                            PaymentView(amountPaise, UpiApp.Simulated.wire, true, clock(), "demo-$request"),
+                            r.value
+                        )
                     )
                     if (r.value.status in SAVED) loadShelf(shop)
                 }

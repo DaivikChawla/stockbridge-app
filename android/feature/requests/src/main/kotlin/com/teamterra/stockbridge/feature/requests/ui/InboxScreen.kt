@@ -58,11 +58,13 @@ import com.teamterra.stockbridge.core.designsystem.component.FateTag
 import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
+import com.teamterra.stockbridge.core.designsystem.component.SharedKeys
 import com.teamterra.stockbridge.core.designsystem.component.SimulatedTag
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
+import com.teamterra.stockbridge.core.designsystem.component.sharedPaper
 import com.teamterra.stockbridge.core.designsystem.theme.PaperMotion
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.ui.SbTopBar
@@ -180,7 +182,11 @@ fun OfferCard(o: Offer, onClick: () -> Unit, modifier: Modifier = Modifier) {
     PaperChit(modifier.clickable(onClickLabel = open, role = Role.Button, onClick = onClick)) {
         Row(verticalAlignment = Alignment.Top) {
             o.itemId?.let(::packPhoto)?.let {
-                Image(painterResource(it), contentDescription = null, modifier = Modifier.size(spacing.xxxl))
+                Image(
+                    painterResource(it),
+                    contentDescription = null,
+                    modifier = Modifier.sharedPaper(SharedKeys.offer(o.id)).size(spacing.xxxl)
+                )
                 Spacer(Modifier.width(spacing.m))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {

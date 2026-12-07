@@ -106,10 +106,11 @@ fun ManualRoute(
     onBack: (() -> Unit)?,
     openBill: (String) -> Unit,
     header: @Composable () -> Unit = {},
+    footer: @Composable () -> Unit = {},
     vm: ManualViewModel = hiltViewModel()
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    ManualContent(ui, vm, onBack, openBill, header)
+    ManualContent(ui, vm, onBack, openBill, header, footer)
 }
 
 @Composable
@@ -118,7 +119,8 @@ fun ManualContent(
     actions: ManualActions,
     onBack: (() -> Unit)?,
     openBill: (String) -> Unit,
-    header: @Composable () -> Unit = {}
+    header: @Composable () -> Unit = {},
+    footer: @Composable () -> Unit = {}
 ) {
     val spacing = StockbridgeTheme.spacing
     Column(Modifier.fillMaxSize().ledgerPaper()) {
@@ -148,6 +150,7 @@ fun ManualContent(
                     }
                 }
             }
+            footer()
         }
     }
 }

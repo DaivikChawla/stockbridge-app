@@ -36,7 +36,7 @@ enum class StampTone { Yes, Waiting, Refused }
 /**
  * The rubber stamp (design v2): a state, never decoration. When [land] is true it lands once: scale 1.8 to 1 with a
  * small overshoot on the expressive spatial spring, rotated -14 degrees, with the confirm haptic. With reduced
- * motion it simply appears.
+ * motion it simply appears (the haptic still fires).
  */
 @Composable
 fun RubberStamp(text: String, tone: StampTone, modifier: Modifier = Modifier, land: Boolean = false) {
@@ -54,10 +54,13 @@ fun RubberStamp(text: String, tone: StampTone, modifier: Modifier = Modifier, la
     val haptics = LocalHapticFeedback.current
     val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    if (animate) {
+    if (land) {
         LaunchedEffect(Unit) {
-            alpha.animateTo(1f, effects)
-            scale.animateTo(1f, spatial)
+            if (animate) {
+                alpha.animateTo(1f, effects)
+                scale.animateTo(1f, spatial)
+            }
+            // The confirm haptic is not motion: it lands with reduced motion too (task 24c).
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         }
     }
@@ -88,7 +91,8 @@ fun RubberStamp(text: String, tone: StampTone, modifier: Modifier = Modifier, la
                     }
                 ).padding(horizontal = StockbridgeTheme.spacing.m, vertical = StockbridgeTheme.spacing.xs)
     ) {
-        Text(text = text.uppercase(), style = StockbridgeTextRoles.stamp, color = ink, maxLines = 1, softWrap = false)
+        // Title case, as the system sheet sets it (FINAL_DIRECTION: no upper-case labels).
+        Text(text = text, style = StockbridgeTextRoles.stamp, color = ink, maxLines = 1, softWrap = false)
     }
 }
 

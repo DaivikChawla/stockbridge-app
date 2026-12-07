@@ -3,6 +3,7 @@ package com.teamterra.stockbridge.feature.bills
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -32,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -48,12 +50,14 @@ import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.RedHand
+import com.teamterra.stockbridge.core.designsystem.component.SharedKeys
 import com.teamterra.stockbridge.core.designsystem.component.SimulatedTag
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
+import com.teamterra.stockbridge.core.designsystem.component.sharedPaper
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.model.api.SaleOut
@@ -159,7 +163,7 @@ private fun BillList(ui: BillsUi, openBill: (String) -> Unit) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(spacing.xs), modifier = Modifier.testTag("bill-list")) {
         item {
             Text(
-                stringResource(R.string.bills_summary, ui.summary.count, formatRupees(ui.summary.settledPaise)),
+                pluralStringResource(R.plurals.bills_summary, ui.summary.count, ui.summary.count, formatRupees(ui.summary.settledPaise)),
                 style = MaterialTheme.typography.titleMedium.tabularFigures(),
                 modifier = Modifier.testTag("bills-summary")
             )
@@ -186,17 +190,19 @@ private fun BillList(ui: BillsUi, openBill: (String) -> Unit) {
                     HorizontalDivider(thickness = LedgerMargin.hairline, color = StockbridgeTheme.colors.ink)
                 }
             }
-            items(day.rows, key = { it.id }) { row -> BillRowItem(ui, row, onClick = row.sale?.let { { openBill(it.id) } }) }
+            items(day.rows, key = { it.id }) { row ->
+                BillRowItem(ui, row, onClick = row.sale?.let { { openBill(it.id) } }, modifier = Modifier.animateItem())
+            }
         }
         item { Spacer(Modifier.size(spacing.xxl)) }
     }
 }
 
 @Composable
-private fun BillRowItem(ui: BillsUi, row: BillRow, onClick: (() -> Unit)?) {
+private fun BillRowItem(ui: BillsUi, row: BillRow, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     val spacing = StockbridgeTheme.spacing
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .heightIn(min = spacing.touchTarget)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
@@ -223,7 +229,13 @@ private fun BillRowItem(ui: BillsUi, row: BillRow, onClick: (() -> Unit)?) {
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
             row.amountPaise?.let {
-                Text(formatRupees(it), style = MaterialTheme.typography.titleMedium.tabularFigures(), fontWeight = FontWeight.Bold)
+                Text(
+                    formatRupees(it),
+                    style = MaterialTheme.typography.titleMedium.tabularFigures(),
+                    fontWeight = FontWeight.Bold,
+                    // The amount carries over to the bill it opens (task 24c).
+                    modifier = row.sale?.let { sale -> Modifier.sharedPaper(SharedKeys.bill(sale.id)) } ?: Modifier
+                )
             }
             StatusTagFor(row.status)
         }
@@ -303,7 +315,9 @@ private fun Detail(ui: BillDetailUi, sale: SaleOut, vm: BillDetailViewModel?) {
     val spacing = StockbridgeTheme.spacing
     val status = statusOf(sale)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        AmountText((sale.paidPaise ?: sale.totalPaise).toLong(), modifier = Modifier.weight(1f))
+        Box(Modifier.weight(1f)) {
+            AmountText((sale.paidPaise ?: sale.totalPaise).toLong(), modifier = Modifier.sharedPaper(SharedKeys.bill(sale.id)))
+        }
         StatusTagFor(status)
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s)) {

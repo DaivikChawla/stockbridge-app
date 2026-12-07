@@ -554,3 +554,23 @@ the read-back that ADR-033 promises.
 **Consequences.** Contract: additive (`KhataHeardSave`, `ManualSaleIn.demo_line`, `GET /v1/counter/demo-lines`, descriptions). No migration. A replay of a consent-bound
 write may re-run the parse before it is returned (cost only). Outbox rows are bound to the account and server, not
 to the login id (a Room migration; left for later, see the plan decision).
+
+## ADR-037: Demo lines are fixtures: rule-parsed, with their story amount; the panel in both modes (task 24c)
+**Context.** Task 24b made the demo's consent exemption take only a server demo line by its number. The shop app
+still sent typed words, so on stage it worked only with both consents on, and only in Auto mode. On the emulator the
+LLM read "do maggi aur ek lays" as one Maggi, so the demo bill came out ₹24 against ₹38 paid.
+
+**Decision.**
+1. `DemoLineOut` gains `paid_paise` (the seed story's amount; null for its cash line). Additive.
+2. A `/sales` with `demo_line` is parsed by the rule parser only, never the LLM: fixed words give the same bill every
+   time, so the pre-filled amount matches. Owners' words still go to the LLM first.
+3. The shop app's demo panel lists the server's lines (radio rows), pre-fills the amount, and sends
+   `demo_line` with no words, no `typed` and no payment reference. It shows in Manual mode too, with the Simulated
+   outcome. The cash line is not offered (a demo bill is a Simulated UPI bill).
+4. Outside demo mode the server refuses any Simulated payment: `/payments/notification` with `upi_app=simulated` and
+   `/sales` with `simulated_upi` or `upi_app=simulated` return 422 `demo_only` (review P0: a Simulated alert could
+   otherwise close a real basket with no money). A Simulated payment or bill stored while demo mode was on settles
+   nothing once it is off: heard words skip it, `/sales` refuses to attach it, and answer or edit refuse it (422).
+
+**Consequences.** Contract: additive (`DemoLineOut.paid_paise`). No migration. The LLM is not exercised by the demo
+panel; the live mic path still shows it. Demo mode only; every consent rule of ADR-036 stands.

@@ -29,13 +29,16 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.teamterra.stockbridge.core.designsystem.component.ButtonKind
 import com.teamterra.stockbridge.core.designsystem.component.EmptyState
+import com.teamterra.stockbridge.core.designsystem.component.ErrorState
 import com.teamterra.stockbridge.core.designsystem.component.FateTag
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.LotCode
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.RedHand
+import com.teamterra.stockbridge.core.designsystem.component.SharedKeys
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
+import com.teamterra.stockbridge.core.designsystem.component.sharedPaper
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.model.api.StockItemOut
@@ -43,6 +46,7 @@ import com.teamterra.stockbridge.core.ui.SbTopBar
 import com.teamterra.stockbridge.feature.counter.ui.packPhoto
 import com.teamterra.stockbridge.feature.stock.R
 import com.teamterra.stockbridge.feature.stock.data.Doing
+import com.teamterra.stockbridge.feature.stock.data.StockLoad
 import com.teamterra.stockbridge.feature.stock.data.StockRules
 
 /** One item (DESIGN.md 07 detail): on shelf, pace, MRP, its batches with their fates, and what Stockbridge is doing. */
@@ -54,16 +58,33 @@ fun StockItemRoute(
     vm: StockItemViewModel = hiltViewModel()
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    StockItemContent(ui, onBack, openOffer, openDocument)
+    StockItemContent(ui, onBack, openOffer, openDocument, onRetry = vm::retry)
 }
 
 @Composable
-fun StockItemContent(ui: ItemUi, onBack: () -> Unit, openOffer: (String) -> Unit, openDocument: (String) -> Unit) {
+fun StockItemContent(
+    ui: ItemUi,
+    onBack: () -> Unit,
+    openOffer: (String) -> Unit,
+    openDocument: (String) -> Unit,
+    onRetry: () -> Unit = {}
+) {
     val item = ui.item
     Scaffold(topBar = { SbTopBar(item?.let { "${it.name} ${it.pack}" } ?: stringResource(R.string.stock_title), onBack) }) { padding ->
         when {
             item != null -> ItemBody(item, Modifier.padding(padding), openOffer, openDocument)
+
+            // Opened from a link with no shelf read yet, and the read failed: say so and offer Retry (task 24c).
+            ui.state.stock == null && ui.state.load == StockLoad.Failed ->
+                ErrorState(
+                    stringResource(R.string.stock_failed_title),
+                    stringResource(R.string.stock_failed_body),
+                    Modifier.padding(padding).padding(StockbridgeTheme.spacing.gutter),
+                    onRetry
+                )
+
             ui.state.stock == null -> LoadingState(Modifier.padding(padding))
+
             else -> EmptyState(stringResource(R.string.stock_title), stringResource(R.string.stock_item_missing), Modifier.padding(padding))
         }
     }
@@ -78,7 +99,11 @@ private fun ItemBody(item: StockItemOut, modifier: Modifier, openOffer: (String)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             packPhoto(item.itemId)?.let {
-                Image(painterResource(it), contentDescription = null, modifier = Modifier.size(spacing.xxxl * 2))
+                Image(
+                    painterResource(it),
+                    contentDescription = null,
+                    modifier = Modifier.sharedPaper(SharedKeys.item(item.itemId)).size(spacing.xxxl * 2)
+                )
                 Spacer(Modifier.width(spacing.l))
             }
             Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {

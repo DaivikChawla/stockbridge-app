@@ -52,10 +52,12 @@ import com.teamterra.stockbridge.core.designsystem.component.FateTag
 import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
+import com.teamterra.stockbridge.core.designsystem.component.SharedKeys
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
+import com.teamterra.stockbridge.core.designsystem.component.sharedPaper
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.model.api.StockItemOut
@@ -132,7 +134,7 @@ fun StockContent(
                             )
                         }
                     }
-                    items(rows, key = { it.itemId }) { StockRow(it, openItem) }
+                    items(rows, key = { it.itemId }) { StockRow(it, openItem, Modifier.animateItem()) }
                     if (ui.synthetic) {
                         item {
                             Box(Modifier.fillMaxWidth().padding(spacing.l), contentAlignment = Alignment.Center) {
@@ -255,7 +257,7 @@ private fun ListHeader() {
 
 /** One ledger line: pack, name, fate with its date, the cover bar in words, and the big count on the right. */
 @Composable
-fun StockRow(item: StockItemOut, openItem: (String) -> Unit) {
+fun StockRow(item: StockItemOut, openItem: (String) -> Unit, modifier: Modifier = Modifier) {
     val spacing = StockbridgeTheme.spacing
     val key = StockRules.keyLot(item)
     val fate = StockRules.fateOf(key?.fate)
@@ -263,7 +265,7 @@ fun StockRow(item: StockItemOut, openItem: (String) -> Unit) {
     val open = stringResource(R.string.stock_open_item, item.name)
     val label = stringResource(R.string.stock_row_label, "${item.name} ${item.pack}", item.onShelf, status)
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
             .heightIn(min = spacing.touchTarget)
             .clickable(onClickLabel = open, role = Role.Button) { openItem(item.itemId) }
@@ -273,7 +275,11 @@ fun StockRow(item: StockItemOut, openItem: (String) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(spacing.xxxl), contentAlignment = Alignment.Center) {
                 packPhoto(item.itemId)?.let {
-                    Image(painterResource(it), contentDescription = null, modifier = Modifier.size(spacing.xxxl))
+                    Image(
+                        painterResource(it),
+                        contentDescription = null,
+                        modifier = Modifier.sharedPaper(SharedKeys.item(item.itemId)).size(spacing.xxxl)
+                    )
                 }
             }
             Spacer(Modifier.width(spacing.m))

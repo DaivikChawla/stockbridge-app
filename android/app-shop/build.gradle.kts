@@ -15,8 +15,13 @@ android {
         applicationId = "com.teamterra.stockbridge.shop"
         versionCode = 1
         versionName = "0.1.0"
-        // The local API for the emulator (the host machine). The debug menu can change it, for a laptop on the LAN.
-        buildConfigField("String", "LOCAL_URL", "\"http://10.0.2.2:8000\"")
+        // The local API for the emulator (the host machine). The debug menu can change it, for a laptop on the LAN;
+        // `-Pstockbridge.localUrl=http://10.0.2.2:8010` picks another port when 8000 is taken.
+        buildConfigField(
+            "String",
+            "LOCAL_URL",
+            "\"${providers.gradleProperty("stockbridge.localUrl").getOrElse("http://10.0.2.2:8000")}\""
+        )
         // The deployed API, from `-Pstockbridge.azureUrl=https://...` or gradle.properties. Empty means not set.
         buildConfigField("String", "AZURE_URL", "\"${providers.gradleProperty("stockbridge.azureUrl").getOrElse("")}\"")
         // Push (task 22, ADR-029): Firebase's client config from a git-ignored google-services.json, read here instead
@@ -61,6 +66,11 @@ android {
             matchingFallbacks += listOf("release")
         }
     }
+}
+
+// The generated profile goes to src/main, so release and the stage `demo` build both ship it (task 24c).
+baselineProfile {
+    mergeIntoMain = true
 }
 
 dependencies {
