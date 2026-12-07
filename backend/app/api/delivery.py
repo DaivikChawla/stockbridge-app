@@ -29,7 +29,7 @@ from app.schemas_delivery import (
     WaitingCountPage,
     WaitingLine,
 )
-from app.writes import IdempotencyKey, begin_idempotent, body_hash, route_write
+from app.writes import IdempotencyKey, begin_idempotent, body_hash, make_record, route_write
 
 router = APIRouter(prefix="/v1", tags=["delivery"])
 
@@ -237,8 +237,13 @@ async def answer_stop_count(stop_id: uuid.UUID, body: StopOwnerAnswer, request: 
             h.code_attempts, h.version, h.updated_at = h.code_attempts + 1, h.version + 1, now
             s.add(h)
             if body.code != handoff.owner_code(h.id):
-                await s.commit()  # the try counts even though the answer fails: kept in the database, not in memory
-                raise ApiError(422, "wrong_code", "That code is not right", "Ask the owner to read it again.")
+                wrong = ApiError(422, "wrong_code", "That code is not right", "Ask the owner to read it again.")
+                # The try counts even though the answer fails, kept in the database. Its 422 is stored with the
+                # same key in the same commit (task 24): a retry of this very request replays it, spending no try.
+                if idem is not None:
+                    s.add(make_record(idem, 422, wrong.problem.model_dump(exclude_none=True)))
+                await s.commit()
+                raise wrong
         elif body.code is not None and body.code != handoff.owner_code(h.id):
             raise ApiError(409, "count_changed", "The driver counted again", "Check the new count before you answer.")
         handoff.close_handover(s, h, "confirmed" if body.accept else "refused", now)

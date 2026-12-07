@@ -381,7 +381,14 @@ class RouteRepository(
         // The count this code answers: the one the day shows waiting here. None yet (a count still in the outbox):
         // read the day again first.
         val submission = visit.submissionId ?: return HandOver.Stale.also { scope.launch { refresh() } }
-        return when (val r = api.ownerCode(visit.stopId, submission, code, UUID.randomUUID().toString())) {
+        // The same code for the same count keeps its key until the server answers (task 24): a retry after a lost
+        // answer replays the stored result and spends no second try. A new code gets a new key.
+        val attempt = "${visit.stopId}|$submission|$code"
+        val key = synchronized(codeKeys) { codeKeys.getOrPut(attempt) { UUID.randomUUID().toString() } }
+        val r = api.ownerCode(visit.stopId, submission, code, key)
+        val lost = r is ApiResult.Failure && (r.error == ApiError.Offline || r.error == ApiError.Timeout)
+        if (!lost) synchronized(codeKeys) { codeKeys.remove(attempt) }
+        return when (r) {
             is ApiResult.Ok -> {
                 refresh() // before the answer, so the screen never shows the old phase with its button on
                 HandOver.Sent
@@ -390,6 +397,9 @@ class RouteRepository(
             is ApiResult.Failure -> refused(r.error)
         }
     }
+
+    /** Keys of code answers sent but not answered (network lost), by stop, count and code. */
+    private val codeKeys = HashMap<String, String>()
 
     /** The van could not finish the stop. Never queued: what happens next depends on the server's answer. */
     suspend fun fail(visit: Visit, reason: String): HandOver {
