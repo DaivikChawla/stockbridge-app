@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-07 23:45 · p24c Shop polish round 3 (demo lines, polish pass, baseline profile) · Parv's Mac (Claude Code, autopilot runner)
+**Branch / PR:** p24c-shop-polish · PR opened by this run
+**Done:**
+- **Demo panel on the server's demo lines** (ADR-037): `GET /v1/counter/demo-lines` (now with `paid_paise`), radio rows, amount pre-filled, sends `demo_line` with no words, no `typed`, no payment reference. Works with both consents off and in Manual mode (emulator: bill ₹38 Paid with mic and alerts consent withdrawn). Demo lines are parsed by the rules only (the LLM had read "do maggi" as one). Panel folds by default.
+- **Money (review P0):** Simulated payments are refused outside demo mode on `/payments/notification` and `/sales`.
+- **Polish:** M3 Expressive spring nav transitions (slide + fade from `motionScheme`, explicit predictive-back pop, none under reduced motion); `SharedTransitionLayout` with per-destination scope, shared papers bill row → bill, request card → offer, stock row → item (`sharedPaper`, no-op in previews/reduced motion); `StrikeRewrite` / `RewrittenAmount` (khata balance); stamps in title case, confirm haptic under reduced motion; `animateItem` on bills, stock, khata, history; item screen error state with Retry; steppers use the button shape (no circles); "1 bill" plural; motion-scheme specs for heard lines and the offer button.
+- **Baseline profile** generated on the emulator (`app-shop/src/main/generated/baselineProfiles`, merged into main so `release` and `demo` ship it).
+- **Jank (emulator, 60 Hz, host GPU):** debug 11.2% janky (p90 31 ms) → demo build with profile 8.5% janky (p90 19 ms, p99 32 ms). Cold start `am start -W`: 205–232 ms with the profile, 177–369 ms without (noisy).
+- Screens: `docs/screens/android/shop/p24c/` (demo line picked/paid light+dark, bills, stock light/dark, shared-element recording).
+**Not done / next step:** S24 at 120 Hz (HUMAN); reviewers' top 10 items 3, 4, 6, 7, 8, 9, 10 (see `docs/reviews/2026-12-07-p24c-top10-gemini.md`); demo send retry reuse of its key; fade-only tab switches; seed bill detail from the row; #75 leftovers all still open (khata read-back token, login id on outbox rows, answered state after restart, deep link through rotation, receipt only for the suggested van day, report image retention, CounterService test, delivery leftovers).
+**Decisions:** ADR-037.
+**Gates:** backend tests ✓ (391, ruff clean) · contract check ✓ · android build ✓ (spotless, lint, unit tests, assemble; Text() grep clean) · web lint/typecheck/test ✓ (53) · reviewed by codex/agy ✓ (docs/reviews/2026-12-07-p24c-pr-decision.md)
+**Blockers / questions for Daivik:** none. HUMAN (S24): 120 Hz jank, haptics, predictive back feel, demo panel on stage.
+
+---
+
 ## 2026-12-07 16:00 · p24b Shop polish round 2 (correctness first) · Parv's Mac (Claude Code, autopilot runner)
 **Branch / PR:** p24b-shop-polish · #75
 **Done (value order: consent and money first):**

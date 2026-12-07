@@ -567,6 +567,9 @@ LLM read "do maggi aur ek lays" as one Maggi, so the demo bill came out ₹24 ag
 3. The shop app's demo panel lists the server's lines (radio rows), pre-fills the amount, and sends
    `demo_line` with no words, no `typed` and no payment reference. It shows in Manual mode too, with the Simulated
    outcome. The cash line is not offered (a demo bill is a Simulated UPI bill).
+4. Outside demo mode the server refuses any Simulated payment: `/payments/notification` with `upi_app=simulated` and
+   `/sales` with `simulated_upi` or `upi_app=simulated` return 422 `demo_only` (review P0: a Simulated alert could
+   otherwise close a real basket with no money).
 
 **Consequences.** Contract: additive (`DemoLineOut.paid_paise`). No migration. The LLM is not exercised by the demo
 panel; the live mic path still shows it. Demo mode only; every consent rule of ADR-036 stands.
