@@ -26,7 +26,8 @@ class RouteApi(private val client: HttpClient, private val endpoint: ApiEndpoint
     private suspend fun url(path: String) = "${endpoint.baseUrl().trimEnd('/')}/v1$path"
 
     /** 404 means there is no plan yet for the next van day (or the route is not this login's). */
-    suspend fun deliveryPlan(routeId: String): ApiResult<DeliveryPlanOut> = safeApiCall { client.get(url("/routes/$routeId/delivery-plan")) }
+    suspend fun deliveryPlan(routeId: String): ApiResult<DeliveryPlanOut> =
+        safeApiCall { client.get(url("/routes/$routeId/delivery-plan")) }
 
     /** The count at a stop; it waits for the owner. */
     suspend fun count(stopId: String, body: StopCount, key: String): ApiResult<StopCountOut> = safeApiCall {

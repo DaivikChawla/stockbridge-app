@@ -55,7 +55,9 @@ fun CountLine(item: VisitItem, n: Int, onCount: (Int) -> Unit, enabled: Boolean)
         Text(item.name, style = MaterialTheme.typography.titleMedium)
         item.batchCode?.let { LotCode(stringResource(R.string.rt_batch, it)) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedIconButton(onClick = { onCount(n - 1) }, enabled = enabled && n > 0, modifier = Modifier.size(spacing.xxxl + spacing.l)) {
+            OutlinedIconButton(onClick = {
+                onCount(n - 1)
+            }, enabled = enabled && n > 0, modifier = Modifier.size(spacing.xxxl + spacing.l)) {
                 Icon(painterResource(DsR.drawable.sb_ic_remove), contentDescription = stringResource(R.string.rt_count_less))
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -75,7 +77,9 @@ fun CountLine(item: VisitItem, n: Int, onCount: (Int) -> Unit, enabled: Boolean)
                     color = if (n < item.qty) StockbridgeTheme.colors.munim else StockbridgeTheme.colors.inkSoft
                 )
             }
-            OutlinedIconButton(onClick = { onCount(n + 1) }, enabled = enabled && n < item.qty, modifier = Modifier.size(spacing.xxxl + spacing.l)) {
+            OutlinedIconButton(onClick = {
+                onCount(n + 1)
+            }, enabled = enabled && n < item.qty, modifier = Modifier.size(spacing.xxxl + spacing.l)) {
                 Icon(painterResource(DsR.drawable.sb_ic_add), contentDescription = stringResource(R.string.rt_count_more))
             }
         }
@@ -116,7 +120,13 @@ fun CountForm(visit: Visit, ui: HandOverUi, enabled: Boolean, vm: HandOverAction
     }
     TickRow(stringResource(R.string.rt_batch_check), ui.batchChecked, vm::checkBatch, enabled, stringResource(R.string.rt_batch_check_note))
     if (visit.papers.isNotEmpty()) {
-        Text(stringResource(R.string.rt_papers_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Text(
+            stringResource(R.string.rt_papers_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics {
+                heading()
+            }
+        )
         visit.papers.forEach { p ->
             TickRow(paperText(p), p.id in ui.papers, { vm.tickPaper(p.id, it) }, enabled, stringResource(R.string.rt_paper_owner_sees))
         }
@@ -185,15 +195,20 @@ fun HandOverResult(r: HandOver) {
     val (text, tone, icon) =
         when (r) {
             HandOver.Sent -> Triple(stringResource(R.string.rt_result_sent), TagTone.Success, DsR.drawable.sb_ic_check_circle)
+
             HandOver.Saved -> Triple(stringResource(R.string.rt_result_saved), TagTone.Info, DsR.drawable.sb_ic_cloud_off)
+
             HandOver.Offline -> Triple(stringResource(R.string.rt_result_offline), TagTone.Warning, DsR.drawable.sb_ic_cloud_off)
+
             HandOver.Stale -> Triple(stringResource(R.string.rt_result_stale), TagTone.Warning, DsR.drawable.sb_ic_sync)
+
             is HandOver.Failed ->
                 Triple(
                     stringResource(if (r.awaitingOwners) R.string.rt_result_failed_asked else R.string.rt_result_failed),
                     TagTone.Info,
                     DsR.drawable.sb_ic_info
                 )
+
             is HandOver.Refused ->
                 Triple(
                     stringResource(
@@ -229,7 +244,11 @@ fun ProblemDialog(onPick: (FailReason) -> Unit, onDismiss: () -> Unit) {
                         kind = ButtonKind.Outlined
                     )
                 }
-                Text(stringResource(R.string.rt_problem_count_hint), style = MaterialTheme.typography.bodySmall, color = StockbridgeTheme.colors.inkSoft)
+                Text(
+                    stringResource(R.string.rt_problem_count_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = StockbridgeTheme.colors.inkSoft
+                )
             }
         },
         confirmButton = {},

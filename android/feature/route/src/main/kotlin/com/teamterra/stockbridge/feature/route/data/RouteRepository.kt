@@ -2,25 +2,25 @@ package com.teamterra.stockbridge.feature.route.data
 
 import com.teamterra.stockbridge.core.data.cache.CacheDao
 import com.teamterra.stockbridge.core.data.cache.CacheEntry
+import com.teamterra.stockbridge.core.data.outbox.Outbox
+import com.teamterra.stockbridge.core.data.outbox.OutboxEntity
+import com.teamterra.stockbridge.core.data.outbox.OutboxKind
+import com.teamterra.stockbridge.core.data.outbox.OutboxScope
 import com.teamterra.stockbridge.core.data.realtime.EventApplier
 import com.teamterra.stockbridge.core.data.realtime.SnapshotLoader
+import com.teamterra.stockbridge.core.model.api.CountLine
 import com.teamterra.stockbridge.core.model.api.DeliveryPlanOut
 import com.teamterra.stockbridge.core.model.api.DeliveryStop
 import com.teamterra.stockbridge.core.model.api.EventOut
 import com.teamterra.stockbridge.core.model.api.EventType
 import com.teamterra.stockbridge.core.model.api.Role
+import com.teamterra.stockbridge.core.model.api.StopCount
 import com.teamterra.stockbridge.core.network.StockbridgeJson
 import com.teamterra.stockbridge.core.network.auth.StoredSession
 import com.teamterra.stockbridge.core.network.auth.TokenStore
 import com.teamterra.stockbridge.core.network.http.ApiError
 import com.teamterra.stockbridge.core.network.http.ApiResult
 import com.teamterra.stockbridge.core.network.realtime.StreamTarget
-import com.teamterra.stockbridge.core.data.outbox.Outbox
-import com.teamterra.stockbridge.core.data.outbox.OutboxEntity
-import com.teamterra.stockbridge.core.data.outbox.OutboxKind
-import com.teamterra.stockbridge.core.data.outbox.OutboxScope
-import com.teamterra.stockbridge.core.model.api.CountLine
-import com.teamterra.stockbridge.core.model.api.StopCount
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
@@ -284,7 +284,13 @@ class RouteRepository(
             val base = old.takeIf { !h.state.fromCache }
             val changes = RouteOrder.changes(base, plan, if (old?.runOn == plan.runOn) h.state.changes else emptyMap())
             val newer = base != null && base.runOn == plan.runOn && plan.version > base.version && changes.isNotEmpty()
-            val notes = if (newer && base != null) ReplanNotes.between(base, plan) else h.state.replanNotes.takeIf { old?.runOn == plan.runOn }.orEmpty()
+            val notes = if (newer &&
+                base != null
+            ) {
+                ReplanNotes.between(base, plan)
+            } else {
+                h.state.replanNotes.takeIf { old?.runOn == plan.runOn }.orEmpty()
+            }
             h.copy(
                 state =
                     h.state.copy(
@@ -324,10 +330,9 @@ class RouteRepository(
 
     /** This route's writes still waiting in the outbox (sent on reconnect), and those the server refused. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun outboxRows(): Flow<List<OutboxEntity>> =
-        held.map { it.state.routeId }.distinctUntilChanged().flatMapLatest { id ->
-            if (id == null || outbox == null) flowOf(emptyList()) else outbox.observe(OutboxScope.route(id))
-        }
+    fun outboxRows(): Flow<List<OutboxEntity>> = held.map { it.state.routeId }.distinctUntilChanged().flatMapLatest { id ->
+        if (id == null || outbox == null) flowOf(emptyList()) else outbox.observe(OutboxScope.route(id))
+    }
 
     /**
      * Sends the count at [visit]. Offline (or a timeout: maybe sent), it goes in the outbox with the same key, so a
@@ -355,7 +360,13 @@ class RouteRepository(
                     ApiError.Offline, ApiError.Timeout -> {
                         val json = StockbridgeJson.encodeToString(StopCount.serializer(), body)
                         val routeId = held.value.state.routeId ?: return HandOver.Refused(null)
-                        outbox?.enqueue(OutboxKind.DeliveryCount, RouteApi.outboxCountPath(visit.stopId), json, OutboxScope.route(routeId), idempotencyKey = key)
+                        outbox?.enqueue(
+                            OutboxKind.DeliveryCount,
+                            RouteApi.outboxCountPath(visit.stopId),
+                            json,
+                            OutboxScope.route(routeId),
+                            idempotencyKey = key
+                        )
                             ?.let { HandOver.Saved } ?: HandOver.Refused(null)
                     }
 
@@ -392,10 +403,12 @@ class RouteRepository(
 
     private fun refused(e: ApiError): HandOver = when {
         e == ApiError.Offline || e == ApiError.Timeout -> HandOver.Offline
+
         e is ApiError.Http && e.code == "plan_changed" -> {
             scope.launch { refresh() }
             HandOver.Stale
         }
+
         else -> HandOver.Refused((e as? ApiError.Http)?.code)
     }
 

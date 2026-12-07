@@ -1,17 +1,25 @@
 package com.teamterra.stockbridge.delivery.navigation
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
@@ -22,7 +30,6 @@ import com.teamterra.stockbridge.core.data.settings.ThemeMode
 import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.ui.CatalogueScreen
-import com.teamterra.stockbridge.core.ui.PlaceholderScreen
 import com.teamterra.stockbridge.core.ui.SettingsScreen
 import com.teamterra.stockbridge.core.ui.ShellViewModel
 import com.teamterra.stockbridge.delivery.DebugMenu
@@ -36,7 +43,7 @@ import com.teamterra.stockbridge.feature.route.ui.StopScreen
 import com.teamterra.stockbridge.feature.route.ui.TodayScreen
 
 /**
- * The delivery app is one flow, with no bottom bar: Today, Route, Stop. Settings and Day end are in the overflow menu.
+ * The delivery app is one flow, with no bottom bar: Today, Route, Stop. Settings are in the overflow menu.
  * Before any of it: sign in as a delivery partner. Another role, or no route, gets one screen with Sign out.
  */
 @Composable
@@ -44,9 +51,28 @@ fun DeliveryApp(shell: ShellViewModel, route: RouteViewModel = hiltViewModel()) 
     val ui by route.ui.collectAsStateWithLifecycle()
     when (ui.route.access) {
         RouteAccess.Checking -> LoadingState()
+
         RouteAccess.SignedOut -> DeliverySignIn()
+
         RouteAccess.WrongRole, RouteAccess.NoRoute -> AccessProblem(ui.route.access, route::signOut)
-        RouteAccess.Ok -> DeliveryNav(shell, route)
+
+        RouteAccess.Ok -> {
+            AskForNotifications()
+            DeliveryNav(shell, route)
+        }
+    }
+}
+
+/** Android 13 and up: ask once after sign-in, so "your route changed" can reach a closed app. A no is fine. */
+@Composable
+private fun AskForNotifications() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(Unit) {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 }
 
@@ -66,15 +92,6 @@ private fun DeliveryNav(shell: ShellViewModel, route: RouteViewModel) {
         }
         composable<Route> { RouteScreen(onBack = back, onOpenStop = { nav.navigate(Stop(it)) }, vm = route) }
         composable<Stop> { entry -> StopScreen(entry.toRoute<Stop>().visitKey, onBack = back, vm = route) }
-        composable<Replan> {
-            PlaceholderScreen(stringResource(R.string.dest_replan), stringResource(R.string.purpose_replan), 26, back)
-        }
-        composable<Exceptions> {
-            PlaceholderScreen(stringResource(R.string.dest_exceptions), stringResource(R.string.purpose_exceptions), 26, back)
-        }
-        composable<DayEnd> {
-            PlaceholderScreen(stringResource(R.string.dest_day_end), stringResource(R.string.purpose_day_end), 26, back)
-        }
         composable<Settings> {
             SettingsScreen(
                 theme = settings?.theme ?: ThemeMode.Light,
@@ -89,7 +106,7 @@ private fun DeliveryNav(shell: ShellViewModel, route: RouteViewModel) {
     }
 }
 
-/** Day end, Settings and Sign out, out of the thumb's way. */
+/** Settings and Sign out, out of the thumb's way. The re-plan, problems at a stop and day end live on Today and the stop. */
 @Composable
 private fun OverflowMenu(open: (Any) -> Unit, onSignOut: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
@@ -97,10 +114,6 @@ private fun OverflowMenu(open: (Any) -> Unit, onSignOut: () -> Unit) {
         Icon(painterResource(DsR.drawable.sb_ic_more_vert), contentDescription = stringResource(R.string.more))
     }
     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-        DropdownMenuItem(text = { Text(stringResource(R.string.dest_day_end)) }, onClick = {
-            menu = false
-            open(DayEnd)
-        })
         DropdownMenuItem(text = { Text(stringResource(R.string.dest_settings)) }, onClick = {
             menu = false
             open(Settings)

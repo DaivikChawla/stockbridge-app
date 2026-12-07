@@ -59,13 +59,17 @@ constructor(private val repo: RouteRepository) :
 
     override fun tickPaper(id: String, on: Boolean) = state.update { it.copy(papers = if (on) it.papers + id else it.papers - id) }
 
-    override fun typeCode(raw: String) = state.update { it.copy(code = raw.filter(Char::isDigit).take(HandOverUi.CODE_LENGTH), result = null) }
+    override fun typeCode(raw: String) = state.update {
+        it.copy(code = raw.filter(Char::isDigit).take(HandOverUi.CODE_LENGTH), result = null)
+    }
 
     fun countAgain() = state.update { it.copy(recount = true, result = null, code = "") }
 
     fun dismissResult() = state.update { it.copy(result = null) }
 
-    fun send(visit: Visit) = act { repo.count(visit, visit.items.associate { it.moveId to state.value.count(it.moveId, it.qty) }, state.value.papers.toList()) }
+    fun send(visit: Visit) = act {
+        repo.count(visit, visit.items.associate { it.moveId to state.value.count(it.moveId, it.qty) }, state.value.papers.toList())
+    }
 
     fun sendCode(visit: Visit) = act { repo.ownerCode(visit, state.value.code) }
 

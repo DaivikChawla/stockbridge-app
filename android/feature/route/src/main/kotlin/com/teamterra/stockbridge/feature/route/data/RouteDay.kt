@@ -115,12 +115,11 @@ data class RouteDay(
      * The visit that now holds this leg: the same action, sharing the most moves (a re-plan can split or merge stops).
      * Null when none of its moves is on the day any more.
      */
-    fun follow(action: StopAction, moveIds: Set<String>): Visit? =
-        visits.filter { it.action == action }
-            .map { it to it.moveIds.intersect(moveIds).size }
-            .filter { it.second > 0 }
-            .maxWithOrNull(compareBy<Pair<Visit, Int>> { it.second }.thenBy { it.first.progress != StopProgress.Done })
-            ?.first
+    fun follow(action: StopAction, moveIds: Set<String>): Visit? = visits.filter { it.action == action }
+        .map { it to it.moveIds.intersect(moveIds).size }
+        .filter { it.second > 0 }
+        .maxWithOrNull(compareBy<Pair<Visit, Int>> { it.second }.thenBy { it.first.progress != StopProgress.Done })
+        ?.first
 
     /** Every stop is done, failed or skipped: the day is over for the van. */
     val finished: Boolean get() = visits.isNotEmpty() && current == null && visits.none { it.awaitingOwner }
@@ -270,7 +269,13 @@ object ReplanNotes {
         val counts =
             newLegs.mapNotNull { (leg, now) ->
                 val was = oldLegs[leg] ?: return@mapNotNull null
-                if (was.second.qty == now.second.qty) null else ReplanNote.Count(now.first.shopName, now.second.name, was.second.qty, now.second.qty)
+                if (was.second.qty ==
+                    now.second.qty
+                ) {
+                    null
+                } else {
+                    ReplanNote.Count(now.first.shopName, now.second.name, was.second.qty, now.second.qty)
+                }
             }
         val oldShops = old.stops.map { it.shopId to it.action }.toSet()
         val added =
@@ -278,7 +283,9 @@ object ReplanNotes {
                 if ((s.shopId to s.action) in oldShops) null else ReplanNote.Added(i + 1, s.shopName)
             }.distinctBy { it.shopName }
         val newShops = new.stops.map { it.shopId to it.action }.toSet()
-        val removed = old.stops.filter { (it.shopId to it.action) !in newShops }.map { ReplanNote.Removed(it.shopName) }.distinctBy { it.shopName }
+        val removed = old.stops.filter {
+            (it.shopId to it.action) !in newShops
+        }.map { ReplanNote.Removed(it.shopName) }.distinctBy { it.shopName }
         return (counts + added + removed).take(MAX)
     }
 }

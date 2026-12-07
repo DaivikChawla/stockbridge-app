@@ -3,13 +3,10 @@
     <string name="app_name">Stockbridge डिलीवरी</string>
     <string name="more">और</string>
 
-    <string name="dest_replan">क्या बदला</string>
-    <string name="dest_exceptions">स्टॉप पर दिक्कत</string>
-    <string name="dest_day_end">दिन का अंत</string>
     <string name="dest_settings">सेटिंग</string>
 
-    <string name="purpose_replan">रूट बदला: पुरानी लाइन कटी हुई, नई उसके पास लिखी।</string>
-    <string name="purpose_exceptions">दुकान बंद, गिनती नहीं मिली, या बैच जाँचना है।</string>
-    <string name="purpose_day_end">क्या पहुँचा, गाड़ी में क्या बचा, और क्या वापस जाएगा।</string>
 
+    <string name="push_channel_route">रूट में बदलाव</string>
+    <string name="push_route_title">आपका रूट बदल गया</string>
+    <string name="push_route_body">कुछ भी सौंपने से पहले नया क्रम देखने के लिए ऐप खोलें।</string>
 </resources>

@@ -29,12 +29,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.EmptyState
-import com.teamterra.stockbridge.core.designsystem.component.RubberStamp
-import com.teamterra.stockbridge.core.designsystem.component.StampTone
 import com.teamterra.stockbridge.core.designsystem.component.ErrorState
 import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
+import com.teamterra.stockbridge.core.designsystem.component.RubberStamp
+import com.teamterra.stockbridge.core.designsystem.component.StampTone
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
@@ -44,8 +44,8 @@ import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.ui.ConnectionStatus
 import com.teamterra.stockbridge.feature.route.R
 import com.teamterra.stockbridge.feature.route.data.RouteDay
-import com.teamterra.stockbridge.feature.route.data.StopProgress
 import com.teamterra.stockbridge.feature.route.data.RouteLoad
+import com.teamterra.stockbridge.feature.route.data.StopProgress
 import java.text.DateFormat
 import java.util.Date
 
@@ -247,7 +247,13 @@ private fun DayEnd(day: RouteDay, waiting: Int, failed: Int) {
             Text(stringResource(R.string.rt_day_end_papers, papers), style = MaterialTheme.typography.bodyLarge)
             when {
                 failed > 0 -> StatusTag(stringResource(R.string.rt_day_end_failed, failed), TagTone.Error, DsR.drawable.sb_ic_error)
-                waiting > 0 -> StatusTag(stringResource(R.string.rt_day_end_waiting, waiting), TagTone.Warning, DsR.drawable.sb_ic_cloud_off)
+
+                waiting > 0 -> StatusTag(
+                    stringResource(R.string.rt_day_end_waiting, waiting),
+                    TagTone.Warning,
+                    DsR.drawable.sb_ic_cloud_off
+                )
+
                 else -> StatusTag(stringResource(R.string.rt_day_end_synced), TagTone.Success, DsR.drawable.sb_ic_check_circle)
             }
         }

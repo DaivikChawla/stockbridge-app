@@ -127,14 +127,23 @@ private object NoActions : HandOverActions {
 private fun StopAt(ui: RouteUi, key: String, hand: HandOverUi = HandOverUi()) =
     StopContent(ui, ui.route.day?.visit(key), hand, NoActions, {}, {}, {})
 
-private fun withStop(status: String, counted: Map<String, Int>? = null, reason: String? = null) =
-    ready.copy(
-        route =
-            ready.route.copy(
-                plan = plan.copy(stops = plan.stops.map { if (it.shopId == "sethi") it.copy(status = status, counted = counted, failReason = reason) else it }),
-                changes = emptyMap()
-            )
-    )
+private fun withStop(status: String, counted: Map<String, Int>? = null, reason: String? = null) = ready.copy(
+    route =
+        ready.route.copy(
+            plan = plan.copy(
+                stops = plan.stops.map {
+                    if (it.shopId ==
+                        "sethi"
+                    ) {
+                        it.copy(status = status, counted = counted, failReason = reason)
+                    } else {
+                        it
+                    }
+                }
+            ),
+            changes = emptyMap()
+        )
+)
 
 @StockbridgePreviews
 @Composable

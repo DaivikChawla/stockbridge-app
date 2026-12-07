@@ -50,8 +50,8 @@ import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.feature.route.R
 import com.teamterra.stockbridge.feature.route.data.Paper
-import com.teamterra.stockbridge.feature.route.data.ReplanNote
 import com.teamterra.stockbridge.feature.route.data.PaperType
+import com.teamterra.stockbridge.feature.route.data.ReplanNote
 import com.teamterra.stockbridge.feature.route.data.RouteFreshness
 import com.teamterra.stockbridge.feature.route.data.StopAction
 import com.teamterra.stockbridge.feature.route.data.StopChange

@@ -4,13 +4,10 @@
     <string name="more">More</string>
     <string name="sign_out">Sign out</string>
 
-    <string name="dest_replan">What changed</string>
-    <string name="dest_exceptions">Problems at a stop</string>
-    <string name="dest_day_end">Day end</string>
     <string name="dest_settings">Settings</string>
 
-    <string name="purpose_replan">The route changed: the old line struck through, the new one beside it.</string>
-    <string name="purpose_exceptions">Shop closed, count does not match, or a batch to check.</string>
-    <string name="purpose_day_end">What was delivered, what is still on the van, and what goes back.</string>
 
+    <string name="push_channel_route">Route changes</string>
+    <string name="push_route_title">Your route changed</string>
+    <string name="push_route_body">Open the app to see the new order before you hand anything over.</string>
 </resources>

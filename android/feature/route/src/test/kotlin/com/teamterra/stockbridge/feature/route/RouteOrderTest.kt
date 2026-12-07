@@ -158,7 +158,9 @@ class RouteOrderTest {
                 2,
                 stops = listOf(
                     Plans.stop(1, "sharma", "pick_up", 6, status = "retry", id = "f2"),
-                    Plans.stop(2, "sharma", "pick_up", 3, id = "p2").let { it.copy(items = it.items.map { i -> i.copy(moveId = "move-new") }) }
+                    Plans.stop(2, "sharma", "pick_up", 3, id = "p2").let {
+                        it.copy(items = it.items.map { i -> i.copy(moveId = "move-new") })
+                    }
                 )
             )
         val opened = RouteOrder.day(v1).visit("sharma:pick_up")!!
