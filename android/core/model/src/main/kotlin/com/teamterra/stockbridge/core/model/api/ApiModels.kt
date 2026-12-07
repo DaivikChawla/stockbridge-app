@@ -722,6 +722,10 @@ data class ManualSaleIn(
      * Cash only: the customer took it on credit. The bill and its khata entry are made together
      */
     @SerialName("khata_label") val khataLabel: String? = null,
+    /**
+     * `text` was typed in the demo tools, not spoken. Only a Simulated demo bill may skip the microphone consent, and only with this set (task 24)
+     */
+    @SerialName("typed") val typed: Boolean = false,
 )
 
 @Serializable

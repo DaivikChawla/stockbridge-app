@@ -2836,6 +2836,12 @@ export interface components {
              * @description Cash only: the customer took it on credit. The bill and its khata entry are made together
              */
             khata_label?: string | null;
+            /**
+             * Typed
+             * @description `text` was typed in the demo tools, not spoken. Only a Simulated demo bill may skip the microphone consent, and only with this set (task 24)
+             * @default false
+             */
+            typed: boolean;
         };
         /** Me */
         Me: {

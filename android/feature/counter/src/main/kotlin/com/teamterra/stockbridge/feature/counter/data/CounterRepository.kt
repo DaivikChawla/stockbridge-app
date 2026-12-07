@@ -546,7 +546,9 @@ class CounterRepository(
                     paymentSource = "simulated_upi",
                     notificationHash = hash,
                     upiApp = UpiApp.Simulated.wire,
-                    clientCreatedAt = created
+                    clientCreatedAt = created,
+                    // Typed in the demo tools, never spoken: only these words may skip the mic consent (task 24).
+                    typed = true
                 )
             when (val r = api.createSale(body, UUID.randomUUID().toString())) {
                 is ApiResult.Ok -> {

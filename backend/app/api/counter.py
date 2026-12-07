@@ -261,7 +261,10 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
         await p.session.commit()  # hold no pooled connection while the LLM thinks
         parsed = await cf.parse_text(body.text or "", cat)
         lines, parser = parsed.lines, parsed.parser
-    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
+    # A bill that references a payment is replayed only after the consent guard, under the route lock (task 24):
+    # what the payment really is decides the consent, not the label on the request.
+    referenced = body.payment_id is not None or body.notification_hash is not None
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()), early=not referenced)
     res = checksum.reconcile(lines, body.paid_paise, catalogue=cat)
 
     if cash and body.confirmed_total_paise is not None and res.status == "cash_confirm" \
@@ -319,10 +322,12 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
 
 
 def synthetic(body: ManualSaleIn, demo_mode: bool) -> bool:
-    """The demo's typed words with a Simulated amount: demo mode, `simulated_upi`, no real UPI app named and no
-    reference to a stored payment. Nothing was captured, so no consent is needed. Anything else is real data."""
+    """The demo's typed words with a Simulated amount: demo mode, `simulated_upi`, no real UPI app named, no
+    reference to a stored payment, and any words marked `typed` (task 24: spoken words always need the microphone
+    consent, whatever the payment label). Nothing was captured, so no consent is needed. Anything else is real data.
+    A `notification_hash` that names a real stored payment is still checked under the route lock."""
     return (demo_mode and body.payment_source == "simulated_upi" and body.upi_app in (None, "simulated")
-            and body.payment_id is None)
+            and body.payment_id is None and (body.text is None or body.typed))
 
 
 def new_payment_app(body: ManualSaleIn) -> str:

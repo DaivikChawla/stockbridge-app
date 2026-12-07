@@ -13,6 +13,7 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, select
 
 from agent import khata as khata_rules
@@ -238,13 +239,36 @@ async def _add_khata(p: Principal, request: Request, shop: Shop, label: str, amo
     now = utcnow()
     if noted_at is not None and noted_at > now + timedelta(minutes=5):
         raise ApiError(422, "validation_error", "Check the request", "noted_at is in the future")
+    # The entry itself keeps the key (task 24): a replay after the idempotency record expired finds it here.
+    if idem_key is not None and (kept := await _kept_khata(p, shop.id, idem_key, digest)) is not None:
+        return kept
     row = KhataEntry(distributor_id=p.distributor_id, shop_id=shop.id, customer_label=label.strip(),
-                     amount_paise=amount, noted_at=noted_at or now, source=source, created_by_user_id=p.id)
+                     amount_paise=amount, noted_at=noted_at or now, source=source, created_by_user_id=p.id,
+                     client_key=idem_key, client_hash=digest if idem_key is not None else None)
     p.session.add(row)
-    await p.session.flush()
+    try:
+        await p.session.flush()
+    except IntegrityError:
+        # A concurrent retry with the same key won: answer with its entry.
+        await p.session.rollback()
+        kept = await _kept_khata(p, shop.id, idem_key, digest) if idem_key is not None else None
+        if kept is None:
+            raise
+        return kept
     out = KhataEntryOut.model_validate(row)
     await commit_idempotent(p, idem, out, 201)
     return out
+
+
+async def _kept_khata(p: Principal, shop_id: uuid.UUID, key: uuid.UUID, digest: str) -> KhataEntryOut | None:
+    """The entry an earlier request with this key made, or None. The same key with another body is a 422, as for any key."""
+    row = (await p.session.exec(select(KhataEntry).where(KhataEntry.shop_id == shop_id,
+                                                         KhataEntry.client_key == key))).first()
+    if row is None:
+        return None
+    if row.client_hash != digest:
+        raise ApiError(422, "idempotency_mismatch", "This key was used with a different request")
+    return KhataEntryOut.model_validate(row)
 
 
 @router.post("/shops/{shop_id}/khata", response_model=KhataEntryOut, status_code=status.HTTP_201_CREATED,
