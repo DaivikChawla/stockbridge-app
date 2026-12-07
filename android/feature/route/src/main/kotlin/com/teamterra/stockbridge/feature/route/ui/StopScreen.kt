@@ -17,7 +17,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -30,6 +35,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.teamterra.stockbridge.core.designsystem.R as DsR
+import com.teamterra.stockbridge.core.designsystem.component.ButtonKind
 import com.teamterra.stockbridge.core.designsystem.component.EmptyState
 import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
@@ -41,47 +47,106 @@ import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.ui.SbTopBar
 import com.teamterra.stockbridge.feature.route.R
+import com.teamterra.stockbridge.feature.route.data.HandOver
 import com.teamterra.stockbridge.feature.route.data.RouteLoad
 import com.teamterra.stockbridge.feature.route.data.StopAction
 import com.teamterra.stockbridge.feature.route.data.StopChange
+import com.teamterra.stockbridge.feature.route.data.StopProgress
 import com.teamterra.stockbridge.feature.route.data.Visit
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /**
- * One stop, read-only (task 25): what to pick up or drop, each count large with its batch, and the papers to hand
- * over. Known by its visit key, so it stays open through a re-plan; if the visit left the route, it says so.
+ * One stop (tasks 25 and 26): its one job is the hand-over. Count each line, tick the batch and the papers, send the
+ * count; then the owner taps Confirm on their phone, or reads out a code the driver types. The screen follows its
+ * **leg** (action and moves) through re-plans, so a split or merge never shows another shop's leg; if the leg left
+ * the route, it says so.
  */
 @Composable
-fun StopScreen(visitKey: String, onBack: () -> Unit, vm: RouteViewModel = hiltViewModel()) {
+fun StopScreen(visitKey: String, onBack: () -> Unit, vm: RouteViewModel = hiltViewModel(), hand: HandOverViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val handUi by hand.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val visit = ui.route.day?.visit(visitKey)
+    val day = ui.route.day
+    // The leg this screen was opened on, kept across re-plans (a rebuild gives the stop a new id and maybe a new key).
+    var leg by rememberSaveable(visitKey) { mutableStateOf<List<String>?>(null) }
+    val first = day?.visit(visitKey)
+    LaunchedEffect(first != null) {
+        if (leg == null && first != null) leg = listOf(first.action.name) + first.moveIds.sorted()
+    }
+    val visit = leg?.let { l -> day?.follow(StopAction.valueOf(l.first()), l.drop(1).toSet()) } ?: first.takeIf { leg == null }
+    LaunchedEffect(visit?.moveIds) { visit?.let { hand.onLeg(it.moveIds) } }
     val noApp = stringResource(R.string.rt_no_maps_app, visit?.address.orEmpty())
-    StopContent(ui, visitKey, onBack, onNavigate = { navigateTo(context, it, noApp) }, onRetry = vm::retry)
+    StopContent(
+        ui = ui,
+        visit = visit,
+        hand = handUi,
+        actions = hand,
+        onBack = onBack,
+        onNavigate = { navigateTo(context, it, noApp) },
+        onRetry = vm::retry,
+        onSend = hand::send,
+        onCode = hand::sendCode,
+        onFail = hand::fail,
+        onCountAgain = hand::countAgain
+    )
 }
 
 @Composable
-fun StopContent(ui: RouteUi, visitKey: String, onBack: () -> Unit, onNavigate: (Visit) -> Unit, onRetry: () -> Unit) {
+fun StopContent(
+    ui: RouteUi,
+    visit: Visit?,
+    hand: HandOverUi,
+    actions: HandOverActions,
+    onBack: () -> Unit,
+    onNavigate: (Visit) -> Unit,
+    onRetry: () -> Unit,
+    onSend: (Visit) -> Unit = {},
+    onCode: (Visit) -> Unit = {},
+    onFail: (Visit, FailReason) -> Unit = { _, _ -> },
+    onCountAgain: () -> Unit = {}
+) {
     val spacing = StockbridgeTheme.spacing
-    val visit = ui.route.day?.visit(visitKey)
+    var problem by rememberSaveable { mutableStateOf(false) }
+    // The stamp lands only when the stop is confirmed while this screen is open, not when a done stop is reopened.
+    val openedOpen = remember(visit?.stopId == null) { visit?.progress != StopProgress.Done }
+    // Held while the route is being replaced: these counts may already be wrong.
+    val enabled = ui.route.actionable && !hand.busy
+    val phase = visit?.let { phaseOf(it, hand, queued = it.stopId in ui.queuedStops) }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { SbTopBar(visit?.let { stringResource(R.string.rt_stop_title, it.number) } ?: "", onBack = onBack) },
         bottomBar = {
-            if (visit != null) {
-                StockbridgeButton(
-                    stringResource(R.string.rt_navigate),
-                    { onNavigate(visit) },
+            if (visit != null && phase != null) {
+                val mod =
                     Modifier.navigationBarsPadding().padding(
                         start = LedgerMargin.contentStart,
                         end = spacing.gutter,
                         bottom = spacing.l
-                    ).fillMaxWidth().heightIn(min = MAIN_BUTTON),
-                    // Held while the route is being replaced: these counts may already be wrong.
-                    enabled = ui.route.actionable
-                )
+                    ).fillMaxWidth().heightIn(min = MAIN_BUTTON)
+                when (phase) {
+                    StopPhase.Count ->
+                        StockbridgeButton(
+                            stringResource(R.string.rt_send_count),
+                            { onSend(visit) },
+                            mod,
+                            enabled = enabled && hand.batchChecked,
+                            confirms = true
+                        )
+
+                    StopPhase.Waiting ->
+                        StockbridgeButton(
+                            stringResource(R.string.rt_confirm_code),
+                            { onCode(visit) },
+                            mod,
+                            enabled = enabled && hand.codeReady,
+                            confirms = true
+                        )
+
+                    StopPhase.Queued, StopPhase.Over ->
+                        StockbridgeButton(stringResource(R.string.rt_back_to_route), onBack, mod, kind = ButtonKind.Tonal)
+                }
             }
         }
     ) { padding ->
@@ -95,9 +160,28 @@ fun StopContent(ui: RouteUi, visitKey: String, onBack: () -> Unit, onNavigate: (
             verticalArrangement = Arrangement.spacedBy(spacing.m)
         ) {
             when {
-                visit != null -> {
+                visit != null && phase != null -> {
                     StaleSlip(ui.route.freshness, onRetry.takeUnless { ui.refreshing })
-                    StopBody(visit)
+                    StopHeader(visit, onNavigate.takeIf { phase != StopPhase.Over && ui.route.actionable })
+                    when (phase) {
+                        StopPhase.Count -> CountForm(visit, hand, enabled, actions)
+                        StopPhase.Queued -> QueuedCount(visit)
+                        StopPhase.Waiting -> WaitingForOwner(visit, hand, enabled, actions)
+                        StopPhase.Over -> StopOutcome(visit, land = openedOpen)
+                    }
+                    hand.result?.let { HandOverResult(it) }
+                    if (phase == StopPhase.Waiting) {
+                        StockbridgeButton(stringResource(R.string.rt_count_again), onCountAgain, kind = ButtonKind.Text, enabled = enabled)
+                    }
+                    if (phase == StopPhase.Count || phase == StopPhase.Waiting) {
+                        StockbridgeButton(
+                            stringResource(R.string.rt_problem),
+                            { problem = true },
+                            kind = ButtonKind.Outlined,
+                            enabled = enabled
+                        )
+                    }
+                    if (phase == StopPhase.Over) StopBody(visit)
                 }
 
                 ui.route.load == RouteLoad.Loading -> LoadingState()
@@ -113,10 +197,33 @@ fun StopContent(ui: RouteUi, visitKey: String, onBack: () -> Unit, onNavigate: (
             }
         }
     }
+    if (problem && visit != null) {
+        ProblemDialog(
+            onPick = {
+                problem = false
+                onFail(visit, it)
+            },
+            onDismiss = { problem = false }
+        )
+    }
+}
+
+/** Where the hand-over stands at this stop. */
+enum class StopPhase { Count, Queued, Waiting, Over }
+
+fun phaseOf(visit: Visit, hand: HandOverUi, queued: Boolean = false): StopPhase = when {
+    visit.progress == StopProgress.Done || visit.progress == StopProgress.Skipped || visit.progress == StopProgress.Retry -> StopPhase.Over
+
+    visit.awaitingOwner && !hand.recount -> StopPhase.Waiting
+
+    // Saved on this phone, not sent: the owner has no code yet, and a second count would only replace it.
+    queued || hand.result == HandOver.Saved -> StopPhase.Queued
+
+    else -> StopPhase.Count
 }
 
 @Composable
-private fun StopBody(visit: Visit) {
+private fun StopHeader(visit: Visit, onNavigate: ((Visit) -> Unit)?) {
     val spacing = StockbridgeTheme.spacing
     Column {
         Text(visit.shopName, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
@@ -131,6 +238,14 @@ private fun StopBody(visit: Visit) {
         )
         VisitTag(visit)
     }
+    if (onNavigate != null) {
+        StockbridgeButton(stringResource(R.string.rt_navigate), { onNavigate(visit) }, kind = ButtonKind.Outlined)
+    }
+}
+
+@Composable
+private fun StopBody(visit: Visit) {
+    val spacing = StockbridgeTheme.spacing
     PaperChit {
         visit.items.forEachIndexed { i, item ->
             if (i > 0) HorizontalDivider(color = StockbridgeTheme.colors.rule, modifier = Modifier.padding(vertical = spacing.m))
@@ -146,7 +261,7 @@ private fun StopBody(visit: Visit) {
                             modifier = Modifier.semantics { contentDescription = was }
                         )
                     }
-                    Text(item.qty.toString(), style = MaterialTheme.typography.displaySmall.tabularFigures())
+                    Text((item.counted ?: item.qty).toString(), style = MaterialTheme.typography.displaySmall.tabularFigures())
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     Text(item.name, style = MaterialTheme.typography.titleMedium)
@@ -184,7 +299,7 @@ private fun StopBody(visit: Visit) {
                     Column(Modifier.weight(1f)) {
                         Text(paperText(p), style = MaterialTheme.typography.titleSmall)
                         Text(
-                            stringResource(R.string.rt_draft_note),
+                            stringResource(if (p.handedOver) R.string.rt_paper_handed else R.string.rt_draft_note),
                             style = MaterialTheme.typography.bodySmall,
                             color = StockbridgeTheme.colors.inkSoft
                         )

@@ -3,6 +3,7 @@ package com.teamterra.stockbridge.feature.route.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.teamterra.stockbridge.core.data.network.NetworkMonitor
+import com.teamterra.stockbridge.core.data.outbox.OutboxState
 import com.teamterra.stockbridge.core.data.realtime.RealtimeRepository
 import com.teamterra.stockbridge.core.data.session.Sessions
 import com.teamterra.stockbridge.core.network.http.ApiResult
@@ -14,6 +15,7 @@ import com.teamterra.stockbridge.feature.onboarding.SignInPhase
 import com.teamterra.stockbridge.feature.onboarding.SignInUi
 import com.teamterra.stockbridge.feature.onboarding.normalisePhone
 import com.teamterra.stockbridge.feature.onboarding.toSignIn
+import com.teamterra.stockbridge.feature.route.data.RouteApi
 import com.teamterra.stockbridge.feature.route.data.RouteRepository
 import com.teamterra.stockbridge.feature.route.data.RouteState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -37,7 +39,12 @@ data class RouteUi(
     val selectedKey: String? = null,
     val stream: StreamState = StreamState.Idle,
     val online: Boolean = true,
-    val refreshing: Boolean = false
+    val refreshing: Boolean = false,
+    /** This route's writes still in the outbox, and those the server refused (for the day-end check). */
+    val outboxWaiting: Int = 0,
+    val outboxFailed: Int = 0,
+    /** Stops whose count is saved on this phone and not sent yet: no code to ask for, and no second count. */
+    val queuedStops: Set<String> = emptySet()
 ) {
     /** The visit the map and the sheet focus: the one picked, else the stop to go to now. */
     val focusKey: String? get() = selectedKey?.takeIf { k -> route.day?.visit(k) != null } ?: route.day?.current?.key
@@ -56,8 +63,14 @@ constructor(
     private val selected = MutableStateFlow<String?>(null)
     private val refreshing = MutableStateFlow(false)
 
-    val ui: StateFlow<RouteUi> = combineUi(repo.state, selected, realtime.state, network.isOnline, refreshing)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), RouteUi())
+    val ui: StateFlow<RouteUi> =
+        combine(combineUi(repo.state, selected, realtime.state, network.isOnline, refreshing), repo.outboxRows()) { ui, rows ->
+            ui.copy(
+                outboxWaiting = rows.count { it.state == OutboxState.Pending },
+                outboxFailed = rows.count { it.state == OutboxState.Failed || it.state == OutboxState.Rejected },
+                queuedStops = rows.filter { it.state == OutboxState.Pending }.mapNotNull { RouteApi.stopOfCountPath(it.path) }.toSet()
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), RouteUi())
 
     init {
         // The server shut the stream for this route (the driver was taken off it): drop the day here and on the

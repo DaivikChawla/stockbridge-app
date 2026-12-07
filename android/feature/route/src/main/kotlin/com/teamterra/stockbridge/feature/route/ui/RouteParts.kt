@@ -51,6 +51,7 @@ import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.feature.route.R
 import com.teamterra.stockbridge.feature.route.data.Paper
 import com.teamterra.stockbridge.feature.route.data.PaperType
+import com.teamterra.stockbridge.feature.route.data.ReplanNote
 import com.teamterra.stockbridge.feature.route.data.RouteFreshness
 import com.teamterra.stockbridge.feature.route.data.StopAction
 import com.teamterra.stockbridge.feature.route.data.StopChange
@@ -282,9 +283,16 @@ fun paperText(paper: Paper): String = stringResource(
     paper.number
 )
 
+@Composable
+fun noteText(n: ReplanNote): String = when (n) {
+    is ReplanNote.Added -> stringResource(R.string.rt_note_added, n.number, n.shopName)
+    is ReplanNote.Removed -> stringResource(R.string.rt_note_removed, n.shopName)
+    is ReplanNote.Count -> stringResource(R.string.rt_note_count, n.shopName, n.item, n.now, n.before)
+}
+
 /** "Route v3 is in": a dark slip across the top when the plan changed while the app was open. */
 @Composable
-fun ChangedSlip(version: Int, changed: Int, onSeen: () -> Unit, modifier: Modifier = Modifier) {
+fun ChangedSlip(version: Int, changed: Int, onSeen: () -> Unit, modifier: Modifier = Modifier, notes: List<ReplanNote> = emptyList()) {
     val spacing = StockbridgeTheme.spacing
     Surface(
         shape = StockbridgeShapeTokens.card,
@@ -308,6 +316,8 @@ fun ChangedSlip(version: Int, changed: Int, onSeen: () -> Unit, modifier: Modifi
                     }
                 )
                 Text(pluralStringResource(R.plurals.rt_changed_body, changed, changed), style = MaterialTheme.typography.bodyMedium)
+                // Why, in plain words: what the re-plan changed, worked out from the two plans.
+                notes.forEach { Text(noteText(it), style = MaterialTheme.typography.bodyMedium) }
             }
             Text(stringResource(R.string.rt_got_it), style = MaterialTheme.typography.labelLarge)
         }

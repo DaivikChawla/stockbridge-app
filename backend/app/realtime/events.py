@@ -51,7 +51,9 @@ EVENT_TYPES = frozenset(t.value for t in EventType)
 SHOP_APP_REQUEST_KINDS = frozenset({"give", "take"})
 
 # Pushed through FCM to wake a closed app (prompt 13 §4). Everything else is socket-only.
-PUSH_TYPES = frozenset({EventType.request_created, EventType.route_updated, EventType.sale_needs_answer})
+# delivery.updated (task 26): a count waiting for the shop owner's tap; to owners only, never the driver who made it.
+PUSH_TYPES = frozenset({EventType.request_created, EventType.route_updated, EventType.sale_needs_answer,
+                        EventType.delivery_updated})
 
 
 class EventOut(BaseModel):

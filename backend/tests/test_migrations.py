@@ -38,8 +38,8 @@ def test_rls_on_every_table(migrated):
     with eng.connect() as c:
         rows = c.execute(text("SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname='public'")).all()
     eng.dispose()
-    assert len(rows) == 33  # 27 in 0001 + device_token (0002) + counter_session, counter_line (0003) + shop_memory (0004)
-    # + sale_edit (0006)
+    assert len(rows) == 34  # 27 in 0001 + device_token (0002) + counter_session, counter_line (0003) + shop_memory (0004)
+    # + sale_edit (0006) + handover (0009)
     # + alembic_version
     assert all(r.rowsecurity for r in rows), [r.tablename for r in rows if not r.rowsecurity]
 

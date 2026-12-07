@@ -56,7 +56,7 @@ const STATUS: Record<StatusKey, { icon: LucideIcon; tone: string }> = {
   retry: { icon: RotateCw, tone: "text-on-surface" },
   skipped: { icon: Ban, tone: "text-on-surface-variant" },
 };
-const REASONS = new Set(["shop_closed", "owner_absent", "other"]);
+const REASONS = new Set(["shop_closed", "owner_absent", "owner_refused", "other"]);
 
 type ChangeState = RouteChangeOut["state"];
 /**
@@ -100,6 +100,16 @@ export function DeliveryPage() {
   // Moves whose yes came from the demo panel: their stops and drafts say Simulated (AGENTS.md §5).
   const simulated = useMemo(
     () => new Set((moves.data ?? []).filter((m) => m.simulated).map((m) => m.id)),
+    [moves.data],
+  );
+  // Drops where the receiver took fewer than the van carried (task 26): flagged for the office on the stop.
+  const short = useMemo(
+    () =>
+      new Map(
+        (moves.data ?? [])
+          .filter((m) => m.status === "discrepancy" && m.picked_qty != null && m.delivered_qty != null)
+          .map((m) => [m.id, { got: m.delivered_qty ?? 0, sent: m.picked_qty ?? 0 }]),
+      ),
     [moves.data],
   );
   const driver = users.data?.find((u) => u.id === plan.data?.driver_user_id)?.name;
@@ -191,6 +201,7 @@ export function DeliveryPage() {
                     shop={names.shop(s.shop_id)}
                     docsByMove={docsByMove}
                     simulated={simulated}
+                    short={short}
                     locale={locale}
                   />
                 ))}
@@ -241,7 +252,7 @@ function Exceptions({
                   {t("exceptionLine", {
                     shop: shop(f.shopId),
                     reason: t(
-                      `reason.${REASONS.has(f.reason) ? (f.reason as "shop_closed" | "owner_absent" | "other") : "other"}`,
+                      `reason.${REASONS.has(f.reason) ? (f.reason as "shop_closed" | "owner_absent" | "owner_refused" | "other") : "other"}`,
                     ),
                     time: clock(f.at, locale),
                   })}
@@ -396,12 +407,14 @@ function StopRow({
   shop,
   docsByMove,
   simulated,
+  short,
   locale,
 }: {
   stop: StopOut;
   shop: string;
   docsByMove: Map<string, DocumentOut[]>;
   simulated: Set<string>;
+  short: Map<string, { got: number; sent: number }>;
   locale: Locale;
 }) {
   const t = useTranslations("delivery");
@@ -449,10 +462,21 @@ function StopRow({
             </li>
           ))}
         </ul>
+        {stop.action === "drop"
+          ? items.map((i) => {
+              const s = i.move_id ? short.get(i.move_id) : undefined;
+              return s ? (
+                <p key={`short-${i.move_id}`} className="flex items-center gap-1.5 text-body-medium text-on-surface">
+                  <TriangleAlert aria-hidden className="size-4 shrink-0" />
+                  {t("countShort", { got: s.got, sent: s.sent, name: i.name ?? i.item_id ?? "" })}
+                </p>
+              ) : null;
+            })
+          : null}
         {reason ? (
           <p className="flex items-center gap-1.5 text-body-medium text-on-surface">
             <TriangleAlert aria-hidden className="size-4 shrink-0" />
-            {t(`reason.${reason as "shop_closed" | "owner_absent" | "other"}`)}
+            {t(`reason.${(REASONS.has(reason) ? reason : "other") as "shop_closed" | "owner_absent" | "owner_refused" | "other"}`)}
           </p>
         ) : null}
         {change && ChangeIcon ? (

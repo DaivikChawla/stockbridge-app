@@ -650,6 +650,32 @@ class Delivery(Tenant, Mutable, table=True):
     owner_user_id: uuid.UUID | None = None
     confirmed_at: datetime | None = Field(default=None, **tz(nullable=True))
     idempotency_key: uuid.UUID
+    # The papers handed over with this leg (task 26): per leg, since a clearance bill goes to both ends of a move.
+    paper_ids: list[str] = Field(default_factory=list, **jsonb(server_default="[]"))
+    # The count this row belongs to (task 26): every answer names it, so a tap or a code reaches only that count.
+    submission_id: uuid.UUID | None = Field(default=None, foreign_key="handover.id", index=True)
+
+
+class Handover(Tenant, Mutable, table=True):
+    """One count at one door, waiting for its owner (task 26). The owner's tap and the driver's code both name it;
+    the code's attempts and expiry live here, so a restart never resets them, and the answer consumes it."""
+
+    __table_args__ = (
+        tfk(["distributor_id", "stop_id"], "stop"),
+        tfk(["distributor_id", "shop_id"], "shop"),
+        sa.Index(None, "shop_id", "kind", "run_on"),
+        one_of("kind", E.STOP_ACTION),
+        one_of("status", E.HANDOVER_STATUS),
+        sa.CheckConstraint("code_attempts >= 0", name="attempts_nonneg"),
+    )
+    id: uuid.UUID = Field(default_factory=new_id, primary_key=True)
+    stop_id: uuid.UUID
+    shop_id: uuid.UUID
+    kind: str
+    run_on: date
+    status: str = "open"
+    code_attempts: int = Field(default=0, sa_column_kwargs={"server_default": "0"})
+    code_expires_at: datetime = Field(**tz())
 
 
 # ---------------------------------------------------------------- system

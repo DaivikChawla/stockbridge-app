@@ -33,6 +33,8 @@ import com.teamterra.stockbridge.core.designsystem.component.ErrorState
 import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
+import com.teamterra.stockbridge.core.designsystem.component.RubberStamp
+import com.teamterra.stockbridge.core.designsystem.component.StampTone
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
@@ -43,6 +45,7 @@ import com.teamterra.stockbridge.core.ui.ConnectionStatus
 import com.teamterra.stockbridge.feature.route.R
 import com.teamterra.stockbridge.feature.route.data.RouteDay
 import com.teamterra.stockbridge.feature.route.data.RouteLoad
+import com.teamterra.stockbridge.feature.route.data.StopProgress
 import java.text.DateFormat
 import java.util.Date
 
@@ -155,11 +158,15 @@ private fun ColumnScope.Body(ui: RouteUi, day: RouteDay?, onOpenStop: (String) -
                 }
             )
 
-        day == null -> EmptyState(
-            stringResource(R.string.rt_no_plan_title),
-            stringResource(R.string.rt_no_plan_body),
-            icon = DsR.drawable.sb_ic_inventory_2
-        )
+        day == null -> {
+            // A route.updated whose read failed: say so here too, with Try again, not just "no route yet".
+            StaleSlip(route.freshness, onRetry.takeUnless { ui.refreshing })
+            EmptyState(
+                stringResource(R.string.rt_no_plan_title),
+                stringResource(R.string.rt_no_plan_body),
+                icon = DsR.drawable.sb_ic_inventory_2
+            )
+        }
 
         day.visits.isEmpty() -> EmptyState(
             stringResource(R.string.rt_no_stops_title),
@@ -169,8 +176,8 @@ private fun ColumnScope.Body(ui: RouteUi, day: RouteDay?, onOpenStop: (String) -
 
         else -> {
             StaleSlip(route.freshness, onRetry.takeUnless { ui.refreshing })
-            route.newVersion?.let { ChangedSlip(it, day.changedCount, onChangeSeen) }
-            Summary(day)
+            route.newVersion?.let { ChangedSlip(it, day.changedCount, onChangeSeen, notes = route.replanNotes) }
+            if (day.finished) DayEnd(day, ui.outboxWaiting, ui.outboxFailed) else Summary(day)
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     stringResource(R.string.rt_stops_in_order),
@@ -221,6 +228,34 @@ private fun Summary(day: RouteDay) {
             Figure(stringResource(R.string.rt_units_pick), s.unitsToPick, Modifier.weight(1f))
             Figure(stringResource(R.string.rt_units_drop), s.unitsToDrop, Modifier.weight(1f))
             Figure(stringResource(R.string.rt_papers), s.papers, Modifier.weight(1f))
+        }
+    }
+}
+
+/** The day is over for the van: what was done, what waits for the owners, and whether everything reached the server. */
+@Composable
+private fun DayEnd(day: RouteDay, waiting: Int, failed: Int) {
+    val spacing = StockbridgeTheme.spacing
+    val done = day.visits.count { it.progress == StopProgress.Done }
+    val retry = day.visits.count { it.progress == StopProgress.Retry }
+    val papers = day.visits.flatMap { v -> v.papers.filter { it.handedOver }.map { it.id } }.toSet().size
+    PaperChit {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
+            RubberStamp(stringResource(R.string.rt_day_end_title), if (retry == 0) StampTone.Yes else StampTone.Waiting)
+            Text(stringResource(R.string.rt_day_end_done, done), style = MaterialTheme.typography.titleMedium)
+            if (retry > 0) Text(stringResource(R.string.rt_day_end_retry, retry), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.rt_day_end_papers, papers), style = MaterialTheme.typography.bodyLarge)
+            when {
+                failed > 0 -> StatusTag(stringResource(R.string.rt_day_end_failed, failed), TagTone.Error, DsR.drawable.sb_ic_error)
+
+                waiting > 0 -> StatusTag(
+                    stringResource(R.string.rt_day_end_waiting, waiting),
+                    TagTone.Warning,
+                    DsR.drawable.sb_ic_cloud_off
+                )
+
+                else -> StatusTag(stringResource(R.string.rt_day_end_synced), TagTone.Success, DsR.drawable.sb_ic_check_circle)
+            }
         }
     }
 }

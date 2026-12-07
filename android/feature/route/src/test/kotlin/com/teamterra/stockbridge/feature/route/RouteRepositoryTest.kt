@@ -250,6 +250,61 @@ class RouteRepositoryTest {
     }
 
     @Test
+    fun aNoPlanFromBeforeTheRouteUpdateNeverClearsTheDay() = runTest(UnconfinedTestDispatcher()) {
+        respondPlan(Plans.plan(1))
+        val repo = repo()
+        repo.state.first { it.plan != null }
+        val gate = CompletableDeferred<Unit>()
+        val asked = CompletableDeferred<Unit>()
+        answers.addLast {
+            asked.complete(Unit)
+            gate.await()
+            HttpStatusCode.NotFound to """{"type":"about:blank","title":"x","status":404,"code":"not_found"}"""
+        }
+        val early = launch { repo.refresh() }
+        asked.await()
+        // The route is replaced, and the read after it fails.
+        respondStatus(HttpStatusCode.ServiceUnavailable)
+        try {
+            repo.apply(event(EventType.ROUTE_UPDATED))
+            fail("expected the failed read to throw")
+        } catch (_: IOException) {
+            // replayed by the stream
+        }
+        gate.complete(Unit)
+        early.join()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { kotlinx.coroutines.delay(SETTLE_MS) }
+        // The early "no plan" was dropped: the old day stays, marked out of date, so the slip and Try again show.
+        assertEquals(1, repo.now().plan?.version)
+        assertEquals(RouteFreshness.OutOfDate, repo.now().freshness)
+    }
+
+    @Test
+    fun theSameDriverSigningInAgainNeverGetsTheOldSignInsRead() = runTest(UnconfinedTestDispatcher()) {
+        respondPlan(Plans.plan(1))
+        val repo = repo()
+        repo.state.first { it.plan != null }
+        val gate = CompletableDeferred<Unit>()
+        val asked = CompletableDeferred<Unit>()
+        answers.addLast {
+            asked.complete(Unit)
+            gate.await()
+            HttpStatusCode.OK to StockbridgeJson.encodeToString(DeliveryPlanOut.serializer(), Plans.plan(7))
+        }
+        val old = launch { repo.refresh() }
+        asked.await()
+        tokens.clear()
+        repo.state.first { it.access == RouteAccess.SignedOut }
+        respondPlan(Plans.plan(2))
+        tokens.save(driver)
+        repo.state.first { it.plan?.version == 2 }
+        gate.complete(Unit)
+        old.join()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { kotlinx.coroutines.delay(SETTLE_MS) }
+        assertEquals(2, repo.now().plan?.version)
+    }
+
+    @Test
     fun aSlowEarlierReadNeverReplacesALaterOne() = runTest(UnconfinedTestDispatcher()) {
         val slow = CompletableDeferred<Unit>()
         answers.addLast {

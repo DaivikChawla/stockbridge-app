@@ -5529,6 +5529,334 @@
         }
       }
     },
+    "/v1/stops/{stop_id}/count": {
+      "post": {
+        "tags": [
+          "delivery"
+        ],
+        "summary": "Submit Stop Count",
+        "description": "The driver's count at a stop: every line, the batch checked, the papers handed over. Nothing moves in stock yet:\nthe count waits for the stop's owner, who taps Confirm on their phone or reads out the code it shows. Counting\nagain before the owner answers replaces the last count (and its code). A drop needs its pick-up done first.\nMoves whose van day is with their owners (a failed stop, task c3) or on another day are refused (422).",
+        "operationId": "submit_stop_count",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "stop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Stop Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopCount"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopCountOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/v1/stops/{stop_id}/owner-answer": {
+      "post": {
+        "tags": [
+          "delivery"
+        ],
+        "summary": "Answer Stop Count",
+        "description": "The owner's answer to the driver's count (AGENTS.md §5: the owner approves every stock step).\n\nEvery answer names the count it answers (`submission_id`). A count that is no longer the stop's current one (a\nrecount, another door's count) is 409 `count_changed`; an answered one is 409 `not_waiting`.\n\n- The stop's own **shop owner** taps Confirm (`accept: true`) or Not right (`accept: false`).\n- The plan's **driver** sends `accept: true` with the four digits the owner read out from their phone. A wrong\n  code is 422 `wrong_code`. The code lives 30 minutes (then 409 `code_expired`: the owner can still tap) and a\n  door takes five tries a van day, over every recount (then 429). The driver reports a refusal through\n  `POST /stops/{id}/fail` with `owner_refused`.\n\nYes: stock moves (pick-up leaves the giver's lot, drop lands in the receiver's), the stop is done. A short pick-up\nre-plans the day so the drop carries what was picked. No: the count is disputed and the stop fails as\n`owner_refused`; both owners are asked about the next van day (task c3). 409 `not_waiting` when there is no\ncount waiting.",
+        "operationId": "answer_stop_count",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "stop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Stop Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopOwnerAnswer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopOwnerAnswerOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests"
+          }
+        }
+      }
+    },
+    "/v1/shops/{shop_id}/deliveries": {
+      "get": {
+        "tags": [
+          "delivery"
+        ],
+        "summary": "Shop Deliveries",
+        "description": "Counts at this shop waiting for its owner: the shop's own lines (item, batch, agreed and counted), the papers\nthat go with the stop, and the code to read out to the driver. The shop's owner only.",
+        "operationId": "list_shop_deliveries",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitingCountPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/requests/{request_id}/message": {
       "get": {
         "tags": [
@@ -9199,6 +9527,26 @@
         "title": "ConsentStatus",
         "description": "What the distributor sees: whether each kind is live. No text, language or people."
       },
+      "CountLine": {
+        "properties": {
+          "move_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Move Id"
+          },
+          "counted_qty": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Counted Qty"
+          }
+        },
+        "type": "object",
+        "required": [
+          "move_id",
+          "counted_qty"
+        ],
+        "title": "CountLine"
+      },
       "CounterClose": {
         "properties": {
           "owner_confirmed": {
@@ -9385,6 +9733,12 @@
           "number": {
             "type": "string",
             "title": "Number"
+          },
+          "handed_over": {
+            "type": "boolean",
+            "title": "Handed Over",
+            "description": "The driver ticked it as handed over with this stop's count",
+            "default": false
           }
         },
         "type": "object",
@@ -9588,6 +9942,21 @@
             ],
             "title": "Fail Reason"
           },
+          "counted": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counted",
+            "description": "The driver's count per move id while it waits for the owner, or the confirmed count once done"
+          },
           "changed_in_version": {
             "anyOf": [
               {
@@ -9599,6 +9968,19 @@
             ],
             "title": "Changed In Version",
             "description": "The plan version that last changed this stop"
+          },
+          "submission_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submission Id",
+            "description": "The count waiting for the owner here: the driver sends it with the code the owner reads out"
           },
           "items": {
             "items": {
@@ -11029,6 +11411,30 @@
           "status": {
             "type": "string",
             "title": "Status"
+          },
+          "picked_qty": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picked Qty",
+            "description": "Counted at the pick-up and confirmed by its owner (task 26)"
+          },
+          "delivered_qty": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered Qty",
+            "description": "Counted at the drop and confirmed by its owner. Below `picked_qty` the move is a `discrepancy` for the office"
           },
           "run_on": {
             "anyOf": [
@@ -13637,6 +14043,85 @@
         "title": "StopChangeOut",
         "description": "The stop's moves' new van day at a glance: waiting_owners if any still waits, else the decided state."
       },
+      "StopCount": {
+        "properties": {
+          "plan_version": {
+            "type": "integer",
+            "title": "Plan Version",
+            "description": "The plan version the driver counted on; 409 `plan_changed` if replaced"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/CountLine"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Lines"
+          },
+          "batch_checked": {
+            "type": "boolean",
+            "const": true,
+            "title": "Batch Checked",
+            "description": "The driver checked the batch on the packs"
+          },
+          "handed_over_document_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Handed Over Document Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan_version",
+          "lines",
+          "batch_checked"
+        ],
+        "title": "StopCount",
+        "description": "The driver's count at a stop. Every line once; the batch checked against the packs; the papers handed over."
+      },
+      "StopCountOut": {
+        "properties": {
+          "stop_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Stop Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "awaiting_owner",
+              "done",
+              "retry"
+            ],
+            "title": "Status"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/CountLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "submission_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Submission Id",
+            "description": "This count; every answer to it names it"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stop_id",
+          "status",
+          "lines",
+          "submission_id"
+        ],
+        "title": "StopCountOut",
+        "description": "The count is in and waits for the owner's tap (or the code the owner reads out). No code here."
+      },
       "StopFail": {
         "properties": {
           "reason": {
@@ -13644,6 +14129,7 @@
             "enum": [
               "shop_closed",
               "owner_absent",
+              "owner_refused",
               "other"
             ],
             "title": "Reason"
@@ -13780,6 +14266,74 @@
           "status"
         ],
         "title": "StopOut"
+      },
+      "StopOwnerAnswer": {
+        "properties": {
+          "accept": {
+            "type": "boolean",
+            "title": "Accept"
+          },
+          "submission_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Submission Id",
+            "description": "The count this answers, from the waiting count or the driver's count"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accept",
+          "submission_id"
+        ],
+        "title": "StopOwnerAnswer",
+        "description": "The answer to one count, named by its `submission_id`: the shop's owner taps (the id their screen showed), or\nthe driver sends `accept: true`, the id of their count and the four digits the owner read out. A count that is\nno longer the stop's current one is 409 `count_changed`: load it again."
+      },
+      "StopOwnerAnswerOut": {
+        "properties": {
+          "stop_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Stop Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "done",
+              "retry"
+            ],
+            "title": "Status"
+          },
+          "replanned": {
+            "type": "boolean",
+            "title": "Replanned",
+            "description": "A short pick-up re-planned the day (the drop carries what was picked)",
+            "default": false
+          },
+          "awaiting_owners": {
+            "type": "boolean",
+            "title": "Awaiting Owners",
+            "description": "Refused: both owners are asked about the next van day",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "stop_id",
+          "status"
+        ],
+        "title": "StopOwnerAnswerOut"
       },
       "TickIn": {
         "properties": {
@@ -14395,6 +14949,133 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WaitingCount": {
+        "properties": {
+          "stop_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Stop Id"
+          },
+          "submission_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Submission Id",
+            "description": "This count: send it with the answer"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "pick_up",
+              "drop"
+            ],
+            "title": "Action"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryDocument"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "Read it out to the driver to confirm without a tap"
+          },
+          "code_expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Code Expires At",
+            "description": "After this the code stops working; the owner can still tap"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Submitted At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stop_id",
+          "submission_id",
+          "action",
+          "lines",
+          "documents",
+          "code",
+          "code_expires_at",
+          "submitted_at"
+        ],
+        "title": "WaitingCount",
+        "description": "A count at this shop waiting for its owner: the shop's own lines, its papers and the code to read out."
+      },
+      "WaitingCountPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingCount"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "WaitingCountPage"
+      },
+      "WaitingLine": {
+        "properties": {
+          "move_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Move Id"
+          },
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "batch_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Code"
+          },
+          "expected_qty": {
+            "type": "integer",
+            "title": "Expected Qty"
+          },
+          "counted_qty": {
+            "type": "integer",
+            "title": "Counted Qty"
+          }
+        },
+        "type": "object",
+        "required": [
+          "move_id",
+          "item_id",
+          "name",
+          "expected_qty",
+          "counted_qty"
+        ],
+        "title": "WaitingLine"
       },
       "WeeklyReportOut": {
         "properties": {

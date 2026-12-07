@@ -488,3 +488,24 @@ Plan and reviews: `docs/reviews/2026-12-06-p23-plan.md`, `2026-12-07-p23-plan-de
   - the 9:00 alert on a locked phone;
   - sharing the report to WhatsApp;
   - haptics.
+
+## ADR-034: The hand-over at a stop: count, the owner's yes by tap or code, papers per leg, exceptions through c3 (task 26)
+
+**Context.** The driver must count what changes hands at each stop, the batch must be checked against the packs, and nothing moves in stock without the owner's yes (AGENTS.md §5). Owners are busy at the counter, phones go offline at the door, and a stop can fail (shop closed, owner away, count refused). Task c3 already decides what happens to a failed stop: both owners are asked about the next van day.
+
+**Decision.**
+1. **The count waits for the owner.** `POST /stops/{id}/count` (the plan's driver only; an admin gets 403, since the count is the driver's word) takes one line per move, `batch_checked: true` and the papers handed over. It never moves stock: the stop becomes `awaiting_owner`. The count can only go down from the agreed number (409 `count_too_high`). A recount supersedes the waiting one. A drop needs its move `picked_up` (409 `not_picked_up`).
+2. **The owner's yes is a tap on their phone or a 4-digit code read out.** `POST /stops/{id}/owner-answer`:
+   - every count is a `handover` row; its id (`submission_id`) is in `StopCountOut`, the driver's day (`DeliveryStop.submission_id`) and the owner's waiting count. Every answer names it and is checked under the route lock: same shop, action and van day as the stop, still open, and its rows are exactly the stop's current submitted rows. Otherwise 409 `count_changed` (the app loads the fresh count) or `not_waiting`;
+   - the shop's owner taps Confirm or Not right (no code);
+   - the driver sends `accept: true` with the code the owner read out. The code is an HMAC over the server secret and the submission id; it is never sent to the driver's app. It lives 30 minutes (409 `code_expired`). A door takes five tries per van day over every recount, counted on the `handover` rows in the database (429 `too_many_codes`), so a restart or a recount resets nothing. The answer closes the `handover` in the same transaction, so a code works once.
+   - `GET /shops/{id}/deliveries` gives the owner the waiting counts with the code. A `delivery.updated` push (owners only) opens it.
+3. **Confirm moves stock at both ends.** A short pick-up releases the unused budget and rebuilds the day, so the drop shows the new number with a plain-words reason. A short drop marks the move `discrepancy` and counts as done. Zero picked cancels the move first.
+4. **Not right and the other exceptions go through c3.** A refused count disputes its deliveries, then `fail_stop(owner_refused)`. A failed drop of a picked-up move is handled like a failed pick-up; moves that would expire in the van are listed `in_van` on the audit row. The app treats a reported stop as over for today and holds its drop ("nothing to drop here today"); nothing on the route changes until both owners agree.
+5. **Papers are tracked per leg.** `delivery.paper_ids` (migration 0009) records what was handed over; the delivery plan shows `handed_over` per paper. The driver never sees prices or PDFs.
+6. **Writes carry an idempotency key; only the count is queued.** The count goes through the outbox when offline. The code, the owner's tap and a failure report are sent at once: the other side is waiting at the door.
+7. **The delivery app gets its own push**, bound to the signed-in driver and their routes like the shop's (#68). The build passes without `google-services.json`.
+
+**Consequences.**
+- Additive API changes: two new endpoints for the stop, one for the shop, `owner_refused` as a fail reason, `counted` and `handed_over` on the delivery plan. openapi.json and both clients are regenerated.
+- Open items: the reschedule Yes/No card in the shop app (c3), the socket scope for the assigned driver, and a check on the S24 (two phones at one door, haptics, sunlight).

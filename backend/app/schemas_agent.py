@@ -52,6 +52,9 @@ class MoveOut(Out):
     approved_qty: int
     unit_price_paise: int
     status: str
+    picked_qty: int | None = Field(None, description="Counted at the pick-up and confirmed by its owner (task 26)")
+    delivered_qty: int | None = Field(None, description="Counted at the drop and confirmed by its owner. Below "
+                                                        "`picked_qty` the move is a `discrepancy` for the office")
     run_on: date | None = None
     pending_run_on: date | None = Field(None, description="A failed stop's proposed new van day while both owners are "
                                                           "asked (task c3). `run_on` changes only after both say yes")
@@ -152,7 +155,7 @@ class ShopMemoryPage(BaseModel):
 
 
 class StopFail(BaseModel):
-    reason: Literal["shop_closed", "owner_absent", "other"]
+    reason: Literal["shop_closed", "owner_absent", "owner_refused", "other"]
 
 
 class StopFailOut(BaseModel):

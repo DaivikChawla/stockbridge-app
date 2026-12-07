@@ -7,7 +7,8 @@
     <!-- Location (task 25): the driver's place on the route map, asked in context on the map; never sent anywhere. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- Push for the delivery app comes with task 26. -->
+    <!-- Push (task 26): "your route changed" when the app is closed. Asked for after sign-in on Android 13 and up. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".DeliveryApplication"
@@ -29,6 +30,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".push.DeliveryMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
 
         <!-- Keeps the per-app language on Android 10 to 12 (AppCompat stores it). -->
         <service

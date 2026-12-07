@@ -16,7 +16,7 @@ from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from agent.rules import shown_params
-from app.agent import service, worker
+from app.agent import handoff, service, worker
 from app.agent.service import Ctx
 from app.authz import ACCOUNTANT, ADMIN, DRIVER, OFFICE, OWNER, Principal, get_route, principal, sees_shop
 from app.config import get_settings
@@ -493,11 +493,18 @@ async def fail_stop(stop_id: uuid.UUID, body: StopFail, request: Request, idempo
     await get_route(p, rp.route_id)
     if p.role not in (ADMIN, DRIVER):
         raise forbidden()
+    if p.role == DRIVER and rp.driver_user_id != p.user.id:
+        raise not_found("stop")  # only the plan's own driver (task 26), as for reading the plan
     idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
 
     async def mutate(route: Route) -> tuple[StopFailOut, list[EventDraft]]:
         fresh = (await p.session.exec(select(Stop).where(Stop.id == stop_id).with_for_update()
                                       .execution_options(populate_existing=True))).one()
+        if fresh.status == "awaiting_owner":
+            # A count was waiting for the owner (task 26): it no longer stands.
+            await handoff.supersede(p.session, await handoff.leg_deliveries(
+                p.session, handoff.legs(fresh), fresh.action, lock=True), utcnow())
+            fresh.status = "pending"
         if fresh.status != "pending":
             raise ApiError(409, "stop_closed", "This stop is already closed", f"status {fresh.status}")
         latest = (await p.session.exec(select(RoutePlan.version).where(

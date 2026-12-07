@@ -2,6 +2,7 @@ package com.teamterra.stockbridge.feature.route
 
 import com.teamterra.stockbridge.core.data.cache.CacheDao
 import com.teamterra.stockbridge.core.data.di.ApplicationScope
+import com.teamterra.stockbridge.core.data.outbox.Outbox
 import com.teamterra.stockbridge.core.data.realtime.EventApplier
 import com.teamterra.stockbridge.core.data.realtime.SnapshotLoader
 import com.teamterra.stockbridge.core.network.ApiEndpoint
@@ -26,8 +27,13 @@ object RouteModule {
 
     @Provides
     @Singleton
-    fun routeRepository(api: RouteApi, tokens: TokenStore, cache: CacheDao, @ApplicationScope scope: CoroutineScope): RouteRepository =
-        RouteRepository(api, tokens, cache, scope)
+    fun routeRepository(
+        api: RouteApi,
+        tokens: TokenStore,
+        cache: CacheDao,
+        @ApplicationScope scope: CoroutineScope,
+        outbox: Outbox
+    ): RouteRepository = RouteRepository(api, tokens, cache, scope, outbox)
 
     /** The day follows the route's live stream: a changed plan or stop is read again before the cursor moves. */
     @Provides

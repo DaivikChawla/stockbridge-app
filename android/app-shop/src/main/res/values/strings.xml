@@ -43,4 +43,6 @@
     <string name="notif_already">You already answered this offer.</string>
     <string name="notif_changed">This offer changed. Open the app to see it.</string>
     <string name="notif_open_app">Open the app to answer this offer.</string>
+    <string name="notif_count_title">The driver counted your stock</string>
+    <string name="notif_count_body">Check the count and confirm, or read the code out to the driver.</string>
 </resources>

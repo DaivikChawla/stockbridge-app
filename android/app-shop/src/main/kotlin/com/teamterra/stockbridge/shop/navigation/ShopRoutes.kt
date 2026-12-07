@@ -49,16 +49,19 @@ import kotlinx.serialization.Serializable
 /** One customer's khata page (task 23). */
 @Serializable data class KhataCustomer(val label: String)
 
+/** The driver's count at this shop, for the owner's yes (task 26). */
+@Serializable data object Counts
+
 /** One draft's PDF (task 22). */
 @Serializable data class DocumentView(val documentId: String)
 
 /**
- * Where a push or a link opens: `stockbridge://shop/{shop}/requests/{id}` or `.../sales/{id}` (backend
+ * Where a push or a link opens: `stockbridge://shop/{shop}/requests/{id}`, `.../sales/{id}` or `.../deliveries/{stop}` (backend
  * app/realtime/push.py), or `.../stock/expiring` (the daily expiry alert, task 23). The shop is checked against the
  * signed-in login before anything opens.
  */
 data class DeepLink(val shopId: String, val kind: Kind, val id: String) {
-    enum class Kind { Offer, Bill, Stock }
+    enum class Kind { Offer, Bill, Stock, Count }
 
     companion object {
         fun parse(uri: android.net.Uri?): DeepLink? = uri?.let { parse(it.scheme, it.host, it.pathSegments) }
@@ -70,6 +73,7 @@ data class DeepLink(val shopId: String, val kind: Kind, val id: String) {
                 when (parts[1]) {
                     "requests" -> Kind.Offer
                     "sales" -> Kind.Bill
+                    "deliveries" -> Kind.Count
                     "stock" -> if (parts[2] == EXPIRING) Kind.Stock else return null
                     else -> return null
                 }

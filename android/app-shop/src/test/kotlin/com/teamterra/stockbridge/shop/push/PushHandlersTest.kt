@@ -172,6 +172,11 @@ class PushHandlersTest {
         assertEquals(PushOutcome.Silent, handler(owner).handle(push(type = "route.updated")))
     }
 
+    @Test
+    fun aCountWaitingForTheOwnerOpensTheCount() = runTest {
+        assertEquals(PushOutcome.Count("r1", "shop-1"), handler(owner).handle(push(type = "delivery.updated")))
+    }
+
     private val ticket = OfferTicket(requireNotNull(AlertTicket.of(owner)), "r1", 12)
 
     private fun actions(session: StoredSession?, result: AnswerResult = AnswerResult.Saved, seen: MutableList<Int> = mutableListOf()) =
@@ -210,6 +215,10 @@ class PushHandlersTest {
             DeepLink.parse("stockbridge", "shop", listOf("shop-1", "requests", "r1"))
         )
         assertEquals(DeepLink("shop-1", DeepLink.Kind.Bill, "s1"), DeepLink.parse("stockbridge", "shop", listOf("shop-1", "sales", "s1")))
+        assertEquals(
+            DeepLink("shop-1", DeepLink.Kind.Count, "st1"),
+            DeepLink.parse("stockbridge", "shop", listOf("shop-1", "deliveries", "st1"))
+        )
         assertNull(DeepLink.parse("https", "shop", listOf("shop-1", "requests", "r1")))
         assertNull(DeepLink.parse("stockbridge", "route", listOf("shop-1", "requests", "r1")))
         assertNull(DeepLink.parse("stockbridge", "shop", listOf("shop-1", "khata", "r1")))

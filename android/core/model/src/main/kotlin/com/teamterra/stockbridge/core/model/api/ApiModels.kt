@@ -226,6 +226,12 @@ data class ConsentStatus(
     @SerialName("since") val since: String? = null,
 )
 
+@Serializable
+data class CountLine(
+    @SerialName("move_id") val moveId: String,
+    @SerialName("counted_qty") val countedQty: Int,
+)
+
 /**
  * Auto mode, cash: turn the lines the owner saw into a cash bill. The owner has seen the total and confirms.
  */
@@ -280,6 +286,10 @@ data class DeliveryDocument(
     @SerialName("id") val id: String,
     @SerialName("type") val type: String,
     @SerialName("number") val number: String,
+    /**
+     * The driver ticked it as handed over with this stop's count
+     */
+    @SerialName("handed_over") val handedOver: Boolean = false,
 )
 
 @Serializable
@@ -332,9 +342,17 @@ data class DeliveryStop(
     @SerialName("status") val status: String,
     @SerialName("fail_reason") val failReason: String? = null,
     /**
+     * The driver's count per move id while it waits for the owner, or the confirmed count once done
+     */
+    @SerialName("counted") val counted: Map<String, Int>? = null,
+    /**
      * The plan version that last changed this stop
      */
     @SerialName("changed_in_version") val changedInVersion: Int? = null,
+    /**
+     * The count waiting for the owner here: the driver sends it with the code the owner reads out
+     */
+    @SerialName("submission_id") val submissionId: String? = null,
     @SerialName("items") val items: List<DeliveryItem>,
     @SerialName("documents") val documents: List<DeliveryDocument>,
 )
@@ -749,6 +767,14 @@ data class MoveOut(
     @SerialName("approved_qty") val approvedQty: Int,
     @SerialName("unit_price_paise") val unitPricePaise: Int,
     @SerialName("status") val status: String,
+    /**
+     * Counted at the pick-up and confirmed by its owner (task 26)
+     */
+    @SerialName("picked_qty") val pickedQty: Int? = null,
+    /**
+     * Counted at the drop and confirmed by its owner. Below `picked_qty` the move is a `discrepancy` for the office
+     */
+    @SerialName("delivered_qty") val deliveredQty: Int? = null,
     @SerialName("run_on") val runOn: String? = null,
     /**
      * A failed stop's proposed new van day while both owners are asked (task c3). `run_on` changes only after both say yes
@@ -1442,6 +1468,37 @@ data class StopChangeOut(
     @SerialName("declined_by_shop_ids") val declinedByShopIds: List<String>? = null,
 )
 
+/**
+ * The driver's count at a stop. Every line once; the batch checked against the packs; the papers handed over.
+ */
+@Serializable
+data class StopCount(
+    /**
+     * The plan version the driver counted on; 409 `plan_changed` if replaced
+     */
+    @SerialName("plan_version") val planVersion: Int,
+    @SerialName("lines") val lines: List<CountLine>,
+    /**
+     * The driver checked the batch on the packs
+     */
+    @SerialName("batch_checked") val batchChecked: Boolean = true,
+    @SerialName("handed_over_document_ids") val handedOverDocumentIds: List<String>? = null,
+)
+
+/**
+ * The count is in and waits for the owner's tap (or the code the owner reads out). No code here.
+ */
+@Serializable
+data class StopCountOut(
+    @SerialName("stop_id") val stopId: String,
+    @SerialName("status") val status: String,
+    @SerialName("lines") val lines: List<CountLine>,
+    /**
+     * This count; every answer to it names it
+     */
+    @SerialName("submission_id") val submissionId: String,
+)
+
 @Serializable
 data class StopFail(
     @SerialName("reason") val reason: String,
@@ -1483,6 +1540,35 @@ data class StopOut(
      * A failed stop's new van day and where the owners stand (task c3); null when none was asked
      */
     @SerialName("change") val change: StopChangeOut? = null,
+)
+
+/**
+ * The answer to one count, named by its `submission_id`: the shop's owner taps (the id their screen showed), or
+ * the driver sends `accept: true`, the id of their count and the four digits the owner read out. A count that is
+ * no longer the stop's current one is 409 `count_changed`: load it again.
+ */
+@Serializable
+data class StopOwnerAnswer(
+    @SerialName("accept") val accept: Boolean,
+    /**
+     * The count this answers, from the waiting count or the driver's count
+     */
+    @SerialName("submission_id") val submissionId: String,
+    @SerialName("code") val code: String? = null,
+)
+
+@Serializable
+data class StopOwnerAnswerOut(
+    @SerialName("stop_id") val stopId: String,
+    @SerialName("status") val status: String,
+    /**
+     * A short pick-up re-planned the day (the drop carries what was picked)
+     */
+    @SerialName("replanned") val replanned: Boolean = false,
+    /**
+     * Refused: both owners are asked about the next van day
+     */
+    @SerialName("awaiting_owners") val awaitingOwners: Boolean = false,
 )
 
 @Serializable
@@ -1634,6 +1720,45 @@ data class UserUpdate(
      * Replaces the user's route assignments
      */
     @SerialName("route_ids") val routeIds: List<String>? = null,
+)
+
+/**
+ * A count at this shop waiting for its owner: the shop's own lines, its papers and the code to read out.
+ */
+@Serializable
+data class WaitingCount(
+    @SerialName("stop_id") val stopId: String,
+    /**
+     * This count: send it with the answer
+     */
+    @SerialName("submission_id") val submissionId: String,
+    @SerialName("action") val action: String,
+    @SerialName("lines") val lines: List<WaitingLine>,
+    @SerialName("documents") val documents: List<DeliveryDocument>,
+    /**
+     * Read it out to the driver to confirm without a tap
+     */
+    @SerialName("code") val code: String,
+    /**
+     * After this the code stops working; the owner can still tap
+     */
+    @SerialName("code_expires_at") val codeExpiresAt: String,
+    @SerialName("submitted_at") val submittedAt: String,
+)
+
+@Serializable
+data class WaitingCountPage(
+    @SerialName("items") val items: List<WaitingCount>,
+)
+
+@Serializable
+data class WaitingLine(
+    @SerialName("move_id") val moveId: String,
+    @SerialName("item_id") val itemId: String,
+    @SerialName("name") val name: String,
+    @SerialName("batch_code") val batchCode: String? = null,
+    @SerialName("expected_qty") val expectedQty: Int,
+    @SerialName("counted_qty") val countedQty: Int,
 )
 
 @Serializable

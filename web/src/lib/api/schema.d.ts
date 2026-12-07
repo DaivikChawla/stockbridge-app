@@ -1015,6 +1015,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/stops/{stop_id}/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Stop Count
+         * @description The driver's count at a stop: every line, the batch checked, the papers handed over. Nothing moves in stock yet:
+         *     the count waits for the stop's owner, who taps Confirm on their phone or reads out the code it shows. Counting
+         *     again before the owner answers replaces the last count (and its code). A drop needs its pick-up done first.
+         *     Moves whose van day is with their owners (a failed stop, task c3) or on another day are refused (422).
+         */
+        post: operations["submit_stop_count"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stops/{stop_id}/owner-answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Stop Count
+         * @description The owner's answer to the driver's count (AGENTS.md §5: the owner approves every stock step).
+         *
+         *     Every answer names the count it answers (`submission_id`). A count that is no longer the stop's current one (a
+         *     recount, another door's count) is 409 `count_changed`; an answered one is 409 `not_waiting`.
+         *
+         *     - The stop's own **shop owner** taps Confirm (`accept: true`) or Not right (`accept: false`).
+         *     - The plan's **driver** sends `accept: true` with the four digits the owner read out from their phone. A wrong
+         *       code is 422 `wrong_code`. The code lives 30 minutes (then 409 `code_expired`: the owner can still tap) and a
+         *       door takes five tries a van day, over every recount (then 429). The driver reports a refusal through
+         *       `POST /stops/{id}/fail` with `owner_refused`.
+         *
+         *     Yes: stock moves (pick-up leaves the giver's lot, drop lands in the receiver's), the stop is done. A short pick-up
+         *     re-plans the day so the drop carries what was picked. No: the count is disputed and the stop fails as
+         *     `owner_refused`; both owners are asked about the next van day (task c3). 409 `not_waiting` when there is no
+         *     count waiting.
+         */
+        post: operations["answer_stop_count"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shops/{shop_id}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shop Deliveries
+         * @description Counts at this shop waiting for its owner: the shop's own lines (item, batch, agreed and counted), the papers
+         *     that go with the stop, and the code to read out to the driver. The shop's owner only.
+         */
+        get: operations["list_shop_deliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/requests/{request_id}/message": {
         parameters: {
             query?: never;
@@ -1952,6 +2030,16 @@ export interface components {
             /** Since */
             since: string | null;
         };
+        /** CountLine */
+        CountLine: {
+            /**
+             * Move Id
+             * Format: uuid
+             */
+            move_id: string;
+            /** Counted Qty */
+            counted_qty: number;
+        };
         /**
          * CounterClose
          * @description Auto mode, cash: turn the lines the owner saw into a cash bill. The owner has seen the total and confirms.
@@ -2032,6 +2120,12 @@ export interface components {
             type: "credit_note" | "invoice" | "clearance_bill" | "brand_claim";
             /** Number */
             number: string;
+            /**
+             * Handed Over
+             * @description The driver ticked it as handed over with this stop's count
+             * @default false
+             */
+            handed_over: boolean;
         };
         /** DeliveryItem */
         DeliveryItem: {
@@ -2138,10 +2232,22 @@ export interface components {
             /** Fail Reason */
             fail_reason?: string | null;
             /**
+             * Counted
+             * @description The driver's count per move id while it waits for the owner, or the confirmed count once done
+             */
+            counted?: {
+                [key: string]: number;
+            } | null;
+            /**
              * Changed In Version
              * @description The plan version that last changed this stop
              */
             changed_in_version?: number | null;
+            /**
+             * Submission Id
+             * @description The count waiting for the owner here: the driver sends it with the code the owner reads out
+             */
+            submission_id?: string | null;
             /** Items */
             items: components["schemas"]["DeliveryItem"][];
             /** Documents */
@@ -2805,6 +2911,16 @@ export interface components {
             unit_price_paise: number;
             /** Status */
             status: string;
+            /**
+             * Picked Qty
+             * @description Counted at the pick-up and confirmed by its owner (task 26)
+             */
+            picked_qty?: number | null;
+            /**
+             * Delivered Qty
+             * @description Counted at the drop and confirmed by its owner. Below `picked_qty` the move is a `discrepancy` for the office
+             */
+            delivered_qty?: number | null;
             /** Run On */
             run_on?: string | null;
             /**
@@ -3961,13 +4077,58 @@ export interface components {
             /** Declined By Shop Ids */
             declined_by_shop_ids?: string[];
         };
+        /**
+         * StopCount
+         * @description The driver's count at a stop. Every line once; the batch checked against the packs; the papers handed over.
+         */
+        StopCount: {
+            /**
+             * Plan Version
+             * @description The plan version the driver counted on; 409 `plan_changed` if replaced
+             */
+            plan_version: number;
+            /** Lines */
+            lines: components["schemas"]["CountLine"][];
+            /**
+             * Batch Checked
+             * @description The driver checked the batch on the packs
+             * @constant
+             */
+            batch_checked: true;
+            /** Handed Over Document Ids */
+            handed_over_document_ids?: string[];
+        };
+        /**
+         * StopCountOut
+         * @description The count is in and waits for the owner's tap (or the code the owner reads out). No code here.
+         */
+        StopCountOut: {
+            /**
+             * Stop Id
+             * Format: uuid
+             */
+            stop_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "awaiting_owner" | "done" | "retry";
+            /** Lines */
+            lines: components["schemas"]["CountLine"][];
+            /**
+             * Submission Id
+             * Format: uuid
+             * @description This count; every answer to it names it
+             */
+            submission_id: string;
+        };
         /** StopFail */
         StopFail: {
             /**
              * Reason
              * @enum {string}
              */
-            reason: "shop_closed" | "owner_absent" | "other";
+            reason: "shop_closed" | "owner_absent" | "owner_refused" | "other";
         };
         /** StopFailOut */
         StopFailOut: {
@@ -4029,6 +4190,49 @@ export interface components {
             fail_reason?: string | null;
             /** @description A failed stop's new van day and where the owners stand (task c3); null when none was asked */
             change?: components["schemas"]["StopChangeOut"] | null;
+        };
+        /**
+         * StopOwnerAnswer
+         * @description The answer to one count, named by its `submission_id`: the shop's owner taps (the id their screen showed), or
+         *     the driver sends `accept: true`, the id of their count and the four digits the owner read out. A count that is
+         *     no longer the stop's current one is 409 `count_changed`: load it again.
+         */
+        StopOwnerAnswer: {
+            /** Accept */
+            accept: boolean;
+            /**
+             * Submission Id
+             * Format: uuid
+             * @description The count this answers, from the waiting count or the driver's count
+             */
+            submission_id: string;
+            /** Code */
+            code?: string | null;
+        };
+        /** StopOwnerAnswerOut */
+        StopOwnerAnswerOut: {
+            /**
+             * Stop Id
+             * Format: uuid
+             */
+            stop_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "done" | "retry";
+            /**
+             * Replanned
+             * @description A short pick-up re-planned the day (the drop carries what was picked)
+             * @default false
+             */
+            replanned: boolean;
+            /**
+             * Awaiting Owners
+             * @description Refused: both owners are asked about the next van day
+             * @default false
+             */
+            awaiting_owners: boolean;
         };
         /** TickIn */
         TickIn: {
@@ -4285,6 +4489,71 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * WaitingCount
+         * @description A count at this shop waiting for its owner: the shop's own lines, its papers and the code to read out.
+         */
+        WaitingCount: {
+            /**
+             * Stop Id
+             * Format: uuid
+             */
+            stop_id: string;
+            /**
+             * Submission Id
+             * Format: uuid
+             * @description This count: send it with the answer
+             */
+            submission_id: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "pick_up" | "drop";
+            /** Lines */
+            lines: components["schemas"]["WaitingLine"][];
+            /** Documents */
+            documents: components["schemas"]["DeliveryDocument"][];
+            /**
+             * Code
+             * @description Read it out to the driver to confirm without a tap
+             */
+            code: string;
+            /**
+             * Code Expires At
+             * Format: date-time
+             * @description After this the code stops working; the owner can still tap
+             */
+            code_expires_at: string;
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+        };
+        /** WaitingCountPage */
+        WaitingCountPage: {
+            /** Items */
+            items: components["schemas"]["WaitingCount"][];
+        };
+        /** WaitingLine */
+        WaitingLine: {
+            /**
+             * Move Id
+             * Format: uuid
+             */
+            move_id: string;
+            /** Item Id */
+            item_id: string;
+            /** Name */
+            name: string;
+            /** Batch Code */
+            batch_code?: string | null;
+            /** Expected Qty */
+            expected_qty: number;
+            /** Counted Qty */
+            counted_qty: number;
         };
         /** WeeklyReportOut */
         WeeklyReportOut: {
@@ -8111,6 +8380,225 @@ export interface operations {
             };
             /** @description Role not allowed */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_stop_count: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                stop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopCount"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopCountOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    answer_stop_count: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                stop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopOwnerAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopOwnerAnswerOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_shop_deliveries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingCountPage"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

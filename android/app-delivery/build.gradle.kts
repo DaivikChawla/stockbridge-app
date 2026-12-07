@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+
 plugins {
     alias(libs.plugins.stockbridge.android.application)
     alias(libs.plugins.stockbridge.android.compose)
@@ -16,6 +18,13 @@ android {
         buildConfigField("String", "LOCAL_URL", "\"http://10.0.2.2:8000\"")
         // The deployed API, from `-Pstockbridge.azureUrl=https://...` or gradle.properties. Empty means not set.
         buildConfigField("String", "AZURE_URL", "\"${providers.gradleProperty("stockbridge.azureUrl").getOrElse("")}\"")
+        // Push (task 26, as the shop app in ADR-029): Firebase's client config from a git-ignored google-services.json,
+        // read here instead of by the google-services plugin. No file (CI, a fresh clone) means push off.
+        firebaseConfig(
+            providers.fileContents(layout.projectDirectory.file("google-services.json")).asText.orNull,
+            "com.teamterra.stockbridge.delivery"
+        )
+            .forEach { (name, value) -> buildConfigField("String", name, "\"$value\"") }
     }
 
     androidResources {
@@ -67,8 +76,39 @@ dependencies {
     implementation(libs.androidx.hilt.work)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.profileinstaller)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
     debugImplementation(projects.feature.debug)
     "demoImplementation"(projects.feature.debug)
 
     testImplementation(libs.junit)
+    testImplementation(projects.core.testing)
+    testImplementation(libs.kotlinx.coroutines.test)
+}
+
+/**
+ * The four Firebase values for [packageName] from a google-services.json text, or empty strings when there is no
+ * file. A file that has no client for this package fails the build: a wrong file must not ship silently.
+ */
+fun firebaseConfig(json: String?, packageName: String): Map<String, String> {
+    val empty = mapOf("FIREBASE_APP_ID" to "", "FIREBASE_API_KEY" to "", "FIREBASE_PROJECT_ID" to "", "FIREBASE_SENDER_ID" to "")
+    if (json.isNullOrBlank()) return empty
+    @Suppress("UNCHECKED_CAST")
+    val root = JsonSlurper().parseText(json) as Map<String, Any?>
+    val project = root["project_info"] as Map<String, Any?>
+
+    @Suppress("UNCHECKED_CAST")
+    val clients = root["client"] as List<Map<String, Any?>>
+    val client =
+        clients.firstOrNull { c ->
+            ((c["client_info"] as Map<*, *>)["android_client_info"] as Map<*, *>)["package_name"] == packageName
+        } ?: error("google-services.json has no Android client for $packageName")
+    val appId = (client["client_info"] as Map<*, *>)["mobilesdk_app_id"] as String
+    val apiKey = ((client["api_key"] as List<*>).first() as Map<*, *>)["current_key"] as String
+    return mapOf(
+        "FIREBASE_APP_ID" to appId,
+        "FIREBASE_API_KEY" to apiKey,
+        "FIREBASE_PROJECT_ID" to project["project_id"] as String,
+        "FIREBASE_SENDER_ID" to project["project_number"] as String
+    )
 }

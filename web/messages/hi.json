@@ -524,8 +524,10 @@
     "reason": {
       "shop_closed": "दुकान बंद थी",
       "owner_absent": "मालिक नहीं थे",
+      "owner_refused": "मालिक ने कहा गिनती सही नहीं है",
       "other": "यह स्टॉप पूरा नहीं हो सका"
     },
+    "countShort": "{sent} में से {got} × {name} लिए: ऑफ़िस के लिए चिह्नित",
     "exceptionsTitle": "अड़चनें",
     "exceptionLine": "{shop}: {reason}, {time}",
     "exceptionAfter": "{moved, plural, =0 {कोई मूव नहीं} one {# मूव} other {# मूव}} {date} की गाड़ी पर; {cancelled, plural, =0 {कोई रद्द नहीं} one {# रद्द, वह पहले एक्सपायर होता} other {# रद्द, वे पहले एक्सपायर होते}}",
