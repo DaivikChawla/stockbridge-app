@@ -1616,8 +1616,9 @@ export interface paths {
         };
         /**
          * Ready
-         * @description Readiness for a deploy or a demo: 503 when the database can't be reached. `/healthz` stays the liveness check
-         *     (always 200), so a short database blip doesn't make App Service restart a healthy process.
+         * @description Readiness for a deploy or a demo: 503 when the database can't be reached or its migrations are behind the code
+         *     (`schema_current`). `/healthz` stays the liveness check (always 200), so a short database blip doesn't make
+         *     App Service restart a healthy process.
          */
         get: operations["ready"];
         put?: never;
@@ -2640,6 +2641,11 @@ export interface components {
             status: "ok" | "unavailable";
             /** Database */
             database: boolean;
+            /**
+             * Schema Current
+             * @description readyz only: the database is at the code's Alembic head
+             */
+            schema_current?: boolean | null;
         };
         /**
          * HeardIn
@@ -10375,7 +10381,7 @@ export interface operations {
                     "application/json": components["schemas"]["Health"];
                 };
             };
-            /** @description The database can't be reached */
+            /** @description The database can't be reached or is behind the code */
             503: {
                 headers: {
                     [name: string]: unknown;

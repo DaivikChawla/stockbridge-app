@@ -45,7 +45,7 @@ json() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
 
 ready="$(curl -sS -o /dev/null -w '%{http_code}' "$api/v1/readyz" || true)"
 if [ "$ready" != 200 ]; then
-  echo "The API at $api is not ready (readyz: ${ready:-no answer}). Is it running, and is the database reachable?" >&2
+  echo "The API at $api is not ready (readyz: ${ready:-no answer}). Is it running, is the database reachable, and are its migrations at head (alembic upgrade head)?" >&2
   exit 1
 fi
 

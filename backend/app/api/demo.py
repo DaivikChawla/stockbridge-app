@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import date, datetime
+from functools import lru_cache
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
@@ -88,12 +89,26 @@ async def health(session: AsyncSession = Depends(get_session)) -> Health:
 
 
 @router.get("/readyz", response_model=Health, tags=["health"], operation_id="ready",
-            responses={503: {"model": Health, "description": "The database can't be reached"}})
+            responses={503: {"model": Health, "description": "The database can't be reached or is behind the code"}})
 async def ready(session: AsyncSession = Depends(get_session)) -> Health | JSONResponse:
-    """Readiness for a deploy or a demo: 503 when the database can't be reached. `/healthz` stays the liveness check
-    (always 200), so a short database blip doesn't make App Service restart a healthy process."""
+    """Readiness for a deploy or a demo: 503 when the database can't be reached or its migrations are behind the code
+    (`schema_current`). `/healthz` stays the liveness check (always 200), so a short database blip doesn't make
+    App Service restart a healthy process."""
     try:
-        await session.exec(text("SELECT 1"))
-        return Health(status="ok", database=True)
+        version = (await session.exec(text("SELECT version_num FROM alembic_version"))).first()
     except Exception:  # noqa: BLE001
         return JSONResponse(status_code=503, content=Health(status="unavailable", database=False).model_dump())
+    current = version is not None and version[0] == alembic_head()
+    if not current:
+        return JSONResponse(status_code=503, content=Health(status="unavailable", database=True,
+                                                            schema_current=False).model_dump())
+    return Health(status="ok", database=True, schema_current=True)
+
+
+@lru_cache
+def alembic_head() -> str | None:
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    from app.config import BACKEND
+    return ScriptDirectory.from_config(Config(str(BACKEND / "alembic.ini"))).get_current_head()

@@ -557,6 +557,10 @@ enum class EventType {
 data class Health(
     @SerialName("status") val status: String,
     @SerialName("database") val database: Boolean,
+    /**
+     * readyz only: the database is at the code's Alembic head
+     */
+    @SerialName("schema_current") val schemaCurrent: Boolean? = null,
 )
 
 /**

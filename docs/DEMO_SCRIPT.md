@@ -10,13 +10,13 @@ There is no projector. The judges stand at the table and look at the phones and 
 | Device | Runs | Held by |
 |---|---|---|
 | **Samsung Galaxy S24** | Shop app as **Sri Sai Super Mart** (counter) | Daivik (presenter), on a stand at the "counter" |
-| **Phone 2** | Shop app as **Manjunatha Provisions**; demo drawer shop picker switches to **New Hira Provisions** (picker tagged "Demo") | Parv |
+| **Phone 2** | Shop app as **Manjunatha Provisions** (there is no shop picker: New Hira answers through the dashboard's Simulated sheet, or a fourth phone signed in as New Hira if one is available) | Parv |
 | **Phone 3** | Delivery app (driver) | Amogh, after he plays the customer |
 | **Laptop** | Dashboard (deployed URL), turned towards the judges | Parv drives; Daivik points |
 | **Customer's phone** | Any UPI app, unlocked, payee saved, ₹50 ready | Amogh (customer) |
 
-**Before the judges arrive:** seed reset; all phones charged, on the venue Wi-Fi plus a hotspot as backup; UPI app unlocked; the S24 in Auto mode with the mic indicator on; the dashboard open on the Route tab.
-**Every fallback is labelled.** If the real UPI payment doesn't arrive in 5 s, Daivik opens the demo drawer and taps **Simulated payment ₹50**; the bill shows the "Simulated" tag. Say so out loud.
+**Before the judges arrive:** seed reset with `scripts/demo-reset.sh` (it checks `/v1/readyz`: database reachable and migrations at head); all phones charged, on the venue Wi-Fi plus a hotspot as backup; UPI app unlocked; the S24 in Auto mode **paused** (Auto listens only from the moment the customer agrees; the counter shows what it hears on screen); the dashboard open on the Route tab.
+**Every fallback is labelled.** If the real UPI payment doesn't arrive in 5 s, Daivik opens the demo panel, picks the matching demo line and taps **Send as a Simulated bill** (the server's words and amount; it never mixes with the waiting real alert). If the real alert lands later, it stays a separate payment: leave it for after the demo; the bill shows the "Simulated" tag. Say so out loud.
 
 ---
 
@@ -29,9 +29,9 @@ Three acts. Times are cumulative. The whole script proves **A7**: the agent acts
 | Time | Who / device | What is said | What appears on screen | Criteria |
 |---|---|---|---|---|
 | 0:00 | Daivik | "Walk down any road in Jayanagar and you pass kiranas. Each sits on stock that will expire while the shop 1 km away runs out. Nobody sees both shelves. Stockbridge does, starting at the counter." | S24: counter, Auto mode, mic indicator | E1 |
-| 0:12 | Amogh (customer) → S24 | "Bhaiya, teen Parle-G ek Surf dena." | Chips appear live: Parle-G ×3, Surf Excel ×1 | C1, T2, C-1 |
+| 0:12 | Amogh (customer) → S24 | Daivik: "Can the shop listen while you order?" Amogh: "Yes." Daivik resumes Auto. Amogh: "Bhaiya, teen Parle-G ek Surf dena." | Chips appear live: Parle-G ×3, Surf Excel ×1 | C1, T2, C-1 |
 | 0:20 | Amogh pays ₹50 by UPI | Daivik: "No typing. The UPI payment is the checksum." | Notification lands; bill card **Saved ₹50**: 3 × Parle-G ₹10 + Surf Excel ₹20 | T2, T3, T4, C-1 |
-| 0:30 | Parv, laptop | "And the distributor sees it at once." | Dashboard: Sri Sai's Parle-G selling rate ticks | T1 |
+| 0:30 | Parv, laptop | "And the distributor sees it at once." | Dashboard Twin: the new sale line for Sri Sai and Parle-G's batch count drops (selling rates use whole past days, so the rate does not tick) | T1 |
 | 0:38 | Amogh → S24 | "Ek Surf, ek Good Day de do." Pays ₹30 | Two fits. One question: **"Surf ₹10 or ₹20?"** with two large buttons | T2, A5, C2, C-2 |
 | 0:48 | Daivik taps **₹20** | "Two combinations add up to ₹30, so it asks one tap instead of guessing. On 224 synthetic test bills the checksum cut silently wrong bills from 53 to 1 with our rule parser. That's synthetic data; the eval page says so, and real-clip results appear there once the team's clips are measured." | **Saved ₹30** | T2, A5, C-2 |
 
@@ -50,10 +50,10 @@ Three acts. Times are cumulative. The whole script proves **A7**: the agent acts
 | Time | Who / device | What is said | What appears on screen | Criteria |
 |---|---|---|---|---|
 | 1:50 | Parv on phone 2 taps **Only N**, enters 3; then on the laptop opens **Answer for owners** (Simulated) and answers the other offers of round 1: Mahaveer **No** to Bournvita, everyone else Yes (New Hira's first 3 Horlicks included) | Parv (as Manjunatha): "Only three." Then: "The other owners answer on their own phones; here I answer for them, and the screen says Simulated. Mahaveer says no." | Phone 2: "Accepted 3"; dashboard approvals all answered, each tagged Simulated | A4 |
-| 1:58 | Laptop | Daivik: "Once every owner in the round has answered, it re-plans in under a second. New Hira can sell 3 more. And it does **not** ask Sri Sai again; it remembers he already agreed." | Planner round 2; trace: "Re-planning round 2 around the answers", "Sri Sai Super Mart already agreed… not asking again." Request to New Hira for 3 more; Mahaveer's no remembered, Bournvita offered to Raghavendra instead | A4, A5, A1, C-4 |
-| 2:10 | Parv switches phone 2 to New Hira (Demo picker), taps **Approve** | "New Hira says yes, so nothing moves without the receiver's yes either." | Commit: draft credit note + fresh invoices in the Documents tab | A6, A3 |
+| 1:58 | Laptop | Daivik: "Once every owner in the round has answered, it re-plans at once (the trace shows the solve time). New Hira can sell 3 more. And it does **not** ask Sri Sai again; it remembers he already agreed." | Planner round 2; trace: "Re-planning round 2 around the answers", "Sri Sai Super Mart already agreed… not asking again." Request to New Hira for 3 more; Mahaveer's no remembered, Bournvita offered to Raghavendra instead | A4, A5, A1, C-4 |
+| 2:10 | Parv answers New Hira's 3 more on the laptop's **Answer for owners** sheet (Simulated, said out loud), or taps **Approve** on a fourth phone signed in as New Hira | "New Hira says yes, so nothing moves without the receiver's yes either." | Commit: draft credit note + fresh invoices in the Documents tab | A6, A3 |
 | 2:22 | Phone 3 (Amogh) | Daivik: "The route goes to the driver, and it changes live." | Delivery app: stop list re-orders; New Hira drop highlighted | T1, A3, C-5 |
-| 2:35 | Amogh at stop 1 (Sri Sai): enters **9** Horlicks (3 + 3 + 3 after the re-plan); Daivik taps **Confirm** on the S24 | "Count on the driver's phone, tap from the owner." | Dashboard twin: Sri Sai's Horlicks lot drops; trace "picked up" | T3, T1, C-5 |
+| 2:35 | Amogh at stop 1 (Sri Sai): ticks the batch and counts each Horlicks line, 3, 3 and 3 (9 in all, one line per move after the re-plan); Daivik taps **Confirm** on the S24 | "Count on the driver's phone, tap from the owner." | Dashboard twin: Sri Sai's Horlicks lot drops; trace "picked up" | T3, T1, C-5 |
 | 2:48 | Daivik | "In a separate 90-day simulation of a 40-shop route, it cut expired stock by 96% (synthetic backtest). Our proposed pricing: the distributor pays per active shop; shops use it free. Stockbridge." | Impact line on the dashboard, **Synthetic** label | T2, E3, C-7 |
 | 3:00 | — | end | — | — |
 
@@ -87,5 +87,6 @@ Same cast and devices. Beats F1–F4 are acts 1–3 above, slightly faster (abou
 - [x] The demo sale transcripts use "ek surf ek good day" word order, so the one-tap question is about Surf (task 31).
 - [ ] A real UPI notification run on the S24 recorded with scrcpy, kept for the video as proof the listener is real.
 - [ ] 5 runs of the 3-minute script in a row with no crash (PRD §0).
-- [ ] Airplane-mode beat tested on the S24 (the bill waits, then sends).
+- [ ] Airplane-mode beat tested on the S24 (the bill waits, then sends). Known: Manual keeps showing "Waiting to send" after the row is sent (follow-up); cue the sync from the dashboard's sale line and the Day book's Recoveries.
+- [ ] The open-mic cue: Auto stays paused until the customer says yes, and is paused again before the judges talk.
 - [ ] Every "Simulated" and "Synthetic" tag readable on the phones and the laptop from where the judges stand.

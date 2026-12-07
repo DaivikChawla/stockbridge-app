@@ -43,14 +43,14 @@ async def events() -> list[Event]:
 
 async def test_health(seeded, client):
     r = await client.get("/v1/healthz")
-    assert r.status_code == 200 and r.json() == {"status": "ok", "database": True}
+    assert r.status_code == 200 and r.json() == {"status": "ok", "database": True, "schema_current": None}
 
 
 async def test_ready_is_503_without_the_database(seeded, client):
     from app.db import get_session
     from app.main import app
 
-    assert (await client.get("/v1/readyz")).json() == {"status": "ok", "database": True}
+    assert (await client.get("/v1/readyz")).json() == {"status": "ok", "database": True, "schema_current": True}
 
     class Down:
         async def exec(self, *_a, **_k):
@@ -62,10 +62,19 @@ async def test_ready_is_503_without_the_database(seeded, client):
     app.dependency_overrides[get_session] = down
     try:
         r = await client.get("/v1/readyz")
-        assert r.status_code == 503 and r.json() == {"status": "unavailable", "database": False}
+        assert r.status_code == 503 and r.json() == {"status": "unavailable", "database": False,
+                                                     "schema_current": None}
         assert (await client.get("/v1/healthz")).status_code == 200  # liveness stays up
     finally:
         app.dependency_overrides.pop(get_session, None)
+
+
+async def test_ready_is_503_when_migrations_are_behind(seeded, client, monkeypatch):
+    from app.api import demo
+
+    monkeypatch.setattr(demo, "alembic_head", lambda: "9999")
+    r = await client.get("/v1/readyz")
+    assert r.status_code == 503 and r.json() == {"status": "unavailable", "database": True, "schema_current": False}
 
 
 async def test_me_for_each_role(seeded, client, login):

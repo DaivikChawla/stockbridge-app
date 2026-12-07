@@ -8284,7 +8284,7 @@
           "health"
         ],
         "summary": "Ready",
-        "description": "Readiness for a deploy or a demo: 503 when the database can't be reached. `/healthz` stays the liveness check\n(always 200), so a short database blip doesn't make App Service restart a healthy process.",
+        "description": "Readiness for a deploy or a demo: 503 when the database can't be reached or its migrations are behind the code\n(`schema_current`). `/healthz` stays the liveness check (always 200), so a short database blip doesn't make\nApp Service restart a healthy process.",
         "operationId": "ready",
         "responses": {
           "200": {
@@ -8298,7 +8298,7 @@
             }
           },
           "503": {
-            "description": "The database can't be reached",
+            "description": "The database can't be reached or is behind the code",
             "content": {
               "application/json": {
                 "schema": {
@@ -10919,6 +10919,18 @@
           "database": {
             "type": "boolean",
             "title": "Database"
+          },
+          "schema_current": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schema Current",
+            "description": "readyz only: the database is at the code's Alembic head"
           }
         },
         "type": "object",
