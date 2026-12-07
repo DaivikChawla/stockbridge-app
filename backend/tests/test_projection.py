@@ -145,13 +145,15 @@ def test_twin_reaches_a_shop_only_as_its_own_slice():
     assert project(rec(EventType.twin_updated, {"by_shop": {str(SHOP_B): {}}}), SHOP) is None
 
 
-def test_shops_do_not_get_reschedule_questions_until_the_app_shows_them():
-    """Task c3: the shop app would render a new-van-day question as a take offer; the office still gets it."""
+def test_shops_get_their_own_reschedule_questions_but_no_unknown_kind():
+    """Task 24: the shop app has a Yes/No card for a new-van-day question, so its own shop gets it; another shop and
+    a kind the app can't show do not. The office gets every kind."""
     ask = {"shop_id": str(SHOP_A), "kind": "reschedule", "qty": 6}
     for t in (EventType.request_created, EventType.request_answered, EventType.request_updated):
-        assert project(rec(t, ask), SHOP) is None
+        assert project(rec(t, ask), SHOP) is not None
+        assert project(rec(t, {**ask, "shop_id": str(SHOP_B)}), SHOP) is None
+        assert project(rec(t, {**ask, "kind": "brand_new_kind"}), SHOP) is None
         assert project(rec(t, ask), ADMIN)["data"] == ask
-        assert project(rec(t, {**ask, "kind": "take"}), SHOP) is not None
 
 
 def test_a_shop_gets_its_pending_stop_and_no_givers_lot_on_a_drop():

@@ -460,4 +460,41 @@ class RequestsRepositoryTest {
         // 14 a week, 4 days to 10 Dec: 8.
         assertEquals(8, offer.sellsBeforeExpiry(java.time.LocalDate.parse("2026-12-06")))
     }
+
+    private fun rescheduleParams() = buildJsonObject {
+        put("item", "Amul Taaza 500 ml")
+        put("item_id", "amul_taaza_500ml")
+        put("qty", 12)
+        put("from_on", "2026-12-07")
+        put("van_on", "2026-12-09")
+        // Stray fields a reschedule question must never show.
+        put("weekly_sales", 14)
+        put("credit_paise", 216000)
+        put("giver_name", "Lakshmi Stores")
+    }
+
+    @Test
+    fun aRescheduleQuestionReadsAsANewVanDayWithNoMoney() {
+        val offer = OfferRules.fromRequest(request("r9", kind = "reschedule", key = "request.reschedule", params = rescheduleParams()))
+        assertEquals(OfferKind.Reschedule, offer.kind)
+        assertFalse(offer.kind.isOffer)
+        assertEquals(java.time.LocalDate.parse("2026-12-07"), offer.fromOn)
+        assertEquals(java.time.LocalDate.parse("2026-12-09"), offer.vanOn)
+        assertEquals(0L, offer.moneyFor(12))
+        assertNull(offer.weeklySales)
+        assertNull(offer.creditPaise)
+        assertFalse(offer.toString().contains("Lakshmi"))
+    }
+
+    @Test
+    fun aRescheduleIsAnsweredYesOrNoNeverInBetween() = runTest {
+        server["r9"] = request("r9", kind = "reschedule", key = "request.reschedule", params = rescheduleParams())
+        val repo = repository()
+        runCurrent()
+        val offer = repo.state().offers.getValue("r9")
+        assertEquals(AnswerResult.Refused, repo.answer(owner, offer, 5))
+        assertTrue(dao.rows.value.isEmpty())
+        assertEquals(AnswerResult.Saved, repo.answer(owner, offer, 12))
+        assertTrue(dao.rows.value.single().bodyJson.contains("\"accepted_qty\":12"))
+    }
 }

@@ -150,4 +150,18 @@
     <string name="count_error_title">Couldn\'t load the count</string>
     <string name="count_error_body">Check the connection and try again.</string>
     <string name="count_changed">The driver counted again. Check the new count below.</string>
+    <!-- A failed stop's new van day (task 24, ADR-030): Yes or No only, no money. -->
+    <string name="reschedule_title">New van day</string>
+    <string name="reschedule_verb">%1$d packs missed the van on %2$s</string>
+    <string name="reschedule_verb_no_day">%1$d packs missed their van</string>
+    <string name="reschedule_question">Move them to the van on %1$s?</string>
+    <string name="reschedule_question_no_day">Move them to the next van?</string>
+    <string name="reschedule_missed">Missed van</string>
+    <string name="reschedule_new">New van</string>
+    <string name="reschedule_both">The day changes only when both shops say yes. If you say no, the office decides.</string>
+    <string name="reschedule_yes">Yes, move them</string>
+    <string name="reschedule_no">No</string>
+    <string name="reschedule_stamp_yes">Moved</string>
+    <string name="reschedule_answered_yes">You said yes to the new van day for %1$s</string>
+    <string name="reschedule_answered_no">You said no to the new van day for %1$s</string>
 </resources>

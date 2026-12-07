@@ -259,6 +259,9 @@ class RequestsRepository(
             // Closed, or cut down since it was shown (a notification shows the count at push time): never answer it.
             if (current != null && (current.status != "pending" || current.qty != offer.qty)) return@withLock AnswerResult.Closed
             val qty = acceptedQty.coerceIn(0, offer.qty)
+            // A new van day is yes (all of it) or no: the server takes nothing in between (ADR-030).
+            val reschedule = offer.kind == OfferKind.Reschedule || current?.kind == "reschedule"
+            if (reschedule && qty != 0 && qty != offer.qty) return@withLock AnswerResult.Refused
             val body =
                 AnswerCreate(
                     acceptedQty = qty,

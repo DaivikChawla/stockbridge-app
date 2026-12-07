@@ -150,4 +150,18 @@
     <string name="count_error_title">गिनती लोड नहीं हुई</string>
     <string name="count_error_body">कनेक्शन देखें और फिर कोशिश करें।</string>
     <string name="count_changed">ड्राइवर ने फिर से गिना। नीचे नई गिनती देखें।</string>
+    <!-- A failed stop's new van day (task 24, ADR-030): Yes or No only, no money. -->
+    <string name="reschedule_title">वैन का नया दिन</string>
+    <string name="reschedule_verb">%1$d पैक %2$s की वैन में नहीं जा पाए</string>
+    <string name="reschedule_verb_no_day">%1$d पैक अपनी वैन में नहीं जा पाए</string>
+    <string name="reschedule_question">इन्हें %1$s की वैन में भेजें?</string>
+    <string name="reschedule_question_no_day">इन्हें अगली वैन में भेजें?</string>
+    <string name="reschedule_missed">छूटी वैन</string>
+    <string name="reschedule_new">नई वैन</string>
+    <string name="reschedule_both">दिन तभी बदलेगा जब दोनों दुकानें हाँ कहें। आप ना कहें तो ऑफ़िस तय करेगा।</string>
+    <string name="reschedule_yes">हाँ, भेज दें</string>
+    <string name="reschedule_no">नहीं</string>
+    <string name="reschedule_stamp_yes">बदला</string>
+    <string name="reschedule_answered_yes">%1$s के लिए वैन के नए दिन पर आपने हाँ कहा</string>
+    <string name="reschedule_answered_no">%1$s के लिए वैन के नए दिन पर आपने ना कहा</string>
 </resources>

@@ -253,8 +253,8 @@ async def moves_out(session: AsyncSession, distributor_id: uuid.UUID, rows: Sequ
             responses=responses(401, 404))
 async def shop_requests(shop_id: uuid.UUID, status_: str | None = Query("pending", alias="status"),
                         kind: Literal["give", "take", "reschedule", "all"] | None = Query(
-                            None, description="Default: offers only (give and take). `reschedule` or `all` also "
-                                              "lists a failed stop's new-van-day questions (task c3)"),
+                            None, description="Default: every kind the shop app shows (give, take and, since task "
+                                              "24, a failed stop's new-van-day question `reschedule`)"),
                         p: Principal = Depends(principal)) -> RequestPage:
     """The shop's inbox: what the agent is asking it. Only this shop's own requests and numbers. `status=all` (or
     an empty value) lists every state, newest first: the app's past offers."""
@@ -262,8 +262,7 @@ async def shop_requests(shop_id: uuid.UUID, status_: str | None = Query("pending
     if p.role == ACCOUNTANT:
         raise not_found("shop")  # requests quote the shop's selling rate
     q = select(AskRow).where(AskRow.shop_id == shop.id)
-    # Offers only by default: the shop app renders give and take; it opts in to reschedule questions once it has a
-    # Yes/No card for them (task c3, A track). Until then they are answered from GET /requests/{id} or the demo panel.
+    # By default the kinds the shop app renders: give and take offers and the reschedule Yes/No card (task 24).
     if kind is None:
         q = q.where(col(AskRow.kind).in_(sorted(SHOP_APP_REQUEST_KINDS)))
     elif kind != "all":
