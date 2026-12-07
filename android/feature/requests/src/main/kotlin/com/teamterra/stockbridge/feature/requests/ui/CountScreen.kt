@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.teamterra.stockbridge.core.designsystem.R as DsR
@@ -94,10 +95,6 @@ constructor(private val api: RequestsApi, private val tokens: TokenStore) : View
     private val state = MutableStateFlow(CountsUi())
     val ui: StateFlow<CountsUi> = state.asStateFlow()
 
-    init {
-        load()
-    }
-
     fun load() {
         viewModelScope.launch {
             val session = tokens.current()
@@ -106,7 +103,8 @@ constructor(private val api: RequestsApi, private val tokens: TokenStore) : View
                 state.value = CountsUi(loading = false)
                 return@launch
             }
-            state.update { it.copy(loading = true, failed = false) }
+            // A reload with counts on screen keeps them visible (no flash of the loading state).
+            state.update { it.copy(loading = it.counts.isEmpty(), failed = false) }
             when (val r = api.waitingCounts(shop)) {
                 is ApiResult.Ok -> if (same(session)) state.update { it.copy(loading = false, counts = r.value.items, canAnswer = true) }
                 is ApiResult.Failure -> state.update { it.copy(loading = false, failed = true) }
@@ -146,6 +144,11 @@ constructor(private val api: RequestsApi, private val tokens: TokenStore) : View
 @Composable
 fun CountsBanner(openCounts: () -> Unit, vm: CountsViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    // Read again each time the inbox shows: the count may have been answered, or a new one made, meanwhile.
+    LifecycleResumeEffect(vm) {
+        vm.load()
+        onPauseOrDispose {}
+    }
     val first = ui.counts.firstOrNull() ?: return
     val units = first.lines.sumOf { it.countedQty }
     Surface(
@@ -169,6 +172,10 @@ fun CountsBanner(openCounts: () -> Unit, vm: CountsViewModel = hiltViewModel()) 
 @Composable
 fun CountRoute(onBack: () -> Unit, openDocument: (String) -> Unit, vm: CountsViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(vm) {
+        vm.load()
+        onPauseOrDispose {}
+    }
     CountScreen(ui, onBack, openDocument, vm::load, vm::answer)
 }
 

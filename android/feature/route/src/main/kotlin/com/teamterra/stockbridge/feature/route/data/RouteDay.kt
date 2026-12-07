@@ -48,7 +48,9 @@ data class Visit(
     val papers: List<Paper>,
     val change: StopChange? = null,
     val awaitingOwner: Boolean = false,
-    val failReason: String? = null
+    val failReason: String? = null,
+    /** A drop whose pick-up (at this shop) was reported not done today: nothing to drop until the owners agree a new day. */
+    val heldBy: String? = null
 ) {
     val units: Int get() = items.sumOf { it.qty }
 
@@ -132,6 +134,12 @@ object RouteOrder {
     /** Statuses that still need the van; `retry` is a stop the agent wants tried again today. */
     private val OPEN = setOf("pending", "awaiting_owner", "retry")
 
+    /**
+     * Still needs the van today. A `retry` with a reason is a stop the driver reported (shop closed, owner away, count
+     * refused): its owners are asked about the next van (task c3), so it is over for today, never "next" again.
+     */
+    private fun open(s: DeliveryStop) = s.status in OPEN && !(s.status == "retry" && s.failReason != null)
+
     fun visitKey(shopId: String, action: String): String = "$shopId:$action"
 
     /**
@@ -162,7 +170,19 @@ object RouteOrder {
      */
     fun day(plan: DeliveryPlanOut, changes: Map<String, StopChange> = emptyMap()): RouteDay {
         val sorted = plan.stops.sortedWith(compareBy<DeliveryStop> { it.seq }.thenBy { it.id })
-        val nextId = sorted.firstOrNull { it.status in OPEN }?.id
+        // A drop whose every move's pick-up was reported not done has nothing in the van for it today.
+        val notPicked =
+            sorted
+                .filter { it.action == "pick_up" && !open(it) && it.status == "retry" }
+                .flatMap { s -> s.items.map { it.moveId to s.shopName } }
+                .toMap()
+        fun heldBy(s: DeliveryStop): String? =
+            if (s.action == "drop" && s.status == "pending" && s.items.isNotEmpty() && s.items.all { it.moveId in notPicked }) {
+                notPicked[s.items.first().moveId]
+            } else {
+                null
+            }
+        val nextId = sorted.firstOrNull { open(it) && heldBy(it) == null }?.id
         val keys = keys(sorted)
         val visits =
             sorted.mapIndexed { i, s ->
@@ -177,12 +197,13 @@ object RouteOrder {
                     lat = s.lat,
                     lng = s.lng,
                     action = StopAction.of(s.action),
-                    progress = progress(s, nextId),
+                    progress = if (heldBy(s) != null) StopProgress.Retry else progress(s, nextId),
                     items = s.items.map { VisitItem(it.name, it.qty, it.batchCode, it.expiryOn, it.moveId, s.counted?.get(it.moveId)) },
                     papers = s.documents.mapNotNull { d -> paperType(d.type)?.let { Paper(d.id, it, d.number, d.handedOver) } },
                     change = changes[key],
                     awaitingOwner = s.status == "awaiting_owner",
-                    failReason = s.failReason
+                    failReason = s.failReason,
+                    heldBy = heldBy(s)
                 )
             }
         return RouteDay(
@@ -269,6 +290,8 @@ object ReplanNotes {
         val counts =
             newLegs.mapNotNull { (leg, now) ->
                 val was = oldLegs[leg] ?: return@mapNotNull null
+                // A stop already done changed by its own count (the driver's, confirmed): not news from a re-plan.
+                if (now.first.status == "done") return@mapNotNull null
                 if (was.second.qty ==
                     now.second.qty
                 ) {

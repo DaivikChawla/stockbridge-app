@@ -196,4 +196,34 @@ class RouteOrderTest {
         assertEquals(ReplanNote.Added(5, "Shop kaur"), notes[1])
         assertEquals(emptyList<ReplanNote>(), ReplanNotes.between(old, Plans.plan(1, runOn = "2026-12-14")))
     }
+
+    @Test
+    fun aStopTheDriverReportedIsOverForTodayNotNextAgain() {
+        val failed = Plans.stop(1, "sharma", "pick_up", 6, status = "retry").copy(failReason = "shop_closed")
+        val day = RouteOrder.day(Plans.plan(2, stops = listOf(failed, Plans.stop(2, "bansal", "drop", 6))))
+        assertEquals(listOf(StopProgress.Retry, StopProgress.Next), day.visits.map { it.progress })
+        assertEquals("shop_closed", day.visits[0].failReason)
+    }
+
+    @Test
+    fun aDropWhosePickUpWasNotDoneIsHeldNotNext() {
+        val failed = Plans.stop(1, "sharma", "pick_up", 6, status = "retry").copy(failReason = "shop_closed")
+        val drop = Plans.stop(2, "bansal", "drop", 6).let { d -> d.copy(items = d.items.map { it.copy(moveId = failed.items[0].moveId) }) }
+        val day = RouteOrder.day(Plans.plan(2, stops = listOf(failed, drop, Plans.stop(3, "kaur", "drop", 2))))
+        assertEquals(listOf(StopProgress.Retry, StopProgress.Retry, StopProgress.Next), day.visits.map { it.progress })
+        assertEquals("Shop sharma", day.visits[1].heldBy)
+    }
+
+    @Test
+    fun theDriversOwnConfirmedCountIsNotAReplanNote() {
+        val old = Plans.plan(1)
+        val new =
+            Plans.plan(
+                2,
+                stops = Plans.default().map {
+                    if (it.shopId == "bansal") it.copy(status = "done", items = it.items.map { i -> i.copy(qty = 3) }) else it
+                }
+            )
+        assertEquals(emptyList<ReplanNote>(), ReplanNotes.between(old, new))
+    }
 }

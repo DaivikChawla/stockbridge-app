@@ -169,7 +169,11 @@ fun WaitingForOwner(visit: Visit, ui: HandOverUi, enabled: Boolean, vm: HandOver
 /** A stop that is over: confirmed (stamped), or failed with what happens next. */
 @Composable
 fun StopOutcome(visit: Visit, land: Boolean) {
-    if (visit.failReason != null) {
+    if (visit.heldBy != null) {
+        RubberStamp(stringResource(R.string.rt_stamp_not_done), StampTone.Refused, land = land)
+        Text(stringResource(R.string.rt_held_title, visit.heldBy), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.rt_failed_next), style = MaterialTheme.typography.bodyLarge, color = StockbridgeTheme.colors.inkSoft)
+    } else if (visit.failReason != null) {
         RubberStamp(stringResource(R.string.rt_stamp_not_done), StampTone.Refused, land = land)
         Text(stringResource(failWords(visit.failReason)), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.rt_failed_next), style = MaterialTheme.typography.bodyLarge, color = StockbridgeTheme.colors.inkSoft)

@@ -52,7 +52,7 @@
     <string name="rt_tag_done">पूरा</string>
     <string name="rt_tag_next">अगला</string>
     <string name="rt_tag_later">बाद में</string>
-    <string name="rt_tag_retry">बाद में फिर</string>
+    <string name="rt_tag_retry">आज नहीं हुआ</string>
     <string name="rt_tag_skipped">छोड़ा</string>
     <string name="rt_tag_changed">बदला</string>
     <string name="rt_tag_new">नया</string>
@@ -109,7 +109,7 @@
     <string name="rt_stamp_done">हो गया</string>
     <string name="rt_stamp_not_done">नहीं हुआ</string>
     <string name="rt_waiting_title">%1$d गिने। मालिक से कहें</string>
-    <string name="rt_waiting_body">%1$s के मालिक अपने फ़ोन पर Confirm दबाएँ, और यह स्टॉप पूरा। या वे अपने फ़ोन का 4 अंकों का कोड बोलें: उसे यहाँ लिखें।</string>
+    <string name="rt_waiting_body">%1$s के मालिक अपने फ़ोन पर “पक्का करें” दबाएँ, और यह स्टॉप पूरा। या वे अपने फ़ोन का 4 अंकों का कोड बोलें: उसे यहाँ लिखें।</string>
     <string name="rt_code_label">मालिक के फ़ोन का कोड</string>
     <string name="rt_confirm_code">कोड से पक्का करें</string>
     <string name="rt_count_again">फिर से गिनें</string>
@@ -151,4 +151,5 @@
     <string name="rt_day_end_synced">सब भेज दिया।</string>
     <string name="rt_day_end_waiting">%1$d अभी भेजने बाकी। ऐप नेटवर्क पर खुला रखें।</string>
     <string name="rt_day_end_failed">%1$d नहीं गए: रूट बदल गया। उन स्टॉप को फिर गिनें।</string>
+    <string name="rt_held_title">%1$s से माल नहीं उठा, इसलिए आज यहाँ छोड़ने को कुछ नहीं।</string>
 </resources>

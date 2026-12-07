@@ -58,7 +58,7 @@
     <string name="rt_tag_done">Done</string>
     <string name="rt_tag_next">Next</string>
     <string name="rt_tag_later">Later</string>
-    <string name="rt_tag_retry">Try again later</string>
+    <string name="rt_tag_retry">Not done today</string>
     <string name="rt_tag_skipped">Skipped</string>
     <string name="rt_tag_changed">Changed</string>
     <string name="rt_tag_new">New</string>
@@ -122,7 +122,7 @@
     <string name="rt_stamp_done">Done</string>
     <string name="rt_stamp_not_done">Not done</string>
     <string name="rt_waiting_title">%1$d counted. Ask the owner</string>
-    <string name="rt_waiting_body">%1$s\'s owner taps Confirm on their phone, and this stop is done. Or they read out the 4-digit code on their phone: type it here.</string>
+    <string name="rt_waiting_body">The owner of %1$s taps Confirm on their phone, and this stop is done. Or they read out the 4-digit code on their phone: type it here.</string>
     <string name="rt_code_label">Code from the owner\'s phone</string>
     <string name="rt_confirm_code">Confirm with code</string>
     <string name="rt_count_again">Count again</string>
@@ -164,4 +164,5 @@
     <string name="rt_day_end_synced">Everything is sent.</string>
     <string name="rt_day_end_waiting">%1$d still waiting to send. Keep the app open on a network.</string>
     <string name="rt_day_end_failed">%1$d not sent: the route changed. Count those stops again.</string>
+    <string name="rt_held_title">The pick-up at %1$s was not done, so there is nothing to drop here today.</string>
 </resources>
