@@ -310,6 +310,24 @@ class StockRepositoryTest {
         assertTrue(cache.entries.value.keys.none { it.contains(":helper-1:") && cache.entries.value[it]!!.json.contains("sold_30d\":60") })
     }
 
+    /** Task 24: the same owner signing in again (a new login id, same token text) is another login for a late read. */
+    @Test
+    fun aLateReadNeverLandsInTheNextLoginOfTheSameOwner() = runTest {
+        tokens.save(testSession(base).copy(sessionId = "login-1"))
+        val repo = repository()
+        runCurrent()
+        val gate = CompletableDeferred<Unit>()
+        ownerGate = gate
+        val late = backgroundScope.async { repo.refresh() }
+        runCurrent()
+        tokens.save(testSession(base).copy(sessionId = "login-2"))
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+        assertFalse("the first login's answer is dropped", late.await())
+        assertEquals("login-2", repo.state.value.login)
+    }
+
     @Test
     fun loadsTheShelfAndKeepsACopyForTheNextStart() = runTest {
         val repo = repository()
