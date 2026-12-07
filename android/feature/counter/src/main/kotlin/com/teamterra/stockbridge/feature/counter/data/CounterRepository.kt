@@ -144,14 +144,20 @@ class CounterRepository(
     private val recent = ArrayDeque<String>()
     private var undo: Job? = null
 
+    /** The signed-in login the counter belongs to now (ADR-035). */
+    @Volatile private var loginNow: String? = null
+
     init {
         scope.launch {
-            tokens.session.map { it?.shopIds?.firstOrNull() }.distinctUntilChanged().collect { shopId ->
+            // A new login, even the same owner's on the same shop (ADR-035), starts a fresh counter: words heard for
+            // the old login never reach the new one's bills (task 24b).
+            tokens.session.map { it?.shopIds?.firstOrNull() to it?.loginId }.distinctUntilChanged().collect { (shopId, login) ->
+                loginNow = login
                 undo?.cancel()
                 synchronized(recent) { recent.clear() }
                 shopInfo.value = CounterShop()
                 topItemsFlow.value = emptyList()
-                dispatch(CounterEvent.ShopChanged(shopId))
+                dispatch(CounterEvent.ShopChanged(shopId, login))
                 if (shopId != null) load(shopId)
             }
         }
@@ -391,12 +397,13 @@ class CounterRepository(
     /** A final result from the phone's own recognizer: the server parses and matches it. */
     fun onFinal(text: String, utteranceId: String = newUtteranceId(), ticket: AlertTicket? = null) {
         val shop = shopId ?: return
-        if (ticket != null && ticket.shopId != shop) return // heard for another login's counter: dropped
+        // Heard for a login that is no longer this counter's: dropped before it reaches any state (task 24b).
+        if (ticket != null && (ticket.shopId != shop || ticket.login != loginNow)) return
         val at = clock()
         dispatch(CounterEvent.WordsHeard(HeardWords(text, at, utteranceId)))
         scope.launch {
             // Sent only as the login the mic's yes was for (task 24b): a result that outlived it is dropped.
-            val sender = ticket?.let { sessionOf(it) ?: return@launch dropHeard(utteranceId) }
+            val sender = ticket?.let { sessionOf(it) ?: return@launch }
             val key = UUID.nameUUIDFromBytes("heard|$shop|$utteranceId".toByteArray()).toString()
             when (val r = api.heard(shop, text, utteranceId, locale(), key, sender)) {
                 is ApiResult.Ok -> if (ticket == null || still(ticket)) applied(utteranceId, r.value)
@@ -430,13 +437,11 @@ class CounterRepository(
             delay(HELD_RETRY_MS)
             val sender = ticket?.let { sessionOf(it) ?: return }
             when (val r = api.heard(shop, text, utteranceId, locale(), key, sender)) {
-                is ApiResult.Ok -> return applied(utteranceId, r.value)
+                is ApiResult.Ok -> return if (ticket == null || still(ticket)) applied(utteranceId, r.value) else Unit
                 is ApiResult.Failure -> if (!r.error.isNetwork()) return problem(r.error)
             }
         }
     }
-
-    private fun dropHeard(utteranceId: String) = dispatch(CounterEvent.Delivered(setOf(utteranceId), Delivery.NotDelivered))
 
     /** Sarvam path: the socket's final transcript; it counts as on the server once its `items.parsed` arrives. */
     fun onSocketFinal(text: String, utteranceId: String) =

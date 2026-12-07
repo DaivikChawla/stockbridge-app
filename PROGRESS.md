@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-07 16:00 · p24b Shop polish round 2 (correctness first) · Parv's Mac (Claude Code, autopilot runner)
+**Branch / PR:** p24b-shop-polish · PR opened by this run
+**Done (value order: consent and money first):**
+- **Consent under the lock** (ADR-036): `/sales` with any consent, `/counter/{id}/heard` and `/payments/notification` return a stored response only after the consent guard under the route lock. `/heard` closes a waiting real payment only while the alerts consent is live. Test: mic consent withdrawn during the parse, replay refused.
+- **Server-owned demo lines:** a Simulated bill skips the mic consent only when `typed` and its words are one of `DEMO_TYPED_LINES` (the `SAMPLE_SALES` transcripts); the parser gets the server's copy.
+- **No foreign lot ids to a shop:** `RequestOut.lot_id` and `DocumentOut.lot_id` become a stable stand-in for another shop's lot; `request.*` events carry `lot_id` only for a give. Office unchanged.
+- **`/khata/heard` needs its read-back** (`read_back` equal to the parse, else 409 `read_back_required`).
+- **Shop app:** heard words, payment posts, held-payment retries and their outbox rows go as the login that captured them (`enqueueFor`); a final result for a login that ended is dropped. Device (FCM) registration retried when the network returns (same login only). Daily expiry alert includes lots with no sales history that expire within the week.
+- Device recognizer bound to the login: already covered by #74's `GuardedStart` (no new code).
+**Not done / next step:** prompt 24's polish pass (motion and shared elements, baseline profile, Perfetto, reviewers' top 10); outbox rows bound to the login id (Room migration); answered state after restart; deep link through rotation; receipt only for the suggested van day; report image retention; CounterService Robolectric test; delivery leftovers (mixed-drop split, two phones at one stop, driver push and socket scope, code tied to the JWT secret).
+**Decisions:** ADR-036.
+**Gates:** see the PR body (backend 387 passed, ruff clean; contract check; android gates; web lint/typecheck/test 53).
+**Blockers / questions for Daivik:** none new. HUMAN (S24) items from #74 stand.
+
+---
+
 ## 2026-12-07 15:30 · p24 Shop polish + carried leftovers · Parv's Mac (Claude Code, autopilot runner)
 **Branch / PR:** p24-shop-polish · PR opened by this run
 **Done (leftovers first, in value order):**

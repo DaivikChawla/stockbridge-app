@@ -386,3 +386,16 @@ async def test_a_spoken_replay_after_the_mic_consent_is_withdrawn_during_parsing
     monkeypatch.setattr(cf, "parse_text", withdraw_then_parse)
     again = await client.post("/v1/sales", headers={**h, **key}, json=body)
     assert again.status_code == 403 and again.json()["code"] == "consent_missing"
+
+
+async def test_a_payment_never_bills_heard_words_after_the_mic_consent_is_withdrawn(client, login, seeded):
+    """Task 24b: the words in the pool are the mic's; with its consent withdrawn the payment waits for Manual."""
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "ek lays")
+    async with sessionmaker()() as s:
+        await s.exec(update(Consent).where(Consent.shop_id == SHARMA, Consent.kind == "microphone")  # type: ignore[call-overload]
+                     .values(revoked_at=datetime.now(UTC)))
+        await s.commit()
+    r = await pay(client, h, 1000)
+    assert r.status_code == 201 or r.status_code == 200, r.text
+    assert r.json()["status"] == "waiting" and r.json()["sale"] is None

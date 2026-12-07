@@ -214,7 +214,9 @@ async def payment_notification(request: Request, body: PaymentIn, idempotency_ke
                            posted_at=body.posted_at, notification_hash=digest, created_at=utcnow())
         s.add(pay)
         await s.flush()
-        got = await cf.fit(s, pay, cat)
+        # The heard words are the mic's: with its consent withdrawn they never make a bill; the payment waits for
+        # Manual mode instead (task 24b).
+        got = await cf.fit(s, pay, cat) if await cf.consent_live(s, shop.id, "microphone") else None
         t_check = time.perf_counter()
         if got is None:
             step = cf.step_event(route, shop.id, "capture", "auto", "manual", "nothing_heard")
