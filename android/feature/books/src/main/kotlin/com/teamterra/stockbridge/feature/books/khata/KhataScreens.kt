@@ -211,16 +211,16 @@ private fun KhataList(ui: KhataUi, openCustomer: (String) -> Unit) {
                 HorizontalDivider(color = StockbridgeTheme.colors.rule)
             }
         }
-        items(customers, key = { it.label }) { c -> CustomerRow(c) { openCustomer(c.label) } }
+        items(customers, key = { it.label }) { c -> CustomerRow(c, Modifier.animateItem()) { openCustomer(c.label) } }
     }
 }
 
 @Composable
-private fun CustomerRow(c: Customer, onClick: () -> Unit) {
+private fun CustomerRow(c: Customer, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val spacing = StockbridgeTheme.spacing
     val desc = stringResource(R.string.books_khata_customer_desc, c.label, formatRupees(c.duePaise))
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .heightIn(min = spacing.touchTarget)
             .clickable(onClickLabel = desc, role = Role.Button, onClick = onClick)
@@ -544,12 +544,12 @@ private fun CustomerLedger(ui: CustomerUi, actions: CustomerActions, onPaid: () 
                 HorizontalDivider(color = StockbridgeTheme.colors.rule)
             }
         }
-        items(ui.lines, key = { it.id }) { LedgerRow(it) }
+        items(ui.lines, key = { it.id }) { LedgerRow(it, Modifier.animateItem()) }
     }
 }
 
 @Composable
-private fun LedgerRow(l: LedgerLine) {
+private fun LedgerRow(l: LedgerLine, modifier: Modifier = Modifier) {
     val spacing = StockbridgeTheme.spacing
     val kind = stringResource(
         when {
@@ -562,7 +562,7 @@ private fun LedgerRow(l: LedgerLine) {
     val date = dateLabel(l.at)
     val desc = stringResource(R.string.books_khata_line_desc, date, kind, amount)
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .heightIn(min = spacing.touchTarget)
             .semantics(mergeDescendants = true) { contentDescription = desc },

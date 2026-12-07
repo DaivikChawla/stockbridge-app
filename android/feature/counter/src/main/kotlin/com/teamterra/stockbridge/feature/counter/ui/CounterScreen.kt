@@ -601,7 +601,12 @@ private fun Listening(ui: CounterUi, actions: CounterActions) {
             lines.forEach { line ->
                 key(line.id) {
                     val shown = remember { MutableTransitionState(false).apply { targetState = true } }
-                    AnimatedVisibility(shown, enter = fadeIn() + expandVertically()) {
+                    AnimatedVisibility(
+                        shown,
+                        enter =
+                            fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                                expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec())
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             line.candidates.firstOrNull()?.let(::packPhoto)?.let {
                                 Image(painterResource(it), contentDescription = null, modifier = Modifier.size(spacing.xl))

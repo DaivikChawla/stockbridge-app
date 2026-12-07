@@ -78,7 +78,9 @@ fun HistoryScreen(ui: HistoryUi, onBack: () -> Unit, openDocument: (String) -> U
                     if (ui.offers.isEmpty()) {
                         item { EmptyState(stringResource(R.string.history_empty_title), stringResource(R.string.history_empty_body)) }
                     }
-                    items(ui.offers, key = { it.id }) { o -> HistoryRow(o, o.documentIds.mapNotNull { ui.documents[it] }, openDocument) }
+                    items(ui.offers, key = { it.id }) { o ->
+                        HistoryRow(o, o.documentIds.mapNotNull { ui.documents[it] }, openDocument, Modifier.animateItem())
+                    }
                 }
             }
         }
@@ -86,9 +88,9 @@ fun HistoryScreen(ui: HistoryUi, onBack: () -> Unit, openDocument: (String) -> U
 }
 
 @Composable
-private fun HistoryRow(o: Offer, docs: List<DocumentOut>, openDocument: (String) -> Unit) {
+private fun HistoryRow(o: Offer, docs: List<DocumentOut>, openDocument: (String) -> Unit, modifier: Modifier = Modifier) {
     val spacing = StockbridgeTheme.spacing
-    PaperChit {
+    PaperChit(modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
             Text(o.item, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(verbLine(o), style = MaterialTheme.typography.bodyLarge)

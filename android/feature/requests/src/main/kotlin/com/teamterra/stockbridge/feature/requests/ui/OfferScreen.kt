@@ -357,7 +357,9 @@ private fun AnswerBlock(o: Offer, n: Int, onN: (Int) -> Unit, onAnswer: (Offer, 
             Icon(painterResource(DsR.drawable.sb_ic_add), contentDescription = stringResource(R.string.offer_more))
         }
     }
-    AnimatedContent(targetState = n, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "answer") { count ->
+    // The button rewrites itself ("Take only 9") on the expressive effects spring.
+    val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    AnimatedContent(targetState = n, transitionSpec = { fadeIn(effects) togetherWith fadeOut(effects) }, label = "answer") { count ->
         StockbridgeButton(
             answerButton(o, count),
             onClick = { onAnswer(o, count, null) },

@@ -76,13 +76,18 @@ data class ItemUi(val state: StockState = StockState(), val itemId: String = "")
 @HiltViewModel
 class StockItemViewModel
 @Inject
-constructor(repo: StockRepository, handle: SavedStateHandle) : ViewModel() {
+constructor(private val repo: StockRepository, handle: SavedStateHandle) : ViewModel() {
     private val itemId: String = checkNotNull(handle[ITEM_ID])
 
     val ui: StateFlow<ItemUi> =
         repo.state.map {
             ItemUi(it, itemId)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), ItemUi(repo.state.value, itemId))
+
+    /** The shelf could not be read (opened from a link before the stock list): read it again. */
+    fun retry() {
+        viewModelScope.launch { repo.refresh() }
+    }
 
     companion object {
         const val ITEM_ID = "itemId"
