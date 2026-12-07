@@ -46,6 +46,28 @@ async def test_health(seeded, client):
     assert r.status_code == 200 and r.json() == {"status": "ok", "database": True}
 
 
+async def test_ready_is_503_without_the_database(seeded, client):
+    from app.db import get_session
+    from app.main import app
+
+    assert (await client.get("/v1/readyz")).json() == {"status": "ok", "database": True}
+
+    class Down:
+        async def exec(self, *_a, **_k):
+            raise OSError("database unreachable")
+
+    async def down():
+        yield Down()
+
+    app.dependency_overrides[get_session] = down
+    try:
+        r = await client.get("/v1/readyz")
+        assert r.status_code == 503 and r.json() == {"status": "unavailable", "database": False}
+        assert (await client.get("/v1/healthz")).status_code == 200  # liveness stays up
+    finally:
+        app.dependency_overrides.pop(get_session, None)
+
+
 async def test_me_for_each_role(seeded, client, login):
     for phone, role in ((ADMIN, "distributor_admin"), (ACCOUNTANT, "accountant"), (DRIVER, "delivery_partner"),
                         (CAFE_HELPER, "helper"), (SHARMA_OWNER, "shop_owner")):

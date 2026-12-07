@@ -572,5 +572,5 @@ class DemoResetOut(BaseModel):
 
 
 class Health(BaseModel):
-    status: Literal["ok"]
+    status: Literal["ok", "unavailable"]
     database: bool

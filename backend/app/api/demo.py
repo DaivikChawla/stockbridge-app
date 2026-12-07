@@ -5,6 +5,7 @@ import asyncio
 from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -84,3 +85,15 @@ async def health(session: AsyncSession = Depends(get_session)) -> Health:
         return Health(status="ok", database=True)
     except Exception:  # noqa: BLE001  health must answer even when the database doesn't
         return Health(status="ok", database=False)
+
+
+@router.get("/readyz", response_model=Health, tags=["health"], operation_id="ready",
+            responses={503: {"model": Health, "description": "The database can't be reached"}})
+async def ready(session: AsyncSession = Depends(get_session)) -> Health | JSONResponse:
+    """Readiness for a deploy or a demo: 503 when the database can't be reached. `/healthz` stays the liveness check
+    (always 200), so a short database blip doesn't make App Service restart a healthy process."""
+    try:
+        await session.exec(text("SELECT 1"))
+        return Health(status="ok", database=True)
+    except Exception:  # noqa: BLE001
+        return JSONResponse(status_code=503, content=Health(status="unavailable", database=False).model_dump())

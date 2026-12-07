@@ -555,7 +555,7 @@ enum class EventType {
 
 @Serializable
 data class Health(
-    @SerialName("status") val status: String = "ok",
+    @SerialName("status") val status: String,
     @SerialName("database") val database: Boolean,
 )
 

@@ -8195,6 +8195,38 @@
         }
       }
     },
+    "/v1/readyz": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Ready",
+        "description": "Readiness for a deploy or a demo: 503 when the database can't be reached. `/healthz` stays the liveness check\n(always 200), so a short database blip doesn't make App Service restart a healthy process.",
+        "operationId": "ready",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database can't be reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/routes/{route_id}/events/stream": {
       "get": {
         "tags": [
@@ -10795,7 +10827,10 @@
         "properties": {
           "status": {
             "type": "string",
-            "const": "ok",
+            "enum": [
+              "ok",
+              "unavailable"
+            ],
             "title": "Status"
           },
           "database": {
