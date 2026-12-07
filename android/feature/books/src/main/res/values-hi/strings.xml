@@ -101,6 +101,7 @@
     <string name="books_report_clearance">%1$d %2$s पास की दुकान को बेचे · %3$s</string>
     <string name="books_report_claim">%1$d %2$s · %3$s का क्लेम तैयार</string>
     <string name="books_report_none_saved">इस हफ़्ते कुछ बचाना नहीं पड़ा।</string>
+    <string name="books_report_all_added_up">इस हफ़्ते हर बिल का जोड़ अपने आप मिल गया।</string>
     <string name="books_report_asked">%1$d बिलों में एक टैप से जवाब दिया; %2$d का जोड़ नहीं मिला।</string>
     <string name="books_report_answer_offer">%1$s का एक प्रस्ताव आपका इंतज़ार कर रहा है।</string>
     <string name="books_report_answer_offer_plain">एक प्रस्ताव आपका इंतज़ार कर रहा है।</string>

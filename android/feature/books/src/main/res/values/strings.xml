@@ -105,6 +105,7 @@
     <string name="books_report_clearance">%1$d %2$s sold to a nearby shop · %3$s</string>
     <string name="books_report_claim">%1$d %2$s · claim %3$s drafted</string>
     <string name="books_report_none_saved">Nothing needed saving this week.</string>
+    <string name="books_report_all_added_up">Every bill added up on its own this week.</string>
     <string name="books_report_asked">%1$d bills needed one tap from you; %2$d didn\'t add up.</string>
     <string name="books_report_answer_offer">An offer for %1$s is waiting for you.</string>
     <string name="books_report_answer_offer_plain">An offer is waiting for you.</string>
