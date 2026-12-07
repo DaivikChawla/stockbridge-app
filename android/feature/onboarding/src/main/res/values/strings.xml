@@ -171,6 +171,7 @@
     <string name="ob_sim_tally">Tally or Busy import of opening stock.</string>
     <string name="ob_sim_whatsapp">WhatsApp messages to owners.</string>
     <string name="ob_sim_answers">Owner answers given from the dashboard in demo mode.</string>
+    <string name="ob_sim_reset">Demo reset: the synthetic route goes back to its start.</string>
     <string name="ob_synthetic">Shop, product and sales data are synthetic.</string>
     <plurals name="ob_cat_found">
         <item quantity="one">%1$d item found</item>

@@ -291,7 +291,10 @@ bill is read instead of the photo, tagged "Simulated"; its lines go through the 
 accountant's Tally export of document drafts ("Simulated Tally export"; the CSV in `docs/TALLY_EXPORT.md`, and a draft resting on a Simulated answer says "Simulated" on the dashboard, its PDF and the CSV), and the dashboard's "Answer for owners" sheet in
 demo mode (each answer is recorded as the demo admin's, tagged "Simulated" on the route book, approvals, day book and
 commit lines, and never taught to the agent as an owner's habit), and the shop app's Auto counter demo tools in demo
-mode ("Simulate payment" posts a payment no UPI app sent, and typed words stand in for the mic; both tagged "Simulated").
+mode ("Simulate payment" posts a payment no UPI app sent, and a server-owned demo line stands in for the mic, "Send as a
+Simulated bill"; both tagged "Simulated"), the shop app's khata reminder ("Reminder sent (Simulated)": WhatsApp is not
+connected), and the delivery app's sign-in code (the same "Simulated OTP" note). The demo reset (`scripts/demo-reset.sh`,
+`POST /v1/demo/reset`, demo mode only) is listed under Simulated in the dashboard's and the shop app's settings.
 Debug builds also read test notifications posted with adb as Simulated payments. GST fields on the drafts are indicative until
 the team's CA checks them.
 

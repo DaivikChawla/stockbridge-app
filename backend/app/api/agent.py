@@ -43,6 +43,7 @@ from app.models.tables import (
     AppUser,
     AuditEvent,
     Document,
+    Event,
     Lot,
     Move,
     Proposal,
@@ -67,6 +68,8 @@ from app.schemas_agent import (
     MoveOut,
     MovePage,
     ProposalOut,
+    RecoveryOut,
+    RecoveryPage,
     RequestOut,
     RequestPage,
     RouteChangeOut,
@@ -148,6 +151,28 @@ async def list_cycles(route_id: uuid.UUID, limit: int = Query(20, ge=1, le=100),
     rows = (await p.session.exec(select(AgentCycle).where(AgentCycle.route_id == route_id)
                                  .order_by(col(AgentCycle.created_at).desc()).limit(limit))).all()
     return CyclePage(items=[AgentCycleOut.model_validate(c) for c in rows])
+
+
+@router.get("/routes/{route_id}/recoveries", response_model=RecoveryPage, operation_id="list_recoveries",
+            responses=responses(401, 404))
+async def list_recoveries(route_id: uuid.UUID, limit: int = Query(20, ge=1, le=100),
+                          p: Principal = Depends(principal)) -> RecoveryPage:
+    """The newest recoveries on the route, for the agent page: the LLM or Sarvam fell back, nothing was heard, a
+    bill took one tap, an offline sale arrived from a phone's outbox (task 31 drills). Office roles only."""
+    await _office_route(p, route_id)
+    rows = (await p.session.exec(select(Event).where(Event.route_id == route_id, Event.type == "agent.step",
+                                                     col(Event.payload)["step"].astext == "fallback")
+                                 .order_by(col(Event.seq).desc()).limit(limit))).all()
+    ids = {uuid.UUID(str(e.payload["shop_id"])) for e in rows if e.payload.get("shop_id")}
+    names = {s.id: s.name for s in (await p.session.exec(select(Shop).where(col(Shop.id).in_(ids)))).all()} \
+        if ids else {}
+    items = []
+    for e in rows:
+        sid = uuid.UUID(str(e.payload["shop_id"])) if e.payload.get("shop_id") else None
+        items.append(RecoveryOut(seq=e.seq, occurred_at=e.occurred_at, shop_id=sid, shop_name=names.get(sid),
+                                 stage=str(e.payload.get("stage", "")), fell_back_from=str(e.payload.get("from", "")),
+                                 to=str(e.payload.get("to", "")), reason=str(e.payload.get("reason", ""))))
+    return RecoveryPage(items=items)
 
 
 @router.get("/agent-cycles/{cycle_id}", response_model=AgentCycleDetail, operation_id="get_agent_cycle",

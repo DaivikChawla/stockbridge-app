@@ -572,5 +572,6 @@ class DemoResetOut(BaseModel):
 
 
 class Health(BaseModel):
-    status: Literal["ok"]
+    status: Literal["ok", "unavailable"]
     database: bool
+    schema_current: bool | None = Field(None, description="readyz only: the database is at the code's Alembic head")

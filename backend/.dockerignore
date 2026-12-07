@@ -1,0 +1,29 @@
+# Never in the image (task 31): secrets and keys anywhere in the tree, local environments, caches, tests.
+# The Dockerfile copies an allow-list of folders; these recursive rules guard what could sit inside them.
+# Build from a clean checkout of a commit (docs/DEPLOY.md §2), so untracked files never reach the context at all.
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
+**/secrets
+**/secrets/**
+**/google-services.json
+**/*service-account*.json
+**/*firebase-adminsdk*.json
+**/*credentials*.json
+# JSON is data only where the code reads it; everything else is left out.
+**/*.json
+!evals/results/*.json
+!messaging/templates.json
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.cache
+tests/
+Dockerfile
+.dockerignore

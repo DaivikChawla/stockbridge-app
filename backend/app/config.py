@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     # Demo mode: fixed OTP (shown as "Simulated OTP" in the apps) and POST /v1/demo/reset. Off unless set.
     demo_mode: bool = False
     demo_otp: str = "123456"
+    # A second, separate switch for POST /v1/demo/reset on a deployment (task 31): off unless set, even in demo mode.
+    demo_reset_enabled: bool = False
     db_pool_size: int = 5
     db_max_overflow: int = 2
     # FCM push (prompt 13): path to the Firebase service-account JSON, kept outside the repo. Unset → push off.

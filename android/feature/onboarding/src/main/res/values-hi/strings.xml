@@ -137,6 +137,7 @@
     <string name="ob_sim_tally">शुरुआती स्टॉक का Tally या Busy इम्पोर्ट।</string>
     <string name="ob_sim_whatsapp">मालिकों को WhatsApp मैसेज।</string>
     <string name="ob_sim_answers">डेमो मोड में डैशबोर्ड से दिए गए मालिक के जवाब।</string>
+    <string name="ob_sim_reset">डेमो रीसेट: सिंथेटिक रूट फिर से शुरुआत पर लौट आता है।</string>
     <string name="ob_synthetic">दुकान, सामान और बिक्री का डेटा सिंथेटिक है।</string>
     <plurals name="ob_cat_found">
         <item quantity="one">%1$d सामान मिला</item>

@@ -166,7 +166,8 @@ class CounterViewModelTest {
 
         vm.ownerStarts()
         val started = vm.ui.first { !it.stoppedByOwner }
-        assertTrue(shouldAutoStart(true, true, started.stoppedByOwner, ListenStatus.Off))
+        // Off never starts by itself, even after a Start in an earlier session: only the owner's tap opens the mic.
+        assertFalse(shouldAutoStart(true, true, started.stoppedByOwner, ListenStatus.Off))
         // A failing recognizer never restarts by itself; a gate that reopened does.
         assertFalse(shouldAutoStart(true, true, false, ListenStatus.Stopped(StopReason.Failing)))
         assertTrue(shouldAutoStart(true, true, false, ListenStatus.Stopped(StopReason.NoConsent)))

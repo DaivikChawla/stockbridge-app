@@ -43,7 +43,38 @@ async def events() -> list[Event]:
 
 async def test_health(seeded, client):
     r = await client.get("/v1/healthz")
-    assert r.status_code == 200 and r.json() == {"status": "ok", "database": True}
+    assert r.status_code == 200 and r.json() == {"status": "ok", "database": True, "schema_current": None}
+
+
+async def test_ready_is_503_without_the_database(seeded, client):
+    from app.db import get_session
+    from app.main import app
+
+    assert (await client.get("/v1/readyz")).json() == {"status": "ok", "database": True, "schema_current": True}
+
+    class Down:
+        async def exec(self, *_a, **_k):
+            raise OSError("database unreachable")
+
+    async def down():
+        yield Down()
+
+    app.dependency_overrides[get_session] = down
+    try:
+        r = await client.get("/v1/readyz")
+        assert r.status_code == 503 and r.json() == {"status": "unavailable", "database": False,
+                                                     "schema_current": None}
+        assert (await client.get("/v1/healthz")).status_code == 200  # liveness stays up
+    finally:
+        app.dependency_overrides.pop(get_session, None)
+
+
+async def test_ready_is_503_when_migrations_are_behind(seeded, client, monkeypatch):
+    from app.api import demo
+
+    monkeypatch.setattr(demo, "alembic_head", lambda: "9999")
+    r = await client.get("/v1/readyz")
+    assert r.status_code == 503 and r.json() == {"status": "unavailable", "database": True, "schema_current": False}
 
 
 async def test_me_for_each_role(seeded, client, login):
@@ -52,7 +83,7 @@ async def test_me_for_each_role(seeded, client, login):
         me = (await client.get("/v1/me", headers=await login(phone))).json()
         assert me["user"]["role"] == role and me["distributor"]["synthetic"] is True
     admin_me = (await client.get("/v1/me", headers=await login(ADMIN))).json()
-    assert len(admin_me["shops"]) == 10 and len(admin_me["routes"]) == 1
+    assert len(admin_me["shops"]) == 11 and len(admin_me["routes"]) == 1
 
 
 async def test_distributor_read_and_policy(seeded, client, login):
@@ -84,7 +115,7 @@ async def test_routes(seeded, client, login):
 async def test_shops_crud(seeded, client, login):
     h = await login(ADMIN)
     shops = (await client.get(f"/v1/shops?route_id={ROUTE_ID}", headers=h)).json()
-    assert len(shops) == 10
+    assert len(shops) == 11
     bansal = next(s for s in shops if s["id"] == str(BANSAL))
     assert bansal["budget_left_paise"] == 800000 - 624000
     r = await client.post("/v1/shops", headers=h, json={
@@ -107,7 +138,7 @@ async def test_shops_crud(seeded, client, login):
 async def test_users_crud(seeded, client, login):
     h = await login(ADMIN)
     users = (await client.get("/v1/users", headers=h)).json()
-    assert len(users) == 14
+    assert len(users) == 15
     r = await client.post("/v1/users", headers=h, json={"phone": "+919000000201", "name": "Counter helper",
                                                         "role": "helper", "locale": "hi", "shop_ids": [str(SHARMA)]})
     assert r.status_code == 201 and r.json()["shop_ids"] == [str(SHARMA)]
@@ -369,7 +400,7 @@ async def test_demo_reset_restores_the_story(seeded, client, login):
     h = await login(ADMIN)
     seq_before = (await events())[-1].seq
     r = await client.post("/v1/demo/reset?today=2026-12-27", headers=h)
-    assert r.status_code == 200 and r.json()["simulated"] is True and r.json()["counts"]["shops"] == 10
+    assert r.status_code == 200 and r.json()["simulated"] is True and r.json()["counts"]["shops"] == 11
     lots = (await client.get(f"/v1/shops/{SHARMA}/lots", headers=owner)).json()  # old token still works
     horlicks = next(lt for lt in lots if lt["id"] == str(SHARMA_LOT))
     assert horlicks["qty"] == 9 and horlicks["days_to_expiry"] == 41 and horlicks["expiry_on"] == "2027-02-06"

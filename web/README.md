@@ -28,4 +28,4 @@ pnpm e2e                                                  # Playwright smoke tes
 - **Map:** MapLibre with OpenStreetMap raster tiles and the OSM credit; no keys. Fine for a demo; for real traffic, move to a tile provider or self-hosted tiles (OSM's tile policy).
 
 ## Deploy (not done yet)
-Vercel is set up on Amogh's account, so prompt 27 was **not deployed**. To deploy: import the repo in Vercel with **root directory `web/`**, framework Next.js, and set `BACKEND_URL` (the API's https URL) and `NEXT_PUBLIC_WS_URL` (its `wss://` URL). The API must be reachable from Vercel and allow WebSocket upgrades. The production domain is the `.tech` domain when Daivik sets it.
+Vercel is set up on Amogh's account, so prompt 27 was **not deployed**. The exact commands are in `docs/DEPLOY.md` §3. In short: import the repo in Vercel with **root directory `web/`**, framework Next.js, and set `BACKEND_URL` (the API's https URL) and `NEXT_PUBLIC_WS_URL` (its `wss://` URL). The API must be reachable from Vercel and allow WebSocket upgrades. The production domain is the `.tech` domain when Daivik sets it.

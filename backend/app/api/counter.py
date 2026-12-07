@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import time
 import uuid
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.requests import HTTPConnection
@@ -40,6 +41,9 @@ from app.seed.demo_data import DEMO_LINES, SAMPLE_SALES
 from app.writes import EventDraft, IdempotencyKey, begin_idempotent, body_hash, route_write
 from capture import checksum, upi
 from capture.capture import Line
+
+# A sale whose phone time is this far behind the server waited in the outbox (the phone was offline).
+OUTBOX_LATE = timedelta(minutes=2)
 
 router = APIRouter(prefix="/v1", tags=["counter"])
 
@@ -331,6 +335,9 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
         sale = cf.new_sale(p, shop, mode="manual", parser=parser, paid=body.paid_paise, source=body.payment_source,
                            key=idempotency_key or uuid.uuid4(), created=body.client_created_at)
         events = await cf.write_bill(s, route, sale, res, lines)
+        if body.client_created_at is not None and utcnow() - body.client_created_at > OUTBOX_LATE:
+            # Made while the phone was offline and sent from its outbox on reconnect (drill a): a trace line.
+            events.append(cf.step_event(route, shop.id, "sync", "outbox", "server", "offline"))
         if (pay is not None or body.notification_hash) and body.paid_paise is not None:
             if pay is None:
                 pay = PaymentEvent(distributor_id=p.distributor_id, shop_id=shop.id, amount_paise=body.paid_paise,
@@ -461,6 +468,9 @@ async def answer_sale(request: Request, sale_id: uuid.UUID, body: SaleAnswer, id
             lines = checksum.apply_answer(lines, line, item)
             res = checksum.reconcile(lines, paid, catalogue=cat)
         events = await cf.write_bill(s, route, fresh, res, lines, update=True)
+        if fresh.status in ("saved", "cash_confirmed"):
+            # The bill didn't add up on its own; one tap settled it (drill c): a trace line.
+            events.append(cf.step_event(route, shop.id, "checksum", "question", "owner_tap", q.get("kind") or "pack"))
         if fresh.status == "flagged":
             # A flagged bill takes no lines: give them back for the next payment. A "no" is remembered, so the
             # late-words retry never asks the same question again.
