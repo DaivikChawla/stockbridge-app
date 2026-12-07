@@ -526,3 +526,29 @@ Plan and reviews: `docs/reviews/2026-12-06-p23-plan.md`, `2026-12-07-p23-plan-de
 - A wrong delivery code's 422 is stored with its idempotency key in the same commit as the try.
 
 **Consequences.** Additive contract change (`session_id`, `typed`, reorder list `for_on` and `status` filters). Migration 0010 must be applied to the shared database when this merges. A same-user re-sign-in now counts as a login change: its notifications clear and the device re-registers.
+
+## ADR-036: Consent under the lock for every capture write; server-owned demo lines; no foreign lot ids; khata heard needs its read-back (task 24b)
+**Date:** 7 Dec 2026 · **Status:** accepted (autopilot, ADR-022; reviewed by Codex and Gemini)
+
+**Context.** Reviews of #74 found gaps against AGENTS.md §5: a stored spoken bill could come back after the mic
+consent was withdrawn during parsing; the client's `typed` flag alone let a Simulated bill skip the mic consent; a
+receiving shop got the giver's lot id on requests, request events and documents; `/khata/heard` wrote money without
+the read-back that ADR-033 promises.
+
+**Decision.**
+1. `/sales` (whenever a consent applies), `/counter/{id}/heard` and `/payments/notification` return a stored
+   response only after their consent is checked again under the route lock (`route_write` guard). `/heard` closes a
+   waiting real payment only while the alerts consent is live.
+2. A Simulated demo bill skips the mic consent only when `typed` is set **and** its words are one of the server's own
+   demo lines (`app/seed/demo_data.py`, `DEMO_TYPED_LINES`, the `SAMPLE_SALES` transcripts). The parser gets the
+   server's copy. Other typed words need the mic consent like spoken ones.
+3. A shop viewer never gets another shop's lot id: `RequestOut.lot_id` and `DocumentOut.lot_id` become a stable
+   stand-in (`authz.lot_stand_in`, UUIDv5 of the request or document id); the `request.*` event carries `lot_id`
+   only for a give. The office sees real ids.
+4. `POST /shops/{id}/khata/heard` writes only with `read_back` equal to what the words say; otherwise 409
+   `read_back_required` with the parsed values. Additive field (`KhataHeardSave.read_back`).
+5. The shop app sends heard words, payment posts and their outbox rows as the login that captured them.
+
+**Consequences.** Contract: additive (`KhataHeardSave`, descriptions). No migration. A replay of a consent-bound
+write may re-run the parse before it is returned (cost only). Outbox rows are bound to the account and server, not
+to the login id (a Room migration; left for later, see the plan decision).

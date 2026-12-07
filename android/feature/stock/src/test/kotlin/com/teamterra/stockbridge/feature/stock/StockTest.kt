@@ -155,6 +155,10 @@ class StockRulesTest {
         assertEquals(listOf(curd), StockRules.alertItems(all))
         val soon = horlicks.copy(lots = listOf(lot("h1", 5, 14, "will_expire")))
         assertEquals(listOf(soon), StockRules.alertItems(listOf(soon, bread, parle)))
+        // No sales yet (no fate): the date alone still alerts within the week, never later (task 24b).
+        val fresh = horlicks.copy(lots = listOf(lot("h2", 3, 5, null)))
+        val later = horlicks.copy(lots = listOf(lot("h3", 20, 5, null)))
+        assertEquals(listOf(fresh), StockRules.alertItems(listOf(fresh, later)))
     }
 
     @Test
