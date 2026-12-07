@@ -19,6 +19,15 @@ Reviews: `2026-12-07-p26-pr-codex.md` (Codex, read the repo), `2026-12-07-p26-pr
 | Gemini P2 | A count notification did not reload an open count screen | A count link always opens the screen fresh. |
 | Task check | "Count mismatch appears on the dashboard" | `MoveOut` gains `picked_qty` and `delivered_qty` (additive); the delivery view says "Took 11 of 13 × Good Day ₹20 pack: flagged for the office" on a short drop. |
 
+## Round 2 (the parent's Codex check, `2026-12-07-2026-12-07-p26-parent-codex.md`)
+
+| Finding | What changed |
+|---|---|
+| P0 1: a tap could approve a count the owner never saw (two counts can share 4 digits) | New `handover` table (migration 0009). Every answer carries `submission_id`; under the route lock it must be open, at the stop's shop, action and van day, and its rows must be exactly the stop's current submitted rows. Stale is 409 `count_changed` and both apps reload; missing is 422. Tests: `test_counting_again_replaces_the_count_and_its_code` (the old id is refused even when the codes match), `test_count_waits_for_the_owner_then_stock_moves_at_both_ends` (no id is 422). |
+| P0 2: the code had no expiry or lifetime cap, lived in process memory, and was resolved by move and action | The code is made from the submission id and lives 30 minutes (409 `code_expired`). Tries are counted on the `handover` rows: five per door (shop, action) per van day, over every recount; a wrong try is committed before the 422. The answer closes the `handover` with the confirmation. The in-memory limiter is gone. Tests: `test_five_wrong_codes_lock_the_door_for_the_day` (the count is in the DB; a recount buys no tries), `test_the_code_expires_and_is_used_once`, `test_a_count_answers_only_at_its_own_door`. |
+| P0 3: an admin could write or replace the driver's count | `POST /stops/{id}/count` needs the driver role and the plan's `driver_user_id`; the admin gets 403. Test: `test_driver_and_strangers_are_held_to_their_part`. |
+| P0 4: the giver's stock is debited at pick-up, before the receiver confirms | Not changed, by the parent's ruling: the giver's owner confirms the pick-up count with their own tap, so the goods left that shop with its owner's approval, and the units in the van are tracked on the move (`picked_up`, `picked_qty`) until the receiver's owner confirms the drop. Open for task 24: show in-van units on the dashboard. |
+
 ## Not taken (with reasons)
 
 - **Gemini P0, refuse and confirm race.** Both run inside `route_write`, which locks the route row, and both re-read the leg's `submitted` deliveries `FOR UPDATE`. An answered count has no submitted rows, so the second answer is 409 `not_waiting`. No change.

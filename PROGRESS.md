@@ -20,21 +20,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 **Branch / PR:** p26-delivery-confirm-replan · PR opened by this run
 **Done:**
 - **Backend** (`backend/app/agent/handoff.py`, `app/api/delivery.py`, migration `0009`):
-  - `POST /stops/{id}/count` (driver): one line per move, batch checked, papers handed over; waits for the owner; recount supersedes; never above the agreed number.
-  - `POST /stops/{id}/owner-answer`: the owner taps Confirm or Not right, or the driver sends the 4-digit code the owner read out (HMAC, never sent to the driver; 5 wrong in 10 min gives 429).
+  - `POST /stops/{id}/count` (the plan's driver only; admin 403): one line per move, batch checked, papers handed over; waits for the owner; recount supersedes; never above the agreed number.
+  - `POST /stops/{id}/owner-answer`: the owner taps Confirm or Not right, or the driver sends the 4-digit code the owner read out. Every answer names its count (`submission_id`, a `handover` row) and is checked under the route lock; a stale one is 409 `count_changed`. The code (HMAC of the submission, never sent to the driver) lives 30 min, a door gets 5 tries per van day kept in the database, and the answer closes it.
   - `GET /shops/{id}/deliveries` (owner): the waiting count with the code; `delivery.updated` push to owners.
   - Confirm moves stock at both ends; a short pick-up releases budget and rebuilds the day; a short drop is a discrepancy; zero picked cancels the move.
   - Not right and failed drops of picked-up moves go through the c3 flow (`owner_refused` reason); `/fail` checks the plan's driver.
   - Delivery plan read in one repeatable-read snapshot, with `counted` per stop and `handed_over` per paper.
-  - Tests: `tests/test_delivery_confirm.py` (10). Contract and clients regenerated.
+  - Tests: `tests/test_delivery_confirm.py` (13). Contract and clients regenerated.
 - **Android `:feature:route`**: the stop screen counts (stepper, batch tick, papers), waits for the owner (code entry), shows the outcome stamp; Problem at this shop (closed, owner away, refused); outbox for the count when offline; re-plan notes in plain words; day end card; a reported stop is over for today and its drop is held. Task 25 leftovers: leg identity, co-located pin chooser, pre-event 404 dropped, staleness outside the refresh lock, empty day keeps the slip, same driver re-sign-in.
 - **`app-delivery`**: route push bound to the signed-in driver and route (builds without google-services.json); notification permission asked after sign-in; placeholders removed.
 - **`app-shop` + `:feature:requests`**: "Count to confirm" (inbox note, push, deep link `stockbridge://shop/{shop}/deliveries/{stop}`), the code to read out, Confirm with haptics, Not right with a check.
 - Emulator run against a local API (throwaway Postgres, port 5436), both apps on one emulator: owner tap, code path (wrong code then right), shop closed, held drop, short pick-up re-plan note, short drop, day end. Screens: `docs/screens/android/delivery/p26/`, `docs/screens/android/shop/p26/`.
 - Bugs found on the emulator and fixed: a failed stop came back as "Next"; its drop stayed "Next" with nothing in the van; the driver's own count showed as a re-plan note; the shop's count note did not refresh on return.
+**Review round 2 (parent's Codex):** P0s 1 to 3 fixed (answer bound to its submission, code persisted with expiry and a per-door cap, admin can't count). P0 4 (giver debited at pick-up) kept by the parent's ruling: the giver's owner confirms the pick-up. Task 24: show in-van units on the dashboard.
 **Not done / next step:** a mixed drop (one line picked, one pick-up failed) is not split yet; S24 checks (two phones at one door, haptics, sunlight). Shop-app reschedule Yes/No card (c3 leftover). Socket scope for the assigned driver.
 **Decisions:** ADR-034 (the hand-over at a stop).
-**Gates:** backend tests ✓ (376) · android build ✓ · web build ✓ · reviewed by codex/agy ✓ (docs/reviews/2026-12-07-p26-pr-decision.md)
+**Gates:** backend tests ✓ (378) · android build ✓ · web build ✓ · reviewed by codex/agy ✓ (docs/reviews/2026-12-07-p26-pr-decision.md)
 **Blockers / questions for Daivik:** the c3 failed-stop flow gained `owner_refused` and handles failed drops of picked-up moves (additive; see ADR-034).
 
 ---
