@@ -46,7 +46,9 @@ data class StockState(
     val stock: ShopStockOut? = null,
     val savedAt: Long? = null,
     /** The last read failed and [stock] is the copy saved on this phone. */
-    val stale: Boolean = false
+    val stale: Boolean = false,
+    /** The login this state belongs to ([StoredSession.loginId]); a read lands only on its own login's state. */
+    val login: String? = null
 ) {
     val isOwner: Boolean get() = role.equals(OWNER, ignoreCase = true)
 
@@ -121,6 +123,7 @@ class StockRepository(
                     StockState(
                         shopId = p.second,
                         role = p.first.role,
+                        login = p.first.loginId,
                         load = if (cached == null) StockLoad.Loading else StockLoad.Ready,
                         stock = cached,
                         savedAt = entry?.updatedAt
@@ -138,9 +141,20 @@ class StockRepository(
             is ApiResult.Ok -> {
                 // Bound to the session that asked: after a sign-out and a new sign-in (an owner's read landing in a
                 // café helper's count-only view, say) the late answer is dropped, even for the same shop.
-                if (!sameSession(tokens.current(), session) || held.value.shopId != shop) return false
+                if (!sameSession(tokens.current(), session)) return false
                 val now = clock()
-                held.update { it.copy(load = StockLoad.Ready, stock = r.value, savedAt = now, stale = false) }
+                // The check sits inside the atomic update (task 24): a sign-in between a check and a write can't
+                // receive this login's read.
+                var applied = false
+                held.update {
+                    if (it.login != session.loginId || it.shopId != shop) {
+                        it
+                    } else {
+                        applied = true
+                        it.copy(load = StockLoad.Ready, stock = r.value, savedAt = now, stale = false)
+                    }
+                }
+                if (!applied) return false
                 cache.put(CacheEntry(key(session, shop), StockbridgeJson.encodeToString(ShopStockOut.serializer(), r.value), null, now))
                 true
             }
@@ -148,7 +162,7 @@ class StockRepository(
             is ApiResult.Failure -> {
                 if (!sameSession(tokens.current(), session)) return false
                 held.update {
-                    if (it.shopId != shop) {
+                    if (it.login != session.loginId || it.shopId != shop) {
                         it
                     } else {
                         it.copy(load = if (it.stock == null) StockLoad.Failed else StockLoad.Ready, stale = it.stock != null)
@@ -160,7 +174,7 @@ class StockRepository(
     }
 
     private fun sameSession(now: StoredSession?, asked: StoredSession): Boolean =
-        now != null && now.token == asked.token && now.userId == asked.userId && now.role == asked.role
+        now != null && now.loginId == asked.loginId && now.token == asked.token && now.userId == asked.userId && now.role == asked.role
 
     /** The helper's (or the owner's) count of one lot, made now. */
     suspend fun count(lotId: String, counted: Int, observedAt: Instant = Instant.ofEpochMilli(clock())): CountResult {

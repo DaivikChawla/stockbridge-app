@@ -32,7 +32,7 @@ import { useLatestCycle, useNames } from "@/features/agent/use-agent";
 import { idempotencyKey } from "@/lib/api/client";
 import type { RouteChangeOut, StopOut } from "@/lib/api/types";
 import type { DocumentOut } from "@/lib/insights";
-import { askedMoves, failureLine } from "@/lib/delivery";
+import { askedMoves, failureLine, unitsInVan } from "@/lib/delivery";
 import { clock, longDate, shortDate, type Locale } from "@/lib/format";
 import {
   useDocuments,
@@ -97,6 +97,7 @@ export function DeliveryPage() {
   const users = useUsers(a.isAdmin);
   const failures = useStopFailures(a.routeId);
   const moves = useMoves(a.routeId);
+  const inVan = useMemo(() => unitsInVan(moves.data ?? []), [moves.data]);
   // Moves whose yes came from the demo panel: their stops and drafts say Simulated (AGENTS.md §5).
   const simulated = useMemo(
     () => new Set((moves.data ?? []).filter((m) => m.simulated).map((m) => m.id)),
@@ -191,7 +192,11 @@ export function DeliveryPage() {
               <PanelHeader
                 id="stops-title"
                 title={t("stopsTitle")}
-                subtitle={t("stopsSub", { pickups, drops: stops.length - pickups })}
+                subtitle={
+                  inVan > 0
+                    ? `${t("stopsSub", { pickups, drops: stops.length - pickups })} · ${t("inVan", { units: inVan })}`
+                    : t("stopsSub", { pickups, drops: stops.length - pickups })
+                }
               />
               <ol className="flex flex-col">
                 {stops.map((s) => (

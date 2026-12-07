@@ -143,6 +143,8 @@ fun ReportScreen(ui: ReportUi, onBack: () -> Unit, openOffer: (String) -> Unit, 
                     )
                     if (ReportWords.state(report) == ReportState.EmptyWeek) {
                         EmptyState(stringResource(R.string.books_report_empty_title), stringResource(R.string.books_report_empty_body))
+                        // No bills, but the agent may still have saved money this week (task 24, #72): show it.
+                        if (report.saved.isNotEmpty()) SavedSection(report)
                     } else {
                         Details(report, openOffer)
                     }
@@ -257,6 +259,29 @@ private fun Details(r: WeeklyReportOut, openOffer: (String) -> Unit) {
                 stringResource(R.string.books_report_slow_n, it.sold, it.onShelf)
             }
         }
+        SavedSection(r)
+        HorizontalDivider(color = StockbridgeTheme.colors.rule)
+        // Both 0: one plain line instead of "0 bills needed one tap from you; 0 didn't add up" (task 24, #72).
+        Text(
+            if (r.tapped == 0 && r.flagged == 0) {
+                stringResource(R.string.books_report_all_added_up)
+            } else {
+                stringResource(R.string.books_report_asked, r.tapped, r.flagged)
+            },
+            style = MaterialTheme.typography.bodyLarge
+        )
+        val advice = ReportWords.advice(r.suggestion)
+        RedHand(if (advice.item != null) stringResource(advice.text, advice.item) else stringResource(advice.text))
+        advice.requestId?.let { id ->
+            StockbridgeButton(stringResource(R.string.books_report_see_offer), { openOffer(id) }, kind = ButtonKind.Tonal)
+        }
+    }
+}
+
+/** What the agent saved this week: credit notes and clearance bills. */
+@Composable
+private fun SavedSection(r: WeeklyReportOut) {
+    Column(verticalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.m)) {
         Section(stringResource(R.string.books_report_saved))
         if (r.saved.isEmpty()) {
             Text(stringResource(R.string.books_report_none_saved), style = MaterialTheme.typography.bodyLarge)
@@ -272,13 +297,6 @@ private fun Details(r: WeeklyReportOut, openOffer: (String) -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = StockbridgeTheme.colors.inkSoft
             )
-        }
-        HorizontalDivider(color = StockbridgeTheme.colors.rule)
-        Text(stringResource(R.string.books_report_asked, r.tapped, r.flagged), style = MaterialTheme.typography.bodyLarge)
-        val advice = ReportWords.advice(r.suggestion)
-        RedHand(if (advice.item != null) stringResource(advice.text, advice.item) else stringResource(advice.text))
-        advice.requestId?.let { id ->
-            StockbridgeButton(stringResource(R.string.books_report_see_offer), { openOffer(id) }, kind = ButtonKind.Tonal)
         }
     }
 }

@@ -722,6 +722,10 @@ data class ManualSaleIn(
      * Cash only: the customer took it on credit. The bill and its khata entry are made together
      */
     @SerialName("khata_label") val khataLabel: String? = null,
+    /**
+     * `text` was typed in the demo tools, not spoken. Only a Simulated demo bill may skip the microphone consent, and only with this set (task 24)
+     */
+    @SerialName("typed") val typed: Boolean = false,
 )
 
 @Serializable
@@ -1270,6 +1274,10 @@ data class SessionOut(
     @SerialName("expires_at") val expiresAt: String,
     @SerialName("simulated_otp") val simulatedOtp: Boolean,
     @SerialName("me") val me: Me,
+    /**
+     * This sign-in's own id (also the token's `sid` claim). A new one at every sign-in, even for the same user in the same second: the apps bind consent checks, pushes and queued sends to it
+     */
+    @SerialName("session_id") val sessionId: String = "",
 )
 
 @Serializable

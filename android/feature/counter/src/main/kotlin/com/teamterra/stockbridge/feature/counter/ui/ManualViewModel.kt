@@ -265,9 +265,13 @@ constructor(
     }
 
     private fun heard(words: String, ticket: com.teamterra.stockbridge.feature.counter.data.AlertTicket) {
+        // The draft the words were spoken for: a late answer never lands in a later draft (review of task 24).
+        val draftId = local.value.draft.id
         viewModelScope.launch {
             if (!repository.isCurrent(ticket)) return@launch
-            when (val r = repository.parseSpoken(words)) {
+            val r = repository.parseSpoken(words, ticket) ?: return@launch
+            if (!repository.isCurrent(ticket) || local.value.draft.id != draftId) return@launch
+            when (r) {
                 is ApiResult.Ok -> {
                     val lines: List<ParsedLineOut> = r.value.lines
                     if (lines.isEmpty()) local.update { it.copy(unread = words) } else edit { it.addSpoken(lines) }

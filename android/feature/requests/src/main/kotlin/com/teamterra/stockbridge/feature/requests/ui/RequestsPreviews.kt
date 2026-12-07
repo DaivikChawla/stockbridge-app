@@ -57,11 +57,27 @@ private val bread =
         createdAt = Instant.now().minusSeconds(3_600)
     )
 
+private val breadVan =
+    Offer(
+        id = "r3",
+        shopId = "shop-1",
+        kind = OfferKind.Reschedule,
+        qty = 24,
+        item = "Britannia bread 400 g",
+        itemId = "bread_400g",
+        batch = null,
+        expiryOn = null,
+        vanOn = today.plusDays(2),
+        fromOn = today,
+        unitPricePaise = 0,
+        createdAt = Instant.now().minusSeconds(300)
+    )
+
 private val inbox =
     InboxState(
         shopId = "shop-1",
         load = InboxLoad.Ready,
-        offers = listOf(bournvita, bread).associateBy { it.id },
+        offers = listOf(breadVan, bournvita, bread).associateBy { it.id },
         note = PlanNote("Good Day cashew", PlanNote.Kind.Withdrawn)
     )
 
@@ -84,6 +100,22 @@ private val noActions = OfferActions(onBack = {}, onAnswer = { _, _, _ -> }, onL
 @Composable
 private fun OfferTakePreview() = StockbridgeTheme {
     OfferScreen(OfferUi.Ready(bournvita, local = null, canAnswer = true, online = true), result = null, actions = noActions)
+}
+
+@StockbridgePreviews
+@Composable
+private fun OfferReschedulePreview() = StockbridgeTheme {
+    OfferScreen(OfferUi.Ready(breadVan, local = null, canAnswer = true, online = true), result = null, actions = noActions)
+}
+
+@StockbridgePreviews
+@Composable
+private fun OfferRescheduleAnsweredPreview() = StockbridgeTheme {
+    OfferScreen(
+        OfferUi.Ready(breadVan, LocalAnswer(24, null, LocalAnswerState.Sent), canAnswer = true, online = true),
+        result = AnswerResult.Saved,
+        actions = noActions
+    )
 }
 
 @StockbridgePreviews

@@ -30,7 +30,6 @@ import com.teamterra.stockbridge.feature.counter.speech.StopReason
 import com.teamterra.stockbridge.feature.counter.upi.UpiApp
 import com.teamterra.stockbridge.feature.counter.upi.UpiCredit
 import com.teamterra.stockbridge.feature.counter.upi.notificationHash
-import java.security.MessageDigest
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
@@ -54,20 +53,14 @@ enum class Gate { Allowed, SignedOut, NoConsent }
 
 /**
  * Who was signed in, for which shop, when an alert's or the mic's consent was verified; used under it only.
- * [login] is a digest of that login's token (never the token itself), so a new sign-in by the same owner is a
- * different ticket.
+ * [login] is the server's id for that sign-in ([StoredSession.loginId], ADR-035), so a new sign-in by the same owner
+ * is a different ticket, even within the same second.
  */
 data class AlertTicket(val userId: String, val shopId: String, val baseUrl: String, val login: String = "") {
     companion object {
         /** The ticket for [session] on its first shop; null with no shop. */
         fun of(session: StoredSession): AlertTicket? =
-            session.shopIds.firstOrNull()?.let { AlertTicket(session.userId, it, session.baseUrl, loginDigest(session.token)) }
-
-        private fun loginDigest(token: String): String = MessageDigest.getInstance("SHA-256").digest(token.toByteArray())
-            .joinToString("") { "%02x".format(it) }
-            .take(LOGIN_DIGEST_CHARS)
-
-        private const val LOGIN_DIGEST_CHARS = 16
+            session.shopIds.firstOrNull()?.let { AlertTicket(session.userId, it, session.baseUrl, session.loginId) }
     }
 }
 
@@ -199,7 +192,7 @@ class CounterRepository(
     suspend fun alertsGate(): Gate {
         val session = tokens.current() ?: return Gate.SignedOut
         val shop = session.shopIds.firstOrNull() ?: return Gate.SignedOut
-        return if (confirmNow(shop, ConsentKind.NOTIFICATION_ACCESS) == Confirmed.Yes) Gate.Allowed else Gate.NoConsent
+        return if (confirmNow(session, shop, ConsentKind.NOTIFICATION_ACCESS) == Confirmed.Yes) Gate.Allowed else Gate.NoConsent
     }
 
     /**
@@ -224,7 +217,7 @@ class CounterRepository(
         val shop = session.shopIds.firstOrNull() ?: return TicketCheck.Refused
         val ticket = AlertTicket.of(session) ?: return TicketCheck.Refused
         if (expected != null && ticket != expected) return TicketCheck.Refused
-        return when (confirmNow(shop, ConsentKind.NOTIFICATION_ACCESS, timeoutMs)) {
+        return when (confirmNow(session, shop, ConsentKind.NOTIFICATION_ACCESS, timeoutMs)) {
             // The check suspends: the session or shop may have changed meanwhile. Same snapshot, or nothing.
             Confirmed.Yes -> if (still(ticket)) TicketCheck.Granted(ticket) else TicketCheck.Refused
 
@@ -281,10 +274,11 @@ class CounterRepository(
     }
 
     /** The same login (token digest), user, server and shop as [ticket], and the counter is on that shop. */
-    private suspend fun still(ticket: AlertTicket): Boolean {
-        val now = tokens.current() ?: return false
-        return AlertTicket.of(now) == ticket && shopId == ticket.shopId
-    }
+    private suspend fun still(ticket: AlertTicket): Boolean = sessionOf(ticket) != null
+
+    /** The signed-in session, if it is still exactly [ticket]'s login on the counter's shop; null otherwise. */
+    private suspend fun sessionOf(ticket: AlertTicket): StoredSession? =
+        tokens.current()?.takeIf { AlertTicket.of(it) == ticket && shopId == ticket.shopId }
 
     /**
      * Runs [read] (the listener reading a notification's extras) only if [ticket]'s login is still the one signed in,
@@ -304,7 +298,7 @@ class CounterRepository(
         val session = tokens.current() ?: return MicStart.Blocked(StopReason.SignedOut)
         val shop = session.shopIds.firstOrNull() ?: return MicStart.Blocked(StopReason.SignedOut)
         val ticket = AlertTicket.of(session) ?: return MicStart.Blocked(StopReason.SignedOut)
-        return when (confirmNow(shop, ConsentKind.MICROPHONE)) {
+        return when (confirmNow(session, shop, ConsentKind.MICROPHONE)) {
             // The yes is for this session and shop only: if either changed while the server was asked, no start.
             Confirmed.Yes -> if (still(ticket)) MicStart.Allowed(ticket) else MicStart.Blocked(StopReason.SignedOut)
 
@@ -351,9 +345,10 @@ class CounterRepository(
      * One read from the server, now. Yes only if the server's own answer for this shop says the consent is live and
      * no withdrawal is pending on this phone; no cached or remembered grant counts. A yes also refreshes [verify]'s record; a no clears it.
      */
-    private suspend fun confirmNow(shop: String, kind: ConsentKind, timeoutMs: Long = GATE_TIMEOUT_MS): Confirmed {
+    private suspend fun confirmNow(session: StoredSession, shop: String, kind: ConsentKind, timeoutMs: Long = GATE_TIMEOUT_MS): Confirmed {
         if (timeoutMs <= 0) return Confirmed.NoAnswer
-        val read = withTimeoutOrNull(timeoutMs) { consents.confirmLive(shop, kind) }
+        // Sent as the captured login (ADR-035): a sign-in meanwhile can't answer for it.
+        val read = withTimeoutOrNull(timeoutMs) { consents.confirmLiveAs(session, shop, kind) }
         if (read !is ApiResult.Ok) return Confirmed.NoAnswer
         // This read's own answer; a read overtaken by a change on this phone is no answer.
         val live = read.value ?: return Confirmed.NoAnswer
@@ -370,8 +365,8 @@ class CounterRepository(
 
     /**
      * For a mic that is already open (the service's timer) and for words already heard: a read younger than
-     * [CONSENT_FRESH_MS] is trusted, else the server is asked again. If the server can't be reached, a grant verified
-     * within [CONSENT_GRACE_MS] still counts; after that it fails closed. A read that says off clears the grant at once.
+     * [CONSENT_FRESH_MS] is trusted, else the server is asked again. If the server can't be reached, it fails closed at
+     * once (task 24: no 2-minute grace for an open mic). A read that says off clears the grant at once.
      * Never used to read an alert or to open the mic: those use [confirmNow].
      */
     private suspend fun verify(shop: String, kind: ConsentKind): Boolean {
@@ -386,7 +381,7 @@ class CounterRepository(
             synchronized(verifiedAt) { if (live) verifiedAt[key] = clock() else verifiedAt.remove(key) }
             return live
         }
-        return last != null && now - last <= CONSENT_GRACE_MS && held
+        return false
     }
 
     // ---------------------------------------------------------------- speech
@@ -492,8 +487,8 @@ class CounterRepository(
         // by the server again now (time has passed). No answer means not posted, and the owner is told.
         val ticket = u.ticket ?: return
         scope.launch {
-            if (!still(ticket)) return@launch
-            when (confirmNow(ticket.shopId, ConsentKind.NOTIFICATION_ACCESS)) {
+            val session = sessionOf(ticket) ?: return@launch
+            when (confirmNow(session, ticket.shopId, ConsentKind.NOTIFICATION_ACCESS)) {
                 Confirmed.Yes -> Unit
 
                 Confirmed.No -> return@launch
@@ -551,7 +546,9 @@ class CounterRepository(
                     paymentSource = "simulated_upi",
                     notificationHash = hash,
                     upiApp = UpiApp.Simulated.wire,
-                    clientCreatedAt = created
+                    clientCreatedAt = created,
+                    // Typed in the demo tools, never spoken: only these words may skip the mic consent (task 24).
+                    typed = true
                 )
             when (val r = api.createSale(body, UUID.randomUUID().toString())) {
                 is ApiResult.Ok -> {
@@ -779,15 +776,22 @@ class CounterRepository(
                 when (val r = api.closeCash(shop, body, key)) {
                     is ApiResult.Ok -> {
                         dispatch(CounterEvent.SaleShown(r.value))
-                        (api.counter(shop) as? ApiResult.Ok)?.let { dispatch(CounterEvent.CounterLoaded(it.value)) }
+                        // Read after the close: the server no longer lists the closed lines, so the claim can go.
+                        (api.counter(shop) as? ApiResult.Ok)?.let {
+                            dispatch(CounterEvent.CounterLoaded(it.value))
+                            dispatch(CounterEvent.BasketClosed(ids.toSet()))
+                        }
                         loadShelf(shop)
                     }
 
                     is ApiResult.Failure -> {
                         val e = r.error
                         when {
-                            e is ApiError.Http && e.status == CONFLICT ->
+                            // The lines changed on the server: release them and show the server's counter.
+                            e is ApiError.Http && e.status == CONFLICT -> {
+                                dispatch(CounterEvent.BasketReleased(ids.toSet()))
                                 (api.counter(shop) as? ApiResult.Ok)?.let { dispatch(CounterEvent.CounterLoaded(it.value)) }
+                            }
 
                             e.isNetwork() -> {
                                 val row =
@@ -805,7 +809,12 @@ class CounterRepository(
                                 }
                             }
 
-                            else -> problem(e)
+                            // A failed close releases its claim, so the basket comes back to close again (#63).
+                            else -> {
+                                dispatch(CounterEvent.BasketReleased(ids.toSet()))
+                                (api.counter(shop) as? ApiResult.Ok)?.let { dispatch(CounterEvent.CounterLoaded(it.value)) }
+                                problem(e)
+                            }
                         }
                     }
                 }
@@ -858,6 +867,15 @@ class CounterRepository(
         return api.parse(shop, ParseIn(text.take(MAX_TEXT), locale()))
     }
 
+    /**
+     * Manual's spoken words read back, sent as the login the mic's yes was for ([ticket], ADR-035). Null if that login
+     * is no longer the one signed in: the words are dropped, never parsed for someone else.
+     */
+    suspend fun parseSpoken(text: String, ticket: AlertTicket): ApiResult<ParseOut>? {
+        val session = sessionOf(ticket) ?: return null
+        return api.parse(ticket.shopId, ParseIn(text.take(MAX_TEXT), locale()), session)
+    }
+
     /** The shop's bills of the last 7 days, newest first (the Counter's mode hint). Null when they can't be read. */
     suspend fun recentBills(): List<SaleOut>? {
         val shop = shopId ?: return null
@@ -884,8 +902,8 @@ class CounterRepository(
         if (draft.lines.isEmpty() || draft.asking.isNotEmpty()) return ManualSave.Failed(CounterProblem.ServerError)
         val late = (draft.payment as? ManualPayment.Late)?.takeIf { close is ManualClose.Upi }
         if (late != null) {
-            if (late.ticket.shopId != shop || !still(late.ticket)) return dropLate(late)
-            when (confirmNow(shop, ConsentKind.NOTIFICATION_ACCESS)) {
+            val session = sessionOf(late.ticket)?.takeIf { late.ticket.shopId == shop } ?: return dropLate(late)
+            when (confirmNow(session, shop, ConsentKind.NOTIFICATION_ACCESS)) {
                 Confirmed.Yes -> Unit
                 Confirmed.No -> return dropLate(late)
                 Confirmed.NoAnswer -> return ManualSave.NeedsNetwork
@@ -895,7 +913,10 @@ class CounterRepository(
         val body = manualBody(shop, draft, close) ?: return ManualSave.Failed(CounterProblem.ServerError)
         // One key per exact request: a retry of the same bill (same items, close and time) is the same bill.
         val key = UUID.nameUUIDFromBytes("manual|$shop|${draft.id}|${json(body)}".toByteArray()).toString()
-        return when (val r = api.createSale(body, key)) {
+        // Sent as the login that checked it (the late alert's, or the one signed in now) and no other (ADR-035).
+        val sender = late?.let { sessionOf(it.ticket) ?: return dropLate(it) } ?: tokens.current()?.takeIf { shop in it.shopIds }
+            ?: return ManualSave.Failed(CounterProblem.SignedOut)
+        return when (val r = api.createSale(body, key, sender)) {
             is ApiResult.Ok -> {
                 consumed(draft)
                 if (r.value.status in SAVED) loadShelf(shop)
@@ -1102,7 +1123,6 @@ class CounterRepository(
         private const val PRUNE_MS = 30_000L
         private const val HELD_RETRY_MS = 5_000L
         private const val CONSENT_FRESH_MS = 30_000L
-        private const val CONSENT_GRACE_MS = 120_000L
         private const val GATE_TIMEOUT_MS = 5_000L
         private const val MAX_HELD = 8
 

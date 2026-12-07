@@ -192,4 +192,40 @@ class CounterReducerTest {
         assertNull(reduce(idle, CounterEvent.SimulatedSale("sim-1", view(), sale("saved"))).sale)
         assertEquals("sale-1", reduce(idle, CounterEvent.SimulatedSale("sim-2", view(), sale("saved"))).sale?.id)
     }
+
+    /** Task 24 (#63): a counter read that started before a cash close can't bring the claimed lines back. */
+    @Test
+    fun aStaleCounterReadNeverRestoresClaimedLines() {
+        val lines = counter("bournvita_500", "tata_salt_1kg").copy(cashTotalPaise = 27300)
+        var s = fold(CounterEvent.CounterLoaded(lines), CounterEvent.BasketClaimed(setOf("line-0", "line-1")))
+        assertTrue(s.counter?.lines.orEmpty().isEmpty())
+        s = reduce(s, CounterEvent.CounterLoaded(lines)) // the stale read lands after the claim
+        assertTrue("no line to close a second time", s.counter?.lines.orEmpty().isEmpty())
+        assertNull(s.counter?.cashTotalPaise)
+        // Survives a new customer, too.
+        s = reduce(s, CounterEvent.NextCustomer)
+        s = reduce(s, CounterEvent.CounterLoaded(lines))
+        assertTrue(s.counter?.lines.orEmpty().isEmpty())
+    }
+
+    /** Task 24 (#63): a failed close releases its claim, so the basket can be closed again. */
+    @Test
+    fun aFailedCloseReleasesTheBasket() {
+        val lines = counter("bournvita_500").copy(cashTotalPaise = 24500)
+        var s = fold(CounterEvent.CounterLoaded(lines), CounterEvent.BasketClaimed(setOf("line-0")))
+        s = reduce(s, CounterEvent.BasketReleased(setOf("line-0")))
+        s = reduce(s, CounterEvent.CounterLoaded(lines))
+        assertEquals(listOf("line-0"), s.counter?.lines?.map { it.id })
+        assertEquals(24500, s.counter?.cashTotalPaise)
+    }
+
+    /** Task 24 (#63): a late Simulated answer never erases a bill still queued on this phone. */
+    @Test
+    fun aLateSimulatedResultKeepsTheQueuedBill() {
+        var s = fold(CounterEvent.SimulationRequested("sim-1"))
+        s = reduce(s, CounterEvent.SaleQueued(QueuedSale(31300, "one Bournvita", cash = true, createdAt = "2026-12-05T10:16:00Z")))
+        s = reduce(s, CounterEvent.SimulatedSale("sim-1", view(), sale("saved", lines = Samples.savedLines)))
+        assertEquals("one Bournvita", s.queued?.words)
+        assertNull(s.simulation)
+    }
 }

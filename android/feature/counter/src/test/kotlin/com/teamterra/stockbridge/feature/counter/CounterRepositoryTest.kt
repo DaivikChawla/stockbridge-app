@@ -113,6 +113,14 @@ class CounterRepositoryTest {
         /** Runs inside the server read, to change things while the check is suspended. */
         var during: suspend () -> Unit = {}
 
+        // A test double: the session only matters to the real repository, which sends the read as it.
+
+        override suspend fun confirmLiveAs(
+            session: com.teamterra.stockbridge.core.network.auth.StoredSession,
+            shopId: String,
+            kind: com.teamterra.stockbridge.core.model.api.ConsentKind
+        ) = confirmLive(shopId, kind)
+
         override suspend fun refresh(shopId: String): ApiResult<ConsentState> {
             refreshed++
             during()
@@ -337,6 +345,20 @@ class CounterRepositoryTest {
         assertEquals(requests.last { it.url.encodedPath.endsWith("/close") }.headers["Idempotency-Key"], row.idempotencyKey)
         assertTrue(row.bodyJson.contains("\"line_ids\":[\"l1\"]"))
         assertTrue(repo.state.value.outcome is Outcome.Queued)
+    }
+
+    /** Task 24 (#65): an open mic's re-check has no grace: past the fresh window with no answer, it stops. */
+    @Test
+    fun anOpenMicStopsOnceTheFreshReadIsOldAndTheServerCantAnswer() = runTest {
+        val consents = Consents(live = true)
+        val repo = repository(consents)
+        runCurrent()
+        assertTrue(repo.micVerified())
+        consents.unreachable = true
+        advanceTimeBy(10_000)
+        assertTrue("a read younger than 30 s still counts", repo.micVerified())
+        advanceTimeBy(25_000)
+        assertFalse("no 2-minute grace", repo.micVerified())
     }
 
     @Test

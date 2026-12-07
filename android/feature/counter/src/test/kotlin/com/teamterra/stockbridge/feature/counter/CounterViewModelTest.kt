@@ -92,6 +92,14 @@ class CounterViewModelTest {
         private val r = ConsentRecord(ConsentKind.MICROPHONE, "c", "2026-12-05T09:00:00Z", null)
         override val state: StateFlow<ConsentState> = MutableStateFlow(ConsentState("shop-1", true, mapOf(ConsentKind.MICROPHONE to r)))
 
+        // A test double: the session only matters to the real repository, which sends the read as it.
+
+        override suspend fun confirmLiveAs(
+            session: com.teamterra.stockbridge.core.network.auth.StoredSession,
+            shopId: String,
+            kind: com.teamterra.stockbridge.core.model.api.ConsentKind
+        ) = confirmLive(shopId, kind)
+
         override suspend fun refresh(shopId: String) = ApiResult.Ok(state.value)
 
         override suspend fun refreshStatus(shopId: String) = refresh(shopId)

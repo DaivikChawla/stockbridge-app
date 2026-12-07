@@ -48,14 +48,35 @@ class EventStreamTest {
 
     private val key get() = cursorKey(server.baseUrl, "user-1", target)
 
-    private fun stream(silenceMs: Long = 5_000) = EventStream(
+    private fun stream(silenceMs: Long = 5_000, backoff: Backoff = Backoff(baseMs = 20, maxMs = 50)) = EventStream(
         client = stockbridgeHttpClient(tokens, sessionEvents, connectTimeoutMs = 2_000, requestTimeoutMs = 300),
         tokenStore = tokens,
         cursorStore = cursors,
         sessionEvents = sessionEvents,
-        backoff = Backoff(baseMs = 20, maxMs = 50),
+        backoff = backoff,
         silenceTimeoutMs = silenceMs
     )
+
+    /**
+     * A backoff far longer than any test, so a Waiting state holds until the test ends it with [endWait].
+     * Tests that assert on Waiting use it: a 20 ms wait can pass before a slow CI runner looks (the old flake).
+     */
+    private val heldBackoff = Backoff(baseMs = 60_000, maxMs = 60_000)
+
+    /** Ends the current backoff wait. The wake can land before the stream listens, so it repeats until the state moves. */
+    private suspend fun EventStream.endWait(waiting: StreamState.Waiting) {
+        withTimeout(FakeStreamServer.TIMEOUT_MS) {
+            while (state.value == waiting) {
+                retryNow()
+                kotlinx.coroutines.delay(10)
+            }
+        }
+    }
+
+    /** Waits until the handler has recorded at least [count] calls (state changes can run ahead of the handler). */
+    private suspend fun RecordingHandler.awaitCalls(count: Int) {
+        withTimeout(FakeStreamServer.TIMEOUT_MS) { while (calls.size < count) kotlinx.coroutines.delay(5) }
+    }
 
     /** Records what the stream asks the app to do. */
     private class RecordingHandler(private val snapshotGate: CompletableDeferred<Unit>? = null) : StreamHandler {
@@ -109,7 +130,9 @@ class EventStreamTest {
         conn.nextMessage()
 
         conn.send(EventFixtures.resync(50), EventFixtures.event(50), EventFixtures.event(51))
-        stream.awaitState { it is StreamState.Syncing }
+        // Syncing is set just before the handler is called, so wait for the handler itself (the CI flake).
+        handler.awaitCalls(1)
+        assertTrue(stream.state.value is StreamState.Syncing)
         assertEquals(listOf("snapshot:50"), handler.calls.toList())
         gate.complete(Unit)
 
@@ -305,13 +328,15 @@ class EventStreamTest {
         val first = server.accept()
         val second = server.accept()
         val third = server.accept()
-        val stream = stream()
+        val stream = stream(backoff = heldBackoff)
         val job = launch(Dispatchers.IO) { stream.run(target, RecordingHandler()) }
         first.nextMessage()
         first.close(CloseCodes.ACCESS_CHANGED, "access_changed")
         second.nextMessage()
         second.close(CloseCodes.ACCESS_CHANGED, "access_changed")
-        assertTrue(stream.awaitState { it is StreamState.Waiting } is StreamState.Waiting)
+        val waiting = stream.awaitState { it is StreamState.Waiting } as StreamState.Waiting
+        assertEquals(0, waiting.attempt)
+        stream.endWait(waiting)
         third.nextMessage()
         job.cancel()
     }
@@ -328,18 +353,19 @@ class EventStreamTest {
 
                 override suspend fun onReset() = Unit
             }
-        val stream = stream()
-        val waits = Collections.synchronizedList(mutableListOf<StreamState.Waiting>())
-        val watcher = launch(Dispatchers.IO) { stream.state.collect { if (it is StreamState.Waiting) waits += it } }
+        val stream = stream(backoff = heldBackoff)
+        val waits = mutableListOf<StreamState.Waiting>()
         val job = launch(Dispatchers.IO) { stream.run(target, failing) }
         for (conn in conns.take(3)) {
             conn.nextMessage()
             conn.send(EventFixtures.ready(10), EventFixtures.event(11))
+            // Each Waiting holds until the test ends it, so none can be missed.
+            val waiting = stream.awaitState { it is StreamState.Waiting && it.attempt == waits.size } as StreamState.Waiting
+            waits += waiting
+            stream.endWait(waiting)
         }
         conns[3].nextMessage()
-        withTimeout(FakeStreamServer.TIMEOUT_MS) { while (waits.size < 3) kotlinx.coroutines.delay(5) }
         job.cancel()
-        watcher.cancel()
         val attempts = waits.map { it.attempt }
         assertEquals(listOf(0, 1, 2), attempts.take(3)) // never reset to 0 after going live
         assertEquals(listOf(false, false, true), waits.take(3).map { it.applyFailed })

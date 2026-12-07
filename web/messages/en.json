@@ -505,6 +505,7 @@
     "noStops": "Plan version {version} has no stops",
     "noStopsBody": "Every move on it was cancelled or moved to another van day.",
     "stopsTitle": "Stops in order",
+    "inVan": "{units, plural, one {# unit} other {# units}} in the van now",
     "stopsSub": "{pickups, plural, one {# pick-up} other {# pick-ups}}, then {drops, plural, one {# drop} other {# drops}}",
     "stopNumber": "Stop {n}:",
     "pickUp": "Pick up",

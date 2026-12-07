@@ -21,14 +21,24 @@ enum class OfferKind {
     Take,
 
     /** Take stock from a nearby shop at a clearance price (`request.take.clearance`). */
-    TakeClearance;
+    TakeClearance,
+
+    /**
+     * A failed stop's new van day for a move both owners already agreed (`request.reschedule`, ADR-030). Yes or No
+     * only: no money, no partial answer. The van day changes only after both owners say yes.
+     */
+    Reschedule;
 
     val gives: Boolean get() = this == Return || this == SellClearance
+
+    /** An offer of stock and money (everything but a reschedule question). */
+    val isOffer: Boolean get() = this != Reschedule
 
     companion object {
         fun of(kind: String, messageKey: String): OfferKind {
             val clearance = messageKey.endsWith(".clearance")
             return when {
+                kind == "reschedule" -> Reschedule
                 kind == "give" && clearance -> SellClearance
                 kind == "give" -> Return
                 clearance -> TakeClearance
@@ -69,6 +79,8 @@ data class Offer(
     val expiryOn: LocalDate?,
     val vanOn: LocalDate?,
     val unitPricePaise: Long,
+    /** A reschedule question: the van day the move missed. */
+    val fromOn: LocalDate? = null,
     /** Clearance to a receiver: what the distributor would charge, for "₹10 each instead of ₹17". */
     val distributorPricePaise: Long? = null,
     /** A return: the credit note for all [qty]. */
@@ -89,8 +101,12 @@ data class Offer(
     /** Money for [n] packs: the credit note for a return, what the shop pays for a take, what it gets for a sale. */
     fun moneyFor(n: Int): Long = when (kind) {
         OfferKind.Return -> creditPaise?.let { if (qty > 0) it * n / qty else 0 } ?: 0
+        OfferKind.Reschedule -> 0
         else -> unitPricePaise * n
     }
+
+    /** The answer's deadline has passed (task 24): Approve is not offered, whatever the cached status says. */
+    fun pastDeadline(now: Instant = Instant.now()): Boolean = expiresAt?.let { !now.isBefore(it) } == true
 
     /** Packs this shop will sell before the expiry at its own pace (a receiver only), or null when not known. */
     fun sellsBeforeExpiry(today: LocalDate): Int? {
@@ -119,7 +135,8 @@ object OfferRules {
             "credit_paise",
             "weekly_sales",
             "item_id",
-            "reduced"
+            "reduced",
+            "from_on"
         )
 
     /** Params a receiving shop's offer may use: never a credit note (that is the giver's). */
@@ -139,10 +156,11 @@ object OfferRules {
             batch = p.text("batch"),
             expiryOn = p.text("expiry_on")?.let(::dateOrNull),
             vanOn = p.text("van_on")?.let(::dateOrNull),
+            fromOn = if (kind == OfferKind.Reschedule) p.text("from_on")?.let(::dateOrNull) else null,
             unitPricePaise = r.unitPricePaise.toLong(),
             distributorPricePaise = if (kind == OfferKind.TakeClearance) p.long("distributor_price_paise") else null,
             creditPaise = if (kind == OfferKind.Return) p.long("credit_paise") else null,
-            weeklySales = if (kind.gives) null else p.long("weekly_sales")?.toInt(),
+            weeklySales = if (kind.gives || !kind.isOffer) null else p.long("weekly_sales")?.toInt(),
             reduced = p.bool("reduced") == true,
             status = statusOf(r.status),
             acceptedQty = r.acceptedQty,

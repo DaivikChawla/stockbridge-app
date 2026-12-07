@@ -208,6 +208,12 @@ async def test_one_sent_order_per_shop_and_van_day(seeded, client, login):
     assert a["id"] in r.json()["detail"]  # the app shows that receipt
     async with sessionmaker()() as s:
         assert (await s.exec(select(Shop).where(Shop.id == SHARMA))).one().spent_this_week_paise == spent
+    # Task 24: the receipt is found by its van day and status, however many newer suggestions there are.
+    for _ in range(21):
+        await _suggestion(client, h)
+    page = (await client.get(f"/v1/shops/{SHARMA}/reorder-suggestions", headers=h,
+                             params={"for_on": a["for_on"], "status": "sent"})).json()["items"]
+    assert [x["id"] for x in page] == [a["id"]]
 
 
 # ---------------------------------------------------------------- khata
@@ -348,3 +354,27 @@ async def test_cash_on_khata_is_not_counted_as_cash(seeded, client, login):
     in_range = before["start"] <= datetime.now(IST).date().isoformat() <= before["end"]
     assert after["khata_paise"] - before["khata_paise"] == (2800 if in_range else 0)
     assert after["cash_paise"] == before["cash_paise"]
+
+
+async def test_a_khata_replay_after_the_idempotency_record_expired_adds_nothing(seeded, client, login):
+    """Task 24 (#72): the entry keeps the app's key, so a replay after the 7-day idempotency record is gone returns
+    the same entry; the same key with another amount is refused."""
+    from sqlalchemy import delete, func
+
+    from app.models.tables import IdempotencyRecord
+
+    h = await login(SHARMA_OWNER)
+    key = {"Idempotency-Key": str(uuid.uuid4())}
+    body = {"customer_label": "Meena", "amount_paise": 4500}
+    first = await client.post(f"/v1/shops/{SHARMA}/khata", headers={**h, **key}, json=body)
+    assert first.status_code == 201
+    async with sessionmaker()() as s:
+        await s.exec(delete(IdempotencyRecord))  # type: ignore[call-overload]
+        await s.commit()
+    again = await client.post(f"/v1/shops/{SHARMA}/khata", headers={**h, **key}, json=body)
+    assert again.status_code in (200, 201) and again.json()["id"] == first.json()["id"]
+    async with sessionmaker()() as s:
+        n = (await s.exec(select(func.count()).select_from(KhataEntry).where(KhataEntry.customer_label == "Meena"))).one()
+    assert n == 1
+    changed = await client.post(f"/v1/shops/{SHARMA}/khata", headers={**h, **key}, json={**body, "amount_paise": 9000})
+    assert changed.status_code == 422 and changed.json()["code"] == "idempotency_mismatch"

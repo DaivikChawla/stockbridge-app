@@ -84,6 +84,14 @@ class FakeConsents(initial: Map<ConsentKind, ConsentRecord> = emptyMap()) : Cons
     val revoked = mutableListOf<ConsentKind>()
     var assistedGrants = false
 
+    // A test double: the session only matters to the real repository, which sends the read as it.
+
+    override suspend fun confirmLiveAs(
+        session: com.teamterra.stockbridge.core.network.auth.StoredSession,
+        shopId: String,
+        kind: com.teamterra.stockbridge.core.model.api.ConsentKind
+    ) = confirmLive(shopId, kind)
+
     override suspend fun refresh(shopId: String): ApiResult<ConsentState> =
         ApiResult.Ok(ConsentState(shopId, loaded = true, live = server).also { current.value = it })
 

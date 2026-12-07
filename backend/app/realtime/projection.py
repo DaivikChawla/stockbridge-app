@@ -180,7 +180,7 @@ def _shop_route_plan(data: dict[str, Any], v: Viewer) -> dict[str, Any] | None:
 
 
 def _shop_request(data: dict[str, Any], v: Viewer) -> dict[str, Any] | None:
-    """The shop's own request, if it is a kind the shop app can show (task c3: not `reschedule` yet)."""
+    """The shop's own request, if it is a kind the shop app can show (events.SHOP_APP_REQUEST_KINDS)."""
     if data.get("kind", "take") not in SHOP_APP_REQUEST_KINDS:
         return None
     return for_shop(data, v) if _same_shop(data, v, "shop_id") else None

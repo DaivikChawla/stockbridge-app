@@ -2836,6 +2836,12 @@ export interface components {
              * @description Cash only: the customer took it on credit. The bill and its khata entry are made together
              */
             khata_label?: string | null;
+            /**
+             * Typed
+             * @description `text` was typed in the demo tools, not spoken. Only a Simulated demo bill may skip the microphone consent, and only with this set (task 24)
+             * @default false
+             */
+            typed: boolean;
         };
         /** Me */
         Me: {
@@ -3731,6 +3737,12 @@ export interface components {
             /** Simulated Otp */
             simulated_otp: boolean;
             me: components["schemas"]["Me"];
+            /**
+             * Session Id
+             * @description This sign-in's own id (also the token's `sid` claim). A new one at every sign-in, even for the same user in the same second: the apps bind consent checks, pushes and queued sends to it
+             * @default
+             */
+            session_id: string;
         };
         /** ShopBrief */
         ShopBrief: {
@@ -7789,7 +7801,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: string | null;
-                /** @description Default: offers only (give and take). `reschedule` or `all` also lists a failed stop's new-van-day questions (task c3) */
+                /** @description Default: every kind the shop app shows (give, take and, since task 24, a failed stop's new-van-day question `reschedule`) */
                 kind?: ("give" | "take" | "reschedule" | "all") | null;
             };
             header?: never;
@@ -9253,7 +9265,12 @@ export interface operations {
     };
     list_reorder_suggestions: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only this van day's orders (task 24: the receipt after `already_sent`, whatever the age) */
+                for_on?: string | null;
+                /** @description Only this status, e.g. sent */
+                status?: string | null;
+            };
             header?: never;
             path: {
                 shop_id: string;

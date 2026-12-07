@@ -72,6 +72,7 @@ import com.teamterra.stockbridge.feature.requests.data.InboxLoad
 import com.teamterra.stockbridge.feature.requests.data.LocalAnswer
 import com.teamterra.stockbridge.feature.requests.data.LocalAnswerState
 import com.teamterra.stockbridge.feature.requests.data.Offer
+import com.teamterra.stockbridge.feature.requests.data.OfferKind
 import com.teamterra.stockbridge.feature.requests.data.OfferStatus
 import com.teamterra.stockbridge.feature.requests.data.PlanNote
 import java.text.DateFormat
@@ -194,7 +195,7 @@ fun OfferCard(o: Offer, onClick: () -> Unit, modifier: Modifier = Modifier) {
                             color = StockbridgeTheme.colors.inkSoft
                         )
                     }
-                    FateTag(fateOf(o))
+                    if (o.kind.isOffer) FateTag(fateOf(o))
                     if (o.simulated) SimulatedTag()
                 }
             }
@@ -210,8 +211,13 @@ private fun AnsweredLine(o: Offer, local: LocalAnswer?, modifier: Modifier = Mod
     val qty = local?.acceptedQty ?: o.acceptedQty ?: 0
     val words =
         when {
+            o.kind == OfferKind.Reschedule ->
+                stringResource(if (qty == 0) R.string.reschedule_answered_no else R.string.reschedule_answered_yes, o.item)
+
             qty == 0 -> stringResource(R.string.answered_no, o.item)
+
             qty < o.qty -> stringResource(R.string.answered_only, qty, o.qty, o.item)
+
             else -> stringResource(R.string.answered_yes, qty, o.item)
         }
     Column(modifier.fillMaxWidth().padding(vertical = spacing.xs), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {

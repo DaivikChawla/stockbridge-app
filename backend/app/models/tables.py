@@ -377,9 +377,14 @@ class KhataEntry(Tenant, Stamped, table=True):
         sa.Index(None, "shop_id", "noted_at"),
         tfk(["distributor_id", "created_by_user_id"], "app_user"),
         one_of("source", E.KHATA_SOURCE),
+        sa.UniqueConstraint("shop_id", "client_key"),
     )
     id: uuid.UUID = Field(default_factory=new_id, primary_key=True)
     shop_id: uuid.UUID
+    # The app's Idempotency-Key for this entry and its body digest (task 24): a replay after the 7-day idempotency
+    # record expired still finds this row. Null for entries made before, and for those a bill made.
+    client_key: uuid.UUID | None = None
+    client_hash: str | None = None
     customer_label: str
     amount_paise: int  # positive = given on credit, negative = paid back
     sale_id: uuid.UUID | None = None

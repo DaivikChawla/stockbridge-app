@@ -197,13 +197,15 @@ async def _settle(sender: FakeSender, n: int) -> None:
     assert len(sender.sent) == n, [p.token for p in sender.sent]
 
 
-def test_reschedule_questions_are_not_pushed_until_the_shop_app_shows_them():
-    """Task c3: the shop app would render a new-van-day question as a take offer at ₹0, so no push for it yet."""
+def test_reschedule_questions_are_pushed_now_the_shop_app_shows_them():
+    """Task 24: the shop app has a Yes/No card for a new-van-day question, so it is pushed like an offer. A kind the
+    app can't show is still held back."""
     from app.realtime.push import pushable
 
     def rec(kind: str | None, type_: str = "request.created") -> dict:
         return {"type": type_, "payload": {"kind": kind} if kind else {}}
 
     assert pushable(rec("give")) and pushable(rec("take")) and pushable(rec(None))
-    assert not pushable(rec("reschedule"))
-    assert pushable(rec("reschedule", "route.updated"))
+    assert pushable(rec("reschedule"))
+    assert not pushable(rec("brand_new_kind"))
+    assert pushable(rec("brand_new_kind", "route.updated"))

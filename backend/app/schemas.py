@@ -88,6 +88,9 @@ class SessionOut(BaseModel):
     expires_at: Utc
     simulated_otp: bool
     me: Me
+    session_id: str = Field(
+        "", description="This sign-in's own id (also the token's `sid` claim). A new one at every sign-in, even for the "
+                        "same user in the same second: the apps bind consent checks, pushes and queued sends to it")
 
 
 # ---------------------------------------------------------------- distributor, routes, shops, users
@@ -484,6 +487,8 @@ class ManualSaleIn(BaseModel):
     khata_label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)] | None = \
         Field(None, description="Cash only: the customer took it on credit. The bill and its khata entry are "
               "made together")
+    typed: bool = Field(False, description="`text` was typed in the demo tools, not spoken. Only a Simulated demo "
+                                           "bill may skip the microphone consent, and only with this set (task 24)")
 
 
 class SaleAnswer(BaseModel):

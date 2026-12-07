@@ -406,3 +406,20 @@ async def test_a_pick_up_count_waits_while_its_drop_is_being_rescheduled(seeded,
     r = await _answer(client, login, stop)
     assert r.status_code == 409 and r.json()["code"] == "move_rescheduling"
     assert (await _move(item["move_id"])).status == "approved"
+
+
+async def test_a_wrong_code_retried_with_the_same_key_spends_one_try(seeded, client, login):
+    """Task 24 (#73): a lost answer to a wrong code is retried with the same key; the stored 422 is replayed and the
+    door's tries go up once."""
+    plan = await _day(client, login)
+    stop = _first(plan, "pick_up")
+    assert (await _count(client, login, plan, stop)).status_code == 200
+    code = (await _waiting(client, login, stop["shop_id"]))[0]["code"]
+    wrong = "0000" if code != "0000" else "1111"
+    headers = {**await login(DRIVER), "Idempotency-Key": str(uuid.uuid4())}
+    body = {"accept": True, "submission_id": await _sub(client, login, stop), "code": wrong}
+    for _ in range(3):
+        r = await client.post(f"/v1/stops/{stop['id']}/owner-answer", headers=headers, json=body)
+        assert r.status_code == 422 and r.json()["code"] == "wrong_code"
+    async with sessionmaker()() as s:
+        assert sum(x.code_attempts for x in (await s.exec(select(Handover))).all()) == 1

@@ -22,9 +22,16 @@ fun today(): LocalDate = LocalDate.now(ShopZone)
 @Composable
 fun verbLine(o: Offer): String = when (o.kind) {
     OfferKind.Return -> stringResource(R.string.offer_verb_return, o.qty)
+
     OfferKind.SellClearance -> stringResource(R.string.offer_verb_sell, o.qty)
+
     OfferKind.Take -> stringResource(R.string.offer_verb_take, o.qty)
+
     OfferKind.TakeClearance -> stringResource(R.string.offer_verb_take_clearance, o.qty)
+
+    OfferKind.Reschedule ->
+        o.fromOn?.let { stringResource(R.string.reschedule_verb, o.qty, dayLabel(it)) }
+            ?: stringResource(R.string.reschedule_verb_no_day, o.qty)
 }
 
 /** The consequence in one line: what the owner gets or pays. */
@@ -32,6 +39,8 @@ fun verbLine(o: Offer): String = when (o.kind) {
 fun consequenceLine(o: Offer, n: Int = o.qty): String {
     val each = formatRupees(o.unitPricePaise)
     return when (o.kind) {
+        OfferKind.Reschedule -> rescheduleQuestion(o)
+
         OfferKind.Return -> stringResource(R.string.offer_get_credit, formatRupees(o.moneyFor(n)))
 
         OfferKind.SellClearance -> stringResource(R.string.offer_get_paid, formatRupees(o.moneyFor(n)), each)
@@ -61,6 +70,8 @@ fun handLine(o: Offer, n: Int, today: LocalDate = today()): String? {
 
         OfferKind.SellClearance -> stringResource(R.string.hand_sell)
 
+        OfferKind.Reschedule -> null
+
         OfferKind.Take, OfferKind.TakeClearance -> {
             val sells = o.sellsBeforeExpiry(today) ?: return null
             by ?: return null
@@ -84,6 +95,7 @@ fun answerButton(o: Offer, n: Int): String {
     return when (o.kind) {
         OfferKind.Return -> stringResource(if (all) R.string.offer_return_all else R.string.offer_return_only, n)
         OfferKind.SellClearance -> stringResource(if (all) R.string.offer_sell_all else R.string.offer_sell_only, n)
+        OfferKind.Reschedule -> stringResource(R.string.reschedule_yes)
         else -> stringResource(if (all) R.string.offer_take_all else R.string.offer_take_only, n)
     }
 }
@@ -92,5 +104,11 @@ fun answerButton(o: Offer, n: Int): String {
 fun questionLine(o: Offer): String = when (o.kind) {
     OfferKind.Return -> stringResource(R.string.offer_q_return)
     OfferKind.SellClearance -> stringResource(R.string.offer_q_sell)
+    OfferKind.Reschedule -> rescheduleQuestion(o)
     else -> stringResource(R.string.offer_q_take)
 }
+
+/** "Move it to Thu 10 Dec's van?" */
+@Composable
+fun rescheduleQuestion(o: Offer): String =
+    o.vanOn?.let { stringResource(R.string.reschedule_question, dayLabel(it)) } ?: stringResource(R.string.reschedule_question_no_day)

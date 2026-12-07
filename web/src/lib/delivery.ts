@@ -53,3 +53,11 @@ export function failureLine(f: StopFailure): "asked" | "moved" | "cancelled" {
   if (f.nextVisitOn && f.rescheduled) return "moved";
   return "cancelled";
 }
+
+/**
+ * Units in the van now (task 24): moves picked up and confirmed by the giver's owner, not yet dropped. A drop that
+ * came up short is a discrepancy, shown on its own stop, so it is not counted here.
+ */
+export function unitsInVan(moves: { status: string; picked_qty?: number | null }[]): number {
+  return moves.filter((m) => m.status === "picked_up").reduce((n, m) => n + (m.picked_qty ?? 0), 0);
+}

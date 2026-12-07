@@ -167,17 +167,26 @@ private fun ReadyOffer(ui: OfferUi.Ready, result: AnswerResult?, actions: OfferA
     val o = ui.offer
     var n by rememberSaveable(o.id, o.qty) { mutableIntStateOf(o.qty) }
     val answered = ui.local ?: o.acceptedQty?.let { LocalAnswer(it, o.declineReason) }
-    StockChit(o, if (answered != null) answered.acceptedQty.coerceAtLeast(0) else n, answered)
+    if (o.kind == OfferKind.Reschedule) {
+        RescheduleChit(o, answered)
+    } else {
+        StockChit(o, if (answered != null) answered.acceptedQty.coerceAtLeast(0) else n, answered)
+    }
     when {
         answered != null -> AnsweredBlock(o, ui.local, actions.onBack)
 
-        o.status == OfferStatus.Withdrawn || o.status == OfferStatus.Expired || result == AnswerResult.Closed ->
+        // Past its known deadline the offer can't be answered, even before the server marks it expired (#68).
+        o.status == OfferStatus.Withdrawn || o.status == OfferStatus.Expired || result == AnswerResult.Closed || o.pastDeadline() ->
             ErrorState(
                 stringResource(R.string.offer_closed_title),
-                stringResource(if (o.status == OfferStatus.Expired) R.string.offer_expired_body else R.string.offer_closed_body)
+                stringResource(
+                    if (o.status == OfferStatus.Expired || o.pastDeadline()) R.string.offer_expired_body else R.string.offer_closed_body
+                )
             )
 
         !ui.canAnswer -> Text(stringResource(R.string.offer_owner_only), style = MaterialTheme.typography.bodyLarge)
+
+        o.kind == OfferKind.Reschedule -> RescheduleAnswer(o, actions.onAnswer)
 
         else -> AnswerBlock(o, n, onN = { n = it }, onAnswer = actions.onAnswer)
     }
@@ -248,7 +257,7 @@ fun StockChit(o: Offer, n: Int, answered: LocalAnswer?) {
                         OfferKind.Return -> R.string.offer_to_distributor
                         OfferKind.SellClearance -> R.string.offer_to_nearby
                         OfferKind.Take -> R.string.offer_from_distributor
-                        OfferKind.TakeClearance -> R.string.offer_from_nearby
+                        OfferKind.TakeClearance, OfferKind.Reschedule -> R.string.offer_from_nearby
                     }
                 )
             )
@@ -415,4 +424,72 @@ private fun AnsweredBlock(o: Offer, local: LocalAnswer?, onBack: () -> Unit) {
             kind = ButtonKind.Tonal
         )
     }
+}
+
+/**
+ * A failed stop's new van day (ADR-030): the item, the van it missed and the van it would go on. No money and no
+ * other shop: both owners read the same words.
+ */
+@Composable
+fun RescheduleChit(o: Offer, answered: LocalAnswer?) {
+    val spacing = StockbridgeTheme.spacing
+    val colors = StockbridgeTheme.colors
+    Box {
+        PaperChit {
+            Text(
+                stringResource(R.string.reschedule_title),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.semantics {
+                    heading()
+                }
+            )
+            HorizontalDivider(Modifier.padding(vertical = spacing.m), color = colors.rule)
+            Row(verticalAlignment = Alignment.Top) {
+                o.itemId?.let(::packPhoto)?.let {
+                    Image(painterResource(it), contentDescription = null, modifier = Modifier.size(spacing.xxxl + spacing.xl))
+                    Spacer(Modifier.width(spacing.m))
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    Text(o.item, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(verbLine(o), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+            o.fromOn?.let { LabelRow(stringResource(R.string.reschedule_missed), dayLabel(it)) }
+            o.vanOn?.let { LabelRow(stringResource(R.string.reschedule_new), dayLabel(it)) }
+            Text(
+                stringResource(R.string.reschedule_both),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.inkSoft,
+                modifier = Modifier.padding(top = spacing.m)
+            )
+            if (o.simulated) SimulatedTag()
+        }
+        answered?.let { a ->
+            val (text, tone) =
+                if (a.acceptedQty == 0) {
+                    stringResource(R.string.stamp_no) to StampTone.Refused
+                } else {
+                    stringResource(R.string.reschedule_stamp_yes) to StampTone.Yes
+                }
+            RubberStamp(text, tone, Modifier.align(Alignment.TopEnd).padding(spacing.l), land = true)
+        }
+    }
+}
+
+/** Yes or No, nothing in between: a yes is the whole quantity, a no is 0 (the server takes nothing else). */
+@Composable
+private fun RescheduleAnswer(o: Offer, onAnswer: (Offer, Int, DeclineReason?) -> Unit) {
+    Text(rescheduleQuestion(o), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+    StockbridgeButton(
+        stringResource(R.string.reschedule_yes),
+        onClick = { onAnswer(o, o.qty, null) },
+        modifier = Modifier.fillMaxWidth().testTag("reschedule-yes"),
+        confirms = true
+    )
+    StockbridgeButton(
+        stringResource(R.string.reschedule_no),
+        onClick = { onAnswer(o, 0, null) },
+        modifier = Modifier.fillMaxWidth().testTag("reschedule-no"),
+        kind = ButtonKind.Outlined
+    )
 }

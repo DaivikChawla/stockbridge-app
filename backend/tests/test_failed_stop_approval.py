@@ -99,15 +99,19 @@ async def test_failure_is_recorded_at_once_and_the_route_stays(seeded, client, l
     assert failed["change"]["to_run_on"] == new_day.isoformat() and len(failed["change"]["waiting_on_shop_ids"]) >= 2
 
 
-async def test_shop_app_sees_reschedule_questions_only_when_it_asks(seeded, client, login):
+async def test_shop_app_inbox_lists_the_reschedule_question(seeded, client, login):
+    """Task 24: the shop app's default inbox carries the new-van-day question for its Yes/No card. The words are the
+    same for both owners: no shop name, no price, no selling rate."""
     _, _, _, _, body = await _staged(client, login)
     m = await _move(uuid.UUID(body["pending_move_ids"][0]))
-    owner = await login(await h.owner_phone_of(m.to_shop_id))
-    default = (await client.get(f"/v1/shops/{m.to_shop_id}/requests", headers=owner)).json()["items"]
-    assert all(r["kind"] in ("give", "take") for r in default)
-    every = (await client.get(f"/v1/shops/{m.to_shop_id}/requests", params={"kind": "all"}, headers=owner)).json()
-    mine = [r for r in every["items"] if r["kind"] == "reschedule"]
-    assert mine and mine[0]["unit_price_paise"] == 0 and "weekly_sales" not in mine[0]["message_params"]
+    for shop_id in (m.to_shop_id, m.from_shop_id):
+        owner = await login(await h.owner_phone_of(shop_id))
+        default = (await client.get(f"/v1/shops/{shop_id}/requests", headers=owner)).json()["items"]
+        mine = [r for r in default if r["kind"] == "reschedule"]
+        assert mine and mine[0]["unit_price_paise"] == 0 and mine[0]["shop_id"] == str(shop_id)
+        params = mine[0]["message_params"]
+        assert "weekly_sales" not in params and {"qty", "item", "from_on", "van_on"} <= params.keys()
+        assert not any("shop" in k for k in params)
 
 
 async def test_route_changes_only_after_both_yeses(seeded, client, login):

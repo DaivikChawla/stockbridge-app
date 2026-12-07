@@ -105,17 +105,20 @@ async def stored_response(p: Principal, idem: Idem) -> Response | None:
     return JSONResponse(rec.response_body, status_code=rec.response_status, headers=headers)
 
 
-async def begin_idempotent(p: Principal, request: Request, key: uuid.UUID | None, digest: str) -> Idem | None:
+async def begin_idempotent(p: Principal, request: Request, key: uuid.UUID | None, digest: str,
+                           early: bool = True) -> Idem | None:
     """Start an idempotent write. Raises `IdempotentReplay` with the stored response if this key already ran.
 
-    This early check saves work; the authoritative check runs again inside the transaction (`route_write` after
+    `early=False` skips the early lookup: the key and body digest are kept, and the stored response is returned only
+    by `route_write`, after its guard has run under the route lock (a `/sales` replay that references a payment must
+    pass the consent check first, task 24). This early check saves work; the authoritative check runs again inside the transaction (`route_write` after
     the route row is locked; `commit_idempotent` through the unique key), so two concurrent retries can't both
     run the change."""
     if key is None:
         return None
     idem = Idem(endpoint=f"{request.method} {request.url.path}", key=key, body_hash=digest, actor_id=p.id,
                 distributor_id=p.distributor_id)
-    if (stored := await stored_response(p, idem)) is not None:
+    if early and (stored := await stored_response(p, idem)) is not None:
         raise IdempotentReplay(stored)
     return idem
 

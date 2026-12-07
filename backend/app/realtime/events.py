@@ -45,10 +45,10 @@ class EventType(StrEnum):
 
 EVENT_TYPES = frozenset(t.value for t in EventType)
 
-# Request kinds the shop app can show today. A failed stop's new-van-day question (`reschedule`, task c3) is held
-# back from the shop's stream, push and default inbox until the app has its Yes/No card (ADR-030): today it would
-# render as a take offer at ₹0. The office still gets every kind.
-SHOP_APP_REQUEST_KINDS = frozenset({"give", "take"})
+# Request kinds the shop app shows. A failed stop's new-van-day question (`reschedule`, task c3) has its own Yes/No
+# card in the shop app since task 24 (ADR-035), so it now reaches the shop's stream, push and default inbox like an
+# offer. The office gets every kind.
+SHOP_APP_REQUEST_KINDS = frozenset({"give", "take", "reschedule"})
 
 # Pushed through FCM to wake a closed app (prompt 13 §4). Everything else is socket-only.
 # delivery.updated (task 26): a count waiting for the shop owner's tap; to owners only, never the driver who made it.

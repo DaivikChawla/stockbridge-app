@@ -21,7 +21,15 @@ import kotlinx.coroutines.flow.flowOn
  * energy VAD is not in this path. It listens again after each phrase; errors back off and give up after a while.
  * Created and called on the main thread only.
  */
-class DeviceSpeechEngine(private val context: Context, private val languageTag: String) : SpeechEngine {
+class DeviceSpeechEngine(
+    private val context: Context,
+    private val languageTag: String,
+    /**
+     * Asked before every start and restart (task 24): false when the login the mic was authorised for is no longer
+     * the one signed in, or the gate was closed (a withdrawal, the 30 s re-check, Pause). Main thread, no I/O.
+     */
+    private val mayListen: () -> Boolean = { true }
+) : SpeechEngine {
     override fun events(): Flow<SpeechEvent> = callbackFlow {
         val onDevice = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
         if (!onDevice && !SpeechRecognizer.isRecognitionAvailable(context)) {
@@ -46,7 +54,13 @@ class DeviceSpeechEngine(private val context: Context, private val languageTag: 
             }
         val handler = Handler(Looper.getMainLooper())
         var failures = 0
-        val listen = Runnable { recognizer.startListening(intent) }
+        // Every start goes through the guard: a refusal stops capture instead of listening again.
+        val guarded =
+            GuardedStart(mayListen, start = { recognizer.startListening(intent) }, refuse = {
+                trySend(SpeechEvent.Stopped(StopReason.SignedOut))
+                close()
+            })
+        val listen = Runnable { guarded.run() }
 
         fun again(delayMs: Long) {
             handler.removeCallbacks(listen)
@@ -127,7 +141,7 @@ class DeviceSpeechEngine(private val context: Context, private val languageTag: 
             }
         recognizer.setRecognitionListener(listener)
         trySend(SpeechEvent.Ready(if (onDevice) EngineLabel.OnDevice else EngineLabel.PhoneService))
-        recognizer.startListening(intent)
+        guarded.run()
         awaitClose {
             handler.removeCallbacksAndMessages(null)
             recognizer.cancel()
@@ -149,4 +163,9 @@ class DeviceSpeechEngine(private val context: Context, private val languageTag: 
         const val ERROR_LANGUAGE_NOT_SUPPORTED = 12
         const val ERROR_LANGUAGE_UNAVAILABLE = 13
     }
+}
+
+/** Starts the recognizer only while [mayListen] says so; otherwise [refuse] (stop capture). Unit-tested. */
+class GuardedStart(private val mayListen: () -> Boolean, private val start: () -> Unit, private val refuse: () -> Unit) {
+    fun run() = if (mayListen()) start() else refuse()
 }

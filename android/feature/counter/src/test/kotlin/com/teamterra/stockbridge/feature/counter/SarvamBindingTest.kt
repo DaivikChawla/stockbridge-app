@@ -1,6 +1,5 @@
 package com.teamterra.stockbridge.feature.counter
 
-import com.teamterra.stockbridge.core.network.ApiEndpoint
 import com.teamterra.stockbridge.core.testing.FakeTokenStore
 import com.teamterra.stockbridge.core.testing.testSession
 import com.teamterra.stockbridge.feature.counter.data.AlertTicket
@@ -33,13 +32,12 @@ class SarvamBindingTest {
             respondError(HttpStatusCode.InternalServerError)
         }
     )
-    private val audio = AudioSource {
+    private val audio = AudioSource { _ ->
         audioOpened++
         emptyFlow()
     }
 
-    private fun engine() =
-        SarvamSpeechEngine(client, ApiEndpoint { base }, tokens, "shop-1", "en", audio, bound = { AlertTicket.of(it) == yesFor })
+    private fun engine() = SarvamSpeechEngine(client, tokens, "shop-1", "en", audio, bound = { AlertTicket.of(it) == yesFor })
 
     @Test
     fun anotherLoginBeforeTheEngineStartsNeverOpensTheMicOrTheSocket() = runTest {
@@ -57,5 +55,18 @@ class SarvamBindingTest {
         tokens.save(testSession(base).copy(token = "another-login"))
         assertFalse(e.stillBound("test-token"))
         assertFalse("the new login itself never got the yes", e.stillBound("another-login"))
+    }
+}
+
+class SarvamSocketTest {
+    /** Task 24: the socket goes to the bound login's own server, not to whichever server the app points at now. */
+    @Test
+    fun theSocketGoesToTheBoundLoginsServer() {
+        val url = com.teamterra.stockbridge.feature.counter.speech.speechSocketUrl(testSession("https://bound.test/"), "shop-1")
+        assertEquals("wss://bound.test/v1/ws/speech/shop-1", url)
+        assertEquals(
+            "ws://10.0.2.2:8000/v1/ws/speech/s",
+            com.teamterra.stockbridge.feature.counter.speech.speechSocketUrl(testSession("http://10.0.2.2:8000"), "s")
+        )
     }
 }

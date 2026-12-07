@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { askedMoves, failureLine, parseStopFailure } from "./delivery";
+import { askedMoves, failureLine, parseStopFailure, unitsInVan } from "./delivery";
 
 const row = (detail: Record<string, unknown>) => ({ id: "a1", at: "2026-12-08T10:00:00Z", detail });
 const base = { route_id: "r1", shop_id: "s1", run_on: "2026-12-08", reason: "shop_closed", next_visit_on: "2026-12-10" };
@@ -31,5 +31,20 @@ describe("stop failures on /delivery", () => {
   it("skips other routes and rows without a shop", () => {
     expect(parseStopFailure(row({ ...base, route_id: "r2" }), "r1")).toBeNull();
     expect(parseStopFailure(row({ reason: "shop_closed", route_id: "r1" }), "r1")).toBeNull();
+  });
+});
+
+describe("unitsInVan", () => {
+  it("counts only moves picked up and not yet dropped", () => {
+    expect(
+      unitsInVan([
+        { status: "picked_up", picked_qty: 12 },
+        { status: "picked_up", picked_qty: 4 },
+        { status: "delivered", picked_qty: 6 },
+        { status: "discrepancy", picked_qty: 5 },
+        { status: "approved", picked_qty: null },
+      ]),
+    ).toBe(16);
+    expect(unitsInVan([])).toBe(0);
   });
 });

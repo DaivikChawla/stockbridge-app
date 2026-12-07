@@ -18,6 +18,9 @@ import com.teamterra.stockbridge.core.model.api.SaleOut
 import com.teamterra.stockbridge.core.model.api.SalePage
 import com.teamterra.stockbridge.core.model.api.TopItemOut
 import com.teamterra.stockbridge.core.network.ApiEndpoint
+import com.teamterra.stockbridge.core.network.auth.StoredSession
+import com.teamterra.stockbridge.core.network.auth.asSession
+import com.teamterra.stockbridge.core.network.auth.v1
 import com.teamterra.stockbridge.core.network.http.ApiResult
 import com.teamterra.stockbridge.core.network.http.safeApiCall
 import io.ktor.client.HttpClient
@@ -67,9 +70,13 @@ class CounterApi(private val client: HttpClient, private val endpoint: ApiEndpoi
         }
     }
 
-    /** A Manual-mode bill (task 21), and the demo's Simulated sale (`simulated_upi`). */
-    suspend fun createSale(body: ManualSaleIn, key: String): ApiResult<SaleOut> = safeApiCall {
-        client.post(url("/sales")) {
+    /**
+     * A Manual-mode bill (task 21), and the demo's Simulated sale (`simulated_upi`). [session]: send as that login, to
+     * its server (ADR-035); null sends as whoever is signed in.
+     */
+    suspend fun createSale(body: ManualSaleIn, key: String, session: StoredSession? = null): ApiResult<SaleOut> = safeApiCall {
+        client.post(session?.v1("/sales") ?: url("/sales")) {
+            session?.let(::asSession)
             header(IDEMPOTENCY_KEY, key)
             contentType(ContentType.Application.Json)
             setBody(body)
@@ -84,8 +91,9 @@ class CounterApi(private val client: HttpClient, private val endpoint: ApiEndpoi
     suspend fun topItems(shopId: String): ApiResult<List<TopItemOut>> = safeApiCall { client.get(url("/shops/$shopId/top-items")) }
 
     /** Manual's spoken items read back as lines; the server writes nothing. */
-    suspend fun parse(shopId: String, body: ParseIn): ApiResult<ParseOut> = safeApiCall {
-        client.post(url("/counter/$shopId/parse")) {
+    suspend fun parse(shopId: String, body: ParseIn, session: StoredSession? = null): ApiResult<ParseOut> = safeApiCall {
+        client.post(session?.v1("/counter/$shopId/parse") ?: url("/counter/$shopId/parse")) {
+            session?.let(::asSession)
             contentType(ContentType.Application.Json)
             setBody(body)
         }

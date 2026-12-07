@@ -324,3 +324,37 @@ async def test_a_replay_of_a_bill_on_a_real_payment_is_refused_after_withdrawal(
     await _withdraw_alerts()
     r = await client.post("/v1/sales", headers={**h, **key}, json=body)
     assert r.status_code == 403 and r.json()["code"] == "consent_missing"
+
+
+async def test_a_simulated_replay_naming_a_real_payment_by_hash_waits_for_the_consent_guard(client, login, seeded):
+    """Task 24 (#66): a Simulated-labelled bill tied to a real alert only by its `notification_hash`, replayed with the
+    same key after the alerts consent was withdrawn, is refused: the early idempotency lookup no longer returns the
+    stored bill before the consent guard runs under the route lock."""
+    from app.models.tables import PaymentEvent
+
+    h = await login(SHARMA_OWNER)
+    waiting = (await pay(client, h, 1000)).json()  # a real phonepe alert, nothing heard
+    async with sessionmaker()() as s:
+        digest = (await s.get(PaymentEvent, uuid.UUID(waiting["payment_id"]))).notification_hash
+    key = {"Idempotency-Key": str(uuid.uuid4())}
+    body = {"shop_id": str(SHARMA), "items": [{"item_id": "lays_10", "qty": 1}], "paid_paise": 1000,
+            "payment_source": "simulated_upi", "upi_app": "simulated", "notification_hash": digest}
+    assert (await client.post("/v1/sales", headers={**h, **key}, json=body)).status_code == 201
+    await _withdraw_alerts()
+    again = await client.post("/v1/sales", headers={**h, **key}, json=body)
+    assert again.status_code == 403 and again.json()["code"] == "consent_missing"
+
+
+async def test_only_typed_demo_words_skip_the_microphone_consent(client, login, seeded):
+    """Task 24 (#66): a Simulated demo bill skips the mic consent only when its words are marked typed."""
+    h = await login(SHARMA_OWNER)
+    async with sessionmaker()() as s:
+        await s.exec(update(Consent).where(Consent.shop_id == SHARMA, Consent.kind == "microphone")  # type: ignore[call-overload]
+                     .values(revoked_at=datetime.now(UTC)))
+        await s.commit()
+    body = {"shop_id": str(SHARMA), "text": "ek lays", "paid_paise": 1000, "payment_source": "simulated_upi",
+            "upi_app": "simulated", "notification_hash": "typed-words-hash-0024"}
+    spoken = await client.post("/v1/sales", headers=h, json=body)
+    assert spoken.status_code == 403 and spoken.json()["code"] == "consent_missing"
+    typed = await client.post("/v1/sales", headers=h, json={**body, "typed": True})
+    assert typed.status_code == 201

@@ -4576,10 +4576,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Default: offers only (give and take). `reschedule` or `all` also lists a failed stop's new-van-day questions (task c3)",
+              "description": "Default: every kind the shop app shows (give, take and, since task 24, a failed stop's new-van-day question `reschedule`)",
               "title": "Kind"
             },
-            "description": "Default: offers only (give and take). `reschedule` or `all` also lists a failed stop's new-van-day questions (task c3)"
+            "description": "Default: every kind the shop app shows (give, take and, since task 24, a failed stop's new-van-day question `reschedule`)"
           }
         ],
         "responses": {
@@ -6934,6 +6934,43 @@
               "format": "uuid",
               "title": "Shop Id"
             }
+          },
+          {
+            "name": "for_on",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this van day's orders (task 24: the receipt after `already_sent`, whatever the age)",
+              "title": "For On"
+            },
+            "description": "Only this van day's orders (task 24: the receipt after `already_sent`, whatever the age)"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this status, e.g. sent",
+              "title": "Status"
+            },
+            "description": "Only this status, e.g. sent"
           }
         ],
         "responses": {
@@ -11278,6 +11315,12 @@
             ],
             "title": "Khata Label",
             "description": "Cash only: the customer took it on credit. The bill and its khata entry are made together"
+          },
+          "typed": {
+            "type": "boolean",
+            "title": "Typed",
+            "description": "`text` was typed in the demo tools, not spoken. Only a Simulated demo bill may skip the microphone consent, and only with this set (task 24)",
+            "default": false
           }
         },
         "type": "object",
@@ -13222,6 +13265,12 @@
           },
           "me": {
             "$ref": "#/components/schemas/Me"
+          },
+          "session_id": {
+            "type": "string",
+            "title": "Session Id",
+            "description": "This sign-in's own id (also the token's `sid` claim). A new one at every sign-in, even for the same user in the same second: the apps bind consent checks, pushes and queued sends to it",
+            "default": ""
           }
         },
         "type": "object",

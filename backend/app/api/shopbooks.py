@@ -9,10 +9,11 @@ Khata: only the shop's owner and its counter helpers; the distributor and JanAI 
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, select
 
 from agent import khata as khata_rules
@@ -89,10 +90,18 @@ async def create_reorder(shop_id: uuid.UUID, request: Request, idempotency_key: 
 
 @router.get("/shops/{shop_id}/reorder-suggestions", response_model=ReorderPage, operation_id="list_reorder_suggestions",
             tags=["reorder"], responses=responses(401, 404))
-async def list_reorders(shop_id: uuid.UUID, p: Principal = Depends(principal)) -> ReorderPage:
+async def list_reorders(shop_id: uuid.UUID,
+                        for_on: date | None = Query(None, description="Only this van day's orders (task 24: the "
+                                                                       "receipt after `already_sent`, whatever the age)"),
+                        status_: str | None = Query(None, alias="status", description="Only this status, e.g. sent"),
+                        p: Principal = Depends(principal)) -> ReorderPage:
     shop = await shop_for_own_data(p, shop_id)
-    rows = (await p.session.exec(select(ReorderSuggestion).where(ReorderSuggestion.shop_id == shop.id)
-                                 .order_by(col(ReorderSuggestion.created_at).desc()).limit(20))).all()
+    q = select(ReorderSuggestion).where(ReorderSuggestion.shop_id == shop.id)
+    if for_on is not None:
+        q = q.where(ReorderSuggestion.for_on == for_on)
+    if status_:
+        q = q.where(ReorderSuggestion.status == status_)
+    rows = (await p.session.exec(q.order_by(col(ReorderSuggestion.created_at).desc()).limit(20))).all()
     return ReorderPage(items=[_reorder_out(r, p.role in OFFICE) for r in rows])
 
 
@@ -238,13 +247,36 @@ async def _add_khata(p: Principal, request: Request, shop: Shop, label: str, amo
     now = utcnow()
     if noted_at is not None and noted_at > now + timedelta(minutes=5):
         raise ApiError(422, "validation_error", "Check the request", "noted_at is in the future")
+    # The entry itself keeps the key (task 24): a replay after the idempotency record expired finds it here.
+    if idem_key is not None and (kept := await _kept_khata(p, shop.id, idem_key, digest)) is not None:
+        return kept
     row = KhataEntry(distributor_id=p.distributor_id, shop_id=shop.id, customer_label=label.strip(),
-                     amount_paise=amount, noted_at=noted_at or now, source=source, created_by_user_id=p.id)
+                     amount_paise=amount, noted_at=noted_at or now, source=source, created_by_user_id=p.id,
+                     client_key=idem_key, client_hash=digest if idem_key is not None else None)
     p.session.add(row)
-    await p.session.flush()
+    try:
+        await p.session.flush()
+    except IntegrityError:
+        # A concurrent retry with the same key won: answer with its entry.
+        await p.session.rollback()
+        kept = await _kept_khata(p, shop.id, idem_key, digest) if idem_key is not None else None
+        if kept is None:
+            raise
+        return kept
     out = KhataEntryOut.model_validate(row)
     await commit_idempotent(p, idem, out, 201)
     return out
+
+
+async def _kept_khata(p: Principal, shop_id: uuid.UUID, key: uuid.UUID, digest: str) -> KhataEntryOut | None:
+    """The entry an earlier request with this key made, or None. The same key with another body is a 422, as for any key."""
+    row = (await p.session.exec(select(KhataEntry).where(KhataEntry.shop_id == shop_id,
+                                                         KhataEntry.client_key == key))).first()
+    if row is None:
+        return None
+    if row.client_hash != digest:
+        raise ApiError(422, "idempotency_mismatch", "This key was used with a different request")
+    return KhataEntryOut.model_validate(row)
 
 
 @router.post("/shops/{shop_id}/khata", response_model=KhataEntryOut, status_code=status.HTTP_201_CREATED,

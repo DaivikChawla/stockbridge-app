@@ -117,20 +117,25 @@ class PushHandlersTest {
 
     @Test
     fun theOldLoginsNotificationsGoAtEveryLoginChange() = runTest {
-        val sessions = kotlinx.coroutines.flow.MutableStateFlow<StoredSession?>(owner)
+        val first = owner.copy(sessionId = "login-1")
+        val sessions = kotlinx.coroutines.flow.MutableStateFlow<StoredSession?>(first)
         var cleared = 0
         val job = backgroundScope.launch { clearOnLoginChange(sessions) { cleared++ } }
         runCurrent()
         assertEquals(0, cleared)
-        sessions.value = owner.copy(token = "refreshed") // a token refresh is the same login
+        sessions.value = first.copy(token = "refreshed") // a new token for the same sign-in is the same login
         runCurrent()
         assertEquals(0, cleared)
         sessions.value = null // sign-out
         runCurrent()
         assertEquals(1, cleared)
-        sessions.value = owner.copy(userId = "user-2") // another login
+        sessions.value = first.copy(userId = "user-2", sessionId = "login-2") // another login
         runCurrent()
         assertEquals(2, cleared)
+        // Task 24: the same owner signing in again is a new login too (its own session id), even in the same second.
+        sessions.value = first.copy(userId = "user-2", sessionId = "login-3")
+        runCurrent()
+        assertEquals(3, cleared)
         job.cancel()
     }
 

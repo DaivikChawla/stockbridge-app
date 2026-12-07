@@ -20,6 +20,8 @@ import com.teamterra.stockbridge.core.data.onboarding.CounterMode
 import com.teamterra.stockbridge.core.data.onboarding.OnboardingStore
 import com.teamterra.stockbridge.core.data.onboarding.SpeechEngineChoice
 import com.teamterra.stockbridge.core.designsystem.R as DsR
+import com.teamterra.stockbridge.core.network.auth.StoredSession
+import com.teamterra.stockbridge.core.network.auth.TokenStore
 import com.teamterra.stockbridge.feature.counter.data.AlertTicket
 import com.teamterra.stockbridge.feature.counter.data.CounterRepository
 import com.teamterra.stockbridge.feature.counter.data.MicStart
@@ -58,6 +60,11 @@ class CounterService : Service() {
     @Inject lateinit var store: OnboardingStore
 
     @Inject lateinit var engines: SpeechEngines
+
+    @Inject lateinit var tokens: TokenStore
+
+    /** The signed-in session, kept current for the recognizer's synchronous check before each start. */
+    @Volatile private var signedIn: StoredSession? = null
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var gates: Job? = null
@@ -153,6 +160,16 @@ class CounterService : Service() {
         gates =
             scope.launch {
                 launch { consentTimer() }
+                // Sign-out or any new sign-in (even the same owner): capture stops at once (task 24).
+                launch {
+                    tokens.session.collect { s ->
+                        signedIn = s
+                        val ticket = checked
+                        if (ticket != null && mic.phase != MicGate.Phase.Off && (s == null || AlertTicket.of(s) != ticket)) {
+                            stop(StopReason.SignedOut)
+                        }
+                    }
+                }
                 combine(consents.state, store.prefs, repository.state) { c, p, s ->
                     when {
                         s.shopId == null -> StopReason.SignedOut
@@ -194,7 +211,20 @@ class CounterService : Service() {
     private suspend fun run(choice: SpeechEngineChoice, ticket: AlertTicket) {
         var fellBack = false
         val sarvam = choice == SpeechEngineChoice.Sarvam
-        var next = if (sarvam) engines.sarvam(ticket) else engines.device()
+        signedIn = tokens.current() // before the first start; the session collector keeps it current after
+        val mayListen = {
+            micStillAuthorised(
+                signedIn,
+                ticket,
+                mic.phase == MicGate.Phase.Open,
+                consents.state.value.let {
+                    it.shopId ==
+                        ticket.shopId &&
+                        it.micAllowed
+                }
+            )
+        }
+        var next = if (sarvam) engines.sarvam(ticket) else engines.device(mayListen)
         while (true) {
             var fallback = false
             var stopped: StopReason? = null
@@ -229,7 +259,7 @@ class CounterService : Service() {
             // Sarvam is not there: the phone's own recognizer takes over, and the screen says so (same session only).
             if (!repository.isCurrent(ticket)) return stop(StopReason.SignedOut)
             fellBack = true
-            next = engines.device()
+            next = engines.device(mayListen)
         }
         // The engine ended on its own (no recognizer left to try): say so rather than look like listening.
         stop(StopReason.Failing)
@@ -324,3 +354,10 @@ class CounterService : Service() {
         }
     }
 }
+
+/**
+ * May the device recognizer start (or restart) now? Only while the login the mic's yes was for ([ticket], by its
+ * login id) is still the one signed in, the gate is open, and the consent held here is still on (task 24).
+ */
+internal fun micStillAuthorised(signedIn: StoredSession?, ticket: AlertTicket, gateOpen: Boolean, consentOn: Boolean): Boolean =
+    gateOpen && consentOn && signedIn != null && AlertTicket.of(signedIn) == ticket

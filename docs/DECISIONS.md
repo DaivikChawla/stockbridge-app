@@ -509,3 +509,20 @@ Plan and reviews: `docs/reviews/2026-12-06-p23-plan.md`, `2026-12-07-p23-plan-de
 **Consequences.**
 - Additive API changes: two new endpoints for the stop, one for the shop, `owner_refused` as a fail reason, `counted` and `handed_over` on the delivery plan. openapi.json and both clients are regenerated.
 - Open items: the reschedule Yes/No card in the shop app (c3), the socket scope for the assigned driver, and a check on the S24 (two phones at one door, haptics, sunlight).
+
+## ADR-035: One login id per sign-in; bound sends; the reschedule card in the shop app (task 24)
+**Date:** 7 Dec 2026 · **Status:** accepted (autopilot, ADR-022) · **Decided by:** task 24 runner, plan reviewed by Codex and Gemini
+
+**Context.** The token held only `sub`, `distributor_id`, `role`, `iat` and `exp`, so two sign-ins of the same owner in the same second minted the same JWT. The shop app compared logins by a digest of the token, and several checks (alert consent, Manual parse and save, the Sarvam socket, push actions, the stock refresh) ran as "whoever is signed in when the request leaves". The c3 reschedule question was held back from the shop app until it had a Yes/No card.
+
+**Decision.**
+- Every token carries a random `sid` claim (128 bits), returned as `SessionOut.session_id` (additive). Nothing is stored on the server; old tokens without `sid` still work until they expire.
+- The app keeps it as `StoredSession.sessionId`; `loginId` (that id, or a token digest for a session saved before) is the login's identity for alert tickets, push identity and notification tags.
+- A request that must run as a captured login carries that login's own bearer to that login's own server (`asSession`); `AuthPlugin` leaves an explicit `Authorization` alone. Used by the alert and mic consent reads, Manual parse and save, and the Sarvam socket URL.
+- Sign-out awaits each app's `SignOutStep` (the shop app clears its notifications) before the session ends.
+- `reschedule` joins `SHOP_APP_REQUEST_KINDS`: the shop's stream, push and default inbox carry it, and the app shows a Yes/No card (no money, no partial). The prototype's phones are all built from this repo, so no old client would read it as a take offer.
+- `/sales`: a bill that references a payment skips the early idempotency lookup, so a replay is decided after the consent guard under the route lock; `ManualSaleIn.typed` marks demo words typed, the only text that may skip the mic consent on a Simulated bill.
+- `khata_entry.client_key` and `client_hash` (migration 0010), unique per shop: a khata replay after the idempotency record expired returns the same entry.
+- A wrong delivery code's 422 is stored with its idempotency key in the same commit as the try.
+
+**Consequences.** Additive contract change (`session_id`, `typed`, reorder list `for_on` and `status` filters). Migration 0010 must be applied to the shared database when this merges. A same-user re-sign-in now counts as a login change: its notifications clear and the device re-registers.
