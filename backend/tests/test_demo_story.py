@@ -117,3 +117,49 @@ async def test_reset_twice_gives_identical_state(seeded, client, login):
     for table in first:
         assert first[table] == second[table], table
     assert first["lot"] and first["sale"] and not first.get("agent_cycle")
+
+
+async def test_reset_needs_its_own_switch(seeded, client, login, monkeypatch):
+    from app.config import get_settings
+
+    admin = await login(ADMIN)
+    monkeypatch.setattr(get_settings(), "demo_reset_enabled", False)
+    assert (await client.post("/v1/demo/reset", headers=admin)).status_code == 404
+
+
+async def test_reset_refuses_a_tenant_that_is_not_synthetic_before_deleting(seeded, client, login):
+    from app.models.tables import Distributor, Lot
+
+    admin = await login(ADMIN)
+    async with sessionmaker()() as s:
+        d = await s.get(Distributor, DISTRIBUTOR_ID)
+        d.is_synthetic = False
+        s.add(d)
+        await s.commit()
+    try:
+        r = await client.post("/v1/demo/reset", headers=admin)
+        assert r.status_code == 409 and r.json()["code"] == "not_a_demo_database", r.text
+        async with sessionmaker()() as s:
+            assert (await s.exec(select(Lot))).first() is not None  # nothing was deleted
+    finally:
+        async with sessionmaker()() as s:
+            d = await s.get(Distributor, DISTRIBUTOR_ID)
+            d.is_synthetic = True
+            s.add(d)
+            await s.commit()
+
+
+async def test_first_seed_refuses_a_database_with_a_real_tenant(db):
+    import uuid
+
+    from app.models.tables import Distributor
+    from app.seed.load import SeedRefused, load_demo
+
+    async with sessionmaker()() as s:
+        await s.exec(text("TRUNCATE distributor CASCADE"))
+        s.add(Distributor(id=uuid.uuid4(), name="A real distributor", city="Bengaluru", is_synthetic=False))
+        await s.commit()
+    async with sessionmaker()() as s:
+        with pytest.raises(SeedRefused):
+            await load_demo(s)
+        await s.rollback()

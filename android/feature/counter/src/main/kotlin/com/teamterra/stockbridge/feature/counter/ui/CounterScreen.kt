@@ -162,8 +162,9 @@ fun CounterRoute(nav: CounterNav, vm: CounterViewModel = hiltViewModel()) {
     }
     val canListen = ui.auto && micGranted
     LaunchedEffect(resumed, canListen, ui.listen, ui.stoppedByOwner) {
-        // Off, or stopped by a gate that has since opened again (Manual back to Auto, consent back on). A stop for
-        // a failing recognizer, and the owner's own Stop (screen or drawer), wait for Start, so nothing loops.
+        // Never from Off: the mic opens only on the owner's own Start tap (task 31, consent). Only a counter the owner
+        // started and a gate then stopped (consent back on) comes back by itself. A failing recognizer and the
+        // owner's own Stop (screen or drawer) wait for Start, so nothing loops.
         if (shouldAutoStart(resumed, canListen, ui.stoppedByOwner, ui.listen)) {
             if (!CounterService.start(context)) vm.startRefused()
         }
@@ -224,7 +225,7 @@ fun CounterRoute(nav: CounterNav, vm: CounterViewModel = hiltViewModel()) {
  */
 internal fun shouldAutoStart(resumed: Boolean, canListen: Boolean, stoppedByOwner: Boolean, listen: ListenStatus): Boolean {
     val stale = (listen as? ListenStatus.Stopped)?.reason in RESTARTABLE
-    return resumed && canListen && !stoppedByOwner && (listen == ListenStatus.Off || stale)
+    return resumed && canListen && !stoppedByOwner && stale
 }
 
 /** What stands between the owner and Auto mode right now. */
@@ -1082,7 +1083,8 @@ private fun Context.openListenerSettings() {
         }
 }
 
-private val RESTARTABLE = setOf(StopReason.NoConsent, StopReason.NoPermission, StopReason.SignedOut, StopReason.StartNotAllowed)
+// A new sign-in is not a reopened gate: the next owner taps Start themselves (task 31).
+private val RESTARTABLE = setOf(StopReason.NoConsent, StopReason.NoPermission, StopReason.StartNotAllowed)
 private const val DOT_DIM = 0.35f
 private const val DOT_MS = 700
 private const val SLIDE_FRACTION = 8

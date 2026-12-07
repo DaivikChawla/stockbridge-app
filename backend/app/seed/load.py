@@ -148,9 +148,26 @@ async def clear_demo(session: AsyncSession) -> None:
             session.expunge(obj)
 
 
+class SeedRefused(RuntimeError):
+    """The database is not a demo database: nothing was deleted or written."""
+
+
+async def check_demo_target(session: AsyncSession) -> Distributor | None:
+    """Refuse before any deletion unless the target is safe (task 31): the demo tenant, if present, must be marked
+    synthetic; a first-time seed (no demo tenant yet) only into a database with no real (non-synthetic) tenant."""
+    dist = await session.get(Distributor, DISTRIBUTOR_ID)
+    if dist is not None and not dist.is_synthetic:
+        raise SeedRefused("The demo distributor's row is not marked synthetic; refusing to clear it.")
+    if dist is None:
+        real = (await session.exec(select(Distributor.id).where(Distributor.is_synthetic.is_(False)))).first()
+        if real is not None:
+            raise SeedRefused("This database holds a real (non-synthetic) distributor; refusing a first-time demo seed.")
+    return dist
+
+
 async def load_demo(session: AsyncSession, today: date | None = None) -> dict[str, int]:
     """Replace the demo data. The caller commits (and, in the API, holds every route lock)."""
-    dist = await session.get(Distributor, DISTRIBUTOR_ID)
+    dist = await check_demo_target(session)
     if today is None:
         existing = await session.get(Route, ROUTE_ID)
         today = route_today(existing) if existing and existing.twin_today else date.today()
@@ -282,7 +299,10 @@ async def reset_event(session: AsyncSession, route: Route) -> EventDraft:
 
 
 async def _main(today: date | None) -> None:
+    from app.config import get_settings
     from app.db import dispose, sessionmaker
+    if not get_settings().demo_mode:
+        raise SystemExit("Refusing: DEMO_MODE is not true for this database's settings.")
     async with sessionmaker()() as session:
         counts = await load_demo(session, today)
         route = (await session.exec(select(Route).where(Route.id == ROUTE_ID))).one()
@@ -296,7 +316,10 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--today", type=date.fromisoformat, help="pin the demo's today (default: the real date, IST)")
     args = ap.parse_args()
-    asyncio.run(_main(args.today or datetime.now(IST).date()))
+    try:
+        asyncio.run(_main(args.today or datetime.now(IST).date()))
+    except SeedRefused as e:
+        raise SystemExit(f"Refusing: {e}") from None
 
 
-__all__ = ["load_demo", "clear_demo", "DISTRIBUTOR_ID", "ROUTE_ID", "sid", "Event"]
+__all__ = ["load_demo", "clear_demo", "check_demo_target", "SeedRefused", "DISTRIBUTOR_ID", "ROUTE_ID", "sid", "Event"]

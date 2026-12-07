@@ -24,12 +24,14 @@ uv run alembic current            # expect 0005 (or whatever the database is at)
 uv run alembic upgrade head       # 0006 … 0010
 uv run alembic current            # expect 0010 (head)
 ```
-Then load the demo route (synthetic). Either now, straight into the database:
+Then load the demo route (synthetic). **First time only, into a database with no real tenant:** the seed refuses
+unless `DEMO_MODE=true` is set for the run, refuses any database whose demo distributor is not marked synthetic, and
+refuses a first seed where a real (non-synthetic) distributor exists. Nothing is deleted when it refuses.
 ```bash
-uv run python -m app.seed.load --today 2026-12-27     # the finale day; or leave --today out for the real date
+DEMO_MODE=true uv run python -m app.seed.load --today 2026-12-27
 ```
-or after step 2 with `scripts/demo-reset.sh` against the API (preferred: it takes the route locks).
-`scripts/demo-reset.sh --db` refuses Supabase on purpose.
+Every later reset goes through the API with `scripts/demo-reset.sh` (step 5): it takes the route locks, and the
+server must have `DEMO_MODE=true` **and** `DEMO_RESET_ENABLED=true`. `scripts/demo-reset.sh --db` refuses Supabase.
 
 ## 2. API: Azure App Service (Linux container, Central India)
 ```bash
@@ -70,6 +72,7 @@ shell; never paste them into a chat, an issue or a commit).
 | `DATABASE_URL` | Supabase session pooler URL | port 5432, not the transaction pooler |
 | `JWT_SECRET` | 48 random characters | `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `DEMO_MODE` | `true` for the demo server | turns on the Simulated OTP and `/v1/demo/reset` |
+| `DEMO_RESET_ENABLED` | `true` only on the demo server | the second switch for `/v1/demo/reset`; default off |
 | `DEMO_OTP` | your own 6 digits | anyone with a seeded phone number and this code can sign in |
 | `NVIDIA_API_KEY` | NIM key | empty = the rule parser (labelled in the trace) |
 | `STOCKBRIDGE_MODEL` | as in `backend/.env.example` | |

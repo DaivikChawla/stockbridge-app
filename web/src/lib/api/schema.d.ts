@@ -1578,7 +1578,8 @@ export interface paths {
         put?: never;
         /**
          * Reset Demo
-         * @description **Simulated** demo data: reload the Bengaluru demo route. Only in demo mode, only the demo distributor's admin.
+         * @description **Simulated** demo data: reload the Bengaluru demo route. Only with `DEMO_MODE` and `DEMO_RESET_ENABLED` on,
+         *     only the demo distributor's admin, and only when that tenant is marked synthetic (409 otherwise, before any delete).
          *
          *     Every route of the distributor is locked (in id order) for the one transaction, and each gets a
          *     `demo.reset` event so clients drop their caches and re-fetch.
@@ -10324,6 +10325,16 @@ export interface operations {
             };
             /** @description Not found (or not yours) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

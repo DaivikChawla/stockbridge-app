@@ -4,12 +4,13 @@
 #   scripts/demo-reset.sh                         # API at $API (default http://localhost:8000), demo mode on
 #   API=https://<app>.azurewebsites.net DEMO_OTP=<code> scripts/demo-reset.sh
 #   scripts/demo-reset.sh --today 2026-12-27      # pin the demo's "today" (expiry dates are relative to it)
-#   DATABASE_URL=postgresql://...local... scripts/demo-reset.sh --db   # a fresh, disposable database only
+#   DEMO_MODE=true DATABASE_URL=postgresql://...local... scripts/demo-reset.sh --db   # a disposable database only
 #
 # API mode signs in as the demo admin and calls POST /v1/demo/reset: it takes every route lock, so it is safe while
 # phones and the dashboard are connected, and they all get `demo.reset` and re-fetch. Use it for rehearsals.
-# --db migrates and seeds straight into DATABASE_URL (no server needed). It refuses Supabase: the shared database
-# is changed only by a person, through docs/DEPLOY.md.
+# --db migrates and seeds straight into DATABASE_URL (no server needed). It needs DEMO_MODE=true, refuses Supabase,
+# and the seed itself refuses a database whose demo tenant is not marked synthetic or that holds a real tenant.
+# The API needs DEMO_MODE=true and DEMO_RESET_ENABLED=true on the server.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -30,6 +31,11 @@ if [ "$mode" = db ]; then
   case "$url" in
     *supabase*) echo "Refusing: DATABASE_URL points at Supabase. Use the API mode against a demo-mode server." >&2; exit 3 ;;
   esac
+  if [ "${DEMO_MODE:-}" != true ]; then
+    echo "Refusing: set DEMO_MODE=true for this run (the seed refuses too, and refuses any database whose demo tenant" >&2
+    echo "is not marked synthetic, or that holds a real tenant on a first seed)." >&2
+    exit 3
+  fi
   cd "$root/backend"
   uv run alembic upgrade head
   if [ -n "$today" ]; then uv run python -m app.seed.load --today "$today"; else uv run python -m app.seed.load; fi
@@ -62,7 +68,7 @@ out="$(curl -sS -w '\n%{http_code}' -X POST "$api/v1/demo/reset$query" -H "Autho
 code="${out##*$'\n'}"
 body="${out%$'\n'*}"
 if [ "$code" != 200 ]; then
-  echo "Reset refused ($code). The server must run with DEMO_MODE=true. $body" >&2
+  echo "Reset refused ($code). The server needs DEMO_MODE=true and DEMO_RESET_ENABLED=true, and a synthetic demo tenant. $body" >&2
   exit 1
 fi
 echo "$body" | json "'Demo reset (Simulated, synthetic data) for ' + d['today'] + ': ' + ', '.join(f'{k} {v}' for k, v in d['counts'].items())"
