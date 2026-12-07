@@ -40,3 +40,12 @@ Reviews: `2026-12-07-p26-pr-codex.md` (Codex, read the repo), `2026-12-07-p26-pr
 ## Gates after the fixes
 
 See the PR body: backend ruff and pytest, Android spotless, lint, unit tests and assemble, web lint, typecheck, test and build, and the CI `Text()` grep.
+
+## Round 2 re-check (Codex, `2026-12-07-p26-pr-codex-r2.md`)
+
+Codex confirms P0 1 and P0 3 fixed. It calls P0 2 fixed except one point: the code is derived from the JWT secret. Its new P1s are not fixed in this bounded round. They are listed for task 24 in the PR:
+- a retried wrong code with the same idempotency key spends another try;
+- a live re-plan that merges two waiting counts at one door leaves no `submission_id` on the merged stop, and the driver recounts;
+- rotating the secret changes an issued code.
+
+The migration note (a DB stamped 0009 skips the new DDL) does not apply: 0009 is not applied anywhere shared. A local DB is downgraded and upgraded again.
