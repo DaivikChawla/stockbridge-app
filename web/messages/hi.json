@@ -506,6 +506,7 @@
     "noStops": "योजना संस्करण {version} में कोई स्टॉप नहीं",
     "noStopsBody": "इसके सारे मूव रद्द हुए या दूसरे दिन की गाड़ी पर गए।",
     "stopsTitle": "क्रम से स्टॉप",
+    "inVan": "अभी वैन में {units, plural, one {# पीस} other {# पीस}}",
     "stopsSub": "{pickups, plural, one {# उठाना} other {# उठाने}}, फिर {drops, plural, one {# देना} other {# देने}}",
     "stopNumber": "स्टॉप {n}:",
     "pickUp": "उठाना",
