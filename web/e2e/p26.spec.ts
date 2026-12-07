@@ -30,6 +30,7 @@ test("the driver's exceptions show on the delivery view", async ({ page }) => {
       await expect(page.getByRole("heading", { name: "Stops in order" })).toBeVisible({ timeout: 15_000 });
       await expect(page.getByRole("heading", { name: "Exceptions" })).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText(/: Shop was closed, /)).toBeVisible();
+      await expect(page.getByText(/^Took \d+ of \d+ × .*: flagged for the office$/).first()).toBeVisible();
       await page.screenshot({ path: `${SHOTS}/delivery-${width}-${scheme}.png`, fullPage: true });
     }
   }
