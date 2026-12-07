@@ -38,16 +38,27 @@ class CounterApi(private val client: HttpClient, private val endpoint: ApiEndpoi
 
     suspend fun counter(shopId: String): ApiResult<CounterOut> = safeApiCall { client.get(url("/counter/$shopId")) }
 
-    suspend fun heard(shopId: String, text: String, utteranceId: String, locale: Locale, key: String): ApiResult<HeardOut> = safeApiCall {
-        client.post(url("/counter/$shopId/heard")) {
+    /** [session]: send as that login, to its server (ADR-035, task 24b); null sends as whoever is signed in. */
+    suspend fun heard(
+        shopId: String,
+        text: String,
+        utteranceId: String,
+        locale: Locale,
+        key: String,
+        session: StoredSession? = null
+    ): ApiResult<HeardOut> = safeApiCall {
+        client.post(session?.v1("/counter/$shopId/heard") ?: url("/counter/$shopId/heard")) {
+            session?.let(::asSession)
             header(IDEMPOTENCY_KEY, key)
             contentType(ContentType.Application.Json)
             setBody(HeardIn(text, utteranceId, locale))
         }
     }
 
-    suspend fun payment(body: PaymentIn, key: String): ApiResult<PaymentOut> = safeApiCall {
-        client.post(url("/payments/notification")) {
+    /** [session]: the login the alert was shown to, and its server (task 24b); null sends as whoever is signed in. */
+    suspend fun payment(body: PaymentIn, key: String, session: StoredSession? = null): ApiResult<PaymentOut> = safeApiCall {
+        client.post(session?.v1("/payments/notification") ?: url("/payments/notification")) {
+            session?.let(::asSession)
             header(IDEMPOTENCY_KEY, key)
             contentType(ContentType.Application.Json)
             setBody(body)

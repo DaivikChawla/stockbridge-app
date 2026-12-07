@@ -389,14 +389,17 @@ class CounterRepository(
     fun onPartial(text: String?) = dispatch(CounterEvent.Partial(text))
 
     /** A final result from the phone's own recognizer: the server parses and matches it. */
-    fun onFinal(text: String, utteranceId: String = newUtteranceId()) {
+    fun onFinal(text: String, utteranceId: String = newUtteranceId(), ticket: AlertTicket? = null) {
         val shop = shopId ?: return
+        if (ticket != null && ticket.shopId != shop) return // heard for another login's counter: dropped
         val at = clock()
         dispatch(CounterEvent.WordsHeard(HeardWords(text, at, utteranceId)))
         scope.launch {
+            // Sent only as the login the mic's yes was for (task 24b): a result that outlived it is dropped.
+            val sender = ticket?.let { sessionOf(it) ?: return@launch dropHeard(utteranceId) }
             val key = UUID.nameUUIDFromBytes("heard|$shop|$utteranceId".toByteArray()).toString()
-            when (val r = api.heard(shop, text, utteranceId, locale(), key)) {
-                is ApiResult.Ok -> applied(utteranceId, r.value)
+            when (val r = api.heard(shop, text, utteranceId, locale(), key, sender)) {
+                is ApiResult.Ok -> if (ticket == null || still(ticket)) applied(utteranceId, r.value)
 
                 is ApiResult.Failure ->
                     when (r.error) {
@@ -410,7 +413,7 @@ class CounterRepository(
                         // (the server ignores a repeat) until the server answers either way.
                         ApiError.Timeout -> {
                             dispatch(CounterEvent.Delivered(setOf(utteranceId), Delivery.Uncertain))
-                            reconcile(shop, text, utteranceId, key, at)
+                            reconcile(shop, text, utteranceId, key, at, ticket)
                         }
 
                         else -> {
@@ -422,15 +425,18 @@ class CounterRepository(
         }
     }
 
-    private suspend fun reconcile(shop: String, text: String, utteranceId: String, key: String, at: Long) {
+    private suspend fun reconcile(shop: String, text: String, utteranceId: String, key: String, at: Long, ticket: AlertTicket?) {
         while (clock() - at <= CounterRules.POOL_MS && shopId == shop) {
             delay(HELD_RETRY_MS)
-            when (val r = api.heard(shop, text, utteranceId, locale(), key)) {
+            val sender = ticket?.let { sessionOf(it) ?: return }
+            when (val r = api.heard(shop, text, utteranceId, locale(), key, sender)) {
                 is ApiResult.Ok -> return applied(utteranceId, r.value)
                 is ApiResult.Failure -> if (!r.error.isNetwork()) return problem(r.error)
             }
         }
     }
+
+    private fun dropHeard(utteranceId: String) = dispatch(CounterEvent.Delivered(setOf(utteranceId), Delivery.NotDelivered))
 
     /** Sarvam path: the socket's final transcript; it counts as on the server once its `items.parsed` arrives. */
     fun onSocketFinal(text: String, utteranceId: String) =
@@ -570,8 +576,9 @@ class CounterRepository(
             sendChosenNow() // a new customer is paying: the last tap is final
             val key = UUID.nameUUIDFromBytes("pay|$shop|${view.hash}".toByteArray()).toString()
             val body = PaymentIn(shop, view.amountPaise.toInt(), view.app, postedAt = iso(view.atMillis), notificationHash = view.hash)
-            if (!still(ticket)) return@launch // re-checked after every suspend point
-            val r = api.payment(body, key)
+            // Sent as the alert's own login and server, never whoever is signed in by the time the call runs (24b).
+            val sender = sessionOf(ticket) ?: return@launch
+            val r = api.payment(body, key, sender)
             if (!still(ticket)) return@launch
             when (r) {
                 is ApiResult.Ok -> {
@@ -610,7 +617,7 @@ class CounterRepository(
                 s.shopId == shop && s.payment?.hash == view.hash && s.payment.paymentId == null && s.queued == null && s.sale == null
             }
             if (!held) return
-            val r = api.payment(body, key)
+            val r = api.payment(body, key, sessionOf(ticket) ?: return)
             if (!still(ticket)) return
             if (r is ApiResult.Ok) {
                 pairing.withLock { if (mutable.value.queued == null) dispatch(CounterEvent.PaymentPosted(view, r.value)) }
@@ -668,11 +675,11 @@ class CounterRepository(
                 clientCreatedAt = created
             )
         val key = UUID.nameUUIDFromBytes("sale|$shop|${pay.hash}".toByteArray()).toString()
-        val row = outbox.enqueue(OutboxKind.Sale, CounterApi.SALES_PATH, json(body), OutboxScope.shop(shop), idempotencyKey = key)
-        if (row != null) {
-            dispatch(CounterEvent.Delivered(words.map { it.utteranceId }.toSet(), Delivery.Paired))
-            dispatch(CounterEvent.SaleQueued(QueuedSale(pay.amountPaise, text, cash = false, createdAt = created)))
-        }
+        // Saved for the held payment's own login, so only that account sends it (task 24b).
+        val owner = sessionOf(ticket) ?: return@withLock
+        outbox.enqueueFor(owner, OutboxKind.Sale, CounterApi.SALES_PATH, json(body), OutboxScope.shop(shop), idempotencyKey = key)
+        dispatch(CounterEvent.Delivered(words.map { it.utteranceId }.toSet(), Delivery.Paired))
+        dispatch(CounterEvent.SaleQueued(QueuedSale(pay.amountPaise, text, cash = false, createdAt = created)))
     }
 
     // ---------------------------------------------------------------- the owner's taps
@@ -923,7 +930,7 @@ class CounterRepository(
                 ManualSave.Saved(r.value)
             }
 
-            is ApiResult.Failure -> manualFailure(r.error, shop, draft, body, key, late)
+            is ApiResult.Failure -> manualFailure(r.error, shop, draft, body, key, late, sender)
         }
     }
 
@@ -933,18 +940,16 @@ class CounterRepository(
         draft: ManualDraft,
         body: ManualSaleIn,
         key: String,
-        late: ManualPayment.Late?
+        late: ManualPayment.Late?,
+        sender: StoredSession
     ): ManualSave = when {
         e.isNetwork() && late != null -> ManualSave.NeedsNetwork
 
         e.isNetwork() -> {
-            val row = outbox.enqueue(OutboxKind.Sale, CounterApi.SALES_PATH, json(body), OutboxScope.shop(shop), idempotencyKey = key)
-            if (row != null) {
-                consumed(draft)
-                ManualSave.Queued
-            } else {
-                ManualSave.Failed(CounterProblem.ServerError)
-            }
+            // Queued for the login that checked it, not whoever is signed in when the row is written (task 24b).
+            outbox.enqueueFor(sender, OutboxKind.Sale, CounterApi.SALES_PATH, json(body), OutboxScope.shop(shop), idempotencyKey = key)
+            consumed(draft)
+            ManualSave.Queued
         }
 
         e is ApiError.Http && e.code == "payment_used" -> {
