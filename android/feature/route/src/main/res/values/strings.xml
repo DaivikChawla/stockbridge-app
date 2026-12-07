@@ -122,8 +122,8 @@
     <string name="rt_stamp_done">Done</string>
     <string name="rt_stamp_not_done">Not done</string>
     <string name="rt_waiting_title">%1$d counted. Ask the owner</string>
-    <string name="rt_waiting_body">%1$s's owner taps Confirm on their phone, and this stop is done. Or they read out the 4-digit code on their phone: type it here.</string>
-    <string name="rt_code_label">Code from the owner's phone</string>
+    <string name="rt_waiting_body">%1$s\'s owner taps Confirm on their phone, and this stop is done. Or they read out the 4-digit code on their phone: type it here.</string>
+    <string name="rt_code_label">Code from the owner\'s phone</string>
     <string name="rt_confirm_code">Confirm with code</string>
     <string name="rt_count_again">Count again</string>
     <string name="rt_done_body">%1$d handed over. The owner confirmed.</string>
