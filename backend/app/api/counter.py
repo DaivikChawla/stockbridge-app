@@ -264,7 +264,9 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
     # A bill that references a payment is replayed only after the consent guard, under the route lock (task 24):
     # what the payment really is decides the consent, not the label on the request.
     referenced = body.payment_id is not None or body.notification_hash is not None
-    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()), early=not referenced)
+    # `typed` is left out of the digest when false, so an outbox retry written before task 24 keeps its digest.
+    digest = body_hash(body.model_dump_json(exclude=None if body.typed else {"typed"}))
+    idem = await begin_idempotent(p, request, idempotency_key, digest, early=not referenced)
     res = checksum.reconcile(lines, body.paid_paise, catalogue=cat)
 
     if cash and body.confirmed_total_paise is not None and res.status == "cash_confirm" \

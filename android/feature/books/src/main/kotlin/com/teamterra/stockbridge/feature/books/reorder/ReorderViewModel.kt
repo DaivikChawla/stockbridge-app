@@ -140,8 +140,8 @@ constructor(private val api: BooksApi, private val shops: ShopApi, private val t
             val page = if (forOn != null) api.sentFor(shopId, forOn) else api.reorders(shopId)
             val items = (page as? ApiResult.Ok)?.value?.items
             val sent = items?.firstOrNull { it.id == id && it.status == SENT }
-            // Found: the receipt. Not found (the read failed): a full reload, which also lands on the receipt.
-            if (sent != null) state.update { it.copy(sent = sent, suggestion = sent, problem = null) } else load()
+            // Found: the receipt. Not found (the read failed): stay on "already sent", never a fresh order to send.
+            if (sent != null) state.update { it.copy(sent = sent, suggestion = sent, problem = null) }
         }
     }
 

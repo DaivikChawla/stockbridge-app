@@ -248,7 +248,7 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
         val sale = event.out.sale
         state.copy(
             words = words,
-            counter = event.out.counter,
+            counter = event.out.counter.withoutClaimed(state.claimed),
             sale = sale ?: state.sale,
             chosen = if (sale != null) null else state.chosen,
             problem = null
