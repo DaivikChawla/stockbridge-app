@@ -38,7 +38,8 @@ constructor(
 ) {
     private val hindi get() = AppLanguage.current() == AppLanguage.Hindi
 
-    fun device(): SpeechEngine = DeviceSpeechEngine(context, if (hindi) "hi-IN" else "en-IN")
+    /** [mayListen]: checked before every start and restart of the recognizer (task 24). */
+    fun device(mayListen: () -> Boolean): SpeechEngine = DeviceSpeechEngine(context, if (hindi) "hi-IN" else "en-IN", mayListen)
 
     /** Manual's "Say items": one phrase on the device recognizer, opened only through Manual's mic gate. */
     fun holdToTalk(): OneShotEngine = HoldToTalkEngine(context, if (hindi) "hi-IN" else "en-IN")
