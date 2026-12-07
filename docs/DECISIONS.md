@@ -569,7 +569,8 @@ LLM read "do maggi aur ek lays" as one Maggi, so the demo bill came out ₹24 ag
    outcome. The cash line is not offered (a demo bill is a Simulated UPI bill).
 4. Outside demo mode the server refuses any Simulated payment: `/payments/notification` with `upi_app=simulated` and
    `/sales` with `simulated_upi` or `upi_app=simulated` return 422 `demo_only` (review P0: a Simulated alert could
-   otherwise close a real basket with no money).
+   otherwise close a real basket with no money). A Simulated payment or bill stored while demo mode was on settles
+   nothing once it is off: heard words skip it, `/sales` refuses to attach it, and answer or edit refuse it (422).
 
 **Consequences.** Contract: additive (`DemoLineOut.paid_paise`). No migration. The LLM is not exercised by the demo
 panel; the live mic path still shows it. Demo mode only; every consent rule of ADR-036 stands.

@@ -322,6 +322,8 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
             pay = (await s.exec(q.with_for_update())).first()
             if body.payment_id and pay is None:
                 raise not_found("payment")
+            if pay is not None:
+                cf.refuse_simulated_off(upi_app=pay.upi_app)  # a stored Simulated alert, demo mode now off
             if pay is not None and pay.sale_id is not None:
                 raise ApiError(409, "payment_used", "This payment is already on a bill")
             if pay is not None and pay.amount_paise != body.paid_paise:
@@ -436,6 +438,7 @@ async def answer_sale(request: Request, sale_id: uuid.UUID, body: SaleAnswer, id
                               .execution_options(populate_existing=True))).one()
         if fresh.status != "needs_answer" or not fresh.question:
             raise ApiError(409, "not_waiting", "This bill is not waiting for an answer")
+        cf.refuse_simulated_off(source=fresh.payment_source)  # a Simulated bill is not settled outside demo mode
         if body.version is not None and body.version != fresh.version:
             raise ApiError(409, "not_waiting", "This bill's question changed; show it again")
         fresh.taps += 1

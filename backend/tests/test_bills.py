@@ -477,3 +477,37 @@ async def test_a_committed_spoken_cash_bill_retried_after_the_total_changed_retu
                                                     Sale.id == uuid.UUID(first.json()["id"])))).all()) == 1
         bills = (await s.exec(select(Sale).where(Sale.idempotency_key == uuid.UUID(key["Idempotency-Key"])))).all()
         assert len(bills) == 1
+
+
+async def test_a_stored_simulated_payment_settles_nothing_once_demo_mode_is_off(client, login, seeded, monkeypatch):
+    """Task 24c (parent's review P0): a Simulated alert or bill stored while demo mode was on never settles a real
+    basket after demo mode is off: not by heard words, not attached to /sales, not by an edit. Stock stays put."""
+    from sqlalchemy import func
+
+    from app.config import get_settings
+    from tests.test_counter import heard, pay
+
+    async def shelf() -> int:  # every pack on Sharma's shelf
+        async with sessionmaker()() as s:
+            return (await s.exec(select(func.sum(Lot.qty)).where(Lot.shop_id == SHARMA))).one()
+
+    h = await login(SHARMA_OWNER)
+    waiting = await pay(client, h, 2400, upi_app="simulated")  # nothing heard yet: the alert waits
+    assert waiting.status_code == 200 and waiting.json()["status"] == "waiting", waiting.text
+    flagged = await client.post("/v1/sales", headers=h, json={"shop_id": str(SHARMA), "demo_line": 2,
+                                                             "paid_paise": 9900, "payment_source": "simulated_upi"})
+    assert flagged.status_code == 201 and flagged.json()["status"] == "flagged", flagged.text
+    monkeypatch.setattr(get_settings(), "demo_mode", False)
+    before = await shelf()
+    await heard(client, h, "ek maggi aur ek lays")  # fits ₹24 exactly against the ₹24 Simulated alert
+    async with sessionmaker()() as s:
+        from app.models.tables import PaymentEvent
+        stored = await s.get(PaymentEvent, uuid.UUID(waiting.json()["payment_id"]))
+        assert stored.sale_id is None
+    assert await shelf() == before
+
+    r = await manual(client, h, [("maggi_14", 1), ("lays_10", 1)], paid=2400, payment_id=waiting.json()["payment_id"])
+    assert r.status_code == 422 and r.json()["code"] == "demo_only", r.text
+    r = await edit(client, h, flagged.json(), [("maggi_14", 2), ("lays_10", 1)])
+    assert r.status_code == 422 and r.json()["code"] == "demo_only", r.text
+    assert await shelf() == before

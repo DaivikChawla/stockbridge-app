@@ -20,3 +20,11 @@ Merge policy: only consent, money and minimal-data findings are P0 and must be f
   transition (it always shows on back). Seed the detail from the row later.
 - Bottom-nav tab switches use the same horizontal slide as detail pushes; fade-only for peers would be calmer.
 - "Simulate payment" stays in the Manual panel (it needs the alerts consent and, now, demo mode on the server).
+
+## Parent's review (Codex), P0 money, fixed
+A Simulated payment or bill **stored** while demo mode was on could still settle a real basket after demo mode was
+turned off (heard words matching it, `/sales` attaching it by id or hash, answer or edit). Under the route lock,
+`capture_flow.simulated_off` now skips such an alert in matching, and `/sales`, `/sales/{id}/answer` and
+`/sales/{id}/edit` refuse it with 422 `demo_only`. Regression test
+`test_a_stored_simulated_payment_settles_nothing_once_demo_mode_is_off` (fails without the fix: the heard words
+settled the stored alert).
