@@ -50,6 +50,14 @@ class BooksApi(private val client: HttpClient, private val endpoint: ApiEndpoint
 
     suspend fun reorders(shopId: String): ApiResult<ReorderPage> = safeApiCall { client.get(url("/shops/$shopId/reorder-suggestions")) }
 
+    /** This shop's sent order for one van day, however many newer suggestions there are (task 24). */
+    suspend fun sentFor(shopId: String, forOn: String): ApiResult<ReorderPage> = safeApiCall {
+        client.get(url("/shops/$shopId/reorder-suggestions")) {
+            parameter("for_on", forOn)
+            parameter("status", "sent")
+        }
+    }
+
     suspend fun newReorder(shopId: String, key: String): ApiResult<ReorderOut> = safeApiCall {
         client.post(url("/shops/$shopId/reorder-suggestions")) { header(IDEMPOTENCY_KEY, key) }
     }

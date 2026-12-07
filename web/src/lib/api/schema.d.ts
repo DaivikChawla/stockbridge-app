@@ -9265,7 +9265,12 @@ export interface operations {
     };
     list_reorder_suggestions: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only this van day's orders (task 24: the receipt after `already_sent`, whatever the age) */
+                for_on?: string | null;
+                /** @description Only this status, e.g. sent */
+                status?: string | null;
+            };
             header?: never;
             path: {
                 shop_id: string;

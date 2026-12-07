@@ -208,6 +208,12 @@ async def test_one_sent_order_per_shop_and_van_day(seeded, client, login):
     assert a["id"] in r.json()["detail"]  # the app shows that receipt
     async with sessionmaker()() as s:
         assert (await s.exec(select(Shop).where(Shop.id == SHARMA))).one().spent_this_week_paise == spent
+    # Task 24: the receipt is found by its van day and status, however many newer suggestions there are.
+    for _ in range(21):
+        await _suggestion(client, h)
+    page = (await client.get(f"/v1/shops/{SHARMA}/reorder-suggestions", headers=h,
+                             params={"for_on": a["for_on"], "status": "sent"})).json()["items"]
+    assert [x["id"] for x in page] == [a["id"]]
 
 
 # ---------------------------------------------------------------- khata

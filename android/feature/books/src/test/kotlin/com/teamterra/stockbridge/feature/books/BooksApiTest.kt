@@ -65,6 +65,15 @@ class BooksApiTest {
     }
 
     @Test
+    fun theSentOrderIsLookedUpByItsVanDay() = runTest {
+        api(HttpStatusCode.OK, """{"items":[]}""").sentFor("shop-1", "2026-12-10")
+        val req = seen.last()
+        assertEquals("/v1/shops/shop-1/reorder-suggestions", req.url.encodedPath)
+        assertEquals("2026-12-10", req.url.parameters["for_on"])
+        assertEquals("sent", req.url.parameters["status"])
+    }
+
+    @Test
     fun khataForOneCustomer() = runTest {
         val r = api(HttpStatusCode.OK, """{"entries":[],"balances":[],"total_due_paise":0}""").khata("shop-1", "Sharma ji")
         assertNotNull((r as ApiResult.Ok).value)

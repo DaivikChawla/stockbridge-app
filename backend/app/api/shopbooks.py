@@ -9,7 +9,7 @@ Khata: only the shop's owner and its counter helpers; the distributor and JanAI 
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import update
@@ -90,10 +90,18 @@ async def create_reorder(shop_id: uuid.UUID, request: Request, idempotency_key: 
 
 @router.get("/shops/{shop_id}/reorder-suggestions", response_model=ReorderPage, operation_id="list_reorder_suggestions",
             tags=["reorder"], responses=responses(401, 404))
-async def list_reorders(shop_id: uuid.UUID, p: Principal = Depends(principal)) -> ReorderPage:
+async def list_reorders(shop_id: uuid.UUID,
+                        for_on: date | None = Query(None, description="Only this van day's orders (task 24: the "
+                                                                       "receipt after `already_sent`, whatever the age)"),
+                        status_: str | None = Query(None, alias="status", description="Only this status, e.g. sent"),
+                        p: Principal = Depends(principal)) -> ReorderPage:
     shop = await shop_for_own_data(p, shop_id)
-    rows = (await p.session.exec(select(ReorderSuggestion).where(ReorderSuggestion.shop_id == shop.id)
-                                 .order_by(col(ReorderSuggestion.created_at).desc()).limit(20))).all()
+    q = select(ReorderSuggestion).where(ReorderSuggestion.shop_id == shop.id)
+    if for_on is not None:
+        q = q.where(ReorderSuggestion.for_on == for_on)
+    if status_:
+        q = q.where(ReorderSuggestion.status == status_)
+    rows = (await p.session.exec(q.order_by(col(ReorderSuggestion.created_at).desc()).limit(20))).all()
     return ReorderPage(items=[_reorder_out(r, p.role in OFFICE) for r in rows])
 
 

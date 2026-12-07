@@ -6934,6 +6934,43 @@
               "format": "uuid",
               "title": "Shop Id"
             }
+          },
+          {
+            "name": "for_on",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this van day's orders (task 24: the receipt after `already_sent`, whatever the age)",
+              "title": "For On"
+            },
+            "description": "Only this van day's orders (task 24: the receipt after `already_sent`, whatever the age)"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this status, e.g. sent",
+              "title": "Status"
+            },
+            "description": "Only this status, e.g. sent"
           }
         ],
         "responses": {
