@@ -152,4 +152,7 @@
     <string name="rt_day_end_waiting">%1$d अभी भेजने बाकी। ऐप नेटवर्क पर खुला रखें।</string>
     <string name="rt_day_end_failed">%1$d नहीं गए: रूट बदल गया। उन स्टॉप को फिर गिनें।</string>
     <string name="rt_held_title">%1$s से माल नहीं उठा, इसलिए आज यहाँ छोड़ने को कुछ नहीं।</string>
+    <string name="rt_stamp_saved">सेव</string>
+    <string name="rt_queued_title">गिनती इस फ़ोन पर सेव है</string>
+    <string name="rt_queued_body">फ़ोन ऑनलाइन होते ही यह अपने-आप भेजी जाएगी। फिर मालिक पक्का करेंगे, या आपको कोड बोलेंगे।</string>
 </resources>

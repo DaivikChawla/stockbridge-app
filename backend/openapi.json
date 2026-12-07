@@ -11399,6 +11399,30 @@
             "type": "string",
             "title": "Status"
           },
+          "picked_qty": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picked Qty",
+            "description": "Counted at the pick-up and confirmed by its owner (task 26)"
+          },
+          "delivered_qty": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered Qty",
+            "description": "Counted at the drop and confirmed by its owner. Below `picked_qty` the move is a `discrepancy` for the office"
+          },
           "run_on": {
             "anyOf": [
               {
@@ -14247,7 +14271,7 @@
           "accept"
         ],
         "title": "StopOwnerAnswer",
-        "description": "The owner's answer to a count. The shop's owner taps (no code). The driver sends `accept: true` with the\nfour digits the owner read out from their phone."
+        "description": "The owner's answer to a count. The shop's owner taps, sending the code their screen showed so the answer is\ntied to that count (409 `count_changed` after a recount). The driver sends `accept: true` with the four digits the\nowner read out from their phone."
       },
       "StopOwnerAnswerOut": {
         "properties": {

@@ -763,6 +763,14 @@ data class MoveOut(
     @SerialName("approved_qty") val approvedQty: Int,
     @SerialName("unit_price_paise") val unitPricePaise: Int,
     @SerialName("status") val status: String,
+    /**
+     * Counted at the pick-up and confirmed by its owner (task 26)
+     */
+    @SerialName("picked_qty") val pickedQty: Int? = null,
+    /**
+     * Counted at the drop and confirmed by its owner. Below `picked_qty` the move is a `discrepancy` for the office
+     */
+    @SerialName("delivered_qty") val deliveredQty: Int? = null,
     @SerialName("run_on") val runOn: String? = null,
     /**
      * A failed stop's proposed new van day while both owners are asked (task c3). `run_on` changes only after both say yes
@@ -1527,8 +1535,9 @@ data class StopOut(
 )
 
 /**
- * The owner's answer to a count. The shop's owner taps (no code). The driver sends `accept: true` with the
- * four digits the owner read out from their phone.
+ * The owner's answer to a count. The shop's owner taps, sending the code their screen showed so the answer is
+ * tied to that count (409 `count_changed` after a recount). The driver sends `accept: true` with the four digits the
+ * owner read out from their phone.
  */
 @Serializable
 data class StopOwnerAnswer(

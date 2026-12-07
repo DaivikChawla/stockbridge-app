@@ -166,6 +166,18 @@ fun WaitingForOwner(visit: Visit, ui: HandOverUi, enabled: Boolean, vm: HandOver
     )
 }
 
+/** The count is saved on this phone and sends by itself when the phone is back online; then the owner is asked. */
+@Composable
+fun QueuedCount(visit: Visit) {
+    RubberStamp(stringResource(R.string.rt_stamp_saved), StampTone.Waiting)
+    Text(
+        stringResource(R.string.rt_queued_title),
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.semantics { heading() }
+    )
+    Text(stringResource(R.string.rt_queued_body), style = MaterialTheme.typography.bodyLarge)
+}
+
 /** A stop that is over: confirmed (stamped), or failed with what happens next. */
 @Composable
 fun StopOutcome(visit: Visit, land: Boolean) {

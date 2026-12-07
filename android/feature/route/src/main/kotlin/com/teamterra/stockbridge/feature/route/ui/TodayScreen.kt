@@ -238,7 +238,7 @@ private fun DayEnd(day: RouteDay, waiting: Int, failed: Int) {
     val spacing = StockbridgeTheme.spacing
     val done = day.visits.count { it.progress == StopProgress.Done }
     val retry = day.visits.count { it.progress == StopProgress.Retry }
-    val papers = day.visits.flatMap { v -> v.papers.filter { it.handedOver }.map { it.id to v.key } }.size
+    val papers = day.visits.flatMap { v -> v.papers.filter { it.handedOver }.map { it.id } }.toSet().size
     PaperChit {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
             RubberStamp(stringResource(R.string.rt_day_end_title), if (retry == 0) StampTone.Yes else StampTone.Waiting)

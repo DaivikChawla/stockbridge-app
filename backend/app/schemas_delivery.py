@@ -89,8 +89,9 @@ class StopCountOut(BaseModel):
 
 
 class StopOwnerAnswer(BaseModel):
-    """The owner's answer to a count. The shop's owner taps (no code). The driver sends `accept: true` with the
-    four digits the owner read out from their phone."""
+    """The owner's answer to a count. The shop's owner taps, sending the code their screen showed so the answer is
+    tied to that count (409 `count_changed` after a recount). The driver sends `accept: true` with the four digits the
+    owner read out from their phone."""
 
     accept: bool
     code: str | None = Field(None, pattern=r"^\d{4}$")

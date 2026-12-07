@@ -62,5 +62,10 @@ class RouteApi(private val client: HttpClient, private val endpoint: ApiEndpoint
         fun countPath(stopId: String) = "/stops/$stopId/count"
 
         fun outboxCountPath(stopId: String) = "/v1${countPath(stopId)}"
+
+        /** The stop id inside a queued count's path, or null for another endpoint. */
+        fun stopOfCountPath(path: String): String? = COUNT.matchEntire(path)?.groupValues?.get(1)
+
+        private val COUNT = Regex("/v1/stops/([^/]+)/count")
     }
 }

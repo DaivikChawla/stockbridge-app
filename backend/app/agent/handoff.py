@@ -169,6 +169,9 @@ async def confirm(ctx: Ctx, stop: Stop, rp: RoutePlan, rows: list[Delivery], own
         m = moves[d.move_id]
         c = d.counted_qty
         label = names.get(m.item_id, m.item_id)
+        # A failed stop elsewhere staged a new van day for this move (task c3): nothing moves until both owners answer.
+        if m.pending_run_on is not None or m.run_on != rp.run_on:
+            raise ApiError(409, "move_rescheduling", "This item waits for its owners to agree a new van day")
         if d.kind == "pick_up":
             if m.status != "approved":
                 raise ApiError(409, "not_waiting", "This count was already answered")

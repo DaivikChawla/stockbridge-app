@@ -43,6 +43,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -50,6 +51,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Push for the delivery app (task 26), on the same rules as the shop app (task 22, ADR-029):
@@ -161,7 +163,8 @@ constructor(
                 last = now
                 if (before != null && (now == null || identity(now) != identity(before))) {
                     notifier.clearAll()
-                    if (DeliveryPushSetup.configured) scope.launch { unregister(before) }
+                    // In order and not cancelled by the next login: a late cleanup must never delete a fresh registration.
+                    if (DeliveryPushSetup.configured) withContext(NonCancellable) { unregister(before) }
                 }
                 val driver = now?.takeIf { DeliveryPushSetup.configured && RouteRepository.isDriver(it) }
                 if (driver != null) fcmToken()?.let { register(driver, it) }
@@ -174,6 +177,8 @@ constructor(
     }
 
     private suspend fun register(session: StoredSession, token: String) = lock.withLock {
+        // Still this login? A token refresh can race a sign-out.
+        if (tokens.current()?.let { it.userId == session.userId && it.token == session.token } != true) return@withLock
         val result =
             safeApiCall<DeviceOut> {
                 client.post("${session.baseUrl}/v1/devices") {

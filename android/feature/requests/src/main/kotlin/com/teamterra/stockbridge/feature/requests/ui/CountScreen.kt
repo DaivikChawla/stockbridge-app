@@ -71,7 +71,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** What the owner's tap came to. */
-enum class CountAnswer { Confirmed, Refused, Closed, Offline, Failed }
+enum class CountAnswer { Confirmed, Refused, Closed, Changed, Offline, Failed }
 
 /** The counts at this shop waiting for the owner (task 26). */
 data class CountsUi(
@@ -80,7 +80,7 @@ data class CountsUi(
     val counts: List<WaitingCount> = emptyList(),
     val busy: Boolean = false,
     val answered: CountAnswer? = null,
-    /** Only the shop's owner says yes to stock moving (AGENTS.md §5): a helper sees the count but cannot answer. */
+    /** Only the shop's owner says yes to stock moving (AGENTS.md §5); the count and its code are the owner's alone. */
     val canAnswer: Boolean = false
 )
 
@@ -106,7 +106,15 @@ constructor(private val api: RequestsApi, private val tokens: TokenStore) : View
             // A reload with counts on screen keeps them visible (no flash of the loading state).
             state.update { it.copy(loading = it.counts.isEmpty(), failed = false) }
             when (val r = api.waitingCounts(shop)) {
-                is ApiResult.Ok -> if (same(session)) state.update { it.copy(loading = false, counts = r.value.items, canAnswer = true) }
+                is ApiResult.Ok ->
+                    if (same(session)) {
+                        state.update {
+                            // A new count since the last answer: the old stamp would read as an answer to it.
+                            val answered = it.answered.takeIf { _ -> r.value.items.none { c -> c !in it.counts } }
+                            it.copy(loading = false, counts = r.value.items, canAnswer = true, answered = answered)
+                        }
+                    }
+
                 is ApiResult.Failure -> state.update { it.copy(loading = false, failed = true) }
             }
         }
@@ -117,16 +125,22 @@ constructor(private val api: RequestsApi, private val tokens: TokenStore) : View
         state.update { it.copy(busy = true, answered = null) }
         viewModelScope.launch {
             val out =
-                when (val r = api.answerCount(count.stopId, accept, UUID.randomUUID().toString())) {
+                when (val r = api.answerCount(count.stopId, accept, count.code, UUID.randomUUID().toString())) {
                     is ApiResult.Ok -> if (accept) CountAnswer.Confirmed else CountAnswer.Refused
 
                     is ApiResult.Failure ->
                         when {
                             r.error == ApiError.Offline || r.error == ApiError.Timeout -> CountAnswer.Offline
                             (r.error as? ApiError.Http)?.code in setOf("not_waiting", "stop_closed") -> CountAnswer.Closed
+                            (r.error as? ApiError.Http)?.code == "count_changed" -> CountAnswer.Changed
                             else -> CountAnswer.Failed
                         }
                 }
+            if (out == CountAnswer.Changed) {
+                state.update { it.copy(busy = false, answered = out) }
+                load()
+                return@launch
+            }
             state.update {
                 it.copy(
                     busy = false,
@@ -316,6 +330,13 @@ private fun Answered(a: CountAnswer) {
             RubberStamp(stringResource(R.string.count_stamp_no), StampTone.Refused, land = true)
             Text(stringResource(R.string.count_refused), style = MaterialTheme.typography.titleMedium)
         }
+
+        CountAnswer.Changed -> StatusTag(
+            stringResource(R.string.count_changed),
+            TagTone.Warning,
+            DsR.drawable.sb_ic_sync,
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        )
 
         CountAnswer.Closed -> StatusTag(
             stringResource(R.string.count_closed),

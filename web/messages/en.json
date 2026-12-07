@@ -526,6 +526,7 @@
       "owner_refused": "Owner said the count was not right",
       "other": "Couldn't finish this stop"
     },
+    "countShort": "Took {got} of {sent} × {name}: flagged for the office",
     "exceptionsTitle": "Exceptions",
     "exceptionLine": "{shop}: {reason}, {time}",
     "exceptionAfter": "{moved, plural, =0 {No moves go} one {# move goes} other {# moves go}} on the {date} van; {cancelled, plural, =0 {none cancelled} one {# cancelled, it would expire first} other {# cancelled, they would expire first}}",

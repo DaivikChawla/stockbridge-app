@@ -165,4 +165,7 @@
     <string name="rt_day_end_waiting">%1$d still waiting to send. Keep the app open on a network.</string>
     <string name="rt_day_end_failed">%1$d not sent: the route changed. Count those stops again.</string>
     <string name="rt_held_title">The pick-up at %1$s was not done, so there is nothing to drop here today.</string>
+    <string name="rt_stamp_saved">Saved</string>
+    <string name="rt_queued_title">Count saved on this phone</string>
+    <string name="rt_queued_body">It sends by itself when the phone is back online. Then the owner can confirm it, or read you the code.</string>
 </resources>

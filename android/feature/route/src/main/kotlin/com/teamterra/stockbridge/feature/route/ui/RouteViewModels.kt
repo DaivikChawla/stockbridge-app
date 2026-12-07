@@ -15,6 +15,7 @@ import com.teamterra.stockbridge.feature.onboarding.SignInPhase
 import com.teamterra.stockbridge.feature.onboarding.SignInUi
 import com.teamterra.stockbridge.feature.onboarding.normalisePhone
 import com.teamterra.stockbridge.feature.onboarding.toSignIn
+import com.teamterra.stockbridge.feature.route.data.RouteApi
 import com.teamterra.stockbridge.feature.route.data.RouteRepository
 import com.teamterra.stockbridge.feature.route.data.RouteState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -41,7 +42,9 @@ data class RouteUi(
     val refreshing: Boolean = false,
     /** This route's writes still in the outbox, and those the server refused (for the day-end check). */
     val outboxWaiting: Int = 0,
-    val outboxFailed: Int = 0
+    val outboxFailed: Int = 0,
+    /** Stops whose count is saved on this phone and not sent yet: no code to ask for, and no second count. */
+    val queuedStops: Set<String> = emptySet()
 ) {
     /** The visit the map and the sheet focus: the one picked, else the stop to go to now. */
     val focusKey: String? get() = selectedKey?.takeIf { k -> route.day?.visit(k) != null } ?: route.day?.current?.key
@@ -64,7 +67,8 @@ constructor(
         combine(combineUi(repo.state, selected, realtime.state, network.isOnline, refreshing), repo.outboxRows()) { ui, rows ->
             ui.copy(
                 outboxWaiting = rows.count { it.state == OutboxState.Pending },
-                outboxFailed = rows.count { it.state == OutboxState.Failed || it.state == OutboxState.Rejected }
+                outboxFailed = rows.count { it.state == OutboxState.Failed || it.state == OutboxState.Rejected },
+                queuedStops = rows.filter { it.state == OutboxState.Pending }.mapNotNull { RouteApi.stopOfCountPath(it.path) }.toSet()
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), RouteUi())
 

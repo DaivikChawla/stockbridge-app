@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,8 +72,11 @@ fun StopScreen(visitKey: String, onBack: () -> Unit, vm: RouteViewModel = hiltVi
     // The leg this screen was opened on, kept across re-plans (a rebuild gives the stop a new id and maybe a new key).
     var leg by rememberSaveable(visitKey) { mutableStateOf<List<String>?>(null) }
     val first = day?.visit(visitKey)
-    if (leg == null && first != null) leg = listOf(first.action.name) + first.moveIds.sorted()
+    LaunchedEffect(first != null) {
+        if (leg == null && first != null) leg = listOf(first.action.name) + first.moveIds.sorted()
+    }
     val visit = leg?.let { l -> day?.follow(StopAction.valueOf(l.first()), l.drop(1).toSet()) } ?: first.takeIf { leg == null }
+    LaunchedEffect(visit?.moveIds) { visit?.let { hand.onLeg(it.moveIds) } }
     val noApp = stringResource(R.string.rt_no_maps_app, visit?.address.orEmpty())
     StopContent(
         ui = ui,
@@ -109,7 +113,7 @@ fun StopContent(
     val openedOpen = remember(visit?.stopId == null) { visit?.progress != StopProgress.Done }
     // Held while the route is being replaced: these counts may already be wrong.
     val enabled = ui.route.actionable && !hand.busy
-    val phase = visit?.let { phaseOf(it, hand) }
+    val phase = visit?.let { phaseOf(it, hand, queued = it.stopId in ui.queuedStops) }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { SbTopBar(visit?.let { stringResource(R.string.rt_stop_title, it.number) } ?: "", onBack = onBack) },
@@ -140,7 +144,8 @@ fun StopContent(
                             confirms = true
                         )
 
-                    StopPhase.Over -> StockbridgeButton(stringResource(R.string.rt_back_to_route), onBack, mod, kind = ButtonKind.Tonal)
+                    StopPhase.Queued, StopPhase.Over ->
+                        StockbridgeButton(stringResource(R.string.rt_back_to_route), onBack, mod, kind = ButtonKind.Tonal)
                 }
             }
         }
@@ -160,6 +165,7 @@ fun StopContent(
                     StopHeader(visit, onNavigate.takeIf { phase != StopPhase.Over && ui.route.actionable })
                     when (phase) {
                         StopPhase.Count -> CountForm(visit, hand, enabled, actions)
+                        StopPhase.Queued -> QueuedCount(visit)
                         StopPhase.Waiting -> WaitingForOwner(visit, hand, enabled, actions)
                         StopPhase.Over -> StopOutcome(visit, land = openedOpen)
                     }
@@ -167,7 +173,7 @@ fun StopContent(
                     if (phase == StopPhase.Waiting) {
                         StockbridgeButton(stringResource(R.string.rt_count_again), onCountAgain, kind = ButtonKind.Text, enabled = enabled)
                     }
-                    if (phase != StopPhase.Over) {
+                    if (phase == StopPhase.Count || phase == StopPhase.Waiting) {
                         StockbridgeButton(
                             stringResource(R.string.rt_problem),
                             { problem = true },
@@ -203,12 +209,16 @@ fun StopContent(
 }
 
 /** Where the hand-over stands at this stop. */
-enum class StopPhase { Count, Waiting, Over }
+enum class StopPhase { Count, Queued, Waiting, Over }
 
-fun phaseOf(visit: Visit, hand: HandOverUi): StopPhase = when {
+fun phaseOf(visit: Visit, hand: HandOverUi, queued: Boolean = false): StopPhase = when {
     visit.progress == StopProgress.Done || visit.progress == StopProgress.Skipped || visit.progress == StopProgress.Retry -> StopPhase.Over
+
     visit.awaitingOwner && !hand.recount -> StopPhase.Waiting
-    hand.result == HandOver.Saved -> StopPhase.Waiting
+
+    // Saved on this phone, not sent: the owner has no code yet, and a second count would only replace it.
+    queued || hand.result == HandOver.Saved -> StopPhase.Queued
+
     else -> StopPhase.Count
 }
 

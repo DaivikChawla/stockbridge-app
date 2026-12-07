@@ -112,9 +112,13 @@ private fun MainShell(shell: ShellViewModel, link: DeepLink?, onLinkOpened: () -
             val open =
                 when (l.kind) {
                     DeepLink.Kind.Offer -> top?.destination?.hasRoute<OfferDetail>() == true && top.toRoute<OfferDetail>().requestId == l.id
+
                     DeepLink.Kind.Bill -> top?.destination?.hasRoute<BillDetail>() == true && top.toRoute<BillDetail>().saleId == l.id
+
                     DeepLink.Kind.Stock -> false
-                    DeepLink.Kind.Count -> top?.destination?.hasRoute<Counts>() == true
+
+                    // Always opened fresh, so a new count is read even when the screen is already up.
+                    DeepLink.Kind.Count -> false
                 }
             if (!open) {
                 when (l.kind) {
@@ -122,7 +126,7 @@ private fun MainShell(shell: ShellViewModel, link: DeepLink?, onLinkOpened: () -
 
                     DeepLink.Kind.Bill -> nav.navigate(BillDetail(l.id))
 
-                    DeepLink.Kind.Count -> nav.navigate(Counts)
+                    DeepLink.Kind.Count -> nav.navigate(Counts) { popUpTo<Counts> { inclusive = true } }
 
                     DeepLink.Kind.Stock -> {
                         links.showExpiring()

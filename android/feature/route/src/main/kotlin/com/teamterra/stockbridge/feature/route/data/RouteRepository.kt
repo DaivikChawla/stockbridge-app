@@ -351,7 +351,7 @@ class RouteRepository(
         val key = UUID.randomUUID().toString()
         return when (val r = api.count(visit.stopId, body, key)) {
             is ApiResult.Ok -> {
-                scope.launch { refresh() }
+                refresh() // before the answer, so the screen never shows the old phase with its button on
                 HandOver.Sent
             }
 
@@ -380,7 +380,7 @@ class RouteRepository(
         if (!actionable()) return HandOver.Stale
         return when (val r = api.ownerCode(visit.stopId, code, UUID.randomUUID().toString())) {
             is ApiResult.Ok -> {
-                scope.launch { refresh() }
+                refresh() // before the answer, so the screen never shows the old phase with its button on
                 HandOver.Sent
             }
 
@@ -393,7 +393,7 @@ class RouteRepository(
         if (!actionable()) return HandOver.Stale
         return when (val r = api.fail(visit.stopId, reason, UUID.randomUUID().toString())) {
             is ApiResult.Ok -> {
-                scope.launch { refresh() }
+                refresh() // before the answer, so the screen never shows the old phase with its button on
                 HandOver.Failed(r.value.awaitingOwners, r.value.nextVisitOn)
             }
 

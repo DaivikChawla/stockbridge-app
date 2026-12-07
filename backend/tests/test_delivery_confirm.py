@@ -176,6 +176,12 @@ async def test_counting_again_replaces_the_count_and_its_code(seeded, client, lo
     assert len(waiting) == 1 and waiting[0]["lines"][0]["counted_qty"] == max(0, item["qty"] - 1)
     if waiting[0]["code"] == first:  # the codes are 4 digits: a clash is possible, but the old rows are gone
         assert handoff.owner_code([d for d in rows if d.status == "superseded"]) == first
+    # The owner's tap carries the code their screen showed: a tap on the old count is refused, not applied.
+    if waiting[0]["code"] != first:
+        r = await _answer(client, login, stop, code=first)
+        assert r.status_code == 409 and r.json()["code"] == "count_changed"
+    r = await _answer(client, login, stop, code=waiting[0]["code"])
+    assert r.status_code == 200 and r.json()["status"] == "done"
 
 
 async def test_a_short_pick_up_re_plans_the_drop_to_what_was_picked(seeded, client, login):
@@ -319,3 +325,20 @@ async def test_both_yeses_put_only_the_drop_on_the_new_van(seeded, client, login
     mine = [st for st in stops if any(i["move_id"] == item["move_id"] for i in st.items)]
     assert [(st.action, st.status) for st in mine] == [("drop", "pending")]
     assert mine[0].items[0]["qty"] == item["qty"]
+
+
+async def test_a_pick_up_count_waits_while_its_drop_is_being_rescheduled(seeded, client, login):
+    plan = await _day(client, login)
+    stop = _first(plan, "pick_up")
+    item = stop["items"][0]
+    assert (await _count(client, login, plan, stop)).status_code == 200
+    # The drop fails before the pick-up's owner answered: the move's new van day goes to both owners (task c3).
+    drop = _drop_of(plan, item["move_id"])
+    r = await client.post(f"/v1/stops/{drop['id']}/fail", headers={**await login(DRIVER), "Idempotency-Key": str(uuid.uuid4())},
+                          json={"reason": "shop_closed"})
+    assert r.status_code == 200, r.text
+    if (await _move(item["move_id"])).pending_run_on is None:
+        return  # the move could not sell in time on a later day and was cancelled instead: nothing left to confirm
+    r = await _answer(client, login, stop)
+    assert r.status_code == 409 and r.json()["code"] == "move_rescheduling"
+    assert (await _move(item["move_id"])).status == "approved"

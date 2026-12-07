@@ -149,4 +149,5 @@
     <string name="count_none_body">When the driver counts stock at your shop, it shows here for your yes.</string>
     <string name="count_error_title">Couldn\'t load the count</string>
     <string name="count_error_body">Check the connection and try again.</string>
+    <string name="count_changed">The driver counted again. Check the new count below.</string>
 </resources>

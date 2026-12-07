@@ -47,12 +47,15 @@ class RequestsApi(private val client: HttpClient, private val endpoint: ApiEndpo
     /** The driver's counts at this shop waiting for the owner's tap, with the code to read out (task 26). */
     suspend fun waitingCounts(shopId: String): ApiResult<WaitingCountPage> = safeApiCall { client.get(url("/shops/$shopId/deliveries")) }
 
-    /** The owner's Confirm or Not right on a count. Sent now, never queued: the driver is waiting at the door. */
-    suspend fun answerCount(stopId: String, accept: Boolean, key: String): ApiResult<StopOwnerAnswerOut> = safeApiCall {
+    /**
+     * The owner's Confirm or Not right on a count, with the code the screen showed so the answer is tied to that count
+     * (409 `count_changed` after a recount). Sent now, never queued: the driver is waiting at the door.
+     */
+    suspend fun answerCount(stopId: String, accept: Boolean, code: String, key: String): ApiResult<StopOwnerAnswerOut> = safeApiCall {
         client.post(url("/stops/$stopId/owner-answer")) {
             header("Idempotency-Key", key)
             contentType(ContentType.Application.Json)
-            setBody(StopOwnerAnswer(accept = accept))
+            setBody(StopOwnerAnswer(accept = accept, code = code))
         }
     }
 

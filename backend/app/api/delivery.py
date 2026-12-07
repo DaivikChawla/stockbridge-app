@@ -121,14 +121,16 @@ async def delivery_plan(route_id: uuid.UUID, run_on: date | None = None,
 
 # Wrong codes per stop: 5 per 10 minutes, in process (one API instance, ADR-010), like the sign-in limiter.
 _CODE_WINDOW_S, _CODE_MAX = 600, 5
-_wrong_codes: dict[uuid.UUID, deque[float]] = defaultdict(deque)
+_wrong_codes: dict[tuple[uuid.UUID, uuid.UUID, str], deque[float]] = defaultdict(deque)
 
 
-def _code_tries_left(stop_id: uuid.UUID, record: bool) -> None:
+def _code_tries_left(leg: tuple[uuid.UUID, uuid.UUID, str], record: bool) -> None:
+    """Wrong codes per hand-over (route, shop, action): the same door keeps its count through re-plans and recounts.
+    Checked and recorded under the route lock, so parallel guesses can't slip past the limit."""
     now = time.monotonic()
     for k in [k for k, q in _wrong_codes.items() if not q or now - q[-1] > _CODE_WINDOW_S]:
         del _wrong_codes[k]
-    q = _wrong_codes[stop_id]
+    q = _wrong_codes[leg]
     while q and now - q[0] > _CODE_WINDOW_S:
         q.popleft()
     if len(q) >= _CODE_MAX:
@@ -219,8 +221,7 @@ async def answer_stop_count(stop_id: uuid.UUID, body: StopOwnerAnswer, request: 
     if p.role == OWNER:
         if stop.shop_id not in p.shop_ids:
             raise not_found("stop")
-        if body.code is not None:
-            raise ApiError(422, "code_not_needed", "The owner taps; the code is for the driver")
+        # The code the owner's screen showed, when sent, ties the tap to that count: a recount meanwhile is 409.
     elif p.role == DRIVER:
         await get_route(p, rp.route_id)
         if rp.driver_user_id != p.user.id:
@@ -229,7 +230,6 @@ async def answer_stop_count(stop_id: uuid.UUID, body: StopOwnerAnswer, request: 
             raise ApiError(422, "use_fail", "Report a refusal as a failed stop (owner_refused)")
         if body.code is None:
             raise ApiError(422, "code_required", "Type the code the owner reads out")
-        _code_tries_left(stop_id, record=False)
         by_code = True
     else:
         raise forbidden()
@@ -241,8 +241,14 @@ async def answer_stop_count(stop_id: uuid.UUID, body: StopOwnerAnswer, request: 
         rows = await handoff.leg_deliveries(s, handoff.legs(fresh), fresh.action, lock=True)
         if not rows:
             raise ApiError(409, "not_waiting", "No count is waiting for an answer here")
-        if by_code and body.code != handoff.owner_code(rows):
-            raise ApiError(422, "wrong_code", "That code is not right", "Ask the owner to read it again.")
+        if by_code:
+            door = (route.id, fresh.shop_id, fresh.action)
+            _code_tries_left(door, record=False)
+            if body.code != handoff.owner_code(rows):
+                _code_tries_left(door, record=True)
+                raise ApiError(422, "wrong_code", "That code is not right", "Ask the owner to read it again.")
+        elif body.code is not None and body.code != handoff.owner_code(rows):
+            raise ApiError(409, "count_changed", "The driver counted again", "Check the new count before you answer.")
         ctx = Ctx(session=s, route=route, now=utcnow(), actor=p.id)
         if body.accept:
             res = await handoff.confirm(ctx, fresh, rp, rows, None if by_code else p.id, by_code)
@@ -251,12 +257,7 @@ async def answer_stop_count(stop_id: uuid.UUID, body: StopOwnerAnswer, request: 
         return StopOwnerAnswerOut(stop_id=fresh.id, status="retry",
                                   awaiting_owners=bool(res["staged"] or res["waiting"])), ctx.drafts
 
-    try:
-        out = await route_write(request, p, rp.route_id, mutate, idem)
-    except ApiError as e:
-        if e.problem.code == "wrong_code":
-            _code_tries_left(stop_id, record=True)
-        raise
+    out = await route_write(request, p, rp.route_id, mutate, idem)
     worker.wake(request.app.state)
     return out
 

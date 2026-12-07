@@ -27,7 +27,8 @@ data class HandOverUi(
     val recount: Boolean = false,
     val result: HandOver? = null
 ) {
-    fun count(moveId: String, planned: Int): Int = counts[moveId] ?: planned
+    /** What was typed, never above the planned number (a re-plan can lower it while the screen is open). */
+    fun count(moveId: String, planned: Int): Int = (counts[moveId] ?: planned).coerceIn(0, planned)
 
     /** The code is four digits. */
     val codeReady: Boolean get() = code.length == CODE_LENGTH && code.all(Char::isDigit)
@@ -64,6 +65,14 @@ constructor(private val repo: RouteRepository) :
     }
 
     fun countAgain() = state.update { it.copy(recount = true, result = null, code = "") }
+
+    private var leg: Set<String>? = null
+
+    /** A re-plan changed the moves at this stop: the batch tick was for the old ones, so it is asked again. */
+    fun onLeg(moveIds: Set<String>) {
+        if (leg != null && leg != moveIds) state.update { it.copy(batchChecked = false) }
+        leg = moveIds
+    }
 
     fun dismissResult() = state.update { it.copy(result = null) }
 
