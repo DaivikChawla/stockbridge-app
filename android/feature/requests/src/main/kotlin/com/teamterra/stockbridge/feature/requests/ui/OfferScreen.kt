@@ -175,10 +175,13 @@ private fun ReadyOffer(ui: OfferUi.Ready, result: AnswerResult?, actions: OfferA
     when {
         answered != null -> AnsweredBlock(o, ui.local, actions.onBack)
 
-        o.status == OfferStatus.Withdrawn || o.status == OfferStatus.Expired || result == AnswerResult.Closed ->
+        // Past its known deadline the offer can't be answered, even before the server marks it expired (#68).
+        o.status == OfferStatus.Withdrawn || o.status == OfferStatus.Expired || result == AnswerResult.Closed || o.pastDeadline() ->
             ErrorState(
                 stringResource(R.string.offer_closed_title),
-                stringResource(if (o.status == OfferStatus.Expired) R.string.offer_expired_body else R.string.offer_closed_body)
+                stringResource(
+                    if (o.status == OfferStatus.Expired || o.pastDeadline()) R.string.offer_expired_body else R.string.offer_closed_body
+                )
             )
 
         !ui.canAnswer -> Text(stringResource(R.string.offer_owner_only), style = MaterialTheme.typography.bodyLarge)

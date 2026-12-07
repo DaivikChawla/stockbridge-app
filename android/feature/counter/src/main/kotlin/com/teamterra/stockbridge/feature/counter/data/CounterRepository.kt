@@ -365,8 +365,8 @@ class CounterRepository(
 
     /**
      * For a mic that is already open (the service's timer) and for words already heard: a read younger than
-     * [CONSENT_FRESH_MS] is trusted, else the server is asked again. If the server can't be reached, a grant verified
-     * within [CONSENT_GRACE_MS] still counts; after that it fails closed. A read that says off clears the grant at once.
+     * [CONSENT_FRESH_MS] is trusted, else the server is asked again. If the server can't be reached, it fails closed at
+     * once (task 24: no 2-minute grace for an open mic). A read that says off clears the grant at once.
      * Never used to read an alert or to open the mic: those use [confirmNow].
      */
     private suspend fun verify(shop: String, kind: ConsentKind): Boolean {
@@ -381,7 +381,7 @@ class CounterRepository(
             synchronized(verifiedAt) { if (live) verifiedAt[key] = clock() else verifiedAt.remove(key) }
             return live
         }
-        return last != null && now - last <= CONSENT_GRACE_MS && held
+        return false
     }
 
     // ---------------------------------------------------------------- speech
@@ -1123,7 +1123,6 @@ class CounterRepository(
         private const val PRUNE_MS = 30_000L
         private const val HELD_RETRY_MS = 5_000L
         private const val CONSENT_FRESH_MS = 30_000L
-        private const val CONSENT_GRACE_MS = 120_000L
         private const val GATE_TIMEOUT_MS = 5_000L
         private const val MAX_HELD = 8
 

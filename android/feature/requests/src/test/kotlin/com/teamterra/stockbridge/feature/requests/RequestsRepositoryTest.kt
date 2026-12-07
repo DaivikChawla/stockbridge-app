@@ -497,4 +497,15 @@ class RequestsRepositoryTest {
         assertEquals(AnswerResult.Saved, repo.answer(owner, offer, 12))
         assertTrue(dao.rows.value.single().bodyJson.contains("\"accepted_qty\":12"))
     }
+
+    @Test
+    fun anOfferPastItsDeadlineIsNotAnswered() = runTest {
+        server["r1"] = request("r1")
+        val repo = repository()
+        runCurrent()
+        val offer = repo.state().offers.getValue("r1").copy(expiresAt = java.time.Instant.EPOCH) // the test clock starts at 0
+        assertTrue(offer.pastDeadline())
+        assertEquals(AnswerResult.Closed, repo.answer(owner, offer, 12))
+        assertTrue(dao.rows.value.isEmpty())
+    }
 }

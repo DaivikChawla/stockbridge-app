@@ -339,6 +339,20 @@ class CounterRepositoryTest {
         assertTrue(repo.state.value.outcome is Outcome.Queued)
     }
 
+    /** Task 24 (#65): an open mic's re-check has no grace: past the fresh window with no answer, it stops. */
+    @Test
+    fun anOpenMicStopsOnceTheFreshReadIsOldAndTheServerCantAnswer() = runTest {
+        val consents = Consents(live = true)
+        val repo = repository(consents)
+        runCurrent()
+        assertTrue(repo.micVerified())
+        consents.unreachable = true
+        advanceTimeBy(10_000)
+        assertTrue("a read younger than 30 s still counts", repo.micVerified())
+        advanceTimeBy(25_000)
+        assertFalse("no 2-minute grace", repo.micVerified())
+    }
+
     @Test
     fun anAlertIsNeverReadOnACachedGrantWhenTheServerCantBeReached() = runTest {
         val consents = Consents(live = true)

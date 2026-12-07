@@ -105,6 +105,9 @@ data class Offer(
         else -> unitPricePaise * n
     }
 
+    /** The answer's deadline has passed (task 24): Approve is not offered, whatever the cached status says. */
+    fun pastDeadline(now: Instant = Instant.now()): Boolean = expiresAt?.let { !now.isBefore(it) } == true
+
     /** Packs this shop will sell before the expiry at its own pace (a receiver only), or null when not known. */
     fun sellsBeforeExpiry(today: LocalDate): Int? {
         val rate = weeklySales ?: return null
