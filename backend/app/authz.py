@@ -122,3 +122,12 @@ async def get_route(p: Principal, route_id: uuid.UUID) -> Route:
     if p.role in OFFICE or (p.role == DRIVER and route.id in p.route_ids):
         return route
     raise not_found("route")
+
+
+# The namespace of the stand-in lot id a shop sees for another shop's lot (minimal data, task 24b).
+LOT_STAND_IN = uuid.UUID("5f1c2e0a-24b0-4d6e-9a3c-7b8e1d2f4a60")
+
+
+def lot_stand_in(holder_id: uuid.UUID) -> uuid.UUID:
+    """A stable id in place of another shop's lot, per request or document, so it can't be matched across them."""
+    return uuid.uuid5(LOT_STAND_IN, str(holder_id))

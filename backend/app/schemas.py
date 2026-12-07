@@ -488,7 +488,8 @@ class ManualSaleIn(BaseModel):
         Field(None, description="Cash only: the customer took it on credit. The bill and its khata entry are "
               "made together")
     typed: bool = Field(False, description="`text` was typed in the demo tools, not spoken. Only a Simulated demo "
-                                           "bill may skip the microphone consent, and only with this set (task 24)")
+                                           "bill may skip the microphone consent, and only with this set and words that are one of the "
+                                           "server's own demo lines (task 24b); any other words need the consent")
 
 
 class SaleAnswer(BaseModel):

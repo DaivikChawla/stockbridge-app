@@ -68,10 +68,13 @@ async def load_catalogue(session: AsyncSession, distributor_id: uuid.UUID) -> Ca
     return from_rows(rows)
 
 
+async def consent_live(session: AsyncSession, shop_id: uuid.UUID, kind: str) -> bool:
+    return (await session.exec(select(Consent.id).where(Consent.shop_id == shop_id, Consent.kind == kind,
+                                                        col(Consent.revoked_at).is_(None)))).first() is not None
+
+
 async def require_consent(session: AsyncSession, shop_id: uuid.UUID, kind: str) -> None:
-    live = (await session.exec(select(Consent.id).where(Consent.shop_id == shop_id, Consent.kind == kind,
-                                                        col(Consent.revoked_at).is_(None)))).first()
-    if live is None:
+    if not await consent_live(session, shop_id, kind):
         raise ApiError(403, "consent_missing", f"The shop has not given {kind.replace('_', ' ')} consent")
 
 
@@ -326,7 +329,13 @@ async def retry_waiting_payments(p: Principal, shop: Shop, route: Route, cat: Ca
     pays = (await session.exec(select(PaymentEvent).where(PaymentEvent.shop_id == shop.id,
                                                           PaymentEvent.created_at >= now - LATE_WINDOW)
                                .order_by(PaymentEvent.created_at))).all()
+    alerts = None
     for pay in pays:
+        if pay.upi_app != "simulated":  # a real alert is used only while the alerts consent is live (task 24b)
+            if alerts is None:
+                alerts = await consent_live(session, shop.id, "notification_access")
+            if not alerts:
+                continue
         sale = await session.get(Sale, pay.sale_id) if pay.sale_id else None
         q = (sale.question or {}) if sale is not None else {}
         if sale is not None and not (sale.status == "flagged" and sale.mode == "auto"

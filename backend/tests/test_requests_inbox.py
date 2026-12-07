@@ -123,3 +123,45 @@ async def test_an_offer_past_its_deadline_is_closed_to_a_late_tap(seeded, client
     owner = await login(await h.owner_phone_of(take.shop_id))
     r = await client.post(f"/v1/requests/{take.id}/answer", headers=owner, json={"accepted_qty": take.qty})
     assert r.status_code == 409 and r.json()["code"] == "request_closed"
+
+
+async def test_a_take_never_carries_the_givers_lot_id_to_the_receiver(seeded, client, login):
+    """Task 24b (minimal data): the receiving shop gets a stable stand-in for the giver's lot, never its id; a give
+    keeps its own lot id; the office still sees the real one."""
+    cid = await h.start(client, login)
+    pending = await h.pending(cid)
+    take = next(r for r in pending if r.kind == "take")
+    give = next(r for r in pending if r.kind == "give")
+    owner = await login(await h.owner_phone_of(take.shop_id))
+    one = (await client.get(f"/v1/requests/{take.id}", headers=owner)).json()
+    listed = next(r for r in (await client.get(f"/v1/shops/{take.shop_id}/requests", headers=owner)).json()["items"]
+                  if r["id"] == str(take.id))
+    assert one["lot_id"] != str(take.lot_id) and listed["lot_id"] == one["lot_id"]
+    giver = await login(await h.owner_phone_of(give.shop_id))
+    assert (await client.get(f"/v1/requests/{give.id}", headers=giver)).json()["lot_id"] == str(give.lot_id)
+    office = (await client.get(f"/v1/requests/{take.id}", headers=await login(ADMIN))).json()
+    assert office["lot_id"] == str(take.lot_id)
+
+
+async def test_a_receivers_documents_never_carry_the_givers_lot_id(seeded, client, login):
+    """Task 24b: a document a shop can read names another shop's lot only by a stand-in; the office sees the lot."""
+    from app.models.tables import Document, Lot
+
+    async with sessionmaker()() as s:
+        lot = (await s.exec(select(Lot))).first()
+        other = await s.get(Lot, lot.id)
+        doc = (await s.exec(select(Document).where(Document.lot_id == other.id))).first()
+    if doc is None:  # no draft yet: run a cycle to a committed move
+        cid = await h.start(client, login)
+        for r in await h.pending(cid):
+            await h.answer(client, login, r, r.qty)
+        async with sessionmaker()() as s:
+            doc = (await s.exec(select(Document).where(Document.counterparty_shop_id.is_not(None)))).first()  # type: ignore[union-attr]
+            lot = await s.get(Lot, doc.lot_id)
+    viewer = doc.shop_id if doc.shop_id != lot.shop_id else doc.counterparty_shop_id
+    if viewer is None:
+        pytest.skip("no document with a counterparty in this seed")
+    owner = await login(await h.owner_phone_of(viewer))
+    seen = (await client.get(f"/v1/documents/{doc.id}", headers=owner)).json()
+    assert seen["lot_id"] != str(lot.id)
+    assert (await client.get(f"/v1/documents/{doc.id}", headers=await login(ADMIN))).json()["lot_id"] == str(lot.id)

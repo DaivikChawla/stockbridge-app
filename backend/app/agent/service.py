@@ -464,8 +464,10 @@ def request_payload(r: Request, reason: str | None = None) -> dict:
     out = {"request_id": str(r.id), "shop_id": str(r.shop_id), "kind": r.kind, "qty": r.qty, "status": r.status,
            "unit_price_paise": r.unit_price_paise, "message_key": r.message_key,
            "message_params": shown_params(r.kind, r.message_params),
-           "expires_at": r.expires_at.isoformat(), "lot_id": str(r.lot_id),
+           "expires_at": r.expires_at.isoformat(),
            "move_id": str(r.move_id) if r.move_id else None, "cancel_reason": r.cancel_reason}
+    if r.kind == "give":  # a give's lot is the asked shop's own; any other shop's lot never reaches it (task 24b)
+        out["lot_id"] = str(r.lot_id)
     if reason:
         out["reason"] = reason
     return out

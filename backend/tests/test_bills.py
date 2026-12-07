@@ -356,5 +356,33 @@ async def test_only_typed_demo_words_skip_the_microphone_consent(client, login, 
             "upi_app": "simulated", "notification_hash": "typed-words-hash-0024"}
     spoken = await client.post("/v1/sales", headers=h, json=body)
     assert spoken.status_code == 403 and spoken.json()["code"] == "consent_missing"
+    # Task 24b: the client's `typed` flag alone is not proof; only the server's own demo lines skip the consent.
     typed = await client.post("/v1/sales", headers=h, json={**body, "typed": True})
-    assert typed.status_code == 201
+    assert typed.status_code == 403 and typed.json()["code"] == "consent_missing"
+    fixture = {**body, "text": "Do Maggi aur ek Lays!", "paid_paise": 3800, "notification_hash": "typed-words-hash-0025"}
+    assert (await client.post("/v1/sales", headers=h, json=fixture)).status_code == 403  # not marked typed
+    assert (await client.post("/v1/sales", headers=h, json={**fixture, "typed": True})).status_code == 201
+
+
+async def test_a_spoken_replay_after_the_mic_consent_is_withdrawn_during_parsing_is_refused(client, login, seeded,
+                                                                                         monkeypatch):
+    """Task 24b: the consent is checked before the words are parsed; a replay of a stored spoken bill waits for the
+    guard under the route lock, so a withdrawal during the parse is seen and the stored bill is not returned."""
+    from app import capture_flow as cf
+
+    h = await login(SHARMA_OWNER)
+    key = {"Idempotency-Key": str(uuid.uuid4())}
+    body = {"shop_id": str(SHARMA), "text": "ek lays", "payment_source": "cash", "owner_confirmed": True}
+    assert (await client.post("/v1/sales", headers={**h, **key}, json=body)).status_code == 201
+    real = cf.parse_text
+
+    async def withdraw_then_parse(text, cat):
+        async with sessionmaker()() as s:
+            await s.exec(update(Consent).where(Consent.shop_id == SHARMA, Consent.kind == "microphone")  # type: ignore[call-overload]
+                         .values(revoked_at=datetime.now(UTC)))
+            await s.commit()
+        return await real(text, cat)
+
+    monkeypatch.setattr(cf, "parse_text", withdraw_then_parse)
+    again = await client.post("/v1/sales", headers={**h, **key}, json=body)
+    assert again.status_code == 403 and again.json()["code"] == "consent_missing"

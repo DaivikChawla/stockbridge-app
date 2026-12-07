@@ -35,6 +35,7 @@ from app.schemas import (
     SaleAnswer,
     SaleOut,
 )
+from app.seed.demo_data import demo_line, is_demo_typed
 from app.writes import EventDraft, IdempotencyKey, begin_idempotent, body_hash, route_write
 from capture import checksum, upi
 from capture.capture import Line
@@ -117,7 +118,10 @@ async def add_heard(conn: HTTPConnection, p: Principal, shop: Shop, text: str, u
                        sale=await sale_out(p, sale) if sale is not None else None, timings_ms=timings)
         return out, events
 
-    out = await route_write(conn, p, shop.route_id, mutate, idem)  # type: ignore[arg-type]
+    async def mic_now() -> None:  # a consent withdrawn while the words were parsed stops the write and any replay
+        await cf.require_consent(p.session, shop.id, "microphone")
+
+    out = await route_write(conn, p, shop.route_id, mutate, idem, guard=mic_now)  # type: ignore[arg-type]
     out.timings_ms["total_ms"] = _ms(t0)
     cf.log_latency("heard", shop.id, out.timings_ms)
     return out
@@ -130,7 +134,8 @@ async def post_heard(request: Request, shop_id: uuid.UUID, body: HeardIn, idempo
     """Auto mode, device path: a final result from the phone's on-device speech recognizer. Free; the default.
     Parsed against this shop's catalogue; if a payment is waiting for these words, its bill closes now."""
     shop = await counter_shop(p, shop_id)
-    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
+    # A replay is returned only after the microphone consent is checked under the route lock (task 24b).
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()), early=False)
     return await add_heard(request, p, shop, body.text, body.utterance_id, idem=idem)
 
 
@@ -190,7 +195,8 @@ async def payment_notification(request: Request, body: PaymentIn, idempotency_ke
     if amount is None or app_name is None:
         raise ApiError(422, "payment_unreadable", "Send amount_paise and upi_app, or the notification text")
     digest = body.notification_hash or cf.notification_hash(app_name, amount, ref, body.posted_at)
-    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
+    # A replay is returned only after the alerts consent is checked again under the route lock (task 24b).
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()), early=False)
     cat = await cf.load_catalogue(p.session, p.distributor_id)
 
     async def mutate(route: Route) -> tuple[PaymentOut, list[EventDraft]]:
@@ -222,7 +228,10 @@ async def payment_notification(request: Request, body: PaymentIn, idempotency_ke
                           upi_app=app_name, sale=await sale_out(p, sale), simulated=simulated,
                           timings_ms=timings), events
 
-    out = await route_write(request, p, shop.route_id, mutate, idem)
+    async def alerts_now() -> None:
+        await cf.require_consent(p.session, shop.id, "notification_access")
+
+    out = await route_write(request, p, shop.route_id, mutate, idem, guard=alerts_now)
     out.timings_ms["total_ms"] = _ms(t0)
     cf.log_latency("payment", shop.id, out.timings_ms)
     return out
@@ -259,11 +268,14 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
         lines, parser = [Line(i.qty, [i.item_id], "") for i in body.items], "tiles"
     else:
         await p.session.commit()  # hold no pooled connection while the LLM thinks
-        parsed = await cf.parse_text(body.text or "", cat)
+        # Demo words that skipped the mic consent reach the parser as the server's own line, not the client's string.
+        words = demo_line(body.text or "") if not kinds and body.text is not None else body.text
+        parsed = await cf.parse_text(words or "", cat)
         lines, parser = parsed.lines, parsed.parser
-    # A bill that references a payment is replayed only after the consent guard, under the route lock (task 24):
-    # what the payment really is decides the consent, not the label on the request.
-    referenced = body.payment_id is not None or body.notification_hash is not None
+    # A bill that references a payment, or whose captured data needs a consent, is replayed only after the consent
+    # guard, under the route lock (tasks 24 and 24b): what the payment really is decides the consent, not the label on
+    # the request, and a consent withdrawn while the words were being parsed is seen before a stored bill returns.
+    referenced = body.payment_id is not None or body.notification_hash is not None or bool(kinds)
     # `typed` is left out of the digest when false, so an outbox retry written before task 24 keeps its digest.
     digest = body_hash(body.model_dump_json(exclude=None if body.typed else {"typed"}))
     idem = await begin_idempotent(p, request, idempotency_key, digest, early=not referenced)
@@ -325,11 +337,12 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
 
 def synthetic(body: ManualSaleIn, demo_mode: bool) -> bool:
     """The demo's typed words with a Simulated amount: demo mode, `simulated_upi`, no real UPI app named, no
-    reference to a stored payment, and any words marked `typed` (task 24: spoken words always need the microphone
-    consent, whatever the payment label). Nothing was captured, so no consent is needed. Anything else is real data.
+    reference to a stored payment, and any words marked `typed` and one of the server's own demo lines
+    (`DEMO_TYPED_LINES`, task 24b): the client's flag alone is never proof, and spoken words always need the microphone
+    consent, whatever the payment label. Nothing was captured, so no consent is needed. Anything else is real data.
     A `notification_hash` that names a real stored payment is still checked under the route lock."""
     return (demo_mode and body.payment_source == "simulated_upi" and body.upi_app in (None, "simulated")
-            and body.payment_id is None and (body.text is None or body.typed))
+            and body.payment_id is None and (body.text is None or (body.typed and is_demo_typed(body.text))))
 
 
 def new_payment_app(body: ManualSaleIn) -> str:

@@ -647,6 +647,19 @@ data class KhataHeard(
     @SerialName("noted_at") val notedAt: String? = null,
 )
 
+@Serializable
+data class KhataHeardSave(
+    /**
+     * e.g. 'Sharma ji 120 udhaar'
+     */
+    @SerialName("text") val text: String,
+    @SerialName("noted_at") val notedAt: String? = null,
+    /**
+     * What the app read back and the owner tapped to save (from `/khata/parse`). It must equal what the words say; otherwise 409 `read_back_required` and nothing is written (task 24b)
+     */
+    @SerialName("read_back") val readBack: KhataParsed? = null,
+)
+
 /**
  * What the owner said, read back before anything is written.
  */
@@ -723,7 +736,7 @@ data class ManualSaleIn(
      */
     @SerialName("khata_label") val khataLabel: String? = null,
     /**
-     * `text` was typed in the demo tools, not spoken. Only a Simulated demo bill may skip the microphone consent, and only with this set (task 24)
+     * `text` was typed in the demo tools, not spoken. Only a Simulated demo bill may skip the microphone consent, and only with this set and words that are one of the server's own demo lines (task 24b); any other words need the consent
      */
     @SerialName("typed") val typed: Boolean = false,
 )
@@ -1008,6 +1021,9 @@ data class RequestOut(
     @SerialName("id") val id: String,
     @SerialName("proposal_id") val proposalId: String,
     @SerialName("move_id") val moveId: String? = null,
+    /**
+     * The lot. A shop sees the real id only for its own lot; for another shop's lot (a take's lot is the giver's) it gets a stable stand-in id (task 24b)
+     */
     @SerialName("lot_id") val lotId: String,
     @SerialName("shop_id") val shopId: String,
     /**
