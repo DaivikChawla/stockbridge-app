@@ -5,6 +5,7 @@ cover the trace lines task 31 added and the list the dashboard reads.
 """
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -26,8 +27,14 @@ async def recoveries(client, login) -> list[dict]:
 async def test_a_sale_sent_late_from_the_outbox_is_a_recovery(seeded, client, login):
     h = await login(SHARMA_OWNER)
     made = (datetime.now(UTC) - timedelta(minutes=12)).isoformat()
-    r = await manual(client, h, [("tata_salt_1kg", 1)], paid=2800, client_created_at=made)
+    body = {"shop_id": str(SHARMA), "items": [{"item_id": "tata_salt_1kg", "qty": 1}], "payment_source": "upi",
+            "paid_paise": 2800, "client_created_at": made}
+    key = {**h, "Idempotency-Key": str(uuid.uuid4())}
+    r = await client.post("/v1/sales", headers=key, json=body)
     assert r.status_code == 201, r.text
+    # The outbox resends the row when the first answer was lost: the same bill, no second sale, no second line.
+    again = await client.post("/v1/sales", headers=key, json=body)
+    assert again.status_code in (200, 201) and again.json()["id"] == r.json()["id"], again.text
     # A sale made just now is not one.
     assert (await manual(client, h, [("lays_10", 1)], paid=1000)).status_code == 201
     items = await recoveries(client, login)
