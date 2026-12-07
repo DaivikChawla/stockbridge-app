@@ -215,7 +215,10 @@ class PushHandlersTest {
             DeepLink.parse("stockbridge", "shop", listOf("shop-1", "requests", "r1"))
         )
         assertEquals(DeepLink("shop-1", DeepLink.Kind.Bill, "s1"), DeepLink.parse("stockbridge", "shop", listOf("shop-1", "sales", "s1")))
-        assertEquals(DeepLink("shop-1", DeepLink.Kind.Count, "st1"), DeepLink.parse("stockbridge", "shop", listOf("shop-1", "deliveries", "st1")))
+        assertEquals(
+            DeepLink("shop-1", DeepLink.Kind.Count, "st1"),
+            DeepLink.parse("stockbridge", "shop", listOf("shop-1", "deliveries", "st1"))
+        )
         assertNull(DeepLink.parse("https", "shop", listOf("shop-1", "requests", "r1")))
         assertNull(DeepLink.parse("stockbridge", "route", listOf("shop-1", "requests", "r1")))
         assertNull(DeepLink.parse("stockbridge", "shop", listOf("shop-1", "khata", "r1")))
