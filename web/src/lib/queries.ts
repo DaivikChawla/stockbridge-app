@@ -74,6 +74,20 @@ export function useMoves(routeId: string | null) {
   });
 }
 
+/** The newest recoveries on the route (failure drills, task 31): fallbacks, one-tap bills, late outbox sales. */
+export function useRecoveries(routeId: string | null) {
+  return useQuery({
+    queryKey: qk.recoveries(routeId ?? ""),
+    enabled: !!routeId,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/v1/routes/{route_id}/recoveries", {
+          params: { path: { route_id: routeId! }, query: { limit: 10 } },
+        }),
+      ).items,
+  });
+}
+
 export function useCycles(routeId: string | null) {
   return useQuery({
     queryKey: qk.cycles(routeId ?? ""),

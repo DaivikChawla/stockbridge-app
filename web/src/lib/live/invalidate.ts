@@ -8,6 +8,7 @@ export const qk = {
   shops: (routeId: string) => ["shops", routeId] as const,
   twin: (routeId: string) => ["twin", routeId] as const,
   cycles: (routeId: string) => ["cycles", routeId] as const,
+  recoveries: (routeId: string) => ["recoveries", routeId] as const,
   cycle: (id: string) => ["cycle", id] as const,
   moves: (routeId: string) => ["moves", routeId] as const,
   plan: (routeId: string) => ["route-plan", routeId] as const,
@@ -35,7 +36,8 @@ export function invalidationsFor(type: EventType | "resync", routeId: string): I
       return [qk.twin(routeId), ["what-if", routeId], qk.consents(routeId)];
     case "agent.cycle_started":
     case "agent.step":
-      return [qk.cycles(routeId), ["cycle"]];
+      // A capture fallback, a one-tap bill or a late outbox sale is a recovery line too (task 31).
+      return [qk.cycles(routeId), ["cycle"], qk.recoveries(routeId)];
     case "request.created":
     case "request.answered":
     case "request.updated":

@@ -4,6 +4,7 @@ import {
   Ban,
   Bookmark,
   ChevronDown,
+  LifeBuoy,
   ListOrdered,
   MessageSquareText,
   NotebookPen,
@@ -20,7 +21,7 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useId, useMemo, useState } from "react";
 
 import { EmptyState, ErrorState } from "@/components/common/feedback";
-import { Panel } from "@/components/common/panel";
+import { Panel, PanelHeader } from "@/components/common/panel";
 import { SyntheticTag, Tag } from "@/components/common/tag";
 import { Hand } from "@/components/paper/hand";
 import { Segmented } from "@/components/paper/segmented";
@@ -28,6 +29,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FAMILIES, familyOf, traceGroups, type Family } from "@/lib/agent";
 import type { TraceLine } from "@/lib/api/types";
 import { clock, rupees, type Locale } from "@/lib/format";
+import { useRecoveries } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { dashboardSprings } from "@/styles/motion";
 
@@ -157,7 +159,53 @@ export function DaybookPage() {
           )}
         </>
       )}
+      {a.isAccountant ? null : <Recoveries routeId={a.routeId} locale={locale} />}
     </div>
+  );
+}
+
+const STAGES = new Set(["parse", "stt", "capture", "sync", "checksum"]);
+
+/** Recoveries (task 31 failure drills): what failed and how the system carried on. Newest first, no words or amounts. */
+function Recoveries({ routeId, locale }: { routeId: string | null; locale: Locale }) {
+  const t = useTranslations("daybook.recoveries");
+  const q = useRecoveries(routeId);
+  return (
+    <Panel aria-labelledby="recoveries-title">
+      <PanelHeader id="recoveries-title" title={t("title")} subtitle={t("subtitle")} />
+      {q.isError ? (
+        <ErrorState onRetry={() => void q.refetch()} />
+      ) : q.isPending ? (
+        <Skeleton className="m-5 h-16 rounded-card" />
+      ) : q.data.length === 0 ? (
+        <p className="px-5 pb-5 text-body-large text-on-surface-variant">{t("empty")}</p>
+      ) : (
+        <ol>
+          {q.data.map((r) => (
+            <li
+              key={r.seq}
+              className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 border-t border-rule px-5 py-4"
+            >
+              <span className="mt-1 flex size-10 items-center justify-center rounded-medium bg-surface-container-high text-on-surface">
+                <LifeBuoy aria-hidden className="size-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="max-w-prose text-body-large text-on-surface">
+                  {STAGES.has(r.stage)
+                    ? t(`stage.${r.stage as "parse"}`)
+                    : t("stage.other", { from: r.fell_back_from, to: r.to })}
+                </p>
+                <p className="mt-1 text-label-large text-on-surface-variant">
+                  <time dateTime={r.occurred_at}>
+                    {t("where", { shop: r.shop_name ?? "", time: clock(r.occurred_at, locale) })}
+                  </time>
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Panel>
   );
 }
 

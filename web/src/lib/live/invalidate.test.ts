@@ -15,7 +15,7 @@ describe("live invalidations", () => {
   });
 
   it("agent progress refreshes cycles and the open cycle", () => {
-    expect(invalidationsFor("agent.step", "r")).toEqual([qk.cycles("r"), ["cycle"]]);
+    expect(invalidationsFor("agent.step", "r")).toEqual([qk.cycles("r"), ["cycle"], qk.recoveries("r")]);
   });
 
   it("a committed move refreshes moves, the twin and the cycle", () => {

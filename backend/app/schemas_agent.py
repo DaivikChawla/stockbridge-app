@@ -485,7 +485,7 @@ class RecoveryOut(BaseModel):
     occurred_at: Utc
     shop_id: uuid.UUID | None
     shop_name: str | None
-    stage: str  # parse, speech, capture, sync, checksum
+    stage: str  # parse, stt, capture, sync, checksum
     fell_back_from: str
     to: str
     reason: str

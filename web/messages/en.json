@@ -353,6 +353,20 @@
     "solver": {
       "cp_sat": "OR-Tools CP-SAT",
       "greedy": "the greedy fallback"
+    },
+    "recoveries": {
+      "title": "Recoveries",
+      "subtitle": "When something failed and the system carried on.",
+      "empty": "Nothing has needed a recovery yet.",
+      "stage": {
+        "parse": "The language model didn't answer, so the rule parser read the words.",
+        "stt": "Sarvam speech was unavailable, so the phone's own recogniser took over.",
+        "capture": "Nothing was heard, so the counter switched to Manual.",
+        "sync": "The phone was offline. The sale waited in its outbox and arrived on reconnect.",
+        "checksum": "The bill didn't add up on its own. The owner settled it with one tap.",
+        "other": "Recovered from {from} to {to}."
+      },
+      "where": "{shop} at {time}"
     }
   },
   "documents": {
