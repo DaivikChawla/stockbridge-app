@@ -48,6 +48,8 @@ data class Visit(
     val papers: List<Paper>,
     val change: StopChange? = null,
     val awaitingOwner: Boolean = false,
+    /** The count waiting for the owner here: the code the owner reads out answers this count only. */
+    val submissionId: String? = null,
     val failReason: String? = null,
     /** A drop whose pick-up (at this shop) was reported not done today: nothing to drop until the owners agree a new day. */
     val heldBy: String? = null
@@ -202,6 +204,7 @@ object RouteOrder {
                     papers = s.documents.mapNotNull { d -> paperType(d.type)?.let { Paper(d.id, it, d.number, d.handedOver) } },
                     change = changes[key],
                     awaitingOwner = s.status == "awaiting_owner",
+                    submissionId = s.submissionId,
                     failReason = s.failReason,
                     heldBy = heldBy(s)
                 )

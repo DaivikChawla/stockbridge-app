@@ -146,10 +146,12 @@ private fun HistoryPreview() = StockbridgeTheme {
 private val waitingCount =
     WaitingCount(
         stopId = "stop-3",
+        submissionId = "count-3",
         action = "drop",
         lines = listOf(WaitingLine("m3", "horlicks_500", "Horlicks 500 g", "B2307", expectedQty = 9, countedQty = 7)),
         documents = listOf(DeliveryDocument("d2", "invoice", "INV-212", handedOver = true)),
         code = "4821",
+        codeExpiresAt = "2026-12-11T10:45:00Z",
         submittedAt = "2026-12-11T10:15:00Z"
     )
 

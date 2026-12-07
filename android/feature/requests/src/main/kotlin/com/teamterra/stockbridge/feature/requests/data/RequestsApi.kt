@@ -48,16 +48,17 @@ class RequestsApi(private val client: HttpClient, private val endpoint: ApiEndpo
     suspend fun waitingCounts(shopId: String): ApiResult<WaitingCountPage> = safeApiCall { client.get(url("/shops/$shopId/deliveries")) }
 
     /**
-     * The owner's Confirm or Not right on a count, with the code the screen showed so the answer is tied to that count
-     * (409 `count_changed` after a recount). Sent now, never queued: the driver is waiting at the door.
+     * The owner's Confirm or Not right on the count [submissionId], the one the screen showed (409 `count_changed`
+     * after a recount). Sent now, never queued: the driver is waiting at the door.
      */
-    suspend fun answerCount(stopId: String, accept: Boolean, code: String, key: String): ApiResult<StopOwnerAnswerOut> = safeApiCall {
-        client.post(url("/stops/$stopId/owner-answer")) {
-            header("Idempotency-Key", key)
-            contentType(ContentType.Application.Json)
-            setBody(StopOwnerAnswer(accept = accept, code = code))
+    suspend fun answerCount(stopId: String, submissionId: String, accept: Boolean, key: String): ApiResult<StopOwnerAnswerOut> =
+        safeApiCall {
+            client.post(url("/stops/$stopId/owner-answer")) {
+                header("Idempotency-Key", key)
+                contentType(ContentType.Application.Json)
+                setBody(StopOwnerAnswer(accept = accept, submissionId = submissionId))
+            }
         }
-    }
 
     /** One draft's PDF bytes. */
     suspend fun pdf(documentId: String): ApiResult<ByteArray> = safeApiCall { client.get(url("/documents/$documentId/pdf")) }

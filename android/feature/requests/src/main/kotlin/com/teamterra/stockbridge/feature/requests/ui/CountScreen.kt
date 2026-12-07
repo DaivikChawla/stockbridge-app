@@ -125,7 +125,7 @@ constructor(private val api: RequestsApi, private val tokens: TokenStore) : View
         state.update { it.copy(busy = true, answered = null) }
         viewModelScope.launch {
             val out =
-                when (val r = api.answerCount(count.stopId, accept, count.code, UUID.randomUUID().toString())) {
+                when (val r = api.answerCount(count.stopId, count.submissionId, accept, UUID.randomUUID().toString())) {
                     is ApiResult.Ok -> if (accept) CountAnswer.Confirmed else CountAnswer.Refused
 
                     is ApiResult.Failure ->

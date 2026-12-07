@@ -38,12 +38,12 @@ class RouteApi(private val client: HttpClient, private val endpoint: ApiEndpoint
         }
     }
 
-    /** The four digits the owner read out. */
-    suspend fun ownerCode(stopId: String, code: String, key: String): ApiResult<StopOwnerAnswerOut> = safeApiCall {
+    /** The four digits the owner read out, for the count [submissionId] (409 `count_changed` if it was replaced). */
+    suspend fun ownerCode(stopId: String, submissionId: String, code: String, key: String): ApiResult<StopOwnerAnswerOut> = safeApiCall {
         client.post(url("/stops/$stopId/owner-answer")) {
             header(IDEMPOTENCY_KEY, key)
             contentType(ContentType.Application.Json)
-            setBody(StopOwnerAnswer(accept = true, code = code))
+            setBody(StopOwnerAnswer(accept = true, submissionId = submissionId, code = code))
         }
     }
 

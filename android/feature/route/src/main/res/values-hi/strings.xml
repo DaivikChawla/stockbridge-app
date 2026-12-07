@@ -132,6 +132,7 @@
     <string name="rt_result_failed">अधूरा लिखा। आगे ऑफ़िस तय करेगा।</string>
     <string name="rt_result_wrong_code">कोड सही नहीं। मालिक से फिर से पढ़ने को कहें।</string>
     <string name="rt_result_too_many">बहुत बार गलत कोड। मालिक से फ़ोन पर Confirm दबाने को कहें।</string>
+    <string name="rt_result_code_expired">कोड का समय खत्म। मालिक से Confirm दबाने को कहें, या नया कोड पाने के लिए फिर से गिनें।</string>
     <string name="rt_result_closed">इस स्टॉप का जवाब पहले ही आ चुका है।</string>
     <string name="rt_result_refused">यह नहीं हुआ। फिर कोशिश करें।</string>
 

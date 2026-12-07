@@ -378,7 +378,10 @@ class RouteRepository(
     /** The four digits the owner read out. Never queued: the owner is standing there, and a wrong code must say so. */
     suspend fun ownerCode(visit: Visit, code: String): HandOver {
         if (!actionable()) return HandOver.Stale
-        return when (val r = api.ownerCode(visit.stopId, code, UUID.randomUUID().toString())) {
+        // The count this code answers: the one the day shows waiting here. None yet (a count still in the outbox):
+        // read the day again first.
+        val submission = visit.submissionId ?: return HandOver.Stale.also { scope.launch { refresh() } }
+        return when (val r = api.ownerCode(visit.stopId, submission, code, UUID.randomUUID().toString())) {
             is ApiResult.Ok -> {
                 refresh() // before the answer, so the screen never shows the old phase with its button on
                 HandOver.Sent
@@ -404,7 +407,7 @@ class RouteRepository(
     private fun refused(e: ApiError): HandOver = when {
         e == ApiError.Offline || e == ApiError.Timeout -> HandOver.Offline
 
-        e is ApiError.Http && e.code == "plan_changed" -> {
+        e is ApiError.Http && (e.code == "plan_changed" || e.code == "count_changed") -> {
             scope.launch { refresh() }
             HandOver.Stale
         }

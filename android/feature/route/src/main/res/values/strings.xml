@@ -145,6 +145,7 @@
     <string name="rt_result_failed">Marked not done. The office decides what next.</string>
     <string name="rt_result_wrong_code">That code is not right. Ask the owner to read it again.</string>
     <string name="rt_result_too_many">Too many wrong codes. Ask the owner to tap Confirm on their phone.</string>
+    <string name="rt_result_code_expired">That code has run out. Ask the owner to tap Confirm, or count again for a new code.</string>
     <string name="rt_result_closed">This stop was already answered.</string>
     <string name="rt_result_refused">That did not go through. Try again.</string>
 

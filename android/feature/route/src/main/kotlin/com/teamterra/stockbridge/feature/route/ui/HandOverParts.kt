@@ -231,6 +231,7 @@ fun HandOverResult(r: HandOver) {
                         when (r.code) {
                             "wrong_code" -> R.string.rt_result_wrong_code
                             "too_many_codes" -> R.string.rt_result_too_many
+                            "code_expired" -> R.string.rt_result_code_expired
                             "not_waiting", "stop_closed" -> R.string.rt_result_closed
                             else -> R.string.rt_result_refused
                         }
