@@ -77,23 +77,10 @@ SAMPLE_SALES = [
 
 
 
-def _words(text: str) -> str:
-    """Lower case, letters and digits only, single spaces: how a typed demo line is compared."""
-    return " ".join("".join(c if c.isalnum() else " " for c in text.lower()).split())
 
-
-# The demo panel's typed lines (task 24b). The server owns this list: a Simulated demo bill skips the microphone
-# consent only when its words are one of these, never because the client says they were typed. Nothing is captured.
-DEMO_TYPED_LINES = {_words(text): text for text, _ in SAMPLE_SALES}
-
-
-def is_demo_typed(text: str) -> bool:
-    return _words(text) in DEMO_TYPED_LINES
-
-
-def demo_line(text: str) -> str | None:
-    """The server's own copy of a typed demo line, or None when the words are not one of them."""
-    return DEMO_TYPED_LINES.get(_words(text))
+# The demo panel's lines (task 24b). The server owns them: a Simulated demo bill names one by its number
+# (`ManualSaleIn.demo_line`) and the server supplies the words, so nothing was captured and no consent is needed.
+DEMO_LINES: tuple[str, ...] = tuple(text for text, _ in SAMPLE_SALES)
 
 def build() -> RouteTwin:
     import copy

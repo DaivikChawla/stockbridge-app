@@ -358,6 +358,12 @@ data class DeliveryStop(
 )
 
 @Serializable
+data class DemoLineOut(
+    @SerialName("id") val id: Int,
+    @SerialName("text") val text: String,
+)
+
+@Serializable
 data class DemoResetOut(
     @SerialName("simulated") val simulated: Boolean = true,
     @SerialName("today") val today: String,
@@ -736,9 +742,13 @@ data class ManualSaleIn(
      */
     @SerialName("khata_label") val khataLabel: String? = null,
     /**
-     * `text` was typed in the demo tools, not spoken. Only a Simulated demo bill may skip the microphone consent, and only with this set and words that are one of the server's own demo lines (task 24b); any other words need the consent
+     * Deprecated (task 24b): ignored for consent. Typed words are treated like spoken ones and need the microphone consent; use `demo_line`
      */
     @SerialName("typed") val typed: Boolean = false,
+    /**
+     * Demo mode only: one of the server's own demo lines (`GET /counter/demo-lines`), instead of `text` or `items`. The server supplies the words, so no microphone consent is needed. Only with `simulated_upi` and no `payment_id` or `notification_hash` (task 24b)
+     */
+    @SerialName("demo_line") val demoLine: Int? = null,
 )
 
 @Serializable

@@ -308,10 +308,13 @@ async def test_demo_mode_does_not_excuse_a_real_apps_notification_without_alert_
     r = await manual(client, h, [("lays_10", 1)], paid=1000, source="simulated_upi",
                      notification_hash="real-gpay-hash-0001", upi_app="gpay")
     assert r.status_code == 403 and r.json()["code"] == "consent_missing"
-    # Genuinely synthetic demo input (no real app) still works, and records no real app.
+    # Task 24b: any payment reference needs the alerts consent, even one labelled Simulated.
     r = await manual(client, h, [("lays_10", 1)], paid=1000, source="simulated_upi",
                      notification_hash="typed-demo-hash-0001", upi_app="simulated")
-    assert r.status_code == 201 and r.json()["upi_app"] == "simulated"
+    assert r.status_code == 403 and r.json()["code"] == "consent_missing"
+    # Genuinely synthetic demo input (tiles, no reference, no real app) still works.
+    r = await manual(client, h, [("lays_10", 1)], paid=1000, source="simulated_upi", upi_app="simulated")
+    assert r.status_code == 201 and r.json()["payment_source"] == "simulated_upi"
 
 
 async def test_a_replay_of_a_bill_on_a_real_payment_is_refused_after_withdrawal(client, login, seeded):
@@ -356,12 +359,37 @@ async def test_only_typed_demo_words_skip_the_microphone_consent(client, login, 
             "upi_app": "simulated", "notification_hash": "typed-words-hash-0024"}
     spoken = await client.post("/v1/sales", headers=h, json=body)
     assert spoken.status_code == 403 and spoken.json()["code"] == "consent_missing"
-    # Task 24b: the client's `typed` flag alone is not proof; only the server's own demo lines skip the consent.
+    # Task 24b: the client's `typed` flag is never proof, even for words that match a demo line.
     typed = await client.post("/v1/sales", headers=h, json={**body, "typed": True})
     assert typed.status_code == 403 and typed.json()["code"] == "consent_missing"
-    fixture = {**body, "text": "Do Maggi aur ek Lays!", "paid_paise": 3800, "notification_hash": "typed-words-hash-0025"}
-    assert (await client.post("/v1/sales", headers=h, json=fixture)).status_code == 403  # not marked typed
-    assert (await client.post("/v1/sales", headers=h, json={**fixture, "typed": True})).status_code == 201
+    fixture = {**body, "text": "do maggi aur ek lays", "typed": True, "notification_hash": "typed-words-hash-0025"}
+    assert (await client.post("/v1/sales", headers=h, json=fixture)).status_code == 403
+
+
+async def test_a_server_demo_line_skips_the_mic_consent_only_as_a_simulated_bill_with_no_payment(client, login,
+                                                                                               seeded, monkeypatch):
+    """Task 24b: the exemption takes a server demo line by its number, in demo mode only, never with a payment."""
+    from app.config import get_settings
+
+    h = await login(SHARMA_OWNER)
+    lines = (await client.get("/v1/counter/demo-lines", headers=h)).json()
+    assert lines[2]["text"] == "do maggi aur ek lays"
+    async with sessionmaker()() as s:
+        await s.exec(update(Consent).where(Consent.shop_id == SHARMA, Consent.kind == "microphone")  # type: ignore[call-overload]
+                     .values(revoked_at=datetime.now(UTC)))
+        await s.commit()
+    body = {"shop_id": str(SHARMA), "demo_line": 2, "paid_paise": 3800, "payment_source": "simulated_upi",
+            "upi_app": "simulated"}
+    ok = await client.post("/v1/sales", headers=h, json=body)
+    assert ok.status_code == 201, ok.text
+    for extra in ({"notification_hash": "demo-line-hash-00001"}, {"payment_id": str(uuid.uuid4())},
+                  {"payment_source": "upi", "upi_app": "phonepe"}, {"text": "ek lays"}, {"demo_line": 99}):
+        r = await client.post("/v1/sales", headers=h, json={**body, **extra})
+        assert r.status_code == 422, (extra, r.text)
+    monkeypatch.setattr(get_settings(), "demo_mode", False)
+    r = await client.post("/v1/sales", headers=h, json=body)
+    assert r.status_code == 422 and r.json()["code"] == "demo_only"
+    assert (await client.get("/v1/counter/demo-lines", headers=h)).status_code == 404
 
 
 async def test_a_spoken_replay_after_the_mic_consent_is_withdrawn_during_parsing_is_refused(client, login, seeded,

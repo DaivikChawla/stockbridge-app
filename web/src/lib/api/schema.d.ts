@@ -508,6 +508,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/counter/demo-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Demo Lines
+         * @description Demo mode only: the server's own typed lines for the demo panel; send one as `ManualSaleIn.demo_line`. 404
+         *     outside demo mode.
+         */
+        get: operations["list_demo_lines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/counter/{shop_id}": {
         parameters: {
             query?: never;
@@ -2254,6 +2275,13 @@ export interface components {
             /** Documents */
             documents: components["schemas"]["DeliveryDocument"][];
         };
+        /** DemoLineOut */
+        DemoLineOut: {
+            /** Id */
+            id: number;
+            /** Text */
+            text: string;
+        };
         /** DemoResetOut */
         DemoResetOut: {
             /**
@@ -2851,10 +2879,15 @@ export interface components {
             khata_label?: string | null;
             /**
              * Typed
-             * @description `text` was typed in the demo tools, not spoken. Only a Simulated demo bill may skip the microphone consent, and only with this set and words that are one of the server's own demo lines (task 24b); any other words need the consent
+             * @description Deprecated (task 24b): ignored for consent. Typed words are treated like spoken ones and need the microphone consent; use `demo_line`
              * @default false
              */
             typed: boolean;
+            /**
+             * Demo Line
+             * @description Demo mode only: one of the server's own demo lines (`GET /counter/demo-lines`), instead of `text` or `items`. The server supplies the words, so no microphone consent is needed. Only with `simulated_upi` and no `payment_id` or `notification_hash` (task 24b)
+             */
+            demo_line?: number | null;
         };
         /** Me */
         Me: {
@@ -6817,6 +6850,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_demo_lines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoLineOut"][];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };

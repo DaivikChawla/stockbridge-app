@@ -24,6 +24,7 @@ from app.schemas import (
     CounterClose,
     CounterLineOut,
     CounterOut,
+    DemoLineOut,
     HeardIn,
     HeardOut,
     ManualSaleIn,
@@ -35,7 +36,7 @@ from app.schemas import (
     SaleAnswer,
     SaleOut,
 )
-from app.seed.demo_data import demo_line, is_demo_typed
+from app.seed.demo_data import DEMO_LINES
 from app.writes import EventDraft, IdempotencyKey, begin_idempotent, body_hash, route_write
 from capture import checksum, upi
 from capture.capture import Line
@@ -70,6 +71,16 @@ async def counter_out(p: Principal, shop: Shop) -> CounterOut:
 
 async def sale_out(p: Principal, sale: Sale) -> SaleOut:
     return (await _out(p, [sale]))[0]
+
+
+@router.get("/counter/demo-lines", response_model=list[DemoLineOut], operation_id="list_demo_lines",
+            responses=responses(401, 404))
+async def demo_lines(p: Principal = Depends(principal)) -> list[DemoLineOut]:
+    """Demo mode only: the server's own typed lines for the demo panel; send one as `ManualSaleIn.demo_line`. 404
+    outside demo mode."""
+    if not get_settings().demo_mode:
+        raise not_found("demo lines")
+    return [DemoLineOut(id=i, text=t) for i, t in enumerate(DEMO_LINES)]
 
 
 @router.get("/counter/{shop_id}", response_model=CounterOut, operation_id="get_counter",
@@ -248,8 +259,10 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
     With `payment_id` (from a `waiting` payment) or `notification_hash`, that payment is tied to this bill, so it
     never gets a second, Auto mode bill; the amounts must agree."""
     shop = await counter_shop(p, body.shop_id)
-    if (body.text is None) == (body.items is None):
+    if [body.text, body.items, body.demo_line].count(None) != 2:
         raise ApiError(422, "items_or_text", "Send either text or items")
+    if body.demo_line is not None:
+        check_demo_line(body, get_settings().demo_mode)
     cash = body.payment_source == "cash"
     if cash != (body.paid_paise is None):
         raise ApiError(422, "paid_mismatch", "A cash bill has no paid_paise; a UPI bill must have one")
@@ -270,8 +283,8 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
         lines, parser = [Line(i.qty, [i.item_id], "") for i in body.items], "tiles"
     else:
         await p.session.commit()  # hold no pooled connection while the LLM thinks
-        # Demo words that skipped the mic consent reach the parser as the server's own line, not the client's string.
-        words = demo_line(body.text or "") if not kinds and body.text is not None else body.text
+        # A demo line is parsed as the server's own words; the client sends only its number (task 24b).
+        words = DEMO_LINES[body.demo_line] if body.demo_line is not None else body.text
         parsed = await cf.parse_text(words or "", cat)
         lines, parser = parsed.lines, parsed.parser
     # A bill that references a payment, or whose captured data needs a consent, is replayed only after the consent
@@ -279,7 +292,9 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
     # the request, and a consent withdrawn while the words were being parsed is seen before a stored bill returns.
     referenced = body.payment_id is not None or body.notification_hash is not None or bool(kinds)
     # `typed` is left out of the digest when false, so an outbox retry written before task 24 keeps its digest.
-    digest = body_hash(body.model_dump_json(exclude=None if body.typed else {"typed"}))
+    # `demo_line` likewise when unset (task 24b).
+    left_out = ({"typed"} if not body.typed else set()) | ({"demo_line"} if body.demo_line is None else set())
+    digest = body_hash(body.model_dump_json(exclude=left_out or None))
     # The total is checked only for a new write (in `mutate`), so the early lookup may return a committed bill first.
     idem = await begin_idempotent(p, request, idempotency_key, digest, early=not referenced)
     res = checksum.reconcile(lines, body.paid_paise, catalogue=cat)
@@ -340,13 +355,22 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
 
 
 def synthetic(body: ManualSaleIn, demo_mode: bool) -> bool:
-    """The demo's typed words with a Simulated amount: demo mode, `simulated_upi`, no real UPI app named, no
-    reference to a stored payment, and any words marked `typed` and one of the server's own demo lines
-    (`DEMO_TYPED_LINES`, task 24b): the client's flag alone is never proof, and spoken words always need the microphone
-    consent, whatever the payment label. Nothing was captured, so no consent is needed. Anything else is real data.
-    A `notification_hash` that names a real stored payment is still checked under the route lock."""
+    """Input nothing was captured for: demo mode, `simulated_upi`, no real UPI app named, no payment reference at
+    all, and no client words (tiles, or a server demo line). The client's `typed` flag is never proof (task 24b):
+    any `text` needs the microphone consent, and a `notification_hash` or `payment_id` the alerts consent."""
     return (demo_mode and body.payment_source == "simulated_upi" and body.upi_app in (None, "simulated")
-            and body.payment_id is None and (body.text is None or (body.typed and is_demo_typed(body.text))))
+            and body.payment_id is None and body.notification_hash is None and body.text is None)
+
+
+def check_demo_line(body: ManualSaleIn, demo_mode: bool) -> None:
+    """A server demo line is accepted only in demo mode, as a Simulated bill with no payment reference."""
+    if not demo_mode:
+        raise ApiError(422, "demo_only", "Demo lines work only in demo mode")
+    if body.demo_line is None or body.demo_line >= len(DEMO_LINES):
+        raise ApiError(422, "unknown_demo_line", "Not one of the demo lines")
+    if not synthetic(body, demo_mode):
+        raise ApiError(422, "demo_line_simulated_only",
+                       "A demo line is a Simulated bill with no payment_id or notification_hash")
 
 
 def new_payment_app(body: ManualSaleIn) -> str:

@@ -3005,6 +3005,59 @@
         }
       }
     },
+    "/v1/counter/demo-lines": {
+      "get": {
+        "tags": [
+          "counter"
+        ],
+        "summary": "Demo Lines",
+        "description": "Demo mode only: the server's own typed lines for the demo panel; send one as `ManualSaleIn.demo_line`. 404\noutside demo mode.",
+        "operationId": "list_demo_lines",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DemoLineOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Demo Lines"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (or not yours)",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/counter/{shop_id}": {
       "get": {
         "tags": [
@@ -10072,6 +10125,24 @@
         ],
         "title": "DeliveryStop"
       },
+      "DemoLineOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "DemoLineOut"
+      },
       "DemoResetOut": {
         "properties": {
           "simulated": {
@@ -11380,8 +11451,21 @@
           "typed": {
             "type": "boolean",
             "title": "Typed",
-            "description": "`text` was typed in the demo tools, not spoken. Only a Simulated demo bill may skip the microphone consent, and only with this set and words that are one of the server's own demo lines (task 24b); any other words need the consent",
+            "description": "Deprecated (task 24b): ignored for consent. Typed words are treated like spoken ones and need the microphone consent; use `demo_line`",
             "default": false
+          },
+          "demo_line": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demo Line",
+            "description": "Demo mode only: one of the server's own demo lines (`GET /counter/demo-lines`), instead of `text` or `items`. The server supplies the words, so no microphone consent is needed. Only with `simulated_upi` and no `payment_id` or `notification_hash` (task 24b)"
           }
         },
         "type": "object",
