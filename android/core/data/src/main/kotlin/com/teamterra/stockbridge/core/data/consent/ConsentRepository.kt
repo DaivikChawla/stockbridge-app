@@ -1,12 +1,12 @@
 package com.teamterra.stockbridge.core.data.consent
 
-import com.teamterra.stockbridge.core.network.auth.StoredSession
 import com.teamterra.stockbridge.core.data.realtime.EventApplier
 import com.teamterra.stockbridge.core.model.api.ConsentKind
 import com.teamterra.stockbridge.core.model.api.ConsentOut
 import com.teamterra.stockbridge.core.model.api.EventOut
 import com.teamterra.stockbridge.core.model.api.EventType
 import com.teamterra.stockbridge.core.model.api.Locale
+import com.teamterra.stockbridge.core.network.auth.StoredSession
 import com.teamterra.stockbridge.core.network.http.ApiResult
 import com.teamterra.stockbridge.core.network.http.map
 import com.teamterra.stockbridge.core.network.shop.ShopApi

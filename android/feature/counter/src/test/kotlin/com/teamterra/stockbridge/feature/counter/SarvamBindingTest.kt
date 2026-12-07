@@ -64,6 +64,9 @@ class SarvamSocketTest {
     fun theSocketGoesToTheBoundLoginsServer() {
         val url = com.teamterra.stockbridge.feature.counter.speech.speechSocketUrl(testSession("https://bound.test/"), "shop-1")
         assertEquals("wss://bound.test/v1/ws/speech/shop-1", url)
-        assertEquals("ws://10.0.2.2:8000/v1/ws/speech/s", com.teamterra.stockbridge.feature.counter.speech.speechSocketUrl(testSession("http://10.0.2.2:8000"), "s"))
+        assertEquals(
+            "ws://10.0.2.2:8000/v1/ws/speech/s",
+            com.teamterra.stockbridge.feature.counter.speech.speechSocketUrl(testSession("http://10.0.2.2:8000"), "s")
+        )
     }
 }

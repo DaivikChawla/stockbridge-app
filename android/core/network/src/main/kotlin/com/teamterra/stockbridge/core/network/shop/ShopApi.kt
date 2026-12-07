@@ -10,11 +10,11 @@ import com.teamterra.stockbridge.core.model.api.Locale
 import com.teamterra.stockbridge.core.model.api.ShopOut
 import com.teamterra.stockbridge.core.model.api.ShopSetup
 import com.teamterra.stockbridge.core.network.ApiEndpoint
-import com.teamterra.stockbridge.core.network.http.ApiResult
-import com.teamterra.stockbridge.core.network.http.safeApiCall
 import com.teamterra.stockbridge.core.network.auth.StoredSession
 import com.teamterra.stockbridge.core.network.auth.asSession
 import com.teamterra.stockbridge.core.network.auth.v1
+import com.teamterra.stockbridge.core.network.http.ApiResult
+import com.teamterra.stockbridge.core.network.http.safeApiCall
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.forms.submitFormWithBinaryData

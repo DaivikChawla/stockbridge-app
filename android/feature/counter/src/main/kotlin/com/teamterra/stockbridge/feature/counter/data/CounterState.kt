@@ -361,5 +361,10 @@ private fun CounterState.nextCustomer() =
     CounterState(shopId = shopId, counter = counter, claimed = claimed, problem = if (handoff != null) CounterProblem.LateDropped else null)
 
 /** The counter without lines a cash close has claimed; with any claimed line gone, no cash total is offered. */
-private fun CounterOut.withoutClaimed(claimed: Set<String>): CounterOut =
-    if (claimed.isEmpty() || lines.none { it.id in claimed }) this else copy(lines = lines.filter { it.id !in claimed }, cashTotalPaise = null)
+private fun CounterOut.withoutClaimed(claimed: Set<String>): CounterOut = if (claimed.isEmpty() ||
+    lines.none { it.id in claimed }
+) {
+    this
+} else {
+    copy(lines = lines.filter { it.id !in claimed }, cashTotalPaise = null)
+}

@@ -106,11 +106,10 @@ async def test_token_for_a_deleted_user_is_rejected(seeded, client):
 def test_two_sign_ins_in_the_same_second_get_different_tokens_and_ids():
     """Task 24 (ADR-035): every sign-in has its own id, so a phone can tell one login from the next even when the
     same user signs in twice within a second (the old token held only sub, distributor, role, iat and exp)."""
+    from datetime import UTC, datetime
     from unittest.mock import patch
 
     from app.security import issue_token, read_token
-
-    from datetime import UTC, datetime
 
     uid, did = uuid.uuid4(), uuid.uuid4()
     same_second = datetime.now(UTC).replace(microsecond=0)

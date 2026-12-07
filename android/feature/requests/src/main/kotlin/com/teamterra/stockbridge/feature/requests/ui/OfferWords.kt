@@ -22,11 +22,16 @@ fun today(): LocalDate = LocalDate.now(ShopZone)
 @Composable
 fun verbLine(o: Offer): String = when (o.kind) {
     OfferKind.Return -> stringResource(R.string.offer_verb_return, o.qty)
+
     OfferKind.SellClearance -> stringResource(R.string.offer_verb_sell, o.qty)
+
     OfferKind.Take -> stringResource(R.string.offer_verb_take, o.qty)
+
     OfferKind.TakeClearance -> stringResource(R.string.offer_verb_take_clearance, o.qty)
+
     OfferKind.Reschedule ->
-        o.fromOn?.let { stringResource(R.string.reschedule_verb, o.qty, dayLabel(it)) } ?: stringResource(R.string.reschedule_verb_no_day, o.qty)
+        o.fromOn?.let { stringResource(R.string.reschedule_verb, o.qty, dayLabel(it)) }
+            ?: stringResource(R.string.reschedule_verb_no_day, o.qty)
 }
 
 /** The consequence in one line: what the owner gets or pays. */

@@ -215,7 +215,9 @@ private fun AnsweredLine(o: Offer, local: LocalAnswer?, modifier: Modifier = Mod
                 stringResource(if (qty == 0) R.string.reschedule_answered_no else R.string.reschedule_answered_yes, o.item)
 
             qty == 0 -> stringResource(R.string.answered_no, o.item)
+
             qty < o.qty -> stringResource(R.string.answered_only, qty, o.qty, o.item)
+
             else -> stringResource(R.string.answered_yes, qty, o.item)
         }
     Column(modifier.fillMaxWidth().padding(vertical = spacing.xs), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {

@@ -436,7 +436,13 @@ fun RescheduleChit(o: Offer, answered: LocalAnswer?) {
     val colors = StockbridgeTheme.colors
     Box {
         PaperChit {
-            Text(stringResource(R.string.reschedule_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+            Text(
+                stringResource(R.string.reschedule_title),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.semantics {
+                    heading()
+                }
+            )
             HorizontalDivider(Modifier.padding(vertical = spacing.m), color = colors.rule)
             Row(verticalAlignment = Alignment.Top) {
                 o.itemId?.let(::packPhoto)?.let {

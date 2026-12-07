@@ -18,11 +18,11 @@ import com.teamterra.stockbridge.core.model.api.SaleOut
 import com.teamterra.stockbridge.core.model.api.SalePage
 import com.teamterra.stockbridge.core.model.api.TopItemOut
 import com.teamterra.stockbridge.core.network.ApiEndpoint
-import com.teamterra.stockbridge.core.network.http.ApiResult
-import com.teamterra.stockbridge.core.network.http.safeApiCall
 import com.teamterra.stockbridge.core.network.auth.StoredSession
 import com.teamterra.stockbridge.core.network.auth.asSession
 import com.teamterra.stockbridge.core.network.auth.v1
+import com.teamterra.stockbridge.core.network.http.ApiResult
+import com.teamterra.stockbridge.core.network.http.safeApiCall
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -70,8 +70,10 @@ class CounterApi(private val client: HttpClient, private val endpoint: ApiEndpoi
         }
     }
 
-    /** A Manual-mode bill (task 21), and the demo's Simulated sale (`simulated_upi`). */
-    /** [session]: send as that login, to its server (ADR-035); null sends as whoever is signed in. */
+    /**
+     * A Manual-mode bill (task 21), and the demo's Simulated sale (`simulated_upi`). [session]: send as that login, to
+     * its server (ADR-035); null sends as whoever is signed in.
+     */
     suspend fun createSale(body: ManualSaleIn, key: String, session: StoredSession? = null): ApiResult<SaleOut> = safeApiCall {
         client.post(session?.v1("/sales") ?: url("/sales")) {
             session?.let(::asSession)
