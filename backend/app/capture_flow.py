@@ -86,10 +86,11 @@ class Parsed:
     parse_ms: int
 
 
-async def parse_text(text: str, cat: Catalogue) -> Parsed:
-    """LLM (constrained to this catalogue) with the rule parser behind it. Runs off the event loop."""
+async def parse_text(text: str, cat: Catalogue, use_llm: bool = True) -> Parsed:
+    """LLM (constrained to this catalogue) with the rule parser behind it. Runs off the event loop. [use_llm] False
+    reads with the rules only (the server's own demo lines: fixed words, so the same bill every time)."""
     t0 = time.perf_counter()
-    want_llm = llm.available()
+    want_llm = use_llm and llm.available()
     lines, parser = await asyncio.to_thread(capture.parse, text, want_llm, cat, get_settings().llm_timeout_s)
     ms = int((time.perf_counter() - t0) * 1000)
     return Parsed(lines, parser, "rules" if want_llm and parser == "rules" else None, ms)

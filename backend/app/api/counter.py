@@ -286,7 +286,9 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
         await p.session.commit()  # hold no pooled connection while the LLM thinks
         # A demo line is parsed as the server's own words; the client sends only its number (task 24b).
         words = DEMO_LINES[body.demo_line] if body.demo_line is not None else body.text
-        parsed = await cf.parse_text(words or "", cat)
+        # The demo lines are fixtures: the rule parser reads them the same way every time, so the story amount the
+        # panel pre-fills always matches on stage (task 24c). Owners' words still go to the LLM first.
+        parsed = await cf.parse_text(words or "", cat, use_llm=body.demo_line is None)
         lines, parser = parsed.lines, parsed.parser
     # A bill that references a payment, or whose captured data needs a consent, is replayed only after the consent
     # guard, under the route lock (tasks 24 and 24b): what the payment really is decides the consent, not the label on

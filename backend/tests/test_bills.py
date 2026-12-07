@@ -381,8 +381,15 @@ async def test_a_server_demo_line_skips_the_mic_consent_only_as_a_simulated_bill
         await s.commit()
     body = {"shop_id": str(SHARMA), "demo_line": 2, "paid_paise": 3800, "payment_source": "simulated_upi",
             "upi_app": "simulated"}
+    # Task 24c: a demo line is read by the rules only (fixed words, the same bill every time), even with the LLM on.
+    from app import capture_flow as cf
+    asked: list[bool] = []
+    real_parse = cf.capture.parse
+    monkeypatch.setattr(cf.llm, "available", lambda: True)
+    monkeypatch.setattr(cf.capture, "parse", lambda text, use_llm, *a, **k: (asked.append(use_llm), real_parse(text, False, *a, **k))[1])
     ok = await client.post("/v1/sales", headers=h, json=body)
     assert ok.status_code == 201, ok.text
+    assert asked == [False] and ok.json()["total_paise"] == 3800
     for extra in ({"notification_hash": "demo-line-hash-00001"}, {"payment_id": str(uuid.uuid4())},
                   {"payment_source": "upi", "upi_app": "phonepe"}, {"text": "ek lays"}, {"demo_line": 99}):
         r = await client.post("/v1/sales", headers=h, json={**body, **extra})

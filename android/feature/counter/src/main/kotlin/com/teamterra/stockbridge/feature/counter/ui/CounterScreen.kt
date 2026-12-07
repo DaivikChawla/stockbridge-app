@@ -204,6 +204,12 @@ fun CounterRoute(nav: CounterNav, vm: CounterViewModel = hiltViewModel()) {
             ui.counter.problem?.let { ProblemLine(it) }
             // An alert that needs the owner's yes must not sit unseen while Manual is open.
             ui.counter.unverified?.let { ConfirmPayment(it.amountPaise, appName(it.app.wire), vm) }
+        }, footer = {
+            // Demo mode: the panel works in Manual too, so a stage with both consents off can still show a bill (24c).
+            if (ui.demo) {
+                if (ui.counter.payment?.simulated == true) OutcomeSection(ui, vm, nav)
+                DemoTools(ui, vm)
+            }
         })
         return
     }
