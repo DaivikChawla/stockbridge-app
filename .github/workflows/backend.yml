@@ -113,8 +113,25 @@ jobs:
       DATABASE_URL: postgresql://stockbridge:stockbridge@localhost:5432/stockbridge_image
     steps:
       - uses: actions/checkout@v7
+      - name: Plant decoy credentials (untracked, like a careless deploy checkout)
+        run: |
+          for d in . app evals migrations; do
+            echo "DATABASE_URL=postgresql://decoy" > "$d/.env"
+            echo '{"type": "service_account"}' > "$d/decoy-firebase-adminsdk.json"
+            echo "decoy" > "$d/decoy.pem"
+          done
+          mkdir -p app/secrets && echo decoy > app/secrets/token
+          echo '{}' > app/google-services.json
       - name: Build
         run: docker build -t stockbridge-api .
+      - name: No credential file is in the image
+        run: |
+          found="$(docker run --rm --entrypoint sh stockbridge-api -c \
+            "find /app -path /app/.venv -prune -o \( -name '.env*' ! -name '.env.example' -o -name '*.pem' -o -name '*.key' \
+              -o -name 'secrets' -o -name 'google-services.json' -o -name '*service-account*.json' \
+              -o -name '*firebase-adminsdk*.json' -o -name '*credentials*.json' \) -print")"
+          if [ -n "$found" ]; then echo "Credential-like files in the image:"; echo "$found"; exit 1; fi
+          echo "clean"
       - name: Migrate an empty database from the image
         run: docker run --rm --network host -e DATABASE_URL stockbridge-api alembic upgrade head
       - name: Boot and answer readiness

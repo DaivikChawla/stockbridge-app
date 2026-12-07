@@ -38,8 +38,11 @@ server must have `DEMO_MODE=true` **and** `DEMO_RESET_ENABLED=true`. `scripts/de
 RG=stockbridge-rg
 az group create -n $RG -l centralindia
 az acr create -g $RG -n <acr> --sku Basic
-# Builds in Azure from backend/ (no Docker needed on the laptop):
-az acr build -r <acr> -t stockbridge-api:<tag> backend
+# Build from a clean export of one commit (tracked files only: no .env, no service-account JSON can ride along),
+# in Azure (no Docker needed on the laptop). <tag> = that commit's short hash.
+SRC=$(mktemp -d)
+git archive <tag> backend | tar -x -C "$SRC"
+az acr build -r <acr> -t stockbridge-api:<tag> "$SRC/backend"
 az appservice plan create -g $RG -n stockbridge-plan -l centralindia --is-linux --sku B1
 az webapp create -g $RG -p stockbridge-plan -n <app> \
   --container-image-name <acr>.azurecr.io/stockbridge-api:<tag>
@@ -122,9 +125,9 @@ Push needs `google-services.json` in `app-shop/` and `app-delivery/` (git-ignore
 API=https://<app>.azurewebsites.net DEMO_OTP=<code> scripts/demo-reset.sh --today 2026-12-27
 ```
 It checks `/v1/readyz`, signs in as the demo admin and resets the route; every connected phone and the dashboard get
-`demo.reset` and re-fetch. Then: dashboard shows Live; each phone signed in (Sri Sai, Manjunatha, driver); the S24 in
-Auto mode **paused**; the owner (Daivik) checks the shop's consents in Settings on the
-handset; Auto resumes only after the customer agrees and is paused again after the counter beat (DEMO_SCRIPT
+`demo.reset` and re-fetch. Then: dashboard shows Live; each phone signed in (Sri Sai, Manjunatha, driver); the owner (Daivik) checks the shop's
+consents in Settings on the S24; the S24 counter in **Manual** with the mic off. Auto starts only when Daivik taps
+Start after the customer agrees, and he taps Stop right after the counter beat (DEMO_SCRIPT
 "Before the judges arrive").
 
 ## 6. Roll back
