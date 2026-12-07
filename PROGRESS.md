@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-07 14:00 · p26 Delivery confirm and re-plan · Parv's Mac (Claude Code, autopilot runner)
-**Branch / PR:** p26-delivery-confirm-replan · PR (see below)
+**Branch / PR:** p26-delivery-confirm-replan · PR opened by this run
 **Done:**
 - **Backend** (`backend/app/agent/handoff.py`, `app/api/delivery.py`, migration `0009`):
   - `POST /stops/{id}/count` (driver): one line per move, batch checked, papers handed over; waits for the owner; recount supersedes; never above the agreed number.
@@ -32,9 +32,9 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - **`app-shop` + `:feature:requests`**: "Count to confirm" (inbox note, push, deep link `stockbridge://shop/{shop}/deliveries/{stop}`), the code to read out, Confirm with haptics, Not right with a check.
 - Emulator run against a local API (throwaway Postgres, port 5436), both apps on one emulator: owner tap, code path (wrong code then right), shop closed, held drop, short pick-up re-plan note, short drop, day end. Screens: `docs/screens/android/delivery/p26/`, `docs/screens/android/shop/p26/`.
 - Bugs found on the emulator and fixed: a failed stop came back as "Next"; its drop stayed "Next" with nothing in the van; the driver's own count showed as a re-plan note; the shop's count note did not refresh on return.
-**Not done / next step:** S24 checks (two phones at one door, haptics, sunlight). Shop-app reschedule Yes/No card (c3 leftover). Socket scope for the assigned driver.
+**Not done / next step:** a mixed drop (one line picked, one pick-up failed) is not split yet; S24 checks (two phones at one door, haptics, sunlight). Shop-app reschedule Yes/No card (c3 leftover). Socket scope for the assigned driver.
 **Decisions:** ADR-034 (the hand-over at a stop).
-**Gates:** backend tests ✓ (375) · android build ✓ · web build ✓ · reviewed by codex/agy (see docs/reviews/2026-12-07-p26-pr-decision.md)
+**Gates:** backend tests ✓ (376) · android build ✓ · web build ✓ · reviewed by codex/agy ✓ (docs/reviews/2026-12-07-p26-pr-decision.md)
 **Blockers / questions for Daivik:** the c3 failed-stop flow gained `owner_refused` and handles failed drops of picked-up moves (additive; see ADR-034).
 
 ---
@@ -181,7 +181,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 - **Review round 2 (parent):** each push now carries its recipient `user_id` and the app drops pushes for any other login; sign-out clears notifications at once; a shade result shows only for the login the button was issued to; action identity includes server, shop, user and login digest.
 
-**Not done / next step:** S24 checks (HUMAN): two-device run and recording, One UI lock-screen actions, haptics. For task 24: retry device registration on reconnect, keep a cold-start deep link across rotation during onboarding, the delivery app's push (task 25).
+**Not done / next step:** a mixed drop (one line picked, one pick-up failed) is not split yet; S24 checks (HUMAN): two-device run and recording, One UI lock-screen actions, haptics. For task 24: retry device registration on reconnect, keep a cold-start deep link across rotation during onboarding, the delivery app's push (task 25).
 **Decisions:** ADR-029 (Firebase without the plugin, outbox-first answers, actions bound to the login, privacy by whitelist).
 **Gates:** backend ruff ✓, pytest 323 ✓ (local throwaway Postgres) · android spotlessCheck lint testDebugUnitTest assembleDebug ✓ (also built without the Firebase file) · web lint, typecheck, vitest 46, build ✓ · reviewed by agy ✓, codex ✓ (3 P0 fixed; parent round 2: items 1 and 2 fixed, 3 and 4 with the parent on #56) (decision in docs/reviews/2026-12-06-p22-pr-decision.md)
 **Blockers / questions for Daivik:** migration 0007 is not applied to the shared Supabase (the parent coordinates it on #56). The S24 build needs `google-services.json` on the building machine (secrets folder).
