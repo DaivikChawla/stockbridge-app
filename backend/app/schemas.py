@@ -88,6 +88,9 @@ class SessionOut(BaseModel):
     expires_at: Utc
     simulated_otp: bool
     me: Me
+    session_id: str = Field(
+        "", description="This sign-in's own id (also the token's `sid` claim). A new one at every sign-in, even for the "
+                        "same user in the same second: the apps bind consent checks, pushes and queued sends to it")
 
 
 # ---------------------------------------------------------------- distributor, routes, shops, users

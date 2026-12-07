@@ -24,7 +24,7 @@ from app.schemas import (
     ShopBrief,
     UserOut,
 )
-from app.security import issue_token
+from app.security import issue_token, new_session_id
 
 router = APIRouter(prefix="/v1", tags=["auth"])
 
@@ -97,8 +97,9 @@ async def verify_otp(body: OtpVerify, session: AsyncSession = Depends(get_sessio
     rows = (await session.exec(select(UserScope).where(UserScope.user_id == user.id))).all()
     me = await build_me(session, user, frozenset(r.shop_id for r in rows if r.shop_id),
                         frozenset(r.route_id for r in rows if r.route_id))
-    token, exp = issue_token(user.id, user.distributor_id, user.role)
-    return SessionOut(token=token, expires_at=exp, simulated_otp=True, me=me)
+    sid = new_session_id()
+    token, exp = issue_token(user.id, user.distributor_id, user.role, sid)
+    return SessionOut(token=token, expires_at=exp, simulated_otp=True, me=me, session_id=sid)
 
 
 @router.get("/me", response_model=Me, tags=["me"], operation_id="get_me", responses=responses(401))

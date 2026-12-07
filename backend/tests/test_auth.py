@@ -39,7 +39,7 @@ async def test_verify_returns_token_and_scope(seeded, client):
     assert body["me"]["distributor"]["synthetic"] is True
     assert [s["id"] for s in body["me"]["shops"]] == [str(SHARMA)]
     claims = jwt.decode(body["token"], options={"verify_signature": False})
-    assert set(claims) == {"sub", "distributor_id", "role", "iat", "exp"}
+    assert set(claims) == {"sub", "distributor_id", "role", "sid", "iat", "exp"}  # sid: task 24
 
 
 async def test_otp_outside_demo_mode_is_501(seeded, client, monkeypatch):
@@ -101,3 +101,33 @@ async def test_token_for_a_deleted_user_is_rejected(seeded, client):
     token, _ = issue_token(uuid.uuid4(), uuid.uuid4(), "distributor_admin")
     r = await client.get("/v1/me", headers={"Authorization": f"Bearer {token}"})
     assert r.status_code == 401
+
+
+def test_two_sign_ins_in_the_same_second_get_different_tokens_and_ids():
+    """Task 24 (ADR-035): every sign-in has its own id, so a phone can tell one login from the next even when the
+    same user signs in twice within a second (the old token held only sub, distributor, role, iat and exp)."""
+    from unittest.mock import patch
+
+    from app.security import issue_token, read_token
+
+    from datetime import UTC, datetime
+
+    uid, did = uuid.uuid4(), uuid.uuid4()
+    same_second = datetime.now(UTC).replace(microsecond=0)
+    with patch("app.security.datetime") as clock:
+        clock.now.return_value = same_second
+        a, _ = issue_token(uid, did, "shop_owner")
+        b, _ = issue_token(uid, did, "shop_owner")
+    assert a != b
+    assert read_token(a)["sid"] != read_token(b)["sid"]
+    pinned, _ = issue_token(uid, did, "shop_owner", "abc123")
+    assert read_token(pinned)["sid"] == "abc123"
+
+
+async def test_sign_in_returns_its_own_session_id(seeded, client):
+    from app.security import read_token
+
+    first = (await client.post("/v1/auth/otp/verify", json={"phone": BANSAL_OWNER, "code": "123456"})).json()
+    second = (await client.post("/v1/auth/otp/verify", json={"phone": BANSAL_OWNER, "code": "123456"})).json()
+    assert first["session_id"] and first["session_id"] != second["session_id"]
+    assert read_token(first["token"])["sid"] == first["session_id"]

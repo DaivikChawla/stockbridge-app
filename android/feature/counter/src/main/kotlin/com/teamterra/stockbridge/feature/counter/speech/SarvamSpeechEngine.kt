@@ -8,7 +8,6 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import com.teamterra.stockbridge.core.model.api.HeardOut
-import com.teamterra.stockbridge.core.network.ApiEndpoint
 import com.teamterra.stockbridge.core.network.StockbridgeJson
 import com.teamterra.stockbridge.core.network.auth.StoredSession
 import com.teamterra.stockbridge.core.network.auth.TokenStore
@@ -37,15 +36,23 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
+/** The speech socket on [session]'s own server, not whichever server the app points at now (task 24). */
+internal fun speechSocketUrl(session: StoredSession, shopId: String): String =
+    session.baseUrl.trimEnd('/').replaceFirst("http", "ws") + "/v1/ws/speech/$shopId"
+
 /** 16 kHz mono PCM16 frames from the mic, in memory only. */
 fun interface AudioSource {
-    fun frames(): Flow<ShortArray>
+    /**
+     * The frames. [beforeStart] runs inside the source immediately before the recorder starts; false means the mic is
+     * never opened (the login the mic's yes was for has changed, task 24).
+     */
+    fun frames(beforeStart: suspend () -> Boolean): Flow<ShortArray>
 }
 
 /** The phone's mic through AudioRecord, 20 ms frames, one reused buffer copied per frame; nothing touches disk. */
 class MicAudioSource(private val context: Context) : AudioSource {
     @SuppressLint("MissingPermission") // checked just below; the service also starts only with it granted
-    override fun frames(): Flow<ShortArray> = flow {
+    override fun frames(beforeStart: suspend () -> Boolean): Flow<ShortArray> = flow {
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return@flow
         val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val record =
@@ -58,6 +65,8 @@ class MicAudioSource(private val context: Context) : AudioSource {
             )
         val buffer = ShortArray(FRAME)
         try {
+            // The last check, inside the source itself: nothing suspends between it and the recorder starting.
+            if (!beforeStart()) return@flow
             record.startRecording()
             while (currentCoroutineContext().isActive) {
                 val n = record.read(buffer, 0, FRAME)
@@ -85,7 +94,6 @@ class MicAudioSource(private val context: Context) : AudioSource {
  */
 class SarvamSpeechEngine(
     private val client: HttpClient,
-    private val endpoint: ApiEndpoint,
     private val tokens: TokenStore,
     private val shopId: String,
     private val locale: String,
@@ -101,7 +109,7 @@ class SarvamSpeechEngine(
             return@channelFlow
         }
         val token = signedIn.token
-        val url = endpoint.baseUrl().trimEnd('/').replaceFirst("http", "ws") + "/v1/ws/speech/$shopId"
+        val url = speechSocketUrl(signedIn, shopId)
         var session: DefaultClientWebSocketSession? = null
         try {
             client.webSocket(url) {
@@ -136,7 +144,7 @@ class SarvamSpeechEngine(
                             this@channelFlow.send(SpeechEvent.Stopped(StopReason.SignedOut))
                             return@launch
                         }
-                        audio.frames().collect { frame ->
+                        audio.frames { stillBound(token) }.collect { frame ->
                             val step = gate.process(frame)
                             for (f in step.send) send(Frame.Binary(true, f.toLittleEndian()))
                             if (step.ended) send(Frame.Text("""{"type":"flush"}"""))

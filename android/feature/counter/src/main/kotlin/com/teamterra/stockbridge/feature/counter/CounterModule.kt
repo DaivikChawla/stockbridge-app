@@ -34,7 +34,6 @@ class SpeechEngines
 constructor(
     @param:ApplicationContext private val context: Context,
     private val client: HttpClient,
-    private val endpoint: ApiEndpoint,
     private val tokens: TokenStore
 ) {
     private val hindi get() = AppLanguage.current() == AppLanguage.Hindi
@@ -47,7 +46,6 @@ constructor(
     /** Bound to [ticket]: the login, user, server and shop the mic's consent was confirmed for. */
     fun sarvam(ticket: AlertTicket): SpeechEngine = SarvamSpeechEngine(
         client,
-        endpoint,
         tokens,
         ticket.shopId,
         if (hindi) "hi" else "en",

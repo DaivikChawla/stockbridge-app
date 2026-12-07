@@ -1,5 +1,6 @@
 package com.teamterra.stockbridge.core.data.consent
 
+import com.teamterra.stockbridge.core.network.auth.StoredSession
 import com.teamterra.stockbridge.core.data.realtime.EventApplier
 import com.teamterra.stockbridge.core.model.api.ConsentKind
 import com.teamterra.stockbridge.core.model.api.ConsentOut
@@ -66,6 +67,12 @@ interface ConsentRepository {
         refresh(shopId).map { it.shopId == shopId && it.isLive(kind) }
 
     /**
+     * As [confirmLive], with the read sent as [session] (its own token, to its own server), so the answer is for the
+     * login the caller captured, not for one that signed in meanwhile (ADR-035).
+     */
+    suspend fun confirmLiveAs(session: StoredSession, shopId: String, kind: ConsentKind): ApiResult<Boolean?> = confirmLive(shopId, kind)
+
+    /**
      * Live or not per kind, from `consent-status`: for a JanAI Café helper, whose history view shows only the grants
      * they witnessed. Records carry no id (helpers can't withdraw) and no helper attribution.
      */
@@ -116,10 +123,16 @@ class ApiConsentRepository(private val api: ShopApi) : ConsentRepository {
         return api.consents(shopId).map { rows -> read(since, shopId, rows.liveByKind()) }
     }
 
-    override suspend fun confirmLive(shopId: String, kind: ConsentKind): ApiResult<Boolean?> {
+    override suspend fun confirmLive(shopId: String, kind: ConsentKind): ApiResult<Boolean?> = confirm(shopId, kind, null)
+
+    override suspend fun confirmLiveAs(session: StoredSession, shopId: String, kind: ConsentKind): ApiResult<Boolean?> =
+        confirm(shopId, kind, session)
+
+    private suspend fun confirm(shopId: String, kind: ConsentKind, session: StoredSession?): ApiResult<Boolean?> {
         val since = synchronized(lock) { version }
         statusView = false
-        return api.consents(shopId).map { rows ->
+        val read = if (session != null) api.consentsAs(session, shopId) else api.consents(shopId)
+        return read.map { rows ->
             val live = rows.liveByKind()
             read(since, shopId, live)
             synchronized(lock) { if (version != since) null else kind in live && kind !in pending }

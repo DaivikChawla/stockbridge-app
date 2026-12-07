@@ -12,6 +12,9 @@ import com.teamterra.stockbridge.core.model.api.ShopSetup
 import com.teamterra.stockbridge.core.network.ApiEndpoint
 import com.teamterra.stockbridge.core.network.http.ApiResult
 import com.teamterra.stockbridge.core.network.http.safeApiCall
+import com.teamterra.stockbridge.core.network.auth.StoredSession
+import com.teamterra.stockbridge.core.network.auth.asSession
+import com.teamterra.stockbridge.core.network.auth.v1
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.forms.submitFormWithBinaryData
@@ -33,6 +36,10 @@ class ShopApi(private val client: HttpClient, private val endpoint: ApiEndpoint)
     private suspend fun url(path: String) = "${endpoint.baseUrl().trimEnd('/')}/v1$path"
 
     suspend fun consents(shopId: String): ApiResult<List<ConsentOut>> = safeApiCall { client.get(url("/shops/$shopId/consents")) }
+
+    /** The same read, sent as [session] to its own server: a consent check bound to the login it is for (ADR-035). */
+    suspend fun consentsAs(session: StoredSession, shopId: String): ApiResult<List<ConsentOut>> =
+        safeApiCall { client.get(session.v1("/shops/$shopId/consents")) { asSession(session) } }
 
     /** Whether each kind is live, for anyone who can see the shop (a café helper sees only its own grants in [consents]). */
     suspend fun consentStatus(shopId: String): ApiResult<List<ConsentStatus>> =

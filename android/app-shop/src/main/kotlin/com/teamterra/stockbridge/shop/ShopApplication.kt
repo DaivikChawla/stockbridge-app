@@ -47,7 +47,7 @@ class ShopApplication :
         notifier.createChannels()
         registrar.start()
         // An offer answered, withdrawn or expired anywhere: its notification goes.
-        scope.launch { requests.closed.collect(notifier::cancel) }
+        scope.launch { requests.closed.collect(notifier::cancelOffer) }
         // The daily expiry alert (task 23): around 9:00 shop time, for the signed-in owner only.
         ExpiryAlerts.createChannel(this)
         ExpiryAlerts.schedule(this)

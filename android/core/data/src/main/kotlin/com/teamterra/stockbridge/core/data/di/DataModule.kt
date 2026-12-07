@@ -143,8 +143,12 @@ object DataModule {
 
     @Provides
     @Singleton
-    fun sessions(authApi: AuthApi, tokenStore: TokenStore, endpoint: ApiEndpoint): SessionRepository =
-        SessionRepository(authApi, tokenStore, endpoint)
+    fun sessions(
+        authApi: AuthApi,
+        tokenStore: TokenStore,
+        endpoint: ApiEndpoint,
+        beforeSignOut: Set<@JvmSuppressWildcards com.teamterra.stockbridge.core.data.session.SignOutStep>
+    ): SessionRepository = SessionRepository(authApi, tokenStore, endpoint, beforeSignOut)
 
     @Provides
     @Singleton

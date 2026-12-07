@@ -30,16 +30,16 @@ class ShopMessagingService : FirebaseMessagingService() {
             val session = handler.current() ?: return@runBlocking
             val out = handler.handle(message.data)
             // Under the notifier's lock, with the login checked once more: a sign-out's cleanup can't run in between.
-            notifier.posting { if (handler.sameLogin(session)) show(out) }
+            notifier.posting { if (handler.sameLogin(session)) show(session.loginId, out) }
         }
     }
 
-    private fun show(out: PushOutcome) {
+    private fun show(login: String, out: PushOutcome) {
         when (out) {
-            is PushOutcome.Offer -> notifier.showOffer(out.requestId, out.shopId, out.title, out.body, out.ticket)
-            is PushOutcome.GenericOffer -> notifier.showGenericOffer(out.requestId, out.shopId)
-            is PushOutcome.Bill -> notifier.showBill(out.saleId, out.shopId)
-            is PushOutcome.Count -> notifier.showCount(out.stopId, out.shopId)
+            is PushOutcome.Offer -> notifier.showOffer(login, out.requestId, out.shopId, out.title, out.body, out.ticket)
+            is PushOutcome.GenericOffer -> notifier.showGenericOffer(login, out.requestId, out.shopId)
+            is PushOutcome.Bill -> notifier.showBill(login, out.saleId, out.shopId)
+            is PushOutcome.Count -> notifier.showCount(login, out.stopId, out.shopId)
             PushOutcome.Dropped, PushOutcome.Silent -> Unit
         }
     }
@@ -73,9 +73,9 @@ class OfferActionReceiver : BroadcastReceiver() {
                 // A result only for the login the button was issued to; otherwise its notification just goes.
                 notifier.posting {
                     if (actions.stillSignedIn(ticket)) {
-                        notifier.showResult(ticket.requestId, ticket.alert.shopId, text)
+                        notifier.showResult(ticket.alert.login, ticket.requestId, ticket.alert.shopId, text)
                     } else {
-                        notifier.cancel(ticket.requestId)
+                        notifier.cancel(ticket.alert.login, ticket.requestId)
                     }
                 }
             } finally {

@@ -80,7 +80,7 @@ class OfferNotifier(private val context: Context) {
      * An offer with its summary in the owner's language. [ticket] null (a helper, or Android 10 to 11 with no unlock
      * check for actions) shows the tap only.
      */
-    fun showOffer(requestId: String, shopId: String, title: String, body: String, ticket: OfferTicket?) {
+    fun showOffer(login: String, requestId: String, shopId: String, title: String, body: String, ticket: OfferTicket?) {
         val builder =
             base(CHANNEL_OFFERS, title, body)
                 .setContentIntent(open(link(shopId, "requests", requestId), requestId.hashCode()))
@@ -89,47 +89,59 @@ class OfferNotifier(private val context: Context) {
             builder.addAction(action(ticket, OfferActionReceiver.APPROVE, R.string.notif_approve))
             builder.addAction(action(ticket, OfferActionReceiver.DECLINE, R.string.notif_decline))
         }
-        post(requestId, builder)
+        post(tag(login, requestId), builder)
     }
 
     /** No details could be read in time: a plain note; opening the app shows the offer. */
-    fun showGenericOffer(requestId: String, shopId: String) {
+    fun showGenericOffer(login: String, requestId: String, shopId: String) {
         val builder =
             base(CHANNEL_OFFERS, context.getString(R.string.notif_offer_title), context.getString(R.string.notif_offer_body))
                 .setContentIntent(open(link(shopId, "requests", requestId), requestId.hashCode()))
-        post(requestId, builder)
+        post(tag(login, requestId), builder)
     }
 
-    fun showBill(saleId: String, shopId: String) {
+    fun showBill(login: String, saleId: String, shopId: String) {
         val builder =
             base(CHANNEL_BILLS, context.getString(R.string.notif_bill_title), context.getString(R.string.notif_bill_body))
                 .setContentIntent(open(link(shopId, "sales", saleId), saleId.hashCode()))
-        post("sale:$saleId", builder)
+        post(tag(login, "sale:$saleId"), builder)
     }
 
     /** The driver's count waits for the owner (task 26): tapping opens it. */
-    fun showCount(stopId: String, shopId: String) {
+    fun showCount(login: String, stopId: String, shopId: String) {
         val builder =
             base(CHANNEL_BILLS, context.getString(R.string.notif_count_title), context.getString(R.string.notif_count_body))
                 .setContentIntent(open(link(shopId, "deliveries", stopId), stopId.hashCode()))
-        post("count:$stopId", builder)
+        post(tag(login, "count:$stopId"), builder)
     }
 
     /**
      * Replaces an offer's notification with what its answer did; tapping opens the offer. It has its own id, so the
      * "offer closed" cancel that the answer itself triggers can't remove it.
      */
-    fun showResult(requestId: String, shopId: String, text: String) {
-        manager.cancel(requestId, ID)
+    fun showResult(login: String, requestId: String, shopId: String, text: String) {
+        manager.cancel(tag(login, requestId), ID)
         val builder =
             base(CHANNEL_OFFERS, text, null)
                 .setContentIntent(open(link(shopId, "requests", requestId), requestId.hashCode()))
                 .setOnlyAlertOnce(true)
                 .setTimeoutAfter(RESULT_TIMEOUT_MS)
-        post("result:$requestId", builder)
+        post(tag(login, "result:$requestId"), builder)
     }
 
-    fun cancel(requestId: String) = manager.cancel(requestId, ID)
+    fun cancel(login: String, requestId: String) = manager.cancel(tag(login, requestId), ID)
+
+    /** An offer closed anywhere (answered, withdrawn, expired): its notice goes, whichever login it was shown to. */
+    fun cancelOffer(requestId: String) {
+        val system = context.getSystemService(NotificationManager::class.java) ?: return
+        system.activeNotifications.filter { it.id == ID && it.tag?.endsWith("|$requestId") == true }.forEach { manager.cancel(it.tag, ID) }
+    }
+
+    /**
+     * Every notification is tagged with the login it was shown to (task 24): a stale shade action from an old login
+     * can only touch that login's notices, never the next login's notice for the same offer.
+     */
+    private fun tag(login: String, key: String) = "$login|$key"
 
     private fun base(channel: String, title: String, body: String?) = NotificationCompat
         .Builder(context, channel)

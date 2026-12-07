@@ -3731,6 +3731,12 @@ export interface components {
             /** Simulated Otp */
             simulated_otp: boolean;
             me: components["schemas"]["Me"];
+            /**
+             * Session Id
+             * @description This sign-in's own id (also the token's `sid` claim). A new one at every sign-in, even for the same user in the same second: the apps bind consent checks, pushes and queued sends to it
+             * @default
+             */
+            session_id: string;
         };
         /** ShopBrief */
         ShopBrief: {
@@ -7789,7 +7795,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: string | null;
-                /** @description Default: offers only (give and take). `reschedule` or `all` also lists a failed stop's new-van-day questions (task c3) */
+                /** @description Default: every kind the shop app shows (give, take and, since task 24, a failed stop's new-van-day question `reschedule`) */
                 kind?: ("give" | "take" | "reschedule" | "all") | null;
             };
             header?: never;

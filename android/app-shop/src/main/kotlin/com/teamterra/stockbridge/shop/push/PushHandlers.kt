@@ -105,8 +105,8 @@ class PushHandler(
     }
 }
 
-/** Who is signed in, for notifications: server, user and shops (a token refresh alone is the same login). */
-internal fun identity(s: StoredSession) = Triple(s.baseUrl, s.userId, s.shopIds)
+/** Who is signed in, for notifications: server, user, shops and the login itself (a new sign-in is a new login, ADR-035). */
+internal fun identity(s: StoredSession) = listOf(s.baseUrl, s.userId, s.shopIds.joinToString(","), s.loginId)
 
 /**
  * Runs [clear] at every login change after the first value (sign-out, another user, another server or shop). Nothing
