@@ -767,6 +767,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/routes/{route_id}/recoveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Recoveries
+         * @description The newest recoveries on the route, for the agent page: the LLM or Sarvam fell back, nothing was heard, a
+         *     bill took one tap, an offline sale arrived from a phone's outbox (task 31 drills). Office roles only.
+         */
+        get: operations["list_recoveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agent-cycles/{cycle_id}": {
         parameters: {
             query?: never;
@@ -3209,6 +3230,36 @@ export interface components {
             solve_ms: number;
             /** Status */
             status: string;
+        };
+        /**
+         * RecoveryOut
+         * @description A moment something failed and the system recovered (failure drills, task 31). No words, no amounts.
+         */
+        RecoveryOut: {
+            /** Seq */
+            seq: number;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Shop Id */
+            shop_id: string | null;
+            /** Shop Name */
+            shop_name: string | null;
+            /** Stage */
+            stage: string;
+            /** Fell Back From */
+            fell_back_from: string;
+            /** To */
+            to: string;
+            /** Reason */
+            reason: string;
+        };
+        /** RecoveryPage */
+        RecoveryPage: {
+            /** Items */
+            items: components["schemas"]["RecoveryOut"][];
         };
         /** ReorderLine */
         ReorderLine: {
@@ -7719,6 +7770,59 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_recoveries: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                route_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryPage"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

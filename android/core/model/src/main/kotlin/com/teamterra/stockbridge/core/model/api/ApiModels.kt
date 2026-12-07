@@ -939,6 +939,26 @@ data class ProposalOut(
     @SerialName("status") val status: String,
 )
 
+/**
+ * A moment something failed and the system recovered (failure drills, task 31). No words, no amounts.
+ */
+@Serializable
+data class RecoveryOut(
+    @SerialName("seq") val seq: Int,
+    @SerialName("occurred_at") val occurredAt: String,
+    @SerialName("shop_id") val shopId: String? = null,
+    @SerialName("shop_name") val shopName: String? = null,
+    @SerialName("stage") val stage: String,
+    @SerialName("fell_back_from") val fellBackFrom: String,
+    @SerialName("to") val to: String,
+    @SerialName("reason") val reason: String,
+)
+
+@Serializable
+data class RecoveryPage(
+    @SerialName("items") val items: List<RecoveryOut>,
+)
+
 @Serializable
 data class ReorderLine(
     @SerialName("item_id") val itemId: String,

@@ -477,3 +477,19 @@ class WeeklyReportOut(BaseModel):
     tapped: int = Field(description="Bills that needed a one-tap answer")
     flagged: int = Field(description="Bills that didn't add up")
     suggestion: ReportSuggestion
+
+
+class RecoveryOut(BaseModel):
+    """A moment something failed and the system recovered (failure drills, task 31). No words, no amounts."""
+    seq: int
+    occurred_at: Utc
+    shop_id: uuid.UUID | None
+    shop_name: str | None
+    stage: str  # parse, speech, capture, sync, checksum
+    fell_back_from: str
+    to: str
+    reason: str
+
+
+class RecoveryPage(BaseModel):
+    items: list[RecoveryOut]
