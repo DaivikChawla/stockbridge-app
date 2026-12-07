@@ -56,7 +56,7 @@ const STATUS: Record<StatusKey, { icon: LucideIcon; tone: string }> = {
   retry: { icon: RotateCw, tone: "text-on-surface" },
   skipped: { icon: Ban, tone: "text-on-surface-variant" },
 };
-const REASONS = new Set(["shop_closed", "owner_absent", "other"]);
+const REASONS = new Set(["shop_closed", "owner_absent", "owner_refused", "other"]);
 
 type ChangeState = RouteChangeOut["state"];
 /**
@@ -241,7 +241,7 @@ function Exceptions({
                   {t("exceptionLine", {
                     shop: shop(f.shopId),
                     reason: t(
-                      `reason.${REASONS.has(f.reason) ? (f.reason as "shop_closed" | "owner_absent" | "other") : "other"}`,
+                      `reason.${REASONS.has(f.reason) ? (f.reason as "shop_closed" | "owner_absent" | "owner_refused" | "other") : "other"}`,
                     ),
                     time: clock(f.at, locale),
                   })}
@@ -452,7 +452,7 @@ function StopRow({
         {reason ? (
           <p className="flex items-center gap-1.5 text-body-medium text-on-surface">
             <TriangleAlert aria-hidden className="size-4 shrink-0" />
-            {t(`reason.${reason as "shop_closed" | "owner_absent" | "other"}`)}
+            {t(`reason.${(REASONS.has(reason) ? reason : "other") as "shop_closed" | "owner_absent" | "owner_refused" | "other"}`)}
           </p>
         ) : null}
         {change && ChangeIcon ? (

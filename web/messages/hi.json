@@ -524,6 +524,7 @@
     "reason": {
       "shop_closed": "दुकान बंद थी",
       "owner_absent": "मालिक नहीं थे",
+      "owner_refused": "मालिक ने कहा गिनती सही नहीं है",
       "other": "यह स्टॉप पूरा नहीं हो सका"
     },
     "exceptionsTitle": "अड़चनें",

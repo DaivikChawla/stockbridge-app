@@ -93,4 +93,62 @@
     <string name="rt_stale_body">नया रूट आ रहा है। आगे जाने या कुछ सौंपने से पहले रुकिए।</string>
     <string name="rt_stale_failed_title">यह रूट पुराना है</string>
     <string name="rt_stale_failed_body">नया रूट नहीं आया। जब तक वह न आए, नीचे के स्टॉप के हिसाब से न चलें।</string>
+    <!-- Hand-over (task 26) -->
+    <string name="rt_count_title">जो सौंप रहे हैं उसे गिनें</string>
+    <string name="rt_count_body">मालिक के साथ गिनें। पैक कम हों तो गिनती घटा सकते हैं; तय से ज़्यादा कभी नहीं।</string>
+    <string name="rt_count_of">तय %1$d में से</string>
+    <string name="rt_count_less">एक कम</string>
+    <string name="rt_count_more">एक और</string>
+    <string name="rt_count_a11y">%2$d में से %1$d %3$s</string>
+    <string name="rt_batch_check">पैक पर बैच मेल खाता है</string>
+    <string name="rt_batch_check_note">हर पैक पर छपा बैच दिखाए गए बैच से मिलाएँ।</string>
+    <string name="rt_paper_owner_sees">सौंप दिया। मालिक इसे अपने फ़ोन पर देखते हैं।</string>
+    <string name="rt_paper_handed">सौंप दिया</string>
+    <string name="rt_send_count">गिनती भेजें</string>
+    <string name="rt_stamp_waiting">इंतज़ार</string>
+    <string name="rt_stamp_done">हो गया</string>
+    <string name="rt_stamp_not_done">नहीं हुआ</string>
+    <string name="rt_waiting_title">%1$d गिने। मालिक से कहें</string>
+    <string name="rt_waiting_body">%1$s के मालिक अपने फ़ोन पर Confirm दबाएँ, और यह स्टॉप पूरा। या वे अपने फ़ोन का 4 अंकों का कोड बोलें: उसे यहाँ लिखें।</string>
+    <string name="rt_code_label">मालिक के फ़ोन का कोड</string>
+    <string name="rt_confirm_code">कोड से पक्का करें</string>
+    <string name="rt_count_again">फिर से गिनें</string>
+    <string name="rt_done_body">%1$d सौंप दिए। मालिक ने पक्का किया।</string>
+    <string name="rt_failed_next">जब तक दोनों मालिक नए वैन दिन पर राज़ी न हों, कुछ नहीं हिलेगा। ऑफ़िस को अभी दिखता है।</string>
+    <string name="rt_fail_closed">दुकान बंद</string>
+    <string name="rt_fail_away">मालिक नहीं थे</string>
+    <string name="rt_fail_refused">मालिक कहते हैं गिनती सही नहीं</string>
+    <string name="rt_fail_other">यह स्टॉप पूरा नहीं हुआ</string>
+    <string name="rt_problem">इस दुकान पर दिक्कत</string>
+    <string name="rt_problem_title">क्या हुआ?</string>
+    <string name="rt_problem_body">स्टॉप अधूरा लिखा जाएगा। दोनों मालिकों से अगली वैन के बारे में पूछा जाएगा; उनके राज़ी होने तक कुछ नहीं हिलेगा।</string>
+    <string name="rt_problem_count_hint">तय से कम पैक? गिनती घटाकर भेजें।</string>
+    <string name="rt_cancel">रद्द करें</string>
+    <string name="rt_result_sent">भेज दिया</string>
+    <string name="rt_result_saved">इस फ़ोन पर सहेजा। ऑनलाइन होते ही जाएगा।</string>
+    <string name="rt_result_offline">कनेक्शन नहीं। ऑनलाइन होकर फिर कोशिश करें।</string>
+    <string name="rt_result_stale">रूट बदल गया। पहले नया देखें।</string>
+    <string name="rt_result_failed_asked">अधूरा लिखा। दोनों मालिकों से अगली वैन के बारे में पूछा गया।</string>
+    <string name="rt_result_failed">अधूरा लिखा। आगे ऑफ़िस तय करेगा।</string>
+    <string name="rt_result_wrong_code">कोड सही नहीं। मालिक से फिर से पढ़ने को कहें।</string>
+    <string name="rt_result_too_many">बहुत बार गलत कोड। मालिक से फ़ोन पर Confirm दबाने को कहें।</string>
+    <string name="rt_result_closed">इस स्टॉप का जवाब पहले ही आ चुका है।</string>
+    <string name="rt_result_refused">यह नहीं हुआ। फिर कोशिश करें।</string>
+
+    <!-- Re-plan reasons -->
+    <string name="rt_note_added">स्टॉप %1$d जुड़ा: %2$s</string>
+    <string name="rt_note_removed">%1$s रूट से हटा</string>
+    <string name="rt_note_count">%1$s: %2$s अब %3$d, पहले %4$d</string>
+
+    <!-- Co-located pins -->
+    <string name="rt_pick_visit">यहाँ कौन सा स्टॉप?</string>
+
+    <!-- Day end -->
+    <string name="rt_day_end_title">दिन पूरा</string>
+    <string name="rt_day_end_done">%1$d स्टॉप पूरे</string>
+    <string name="rt_day_end_retry">%1$d अधूरे, मालिकों के जवाब का इंतज़ार</string>
+    <string name="rt_day_end_papers">%1$d कागज़ सौंपे</string>
+    <string name="rt_day_end_synced">सब भेज दिया।</string>
+    <string name="rt_day_end_waiting">%1$d अभी भेजने बाकी। ऐप नेटवर्क पर खुला रखें।</string>
+    <string name="rt_day_end_failed">%1$d नहीं गए: रूट बदल गया। उन स्टॉप को फिर गिनें।</string>
 </resources>

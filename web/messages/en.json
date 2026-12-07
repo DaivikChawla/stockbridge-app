@@ -523,6 +523,7 @@
     "reason": {
       "shop_closed": "Shop was closed",
       "owner_absent": "Owner was away",
+      "owner_refused": "Owner said the count was not right",
       "other": "Couldn't finish this stop"
     },
     "exceptionsTitle": "Exceptions",

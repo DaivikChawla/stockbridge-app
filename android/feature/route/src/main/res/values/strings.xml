@@ -106,4 +106,62 @@
     <string name="rt_stale_body">Getting the new route. Wait before you go on or hand anything over.</string>
     <string name="rt_stale_failed_title">This route is out of date</string>
     <string name="rt_stale_failed_body">The new route did not load. Do not go by the stops below until it does.</string>
+    <!-- Hand-over (task 26) -->
+    <string name="rt_count_title">Count what you hand over</string>
+    <string name="rt_count_body">Count with the owner. You can lower a count if there are fewer packs; never more than agreed.</string>
+    <string name="rt_count_of">of %1$d agreed</string>
+    <string name="rt_count_less">One less</string>
+    <string name="rt_count_more">One more</string>
+    <string name="rt_count_a11y">%1$d of %2$d %3$s</string>
+    <string name="rt_batch_check">The batch on the packs matches</string>
+    <string name="rt_batch_check_note">Check the batch printed on each pack against the one shown.</string>
+    <string name="rt_paper_owner_sees">Handed over. The owner sees it on their phone.</string>
+    <string name="rt_paper_handed">Handed over</string>
+    <string name="rt_send_count">Send count</string>
+    <string name="rt_stamp_waiting">Waiting</string>
+    <string name="rt_stamp_done">Done</string>
+    <string name="rt_stamp_not_done">Not done</string>
+    <string name="rt_waiting_title">%1$d counted. Ask the owner</string>
+    <string name="rt_waiting_body">%1$s's owner taps Confirm on their phone, and this stop is done. Or they read out the 4-digit code on their phone: type it here.</string>
+    <string name="rt_code_label">Code from the owner's phone</string>
+    <string name="rt_confirm_code">Confirm with code</string>
+    <string name="rt_count_again">Count again</string>
+    <string name="rt_done_body">%1$d handed over. The owner confirmed.</string>
+    <string name="rt_failed_next">Nothing moves until both owners agree a new van day. The office sees it now.</string>
+    <string name="rt_fail_closed">Shop closed</string>
+    <string name="rt_fail_away">Owner not there</string>
+    <string name="rt_fail_refused">Owner says the count is not right</string>
+    <string name="rt_fail_other">Could not finish this stop</string>
+    <string name="rt_problem">Problem at this shop</string>
+    <string name="rt_problem_title">What happened?</string>
+    <string name="rt_problem_body">The stop is marked not done. Both owners are asked about the next van; nothing moves until they agree.</string>
+    <string name="rt_problem_count_hint">Fewer packs than agreed? Lower the count instead and send it.</string>
+    <string name="rt_cancel">Cancel</string>
+    <string name="rt_result_sent">Sent</string>
+    <string name="rt_result_saved">Saved on this phone. It sends when you are online.</string>
+    <string name="rt_result_offline">No connection. Try again when you are online.</string>
+    <string name="rt_result_stale">The route changed. Check the new one first.</string>
+    <string name="rt_result_failed_asked">Marked not done. Both owners are asked about the next van.</string>
+    <string name="rt_result_failed">Marked not done. The office decides what next.</string>
+    <string name="rt_result_wrong_code">That code is not right. Ask the owner to read it again.</string>
+    <string name="rt_result_too_many">Too many wrong codes. Ask the owner to tap Confirm on their phone.</string>
+    <string name="rt_result_closed">This stop was already answered.</string>
+    <string name="rt_result_refused">That did not go through. Try again.</string>
+
+    <!-- Re-plan reasons -->
+    <string name="rt_note_added">Stop %1$d added: %2$s</string>
+    <string name="rt_note_removed">%1$s is off the route</string>
+    <string name="rt_note_count">%1$s: %2$s now %3$d, was %4$d</string>
+
+    <!-- Co-located pins -->
+    <string name="rt_pick_visit">Which stop here?</string>
+
+    <!-- Day end -->
+    <string name="rt_day_end_title">Day done</string>
+    <string name="rt_day_end_done">%1$d stops done</string>
+    <string name="rt_day_end_retry">%1$d not done, waiting for the owners</string>
+    <string name="rt_day_end_papers">%1$d papers handed over</string>
+    <string name="rt_day_end_synced">Everything is sent.</string>
+    <string name="rt_day_end_waiting">%1$d still waiting to send. Keep the app open on a network.</string>
+    <string name="rt_day_end_failed">%1$d not sent: the route changed. Count those stops again.</string>
 </resources>

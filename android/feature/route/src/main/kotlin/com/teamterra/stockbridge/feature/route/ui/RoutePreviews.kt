@@ -8,6 +8,7 @@ import com.teamterra.stockbridge.core.model.api.DeliveryItem
 import com.teamterra.stockbridge.core.model.api.DeliveryPlanOut
 import com.teamterra.stockbridge.core.model.api.DeliveryStop
 import com.teamterra.stockbridge.core.network.realtime.StreamState
+import com.teamterra.stockbridge.feature.route.data.HandOver
 import com.teamterra.stockbridge.feature.route.data.RouteAccess
 import com.teamterra.stockbridge.feature.route.data.RouteFreshness
 import com.teamterra.stockbridge.feature.route.data.RouteLoad
@@ -112,9 +113,52 @@ private fun RoutePreview() = StockbridgeTheme {
     RouteContent(ready, LocationAsk(granted = false, asked = false, dismissed = false), {}, {}, {}, {}, {}, {}, {}, {}, {})
 }
 
+private object NoActions : HandOverActions {
+    override fun setCount(moveId: String, n: Int, planned: Int) = Unit
+
+    override fun checkBatch(checked: Boolean) = Unit
+
+    override fun tickPaper(id: String, on: Boolean) = Unit
+
+    override fun typeCode(raw: String) = Unit
+}
+
+@Composable
+private fun StopAt(ui: RouteUi, key: String, hand: HandOverUi = HandOverUi()) =
+    StopContent(ui, ui.route.day?.visit(key), hand, NoActions, {}, {}, {})
+
+private fun withStop(status: String, counted: Map<String, Int>? = null, reason: String? = null) =
+    ready.copy(
+        route =
+            ready.route.copy(
+                plan = plan.copy(stops = plan.stops.map { if (it.shopId == "sethi") it.copy(status = status, counted = counted, failReason = reason) else it }),
+                changes = emptyMap()
+            )
+    )
+
 @StockbridgePreviews
 @Composable
-private fun StopPreview() = StockbridgeTheme { StopContent(ready, "sethi:drop", {}, {}, {}) }
+private fun StopPreview() = StockbridgeTheme { StopAt(ready, "sethi:drop", HandOverUi(counts = mapOf("m3" to 7), batchChecked = true)) }
+
+@StockbridgePreviews
+@Composable
+private fun StopWaitingPreview() = StockbridgeTheme {
+    StopAt(withStop("awaiting_owner", mapOf("m3" to 9)), "sethi:drop", HandOverUi(code = "48"))
+}
+
+@StockbridgePreviews
+@Composable
+private fun StopDonePreview() = StockbridgeTheme { StopAt(withStop("done", mapOf("m3" to 9)), "sethi:drop") }
+
+@StockbridgePreviews
+@Composable
+private fun StopRefusedPreview() = StockbridgeTheme { StopAt(withStop("retry", reason = "owner_refused"), "sethi:drop") }
+
+@StockbridgePreviews
+@Composable
+private fun StopWrongCodePreview() = StockbridgeTheme {
+    StopAt(withStop("awaiting_owner", mapOf("m3" to 9)), "sethi:drop", HandOverUi(result = HandOver.Refused("wrong_code")))
+}
 
 @StockbridgePreviews
 @Composable
@@ -125,12 +169,12 @@ private fun TodayOutOfDatePreview() = StockbridgeTheme {
 @StockbridgePreviews
 @Composable
 private fun StopUpdatingPreview() = StockbridgeTheme {
-    StopContent(ready.copy(route = ready.route.copy(freshness = RouteFreshness.Updating)), "sethi:drop", {}, {}, {})
+    StopAt(ready.copy(route = ready.route.copy(freshness = RouteFreshness.Updating)), "sethi:drop")
 }
 
 @StockbridgePreviews
 @Composable
-private fun StopGonePreview() = StockbridgeTheme { StopContent(ready, "gone:drop", {}, {}, {}) }
+private fun StopGonePreview() = StockbridgeTheme { StopAt(ready, "gone:drop") }
 
 @StockbridgePreviews
 @Composable

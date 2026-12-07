@@ -15,18 +15,49 @@ import com.teamterra.stockbridge.core.network.auth.TokenStore
 import com.teamterra.stockbridge.core.network.http.ApiError
 import com.teamterra.stockbridge.core.network.http.ApiResult
 import com.teamterra.stockbridge.core.network.realtime.StreamTarget
+import com.teamterra.stockbridge.core.data.outbox.Outbox
+import com.teamterra.stockbridge.core.data.outbox.OutboxEntity
+import com.teamterra.stockbridge.core.data.outbox.OutboxKind
+import com.teamterra.stockbridge.core.data.outbox.OutboxScope
+import com.teamterra.stockbridge.core.model.api.CountLine
+import com.teamterra.stockbridge.core.model.api.StopCount
 import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+/** What became of a hand-over action at a stop. */
+sealed interface HandOver {
+    data object Sent : HandOver
+
+    /** Saved in the outbox; it sends when the phone is back online. */
+    data object Saved : HandOver
+
+    /** No network, and this action is not queued (the owner's code, a failed stop). */
+    data object Offline : HandOver
+
+    /** The route changed under the driver: read the new day first. */
+    data object Stale : HandOver
+
+    /** The stop failed; [awaitingOwners] when both owners are asked about [nextVisitOn]. */
+    data class Failed(val awaitingOwners: Boolean, val nextVisitOn: String) : HandOver
+
+    /** The server said no; [code] is its reason (`wrong_code`, `too_many_codes`, `not_waiting`...). */
+    data class Refused(val code: String?) : HandOver
+}
 
 /** How the day was loaded. */
 enum class RouteLoad { Loading, Ready, Failed }
@@ -69,7 +100,9 @@ data class RouteState(
     val savedAt: Long? = null,
     val fromCache: Boolean = false,
     val newVersion: Int? = null,
-    val freshness: RouteFreshness = RouteFreshness.Fresh
+    val freshness: RouteFreshness = RouteFreshness.Fresh,
+    /** What the last re-plan changed, in plain words ("New Hira Stores: Horlicks now 3, was 6"). */
+    val replanNotes: List<ReplanNote> = emptyList()
 ) {
     /** The driver may act on this day: it is not known to be replaced. */
     val actionable: Boolean get() = freshness == RouteFreshness.Fresh
@@ -95,6 +128,7 @@ class RouteRepository(
     private val tokens: TokenStore,
     private val cache: CacheDao,
     private val scope: CoroutineScope,
+    private val outbox: Outbox? = null,
     private val clock: () -> Long = System::currentTimeMillis
 ) : EventApplier,
     SnapshotLoader {
@@ -102,13 +136,18 @@ class RouteRepository(
 
     private val held = MutableStateFlow(Held())
     private val applyLock = Mutex()
-    private var started = 0L
+
+    /** Read tickets. Taken without the lock, so a `route.updated` can mark the day stale while a read holds it. */
+    private val started = AtomicLong(0)
     private var applied = 0L
 
     /** The read counter when the last `route.updated` arrived; only a read started after it is the new route. */
-    private var staleAfter = 0L
+    private val staleAfter = AtomicLong(0)
 
-    private data class Held(val key: String? = null, val state: RouteState = RouteState())
+    /** Each sign-in, even the same driver again, is a new generation: a read from an earlier one never lands. */
+    private val generation = AtomicLong(0)
+
+    private data class Held(val key: String? = null, val gen: Long = 0, val state: RouteState = RouteState())
 
     /** The day for every screen. */
     val state: Flow<RouteState> = held.map { it.state }.distinctUntilChanged()
@@ -128,9 +167,10 @@ class RouteRepository(
             // collectLatest: a sign-out or another account cancels a read still waiting on the old login.
             login.collectLatest { l ->
                 // The login changes under the lock, so a read still in flight for the old login can never land in
-                // (or be saved under) the new one.
+                // (or be saved under) the new one, even when it is the same driver signing in again.
+                val gen = generation.incrementAndGet()
                 if (l.access != RouteAccess.Ok || l.session == null || l.routeId == null) {
-                    applyLock.withLock { held.value = Held(state = RouteState(access = l.access, load = RouteLoad.Ready)) }
+                    applyLock.withLock { held.value = Held(gen = gen, state = RouteState(access = l.access, load = RouteLoad.Ready)) }
                     return@collectLatest
                 }
                 val key = cacheKey(l.session, l.routeId)
@@ -140,6 +180,7 @@ class RouteRepository(
                     held.value =
                         Held(
                             key = key,
+                            gen = gen,
                             state =
                                 RouteState(
                                     access = RouteAccess.Ok,
@@ -160,14 +201,19 @@ class RouteRepository(
     suspend fun refresh(): Boolean {
         val h = held.value
         val key = h.key ?: return false
+        val gen = h.gen
         val routeId = h.state.routeId ?: return false
-        val ticket = applyLock.withLock { ++started }
+        val ticket = started.incrementAndGet()
         val r = api.deliveryPlan(routeId)
         return applyLock.withLock {
-            if (held.value.key != key) return@withLock false
+            if (held.value.key != key || held.value.gen != gen) return@withLock false
             // A newer read has already been applied: this answer is old news, not a failure.
             if (ticket < applied) return@withLock true
             when {
+                // A "no plan" from before the last route.updated says nothing about the new route: it never clears
+                // the day. The read after the event decides (and if it fails, the slip offers Try again).
+                r is ApiResult.Failure && r.error.isNoPlan() && ticket <= staleAfter.get() -> true
+
                 r is ApiResult.Ok -> {
                     applied = ticket
                     accept(key, r.value)
@@ -185,6 +231,7 @@ class RouteRepository(
                                 changes = emptyMap(),
                                 fromCache = false,
                                 newVersion = null,
+                                replanNotes = emptyList(),
                                 savedAt = clock()
                             )
                         )
@@ -213,7 +260,7 @@ class RouteRepository(
     suspend fun forgetDay() {
         applyLock.withLock {
             val key = held.value.key ?: return
-            applied = ++started
+            applied = started.incrementAndGet()
             held.update {
                 it.copy(
                     state = it.state.copy(load = RouteLoad.Ready, plan = null, changes = emptyMap(), fromCache = false, newVersion = null)
@@ -226,7 +273,7 @@ class RouteRepository(
 
     /** The "Route v3 is in" line was read. The Changed tags stay until the stop is done. */
     fun changeSeen() {
-        held.update { it.copy(state = it.state.copy(newVersion = null)) }
+        held.update { it.copy(state = it.state.copy(newVersion = null, replanNotes = emptyList())) }
     }
 
     private suspend fun accept(key: String, plan: DeliveryPlanOut) {
@@ -237,6 +284,7 @@ class RouteRepository(
             val base = old.takeIf { !h.state.fromCache }
             val changes = RouteOrder.changes(base, plan, if (old?.runOn == plan.runOn) h.state.changes else emptyMap())
             val newer = base != null && base.runOn == plan.runOn && plan.version > base.version && changes.isNotEmpty()
+            val notes = if (newer && base != null) ReplanNotes.between(base, plan) else h.state.replanNotes.takeIf { old?.runOn == plan.runOn }.orEmpty()
             h.copy(
                 state =
                     h.state.copy(
@@ -245,7 +293,8 @@ class RouteRepository(
                         changes = changes.filterKeys { it in openKeys(plan) },
                         savedAt = clock(),
                         fromCache = false,
-                        newVersion = if (newer) plan.version else h.state.newVersion.takeIf { old?.runOn == plan.runOn }
+                        newVersion = if (newer) plan.version else h.state.newVersion.takeIf { old?.runOn == plan.runOn },
+                        replanNotes = notes
                     )
             )
         }
@@ -254,7 +303,7 @@ class RouteRepository(
 
     /** A read that started after the last `route.updated` is the new route. Called under [applyLock]. */
     private fun markRead(ticket: Long) {
-        if (ticket > staleAfter) held.update { it.copy(state = it.state.copy(freshness = RouteFreshness.Fresh)) }
+        if (ticket > staleAfter.get()) held.update { it.copy(state = it.state.copy(freshness = RouteFreshness.Fresh)) }
     }
 
     /** Keys of the stops not done yet: a Changed tag stays until its stop is done. */
@@ -268,6 +317,88 @@ class RouteRepository(
         cache.put(CacheEntry(key, json, null, clock()))
     }
 
+    // ---------------------------------------------------------------- the hand-over (task 26)
+
+    /** The day may be acted on right now: re-checked when a button is pressed, not only when it was drawn. */
+    fun actionable(): Boolean = held.value.state.let { it.access == RouteAccess.Ok && it.actionable }
+
+    /** This route's writes still waiting in the outbox (sent on reconnect), and those the server refused. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun outboxRows(): Flow<List<OutboxEntity>> =
+        held.map { it.state.routeId }.distinctUntilChanged().flatMapLatest { id ->
+            if (id == null || outbox == null) flowOf(emptyList()) else outbox.observe(OutboxScope.route(id))
+        }
+
+    /**
+     * Sends the count at [visit]. Offline (or a timeout: maybe sent), it goes in the outbox with the same key, so a
+     * replay can't count twice; the stop then says "Saved, sends when online".
+     */
+    suspend fun count(visit: Visit, counts: Map<String, Int>, papers: List<String>): HandOver {
+        val plan = held.value.state.plan ?: return HandOver.Refused(null)
+        if (!actionable()) return HandOver.Stale
+        val body =
+            StopCount(
+                planVersion = plan.version,
+                lines = visit.items.map { CountLine(moveId = it.moveId, countedQty = counts[it.moveId] ?: it.qty) },
+                batchChecked = true,
+                handedOverDocumentIds = papers
+            )
+        val key = UUID.randomUUID().toString()
+        return when (val r = api.count(visit.stopId, body, key)) {
+            is ApiResult.Ok -> {
+                scope.launch { refresh() }
+                HandOver.Sent
+            }
+
+            is ApiResult.Failure ->
+                when (r.error) {
+                    ApiError.Offline, ApiError.Timeout -> {
+                        val json = StockbridgeJson.encodeToString(StopCount.serializer(), body)
+                        val routeId = held.value.state.routeId ?: return HandOver.Refused(null)
+                        outbox?.enqueue(OutboxKind.DeliveryCount, RouteApi.outboxCountPath(visit.stopId), json, OutboxScope.route(routeId), idempotencyKey = key)
+                            ?.let { HandOver.Saved } ?: HandOver.Refused(null)
+                    }
+
+                    else -> refused(r.error)
+                }
+        }
+    }
+
+    /** The four digits the owner read out. Never queued: the owner is standing there, and a wrong code must say so. */
+    suspend fun ownerCode(visit: Visit, code: String): HandOver {
+        if (!actionable()) return HandOver.Stale
+        return when (val r = api.ownerCode(visit.stopId, code, UUID.randomUUID().toString())) {
+            is ApiResult.Ok -> {
+                scope.launch { refresh() }
+                HandOver.Sent
+            }
+
+            is ApiResult.Failure -> refused(r.error)
+        }
+    }
+
+    /** The van could not finish the stop. Never queued: what happens next depends on the server's answer. */
+    suspend fun fail(visit: Visit, reason: String): HandOver {
+        if (!actionable()) return HandOver.Stale
+        return when (val r = api.fail(visit.stopId, reason, UUID.randomUUID().toString())) {
+            is ApiResult.Ok -> {
+                scope.launch { refresh() }
+                HandOver.Failed(r.value.awaitingOwners, r.value.nextVisitOn)
+            }
+
+            is ApiResult.Failure -> refused(r.error)
+        }
+    }
+
+    private fun refused(e: ApiError): HandOver = when {
+        e == ApiError.Offline || e == ApiError.Timeout -> HandOver.Offline
+        e is ApiError.Http && e.code == "plan_changed" -> {
+            scope.launch { refresh() }
+            HandOver.Stale
+        }
+        else -> HandOver.Refused((e as? ApiError.Http)?.code)
+    }
+
     // ---------------------------------------------------------------- live stream
 
     override suspend fun load(target: StreamTarget, headSeq: Int) {
@@ -279,11 +410,10 @@ class RouteRepository(
         if (event.type !in LIVE) return
         if (held.value.state.access != RouteAccess.Ok) return
         if (event.type == EventType.ROUTE_UPDATED) {
-            // The held day is replaced as of now: say so, and hold route actions, before the new one is read.
-            applyLock.withLock {
-                staleAfter = started
-                held.update { it.copy(state = it.state.copy(freshness = RouteFreshness.Updating)) }
-            }
+            // The held day is replaced as of now: say so, and hold route actions, before the new one is read. Not
+            // behind the lock: a read saving to Room may hold it, and the old plan must stop being actionable at once.
+            staleAfter.set(started.get())
+            held.update { it.copy(state = it.state.copy(freshness = RouteFreshness.Updating)) }
         }
         // A failed read throws, so the stream does not move its cursor and replays this event after reconnecting.
         if (!refresh() && held.value.state.access == RouteAccess.Ok) throw IOException("route read failed for ${event.type}")

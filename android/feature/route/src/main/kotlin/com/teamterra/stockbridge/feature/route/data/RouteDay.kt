@@ -29,7 +29,9 @@ sealed interface StopChange {
 
 /**
  * A visit to one shop for one action. A re-plan writes new stop rows with new ids, so a visit is known by
- * [key] (`shop_id` + action, unique per day: see [RouteOrder.keys]) on screens, in the list and on the map; [stopId] is the latest row, for task 26's actions.
+ * [key] (`shop_id` + action, unique per day: see [RouteOrder.keys]) in the list and on the map; [stopId] is the
+ * latest row, for the hand-over. The stop screen follows its **leg** ([action] + [moveIds], see [RouteDay.follow]),
+ * so a split, a merge or a status change never shows another leg.
  */
 data class Visit(
     val key: String,
@@ -44,16 +46,30 @@ data class Visit(
     val progress: StopProgress,
     val items: List<VisitItem>,
     val papers: List<Paper>,
-    val change: StopChange? = null
+    val change: StopChange? = null,
+    val awaitingOwner: Boolean = false,
+    val failReason: String? = null
 ) {
     val units: Int get() = items.sumOf { it.qty }
+
+    val moveIds: Set<String> get() = items.map { it.moveId }.toSet()
+
+    /** The units counted, while the count waits for the owner or once it is confirmed. */
+    val countedUnits: Int? get() = items.mapNotNull { it.counted }.takeIf { it.size == items.size }?.sum()
 }
 
-data class VisitItem(val name: String, val qty: Int, val batchCode: String?, val expiryOn: String?)
+data class VisitItem(
+    val name: String,
+    val qty: Int,
+    val batchCode: String?,
+    val expiryOn: String?,
+    val moveId: String = "",
+    val counted: Int? = null
+)
 
 enum class PaperType { CreditNote, Invoice, ClearanceBill, BrandClaim }
 
-data class Paper(val id: String, val type: PaperType, val number: String)
+data class Paper(val id: String, val type: PaperType, val number: String, val handedOver: Boolean = false)
 
 /** Today's totals for the summary card. Papers are counted once each, even when both ends of a move get one. */
 data class DaySummary(
@@ -95,6 +111,20 @@ data class RouteDay(
 
     fun visit(key: String): Visit? = visits.firstOrNull { it.key == key }
 
+    /**
+     * The visit that now holds this leg: the same action, sharing the most moves (a re-plan can split or merge stops).
+     * Null when none of its moves is on the day any more.
+     */
+    fun follow(action: StopAction, moveIds: Set<String>): Visit? =
+        visits.filter { it.action == action }
+            .map { it to it.moveIds.intersect(moveIds).size }
+            .filter { it.second > 0 }
+            .maxWithOrNull(compareBy<Pair<Visit, Int>> { it.second }.thenBy { it.first.progress != StopProgress.Done })
+            ?.first
+
+    /** Every stop is done, failed or skipped: the day is over for the van. */
+    val finished: Boolean get() = visits.isNotEmpty() && current == null && visits.none { it.awaitingOwner }
+
     val changedCount: Int get() = visits.count { it.change != null }
 }
 
@@ -106,16 +136,18 @@ object RouteOrder {
     fun visitKey(shopId: String, action: String): String = "$shopId:$action"
 
     /**
-     * One unique key per stop, in the given order. Usually `shop:action`. After a failed stop a day can hold two
-     * stops for the same shop and action (the failed leg keeps its state, ADR-031): the open one keeps the plain key,
-     * the other adds its status, and a counter breaks any tie left.
+     * One unique key per stop, in the given order. An open stop (pending or waiting for the owner) is `shop:action`.
+     * After a failed stop a day can hold two stops for the same shop and action (the failed leg keeps its state,
+     * ADR-031). A closed leg that shares its shop and action adds its status and its moves, so a new open leg never takes
+     * over its key (task 26). A counter breaks any tie left.
      */
     fun keys(stops: List<DeliveryStop>): List<String> {
         val count = stops.groupingBy { visitKey(it.shopId, it.action) }.eachCount()
         val used = mutableSetOf<String>()
         return stops.map { s ->
             val base = visitKey(s.shopId, s.action)
-            val first = if (count.getValue(base) == 1 || s.status in WAITING) base else "$base:${s.status}"
+            val moves = s.items.map { it.moveId }.sorted().joinToString("+")
+            val first = if (count.getValue(base) == 1 || s.status in WAITING) base else "$base:${s.status}:$moves"
             var key = first
             var n = 2
             while (!used.add(key)) key = "$first#${n++}"
@@ -147,9 +179,11 @@ object RouteOrder {
                     lng = s.lng,
                     action = StopAction.of(s.action),
                     progress = progress(s, nextId),
-                    items = s.items.map { VisitItem(it.name, it.qty, it.batchCode, it.expiryOn) },
-                    papers = s.documents.mapNotNull { d -> paperType(d.type)?.let { Paper(d.id, it, d.number) } },
-                    change = changes[key]
+                    items = s.items.map { VisitItem(it.name, it.qty, it.batchCode, it.expiryOn, it.moveId, s.counted?.get(it.moveId)) },
+                    papers = s.documents.mapNotNull { d -> paperType(d.type)?.let { Paper(d.id, it, d.number, d.handedOver) } },
+                    change = changes[key],
+                    awaitingOwner = s.status == "awaiting_owner",
+                    failReason = s.failReason
                 )
             }
         return RouteDay(
@@ -210,5 +244,41 @@ object RouteOrder {
             if (change != null) out[key] = change
         }
         return out
+    }
+}
+
+/** One plain-words line about what a re-plan changed, built on the phone from the two plans (localised by the UI). */
+sealed interface ReplanNote {
+    val shopName: String
+
+    data class Added(val number: Int, override val shopName: String) : ReplanNote
+
+    data class Removed(override val shopName: String) : ReplanNote
+
+    data class Count(override val shopName: String, val item: String, val before: Int, val now: Int) : ReplanNote
+}
+
+object ReplanNotes {
+    private const val MAX = 3
+
+    /** What changed between two versions of the same van day, most telling first, at most three lines. */
+    fun between(old: DeliveryPlanOut, new: DeliveryPlanOut): List<ReplanNote> {
+        if (old.runOn != new.runOn || old.planId == new.planId) return emptyList()
+        val sorted = new.stops.sortedWith(compareBy<DeliveryStop> { it.seq }.thenBy { it.id })
+        val oldLegs = old.stops.flatMap { s -> s.items.map { (it.moveId to s.action) to (s to it) } }.toMap()
+        val newLegs = sorted.flatMap { s -> s.items.map { (it.moveId to s.action) to (s to it) } }.toMap()
+        val counts =
+            newLegs.mapNotNull { (leg, now) ->
+                val was = oldLegs[leg] ?: return@mapNotNull null
+                if (was.second.qty == now.second.qty) null else ReplanNote.Count(now.first.shopName, now.second.name, was.second.qty, now.second.qty)
+            }
+        val oldShops = old.stops.map { it.shopId to it.action }.toSet()
+        val added =
+            sorted.mapIndexedNotNull { i, s ->
+                if ((s.shopId to s.action) in oldShops) null else ReplanNote.Added(i + 1, s.shopName)
+            }.distinctBy { it.shopName }
+        val newShops = new.stops.map { it.shopId to it.action }.toSet()
+        val removed = old.stops.filter { (it.shopId to it.action) !in newShops }.map { ReplanNote.Removed(it.shopName) }.distinctBy { it.shopName }
+        return (counts + added + removed).take(MAX)
     }
 }
