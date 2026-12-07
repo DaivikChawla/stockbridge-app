@@ -374,6 +374,7 @@ async def test_a_server_demo_line_skips_the_mic_consent_only_as_a_simulated_bill
     h = await login(SHARMA_OWNER)
     lines = (await client.get("/v1/counter/demo-lines", headers=h)).json()
     assert lines[2]["text"] == "do maggi aur ek lays"
+    assert lines[2]["paid_paise"] == 3800 and lines[4]["paid_paise"] is None  # task 24c: the panel pre-fills the amount
     async with sessionmaker()() as s:
         await s.exec(update(Consent).where(Consent.shop_id == SHARMA, Consent.kind == "microphone")  # type: ignore[call-overload]
                      .values(revoked_at=datetime.now(UTC)))

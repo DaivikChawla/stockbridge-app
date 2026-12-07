@@ -27,6 +27,12 @@ fun AmountText(paise: Long, modifier: Modifier = Modifier, style: TextStyle = Ma
     Text(formatRupees(paise), modifier = modifier, style = style.tabularFigures())
 }
 
+/** An amount that changes the way a ledger does: the old figure struck in red, the new one written beside it. */
+@Composable
+fun RewrittenAmount(paise: Long, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.displaySmallEmphasized) {
+    StrikeRewrite(formatRupees(paise), modifier = modifier, style = style.tabularFigures())
+}
+
 /** ₹ with Indian digit grouping and Latin digits in every language. Paise show only when not zero. */
 fun formatRupees(paise: Long): String {
     val negative = paise < 0

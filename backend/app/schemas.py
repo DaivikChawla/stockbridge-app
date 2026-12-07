@@ -472,6 +472,8 @@ class TopItemOut(BaseModel):
 class DemoLineOut(BaseModel):
     id: int
     text: str
+    paid_paise: int | None = Field(None, description="What the customer pays for this line in the demo story, to pre-fill "
+                                   "the Simulated amount; null for a cash line")
 
 
 class ManualSaleIn(BaseModel):

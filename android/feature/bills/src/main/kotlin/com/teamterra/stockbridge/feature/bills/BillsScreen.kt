@@ -48,12 +48,14 @@ import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.RedHand
+import com.teamterra.stockbridge.core.designsystem.component.SharedKeys
 import com.teamterra.stockbridge.core.designsystem.component.SimulatedTag
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
+import com.teamterra.stockbridge.core.designsystem.component.sharedPaper
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.model.api.SaleOut
@@ -186,17 +188,19 @@ private fun BillList(ui: BillsUi, openBill: (String) -> Unit) {
                     HorizontalDivider(thickness = LedgerMargin.hairline, color = StockbridgeTheme.colors.ink)
                 }
             }
-            items(day.rows, key = { it.id }) { row -> BillRowItem(ui, row, onClick = row.sale?.let { { openBill(it.id) } }) }
+            items(day.rows, key = { it.id }) { row ->
+                BillRowItem(ui, row, onClick = row.sale?.let { { openBill(it.id) } }, modifier = Modifier.animateItem())
+            }
         }
         item { Spacer(Modifier.size(spacing.xxl)) }
     }
 }
 
 @Composable
-private fun BillRowItem(ui: BillsUi, row: BillRow, onClick: (() -> Unit)?) {
+private fun BillRowItem(ui: BillsUi, row: BillRow, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     val spacing = StockbridgeTheme.spacing
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .heightIn(min = spacing.touchTarget)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
@@ -223,7 +227,13 @@ private fun BillRowItem(ui: BillsUi, row: BillRow, onClick: (() -> Unit)?) {
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
             row.amountPaise?.let {
-                Text(formatRupees(it), style = MaterialTheme.typography.titleMedium.tabularFigures(), fontWeight = FontWeight.Bold)
+                Text(
+                    formatRupees(it),
+                    style = MaterialTheme.typography.titleMedium.tabularFigures(),
+                    fontWeight = FontWeight.Bold,
+                    // The amount carries over to the bill it opens (task 24c).
+                    modifier = row.sale?.let { sale -> Modifier.sharedPaper(SharedKeys.bill(sale.id)) } ?: Modifier
+                )
             }
             StatusTagFor(row.status)
         }
@@ -303,7 +313,7 @@ private fun Detail(ui: BillDetailUi, sale: SaleOut, vm: BillDetailViewModel?) {
     val spacing = StockbridgeTheme.spacing
     val status = statusOf(sale)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        AmountText((sale.paidPaise ?: sale.totalPaise).toLong(), modifier = Modifier.weight(1f))
+        AmountText((sale.paidPaise ?: sale.totalPaise).toLong(), modifier = Modifier.weight(1f).sharedPaper(SharedKeys.bill(sale.id)))
         StatusTagFor(status)
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s)) {

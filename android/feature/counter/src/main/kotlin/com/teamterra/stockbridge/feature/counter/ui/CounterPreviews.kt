@@ -71,7 +71,7 @@ private object PreviewActions : CounterActions {
 
     override fun simulatePayment(rupees: String) = Unit
 
-    override fun simulateSale(text: String, rupees: String) = Unit
+    override fun simulateSale(line: Int, rupees: String) = Unit
 
     override fun switchToManual() = Unit
 

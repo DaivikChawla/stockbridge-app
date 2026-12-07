@@ -876,16 +876,21 @@ class CounterRepositoryTest {
     }
 
     @Test
-    fun typedDemoWordsMakeOneSimulatedBillAndNeverJoinTheLivePool() = runTest {
+    fun aServerDemoLineMakesOneSimulatedBillAndNeverJoinsTheLivePool() = runTest {
         val repo = repository()
         runCurrent()
         requests.clear()
-        repo.simulateSale("one Bournvita", 24500)
+        repo.simulateSale(2, 3800)
         runCurrent()
         assertTrue(requests.none { it.url.encodedPath.endsWith("/heard") })
         val sale = requests.single { it.url.encodedPath == "/v1/sales" }
         val body = (sale.body as TextContent).text
         assertTrue(body.contains("\"payment_source\":\"simulated_upi\""))
+        // Task 24c: the server's line by number; no words, no typed flag and no payment reference leave the phone.
+        assertTrue(body.contains("\"demo_line\":2"))
+        assertFalse(body.contains("\"text\""))
+        assertFalse(body.contains("\"typed\":true"))
+        assertFalse(body.contains("\"notification_hash\""))
         assertTrue(repo.state.value.words.isEmpty())
     }
 

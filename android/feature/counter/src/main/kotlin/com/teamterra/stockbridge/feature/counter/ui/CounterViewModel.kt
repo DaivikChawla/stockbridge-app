@@ -7,7 +7,9 @@ import com.teamterra.stockbridge.core.data.onboarding.CounterMode
 import com.teamterra.stockbridge.core.data.onboarding.OnboardingStore
 import com.teamterra.stockbridge.core.data.outbox.Outbox
 import com.teamterra.stockbridge.core.data.settings.SettingsRepository
+import com.teamterra.stockbridge.core.model.api.DemoLineOut
 import com.teamterra.stockbridge.core.model.api.SaleOut
+import com.teamterra.stockbridge.core.network.http.ApiResult
 import com.teamterra.stockbridge.feature.counter.data.Chosen
 import com.teamterra.stockbridge.feature.counter.data.CounterRepository
 import com.teamterra.stockbridge.feature.counter.data.CounterShop
@@ -26,6 +28,15 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** The demo panel's lines from the server: loading, loaded, or failed (with Retry). */
+sealed interface DemoLines {
+    data object Loading : DemoLines
+
+    data object Failed : DemoLines
+
+    data class Loaded(val lines: List<DemoLineOut>) : DemoLines
+}
+
 /** Everything the Counter screen shows. Android's own permissions are read by the screen itself. */
 data class CounterUi(
     val counter: CounterState = CounterState(),
@@ -40,7 +51,9 @@ data class CounterUi(
     /** The owner pressed Stop (here or in the drawer): listening waits for their Start. */
     val stoppedByOwner: Boolean = false,
     /** The other mode may suit the shop better today (task 21). */
-    val hint: ModeHint? = null
+    val hint: ModeHint? = null,
+    /** Demo mode only: the server's demo lines for the panel (task 24c). */
+    val demoLines: DemoLines = DemoLines.Loading
 ) {
     /** Auto runs only with the owner's live microphone consent (server truth), whatever the saved mode says. */
     val auto: Boolean get() = mode == CounterMode.Auto && micConsent
@@ -60,8 +73,11 @@ interface CounterActions {
 
     fun simulatePayment(rupees: String)
 
-    /** Demo mode: typed words with a Simulated amount make one Simulated bill; they never join the live pool. */
-    fun simulateSale(text: String, rupees: String)
+    /** Demo mode: one of the server's demo lines with a Simulated amount makes one Simulated bill (task 24c). */
+    fun simulateSale(line: Int, rupees: String)
+
+    /** Demo mode: read the server's demo lines again after a failure. */
+    fun reloadDemoLines() = Unit
 
     fun switchToManual()
 
@@ -94,6 +110,7 @@ constructor(
 
     private val bills = MutableStateFlow<List<SaleOut>>(emptyList())
     private val dismissed = MutableStateFlow(false)
+    private val demoLines = MutableStateFlow<DemoLines>(DemoLines.Loading)
 
     val ui: StateFlow<CounterUi> =
         combine(
@@ -108,10 +125,11 @@ constructor(
                 u.copy(demo = demo, waitingToSend = pending, stoppedByOwner = stopped)
             },
             bills,
-            dismissed
-        ) { u, recent, off ->
+            dismissed,
+            demoLines
+        ) { u, recent, off, lines ->
             val mode = if (u.auto) CounterMode.Auto else CounterMode.Manual
-            u.copy(hint = if (off || !u.consentsLoaded) null else suggestMode(mode, u.micConsent, recent, ::isToday))
+            u.copy(hint = if (off || !u.consentsLoaded) null else suggestMode(mode, u.micConsent, recent, ::isToday), demoLines = lines)
         }
             .stateIn(viewModelScope, stop, CounterUi())
 
@@ -121,6 +139,12 @@ constructor(
             if (shop != null) {
                 if (!consents.state.value.loaded) consents.refresh(shop)
                 repository.load(shop)
+            }
+        }
+        // Demo mode only: the panel's lines come from the server (never typed on the phone).
+        viewModelScope.launch {
+            settings.settings.map { it.demoMode }.distinctUntilChanged().collect { on ->
+                if (on) reloadDemoLines() else demoLines.value = DemoLines.Loading
             }
         }
         // The hint reads the shop's recent bills again whenever a bill is settled on this counter.
@@ -146,9 +170,20 @@ constructor(
         repository.simulatePayment(paise)
     }
 
-    override fun simulateSale(text: String, rupees: String) {
+    override fun simulateSale(line: Int, rupees: String) {
         val paise = rupeesToPaise(rupees) ?: return
-        if (text.isNotBlank()) repository.simulateSale(text.trim(), paise)
+        repository.simulateSale(line, paise)
+    }
+
+    override fun reloadDemoLines() {
+        demoLines.value = DemoLines.Loading
+        viewModelScope.launch {
+            demoLines.value =
+                when (val r = repository.demoLines()) {
+                    is ApiResult.Ok -> DemoLines.Loaded(r.value)
+                    is ApiResult.Failure -> DemoLines.Failed
+                }
+        }
     }
 
     override fun switchToManual() {

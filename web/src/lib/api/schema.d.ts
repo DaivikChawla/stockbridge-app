@@ -2281,6 +2281,11 @@ export interface components {
             id: number;
             /** Text */
             text: string;
+            /**
+             * Paid Paise
+             * @description What the customer pays for this line in the demo story, to pre-fill the Simulated amount; null for a cash line
+             */
+            paid_paise?: number | null;
         };
         /** DemoResetOut */
         DemoResetOut: {

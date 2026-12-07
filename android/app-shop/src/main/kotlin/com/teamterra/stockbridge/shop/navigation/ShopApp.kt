@@ -1,5 +1,12 @@
 package com.teamterra.stockbridge.shop.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,16 +21,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -33,7 +45,10 @@ import androidx.navigation.toRoute
 import com.teamterra.stockbridge.core.data.settings.ThemeMode
 import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.EmptyState
+import com.teamterra.stockbridge.core.designsystem.component.LocalNavAnimatedScope
+import com.teamterra.stockbridge.core.designsystem.component.LocalSharedTransitionScope
 import com.teamterra.stockbridge.core.designsystem.component.Wordmark
+import com.teamterra.stockbridge.core.designsystem.component.rememberReducedMotion
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.model.api.ConsentKind
 import com.teamterra.stockbridge.core.network.realtime.StreamState
@@ -169,95 +184,127 @@ private fun MainShell(shell: ShellViewModel, link: DeepLink?, onLinkOpened: () -
 @Composable
 private fun ShopNavHost(nav: NavHostController, shell: ShellViewModel, modifier: Modifier) {
     val settings by shell.settings.collectAsStateWithLifecycle()
-    NavHost(navController = nav, startDestination = Home, modifier = modifier) {
-        composable<Home> { HomeScreen(shell, open = { nav.navigate(it) }) }
-        ShopPlaceholders.forEach { spec ->
-            when (spec.route) {
-                Counter -> composable<Counter> {
-                    CounterRoute(
-                        CounterNav(
-                            openSettings = { nav.navigate(Settings) },
-                            openBills = { nav.navigateTopLevel(Bills) },
-                            openManual = { nav.navigate(Manual) },
-                            openBill = { nav.navigate(BillDetail(it)) }
-                        )
-                    )
-                }
-
-                Requests -> composable<Requests> {
-                    InboxRoute(
-                        openOffer = { nav.navigate(OfferDetail(it)) },
-                        openHistory = { nav.navigate(RecentOffers) },
-                        openCounts = { nav.navigate(Counts) }
-                    )
-                }
-
-                Stock -> composable<Stock> {
-                    StockRoute(
-                        openItem = { nav.navigate(StockItem(it)) },
-                        openOffer = { nav.navigate(OfferDetail(it)) },
-                        openCheck = { nav.navigate(StockCheck) }
-                    )
-                }
-
-                Bills -> composable<Bills> { BillsRoute(openBill = { nav.navigate(BillDetail(it)) }) }
-
-                // One Manual bill from the Auto counter (a payment with nothing heard, a late alert, or Home).
-                Manual -> composable<Manual> {
-                    ManualRoute(onBack = { nav.popBackStack() }, openBill = { nav.navigate(BillDetail(it)) })
-                }
-
-                Khata -> composable<Khata> {
-                    KhataRoute(onBack = { nav.popBackStack() }, openCustomer = { nav.navigate(KhataCustomer(it)) })
-                }
-
-                Reorder -> composable<Reorder> { ReorderRoute(onBack = { nav.popBackStack() }) }
-
-                Report -> composable<Report> { ReportRoute(onBack = { nav.popBackStack() }, openOffer = { nav.navigate(OfferDetail(it)) }) }
+    // M3 Expressive springs for every screen change; predictive back plays the same pop along the gesture. Reduced
+    // motion: screens simply change (task 24c).
+    val reduced = rememberReducedMotion()
+    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val shift = with(LocalDensity.current) { StockbridgeTheme.spacing.xxl.roundToPx() }
+    val enter: EnterTransition = if (reduced) EnterTransition.None else slideInHorizontally(spatial) { shift } + fadeIn(effects)
+    val exit: ExitTransition = if (reduced) ExitTransition.None else slideOutHorizontally(spatial) { -shift } + fadeOut(effects)
+    val popEnter: EnterTransition = if (reduced) EnterTransition.None else slideInHorizontally(spatial) { -shift } + fadeIn(effects)
+    val popExit: ExitTransition = if (reduced) ExitTransition.None else slideOutHorizontally(spatial) { shift } + fadeOut(effects)
+    SharedTransitionLayout(modifier) {
+        CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+            NavHost(
+                navController = nav,
+                startDestination = Home,
+                enterTransition = { enter },
+                exitTransition = { exit },
+                popEnterTransition = { popEnter },
+                popExitTransition = { popExit },
+                predictivePopEnterTransition = { popEnter },
+                predictivePopExitTransition = { popExit }
+            ) {
+                shopGraph(nav, shell, settings?.theme ?: ThemeMode.System)
             }
         }
-        composable<BillDetail> { BillDetailRoute(onBack = { nav.popBackStack() }) }
-        composable<StockItem> {
-            StockItemRoute(
-                onBack = { nav.popBackStack() },
-                openOffer = { nav.navigate(OfferDetail(it)) },
-                openDocument = { nav.navigate(DocumentView(it)) }
-            )
-        }
-        composable<StockCheck> { StockCheckRoute(onBack = { nav.popBackStack() }) }
-        composable<KhataCustomer> { KhataCustomerRoute(onBack = { nav.popBackStack() }) }
-        composable<OfferDetail> { OfferRoute(onBack = { nav.popBackStack() }) }
-        composable<RecentOffers> { HistoryRoute(onBack = { nav.popBackStack() }, openDocument = { nav.navigate(DocumentView(it)) }) }
-        composable<DocumentView> { DocumentRoute(onBack = { nav.popBackStack() }) }
-        composable<Counts> { CountRoute(onBack = { nav.popBackStack() }, openDocument = { nav.navigate(DocumentView(it)) }) }
-        composable<Settings> {
-            SettingsScreen(
-                theme = settings?.theme ?: ThemeMode.System,
-                onTheme = shell::setTheme,
-                onBack = { nav.popBackStack() },
-                onOpenCatalogue = { nav.navigate(Catalogue) },
-                onOpenDebug = if (DebugMenu != null) ({ nav.navigate(Debug) }) else null,
-                sections = {
-                    ShopSettingsSections(hiltViewModel(), onOpenAbout = {
-                        nav.navigate(About)
-                    }, onAskConsent = { nav.navigate(ConsentAgain(it.name)) })
-                }
-            )
-        }
-        composable<ConsentAgain> { entry ->
-            val kind = ConsentKind.valueOf(entry.toRoute<ConsentAgain>().kind)
-            ConsentAgainScreen(kind, hiltViewModel(), onDone = { nav.popBackStack() })
-        }
-        composable<About> {
-            Scaffold(topBar = { SbTopBar(stringResource(R.string.dest_about), onBack = { nav.popBackStack() }) }) { padding ->
-                Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(StockbridgeTheme.spacing.gutter)) {
-                    AboutContent()
-                }
-            }
-        }
-        composable<Catalogue> { CatalogueScreen(onBack = { nav.popBackStack() }) }
-        composable<Debug> { DebugMenu?.invoke { nav.popBackStack() } }
     }
+}
+
+/** Each destination provides its animated scope, so its papers can be shared with the next screen. */
+private inline fun <reified T : Any> NavGraphBuilder.screen(noinline content: @Composable (NavBackStackEntry) -> Unit) {
+    composable<T> { entry -> CompositionLocalProvider(LocalNavAnimatedScope provides this) { content(entry) } }
+}
+
+private fun NavGraphBuilder.shopGraph(nav: NavHostController, shell: ShellViewModel, theme: ThemeMode) {
+    screen<Home> { HomeScreen(shell, open = { nav.navigate(it) }) }
+    ShopPlaceholders.forEach { spec ->
+        when (spec.route) {
+            Counter -> screen<Counter> {
+                CounterRoute(
+                    CounterNav(
+                        openSettings = { nav.navigate(Settings) },
+                        openBills = { nav.navigateTopLevel(Bills) },
+                        openManual = { nav.navigate(Manual) },
+                        openBill = { nav.navigate(BillDetail(it)) }
+                    )
+                )
+            }
+
+            Requests -> screen<Requests> {
+                InboxRoute(
+                    openOffer = { nav.navigate(OfferDetail(it)) },
+                    openHistory = { nav.navigate(RecentOffers) },
+                    openCounts = { nav.navigate(Counts) }
+                )
+            }
+
+            Stock -> screen<Stock> {
+                StockRoute(
+                    openItem = { nav.navigate(StockItem(it)) },
+                    openOffer = { nav.navigate(OfferDetail(it)) },
+                    openCheck = { nav.navigate(StockCheck) }
+                )
+            }
+
+            Bills -> screen<Bills> { BillsRoute(openBill = { nav.navigate(BillDetail(it)) }) }
+
+            // One Manual bill from the Auto counter (a payment with nothing heard, a late alert, or Home).
+            Manual -> screen<Manual> {
+                ManualRoute(onBack = { nav.popBackStack() }, openBill = { nav.navigate(BillDetail(it)) })
+            }
+
+            Khata -> screen<Khata> {
+                KhataRoute(onBack = { nav.popBackStack() }, openCustomer = { nav.navigate(KhataCustomer(it)) })
+            }
+
+            Reorder -> screen<Reorder> { ReorderRoute(onBack = { nav.popBackStack() }) }
+
+            Report -> screen<Report> { ReportRoute(onBack = { nav.popBackStack() }, openOffer = { nav.navigate(OfferDetail(it)) }) }
+        }
+    }
+    screen<BillDetail> { BillDetailRoute(onBack = { nav.popBackStack() }) }
+    screen<StockItem> {
+        StockItemRoute(
+            onBack = { nav.popBackStack() },
+            openOffer = { nav.navigate(OfferDetail(it)) },
+            openDocument = { nav.navigate(DocumentView(it)) }
+        )
+    }
+    screen<StockCheck> { StockCheckRoute(onBack = { nav.popBackStack() }) }
+    screen<KhataCustomer> { KhataCustomerRoute(onBack = { nav.popBackStack() }) }
+    screen<OfferDetail> { OfferRoute(onBack = { nav.popBackStack() }) }
+    screen<RecentOffers> { HistoryRoute(onBack = { nav.popBackStack() }, openDocument = { nav.navigate(DocumentView(it)) }) }
+    screen<DocumentView> { DocumentRoute(onBack = { nav.popBackStack() }) }
+    screen<Counts> { CountRoute(onBack = { nav.popBackStack() }, openDocument = { nav.navigate(DocumentView(it)) }) }
+    screen<Settings> {
+        SettingsScreen(
+            theme = theme,
+            onTheme = shell::setTheme,
+            onBack = { nav.popBackStack() },
+            onOpenCatalogue = { nav.navigate(Catalogue) },
+            onOpenDebug = if (DebugMenu != null) ({ nav.navigate(Debug) }) else null,
+            sections = {
+                ShopSettingsSections(hiltViewModel(), onOpenAbout = {
+                    nav.navigate(About)
+                }, onAskConsent = { nav.navigate(ConsentAgain(it.name)) })
+            }
+        )
+    }
+    screen<ConsentAgain> { entry ->
+        val kind = ConsentKind.valueOf(entry.toRoute<ConsentAgain>().kind)
+        ConsentAgainScreen(kind, hiltViewModel(), onDone = { nav.popBackStack() })
+    }
+    screen<About> {
+        Scaffold(topBar = { SbTopBar(stringResource(R.string.dest_about), onBack = { nav.popBackStack() }) }) { padding ->
+            Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(StockbridgeTheme.spacing.gutter)) {
+                AboutContent()
+            }
+        }
+    }
+    screen<Catalogue> { CatalogueScreen(onBack = { nav.popBackStack() }) }
+    screen<Debug> { DebugMenu?.invoke { nav.popBackStack() } }
 }
 
 /** Home for now: who is live, and the screens that open from Home. Prompt 20 builds the real one. */

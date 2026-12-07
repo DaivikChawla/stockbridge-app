@@ -64,11 +64,13 @@ import com.teamterra.stockbridge.core.designsystem.component.LotCode
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.RedHand
 import com.teamterra.stockbridge.core.designsystem.component.RubberStamp
+import com.teamterra.stockbridge.core.designsystem.component.SharedKeys
 import com.teamterra.stockbridge.core.designsystem.component.SimulatedTag
 import com.teamterra.stockbridge.core.designsystem.component.StampTone
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
+import com.teamterra.stockbridge.core.designsystem.component.sharedPaper
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.ui.SbTopBar
@@ -229,7 +231,11 @@ fun StockChit(o: Offer, n: Int, answered: LocalAnswer?) {
             HorizontalDivider(Modifier.padding(vertical = spacing.m), color = colors.rule)
             Row(verticalAlignment = Alignment.Top) {
                 o.itemId?.let(::packPhoto)?.let {
-                    Image(painterResource(it), contentDescription = null, modifier = Modifier.size(spacing.xxxl + spacing.xl))
+                    Image(
+                        painterResource(it),
+                        contentDescription = null,
+                        modifier = Modifier.sharedPaper(SharedKeys.offer(o.id)).size(spacing.xxxl + spacing.xl)
+                    )
                     Spacer(Modifier.width(spacing.m))
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
@@ -446,7 +452,11 @@ fun RescheduleChit(o: Offer, answered: LocalAnswer?) {
             HorizontalDivider(Modifier.padding(vertical = spacing.m), color = colors.rule)
             Row(verticalAlignment = Alignment.Top) {
                 o.itemId?.let(::packPhoto)?.let {
-                    Image(painterResource(it), contentDescription = null, modifier = Modifier.size(spacing.xxxl + spacing.xl))
+                    Image(
+                        painterResource(it),
+                        contentDescription = null,
+                        modifier = Modifier.sharedPaper(SharedKeys.offer(o.id)).size(spacing.xxxl + spacing.xl)
+                    )
                     Spacer(Modifier.width(spacing.m))
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {

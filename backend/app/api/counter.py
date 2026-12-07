@@ -36,7 +36,7 @@ from app.schemas import (
     SaleAnswer,
     SaleOut,
 )
-from app.seed.demo_data import DEMO_LINES
+from app.seed.demo_data import DEMO_LINES, SAMPLE_SALES
 from app.writes import EventDraft, IdempotencyKey, begin_idempotent, body_hash, route_write
 from capture import checksum, upi
 from capture.capture import Line
@@ -80,7 +80,8 @@ async def demo_lines(p: Principal = Depends(principal)) -> list[DemoLineOut]:
     outside demo mode."""
     if not get_settings().demo_mode:
         raise not_found("demo lines")
-    return [DemoLineOut(id=i, text=t) for i, t in enumerate(DEMO_LINES)]
+    return [DemoLineOut(id=i, text=t, paid_paise=None if rupees is None else rupees * 100)
+            for i, (t, rupees) in enumerate(SAMPLE_SALES)]
 
 
 @router.get("/counter/{shop_id}", response_model=CounterOut, operation_id="get_counter",

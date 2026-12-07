@@ -62,6 +62,7 @@ import com.teamterra.stockbridge.core.designsystem.component.ErrorState
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.RedHand
+import com.teamterra.stockbridge.core.designsystem.component.RewrittenAmount
 import com.teamterra.stockbridge.core.designsystem.component.SimulatedTag
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
@@ -516,7 +517,8 @@ private fun CustomerLedger(ui: CustomerUi, actions: CustomerActions, onPaid: () 
                     style = MaterialTheme.typography.labelLarge,
                     color = StockbridgeTheme.colors.inkSoft
                 )
-                AmountText(ui.due.coerceAtLeast(0))
+                // A payment or a new entry corrects the balance as a ledger does: struck and rewritten (task 24c).
+                RewrittenAmount(ui.due.coerceAtLeast(0))
                 if (ui.due > 0) {
                     StockbridgeButton(
                         stringResource(R.string.books_khata_got_paid),

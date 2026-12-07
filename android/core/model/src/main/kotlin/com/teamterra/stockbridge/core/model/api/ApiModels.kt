@@ -361,6 +361,10 @@ data class DeliveryStop(
 data class DemoLineOut(
     @SerialName("id") val id: Int,
     @SerialName("text") val text: String,
+    /**
+     * What the customer pays for this line in the demo story, to pre-fill the Simulated amount; null for a cash line
+     */
+    @SerialName("paid_paise") val paidPaise: Int? = null,
 )
 
 @Serializable

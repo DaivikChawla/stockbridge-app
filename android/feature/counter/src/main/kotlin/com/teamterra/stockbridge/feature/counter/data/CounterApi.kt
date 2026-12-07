@@ -2,6 +2,7 @@ package com.teamterra.stockbridge.feature.counter.data
 
 import com.teamterra.stockbridge.core.model.api.CounterClose
 import com.teamterra.stockbridge.core.model.api.CounterOut
+import com.teamterra.stockbridge.core.model.api.DemoLineOut
 import com.teamterra.stockbridge.core.model.api.HeardIn
 import com.teamterra.stockbridge.core.model.api.HeardOut
 import com.teamterra.stockbridge.core.model.api.KhataBook
@@ -93,6 +94,9 @@ class CounterApi(private val client: HttpClient, private val endpoint: ApiEndpoi
             setBody(body)
         }
     }
+
+    /** Demo mode only: the server's own lines for the demo panel (404 outside demo mode). */
+    suspend fun demoLines(): ApiResult<List<DemoLineOut>> = safeApiCall { client.get(url("/counter/demo-lines")) }
 
     suspend fun sale(saleId: String): ApiResult<SaleOut> = safeApiCall { client.get(url("/sales/$saleId")) }
 
