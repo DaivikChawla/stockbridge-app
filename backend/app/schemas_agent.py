@@ -69,7 +69,8 @@ class RequestOut(Out):
     id: uuid.UUID
     proposal_id: uuid.UUID
     move_id: uuid.UUID | None = None
-    lot_id: uuid.UUID
+    lot_id: uuid.UUID = Field(description="The lot. A shop sees the real id only for its own lot; for another shop's lot "
+                                       "(a take's lot is the giver's) it gets a stable stand-in id (task 24b)")
     shop_id: uuid.UUID
     kind: Literal["give", "take", "reschedule"] = Field(
         description="give or take: an offer. reschedule: a failed stop's new van day for a move already agreed (a yes "
@@ -339,6 +340,12 @@ class KhataParsed(BaseModel):
 class KhataHeard(BaseModel):
     text: str = Field(min_length=1, max_length=300, description="e.g. 'Sharma ji 120 udhaar'")
     noted_at: AwareDatetime | None = None
+
+
+class KhataHeardSave(KhataHeard):
+    read_back: KhataParsed | None = Field(
+        None, description="What the app read back and the owner tapped to save (from `/khata/parse`). It must equal "
+                          "what the words say; otherwise 409 `read_back_required` and nothing is written (task 24b)")
 
 
 class KhataEntryOut(Out):

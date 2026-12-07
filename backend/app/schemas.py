@@ -469,6 +469,11 @@ class TopItemOut(BaseModel):
     bills: int
 
 
+class DemoLineOut(BaseModel):
+    id: int
+    text: str
+
+
 class ManualSaleIn(BaseModel):
     """Manual mode: the owner says or taps the items. Same checksum as Auto mode."""
 
@@ -487,8 +492,12 @@ class ManualSaleIn(BaseModel):
     khata_label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)] | None = \
         Field(None, description="Cash only: the customer took it on credit. The bill and its khata entry are "
               "made together")
-    typed: bool = Field(False, description="`text` was typed in the demo tools, not spoken. Only a Simulated demo "
-                                           "bill may skip the microphone consent, and only with this set (task 24)")
+    typed: bool = Field(False, description="Deprecated (task 24b): ignored for consent. Typed words are treated "
+                                           "like spoken ones and need the microphone consent; use `demo_line`")
+    demo_line: int | None = Field(None, ge=0, description="Demo mode only: one of the server's own demo lines "
+                                  "(`GET /counter/demo-lines`), instead of `text` or `items`. The server supplies the "
+                                  "words, so no microphone consent is needed. Only with `simulated_upi` and no "
+                                  "`payment_id` or `notification_hash` (task 24b)")
 
 
 class SaleAnswer(BaseModel):

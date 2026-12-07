@@ -32,6 +32,7 @@ from app.schemas_agent import (
     KhataCreate,
     KhataEntryOut,
     KhataHeard,
+    KhataHeardSave,
     KhataParsed,
     ReorderOut,
     ReorderPage,
@@ -305,17 +306,21 @@ async def parse_khata(shop_id: uuid.UUID, body: KhataHeard, p: Principal = Depen
 
 
 @router.post("/shops/{shop_id}/khata/heard", response_model=KhataEntryOut, status_code=status.HTTP_201_CREATED,
-             operation_id="create_khata_entry_from_voice", tags=["khata"], responses=responses(401, 404, 422))
-async def add_khata_heard(shop_id: uuid.UUID, body: KhataHeard, request: Request,
+             operation_id="create_khata_entry_from_voice", tags=["khata"], responses=responses(401, 403, 404, 409, 422))
+async def add_khata_heard(shop_id: uuid.UUID, body: KhataHeardSave, request: Request,
                           idempotency_key: IdempotencyKey = None, p: Principal = Depends(principal)) -> KhataEntryOut:
-    """Add an entry from what the owner said ("Sharma ji 120 udhaar", "Sharma ji ne 50 diye"). The text is
-    parsed by rules and not stored. Needs the shop's live microphone consent (403 `consent_missing`). 422
-    `not_understood` when the name or amount is missing."""
+    """Add an entry from what the owner said ("Sharma ji 120 udhaar", "Sharma ji ne 50 diye"), only after the owner
+    saw it read back (ADR-033): `read_back` must equal what the words say, or 409 `read_back_required` with the
+    parsed name and amount in `detail`, and nothing is written. The text is parsed by rules and not stored. Needs the
+    shop's live microphone consent (403 `consent_missing`). 422 `not_understood` when the name or amount is missing."""
     shop = await _khata_shop(p, shop_id)
     # The words came from the microphone: the shop's microphone consent must be live now (like the counter).
     await cf.require_consent(p.session, shop.id, "microphone")
     line = khata_rules.parse(body.text)
     if line is None:
         raise ApiError(422, "not_understood", "Say the name and the amount", "e.g. 'Sharma ji 120 udhaar'")
+    heard = KhataParsed(customer_label=line.customer_label, amount_paise=line.amount_rupees * 100)
+    if body.read_back != heard:  # money on khata is saved only as the owner saw it (AGENTS.md §5)
+        raise ApiError(409, "read_back_required", "Check the name and amount, then save", heard.model_dump_json())
     return await _add_khata(p, request, shop, line.customer_label, line.amount_rupees * 100, "voice", body.noted_at,
                             idempotency_key, body_hash(body.model_dump_json()))

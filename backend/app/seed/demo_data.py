@@ -76,6 +76,12 @@ SAMPLE_SALES = [
 ]
 
 
+
+
+# The demo panel's lines (task 24b). The server owns them: a Simulated demo bill names one by its number
+# (`ManualSaleIn.demo_line`) and the server supplies the words, so nothing was captured and no consent is needed.
+DEMO_LINES: tuple[str, ...] = tuple(text for text, _ in SAMPLE_SALES)
+
 def build() -> RouteTwin:
     import copy
     shops = {s.id: copy.deepcopy(s) for s in SHOPS}

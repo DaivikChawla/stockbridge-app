@@ -239,7 +239,7 @@ class CounterService : Service() {
 
                     is SpeechEvent.Partial -> repository.onPartial(e.text)
 
-                    is SpeechEvent.Final -> repository.onFinal(e.text)
+                    is SpeechEvent.Final -> repository.onFinal(e.text, ticket = ticket)
 
                     is SpeechEvent.SocketFinal -> repository.onSocketFinal(e.text, e.utteranceId)
 

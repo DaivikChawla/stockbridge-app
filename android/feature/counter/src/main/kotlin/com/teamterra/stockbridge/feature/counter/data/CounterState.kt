@@ -101,6 +101,8 @@ sealed interface Outcome {
 /** The counter's state. The server decides every bill; the phone only shows it and pairs words with a payment offline. */
 data class CounterState(
     val shopId: String? = null,
+    /** The login this counter belongs to (ADR-035): a new sign-in starts a fresh counter (task 24b). */
+    val loginId: String? = null,
     val words: List<HeardWords> = emptyList(),
     val partial: String? = null,
     val counter: CounterOut? = null,
@@ -167,7 +169,7 @@ object CounterRules {
 
 /** What happened at the counter. [reduce] folds these into the state; it has no side effects. */
 sealed interface CounterEvent {
-    data class ShopChanged(val shopId: String?) : CounterEvent
+    data class ShopChanged(val shopId: String?, val loginId: String? = null) : CounterEvent
 
     data class Partial(val text: String?) : CounterEvent
 
@@ -233,7 +235,14 @@ sealed interface CounterEvent {
 }
 
 fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event) {
-    is CounterEvent.ShopChanged -> if (event.shopId == state.shopId) state else CounterState(shopId = event.shopId)
+    is CounterEvent.ShopChanged ->
+        if (event.shopId == state.shopId &&
+            event.loginId == state.loginId
+        ) {
+            state
+        } else {
+            CounterState(shopId = event.shopId, loginId = event.loginId)
+        }
 
     is CounterEvent.Partial -> state.copy(partial = event.text?.takeIf { it.isNotBlank() })
 

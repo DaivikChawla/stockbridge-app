@@ -358,6 +358,12 @@ data class DeliveryStop(
 )
 
 @Serializable
+data class DemoLineOut(
+    @SerialName("id") val id: Int,
+    @SerialName("text") val text: String,
+)
+
+@Serializable
 data class DemoResetOut(
     @SerialName("simulated") val simulated: Boolean = true,
     @SerialName("today") val today: String,
@@ -647,6 +653,19 @@ data class KhataHeard(
     @SerialName("noted_at") val notedAt: String? = null,
 )
 
+@Serializable
+data class KhataHeardSave(
+    /**
+     * e.g. 'Sharma ji 120 udhaar'
+     */
+    @SerialName("text") val text: String,
+    @SerialName("noted_at") val notedAt: String? = null,
+    /**
+     * What the app read back and the owner tapped to save (from `/khata/parse`). It must equal what the words say; otherwise 409 `read_back_required` and nothing is written (task 24b)
+     */
+    @SerialName("read_back") val readBack: KhataParsed? = null,
+)
+
 /**
  * What the owner said, read back before anything is written.
  */
@@ -723,9 +742,13 @@ data class ManualSaleIn(
      */
     @SerialName("khata_label") val khataLabel: String? = null,
     /**
-     * `text` was typed in the demo tools, not spoken. Only a Simulated demo bill may skip the microphone consent, and only with this set (task 24)
+     * Deprecated (task 24b): ignored for consent. Typed words are treated like spoken ones and need the microphone consent; use `demo_line`
      */
     @SerialName("typed") val typed: Boolean = false,
+    /**
+     * Demo mode only: one of the server's own demo lines (`GET /counter/demo-lines`), instead of `text` or `items`. The server supplies the words, so no microphone consent is needed. Only with `simulated_upi` and no `payment_id` or `notification_hash` (task 24b)
+     */
+    @SerialName("demo_line") val demoLine: Int? = null,
 )
 
 @Serializable
@@ -1008,6 +1031,9 @@ data class RequestOut(
     @SerialName("id") val id: String,
     @SerialName("proposal_id") val proposalId: String,
     @SerialName("move_id") val moveId: String? = null,
+    /**
+     * The lot. A shop sees the real id only for its own lot; for another shop's lot (a take's lot is the giver's) it gets a stable stand-in id (task 24b)
+     */
     @SerialName("lot_id") val lotId: String,
     @SerialName("shop_id") val shopId: String,
     /**

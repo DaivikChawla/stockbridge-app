@@ -106,9 +106,19 @@ async def test_reorder_suggestion_respects_budget_and_owner_sends_it(seeded, cli
 
 async def test_khata_is_voice_addable_and_private(seeded, client, login):
     sh = await login(SHARMA_OWNER)
+    # Task 24b: never written before the owner saw the read-back (ADR-033).
     r = await client.post(f"/v1/shops/{SHARMA}/khata/heard", headers=sh, json={"text": "Sharma ji 120 udhaar"})
+    assert r.status_code == 409 and r.json()["code"] == "read_back_required"
+    wrong = {"customer_label": "Sharma ji", "amount_paise": 1200}
+    r = await client.post(f"/v1/shops/{SHARMA}/khata/heard", headers=sh,
+                          json={"text": "Sharma ji 120 udhaar", "read_back": wrong})
+    assert r.status_code == 409
+    seen = {"customer_label": "Sharma ji", "amount_paise": 12000}
+    r = await client.post(f"/v1/shops/{SHARMA}/khata/heard", headers=sh,
+                          json={"text": "Sharma ji 120 udhaar", "read_back": seen})
     assert r.status_code == 201 and r.json()["amount_paise"] == 12000 and r.json()["source"] == "voice"
-    await client.post(f"/v1/shops/{SHARMA}/khata/heard", headers=sh, json={"text": "Sharma ji ne 50 diye"})
+    await client.post(f"/v1/shops/{SHARMA}/khata/heard", headers=sh, json={
+        "text": "Sharma ji ne 50 diye", "read_back": {"customer_label": "Sharma ji", "amount_paise": -5000}})
     await client.post(f"/v1/shops/{SHARMA}/khata", headers=sh, json={"customer_label": "Pinky", "amount_paise": 3000})
     bad = await client.post(f"/v1/shops/{SHARMA}/khata/heard", headers=sh, json={"text": "udhaar likho"})
     assert bad.status_code == 422 and bad.json()["code"] == "not_understood"

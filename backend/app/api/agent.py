@@ -6,19 +6,33 @@ approval is in the audit log.
 """
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import Sequence
 from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi.responses import JSONResponse
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from agent.rules import shown_params
 from app.agent import handoff, service, worker
 from app.agent.service import Ctx
-from app.authz import ACCOUNTANT, ADMIN, DRIVER, OFFICE, OWNER, Principal, get_route, principal, sees_shop
+from app.authz import (
+    ACCOUNTANT,
+    ADMIN,
+    DRIVER,
+    OFFICE,
+    OWNER,
+    SHOP_ROLES,
+    Principal,
+    get_route,
+    lot_stand_in,
+    principal,
+    sees_shop,
+)
 from app.config import get_settings
 from app.errors import ApiError, forbidden, not_found, responses
 from app.models.base import utcnow
@@ -29,6 +43,7 @@ from app.models.tables import (
     AppUser,
     AuditEvent,
     Document,
+    Lot,
     Move,
     Proposal,
     Route,
@@ -67,7 +82,16 @@ from app.schemas_agent import (
     TickOut,
 )
 from app.seed.load import DISTRIBUTOR_ID
-from app.writes import EventDraft, IdempotencyKey, audit, begin_idempotent, body_hash, commit_idempotent, route_write
+from app.writes import (
+    EventDraft,
+    IdempotencyKey,
+    IdempotentReplay,
+    audit,
+    begin_idempotent,
+    body_hash,
+    commit_idempotent,
+    route_write,
+)
 
 router = APIRouter(prefix="/v1", tags=["agent"])
 
@@ -141,12 +165,19 @@ async def get_cycle(cycle_id: uuid.UUID, p: Principal = Depends(principal)) -> A
                             at_risk=cycle.at_risk if full else [], trace=cycle.trace if full else [],
                             proposals=[ProposalOut.model_validate(x) for x in props],
                             moves=await moves_out(p.session, cycle.distributor_id, sorted(moves, key=lambda m: m.id)),
-                            requests=[_for_viewer(p, r) for r in await requests_out(p.session, reqs)])
+                            requests=[_for_viewer(p, r) for r in await requests_out(p.session, reqs, p)])
 
 
-async def requests_out(session: AsyncSession, rows: Sequence[AskRow]) -> list[RequestOut]:
-    """Requests with their answers (accepted qty and time), one query for the lot."""
+async def requests_out(session: AsyncSession, rows: Sequence[AskRow], viewer: Principal | None = None
+                       ) -> list[RequestOut]:
+    """Requests with their answers (accepted qty and time), one query for the lot. A shop viewer never gets another
+    shop's lot id (minimal data, task 24b): a take's lot is the giver's, so it gets a stable stand-in instead."""
     ids = [r.id for r in rows]
+    foreign: set[uuid.UUID] = set()
+    if viewer is not None and viewer.role in SHOP_ROLES and rows:
+        lot_shop = dict((await session.exec(select(Lot.id, Lot.shop_id).where(
+            col(Lot.id).in_({r.lot_id for r in rows})))).all())
+        foreign = {r.id for r in rows if lot_shop.get(r.lot_id) != r.shop_id}
     answers = {a.request_id: (a, role) for a, role in (await session.exec(
         select(Answer, AppUser.role).join(AppUser, AppUser.id == Answer.user_id)
         .where(col(Answer.request_id).in_(ids)))).all()} if ids else {}
@@ -167,6 +198,7 @@ async def requests_out(session: AsyncSession, rows: Sequence[AskRow]) -> list[Re
             "accepted_qty": a.accepted_qty if a else None, "answered_at": a.answered_at if a else None,
             "decline_reason": a.reason if a else None, "document_ids": docs.get(r.id, []),
             "message_params": shown_params(r.kind, r.message_params),
+            "lot_id": lot_stand_in(r.id) if r.id in foreign else r.lot_id,
             "simulated": (a is not None and role != Role.shop_owner) or carried_sim}))
     return out
 
@@ -196,6 +228,25 @@ async def _request_documents(session: AsyncSession, rows: Sequence[AskRow]) -> d
         out[r.id] = [d.id for m in mine for d in by_move.get(m, [])
                      if d.shop_id == r.shop_id]
     return out
+
+
+async def _masked_replay(p: Principal, resp: Response) -> Response:
+    """A stored request reply as a shop viewer may see it: another shop's lot id becomes the stand-in (task 24b)."""
+    if p.role not in SHOP_ROLES or not isinstance(resp, JSONResponse):
+        return resp
+    body = json.loads(bytes(resp.body))
+    if not isinstance(body, dict) or not {"id", "lot_id", "shop_id"} <= body.keys():
+        return resp
+    try:
+        lot = await p.session.get(Lot, uuid.UUID(str(body["lot_id"])))
+        own = lot is not None and lot.shop_id == uuid.UUID(str(body["shop_id"]))
+        stand_in = str(lot_stand_in(uuid.UUID(str(body["id"]))))
+    except ValueError:
+        return resp
+    if own:
+        return resp
+    return JSONResponse({**body, "lot_id": stand_in}, status_code=resp.status_code,
+                        headers={"Idempotent-Replayed": "true"})
 
 
 def _for_viewer(p: Principal, r: RequestOut) -> RequestOut:
@@ -270,7 +321,7 @@ async def shop_requests(shop_id: uuid.UUID, status_: str | None = Query("pending
     if status_ and status_ != "all":
         q = q.where(AskRow.status == status_)
     rows = (await p.session.exec(q.order_by(col(AskRow.created_at).desc()).limit(100))).all()
-    return RequestPage(items=await requests_out(p.session, rows))
+    return RequestPage(items=await requests_out(p.session, rows, p))
 
 
 @router.get("/requests/{request_id}", response_model=RequestOut, operation_id="get_request", tags=["requests"],
@@ -282,7 +333,7 @@ async def get_request(request_id: uuid.UUID, p: Principal = Depends(principal)) 
     if req is None or req.distributor_id != p.distributor_id or p.role == ACCOUNTANT:
         raise not_found("request")
     await shop_for_own_data(p, req.shop_id)
-    return (await requests_out(p.session, [req]))[0]
+    return (await requests_out(p.session, [req], p))[0]
 
 
 @router.post("/requests/{request_id}/answer", response_model=RequestOut, operation_id="answer_request",
@@ -291,6 +342,14 @@ async def answer(request_id: uuid.UUID, body: AnswerCreate, request: Request, id
                  p: Principal = Depends(principal)) -> RequestOut:
     """Approve (accepted_qty = qty), Only N, or Decline (0). Only the asked shop's owner answers. 409
     `request_closed` when the request was cancelled, expired or superseded meanwhile."""
+    try:
+        return await _answer(request_id, body, request, idempotency_key, p)
+    except IdempotentReplay as replay:  # a stored reply is masked too, even one saved before task 24b
+        raise IdempotentReplay(await _masked_replay(p, replay.response)) from None
+
+
+async def _answer(request_id: uuid.UUID, body: AnswerCreate, request: Request, idempotency_key: IdempotencyKey,
+                  p: Principal) -> RequestOut:
     req = await p.session.get(AskRow, request_id)
     if req is None or req.distributor_id != p.distributor_id:
         raise not_found("request")
@@ -319,7 +378,7 @@ async def answer(request_id: uuid.UUID, body: AnswerCreate, request: Request, id
         await service.apply_answer(ctx, fresh, body.accepted_qty, p.user, tapped, idempotency_key, body.channel,
                                    reason=body.reason)
         await p.session.flush()
-        return (await requests_out(p.session, [fresh]))[0], ctx.drafts
+        return (await requests_out(p.session, [fresh], p))[0], ctx.drafts
 
     out = await route_write(request, p, shop.route_id, mutate, idem)
     worker.wake(request.app.state)
@@ -361,7 +420,7 @@ async def simulate_answer(request_id: uuid.UUID, body: SimulatedAnswerIn, reques
         await service.apply_answer(ctx, fresh, body.accepted_qty, p.user, now, idempotency_key, "app",
                                    simulated=True)
         await p.session.flush()
-        return (await requests_out(p.session, [fresh]))[0], ctx.drafts
+        return (await requests_out(p.session, [fresh], p))[0], ctx.drafts
 
     out = await route_write(request, p, shop.route_id, mutate, idem)
     worker.wake(request.app.state)

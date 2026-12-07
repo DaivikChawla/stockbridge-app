@@ -183,7 +183,12 @@ def _shop_request(data: dict[str, Any], v: Viewer) -> dict[str, Any] | None:
     """The shop's own request, if it is a kind the shop app can show (events.SHOP_APP_REQUEST_KINDS)."""
     if data.get("kind", "take") not in SHOP_APP_REQUEST_KINDS:
         return None
-    return for_shop(data, v) if _same_shop(data, v, "shop_id") else None
+    if not _same_shop(data, v, "shop_id"):
+        return None
+    out = for_shop(data, v)
+    if out is not None and data.get("kind") != "give":  # another shop's lot never reaches it, even in old events (24b)
+        out = {k: val for k, val in out.items() if k != "lot_id"}
+    return out
 
 
 def _shop_move(data: dict[str, Any], v: Viewer) -> dict[str, Any] | None:

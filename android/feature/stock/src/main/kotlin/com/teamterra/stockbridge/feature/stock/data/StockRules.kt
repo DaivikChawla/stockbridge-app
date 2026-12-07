@@ -68,11 +68,15 @@ object StockRules {
     /** The one card at the top: the most urgent item that has an offer waiting (board shop-stock). */
     fun needsYou(items: List<StockItemOut>): StockItemOut? = items.firstOrNull { it.waitingRequestId != null }
 
-    /** Items for the daily alert: will expire here or need a claim within [ALERT_DAYS] days. */
+    /**
+     * Items for the daily alert: will expire here or need a claim within [ALERT_DAYS] days. A lot with no fate (a new
+     * shop with no sales yet, so no pace to judge by) still alerts when it expires within [ALERT_DAYS] days: the
+     * date alone is certain (task 24b).
+     */
     fun alertItems(items: List<StockItemOut>): List<StockItemOut> = items.filter { item ->
         item.lots.any { lot ->
             val f = fateOf(lot.fate)
-            (f == Fate.WillExpire || f == Fate.Claim) && lot.daysToExpiry <= ALERT_DAYS
+            (f == Fate.WillExpire || f == Fate.Claim || f == null) && lot.daysToExpiry <= ALERT_DAYS
         }
     }
 

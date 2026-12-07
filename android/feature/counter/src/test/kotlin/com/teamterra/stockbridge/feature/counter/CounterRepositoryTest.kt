@@ -246,6 +246,30 @@ class CounterRepositoryTest {
     }
 
     @Test
+    fun aPaymentIsPostedAsTheAlertsOwnLogin() = runTest {
+        val repo = repository()
+        runCurrent()
+        answer = { respondJson("""{"status":"waiting","payment_id":"p1","amount_paise":31300,"upi_app":"gpay"}""") }
+        requests.clear()
+        repo.onAlert(gpay, 0, "hash-eeeeeeeeeeeeeeee", ticket)
+        settle()
+        val post = requests.single { it.url.encodedPath == "/v1/payments/notification" }
+        assertEquals("Bearer test-token", post.headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun aFinalResultForALoginThatEndedIsNeverSent() = runTest {
+        val repo = repository()
+        runCurrent()
+        requests.clear()
+        // The same owner signed in again: a new login (ADR-035). Words the old login's mic heard are dropped (24b).
+        tokens.save(testSession(base).copy(sessionId = "login-2"))
+        repo.onFinal("ek lays", "utt-old", ticket = ticket)
+        settle()
+        assertTrue(requests.none { it.url.encodedPath.endsWith("/heard") })
+    }
+
+    @Test
     fun anUnverifiedAppIsPostedOnlyAfterTheOwnersYes() = runTest {
         val repo = repository()
         runCurrent()

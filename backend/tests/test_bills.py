@@ -308,10 +308,13 @@ async def test_demo_mode_does_not_excuse_a_real_apps_notification_without_alert_
     r = await manual(client, h, [("lays_10", 1)], paid=1000, source="simulated_upi",
                      notification_hash="real-gpay-hash-0001", upi_app="gpay")
     assert r.status_code == 403 and r.json()["code"] == "consent_missing"
-    # Genuinely synthetic demo input (no real app) still works, and records no real app.
+    # Task 24b: any payment reference needs the alerts consent, even one labelled Simulated.
     r = await manual(client, h, [("lays_10", 1)], paid=1000, source="simulated_upi",
                      notification_hash="typed-demo-hash-0001", upi_app="simulated")
-    assert r.status_code == 201 and r.json()["upi_app"] == "simulated"
+    assert r.status_code == 403 and r.json()["code"] == "consent_missing"
+    # Genuinely synthetic demo input (tiles, no reference, no real app) still works.
+    r = await manual(client, h, [("lays_10", 1)], paid=1000, source="simulated_upi", upi_app="simulated")
+    assert r.status_code == 201 and r.json()["payment_source"] == "simulated_upi"
 
 
 async def test_a_replay_of_a_bill_on_a_real_payment_is_refused_after_withdrawal(client, login, seeded):
@@ -356,5 +359,101 @@ async def test_only_typed_demo_words_skip_the_microphone_consent(client, login, 
             "upi_app": "simulated", "notification_hash": "typed-words-hash-0024"}
     spoken = await client.post("/v1/sales", headers=h, json=body)
     assert spoken.status_code == 403 and spoken.json()["code"] == "consent_missing"
+    # Task 24b: the client's `typed` flag is never proof, even for words that match a demo line.
     typed = await client.post("/v1/sales", headers=h, json={**body, "typed": True})
-    assert typed.status_code == 201
+    assert typed.status_code == 403 and typed.json()["code"] == "consent_missing"
+    fixture = {**body, "text": "do maggi aur ek lays", "typed": True, "notification_hash": "typed-words-hash-0025"}
+    assert (await client.post("/v1/sales", headers=h, json=fixture)).status_code == 403
+
+
+async def test_a_server_demo_line_skips_the_mic_consent_only_as_a_simulated_bill_with_no_payment(client, login,
+                                                                                               seeded, monkeypatch):
+    """Task 24b: the exemption takes a server demo line by its number, in demo mode only, never with a payment."""
+    from app.config import get_settings
+
+    h = await login(SHARMA_OWNER)
+    lines = (await client.get("/v1/counter/demo-lines", headers=h)).json()
+    assert lines[2]["text"] == "do maggi aur ek lays"
+    async with sessionmaker()() as s:
+        await s.exec(update(Consent).where(Consent.shop_id == SHARMA, Consent.kind == "microphone")  # type: ignore[call-overload]
+                     .values(revoked_at=datetime.now(UTC)))
+        await s.commit()
+    body = {"shop_id": str(SHARMA), "demo_line": 2, "paid_paise": 3800, "payment_source": "simulated_upi",
+            "upi_app": "simulated"}
+    ok = await client.post("/v1/sales", headers=h, json=body)
+    assert ok.status_code == 201, ok.text
+    for extra in ({"notification_hash": "demo-line-hash-00001"}, {"payment_id": str(uuid.uuid4())},
+                  {"payment_source": "upi", "upi_app": "phonepe"}, {"text": "ek lays"}, {"demo_line": 99}):
+        r = await client.post("/v1/sales", headers=h, json={**body, **extra})
+        assert r.status_code == 422, (extra, r.text)
+    monkeypatch.setattr(get_settings(), "demo_mode", False)
+    r = await client.post("/v1/sales", headers=h, json=body)
+    assert r.status_code == 422 and r.json()["code"] == "demo_only"
+    assert (await client.get("/v1/counter/demo-lines", headers=h)).status_code == 404
+
+
+async def test_a_spoken_replay_after_the_mic_consent_is_withdrawn_during_parsing_is_refused(client, login, seeded,
+                                                                                         monkeypatch):
+    """Task 24b: the consent is checked before the words are parsed; a replay of a stored spoken bill waits for the
+    guard under the route lock, so a withdrawal during the parse is seen and the stored bill is not returned."""
+    from app import capture_flow as cf
+
+    h = await login(SHARMA_OWNER)
+    key = {"Idempotency-Key": str(uuid.uuid4())}
+    body = {"shop_id": str(SHARMA), "text": "ek lays", "payment_source": "cash", "owner_confirmed": True}
+    assert (await client.post("/v1/sales", headers={**h, **key}, json=body)).status_code == 201
+    real = cf.parse_text
+
+    async def withdraw_then_parse(text, cat):
+        async with sessionmaker()() as s:
+            await s.exec(update(Consent).where(Consent.shop_id == SHARMA, Consent.kind == "microphone")  # type: ignore[call-overload]
+                         .values(revoked_at=datetime.now(UTC)))
+            await s.commit()
+        return await real(text, cat)
+
+    monkeypatch.setattr(cf, "parse_text", withdraw_then_parse)
+    again = await client.post("/v1/sales", headers={**h, **key}, json=body)
+    assert again.status_code == 403 and again.json()["code"] == "consent_missing"
+
+
+async def test_a_payment_never_bills_heard_words_after_the_mic_consent_is_withdrawn(client, login, seeded):
+    """Task 24b: the words in the pool are the mic's; with its consent withdrawn the payment waits for Manual."""
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "ek lays")
+    async with sessionmaker()() as s:
+        await s.exec(update(Consent).where(Consent.shop_id == SHARMA, Consent.kind == "microphone")  # type: ignore[call-overload]
+                     .values(revoked_at=datetime.now(UTC)))
+        await s.commit()
+    r = await pay(client, h, 1000)
+    assert r.status_code == 201 or r.status_code == 200, r.text
+    assert r.json()["status"] == "waiting" and r.json()["sale"] is None
+
+
+async def test_a_committed_spoken_cash_bill_retried_after_the_total_changed_returns_the_stored_bill(
+        client, login, seeded, monkeypatch):
+    """Task 24b: the total is checked only for a new write. A committed retry (same key, consent on) gets its stored
+    bill back, never 409 `total_changed` and never a second bill, even when the parse changed since."""
+    from app import capture_flow as cf
+
+    h = await login(SHARMA_OWNER)
+    key = {"Idempotency-Key": str(uuid.uuid4())}
+    body = {"shop_id": str(SHARMA), "text": "tata namak ek packet", "payment_source": "cash", "owner_confirmed": True,
+            "confirmed_total_paise": 2800}
+    first = await client.post("/v1/sales", headers={**h, **key}, json=body)
+    assert first.status_code == 201, first.text
+    real = cf.parse_text
+
+    async def now_two(text, cat):  # the same words now parse to a bigger bill
+        parsed = await real(text, cat)
+        parsed.lines = [type(ln)(ln.qty * 2, ln.candidates, ln.heard) for ln in parsed.lines]
+        return parsed
+
+    monkeypatch.setattr(cf, "parse_text", now_two)
+    again = await client.post("/v1/sales", headers={**h, **key}, json=body)
+    assert again.status_code == 201, again.text
+    assert again.json()["id"] == first.json()["id"]
+    async with sessionmaker()() as s:
+        assert len((await s.exec(select(Sale).where(Sale.shop_id == SHARMA, Sale.payment_source == "cash",
+                                                    Sale.id == uuid.UUID(first.json()["id"])))).all()) == 1
+        bills = (await s.exec(select(Sale).where(Sale.idempotency_key == uuid.UUID(key["Idempotency-Key"])))).all()
+        assert len(bills) == 1

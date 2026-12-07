@@ -508,6 +508,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/counter/demo-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Demo Lines
+         * @description Demo mode only: the server's own typed lines for the demo panel; send one as `ManualSaleIn.demo_line`. 404
+         *     outside demo mode.
+         */
+        get: operations["list_demo_lines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/counter/{shop_id}": {
         parameters: {
             query?: never;
@@ -1411,9 +1432,10 @@ export interface paths {
         put?: never;
         /**
          * Add Khata Heard
-         * @description Add an entry from what the owner said ("Sharma ji 120 udhaar", "Sharma ji ne 50 diye"). The text is
-         *     parsed by rules and not stored. Needs the shop's live microphone consent (403 `consent_missing`). 422
-         *     `not_understood` when the name or amount is missing.
+         * @description Add an entry from what the owner said ("Sharma ji 120 udhaar", "Sharma ji ne 50 diye"), only after the owner
+         *     saw it read back (ADR-033): `read_back` must equal what the words say, or 409 `read_back_required` with the
+         *     parsed name and amount in `detail`, and nothing is written. The text is parsed by rules and not stored. Needs the
+         *     shop's live microphone consent (403 `consent_missing`). 422 `not_understood` when the name or amount is missing.
          */
         post: operations["create_khata_entry_from_voice"];
         delete?: never;
@@ -2253,6 +2275,13 @@ export interface components {
             /** Documents */
             documents: components["schemas"]["DeliveryDocument"][];
         };
+        /** DemoLineOut */
+        DemoLineOut: {
+            /** Id */
+            id: number;
+            /** Text */
+            text: string;
+        };
         /** DemoResetOut */
         DemoResetOut: {
             /**
@@ -2714,6 +2743,18 @@ export interface components {
             /** Noted At */
             noted_at?: string | null;
         };
+        /** KhataHeardSave */
+        KhataHeardSave: {
+            /**
+             * Text
+             * @description e.g. 'Sharma ji 120 udhaar'
+             */
+            text: string;
+            /** Noted At */
+            noted_at?: string | null;
+            /** @description What the app read back and the owner tapped to save (from `/khata/parse`). It must equal what the words say; otherwise 409 `read_back_required` and nothing is written (task 24b) */
+            read_back?: components["schemas"]["KhataParsed"] | null;
+        };
         /**
          * KhataParsed
          * @description What the owner said, read back before anything is written.
@@ -2838,10 +2879,15 @@ export interface components {
             khata_label?: string | null;
             /**
              * Typed
-             * @description `text` was typed in the demo tools, not spoken. Only a Simulated demo bill may skip the microphone consent, and only with this set (task 24)
+             * @description Deprecated (task 24b): ignored for consent. Typed words are treated like spoken ones and need the microphone consent; use `demo_line`
              * @default false
              */
             typed: boolean;
+            /**
+             * Demo Line
+             * @description Demo mode only: one of the server's own demo lines (`GET /counter/demo-lines`), instead of `text` or `items`. The server supplies the words, so no microphone consent is needed. Only with `simulated_upi` and no `payment_id` or `notification_hash` (task 24b)
+             */
+            demo_line?: number | null;
         };
         /** Me */
         Me: {
@@ -3305,6 +3351,7 @@ export interface components {
             /**
              * Lot Id
              * Format: uuid
+             * @description The lot. A shop sees the real id only for its own lot; for another shop's lot (a take's lot is the giver's) it gets a stable stand-in id (task 24b)
              */
             lot_id: string;
             /**
@@ -6807,6 +6854,46 @@ export interface operations {
             };
         };
     };
+    list_demo_lines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoLineOut"][];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_counter: {
         parameters: {
             query?: never;
@@ -9718,7 +9805,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["KhataHeard"];
+                "application/json": components["schemas"]["KhataHeardSave"];
             };
         };
         responses: {
@@ -9741,8 +9828,28 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Not found (or not yours) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -3005,6 +3005,59 @@
         }
       }
     },
+    "/v1/counter/demo-lines": {
+      "get": {
+        "tags": [
+          "counter"
+        ],
+        "summary": "Demo Lines",
+        "description": "Demo mode only: the server's own typed lines for the demo panel; send one as `ManualSaleIn.demo_line`. 404\noutside demo mode.",
+        "operationId": "list_demo_lines",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DemoLineOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Demo Lines"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (or not yours)",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/counter/{shop_id}": {
       "get": {
         "tags": [
@@ -7510,7 +7563,7 @@
           "khata"
         ],
         "summary": "Add Khata Heard",
-        "description": "Add an entry from what the owner said (\"Sharma ji 120 udhaar\", \"Sharma ji ne 50 diye\"). The text is\nparsed by rules and not stored. Needs the shop's live microphone consent (403 `consent_missing`). 422\n`not_understood` when the name or amount is missing.",
+        "description": "Add an entry from what the owner said (\"Sharma ji 120 udhaar\", \"Sharma ji ne 50 diye\"), only after the owner\nsaw it read back (ADR-033): `read_back` must equal what the words say, or 409 `read_back_required` with the\nparsed name and amount in `detail`, and nothing is written. The text is parsed by rules and not stored. Needs the\nshop's live microphone consent (403 `consent_missing`). 422 `not_understood` when the name or amount is missing.",
         "operationId": "create_khata_entry_from_voice",
         "security": [
           {
@@ -7553,7 +7606,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/KhataHeard"
+                "$ref": "#/components/schemas/KhataHeardSave"
               }
             }
           }
@@ -7580,6 +7633,17 @@
             },
             "description": "Not signed in"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
           "404": {
             "content": {
               "application/problem+json": {},
@@ -7590,6 +7654,17 @@
               }
             },
             "description": "Not found (or not yours)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {
@@ -10050,6 +10125,24 @@
         ],
         "title": "DeliveryStop"
       },
+      "DemoLineOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "DemoLineOut"
+      },
       "DemoResetOut": {
         "properties": {
           "simulated": {
@@ -11032,6 +11125,45 @@
         ],
         "title": "KhataHeard"
       },
+      "KhataHeardSave": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Text",
+            "description": "e.g. 'Sharma ji 120 udhaar'"
+          },
+          "noted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Noted At"
+          },
+          "read_back": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KhataParsed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the app read back and the owner tapped to save (from `/khata/parse`). It must equal what the words say; otherwise 409 `read_back_required` and nothing is written (task 24b)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "KhataHeardSave"
+      },
       "KhataParsed": {
         "properties": {
           "customer_label": {
@@ -11319,8 +11451,21 @@
           "typed": {
             "type": "boolean",
             "title": "Typed",
-            "description": "`text` was typed in the demo tools, not spoken. Only a Simulated demo bill may skip the microphone consent, and only with this set (task 24)",
+            "description": "Deprecated (task 24b): ignored for consent. Typed words are treated like spoken ones and need the microphone consent; use `demo_line`",
             "default": false
+          },
+          "demo_line": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demo Line",
+            "description": "Demo mode only: one of the server's own demo lines (`GET /counter/demo-lines`), instead of `text` or `items`. The server supplies the words, so no microphone consent is needed. Only with `simulated_upi` and no `payment_id` or `notification_hash` (task 24b)"
           }
         },
         "type": "object",
@@ -12385,7 +12530,8 @@
           "lot_id": {
             "type": "string",
             "format": "uuid",
-            "title": "Lot Id"
+            "title": "Lot Id",
+            "description": "The lot. A shop sees the real id only for its own lot; for another shop's lot (a take's lot is the giver's) it gets a stable stand-in id (task 24b)"
           },
           "shop_id": {
             "type": "string",

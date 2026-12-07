@@ -13,7 +13,7 @@ from fastapi.responses import Response
 from sqlmodel import col, select
 
 from app.agent.service import Ctx, doc_payload, simulated_moves
-from app.authz import ACCOUNTANT, OFFICE, Principal, principal, sees_shop
+from app.authz import ACCOUNTANT, OFFICE, Principal, lot_stand_in, principal, sees_shop
 from app.errors import ApiError, forbidden, not_found, responses
 from app.models.base import utcnow
 from app.models.tables import Batch, CatalogueItem, Distributor, Document, Lot, Move, Route, Shop
@@ -34,8 +34,12 @@ async def _out(p: Principal, docs: list[Document]) -> list[DocumentOut]:
     cancelled = set((await p.session.exec(select(Move.id).where(
         Move.distributor_id == p.distributor_id, col(Move.id).in_(exported), Move.status == "cancelled"))).all()
     ) if exported else set()
+    # A shop never gets another shop's lot id (a receiver's invoice is for the giver's lot): a stand-in (task 24b).
+    lot_shop = dict((await p.session.exec(select(Lot.id, Lot.shop_id).where(
+        col(Lot.id).in_({d.lot_id for d in docs})))).all()) if docs and p.role not in OFFICE else {}
     return [DocumentOut.model_validate(d).model_copy(update={
-        "simulated": d.move_id in sim, "reversal_needed": d.status == "exported" and d.move_id in cancelled})
+        "simulated": d.move_id in sim, "reversal_needed": d.status == "exported" and d.move_id in cancelled,
+        "lot_id": d.lot_id if p.role in OFFICE or lot_shop.get(d.lot_id) in p.shop_ids else lot_stand_in(d.id)})
         for d in docs]
 
 
