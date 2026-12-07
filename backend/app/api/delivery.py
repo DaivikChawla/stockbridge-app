@@ -1,18 +1,47 @@
 """The delivery app's day (prompt 25): the route plan with shop names, places, batches and papers to hand over."""
 from __future__ import annotations
 
+import time
 import uuid
+from collections import defaultdict, deque
 from datetime import date
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy import text
 from sqlmodel import col, select
+from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.authz import ADMIN, DRIVER, Principal, get_route, principal
-from app.errors import not_found, responses
-from app.models.tables import Batch, Distributor, Document, Lot, RoutePlan, Shop, Stop
-from app.schemas_delivery import DeliveryDocument, DeliveryItem, DeliveryPlanOut, DeliveryStop
+from app.agent import handoff, worker
+from app.agent.service import Ctx
+from app.authz import ADMIN, DRIVER, OWNER, Principal, forbidden, get_route, principal
+from app.errors import ApiError, not_found, responses
+from app.models.base import utcnow
+from app.models.tables import Batch, Delivery, Distributor, Document, Lot, Route, RoutePlan, Shop, Stop
+from app.schemas_delivery import (
+    CountLine,
+    DeliveryDocument,
+    DeliveryItem,
+    DeliveryPlanOut,
+    DeliveryStop,
+    StopCount,
+    StopCountOut,
+    StopOwnerAnswer,
+    StopOwnerAnswerOut,
+    WaitingCount,
+    WaitingCountPage,
+    WaitingLine,
+)
+from app.writes import IdempotencyKey, begin_idempotent, body_hash, route_write
 
 router = APIRouter(prefix="/v1", tags=["delivery"])
+
+
+async def snapshot(s: AsyncSession) -> None:
+    """Read what follows as one snapshot (REPEATABLE READ, read only): the plan, its stops, batches, papers and counts
+    agree even when a re-plan commits halfway through the read. Ends the auth read's transaction first."""
+    if s.in_transaction():
+        await s.commit()
+    await s.exec(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))  # type: ignore[call-overload]
 
 
 @router.get("/routes/{route_id}/delivery-plan", response_model=DeliveryPlanOut, operation_id="get_delivery_plan",
@@ -26,6 +55,7 @@ async def delivery_plan(route_id: uuid.UUID, run_on: date | None = None,
     route = await get_route(p, route_id)
     p.require(ADMIN, DRIVER)
     s = p.session
+    await snapshot(s)
     q = select(RoutePlan).where(RoutePlan.route_id == route.id)
     if run_on:
         q = q.where(RoutePlan.run_on == run_on)
@@ -52,6 +82,14 @@ async def delivery_plan(route_id: uuid.UUID, run_on: date | None = None,
                                                          Document.status != "void")
                                   .order_by(Document.number))).all())
     dist = await s.get(Distributor, route.distributor_id)
+    # The counts on this day (task 26): waiting for the owner, or confirmed; and which papers went with which leg.
+    counted: dict[tuple[str, str], int] = {}
+    handed: set[tuple[str, str, str]] = set()  # (move, action, document)
+    if move_ids:
+        for d in (await s.exec(select(Delivery).where(col(Delivery.move_id).in_(move_ids),
+                                                      col(Delivery.status).in_(("submitted", "confirmed"))))).all():
+            counted[(str(d.move_id), d.kind)] = d.counted_qty
+            handed |= {(str(d.move_id), d.kind, str(x)) for x in d.paper_ids}
 
     out: list[DeliveryStop] = []
     for st in stops:
@@ -65,12 +103,195 @@ async def delivery_plan(route_id: uuid.UUID, run_on: date | None = None,
                                       batch_code=b.batch_code if b else None, expiry_on=b.expiry_on if b else None))
         # A paper goes with a stop when it is for one of the stop's moves and the stop's shop is on it: a credit note
         # at the giver's pick-up, an invoice at the taker's drop, a clearance bill at both ends (seller and buyer).
-        papers = [DeliveryDocument(id=d.id, type=d.type, number=d.number) for d in docs  # type: ignore[arg-type]
+        papers = [DeliveryDocument(id=d.id, type=d.type, number=d.number,  # type: ignore[arg-type]
+                                   handed_over=(str(d.move_id), st.action, str(d.id)) in handed) for d in docs
                   if str(d.move_id) in moves and st.shop_id in (d.shop_id, d.counterparty_shop_id)]
+        mine = {m: counted[(m, st.action)] for m in moves if (m, st.action) in counted}
+        shown = mine if st.status in ("awaiting_owner", "done") and mine else None
         out.append(DeliveryStop(id=st.id, seq=st.seq, shop_id=st.shop_id, shop_name=sh.name, address=sh.address,
                                 lat=sh.lat, lng=sh.lng, action=st.action, status=st.status,  # type: ignore[arg-type]
                                 fail_reason=st.fail_reason, changed_in_version=st.changed_in_version,
-                                items=items, documents=papers))
+                                counted=shown, items=items, documents=papers))
     return DeliveryPlanOut(plan_id=rp.id, route_id=route.id, route_name=route.name, run_on=rp.run_on,
                            version=rp.version, depot_lat=route.depot_lat, depot_lng=route.depot_lng,
                            synthetic=bool(dist and dist.is_synthetic), stops=out)
+
+
+# ---------------------------------------------------------------- the hand-over (task 26)
+
+# Wrong codes per stop: 5 per 10 minutes, in process (one API instance, ADR-010), like the sign-in limiter.
+_CODE_WINDOW_S, _CODE_MAX = 600, 5
+_wrong_codes: dict[uuid.UUID, deque[float]] = defaultdict(deque)
+
+
+def _code_tries_left(stop_id: uuid.UUID, record: bool) -> None:
+    now = time.monotonic()
+    for k in [k for k, q in _wrong_codes.items() if not q or now - q[-1] > _CODE_WINDOW_S]:
+        del _wrong_codes[k]
+    q = _wrong_codes[stop_id]
+    while q and now - q[0] > _CODE_WINDOW_S:
+        q.popleft()
+    if len(q) >= _CODE_MAX:
+        raise ApiError(429, "too_many_codes", "Too many wrong codes", "Ask the owner to tap Confirm on their phone.")
+    if record:
+        q.append(now)
+
+
+async def _stop(p: Principal, stop_id: uuid.UUID) -> tuple[Stop, RoutePlan]:
+    stop = await p.session.get(Stop, stop_id)
+    if stop is None or stop.distributor_id != p.distributor_id:
+        raise not_found("stop")
+    rp = await p.session.get(RoutePlan, stop.route_plan_id)
+    assert rp is not None
+    return stop, rp
+
+
+async def _driver_stop(p: Principal, stop_id: uuid.UUID) -> tuple[Stop, RoutePlan]:
+    """The stop, for the plan's own driver or an admin. Another driver on the route gets 404, as for the plan."""
+    stop, rp = await _stop(p, stop_id)
+    await get_route(p, rp.route_id)
+    p.require(ADMIN, DRIVER)
+    if p.role == DRIVER and rp.driver_user_id != p.user.id:
+        raise not_found("stop")
+    return stop, rp
+
+
+async def _latest(s: AsyncSession, route: Route, rp: RoutePlan) -> None:
+    latest = (await s.exec(select(RoutePlan.version).where(RoutePlan.route_id == route.id,
+                                                           RoutePlan.run_on == rp.run_on)
+                           .order_by(col(RoutePlan.version).desc()))).first()
+    if latest != rp.version:
+        raise ApiError(409, "plan_changed", "The route changed; refresh it", f"latest version {latest}")
+
+
+@router.post("/stops/{stop_id}/count", response_model=StopCountOut, operation_id="submit_stop_count",
+             responses=responses(401, 403, 404, 409, 422))
+async def submit_stop_count(stop_id: uuid.UUID, body: StopCount, request: Request,
+                            idempotency_key: IdempotencyKey = None, p: Principal = Depends(principal)) -> StopCountOut:
+    """The driver's count at a stop: every line, the batch checked, the papers handed over. Nothing moves in stock yet:
+    the count waits for the stop's owner, who taps Confirm on their phone or reads out the code it shows. Counting
+    again before the owner answers replaces the last count (and its code). A drop needs its pick-up done first.
+    Moves whose van day is with their owners (a failed stop, task c3) or on another day are refused (422)."""
+    stop, rp = await _driver_stop(p, stop_id)
+    if body.plan_version != rp.version:
+        raise ApiError(409, "plan_changed", "The route changed; refresh it", f"stop is on version {rp.version}")
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
+    counts = {line.move_id: line.counted_qty for line in body.lines}
+    if len(counts) != len(body.lines):
+        raise ApiError(422, "lines_mismatch", "Count every line on this stop once")
+
+    async def mutate(route: Route) -> tuple[StopCountOut, list]:
+        s = p.session
+        fresh = (await s.exec(select(Stop).where(Stop.id == stop_id).with_for_update()
+                              .execution_options(populate_existing=True))).one()
+        if fresh.status not in ("pending", "awaiting_owner"):
+            raise ApiError(409, "stop_closed", "This stop is already closed", f"status {fresh.status}")
+        await _latest(s, route, rp)
+        ctx = Ctx(session=s, route=route, now=utcnow(), actor=p.id)
+        await handoff.submit_count(ctx, fresh, rp, counts, body.handed_over_document_ids,
+                                   idempotency_key or uuid.uuid4())
+        return StopCountOut(stop_id=fresh.id, status="awaiting_owner",
+                            lines=[CountLine(move_id=k, counted_qty=v) for k, v in sorted(counts.items(),
+                                                                                         key=lambda kv: str(kv[0]))]), \
+            ctx.drafts
+
+    return await route_write(request, p, rp.route_id, mutate, idem)
+
+
+@router.post("/stops/{stop_id}/owner-answer", response_model=StopOwnerAnswerOut, operation_id="answer_stop_count",
+             responses=responses(401, 403, 404, 409, 422, 429))
+async def answer_stop_count(stop_id: uuid.UUID, body: StopOwnerAnswer, request: Request,
+                            idempotency_key: IdempotencyKey = None,
+                            p: Principal = Depends(principal)) -> StopOwnerAnswerOut:
+    """The owner's answer to the driver's count (AGENTS.md §5: the owner approves every stock step).
+
+    - The stop's own **shop owner** taps Confirm (`accept: true`) or Not right (`accept: false`).
+    - The plan's **driver** sends `accept: true` with the four digits the owner read out from their phone. A wrong
+      code is 422 `wrong_code`; five wrong codes in 10 minutes lock the stop's code (429). The driver reports a
+      refusal through `POST /stops/{id}/fail` with `owner_refused`.
+
+    Yes: stock moves (pick-up leaves the giver's lot, drop lands in the receiver's), the stop is done. A short pick-up
+    re-plans the day so the drop carries what was picked. No: the count is disputed and the stop fails as
+    `owner_refused`; both owners are asked about the next van day (task c3). 409 `not_waiting` when there is no
+    count waiting."""
+    stop, rp = await _stop(p, stop_id)
+    by_code = False
+    if p.role == OWNER:
+        if stop.shop_id not in p.shop_ids:
+            raise not_found("stop")
+        if body.code is not None:
+            raise ApiError(422, "code_not_needed", "The owner taps; the code is for the driver")
+    elif p.role == DRIVER:
+        await get_route(p, rp.route_id)
+        if rp.driver_user_id != p.user.id:
+            raise not_found("stop")
+        if not body.accept:
+            raise ApiError(422, "use_fail", "Report a refusal as a failed stop (owner_refused)")
+        if body.code is None:
+            raise ApiError(422, "code_required", "Type the code the owner reads out")
+        _code_tries_left(stop_id, record=False)
+        by_code = True
+    else:
+        raise forbidden()
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
+
+    async def mutate(route: Route) -> tuple[StopOwnerAnswerOut, list]:
+        s = p.session
+        fresh = (await s.exec(select(Stop).where(Stop.id == stop_id).execution_options(populate_existing=True))).one()
+        rows = await handoff.leg_deliveries(s, handoff.legs(fresh), fresh.action, lock=True)
+        if not rows:
+            raise ApiError(409, "not_waiting", "No count is waiting for an answer here")
+        if by_code and body.code != handoff.owner_code(rows):
+            raise ApiError(422, "wrong_code", "That code is not right", "Ask the owner to read it again.")
+        ctx = Ctx(session=s, route=route, now=utcnow(), actor=p.id)
+        if body.accept:
+            res = await handoff.confirm(ctx, fresh, rp, rows, None if by_code else p.id, by_code)
+            return StopOwnerAnswerOut(stop_id=fresh.id, status="done", replanned=res["replanned"]), ctx.drafts
+        res = await handoff.refuse(ctx, fresh, rp, rows)
+        return StopOwnerAnswerOut(stop_id=fresh.id, status="retry",
+                                  awaiting_owners=bool(res["staged"] or res["waiting"])), ctx.drafts
+
+    try:
+        out = await route_write(request, p, rp.route_id, mutate, idem)
+    except ApiError as e:
+        if e.problem.code == "wrong_code":
+            _code_tries_left(stop_id, record=True)
+        raise
+    worker.wake(request.app.state)
+    return out
+
+
+@router.get("/shops/{shop_id}/deliveries", response_model=WaitingCountPage, operation_id="list_shop_deliveries",
+            responses=responses(401, 404))
+async def shop_deliveries(shop_id: uuid.UUID, p: Principal = Depends(principal)) -> WaitingCountPage:
+    """Counts at this shop waiting for its owner: the shop's own lines (item, batch, agreed and counted), the papers
+    that go with the stop, and the code to read out to the driver. The shop's owner only."""
+    shop = await p.session.get(Shop, shop_id)
+    if shop is None or shop.distributor_id != p.distributor_id or p.role != OWNER or shop.id not in p.shop_ids:
+        raise not_found("shop")
+    s = p.session
+    await snapshot(s)
+    rows = (await s.exec(select(Delivery, Stop).join(Stop, Stop.id == Delivery.stop_id).where(
+        Stop.shop_id == shop.id, Delivery.status == "submitted").order_by(Delivery.created_at))).all()
+    by_stop: dict[uuid.UUID, tuple[Stop, list[Delivery]]] = {}
+    for d, st in rows:
+        by_stop.setdefault(st.id, (st, []))[1].append(d)
+    out = []
+    for st, ds in by_stop.values():
+        names = {str(i["move_id"]): (i.get("name") or i["item_id"], i["item_id"], i["lot_id"]) for i in st.items}
+        lots = {str(lid): b for lid, b in (await s.exec(select(Lot.id, Batch).join(Batch, Batch.id == Lot.batch_id)
+                                                       .where(col(Lot.id).in_([uuid.UUID(str(v[2]))
+                                                                               for v in names.values()])))).all()}
+        lines = []
+        for d in sorted(ds, key=lambda d: str(d.move_id)):
+            name, item_id, lot_id = names.get(str(d.move_id), ("", "", ""))
+            b = lots.get(str(lot_id))
+            lines.append(WaitingLine(move_id=d.move_id, item_id=item_id, name=name,
+                                     batch_code=b.batch_code if b else None, expected_qty=d.expected_qty,
+                                     counted_qty=d.counted_qty))
+        papers = [DeliveryDocument(id=x.id, type=x.type, number=x.number,  # type: ignore[arg-type]
+                                   handed_over=any(str(x.id) in d.paper_ids for d in ds))
+                  for x in await handoff.stop_papers(s, st)]
+        out.append(WaitingCount(stop_id=st.id, action=st.action, lines=lines,  # type: ignore[arg-type]
+                                documents=papers, code=handoff.owner_code(ds), submitted_at=min(d.created_at for d in ds)))
+    return WaitingCountPage(items=out)

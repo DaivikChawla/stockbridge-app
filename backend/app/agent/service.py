@@ -971,6 +971,20 @@ async def driver_for(s: AsyncSession, route_id: uuid.UUID) -> uuid.UUID | None:
         col(AppUser.disabled_at).is_(None)).order_by(AppUser.id))).first()
 
 
+ON_VAN_DAY = ("approved", "picked_up", "delivered", "discrepancy")
+PICKED = ("picked_up", "delivered", "discrepancy")
+DROPPED = ("delivered", "discrepancy")
+
+
+def leg_qty(m: Move, action: str) -> int:
+    """The count a leg carries: what was approved until the owner confirmed a pick-up, then what was picked."""
+    if action == "drop" and m.delivered_qty is not None:
+        return m.delivered_qty
+    if m.picked_qty is not None:
+        return m.picked_qty
+    return m.approved_qty
+
+
 async def rebuild_route_plans(ctx: Ctx, cycle: AgentCycle | None, days: set[date]) -> None:
     """A new route plan version for each van day: pick-ups first, then drops, nearest next from the depot."""
     s = ctx.session
@@ -978,8 +992,9 @@ async def rebuild_route_plans(ctx: Ctx, cycle: AgentCycle | None, days: set[date
     shops = await ctx.shops()
     for day in sorted(d for d in days if d):
         # A move whose new van day is still with the owners (a failed stop, task c3) rides no van until they answer.
+        # Moves on the van as well (task 26): a picked-up move keeps its drop leg, a delivered one stays on the day.
         moves = list((await s.exec(select(Move).where(Move.distributor_id == ctx.route.distributor_id,
-                                                      Move.run_on == day, Move.status == "approved",
+                                                      Move.run_on == day, col(Move.status).in_(ON_VAN_DAY),
                                                       col(Move.pending_run_on).is_(None),
                                                       col(Move.from_shop_id).in_(list(shops)))
                                    .order_by(Move.id))).all())
@@ -994,11 +1009,6 @@ async def rebuild_route_plans(ctx: Ctx, cycle: AgentCycle | None, days: set[date
                        driver_user_id=driver)
         s.add(rp)
         await s.flush()
-        pick: dict[uuid.UUID, list[Move]] = {}
-        drop: dict[uuid.UUID, list[Move]] = {}
-        for m in moves:
-            pick.setdefault(m.from_shop_id, []).append(m)
-            drop.setdefault(m.to_shop_id, []).append(m)
         names = await item_names(s, ctx.route.distributor_id, {m.item_id for m in moves})
         stops_out, pos, seq = [], (0.0, 0.0), 0
         old_shops = set()
@@ -1007,12 +1017,28 @@ async def rebuild_route_plans(ctx: Ctx, cycle: AgentCycle | None, days: set[date
         # Each move's leg the van already finished or failed on this day, in any earlier version (task c4): a rebuild
         # keeps that state, so a failed leg never comes back as pending (a move left on its old day after a No).
         legs: dict[tuple[str, str], tuple[str, str | None]] = {}
+        listed: set[tuple[str, str]] = set()  # every leg this day ever held, in any state
         for st in (await s.exec(select(Stop).join(RoutePlan, RoutePlan.id == Stop.route_plan_id).where(
-                RoutePlan.route_id == ctx.route.id, RoutePlan.run_on == day, Stop.status != "pending")
+                RoutePlan.route_id == ctx.route.id, RoutePlan.run_on == day)
                 .order_by(col(RoutePlan.version), Stop.seq))).all():
             for i in st.items:
                 if i.get("move_id"):
-                    legs[(str(i["move_id"]), st.action)] = (st.status, st.fail_reason)
+                    listed.add((str(i["move_id"]), st.action))
+                    if st.status != "pending":
+                        legs[(str(i["move_id"]), st.action)] = (st.status, st.fail_reason)
+        # The move itself says which legs are done (task 26): its count was confirmed by the owner.
+        for m in moves:
+            if m.status in PICKED:
+                legs[(str(m.id), "pick_up")] = ("done", None)
+            if m.status in DROPPED:
+                legs[(str(m.id), "drop")] = ("done", None)
+        pick: dict[uuid.UUID, list[Move]] = {}
+        drop: dict[uuid.UUID, list[Move]] = {}
+        for m in moves:
+            # A move picked up on an earlier van day (its drop failed and both owners moved it) has only its drop here.
+            if m.status == "approved" or (str(m.id), "pick_up") in listed:
+                pick.setdefault(m.from_shop_id, []).append(m)
+            drop.setdefault(m.to_shop_id, []).append(m)
         for action, group in (("pick_up", pick), ("drop", drop)):
             left = set(group)
             while left:
@@ -1029,7 +1055,7 @@ async def rebuild_route_plans(ctx: Ctx, cycle: AgentCycle | None, days: set[date
                 for (status, fail_reason), part in sorted(parts.items(), key=lambda kv: kv[0][0] == "pending"):
                     seq += 1
                     items = [{"move_id": str(m.id), "item_id": m.item_id, "name": names.get(m.item_id, m.item_id),
-                              "qty": m.approved_qty, "lot_id": str(m.lot_id), "kind": action} for m in part]
+                              "qty": leg_qty(m, action), "lot_id": str(m.lot_id), "kind": action} for m in part]
                     st = Stop(distributor_id=ctx.route.distributor_id, route_plan_id=rp.id, seq=seq, shop_id=sid,
                               action=action, items=items, status=status, fail_reason=fail_reason,
                               changed_in_version=version)
@@ -1097,7 +1123,9 @@ async def fail_stop(ctx: Ctx, stop: Stop, reason: str) -> dict:
     dist = await ctx.dist()
     min_sell = int((dist.policy or {}).get("min_sell_days", 7))
     move_ids = [uuid.UUID(i["move_id"]) for i in stop.items]
-    moves = list((await s.exec(select(Move).where(col(Move.id).in_(move_ids), Move.status == "approved")
+    # A failed drop of a picked-up move (task 26): the units stay in the van and its owners are asked the same way.
+    ok = ("approved",) if stop.action == "pick_up" else ("approved", "picked_up")
+    moves = list((await s.exec(select(Move).where(col(Move.id).in_(move_ids), col(Move.status).in_(ok))
                                .order_by(Move.id).with_for_update())).all())
     new_day = next_visit(ctx.route.visit_days, max(rp.run_on, ctx.today))  # a late report never proposes a past day
     cycle = await open_cycle(s, ctx.route.id)
@@ -1110,7 +1138,7 @@ async def fail_stop(ctx: Ctx, stop: Stop, reason: str) -> dict:
     asked = set((await s.exec(select(Request.move_id).where(
         col(Request.move_id).in_([m.id for m in moves] or [uuid.uuid4()]), Request.kind == "reschedule",
         Request.message_params["from_on"].astext == rp.run_on.isoformat()))).all())
-    staged, cancelled, waiting = [], [], []
+    staged, cancelled, waiting, in_van = [], [], [], []
     for m in moves:
         if m.run_on != rp.run_on:
             continue  # the owners already moved it to another van day
@@ -1123,6 +1151,9 @@ async def fail_stop(ctx: Ctx, stop: Stop, reason: str) -> dict:
             continue
         expiry = (await s.exec(select(Batch.expiry_on).join(Lot, Lot.batch_id == Batch.id)
                                .where(Lot.id == m.lot_id))).one()
+        if (expiry - new_day).days < min_sell and m.status == "picked_up":
+            in_van.append(m)  # picked up already: nothing to release; the office decides where it goes
+            continue
         if (expiry - new_day).days < min_sell:
             await cancel_move(ctx, log_cycle, m, "expires_before_next_visit", None)
             cancelled.append(m)
@@ -1135,6 +1166,7 @@ async def fail_stop(ctx: Ctx, stop: Stop, reason: str) -> dict:
     audit(s, ctx.route.distributor_id, ctx.actor, "stop.failed", "stop", stop.id,
           {"reason": reason, "staged": [str(m.id) for m in staged], "waiting": [str(m.id) for m in waiting],
            "rescheduled": [], "cancelled": [str(m.id) for m in cancelled], "next_visit_on": new_day,
+           **({"in_van": [str(m.id) for m in in_van]} if in_van else {}),
            "shop_id": str(stop.shop_id),
            "route_id": str(ctx.route.id), "run_on": rp.run_on})
     if log_cycle is not None:
@@ -1144,6 +1176,9 @@ async def fail_stop(ctx: Ctx, stop: Stop, reason: str) -> dict:
                          "yes; asked them. Until then their van day does not change.")
         if waiting:
             parts.append(f"The owners of {plural(len(waiting), 'move')} were already asked about this.")
+        if in_van:
+            parts.append(f"{plural(len(in_van), 'move')} would expire before then and is already in the van; "
+                         "the office decides where it goes.")
         if cancelled:
             held = " and those waiting for their owners" if staged or any(m.pending_run_on for m in waiting) else ""
             parts.append(f"{plural(len(cancelled), 'move')} would expire before then, so cancelled and the drafts "
@@ -1217,7 +1252,7 @@ async def settle_reschedule(ctx: Ctx, req: Request, simulated: bool) -> None:
                       .execution_options(populate_existing=True))).one()
     to_day = date.fromisoformat(req.message_params["van_on"])
     from_day = date.fromisoformat(req.message_params["from_on"])
-    if m.status != "approved" or m.pending_run_on != to_day:
+    if m.status not in ("approved", "picked_up") or m.pending_run_on != to_day:
         return  # withdrawn meanwhile (the move was cancelled): nothing left to settle
     pair = await reschedule_pair(s, req)
     cycle = await trace_cycle(ctx)

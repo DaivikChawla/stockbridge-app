@@ -132,6 +132,8 @@ def deep_link(rec: dict[str, Any], v: Viewer) -> str:
         return f"stockbridge://shop/{v.shop_id}/requests/{rec['entity_id']}"
     if t == EventType.sale_needs_answer:
         return f"stockbridge://shop/{v.shop_id}/sales/{rec['entity_id']}"
+    if t == EventType.delivery_updated:
+        return f"stockbridge://shop/{v.shop_id}/deliveries/{rec['entity_id']}"
     return f"stockbridge://shop/{v.shop_id}/route"
 
 
@@ -148,6 +150,7 @@ def push_data(rec: dict[str, Any], v: Viewer) -> dict[str, str]:
 async def recipients(rec: dict[str, Any]) -> list[tuple[Viewer, list[DeviceToken]]]:
     """Who gets a push for `rec`, read from the database at send time."""
     out: list[tuple[Viewer, list[DeviceToken]]] = []
+    owner_only = rec["type"] == EventType.delivery_updated
     async with sessionmaker()() as s:
         for ch in rec["audiences"]:
             kind, _, raw = ch.partition(":")
@@ -162,10 +165,14 @@ async def recipients(rec: dict[str, Any]) -> list[tuple[Viewer, list[DeviceToken
                 users = (await s.exec(
                     select(AppUser).join(UserScope, UserScope.user_id == AppUser.id)
                     .where(UserScope.shop_id == shop.id, AppUser.distributor_id == shop.distributor_id,
-                           AppUser.role.in_([Role.shop_owner, Role.helper]), AppUser.helper_org.is_(None),
+                           # A count waits for the owner's own tap (task 26): helpers are not asked.
+                           AppUser.role.in_([Role.shop_owner] if owner_only else [Role.shop_owner, Role.helper]),
+                           AppUser.helper_org.is_(None),
                            AppUser.disabled_at.is_(None)))).all()
                 viewers = [Viewer(Audience.shop, ch, u.id, shop.route_id, shop.id) for u in users]
                 app = "shop"
+            elif kind == "delivery" and rec["type"] == EventType.delivery_updated:
+                continue  # the driver made the count: no push about it
             elif kind == "delivery":
                 route = await s.get(Route, target)
                 if route is None or route.id != rec["route_id"] or route.distributor_id != rec["distributor_id"]:

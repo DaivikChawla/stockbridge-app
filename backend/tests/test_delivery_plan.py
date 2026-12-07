@@ -55,7 +55,7 @@ async def test_driver_gets_names_places_batches_and_papers_without_prices(seeded
             assert s["action"] == "pick_up"
         if d.type == "invoice":
             assert s["action"] == "drop"
-        assert set(p) == {"id", "type", "number"}
+        assert set(p) == {"id", "type", "number", "handed_over"}  # no amounts
     # The driver projection: no prices, amounts or rates anywhere.
     assert not [k for k in _keys(body) if any(w in k for w in PRICE_WORDS)]
 
