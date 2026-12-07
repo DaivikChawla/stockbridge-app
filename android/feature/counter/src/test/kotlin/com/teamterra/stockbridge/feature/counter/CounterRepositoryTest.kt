@@ -113,6 +113,14 @@ class CounterRepositoryTest {
         /** Runs inside the server read, to change things while the check is suspended. */
         var during: suspend () -> Unit = {}
 
+        // A test double: the session only matters to the real repository, which sends the read as it.
+
+        override suspend fun confirmLiveAs(
+            session: com.teamterra.stockbridge.core.network.auth.StoredSession,
+            shopId: String,
+            kind: com.teamterra.stockbridge.core.model.api.ConsentKind
+        ) = confirmLive(shopId, kind)
+
         override suspend fun refresh(shopId: String): ApiResult<ConsentState> {
             refreshed++
             during()

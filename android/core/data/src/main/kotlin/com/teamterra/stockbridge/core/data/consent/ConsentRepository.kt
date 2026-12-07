@@ -70,7 +70,7 @@ interface ConsentRepository {
      * As [confirmLive], with the read sent as [session] (its own token, to its own server), so the answer is for the
      * login the caller captured, not for one that signed in meanwhile (ADR-035).
      */
-    suspend fun confirmLiveAs(session: StoredSession, shopId: String, kind: ConsentKind): ApiResult<Boolean?> = confirmLive(shopId, kind)
+    suspend fun confirmLiveAs(session: StoredSession, shopId: String, kind: ConsentKind): ApiResult<Boolean?>
 
     /**
      * Live or not per kind, from `consent-status`: for a JanAI Café helper, whose history view shows only the grants
