@@ -120,7 +120,9 @@ API=https://<app>.azurewebsites.net DEMO_OTP=<code> scripts/demo-reset.sh --toda
 ```
 It checks `/v1/readyz`, signs in as the demo admin and resets the route; every connected phone and the dashboard get
 `demo.reset` and re-fetch. Then: dashboard shows Live; each phone signed in (Sri Sai, Manjunatha, driver); the S24 in
-Auto mode with the mic indicator on (DEMO_SCRIPT "Before the judges arrive").
+Auto mode **paused**; the owner (Daivik) checks the shop's consents in Settings on the
+handset; Auto resumes only after the customer agrees and is paused again after the counter beat (DEMO_SCRIPT
+"Before the judges arrive").
 
 ## 6. Roll back
 ```bash

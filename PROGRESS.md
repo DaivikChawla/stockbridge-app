@@ -16,6 +16,23 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-08 00:30 · p31a Integration, demo seed v2, failure drills (no outside logins) · Parv's Mac (Claude Code, autopilot runner)
+**Branch / PR:** p31-integration · PR opened by this run
+**Done:**
+- **Deploy files, not deployed:** `backend/Dockerfile` (uv, non-root, one worker, health check, proxy headers) and `.dockerignore` (no `.env`, no service-account JSON); CI job `image` builds it, migrates an empty Postgres with it and checks `/v1/readyz`; `web/vercel.json` (bom1); `docs/DEPLOY.md` with the exact `az`, `alembic`, `vercel` and Gradle commands. Android release/demo builds already read `-Pstockbridge.azureUrl` (checked: BuildConfig carries it; empty = Local).
+- **`GET /v1/readyz`:** 503 when the database is down or its migrations are behind the code (`schema_current`). `/healthz` stays liveness.
+- **Demo seed v2:** demo line 2 is "ek surf ek good day de do" (asks about Surf). `tests/test_demo_story.py` pins every beat from a reset (₹5,018 at risk, bread refused + brand claim, Horlicks 9 = 6 Manjunatha + 3 New Hira, Manjunatha's ₹6,240 of ₹8,000, Good Day clearance, Only 3 → New Hira +3 with Sri Sai not asked again, Mahaveer's no remembered) and that reset twice is identical. DEMO_SCRIPT and PRD numbers corrected to the seed (6/3, not 7/2).
+- **`scripts/demo-reset.sh`:** one command (API mode with readiness check; `--db` for a disposable database, refuses Supabase). Run twice on a throwaway T7 Postgres after an agent cycle: 29 tables identical, event cursor 26 → 27 → 28.
+- **Failure drills:** `scripts/run-drills.sh` (skips fail), all 7 pass; `docs/FAILURE_DRILLS.md`. New recovery lines: a sale sent late from the outbox, a bill settled by one tap. New `GET /v1/routes/{id}/recoveries` (office only) and a **Recoveries** list on the Day book (screens `docs/screens/p31/`).
+- **Simulated audit:** README list completed (khata reminder, demo lines, delivery OTP, demo reset); shop app's Simulated list gains Demo reset.
+- **Demo-crash review** (`docs/reviews/2026-12-07-p31-demo-crash-decision.md`): readiness, consent (Auto paused until the customer agrees), fallback without a payment reference, no picker, per-move driver counts fixed in code or script.
+**Not done / next step:** an un-onboarded seeded shop for beat F8 (helper setup); Manual's "Waiting to send" stamp after sync (Android); then part b on devices.
+**Decisions:** none new (ADR-010 covers one worker).
+**Gates:** backend ruff ✓, pytest 401 ✓ (throwaway Postgres; 392 before this task) · contract ✓ · android spotlessCheck lint testDebugUnitTest assembleDebug ✓, Text() grep clean · web lint, typecheck, test 53, build ✓ · Playwright p31 ✓ · drills 7/7 ✓ · reviewed by codex ✓, agy ✗ (empty answers)
+**Blockers / questions for Daivik:** HUMAN: Azure deploy, Vercel deploy, the .tech domain, migrations 0006–0010 on shared Supabase (DEPLOY.md §1), the S24 DEMO_SCRIPT run with timings, the S24 parts of drills a, b, c, d, f, g.
+
+---
+
 ## 2026-12-07 23:45 · p24c Shop polish round 3 (demo lines, polish pass, baseline profile) · Parv's Mac (Claude Code, autopilot runner)
 **Branch / PR:** p24c-shop-polish · PR opened by this run
 **Done:**

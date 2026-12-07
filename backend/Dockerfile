@@ -18,7 +18,18 @@ WORKDIR /app
 COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --frozen --no-dev --no-install-project
 
-COPY . .
+# Only what runs: an allow-list, so no local credential file can ride along whatever its name.
+COPY alembic.ini ./
+COPY app ./app
+COPY agent ./agent
+COPY planner ./planner
+COPY twin ./twin
+COPY capture ./capture
+COPY speech ./speech
+COPY docs_gen ./docs_gen
+COPY messaging ./messaging
+COPY evals ./evals
+COPY migrations ./migrations
 RUN uv sync --frozen --no-dev \
     && useradd --create-home --uid 10001 stockbridge \
     && mkdir -p /app/.cache/tts \
