@@ -8,6 +8,7 @@ from app.seed.load import (
     DEPOT,
     DISTRIBUTOR_ID,
     EXTRA_SHOPS,
+    NEW_SHOPS,
     ROUTE_ID,
     ROUTE_NAME,
     SHOP_INFO,
@@ -29,7 +30,7 @@ def _inside(lat: float, lng: float) -> bool:
 
 def test_depot_and_every_shop_sit_between_jayanagar_and_jp_nagar():
     assert _inside(*DEPOT)
-    xy = [(s.id, s.x, s.y) for s in demo_data.SHOPS] + [(k, x, y) for k, _, x, y, _ in EXTRA_SHOPS]
+    xy = [(s.id, s.x, s.y) for s in demo_data.SHOPS] + [(k, x, y) for k, _, x, y, _ in EXTRA_SHOPS + NEW_SHOPS]
     assert [k for k, *_ in xy] == SHOP_ORDER and set(SHOP_ORDER) == set(SHOP_INFO)
     for key, x, y in xy:
         assert _inside(*latlng_from_km(*DEPOT, x, y)), key
@@ -38,7 +39,7 @@ def test_depot_and_every_shop_sit_between_jayanagar_and_jp_nagar():
 
 def test_no_patiala_names_are_left_in_what_people_see():
     seen = [ROUTE_NAME, demo_data.build().route_name]
-    seen += [s.name for s in demo_data.SHOPS] + [n for _, n, *_ in EXTRA_SHOPS]
+    seen += [s.name for s in demo_data.SHOPS] + [n for _, n, *_ in EXTRA_SHOPS + NEW_SHOPS]
     seen += [f"{addr} {owner}" for _, addr, _, owner in SHOP_INFO.values()]
     seen += [f"{name} {org or ''}" for _, name, _, _, org in STAFF]
     for text in seen:

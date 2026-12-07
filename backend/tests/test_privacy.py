@@ -21,6 +21,7 @@ from tests.demo_ids import (
     DHILLON,
     DRIVER,
     GOYAL,
+    NAYAK,
     ROUTE_ID,
     SHARMA,
     SHARMA_LOT,
@@ -145,7 +146,7 @@ async def test_driver_gets_no_prices_no_sales_no_stock(seeded, client, login):
 async def test_cafe_helper_sees_only_assigned_shops_and_no_bills(seeded, client, login):
     h = await login(CAFE_HELPER)
     shops = (await client.get("/v1/shops", headers=h)).json()
-    assert {s["id"] for s in shops} == {str(DHILLON), str(GOYAL)}
+    assert {s["id"] for s in shops} == {str(DHILLON), str(GOYAL), str(NAYAK)}
     assert (await client.get(f"/v1/shops/{SHARMA}/lots", headers=h)).status_code == 404
     assert (await client.get(f"/v1/shops/{DHILLON}/lots", headers=h)).status_code == 200
     # Assigned, but bills are not part of a café helper's job.

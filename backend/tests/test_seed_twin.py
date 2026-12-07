@@ -29,7 +29,7 @@ def _story(twin):
 async def test_seed_counts_and_labels(seeded):
     from app.db import sessionmaker
 
-    assert seeded["shops"] == 10 and seeded["catalogue_items"] >= 40
+    assert seeded["shops"] == 11 and seeded["catalogue_items"] >= 40
     async with sessionmaker()() as s:
         items = (await s.exec(select(CatalogueItem))).all()
         assert len(items) == 44
@@ -37,7 +37,7 @@ async def test_seed_counts_and_labels(seeded):
         assert all(i.mrp_paise > 0 and i.unit_cost_paise <= i.mrp_paise for i in items)
         assert (await s.exec(select(func.count()).select_from(Lot))).one() == 24
         assert (await s.exec(select(func.count()).select_from(Consent))).one() == 16
-        assert len({sh.name for sh in (await s.exec(select(Shop))).all()}) == 10
+        assert len({sh.name for sh in (await s.exec(select(Shop))).all()}) == 11
 
 
 async def test_seed_is_repeatable(seeded):
@@ -115,3 +115,19 @@ async def test_shop_without_data_use_consent_is_left_out_of_the_twin(seeded):
     assert not any(k[0] == str(BANSAL) for k in twin.rates)
     assert not any(lt.shop_id == str(BANSAL) for lt in twin.lots)
     assert all(r.shop_id != str(BANSAL) for r in RouteAgent(twin).run_cycle())
+
+
+async def test_the_new_shop_waits_for_the_helper(seeded, client, login):
+    """Beat F8 (task 31): one helper-scoped shop is not set up yet, has no consents, and stays out of the twin."""
+    from app.seed.load import CAFE_HELPER_SHOPS, NEW_SHOPS
+    from tests.demo_ids import CAFE_HELPER, NAYAK
+
+    assert [k for k, *_ in NEW_SHOPS] == ["nayak"] and "nayak" in CAFE_HELPER_SHOPS
+    h = await login(CAFE_HELPER)
+    shop = (await client.get(f"/v1/shops/{NAYAK}", headers=h)).json()
+    assert shop["onboarded_at"] is None
+    from app.db import sessionmaker
+    async with sessionmaker()() as s:
+        assert (await s.exec(select(func.count()).select_from(Consent).where(Consent.shop_id == NAYAK))).one() == 0
+    twin = await _twin()
+    assert "nayak" not in twin.shops and str(NAYAK) not in twin.shops

@@ -19,3 +19,4 @@ SHARMA_SALE = sid("sale", "sharma:0")
 BANSAL_SALE = sid("sale", "bansal:0")
 
 __all__ = ["DISTRIBUTOR_ID", "ROUTE_ID"]
+NAYAK = sid("shop", "nayak")  # not onboarded yet: the helper sets it up on stage (beat F8)

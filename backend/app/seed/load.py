@@ -72,11 +72,16 @@ SHOP_INFO = {
     "kaur": ("provision store", "Jayanagar 4th T Block, Bengaluru", ["en"], "Kavitha Rao"),
     "dhillon": ("kirana", "BTM 2nd Stage, off Bannerghatta Road, Bengaluru", ["en"], "Shivakumar B"),
     "goyal": ("mart", "Jayanagar 3rd Block, Bengaluru", ["hi", "en"], "Sanjay Agarwal"),
+    "nayak": ("provision store", "JP Nagar 5th Phase, Bengaluru", ["en", "hi"], "Prakash Nayak"),
 }
 EXTRA_SHOPS = [  # (key, name, x km, y km, weekly budget ₹)
     ("dhillon", "Balaji Kirana", 4.6, 2.6, 5000),
     ("goyal", "Brindavan Super Mart", 0.2, 4.4, 10000),
 ]
+# A shop the JanAI Café helper has not set up yet (beat F8, task 31): not onboarded, no consents, no stock, no sales.
+# Without the data-use consent it stays out of the twin, so the agent's story is unchanged.
+NEW_SHOPS = [("nayak", "Sri Venkateshwara Provisions", 2.0, 2.8, 5000)]
+NOT_ONBOARDED = {k for k, *_ in NEW_SHOPS}
 # Long-dated stock at the extra shops: beyond the 90-day horizon, so the agent's story is unchanged.
 EXTRA_LOTS = [  # (key, shop, item, batch, qty, expiry offset days)
     ("X1", "dhillon", "tata_tea_premium_250", "TT2611", 12, 200),
@@ -98,10 +103,10 @@ STAFF = [  # (key, name, phone, role, helper_org)
     ("cafe_helper", "Shalini M", "+919000000004", Role.helper, "JanAI Café, Jayanagar 9th Block"),
 ]
 ROUTE_NAME = "Route 4, Jayanagar to JP Nagar"
-CAFE_HELPER_SHOPS = ["dhillon", "goyal"]
+CAFE_HELPER_SHOPS = ["dhillon", "goyal", "nayak"]
 DEMO_PHONES = ["sharma", "bansal", "school"]  # the shops on the demo phones get mic + notification consent
 TEXT_VERSION = {"microphone": "mic-v1", "notification_access": "notif-v1", "data_use": "data-v1"}
-SHOP_ORDER = [s.id for s in demo_data.SHOPS] + [k for k, *_ in EXTRA_SHOPS]
+SHOP_ORDER = [s.id for s in demo_data.SHOPS] + [k for k, *_ in EXTRA_SHOPS] + [k for k, *_ in NEW_SHOPS]
 
 
 def owner_phone(i: int) -> str:
@@ -210,15 +215,17 @@ async def load_demo(session: AsyncSession, today: date | None = None) -> dict[st
     await session.flush()
 
     shop_specs = [(s.id, s.name, s.x, s.y, s.weekly_budget, s.spent_this_week) for s in demo_data.SHOPS]
-    shop_specs += [(k, n, x, y, b, 0) for k, n, x, y, b in EXTRA_SHOPS]
+    shop_specs += [(k, n, x, y, b, 0) for k, n, x, y, b in EXTRA_SHOPS + NEW_SHOPS]
     for key, name, x, y, budget, spent in shop_specs:
         stype, addr, langs, _ = SHOP_INFO[key]
         lat, lng = latlng_from_km(DEPOT[0], DEPOT[1], x, y)
         session.add(Shop(id=sid("shop", key), distributor_id=DISTRIBUTOR_ID, route_id=ROUTE_ID, name=name,
                          shop_type=stype, address=addr, lat=lat, lng=lng, languages=langs,
                          weekly_budget_paise=budget * 100, spent_this_week_paise=spent * 100,
-                         onboarded_at=datetime.combine(today - timedelta(days=30), time(10, 0), tzinfo=IST),
-                         assisted_by_user_id=users["cafe_helper"].id if key in CAFE_HELPER_SHOPS else None))
+                         onboarded_at=None if key in NOT_ONBOARDED else
+                         datetime.combine(today - timedelta(days=30), time(10, 0), tzinfo=IST),
+                         assisted_by_user_id=users["cafe_helper"].id
+                         if key in CAFE_HELPER_SHOPS and key not in NOT_ONBOARDED else None))
     await session.flush()
 
     scopes = [UserScope(id=sid("scope", f"{k}:{k}"), distributor_id=DISTRIBUTOR_ID, user_id=users[k].id,
@@ -266,7 +273,7 @@ async def load_demo(session: AsyncSession, today: date | None = None) -> dict[st
 
     consents = []
     granted = datetime.combine(today - timedelta(days=30), time(10, 30), tzinfo=IST)
-    for key in SHOP_ORDER:
+    for key in (k for k in SHOP_ORDER if k not in NOT_ONBOARDED):  # the new shop's owner consents during setup
         kinds = ["data_use"] + (["microphone", "notification_access"] if key in DEMO_PHONES else [])
         for kind in kinds:
             consents.append(Consent(id=sid("consent", f"{key}:{kind}"), distributor_id=DISTRIBUTOR_ID,
