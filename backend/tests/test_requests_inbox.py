@@ -165,3 +165,28 @@ async def test_a_receivers_documents_never_carry_the_givers_lot_id(seeded, clien
     seen = (await client.get(f"/v1/documents/{doc.id}", headers=owner)).json()
     assert seen["lot_id"] != str(lot.id)
     assert (await client.get(f"/v1/documents/{doc.id}", headers=await login(ADMIN))).json()["lot_id"] == str(lot.id)
+
+
+async def test_a_stored_answer_reply_is_masked_on_replay(seeded, client, login):
+    """Task 24b: a receiver's retry of an answer returns the stored reply with the giver's lot masked, even a reply
+    stored before the masking (simulated here by writing the real lot id into the stored body)."""
+    import uuid as _uuid
+
+    from app.models.tables import IdempotencyRecord
+
+    cid = await h.start(client, login)
+    take = next(r for r in await h.pending(cid) if r.kind == "take")
+    owner = await login(await h.owner_phone_of(take.shop_id))
+    key = {"Idempotency-Key": str(_uuid.uuid4())}
+    url = f"/v1/requests/{take.id}/answer"
+    first = await client.post(url, headers={**owner, **key}, json={"accepted_qty": 0})
+    assert first.status_code == 200 and first.json()["lot_id"] != str(take.lot_id)
+    async with sessionmaker()() as s:
+        rec = (await s.exec(select(IdempotencyRecord).where(
+            IdempotencyRecord.key == _uuid.UUID(key["Idempotency-Key"])))).one()
+        rec.response_body = {**rec.response_body, "lot_id": str(take.lot_id)}  # as stored before task 24b
+        s.add(rec)
+        await s.commit()
+    again = await client.post(url, headers={**owner, **key}, json={"accepted_qty": 0})
+    assert again.status_code == 200 and again.headers.get("Idempotent-Replayed") == "true"
+    assert again.json()["lot_id"] == first.json()["lot_id"]

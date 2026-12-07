@@ -6,12 +6,14 @@ approval is in the audit log.
 """
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import Sequence
 from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi.responses import JSONResponse
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -80,7 +82,16 @@ from app.schemas_agent import (
     TickOut,
 )
 from app.seed.load import DISTRIBUTOR_ID
-from app.writes import EventDraft, IdempotencyKey, audit, begin_idempotent, body_hash, commit_idempotent, route_write
+from app.writes import (
+    EventDraft,
+    IdempotencyKey,
+    IdempotentReplay,
+    audit,
+    begin_idempotent,
+    body_hash,
+    commit_idempotent,
+    route_write,
+)
 
 router = APIRouter(prefix="/v1", tags=["agent"])
 
@@ -219,6 +230,25 @@ async def _request_documents(session: AsyncSession, rows: Sequence[AskRow]) -> d
     return out
 
 
+async def _masked_replay(p: Principal, resp: Response) -> Response:
+    """A stored request reply as a shop viewer may see it: another shop's lot id becomes the stand-in (task 24b)."""
+    if p.role not in SHOP_ROLES or not isinstance(resp, JSONResponse):
+        return resp
+    body = json.loads(bytes(resp.body))
+    if not isinstance(body, dict) or not {"id", "lot_id", "shop_id"} <= body.keys():
+        return resp
+    try:
+        lot = await p.session.get(Lot, uuid.UUID(str(body["lot_id"])))
+        own = lot is not None and lot.shop_id == uuid.UUID(str(body["shop_id"]))
+        stand_in = str(lot_stand_in(uuid.UUID(str(body["id"]))))
+    except ValueError:
+        return resp
+    if own:
+        return resp
+    return JSONResponse({**body, "lot_id": stand_in}, status_code=resp.status_code,
+                        headers={"Idempotent-Replayed": "true"})
+
+
 def _for_viewer(p: Principal, r: RequestOut) -> RequestOut:
     """The accountant never sees selling rates: drop the owner's message parameters (they quote them)."""
     return r if p.role != ACCOUNTANT else r.model_copy(update={"message_params": {}})
@@ -312,6 +342,14 @@ async def answer(request_id: uuid.UUID, body: AnswerCreate, request: Request, id
                  p: Principal = Depends(principal)) -> RequestOut:
     """Approve (accepted_qty = qty), Only N, or Decline (0). Only the asked shop's owner answers. 409
     `request_closed` when the request was cancelled, expired or superseded meanwhile."""
+    try:
+        return await _answer(request_id, body, request, idempotency_key, p)
+    except IdempotentReplay as replay:  # a stored reply is masked too, even one saved before task 24b
+        raise IdempotentReplay(await _masked_replay(p, replay.response)) from None
+
+
+async def _answer(request_id: uuid.UUID, body: AnswerCreate, request: Request, idempotency_key: IdempotencyKey,
+                  p: Principal) -> RequestOut:
     req = await p.session.get(AskRow, request_id)
     if req is None or req.distributor_id != p.distributor_id:
         raise not_found("request")
