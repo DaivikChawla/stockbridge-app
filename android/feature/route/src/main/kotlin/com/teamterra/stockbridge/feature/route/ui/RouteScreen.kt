@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -119,6 +120,8 @@ fun RouteContent(
     val spacing = StockbridgeTheme.spacing
     val day = ui.route.day
     val sheet = rememberBottomSheetScaffoldState()
+    // A pick-up and a drop at one shop share a pin: a tap there asks which one.
+    var here by remember { mutableStateOf<List<String>>(emptyList()) }
     BottomSheetScaffold(
         scaffoldState = sheet,
         sheetPeekHeight = SHEET_PEEK,
@@ -160,7 +163,11 @@ fun RouteContent(
                 focusKey = ui.focusKey,
                 showLocation = location.granted,
                 bottomPadding = SHEET_PEEK,
-                onPin = { onSelect(it) },
+                onPin = { key ->
+                    val tapped = day.visit(key)
+                    val same = day.visits.filter { tapped != null && it.lat == tapped.lat && it.lng == tapped.lng }
+                    if (same.size > 1) here = same.map { it.key } else onSelect(key)
+                },
                 contentDescription = stringResource(R.string.rt_map_a11y, day.visits.size)
             )
             Column(Modifier.align(Alignment.TopStart).padding(spacing.m), verticalArrangement = Arrangement.spacedBy(spacing.s)) {
@@ -182,6 +189,29 @@ fun RouteContent(
                 )
             }
         }
+    }
+    if (here.isNotEmpty() && day != null) {
+        AlertDialog(
+            onDismissRequest = { here = emptyList() },
+            title = { Text(stringResource(R.string.rt_pick_visit)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
+                    here.mapNotNull { day.visit(it) }.forEach { v ->
+                        StockbridgeButton(
+                            stringResource(R.string.rt_line, stringResource(R.string.rt_stop_title, v.number), actionWord(v.action)),
+                            {
+                                here = emptyList()
+                                onSelect(v.key)
+                            },
+                            Modifier.fillMaxWidth(),
+                            kind = ButtonKind.Outlined
+                        )
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { StockbridgeButton(stringResource(R.string.rt_cancel), { here = emptyList() }, kind = ButtonKind.Text) }
+        )
     }
 }
 
@@ -210,7 +240,7 @@ private fun StopSheet(
     ) {
         item(key = "focus") {
             Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
-                ui.route.newVersion?.let { ChangedSlip(it, day.changedCount, onChangeSeen) }
+                ui.route.newVersion?.let { ChangedSlip(it, day.changedCount, onChangeSeen, notes = ui.route.replanNotes) }
                 StaleSlip(ui.route.freshness, onRetry.takeUnless { ui.refreshing })
                 day.visit(focus ?: "")?.let { FocusCard(it, ui.route.actionable, onOpenStop, onNavigate) }
                 Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = spacing.s)) {
