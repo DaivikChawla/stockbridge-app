@@ -152,7 +152,7 @@ class ShopMemoryPage(BaseModel):
 
 
 class StopFail(BaseModel):
-    reason: Literal["shop_closed", "owner_absent", "other"]
+    reason: Literal["shop_closed", "owner_absent", "owner_refused", "other"]
 
 
 class StopFailOut(BaseModel):

@@ -1067,7 +1067,8 @@ async def item_names(s: AsyncSession, distributor_id: uuid.UUID, ids: set[str]) 
 
 
 RESCHEDULE_KEY = "request.reschedule"
-STOP_WHY = {"shop_closed": "the shop was closed", "owner_absent": "the owner was not there"}
+STOP_WHY = {"shop_closed": "the shop was closed", "owner_absent": "the owner was not there",
+            "owner_refused": "the owner said the count was not right"}
 
 
 async def trace_cycle(ctx: Ctx) -> AgentCycle | None:

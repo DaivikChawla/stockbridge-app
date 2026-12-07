@@ -650,6 +650,8 @@ class Delivery(Tenant, Mutable, table=True):
     owner_user_id: uuid.UUID | None = None
     confirmed_at: datetime | None = Field(default=None, **tz(nullable=True))
     idempotency_key: uuid.UUID
+    # The papers handed over with this leg (task 26): per leg, since a clearance bill goes to both ends of a move.
+    paper_ids: list[str] = Field(default_factory=list, **jsonb(server_default="[]"))
 
 
 # ---------------------------------------------------------------- system
