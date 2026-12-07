@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-07 16:00 · p24b Shop polish round 2 (correctness first) · Parv's Mac (Claude Code, autopilot runner)
-**Branch / PR:** p24b-shop-polish · PR opened by this run
+**Branch / PR:** p24b-shop-polish · #75
 **Done (value order: consent and money first):**
 - **Consent under the lock** (ADR-036): `/sales` with any consent, `/counter/{id}/heard` and `/payments/notification` return a stored response only after the consent guard under the route lock. `/heard` closes a waiting real payment only while the alerts consent is live. Test: mic consent withdrawn during the parse, replay refused.
 - **Server-owned demo lines:** a Simulated bill skips the mic consent only when `typed` and its words are one of `DEMO_TYPED_LINES` (the `SAMPLE_SALES` transcripts); the parser gets the server's copy.
