@@ -502,9 +502,8 @@ async def fail_stop(stop_id: uuid.UUID, body: StopFail, request: Request, idempo
                                       .execution_options(populate_existing=True))).one()
         if fresh.status == "awaiting_owner":
             # A count was waiting for the owner (task 26): it no longer stands.
-            for d in await handoff.leg_deliveries(p.session, handoff.legs(fresh), fresh.action, lock=True):
-                d.status, d.version, d.updated_at = "superseded", d.version + 1, utcnow()
-                p.session.add(d)
+            await handoff.supersede(p.session, await handoff.leg_deliveries(
+                p.session, handoff.legs(fresh), fresh.action, lock=True), utcnow())
             fresh.status = "pending"
         if fresh.status != "pending":
             raise ApiError(409, "stop_closed", "This stop is already closed", f"status {fresh.status}")

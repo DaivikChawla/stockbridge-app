@@ -349,6 +349,10 @@ data class DeliveryStop(
      * The plan version that last changed this stop
      */
     @SerialName("changed_in_version") val changedInVersion: Int? = null,
+    /**
+     * The count waiting for the owner here: the driver sends it with the code the owner reads out
+     */
+    @SerialName("submission_id") val submissionId: String? = null,
     @SerialName("items") val items: List<DeliveryItem>,
     @SerialName("documents") val documents: List<DeliveryDocument>,
 )
@@ -1489,6 +1493,10 @@ data class StopCountOut(
     @SerialName("stop_id") val stopId: String,
     @SerialName("status") val status: String,
     @SerialName("lines") val lines: List<CountLine>,
+    /**
+     * This count; every answer to it names it
+     */
+    @SerialName("submission_id") val submissionId: String,
 )
 
 @Serializable
@@ -1535,13 +1543,17 @@ data class StopOut(
 )
 
 /**
- * The owner's answer to a count. The shop's owner taps, sending the code their screen showed so the answer is
- * tied to that count (409 `count_changed` after a recount). The driver sends `accept: true` with the four digits the
- * owner read out from their phone.
+ * The answer to one count, named by its `submission_id`: the shop's owner taps (the id their screen showed), or
+ * the driver sends `accept: true`, the id of their count and the four digits the owner read out. A count that is
+ * no longer the stop's current one is 409 `count_changed`: load it again.
  */
 @Serializable
 data class StopOwnerAnswer(
     @SerialName("accept") val accept: Boolean,
+    /**
+     * The count this answers, from the waiting count or the driver's count
+     */
+    @SerialName("submission_id") val submissionId: String,
     @SerialName("code") val code: String? = null,
 )
 
@@ -1716,6 +1728,10 @@ data class UserUpdate(
 @Serializable
 data class WaitingCount(
     @SerialName("stop_id") val stopId: String,
+    /**
+     * This count: send it with the answer
+     */
+    @SerialName("submission_id") val submissionId: String,
     @SerialName("action") val action: String,
     @SerialName("lines") val lines: List<WaitingLine>,
     @SerialName("documents") val documents: List<DeliveryDocument>,
@@ -1723,6 +1739,10 @@ data class WaitingCount(
      * Read it out to the driver to confirm without a tap
      */
     @SerialName("code") val code: String,
+    /**
+     * After this the code stops working; the owner can still tap
+     */
+    @SerialName("code_expires_at") val codeExpiresAt: String,
     @SerialName("submitted_at") val submittedAt: String,
 )
 

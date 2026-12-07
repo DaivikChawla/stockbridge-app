@@ -1051,10 +1051,14 @@ export interface paths {
          * Answer Stop Count
          * @description The owner's answer to the driver's count (AGENTS.md §5: the owner approves every stock step).
          *
+         *     Every answer names the count it answers (`submission_id`). A count that is no longer the stop's current one (a
+         *     recount, another door's count) is 409 `count_changed`; an answered one is 409 `not_waiting`.
+         *
          *     - The stop's own **shop owner** taps Confirm (`accept: true`) or Not right (`accept: false`).
          *     - The plan's **driver** sends `accept: true` with the four digits the owner read out from their phone. A wrong
-         *       code is 422 `wrong_code`; five wrong codes in 10 minutes lock the stop's code (429). The driver reports a
-         *       refusal through `POST /stops/{id}/fail` with `owner_refused`.
+         *       code is 422 `wrong_code`. The code lives 30 minutes (then 409 `code_expired`: the owner can still tap) and a
+         *       door takes five tries a van day, over every recount (then 429). The driver reports a refusal through
+         *       `POST /stops/{id}/fail` with `owner_refused`.
          *
          *     Yes: stock moves (pick-up leaves the giver's lot, drop lands in the receiver's), the stop is done. A short pick-up
          *     re-plans the day so the drop carries what was picked. No: the count is disputed and the stop fails as
@@ -2239,6 +2243,11 @@ export interface components {
              * @description The plan version that last changed this stop
              */
             changed_in_version?: number | null;
+            /**
+             * Submission Id
+             * @description The count waiting for the owner here: the driver sends it with the code the owner reads out
+             */
+            submission_id?: string | null;
             /** Items */
             items: components["schemas"]["DeliveryItem"][];
             /** Documents */
@@ -4106,6 +4115,12 @@ export interface components {
             status: "awaiting_owner" | "done" | "retry";
             /** Lines */
             lines: components["schemas"]["CountLine"][];
+            /**
+             * Submission Id
+             * Format: uuid
+             * @description This count; every answer to it names it
+             */
+            submission_id: string;
         };
         /** StopFail */
         StopFail: {
@@ -4178,13 +4193,19 @@ export interface components {
         };
         /**
          * StopOwnerAnswer
-         * @description The owner's answer to a count. The shop's owner taps, sending the code their screen showed so the answer is
-         *     tied to that count (409 `count_changed` after a recount). The driver sends `accept: true` with the four digits the
-         *     owner read out from their phone.
+         * @description The answer to one count, named by its `submission_id`: the shop's owner taps (the id their screen showed), or
+         *     the driver sends `accept: true`, the id of their count and the four digits the owner read out. A count that is
+         *     no longer the stop's current one is 409 `count_changed`: load it again.
          */
         StopOwnerAnswer: {
             /** Accept */
             accept: boolean;
+            /**
+             * Submission Id
+             * Format: uuid
+             * @description The count this answers, from the waiting count or the driver's count
+             */
+            submission_id: string;
             /** Code */
             code?: string | null;
         };
@@ -4480,6 +4501,12 @@ export interface components {
              */
             stop_id: string;
             /**
+             * Submission Id
+             * Format: uuid
+             * @description This count: send it with the answer
+             */
+            submission_id: string;
+            /**
              * Action
              * @enum {string}
              */
@@ -4493,6 +4520,12 @@ export interface components {
              * @description Read it out to the driver to confirm without a tap
              */
             code: string;
+            /**
+             * Code Expires At
+             * Format: date-time
+             * @description After this the code stops working; the owner can still tap
+             */
+            code_expires_at: string;
             /**
              * Submitted At
              * Format: date-time

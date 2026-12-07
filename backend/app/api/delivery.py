@@ -1,9 +1,7 @@
 """The delivery app's day (prompt 25): the route plan with shop names, places, batches and papers to hand over."""
 from __future__ import annotations
 
-import time
 import uuid
-from collections import defaultdict, deque
 from datetime import date
 
 from fastapi import APIRouter, Depends, Request
@@ -16,7 +14,7 @@ from app.agent.service import Ctx
 from app.authz import ADMIN, DRIVER, OWNER, Principal, forbidden, get_route, principal
 from app.errors import ApiError, not_found, responses
 from app.models.base import utcnow
-from app.models.tables import Batch, Delivery, Distributor, Document, Lot, Route, RoutePlan, Shop, Stop
+from app.models.tables import Batch, Delivery, Distributor, Document, Handover, Lot, Route, RoutePlan, Shop, Stop
 from app.schemas_delivery import (
     CountLine,
     DeliveryDocument,
@@ -84,12 +82,15 @@ async def delivery_plan(route_id: uuid.UUID, run_on: date | None = None,
     dist = await s.get(Distributor, route.distributor_id)
     # The counts on this day (task 26): waiting for the owner, or confirmed; and which papers went with which leg.
     counted: dict[tuple[str, str], int] = {}
+    waiting: dict[tuple[str, str], uuid.UUID] = {}  # (move, action) -> the count waiting for its owner
     handed: set[tuple[str, str, str]] = set()  # (move, action, document)
     if move_ids:
         for d in (await s.exec(select(Delivery).where(col(Delivery.move_id).in_(move_ids),
                                                       col(Delivery.status).in_(("submitted", "confirmed"))))).all():
             counted[(str(d.move_id), d.kind)] = d.counted_qty
             handed |= {(str(d.move_id), d.kind, str(x)) for x in d.paper_ids}
+            if d.status == "submitted" and d.submission_id:
+                waiting[(str(d.move_id), d.kind)] = d.submission_id
 
     out: list[DeliveryStop] = []
     for st in stops:
@@ -108,36 +109,18 @@ async def delivery_plan(route_id: uuid.UUID, run_on: date | None = None,
                   if str(d.move_id) in moves and st.shop_id in (d.shop_id, d.counterparty_shop_id)]
         mine = {m: counted[(m, st.action)] for m in moves if (m, st.action) in counted}
         shown = mine if st.status in ("awaiting_owner", "done") and mine else None
+        subs = {waiting[(m, st.action)] for m in moves if (m, st.action) in waiting}
+        sub = next(iter(subs)) if st.status == "awaiting_owner" and len(subs) == 1 else None
         out.append(DeliveryStop(id=st.id, seq=st.seq, shop_id=st.shop_id, shop_name=sh.name, address=sh.address,
                                 lat=sh.lat, lng=sh.lng, action=st.action, status=st.status,  # type: ignore[arg-type]
                                 fail_reason=st.fail_reason, changed_in_version=st.changed_in_version,
-                                counted=shown, items=items, documents=papers))
+                                counted=shown, submission_id=sub, items=items, documents=papers))
     return DeliveryPlanOut(plan_id=rp.id, route_id=route.id, route_name=route.name, run_on=rp.run_on,
                            version=rp.version, depot_lat=route.depot_lat, depot_lng=route.depot_lng,
                            synthetic=bool(dist and dist.is_synthetic), stops=out)
 
 
 # ---------------------------------------------------------------- the hand-over (task 26)
-
-# Wrong codes per stop: 5 per 10 minutes, in process (one API instance, ADR-010), like the sign-in limiter.
-_CODE_WINDOW_S, _CODE_MAX = 600, 5
-_wrong_codes: dict[tuple[uuid.UUID, uuid.UUID, str], deque[float]] = defaultdict(deque)
-
-
-def _code_tries_left(leg: tuple[uuid.UUID, uuid.UUID, str], record: bool) -> None:
-    """Wrong codes per hand-over (route, shop, action): the same door keeps its count through re-plans and recounts.
-    Checked and recorded under the route lock, so parallel guesses can't slip past the limit."""
-    now = time.monotonic()
-    for k in [k for k, q in _wrong_codes.items() if not q or now - q[-1] > _CODE_WINDOW_S]:
-        del _wrong_codes[k]
-    q = _wrong_codes[leg]
-    while q and now - q[0] > _CODE_WINDOW_S:
-        q.popleft()
-    if len(q) >= _CODE_MAX:
-        raise ApiError(429, "too_many_codes", "Too many wrong codes", "Ask the owner to tap Confirm on their phone.")
-    if record:
-        q.append(now)
-
 
 async def _stop(p: Principal, stop_id: uuid.UUID) -> tuple[Stop, RoutePlan]:
     stop = await p.session.get(Stop, stop_id)
@@ -149,11 +132,12 @@ async def _stop(p: Principal, stop_id: uuid.UUID) -> tuple[Stop, RoutePlan]:
 
 
 async def _driver_stop(p: Principal, stop_id: uuid.UUID) -> tuple[Stop, RoutePlan]:
-    """The stop, for the plan's own driver or an admin. Another driver on the route gets 404, as for the plan."""
+    """The stop, for the plan's own driver only: the count is the driver's word, so an admin can't write or replace
+    it (403). Another driver on the route gets 404, as for the plan."""
     stop, rp = await _stop(p, stop_id)
     await get_route(p, rp.route_id)
-    p.require(ADMIN, DRIVER)
-    if p.role == DRIVER and rp.driver_user_id != p.user.id:
+    p.require(DRIVER)
+    if rp.driver_user_id != p.user.id:
         raise not_found("stop")
     return stop, rp
 
@@ -190,9 +174,10 @@ async def submit_stop_count(stop_id: uuid.UUID, body: StopCount, request: Reques
             raise ApiError(409, "stop_closed", "This stop is already closed", f"status {fresh.status}")
         await _latest(s, route, rp)
         ctx = Ctx(session=s, route=route, now=utcnow(), actor=p.id)
-        await handoff.submit_count(ctx, fresh, rp, counts, body.handed_over_document_ids,
-                                   idempotency_key or uuid.uuid4())
-        return StopCountOut(stop_id=fresh.id, status="awaiting_owner",
+        rows = await handoff.submit_count(ctx, fresh, rp, counts, body.handed_over_document_ids,
+                                          idempotency_key or uuid.uuid4())
+        assert rows[0].submission_id is not None
+        return StopCountOut(stop_id=fresh.id, status="awaiting_owner", submission_id=rows[0].submission_id,
                             lines=[CountLine(move_id=k, counted_qty=v) for k, v in sorted(counts.items(),
                                                                                          key=lambda kv: str(kv[0]))]), \
             ctx.drafts
@@ -207,10 +192,14 @@ async def answer_stop_count(stop_id: uuid.UUID, body: StopOwnerAnswer, request: 
                             p: Principal = Depends(principal)) -> StopOwnerAnswerOut:
     """The owner's answer to the driver's count (AGENTS.md §5: the owner approves every stock step).
 
+    Every answer names the count it answers (`submission_id`). A count that is no longer the stop's current one (a
+    recount, another door's count) is 409 `count_changed`; an answered one is 409 `not_waiting`.
+
     - The stop's own **shop owner** taps Confirm (`accept: true`) or Not right (`accept: false`).
     - The plan's **driver** sends `accept: true` with the four digits the owner read out from their phone. A wrong
-      code is 422 `wrong_code`; five wrong codes in 10 minutes lock the stop's code (429). The driver reports a
-      refusal through `POST /stops/{id}/fail` with `owner_refused`.
+      code is 422 `wrong_code`. The code lives 30 minutes (then 409 `code_expired`: the owner can still tap) and a
+      door takes five tries a van day, over every recount (then 429). The driver reports a refusal through
+      `POST /stops/{id}/fail` with `owner_refused`.
 
     Yes: stock moves (pick-up leaves the giver's lot, drop lands in the receiver's), the stop is done. A short pick-up
     re-plans the day so the drop carries what was picked. No: the count is disputed and the stop fails as
@@ -221,7 +210,6 @@ async def answer_stop_count(stop_id: uuid.UUID, body: StopOwnerAnswer, request: 
     if p.role == OWNER:
         if stop.shop_id not in p.shop_ids:
             raise not_found("stop")
-        # The code the owner's screen showed, when sent, ties the tap to that count: a recount meanwhile is 409.
     elif p.role == DRIVER:
         await get_route(p, rp.route_id)
         if rp.driver_user_id != p.user.id:
@@ -238,18 +226,23 @@ async def answer_stop_count(stop_id: uuid.UUID, body: StopOwnerAnswer, request: 
     async def mutate(route: Route) -> tuple[StopOwnerAnswerOut, list]:
         s = p.session
         fresh = (await s.exec(select(Stop).where(Stop.id == stop_id).execution_options(populate_existing=True))).one()
-        rows = await handoff.leg_deliveries(s, handoff.legs(fresh), fresh.action, lock=True)
-        if not rows:
-            raise ApiError(409, "not_waiting", "No count is waiting for an answer here")
+        now = utcnow()
+        h, rows = await handoff.open_handover(s, fresh, rp, body.submission_id, now)
         if by_code:
-            door = (route.id, fresh.shop_id, fresh.action)
-            _code_tries_left(door, record=False)
-            if body.code != handoff.owner_code(rows):
-                _code_tries_left(door, record=True)
+            if now >= h.code_expires_at:
+                raise ApiError(409, "code_expired", "That code has expired",
+                               "Ask the owner to tap Confirm on their phone, or count again for a new code.")
+            if await handoff.door_attempts(s, h) >= handoff.CODE_MAX_ATTEMPTS:
+                raise ApiError(429, "too_many_codes", "Too many wrong codes", "Ask the owner to tap Confirm on their phone.")
+            h.code_attempts, h.version, h.updated_at = h.code_attempts + 1, h.version + 1, now
+            s.add(h)
+            if body.code != handoff.owner_code(h.id):
+                await s.commit()  # the try counts even though the answer fails: kept in the database, not in memory
                 raise ApiError(422, "wrong_code", "That code is not right", "Ask the owner to read it again.")
-        elif body.code is not None and body.code != handoff.owner_code(rows):
+        elif body.code is not None and body.code != handoff.owner_code(h.id):
             raise ApiError(409, "count_changed", "The driver counted again", "Check the new count before you answer.")
-        ctx = Ctx(session=s, route=route, now=utcnow(), actor=p.id)
+        handoff.close_handover(s, h, "confirmed" if body.accept else "refused", now)
+        ctx = Ctx(session=s, route=route, now=now, actor=p.id)
         if body.accept:
             res = await handoff.confirm(ctx, fresh, rp, rows, None if by_code else p.id, by_code)
             return StopOwnerAnswerOut(stop_id=fresh.id, status="done", replanned=res["replanned"]), ctx.drafts
@@ -272,13 +265,15 @@ async def shop_deliveries(shop_id: uuid.UUID, p: Principal = Depends(principal))
         raise not_found("shop")
     s = p.session
     await snapshot(s)
-    rows = (await s.exec(select(Delivery, Stop).join(Stop, Stop.id == Delivery.stop_id).where(
-        Stop.shop_id == shop.id, Delivery.status == "submitted").order_by(Delivery.created_at))).all()
-    by_stop: dict[uuid.UUID, tuple[Stop, list[Delivery]]] = {}
-    for d, st in rows:
-        by_stop.setdefault(st.id, (st, []))[1].append(d)
+    rows = (await s.exec(select(Delivery, Stop, Handover).join(Stop, Stop.id == Delivery.stop_id)
+                         .join(Handover, Handover.id == Delivery.submission_id).where(
+        Handover.shop_id == shop.id, Handover.status == "open", Delivery.status == "submitted")
+        .order_by(Delivery.created_at))).all()
+    by_sub: dict[uuid.UUID, tuple[Stop, Handover, list[Delivery]]] = {}
+    for d, st, h in rows:
+        by_sub.setdefault(h.id, (st, h, []))[2].append(d)
     out = []
-    for st, ds in by_stop.values():
+    for st, h, ds in by_sub.values():
         names = {str(i["move_id"]): (i.get("name") or i["item_id"], i["item_id"], i["lot_id"]) for i in st.items}
         lots = {str(lid): b for lid, b in (await s.exec(select(Lot.id, Batch).join(Batch, Batch.id == Lot.batch_id)
                                                        .where(col(Lot.id).in_([uuid.UUID(str(v[2]))
@@ -293,6 +288,7 @@ async def shop_deliveries(shop_id: uuid.UUID, p: Principal = Depends(principal))
         papers = [DeliveryDocument(id=x.id, type=x.type, number=x.number,  # type: ignore[arg-type]
                                    handed_over=any(str(x.id) in d.paper_ids for d in ds))
                   for x in await handoff.stop_papers(s, st)]
-        out.append(WaitingCount(stop_id=st.id, action=st.action, lines=lines,  # type: ignore[arg-type]
-                                documents=papers, code=handoff.owner_code(ds), submitted_at=min(d.created_at for d in ds)))
+        out.append(WaitingCount(stop_id=st.id, submission_id=h.id, action=st.action, lines=lines,  # type: ignore[arg-type]
+                                documents=papers, code=handoff.owner_code(h.id), code_expires_at=h.code_expires_at,
+                                submitted_at=min(d.created_at for d in ds)))
     return WaitingCountPage(items=out)

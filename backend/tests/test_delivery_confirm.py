@@ -2,14 +2,14 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from sqlmodel import col, select
 
 from app.agent import handoff
 from app.db import sessionmaker
-from app.models.tables import AuditEvent, Delivery, Lot, Move, Request, RoutePlan, Stop
+from app.models.tables import AuditEvent, Delivery, Handover, Lot, Move, Request, RoutePlan, Stop
 from tests import agent_helpers as h
 from tests.demo_ids import ADMIN, DRIVER, ROUTE_ID, SHARMA_OWNER
 
@@ -55,9 +55,16 @@ async def _waiting(client, login, shop_id: str) -> list[dict]:
     return r.json()["items"]
 
 
-async def _answer(client, login, stop: dict, accept: bool = True, code: str | None = None, as_driver=False):
+async def _sub(client, login, stop: dict) -> str:
+    """The count waiting at this stop's door, as the owner's screen shows it (or a made-up one when none waits)."""
+    mine = [w for w in await _waiting(client, login, stop["shop_id"]) if w["action"] == stop["action"]]
+    return mine[0]["submission_id"] if mine else str(uuid.uuid4())
+
+
+async def _answer(client, login, stop: dict, accept: bool = True, code: str | None = None, as_driver=False,
+                  sub: str | None = None):
     headers = await login(DRIVER) if as_driver else await _owner(client, login, stop["shop_id"])
-    body = {"accept": accept, **({"code": code} if code else {})}
+    body = {"accept": accept, "submission_id": sub or await _sub(client, login, stop), **({"code": code} if code else {})}
     return await client.post(f"/v1/stops/{stop['id']}/owner-answer", headers=headers, json=body)
 
 
@@ -84,15 +91,18 @@ async def test_count_waits_for_the_owner_then_stock_moves_at_both_ends(seeded, c
     r = await _count(client, login, plan, stop, papers=papers)
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "awaiting_owner" and "code" not in r.json()  # the driver never gets the code
+    sub = r.json()["submission_id"]
     # Nothing moved yet.
     assert (await _lot(item["lot_id"])).qty == before.qty
     after = await _plan(client, login)
     shown = next(s for s in after["stops"] if s["id"] == stop["id"])
     assert shown["status"] == "awaiting_owner" and shown["counted"][item["move_id"]] == item["qty"]
+    assert shown["submission_id"] == sub  # the driver's app can answer by code after a restart
     assert all(d["handed_over"] for d in shown["documents"])
     # The owner sees the count, its papers and the code.
     waiting = await _waiting(client, login, stop["shop_id"])
     assert len(waiting) == 1 and len(waiting[0]["code"]) == 4 and waiting[0]["lines"][0]["batch_code"]
+    assert waiting[0]["submission_id"] == sub
     # The owner taps Confirm.
     r = await _answer(client, login, stop)
     assert r.status_code == 200, r.text
@@ -103,8 +113,11 @@ async def test_count_waits_for_the_owner_then_stock_moves_at_both_ends(seeded, c
     m = await _move(item["move_id"])
     assert m.status == "picked_up" and m.picked_qty == item["qty"]
     assert await _waiting(client, login, stop["shop_id"]) == []
-    # A second yes finds nothing to answer.
-    assert (await _answer(client, login, stop)).json()["code"] == "not_waiting"
+    # A second yes on the same count finds nothing to answer; a tap with no count named is refused.
+    assert (await _answer(client, login, stop, sub=sub)).json()["code"] == "not_waiting"
+    r = await client.post(f"/v1/stops/{stop['id']}/owner-answer", headers=await _owner(client, login, stop["shop_id"]),
+                          json={"accept": True})
+    assert r.status_code == 422
     # The drop: counted, then the receiver's owner reads out the code and the driver types it.
     plan = await _plan(client, login)
     drop = _drop_of(plan, item["move_id"])
@@ -141,7 +154,11 @@ async def test_driver_and_strangers_are_held_to_their_part(seeded, client, login
                           json={"plan_version": plan["version"] - 1 if plan["version"] > 1 else 99,
                                 "lines": [{"move_id": item["move_id"], "counted_qty": 1}], "batch_checked": True})
     assert r.status_code in (409, 422)
-    # The admin may count; a shop owner may not.
+    # Only the plan's driver counts: not the admin, not a shop owner.
+    r = await client.post(f"/v1/stops/{stop['id']}/count", headers=await login(ADMIN),
+                          json={"plan_version": plan["version"], "batch_checked": True,
+                                "lines": [{"move_id": i["move_id"], "counted_qty": i["qty"]} for i in stop["items"]]})
+    assert r.status_code == 403
     r = await client.post(f"/v1/stops/{stop['id']}/count", headers=await login(SHARMA_OWNER),
                           json={"plan_version": plan["version"], "lines": [], "batch_checked": True})
     assert r.status_code in (403, 404, 422)
@@ -152,7 +169,7 @@ async def test_driver_and_strangers_are_held_to_their_part(seeded, client, login
     # Another shop's owner cannot answer, nor read this shop's counts.
     other = next(s for s in plan["stops"] if s["shop_id"] != stop["shop_id"])
     r = await client.post(f"/v1/stops/{stop['id']}/owner-answer", headers=await _owner(client, login, other["shop_id"]),
-                          json={"accept": True})
+                          json={"accept": True, "submission_id": await _sub(client, login, stop)})
     assert r.status_code == 404
     r = await client.get(f"/v1/shops/{stop['shop_id']}/deliveries", headers=await _owner(client, login, other["shop_id"]))
     assert r.status_code == 404
@@ -167,20 +184,22 @@ async def test_counting_again_replaces_the_count_and_its_code(seeded, client, lo
     key = str(uuid.uuid4())
     assert (await _count(client, login, plan, stop, key=key)).status_code == 200
     assert (await _count(client, login, plan, stop, key=key)).status_code == 200  # a replay: same answer, once
-    first = (await _waiting(client, login, stop["shop_id"]))[0]["code"]
+    first = (await _waiting(client, login, stop["shop_id"]))[0]
     assert (await _count(client, login, plan, stop, {item["move_id"]: max(0, item["qty"] - 1)})).status_code == 200
     async with sessionmaker()() as s:
         rows = (await s.exec(select(Delivery).where(Delivery.move_id == uuid.UUID(item["move_id"])))).all()
     assert sorted(d.status for d in rows) == ["submitted", "superseded"]
     waiting = await _waiting(client, login, stop["shop_id"])
     assert len(waiting) == 1 and waiting[0]["lines"][0]["counted_qty"] == max(0, item["qty"] - 1)
-    if waiting[0]["code"] == first:  # the codes are 4 digits: a clash is possible, but the old rows are gone
-        assert handoff.owner_code([d for d in rows if d.status == "superseded"]) == first
-    # The owner's tap carries the code their screen showed: a tap on the old count is refused, not applied.
-    if waiting[0]["code"] != first:
-        r = await _answer(client, login, stop, code=first)
-        assert r.status_code == 409 and r.json()["code"] == "count_changed"
-    r = await _answer(client, login, stop, code=waiting[0]["code"])
+    assert waiting[0]["submission_id"] != first["submission_id"]
+    assert handoff.owner_code(uuid.UUID(first["submission_id"])) == first["code"]
+    # The owner's tap names the count their screen showed: a tap on the old count is refused, not applied, even
+    # when the two codes happen to match. So is the old code typed by the driver.
+    r = await _answer(client, login, stop, sub=first["submission_id"])
+    assert r.status_code == 409 and r.json()["code"] == "count_changed"
+    r = await _answer(client, login, stop, code=first["code"], as_driver=True, sub=first["submission_id"])
+    assert r.status_code == 409 and r.json()["code"] == "count_changed"
+    r = await _answer(client, login, stop, sub=waiting[0]["submission_id"])
     assert r.status_code == 200 and r.json()["status"] == "done"
 
 
@@ -266,17 +285,62 @@ async def test_driver_reports_a_refusal_while_the_count_waits(seeded, client, lo
     assert await _waiting(client, login, stop["shop_id"]) == []
 
 
-async def test_five_wrong_codes_lock_the_code(seeded, client, login):
+async def test_five_wrong_codes_lock_the_door_for_the_day(seeded, client, login):
     plan = await _day(client, login)
     stop = _first(plan, "pick_up")
     assert (await _count(client, login, plan, stop)).status_code == 200
     code = (await _waiting(client, login, stop["shop_id"]))[0]["code"]
     wrong = "0000" if code != "0000" else "1111"
-    for _ in range(5):
+    for _ in range(3):
+        assert (await _answer(client, login, stop, code=wrong, as_driver=True)).status_code == 422
+    # The tries are in the database: no process state to clear, so a restart can't reset them.
+    async with sessionmaker()() as s:
+        assert sum(x.code_attempts for x in (await s.exec(select(Handover))).all()) == 3
+    # A recount makes a new code but buys no new tries: the cap is per door and van day.
+    assert (await _count(client, login, plan, stop)).status_code == 200
+    code = (await _waiting(client, login, stop["shop_id"]))[0]["code"]
+    wrong = "0000" if code != "0000" else "1111"
+    for _ in range(2):
         assert (await _answer(client, login, stop, code=wrong, as_driver=True)).status_code == 422
     r = await _answer(client, login, stop, code=code, as_driver=True)
     assert r.status_code == 429
     assert (await _answer(client, login, stop)).status_code == 200  # the owner's own tap still works
+
+
+async def test_the_code_expires_and_is_used_once(seeded, client, login):
+    plan = await _day(client, login)
+    stop = _first(plan, "pick_up")
+    sub = (await _count(client, login, plan, stop)).json()["submission_id"]
+    code = (await _waiting(client, login, stop["shop_id"]))[0]["code"]
+    async with sessionmaker()() as s:
+        ho = await s.get(Handover, uuid.UUID(sub))
+        ho.code_expires_at -= timedelta(minutes=31)
+        s.add(ho)
+        await s.commit()
+    r = await _answer(client, login, stop, code=code, as_driver=True, sub=sub)
+    assert r.status_code == 409 and r.json()["code"] == "code_expired"
+    # A recount gives a fresh code; it works once, then the count is answered.
+    sub = (await _count(client, login, plan, stop)).json()["submission_id"]
+    code = (await _waiting(client, login, stop["shop_id"]))[0]["code"]
+    assert (await _answer(client, login, stop, code=code, as_driver=True, sub=sub)).status_code == 200
+    r = await _answer(client, login, stop, code=code, as_driver=True, sub=sub)
+    assert r.status_code == 409 and r.json()["code"] == "not_waiting"
+    async with sessionmaker()() as s:
+        assert (await s.get(Handover, uuid.UUID(sub))).status == "confirmed"
+
+
+async def test_a_count_answers_only_at_its_own_door(seeded, client, login):
+    plan = await _day(client, login)
+    stop = _first(plan, "pick_up")
+    sub = (await _count(client, login, plan, stop)).json()["submission_id"]
+    code = (await _waiting(client, login, stop["shop_id"]))[0]["code"]
+    # The same count and code sent through another stop of the day (another door) is refused, and nothing moves.
+    for other in [s for s in plan["stops"] if s["id"] != stop["id"]][:3]:
+        r = await _answer(client, login, other, code=code, as_driver=True, sub=sub)
+        assert r.status_code == 409 and r.json()["code"] == "count_changed", r.text
+    async with sessionmaker()() as s:
+        assert (await s.get(Handover, uuid.UUID(sub))).status == "open"
+    assert (await _answer(client, login, stop, code=code, as_driver=True, sub=sub)).status_code == 200
 
 
 async def test_a_failed_drop_keeps_the_units_in_the_van_and_asks_both_owners(seeded, client, login):

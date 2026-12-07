@@ -10,15 +10,18 @@
   the move. A short drop is a `discrepancy` for the office. A refusal goes to the failed-stop flow (task c3): both
   owners are asked about the next van, and nothing moves without both yeses.
 
-Deliveries are found by **leg** (move id and action), not by stop id: a rebuild copies a stop into a new version with
-a new id (task c4), and an answer must still find the count it answers.
+Each count is a **hand-over** (`handover` row, its id the submission id). Every answer names it: the owner's tap
+answers exactly the count their screen showed, and the driver's code reaches only that count. The code's expiry and
+its attempts live on that row, so a restart resets nothing; the answer closes it in the same transaction.
+Deliveries are also found by **leg** (move id and action): a rebuild copies a stop into a new version with a new id
+(task c4), and a recount must still find the count it replaces.
 """
 from __future__ import annotations
 
 import hashlib
 import hmac
 import uuid
-from datetime import date
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, update
@@ -29,7 +32,7 @@ from app.agent import service
 from app.agent.service import Ctx, plural
 from app.config import get_settings
 from app.errors import ApiError
-from app.models.tables import Delivery, Document, Lot, Move, RoutePlan, Shop, Stop
+from app.models.tables import Delivery, Document, Handover, Lot, Move, RoutePlan, Shop, Stop
 from app.writes import EventDraft, audit
 
 
@@ -46,12 +49,62 @@ async def leg_deliveries(s: AsyncSession, move_ids: list[uuid.UUID], action: str
     return list((await s.exec(q)).all())
 
 
-def owner_code(deliveries: list[Delivery]) -> str:
-    """Four digits for one count: the owner reads them out, the driver types them. Made from the count's own rows, so a
-    new count makes a new code and an answered one has none. Never stored, never sent to the driver."""
+# The code lives 30 minutes; a door takes 5 wrong codes a day, across recounts (a recount must not buy more guesses).
+CODE_TTL = timedelta(minutes=30)
+CODE_MAX_ATTEMPTS = 5
+
+
+def owner_code(submission_id: uuid.UUID) -> str:
+    """Four digits for one count: the owner reads them out, the driver types them. Made from the submission id, so a
+    new count makes a new code. Never stored, never sent to the driver."""
     secret = get_settings().jwt_secret.encode()
-    msg = ",".join(sorted(str(d.id) for d in deliveries)).encode()
+    msg = str(submission_id).encode()
     return f"{int.from_bytes(hmac.new(secret, b'stop-code:' + msg, hashlib.sha256).digest()[:4], 'big') % 10_000:04d}"
+
+
+async def supersede(s: AsyncSession, rows: list[Delivery], now: datetime) -> None:
+    """A count that no longer stands (a recount, or the stop failed): its rows and its hand-over close."""
+    for d in rows:
+        d.status, d.version, d.updated_at = "superseded", d.version + 1, now
+        s.add(d)
+    ids = {d.submission_id for d in rows if d.submission_id}
+    if ids:
+        await s.exec(update(Handover).where(col(Handover.id).in_(ids), Handover.status == "open").values(
+            status="superseded", version=Handover.version + 1, updated_at=now))
+
+
+async def door_attempts(s: AsyncSession, h: Handover) -> int:
+    """Wrong-or-right code tries at this door on this van day, over every count there."""
+    return int((await s.exec(select(func.coalesce(func.sum(Handover.code_attempts), 0)).where(
+        Handover.shop_id == h.shop_id, Handover.kind == h.kind, Handover.run_on == h.run_on))).one())
+
+
+async def open_handover(s: AsyncSession, stop: Stop, rp: RoutePlan, submission_id: uuid.UUID,
+                        now: datetime) -> tuple[Handover, list[Delivery]]:
+    """The count this answer names, locked, checked against the stop it came through: the same door (shop and action)
+    and van day, every one of the stop's lines, and still the stop's current count. A recount, an answered count or
+    another door's count is refused, so the app shows the fresh count."""
+    h = (await s.exec(select(Handover).where(Handover.id == submission_id).with_for_update()
+                      .execution_options(populate_existing=True))).first()
+    if h is None or h.distributor_id != stop.distributor_id or h.shop_id != stop.shop_id or h.kind != stop.action \
+            or h.run_on != rp.run_on:
+        raise ApiError(409, "count_changed", "This count is not the one waiting here", "Load the stop again.")
+    if h.status == "superseded":
+        raise ApiError(409, "count_changed", "The driver counted again", "Check the new count before you answer.")
+    if h.status != "open":
+        raise ApiError(409, "not_waiting", "This count was already answered")
+    rows = list((await s.exec(select(Delivery).where(Delivery.submission_id == h.id).order_by(Delivery.move_id)
+                              .with_for_update().execution_options(populate_existing=True))).all())
+    current = await leg_deliveries(s, legs(stop), stop.action, lock=True)
+    if not rows or any(d.status != "submitted" for d in rows) or {d.id for d in rows} != {d.id for d in current} \
+            or {d.move_id for d in rows} != set(legs(stop)):
+        raise ApiError(409, "count_changed", "The driver counted again", "Check the new count before you answer.")
+    return h, rows
+
+
+def close_handover(s: AsyncSession, h: Handover, status: str, now: datetime) -> None:
+    h.status, h.version, h.updated_at = status, h.version + 1, now
+    s.add(h)
 
 
 async def leg_stops(s: AsyncSession, route_id: uuid.UUID, run_on: date, move_ids: list[uuid.UUID],
@@ -118,15 +171,17 @@ async def submit_count(ctx: Ctx, stop: Stop, rp: RoutePlan, counts: dict[uuid.UU
     if any(p not in papers for p in paper_ids):
         raise ApiError(422, "unknown_paper", "That paper does not go with this stop")
     # Counting again replaces the last count, and its code with it.
-    for d in await leg_deliveries(s, ids, stop.action, lock=True):
-        d.status, d.version, d.updated_at = "superseded", d.version + 1, ctx.now
-        s.add(d)
+    await supersede(s, await leg_deliveries(s, ids, stop.action, lock=True), ctx.now)
+    h = Handover(distributor_id=ctx.route.distributor_id, stop_id=stop.id, shop_id=stop.shop_id, kind=stop.action,
+                 run_on=rp.run_on, code_expires_at=ctx.now + CODE_TTL)
+    s.add(h)
+    await s.flush()
     rows = []
     for m in moves:
         expected = m.approved_qty if stop.action == "pick_up" else (m.picked_qty or 0)
         d = Delivery(distributor_id=ctx.route.distributor_id, stop_id=stop.id, move_id=m.id, kind=stop.action,
                      expected_qty=expected, counted_qty=counts[m.id], route_plan_version=rp.version,
-                     status="submitted", idempotency_key=key,
+                     status="submitted", idempotency_key=key, submission_id=h.id,
                      paper_ids=[str(p) for p in paper_ids if papers[p].move_id == m.id])
         s.add(d)
         rows.append(d)

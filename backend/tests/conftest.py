@@ -108,11 +108,10 @@ async def client():
 @pytest.fixture(autouse=True)
 def _fresh_otp_limiter():
     """The OTP limiter is per process; clear it so one test's wrong codes can't lock a phone for the next."""
-    from app.api import auth, delivery
+    from app.api import auth
 
     auth._sent.clear()
     auth._failed.clear()
-    delivery._wrong_codes.clear()  # the stop code limiter (task 26), same reason
     yield
 
 

@@ -5658,7 +5658,7 @@
           "delivery"
         ],
         "summary": "Answer Stop Count",
-        "description": "The owner's answer to the driver's count (AGENTS.md §5: the owner approves every stock step).\n\n- The stop's own **shop owner** taps Confirm (`accept: true`) or Not right (`accept: false`).\n- The plan's **driver** sends `accept: true` with the four digits the owner read out from their phone. A wrong\n  code is 422 `wrong_code`; five wrong codes in 10 minutes lock the stop's code (429). The driver reports a\n  refusal through `POST /stops/{id}/fail` with `owner_refused`.\n\nYes: stock moves (pick-up leaves the giver's lot, drop lands in the receiver's), the stop is done. A short pick-up\nre-plans the day so the drop carries what was picked. No: the count is disputed and the stop fails as\n`owner_refused`; both owners are asked about the next van day (task c3). 409 `not_waiting` when there is no\ncount waiting.",
+        "description": "The owner's answer to the driver's count (AGENTS.md §5: the owner approves every stock step).\n\nEvery answer names the count it answers (`submission_id`). A count that is no longer the stop's current one (a\nrecount, another door's count) is 409 `count_changed`; an answered one is 409 `not_waiting`.\n\n- The stop's own **shop owner** taps Confirm (`accept: true`) or Not right (`accept: false`).\n- The plan's **driver** sends `accept: true` with the four digits the owner read out from their phone. A wrong\n  code is 422 `wrong_code`. The code lives 30 minutes (then 409 `code_expired`: the owner can still tap) and a\n  door takes five tries a van day, over every recount (then 429). The driver reports a refusal through\n  `POST /stops/{id}/fail` with `owner_refused`.\n\nYes: stock moves (pick-up leaves the giver's lot, drop lands in the receiver's), the stop is done. A short pick-up\nre-plans the day so the drop carries what was picked. No: the count is disputed and the stop fails as\n`owner_refused`; both owners are asked about the next van day (task c3). 409 `not_waiting` when there is no\ncount waiting.",
         "operationId": "answer_stop_count",
         "security": [
           {
@@ -9969,6 +9969,19 @@
             "title": "Changed In Version",
             "description": "The plan version that last changed this stop"
           },
+          "submission_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submission Id",
+            "description": "The count waiting for the owner here: the driver sends it with the code the owner reads out"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/DeliveryItem"
@@ -14091,13 +14104,20 @@
             },
             "type": "array",
             "title": "Lines"
+          },
+          "submission_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Submission Id",
+            "description": "This count; every answer to it names it"
           }
         },
         "type": "object",
         "required": [
           "stop_id",
           "status",
-          "lines"
+          "lines",
+          "submission_id"
         ],
         "title": "StopCountOut",
         "description": "The count is in and waits for the owner's tap (or the code the owner reads out). No code here."
@@ -14253,6 +14273,12 @@
             "type": "boolean",
             "title": "Accept"
           },
+          "submission_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Submission Id",
+            "description": "The count this answers, from the waiting count or the driver's count"
+          },
           "code": {
             "anyOf": [
               {
@@ -14268,10 +14294,11 @@
         },
         "type": "object",
         "required": [
-          "accept"
+          "accept",
+          "submission_id"
         ],
         "title": "StopOwnerAnswer",
-        "description": "The owner's answer to a count. The shop's owner taps, sending the code their screen showed so the answer is\ntied to that count (409 `count_changed` after a recount). The driver sends `accept: true` with the four digits the\nowner read out from their phone."
+        "description": "The answer to one count, named by its `submission_id`: the shop's owner taps (the id their screen showed), or\nthe driver sends `accept: true`, the id of their count and the four digits the owner read out. A count that is\nno longer the stop's current one is 409 `count_changed`: load it again."
       },
       "StopOwnerAnswerOut": {
         "properties": {
@@ -14930,6 +14957,12 @@
             "format": "uuid",
             "title": "Stop Id"
           },
+          "submission_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Submission Id",
+            "description": "This count: send it with the answer"
+          },
           "action": {
             "type": "string",
             "enum": [
@@ -14957,6 +14990,12 @@
             "title": "Code",
             "description": "Read it out to the driver to confirm without a tap"
           },
+          "code_expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Code Expires At",
+            "description": "After this the code stops working; the owner can still tap"
+          },
           "submitted_at": {
             "type": "string",
             "format": "date-time",
@@ -14966,10 +15005,12 @@
         "type": "object",
         "required": [
           "stop_id",
+          "submission_id",
           "action",
           "lines",
           "documents",
           "code",
+          "code_expires_at",
           "submitted_at"
         ],
         "title": "WaitingCount",

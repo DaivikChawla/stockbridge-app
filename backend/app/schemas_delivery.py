@@ -45,6 +45,8 @@ class DeliveryStop(BaseModel):
     counted: dict[str, int] | None = Field(None, description="The driver's count per move id while it waits for the "
                                                              "owner, or the confirmed count once done")
     changed_in_version: int | None = Field(None, description="The plan version that last changed this stop")
+    submission_id: uuid.UUID | None = Field(None, description="The count waiting for the owner here: the driver sends "
+                                                              "it with the code the owner reads out")
     items: list[DeliveryItem]
     documents: list[DeliveryDocument]
 
@@ -86,14 +88,16 @@ class StopCountOut(BaseModel):
     stop_id: uuid.UUID
     status: Literal["awaiting_owner", "done", "retry"]
     lines: list[CountLine]
+    submission_id: uuid.UUID = Field(description="This count; every answer to it names it")
 
 
 class StopOwnerAnswer(BaseModel):
-    """The owner's answer to a count. The shop's owner taps, sending the code their screen showed so the answer is
-    tied to that count (409 `count_changed` after a recount). The driver sends `accept: true` with the four digits the
-    owner read out from their phone."""
+    """The answer to one count, named by its `submission_id`: the shop's owner taps (the id their screen showed), or
+    the driver sends `accept: true`, the id of their count and the four digits the owner read out. A count that is
+    no longer the stop's current one is 409 `count_changed`: load it again."""
 
     accept: bool
+    submission_id: uuid.UUID = Field(description="The count this answers, from the waiting count or the driver's count")
     code: str | None = Field(None, pattern=r"^\d{4}$")
 
 
@@ -117,10 +121,12 @@ class WaitingCount(BaseModel):
     """A count at this shop waiting for its owner: the shop's own lines, its papers and the code to read out."""
 
     stop_id: uuid.UUID
+    submission_id: uuid.UUID = Field(description="This count: send it with the answer")
     action: Literal["pick_up", "drop"]
     lines: list[WaitingLine]
     documents: list[DeliveryDocument]
     code: str = Field(description="Read it out to the driver to confirm without a tap")
+    code_expires_at: Utc = Field(description="After this the code stops working; the owner can still tap")
     submitted_at: Utc
 
 
