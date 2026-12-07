@@ -41,6 +41,7 @@ import com.teamterra.stockbridge.core.designsystem.component.EmptyState
 import com.teamterra.stockbridge.core.designsystem.component.ErrorState
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
+import com.teamterra.stockbridge.core.designsystem.component.StepperShapes
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
@@ -165,7 +166,9 @@ private fun Stepper(n: Int, onCount: (Int) -> Unit) {
     val spacing = StockbridgeTheme.spacing
     val said = stringResource(R.string.stock_count_value, n)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedIconButton(onClick = { onCount(n - 1) }, enabled = n > 0, modifier = Modifier.size(spacing.xxxl + spacing.l)) {
+        OutlinedIconButton(shapes = StepperShapes, onClick = {
+            onCount(n - 1)
+        }, enabled = n > 0, modifier = Modifier.size(spacing.xxxl + spacing.l)) {
             Icon(painterResource(DsR.drawable.sb_ic_remove), contentDescription = stringResource(R.string.stock_less))
         }
         Text(
@@ -178,7 +181,7 @@ private fun Stepper(n: Int, onCount: (Int) -> Unit) {
                     liveRegion = LiveRegionMode.Polite
                 }
         )
-        OutlinedIconButton(onClick = { onCount(n + 1) }, modifier = Modifier.size(spacing.xxxl + spacing.l)) {
+        OutlinedIconButton(shapes = StepperShapes, onClick = { onCount(n + 1) }, modifier = Modifier.size(spacing.xxxl + spacing.l)) {
             Icon(painterResource(DsR.drawable.sb_ic_add), contentDescription = stringResource(R.string.stock_more))
         }
     }

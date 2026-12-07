@@ -5,7 +5,10 @@
     <string name="bills_today">आज</string>
     <string name="bills_yesterday">कल</string>
     <string name="bills_week">इस हफ़्ते</string>
-    <string name="bills_summary">%1$d बिल · %2$s</string>
+    <plurals name="bills_summary">
+        <item quantity="one">%1$d बिल · %2$s</item>
+        <item quantity="other">%1$d बिल · %2$s</item>
+    </plurals>
     <string name="bills_need_you">%1$d में आपकी ज़रूरत</string>
     <string name="bills_no_items">अभी कोई सामान नहीं</string>
     <string name="bills_time_source">%1$s · %2$s</string>

@@ -68,6 +68,11 @@ android {
     }
 }
 
+// The generated profile goes to src/main, so release and the stage `demo` build both ship it (task 24c).
+baselineProfile {
+    mergeIntoMain = true
+}
+
 dependencies {
     implementation(projects.core.ui)
     implementation(projects.feature.onboarding)

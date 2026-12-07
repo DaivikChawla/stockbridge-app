@@ -5,7 +5,10 @@
     <string name="bills_today">Today</string>
     <string name="bills_yesterday">Yesterday</string>
     <string name="bills_week">This week</string>
-    <string name="bills_summary">%1$d bills · %2$s</string>
+    <plurals name="bills_summary">
+        <item quantity="one">%1$d bill · %2$s</item>
+        <item quantity="other">%1$d bills · %2$s</item>
+    </plurals>
     <string name="bills_need_you">%1$d need you</string>
     <string name="bills_no_items">No items yet</string>
     <string name="bills_time_source">%1$s · %2$s</string>

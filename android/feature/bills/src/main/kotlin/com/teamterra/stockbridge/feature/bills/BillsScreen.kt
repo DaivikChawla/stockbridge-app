@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -161,7 +162,7 @@ private fun BillList(ui: BillsUi, openBill: (String) -> Unit) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(spacing.xs), modifier = Modifier.testTag("bill-list")) {
         item {
             Text(
-                stringResource(R.string.bills_summary, ui.summary.count, formatRupees(ui.summary.settledPaise)),
+                pluralStringResource(R.plurals.bills_summary, ui.summary.count, ui.summary.count, formatRupees(ui.summary.settledPaise)),
                 style = MaterialTheme.typography.titleMedium.tabularFigures(),
                 modifier = Modifier.testTag("bills-summary")
             )

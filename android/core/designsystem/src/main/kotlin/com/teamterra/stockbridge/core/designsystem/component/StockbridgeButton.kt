@@ -46,3 +46,8 @@ fun StockbridgeButton(
         ButtonKind.Text -> TextButton(onClick = click, shapes = shapes, modifier = sized, enabled = enabled) { Text(text) }
     }
 }
+
+/** A stepper's − and + buttons: rounded rectangles that square when pressed, like every button (never a circle). */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+val StepperShapes: androidx.compose.material3.IconButtonShapes
+    get() = androidx.compose.material3.IconButtonShapes(StockbridgeShapeTokens.button, StockbridgeShapeTokens.buttonPressed)

@@ -24,6 +24,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,6 +65,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -924,11 +926,28 @@ private fun DemoTools(ui: CounterUi, actions: CounterActions) {
     var chosen by rememberSaveable { mutableStateOf<Int?>(null) }
     val suggested = ui.counter.counter?.cashTotalPaise?.let { (it / PAISE).toString() }
     val haptics = LocalHapticFeedback.current
+    // Folded by default, so the bill stays the hero on screen; the presenter opens it (task 24c, reviewers' top 10).
+    var open by rememberSaveable { mutableStateOf(false) }
+    val toggle = stringResource(if (open) R.string.counter_demo_close else R.string.counter_demo_open)
     PaperChit(Modifier.testTag("demo-tools")) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = spacing.touchTarget)
+                .clickable(onClickLabel = toggle, role = Role.Button) { open = !open }
+                .testTag("demo-toggle"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.s)
+        ) {
             Text(stringResource(R.string.counter_demo_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
             SimulatedTag()
+            Icon(
+                painterResource(DsR.drawable.sb_ic_chevron_right),
+                contentDescription = null,
+                modifier = Modifier.graphicsLayer { rotationZ = if (open) QUARTER_TURN else 0f }
+            )
         }
+        if (!open) return@PaperChit
         Spacer(Modifier.height(spacing.s))
         when (val lines = ui.demoLines) {
             DemoLines.Loading -> LoadingState()
@@ -961,7 +980,7 @@ private fun DemoTools(ui: CounterUi, actions: CounterActions) {
                                 horizontalArrangement = Arrangement.spacedBy(spacing.s)
                             ) {
                                 RadioButton(selected = chosen == line.id, onClick = null)
-                                Text("\u201C${line.text}\u201D", style = MaterialTheme.typography.bodyLarge)
+                                Text(stringResource(R.string.counter_demo_line, line.text), style = MaterialTheme.typography.bodyLarge)
                             }
                         }
                     }
@@ -1068,4 +1087,5 @@ private const val SLIDE_FRACTION = 8
 private const val STACK_FONT_SCALE = 1.3f
 private const val SHELF_ROWS = 4
 private const val PAISE = 100
+private const val QUARTER_TURN = 90f
 private const val MILLIS = 1_000L

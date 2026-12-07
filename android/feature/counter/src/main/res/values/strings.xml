@@ -113,6 +113,9 @@
     <string name="counter_demo_lines_error_title">Demo lines did not load</string>
     <string name="counter_demo_lines_error_body">Check the connection and the server, then try again.</string>
     <string name="counter_demo_lines_empty">The server has no demo lines.</string>
+    <string name="counter_demo_line">“%1$s”</string>
+    <string name="counter_demo_open">Open demo tools</string>
+    <string name="counter_demo_close">Close demo tools</string>
     <string name="counter_send_said">Send as a Simulated bill</string>
 
     <string name="counter_app_phonepe">PhonePe</string>

@@ -44,12 +44,14 @@ fun StrikeRewrite(
     value: String,
     modifier: Modifier = Modifier,
     style: TextStyle = LocalTextStyle.current,
-    color: Color = LocalContentColor.current
+    color: Color = LocalContentColor.current,
+    /** An entry already corrected: shown struck beside [value] from the start (previews, a restored screen). */
+    was: String? = null
 ) {
     val colors = StockbridgeTheme.colors
     val reduced = rememberReducedMotion()
     var shown by remember { mutableStateOf(value) }
-    var old by remember { mutableStateOf<String?>(null) }
+    var old by remember { mutableStateOf(was) }
     val strike = remember { Animatable(1f) }
     val write = remember { Animatable(1f) }
     val sweep = remember { Animatable(0f) }
@@ -112,3 +114,11 @@ private const val OLD_ALPHA = 0.6f
 private const val SWEEP_ALPHA = 0.35f
 private val STRIKE = 2.dp
 private val WRITE_SHIFT = (-8).dp
+
+@StockbridgePreviews
+@Composable
+private fun StrikeRewritePreview() {
+    com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme {
+        StrikeRewrite("₹840", style = androidx.compose.material3.MaterialTheme.typography.displaySmall, was = "₹1,240")
+    }
+}

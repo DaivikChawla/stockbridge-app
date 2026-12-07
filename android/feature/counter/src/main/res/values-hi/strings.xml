@@ -96,6 +96,9 @@
     <string name="counter_demo_lines_error_title">डेमो लाइनें नहीं आईं</string>
     <string name="counter_demo_lines_error_body">कनेक्शन और सर्वर देखें, फिर दोबारा कोशिश करें।</string>
     <string name="counter_demo_lines_empty">सर्वर पर कोई डेमो लाइन नहीं है।</string>
+    <string name="counter_demo_line">“%1$s”</string>
+    <string name="counter_demo_open">डेमो टूल खोलें</string>
+    <string name="counter_demo_close">डेमो टूल बंद करें</string>
     <string name="counter_send_said">सिमुलेटेड बिल भेजें</string>
     <string name="counter_basket_letters">क ख ग घ ङ च छ ज</string>
     <string name="counter_stopped_recognizer_permission">फ़ोन की स्पीच सर्विस को माइक्रोफ़ोन नहीं मिला। Android सेटिंग्स देखें, फिर शुरू करें।</string>
