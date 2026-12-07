@@ -399,3 +399,33 @@ async def test_a_payment_never_bills_heard_words_after_the_mic_consent_is_withdr
     r = await pay(client, h, 1000)
     assert r.status_code == 201 or r.status_code == 200, r.text
     assert r.json()["status"] == "waiting" and r.json()["sale"] is None
+
+
+async def test_a_committed_spoken_cash_bill_retried_after_the_total_changed_returns_the_stored_bill(
+        client, login, seeded, monkeypatch):
+    """Task 24b: the total is checked only for a new write. A committed retry (same key, consent on) gets its stored
+    bill back, never 409 `total_changed` and never a second bill, even when the parse changed since."""
+    from app import capture_flow as cf
+
+    h = await login(SHARMA_OWNER)
+    key = {"Idempotency-Key": str(uuid.uuid4())}
+    body = {"shop_id": str(SHARMA), "text": "tata namak ek packet", "payment_source": "cash", "owner_confirmed": True,
+            "confirmed_total_paise": 2800}
+    first = await client.post("/v1/sales", headers={**h, **key}, json=body)
+    assert first.status_code == 201, first.text
+    real = cf.parse_text
+
+    async def now_two(text, cat):  # the same words now parse to a bigger bill
+        parsed = await real(text, cat)
+        parsed.lines = [type(ln)(ln.qty * 2, ln.candidates, ln.heard) for ln in parsed.lines]
+        return parsed
+
+    monkeypatch.setattr(cf, "parse_text", now_two)
+    again = await client.post("/v1/sales", headers={**h, **key}, json=body)
+    assert again.status_code == 201, again.text
+    assert again.json()["id"] == first.json()["id"]
+    async with sessionmaker()() as s:
+        assert len((await s.exec(select(Sale).where(Sale.shop_id == SHARMA, Sale.payment_source == "cash",
+                                                    Sale.id == uuid.UUID(first.json()["id"])))).all()) == 1
+        bills = (await s.exec(select(Sale).where(Sale.idempotency_key == uuid.UUID(key["Idempotency-Key"])))).all()
+        assert len(bills) == 1

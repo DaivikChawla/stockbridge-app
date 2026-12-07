@@ -280,15 +280,17 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
     referenced = body.payment_id is not None or body.notification_hash is not None or bool(kinds)
     # `typed` is left out of the digest when false, so an outbox retry written before task 24 keeps its digest.
     digest = body_hash(body.model_dump_json(exclude=None if body.typed else {"typed"}))
+    # The total is checked only for a new write (in `mutate`), so the early lookup may return a committed bill first.
     idem = await begin_idempotent(p, request, idempotency_key, digest, early=not referenced)
     res = checksum.reconcile(lines, body.paid_paise, catalogue=cat)
 
-    if cash and body.confirmed_total_paise is not None and res.status == "cash_confirm" \
-            and res.heard_total != body.confirmed_total_paise:
-        raise ApiError(409, "total_changed", "The total changed; check the bill again")
-
     async def mutate(route: Route) -> tuple[SaleOut, list[EventDraft]]:
         s = p.session
+        # Only a new write checks the total (task 24b): a committed retry got its stored bill back before this runs,
+        # even if a price or the parse changed since.
+        if cash and body.confirmed_total_paise is not None and res.status == "cash_confirm" \
+                and res.heard_total != body.confirmed_total_paise:
+            raise ApiError(409, "total_changed", "The total changed; check the bill again")
         pay = None
         if body.payment_id or body.notification_hash:
             q = select(PaymentEvent).where(PaymentEvent.shop_id == shop.id)
