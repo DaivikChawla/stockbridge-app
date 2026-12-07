@@ -299,7 +299,8 @@ fun AboutContent() {
                 R.string.ob_sim_photo,
                 R.string.ob_sim_tally,
                 R.string.ob_sim_whatsapp,
-                R.string.ob_sim_answers
+                R.string.ob_sim_answers,
+                R.string.ob_sim_reset
             )
                 .forEach { res ->
                     Row(Modifier, verticalAlignment = Alignment.Top) {
