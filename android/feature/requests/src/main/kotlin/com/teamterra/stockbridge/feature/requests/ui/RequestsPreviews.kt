@@ -3,7 +3,10 @@ package com.teamterra.stockbridge.feature.requests.ui
 import androidx.compose.runtime.Composable
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgePreviews
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
+import com.teamterra.stockbridge.core.model.api.DeliveryDocument
 import com.teamterra.stockbridge.core.model.api.DocumentOut
+import com.teamterra.stockbridge.core.model.api.WaitingCount
+import com.teamterra.stockbridge.core.model.api.WaitingLine
 import com.teamterra.stockbridge.feature.requests.data.AnswerResult
 import com.teamterra.stockbridge.feature.requests.data.DeclineReason
 import com.teamterra.stockbridge.feature.requests.data.InboxLoad
@@ -137,4 +140,27 @@ private fun HistoryPreview() = StockbridgeTheme {
         openDocument = {},
         onRetry = {}
     )
+}
+
+// Synthetic: Sri Sai Super Mart's drop on Route 4 (task 26).
+private val waitingCount =
+    WaitingCount(
+        stopId = "stop-3",
+        action = "drop",
+        lines = listOf(WaitingLine("m3", "horlicks_500", "Horlicks 500 g", "B2307", expectedQty = 9, countedQty = 7)),
+        documents = listOf(DeliveryDocument("d2", "invoice", "INV-212", handedOver = true)),
+        code = "4821",
+        submittedAt = "2026-12-11T10:15:00Z"
+    )
+
+@StockbridgePreviews
+@Composable
+private fun CountPreview() = StockbridgeTheme {
+    CountScreen(CountsUi(loading = false, counts = listOf(waitingCount), canAnswer = true), {}, {}, {}, { _, _ -> })
+}
+
+@StockbridgePreviews
+@Composable
+private fun CountConfirmedPreview() = StockbridgeTheme {
+    CountScreen(CountsUi(loading = false, answered = CountAnswer.Confirmed), {}, {}, {}, { _, _ -> })
 }

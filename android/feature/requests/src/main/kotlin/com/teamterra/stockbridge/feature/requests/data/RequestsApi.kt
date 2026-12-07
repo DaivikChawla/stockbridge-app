@@ -5,12 +5,20 @@ import com.teamterra.stockbridge.core.model.api.Locale
 import com.teamterra.stockbridge.core.model.api.MessageOut
 import com.teamterra.stockbridge.core.model.api.RequestOut
 import com.teamterra.stockbridge.core.model.api.RequestPage
+import com.teamterra.stockbridge.core.model.api.StopOwnerAnswer
+import com.teamterra.stockbridge.core.model.api.StopOwnerAnswerOut
+import com.teamterra.stockbridge.core.model.api.WaitingCountPage
 import com.teamterra.stockbridge.core.network.ApiEndpoint
 import com.teamterra.stockbridge.core.network.http.ApiResult
 import com.teamterra.stockbridge.core.network.http.safeApiCall
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
 
 /**
  * The shop's offers from the agent (prompts 15, 16 and 22). Answers are not sent from here: they go through the
@@ -34,6 +42,18 @@ class RequestsApi(private val client: HttpClient, private val endpoint: ApiEndpo
     /** The shop's own drafts (credit notes, invoices, clearance bills). */
     suspend fun documents(shopId: String): ApiResult<DocumentPage> = safeApiCall {
         client.get(url("/documents")) { parameter("shop_id", shopId) }
+    }
+
+    /** The driver's counts at this shop waiting for the owner's tap, with the code to read out (task 26). */
+    suspend fun waitingCounts(shopId: String): ApiResult<WaitingCountPage> = safeApiCall { client.get(url("/shops/$shopId/deliveries")) }
+
+    /** The owner's Confirm or Not right on a count. Sent now, never queued: the driver is waiting at the door. */
+    suspend fun answerCount(stopId: String, accept: Boolean, key: String): ApiResult<StopOwnerAnswerOut> = safeApiCall {
+        client.post(url("/stops/$stopId/owner-answer")) {
+            header("Idempotency-Key", key)
+            contentType(ContentType.Application.Json)
+            setBody(StopOwnerAnswer(accept = accept))
+        }
     }
 
     /** One draft's PDF bytes. */

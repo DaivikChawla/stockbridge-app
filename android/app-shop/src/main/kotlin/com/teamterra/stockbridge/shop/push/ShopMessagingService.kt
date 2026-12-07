@@ -39,6 +39,7 @@ class ShopMessagingService : FirebaseMessagingService() {
             is PushOutcome.Offer -> notifier.showOffer(out.requestId, out.shopId, out.title, out.body, out.ticket)
             is PushOutcome.GenericOffer -> notifier.showGenericOffer(out.requestId, out.shopId)
             is PushOutcome.Bill -> notifier.showBill(out.saleId, out.shopId)
+            is PushOutcome.Count -> notifier.showCount(out.stopId, out.shopId)
             PushOutcome.Dropped, PushOutcome.Silent -> Unit
         }
     }

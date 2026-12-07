@@ -42,4 +42,6 @@
     <string name="notif_already">आप इस ऑफ़र का जवाब दे चुके हैं।</string>
     <string name="notif_changed">यह ऑफ़र बदल गया। देखने के लिए ऐप खोलें।</string>
     <string name="notif_open_app">इस ऑफ़र का जवाब देने के लिए ऐप खोलें।</string>
+    <string name="notif_count_title">ड्राइवर ने आपका स्टॉक गिना</string>
+    <string name="notif_count_body">गिनती देखकर पक्का करें, या कोड ड्राइवर को बोलें।</string>
 </resources>

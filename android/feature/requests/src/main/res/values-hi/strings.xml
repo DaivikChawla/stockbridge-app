@@ -121,4 +121,32 @@
     <string name="doc_draft_note">आपके अकाउंटेंट के लिए ड्राफ़्ट। उनके जाँचने तक कुछ दर्ज नहीं होता।</string>
     <string name="doc_error_title">यह ड्राफ़्ट नहीं खुला</string>
     <string name="doc_page">पेज %1$d / %2$d</string>
+    <!-- The driver's count, for the owner's yes (task 26) -->
+    <string name="count_title">गिनती पक्की करें</string>
+    <string name="count_banner_pick">ड्राइवर ने ले जाने के लिए %1$d यूनिट गिने। पक्का करें?</string>
+    <string name="count_banner_drop">ड्राइवर ने आपके लिए %1$d यूनिट गिने। पक्का करें?</string>
+    <string name="count_heading_pick">ड्राइवर ले जा रहे हैं</string>
+    <string name="count_heading_drop">ड्राइवर आपके पास छोड़ रहे हैं</string>
+    <string name="count_batch">बैच %1$s</string>
+    <string name="count_short">तय %1$d</string>
+    <string name="count_open_paper">ड्राफ़्ट %1$s देखें</string>
+    <string name="count_code_label">या यह कोड ड्राइवर को बोलें</string>
+    <string name="count_code_a11y">कोड %1$s</string>
+    <string name="count_confirm">पक्का करें</string>
+    <string name="count_not_right">सही नहीं</string>
+    <string name="count_refuse_title">गिनती सही नहीं है?</string>
+    <string name="count_refuse_body">आपके स्टॉक में कुछ नहीं बदलेगा। स्टॉप अधूरा लिखा जाएगा, और आपसे और दूसरी दुकान से अगली वैन के बारे में पूछा जाएगा।</string>
+    <string name="count_refuse_yes">हाँ, सही नहीं</string>
+    <string name="count_refuse_back">वापस</string>
+    <string name="count_stamp_yes">पक्का</string>
+    <string name="count_stamp_no">सही नहीं</string>
+    <string name="count_confirmed">हो गया। आपका स्टॉक अपडेट हुआ।</string>
+    <string name="count_refused">लिख लिया। कुछ नहीं हिला; अगली वैन के बारे में पूछा जाएगा।</string>
+    <string name="count_closed">इस गिनती का जवाब पहले ही आ चुका है।</string>
+    <string name="count_offline">कनेक्शन नहीं। फिर कोशिश करें, या कोड ड्राइवर को बोलें।</string>
+    <string name="count_failed">यह नहीं हुआ। फिर कोशिश करें।</string>
+    <string name="count_none_title">पक्का करने को कुछ नहीं</string>
+    <string name="count_none_body">जब ड्राइवर आपकी दुकान पर स्टॉक गिनेंगे, यहाँ आपकी हाँ के लिए दिखेगा।</string>
+    <string name="count_error_title">गिनती लोड नहीं हुई</string>
+    <string name="count_error_body">कनेक्शन देखें और फिर कोशिश करें।</string>
 </resources>

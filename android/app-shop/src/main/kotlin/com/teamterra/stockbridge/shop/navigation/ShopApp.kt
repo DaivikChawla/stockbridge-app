@@ -60,6 +60,7 @@ import com.teamterra.stockbridge.feature.onboarding.OnboardingHost
 import com.teamterra.stockbridge.feature.onboarding.OnboardingViewModel
 import com.teamterra.stockbridge.feature.onboarding.ShopSettingsSections
 import com.teamterra.stockbridge.feature.onboarding.Step
+import com.teamterra.stockbridge.feature.requests.ui.CountRoute
 import com.teamterra.stockbridge.feature.requests.ui.DocumentRoute
 import com.teamterra.stockbridge.feature.requests.ui.HistoryRoute
 import com.teamterra.stockbridge.feature.requests.ui.InboxRoute
@@ -113,12 +114,15 @@ private fun MainShell(shell: ShellViewModel, link: DeepLink?, onLinkOpened: () -
                     DeepLink.Kind.Offer -> top?.destination?.hasRoute<OfferDetail>() == true && top.toRoute<OfferDetail>().requestId == l.id
                     DeepLink.Kind.Bill -> top?.destination?.hasRoute<BillDetail>() == true && top.toRoute<BillDetail>().saleId == l.id
                     DeepLink.Kind.Stock -> false
+                    DeepLink.Kind.Count -> top?.destination?.hasRoute<Counts>() == true
                 }
             if (!open) {
                 when (l.kind) {
                     DeepLink.Kind.Offer -> nav.navigate(OfferDetail(l.id))
 
                     DeepLink.Kind.Bill -> nav.navigate(BillDetail(l.id))
+
+                    DeepLink.Kind.Count -> nav.navigate(Counts)
 
                     DeepLink.Kind.Stock -> {
                         links.showExpiring()
@@ -177,7 +181,11 @@ private fun ShopNavHost(nav: NavHostController, shell: ShellViewModel, modifier:
                 }
 
                 Requests -> composable<Requests> {
-                    InboxRoute(openOffer = { nav.navigate(OfferDetail(it)) }, openHistory = { nav.navigate(RecentOffers) })
+                    InboxRoute(
+                        openOffer = { nav.navigate(OfferDetail(it)) },
+                        openHistory = { nav.navigate(RecentOffers) },
+                        openCounts = { nav.navigate(Counts) }
+                    )
                 }
 
                 Stock -> composable<Stock> {
@@ -217,6 +225,7 @@ private fun ShopNavHost(nav: NavHostController, shell: ShellViewModel, modifier:
         composable<OfferDetail> { OfferRoute(onBack = { nav.popBackStack() }) }
         composable<RecentOffers> { HistoryRoute(onBack = { nav.popBackStack() }, openDocument = { nav.navigate(DocumentView(it)) }) }
         composable<DocumentView> { DocumentRoute(onBack = { nav.popBackStack() }) }
+        composable<Counts> { CountRoute(onBack = { nav.popBackStack() }, openDocument = { nav.navigate(DocumentView(it)) }) }
         composable<Settings> {
             SettingsScreen(
                 theme = settings?.theme ?: ThemeMode.System,

@@ -121,4 +121,32 @@
     <string name="doc_draft_note">A draft for your accountant. Nothing is posted until they check it.</string>
     <string name="doc_error_title">Couldn\'t open this draft</string>
     <string name="doc_page">Page %1$d of %2$d</string>
+    <!-- The driver's count, for the owner's yes (task 26) -->
+    <string name="count_title">Count to confirm</string>
+    <string name="count_banner_pick">The driver counted %1$d units to take. Confirm?</string>
+    <string name="count_banner_drop">The driver counted %1$d units for you. Confirm?</string>
+    <string name="count_heading_pick">The driver is taking</string>
+    <string name="count_heading_drop">The driver is leaving with you</string>
+    <string name="count_batch">Batch %1$s</string>
+    <string name="count_short">Agreed %1$d</string>
+    <string name="count_open_paper">See draft %1$s</string>
+    <string name="count_code_label">Or read this code out to the driver</string>
+    <string name="count_code_a11y">Code %1$s</string>
+    <string name="count_confirm">Confirm</string>
+    <string name="count_not_right">Not right</string>
+    <string name="count_refuse_title">The count is not right?</string>
+    <string name="count_refuse_body">Nothing changes in your stock. The stop is marked not done, and you and the other shop are asked about the next van.</string>
+    <string name="count_refuse_yes">Yes, not right</string>
+    <string name="count_refuse_back">Go back</string>
+    <string name="count_stamp_yes">Confirmed</string>
+    <string name="count_stamp_no">Not right</string>
+    <string name="count_confirmed">Done. Your stock is updated.</string>
+    <string name="count_refused">Noted. Nothing moved; you will be asked about the next van.</string>
+    <string name="count_closed">This count was already answered.</string>
+    <string name="count_offline">No connection. Try again, or read the code out to the driver.</string>
+    <string name="count_failed">That did not go through. Try again.</string>
+    <string name="count_none_title">Nothing to confirm</string>
+    <string name="count_none_body">When the driver counts stock at your shop, it shows here for your yes.</string>
+    <string name="count_error_title">Couldn\'t load the count</string>
+    <string name="count_error_body">Check the connection and try again.</string>
 </resources>

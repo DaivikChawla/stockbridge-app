@@ -107,6 +107,14 @@ class OfferNotifier(private val context: Context) {
         post("sale:$saleId", builder)
     }
 
+    /** The driver's count waits for the owner (task 26): tapping opens it. */
+    fun showCount(stopId: String, shopId: String) {
+        val builder =
+            base(CHANNEL_BILLS, context.getString(R.string.notif_count_title), context.getString(R.string.notif_count_body))
+                .setContentIntent(open(link(shopId, "deliveries", stopId), stopId.hashCode()))
+        post("count:$stopId", builder)
+    }
+
     /**
      * Replaces an offer's notification with what its answer did; tapping opens the offer. It has its own id, so the
      * "offer closed" cancel that the answer itself triggers can't remove it.

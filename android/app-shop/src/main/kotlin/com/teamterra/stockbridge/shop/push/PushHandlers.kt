@@ -31,6 +31,9 @@ sealed interface PushOutcome {
 
     data class Bill(val saleId: String, val shopId: String) : PushOutcome
 
+    /** The driver counted stock here: the owner's yes is asked for (task 26). The stop id opens the count. */
+    data class Count(val stopId: String, val shopId: String) : PushOutcome
+
     /** Route changes and the rest: the live stream shows them in the app. */
     data object Silent : PushOutcome
 }
@@ -82,6 +85,9 @@ class PushHandler(
             }
 
             "sale.needs_answer" -> PushOutcome.Bill(id, shop)
+
+            // Only the owner says yes to stock moving; the server pushes this to owners only, and the app checks too.
+            "delivery.updated" -> if (RequestsRepository.isOwner(session)) PushOutcome.Count(id, shop) else PushOutcome.Silent
 
             else -> PushOutcome.Silent
         }

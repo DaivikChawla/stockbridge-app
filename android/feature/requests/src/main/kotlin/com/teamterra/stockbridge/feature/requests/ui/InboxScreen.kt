@@ -79,9 +79,20 @@ import java.util.Date
 
 /** The Requests tab: the agent's waiting offers. One job: see what is asked and open one to answer. */
 @Composable
-fun InboxRoute(openOffer: (String) -> Unit, openHistory: () -> Unit, vm: InboxViewModel = hiltViewModel()) {
+fun InboxRoute(openOffer: (String) -> Unit, openHistory: () -> Unit, openCounts: () -> Unit = {}, vm: InboxViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    InboxScreen(ui, openOffer, openHistory, onRetry = vm::refresh, onNoteSeen = vm::noteSeen, permission = { NotificationCard() })
+    InboxScreen(
+        ui,
+        openOffer,
+        openHistory,
+        onRetry = vm::refresh,
+        onNoteSeen = vm::noteSeen,
+        permission = {
+            NotificationCard()
+            // A count the driver made here waits for the owner's yes (task 26).
+            CountsBanner(openCounts)
+        }
+    )
 }
 
 @Composable
