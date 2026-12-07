@@ -539,16 +539,18 @@ the read-back that ADR-033 promises.
 1. `/sales` (whenever a consent applies), `/counter/{id}/heard` and `/payments/notification` return a stored
    response only after their consent is checked again under the route lock (`route_write` guard). `/heard` closes a
    waiting real payment only while the alerts consent is live.
-2. A Simulated demo bill skips the mic consent only when `typed` is set **and** its words are one of the server's own
-   demo lines (`app/seed/demo_data.py`, `DEMO_TYPED_LINES`, the `SAMPLE_SALES` transcripts). The parser gets the
-   server's copy. Other typed words need the mic consent like spoken ones.
+2. The demo's consent exemption takes only a server demo line by its number (`ManualSaleIn.demo_line`, listed by
+   `GET /v1/counter/demo-lines`, the `SAMPLE_SALES` transcripts). It works only in demo mode, and only as a Simulated
+   bill with no `payment_id` or `notification_hash`. `typed` is ignored: typed words need the mic consent like spoken
+   ones, and any payment reference needs the alerts consent. A committed `/sales` retry returns its stored bill. The
+   total is checked only for a new write.
 3. A shop viewer never gets another shop's lot id: `RequestOut.lot_id` and `DocumentOut.lot_id` become a stable
    stand-in (`authz.lot_stand_in`, UUIDv5 of the request or document id); the `request.*` event carries `lot_id`
-   only for a give. The office sees real ids.
+   only for a give. A stored `/answer` reply is masked the same way on replay. The office sees real ids.
 4. `POST /shops/{id}/khata/heard` writes only with `read_back` equal to what the words say; otherwise 409
    `read_back_required` with the parsed values. Additive field (`KhataHeardSave.read_back`).
 5. The shop app sends heard words, payment posts and their outbox rows as the login that captured them.
 
-**Consequences.** Contract: additive (`KhataHeardSave`, descriptions). No migration. A replay of a consent-bound
+**Consequences.** Contract: additive (`KhataHeardSave`, `ManualSaleIn.demo_line`, `GET /v1/counter/demo-lines`, descriptions). No migration. A replay of a consent-bound
 write may re-run the parse before it is returned (cost only). Outbox rows are bound to the account and server, not
 to the login id (a Room migration; left for later, see the plan decision).

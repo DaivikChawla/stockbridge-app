@@ -26,3 +26,16 @@ no P0; answered from the diff only). One review round.
 - **Demo panel hint** (Codex 6). With the mic consent given (the demo's normal state) any typed words work; without
   it only the server's lines do, and the panel shows the server's `consent_missing` message. A hint with the lines
   is polish, left.
+
+## Parent's review round (Codex, `2026-12-07-2026-12-07-p24b-parent-codex.md`): three P0s, all fixed
+1. **A committed `/sales` retry could get 409 `total_changed`.** The total check now runs inside the write, after
+   the consent guard and the replay lookup, so only a new write checks it. Test: a committed spoken cash bill
+   retried with a changed parse returns the same stored bill and makes no second one.
+2. **The demo exemption took client words.** It now takes only a server demo line by its number
+   (`ManualSaleIn.demo_line`, listed by `GET /v1/counter/demo-lines`). It works only in demo mode and only as a
+   Simulated bill with no `payment_id` or `notification_hash` (422 otherwise). `typed` is ignored. Any payment
+   reference, even one labelled Simulated, needs the alerts consent. Test added.
+3. **A stored `/answer` reply could carry the giver's lot id.** A replay to a shop viewer is masked too. Test: a
+   reply stored with the real lot id comes back with the stand-in.
+
+The two P1s (a khata read-back token; the capture login id on outbox rows) are listed as left in the PR.
