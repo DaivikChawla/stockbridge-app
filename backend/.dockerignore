@@ -1,0 +1,15 @@
+# Never in the image: secrets, local environments, caches, tests.
+.env
+.env.*
+!.env.example
+*firebase-adminsdk*.json
+*service-account*.json
+.venv/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+.cache/
+tests/
+Dockerfile
+.dockerignore

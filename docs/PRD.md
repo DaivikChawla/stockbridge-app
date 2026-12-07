@@ -20,7 +20,7 @@ Before **any** SHOULD item is started on **any** surface, this one chain must wo
 3. The dashboard shows Sri Sai's selling rate change.
 4. The agent detects at-risk lots and **refuses** Bread (2 days left), drafting a brand claim.
 5. The plan asks Sri Sai (give) and Manjunatha and New Hira (take) on two phones.
-6. Manjunatha answers **Only 3**. The agent re-plans in under a second and asks New Hira for 4 more. Sri Sai is **not** asked again.
+6. Manjunatha answers **Only 3**. The agent re-plans in under a second and asks New Hira for 3 more. Sri Sai is **not** asked again.
 7. Approvals commit a draft credit note and a fresh invoice.
 8. The route reaches the delivery app; the driver confirms a drop with count + owner tap.
 9. The dashboard twin and trace update.
@@ -162,8 +162,8 @@ Numbers from running the seed on 26 Nov.
 |---|---|---|---|---|
 | 1 | Distributor | Dashboard: **Run agent** | `detect`: 5 lots won't sell before expiry, ₹5,018 at risk | — |
 | 2 | Agent | **Refusal card**: Bread 400 g at Sri Sai, 2 days left | `refuse`: would expire on the next shelf too; brand claim drafted | — |
-| 3 | Agent | Planner shows moves | `plan` (CP-SAT, within each shop's weekly budget and selling speed): Horlicks 9 from Sri Sai → 7 Manjunatha + 2 New Hira; Bournvita 7 from Sri Lakshmi → Mahaveer; Dettol 19 from Basava → Ganesh; Good Day ₹20 13 from Sri Sai → 8 Manjunatha + 5 Mahaveer (clearance) | CP-SAT unavailable → greedy planner, noted in trace |
-| 4 | Agent | Shop app inboxes on both phones | `ask`: Sri Sai: "9 × Horlicks 500 g (batch B2307, expiry 17 Jan) won't sell here before expiry. Return them on Tuesday's visit? Credit note ₹2,160." Manjunatha: "7 × Horlicks 500 g, expiry 17 Jan. You sell about 3 a week. Add to Thursday's order at ₹240 each?" | Phone offline → answer goes to outbox |
+| 3 | Agent | Planner shows moves | `plan` (CP-SAT, within each shop's weekly budget and selling speed): Horlicks 9 from Sri Sai → 6 Manjunatha + 3 New Hira; Bournvita 7 from Sri Lakshmi → Mahaveer; Dettol 19 from Basava → Ganesh; Good Day ₹20 13 from Sri Sai → Manjunatha (clearance) | CP-SAT unavailable → greedy planner, noted in trace |
+| 4 | Agent | Shop app inboxes on both phones | `ask`: Sri Sai: "9 × Horlicks 500 g (batch B2307, expiry 17 Jan) won't sell here before expiry. Return them on Tuesday's visit? Credit note ₹2,160." Manjunatha: "6 × Horlicks 500 g, expiry 17 Jan. You sell about 3 a week. Add to Thursday's order at ₹240 each?" | Phone offline → answer goes to outbox |
 | 5 | Sri Sai | Taps **Approve** | `approve` | — |
 | 6 | Manjunatha | Taps **Only N**, enters 3 | `partial`: cap remembered; 3 committed | — |
 | 7 | Mahaveer | Taps **Decline** on Bournvita | `decline`: remembered, not offered again this cycle | — |

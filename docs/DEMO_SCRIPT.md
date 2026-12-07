@@ -1,6 +1,6 @@
 # DEMO_SCRIPT: 3-minute live demo and 5-minute finale
 
-**Status:** v1, 26 Nov 2026 (prompt 01); set in Bengaluru (Jayanagar to JP Nagar) and the projector removed on 5 Dec (task c2). Scope and numbers come from `docs/PRD.md`. Criteria ids are from `playbook/CRITERIA.md`; **C-1…C-7** are its section C demo moments.
+**Status:** v1, 26 Nov 2026 (prompt 01); numbers matched to the seed on 7 Dec (task 31); set in Bengaluru (Jayanagar to JP Nagar) and the projector removed on 5 Dec (task c2). Scope and numbers come from `docs/PRD.md`. Criteria ids are from `playbook/CRITERIA.md`; **C-1…C-7** are its section C demo moments.
 Numbers on screen come from the seed (`backend/app/seed/demo_data.py`) and are labelled **Synthetic** where the UI shows them.
 
 ## Devices and people
@@ -41,19 +41,19 @@ Three acts. Times are cumulative. The whole script proves **A7**: the agent acts
 |---|---|---|---|---|
 | 1:00 | Parv, laptop | "Now the route. Ten shops from Jayanagar to JP Nagar, one distributor." Clicks **Run agent** | Twin by batch and expiry; "5 lots won't sell before expiry, ₹5,018 at risk" (Synthetic) | A1, T1 |
 | 1:10 | Daivik | "First, what it refuses to do. Sri Sai's bread has 2 days left. Moving it just moves the loss. So it refuses, and drafts a claim to the brand instead." | **Refusal card**: "Refused: 2 days left, would expire on the next shelf. Brand claim drafted." | A1, A5, T4, C-3 |
-| 1:25 | Parv | "It plans the rest with an optimiser: each shop's budget, selling speed and expiry." | Planner: 9 Horlicks from Sri Sai → 7 Manjunatha, 2 New Hira (and 3 other lots) | A2, T2 |
-| 1:35 | S24 and phone 2 | Daivik: "Both owners are asked on their own phones. Manjunatha only sees his own sales, never Sri Sai's." | S24 inbox: "9 × Horlicks 500 g won't sell here before expiry. Return them on Tuesday's visit? Credit note ₹2,160." Phone 2: "7 × Horlicks 500 g… You sell about 3 a week." | A6, C5, A3 |
+| 1:25 | Parv | "It plans the rest with an optimiser: each shop's budget, selling speed and expiry." | Planner: 9 Horlicks from Sri Sai → 6 Manjunatha, 3 New Hira; Good Day ₹20 as a clearance sale to Manjunatha (and 2 other lots) | A2, T2 |
+| 1:35 | S24 and phone 2 | Daivik: "Both owners are asked on their own phones. Manjunatha only sees his own sales, never Sri Sai's." | S24 inbox: "9 × Horlicks 500 g won't sell here before expiry. Return them on Tuesday's visit? Credit note ₹2,160." Phone 2: "6 × Horlicks 500 g… You sell about 3 a week." | A6, C5, A3 |
 | 1:45 | Daivik taps **Approve** on the S24 | — | Trace: "Sri Sai Super Mart agreed to give 9 × Horlicks 500 g." | A6 |
 
 ### Act 3: the answer, the re-plan, the van (1:50–3:00)
 
 | Time | Who / device | What is said | What appears on screen | Criteria |
 |---|---|---|---|---|
-| 1:50 | Parv on phone 2 taps **Only N**, enters 3 | Parv (as Manjunatha): "Only three." | Phone 2: "Accepted 3" | A4 |
-| 1:58 | Laptop | Daivik: "It re-plans in under a second. New Hira can sell 4 more. And it does **not** ask Sri Sai again; it remembers he already agreed." | Planner round 2; trace: "Re-planned in 0.0x s", "Sri Sai Super Mart already agreed… not asking again." Request to New Hira | A4, A5, A1, C-4 |
+| 1:50 | Parv on phone 2 taps **Only N**, enters 3; then on the laptop opens **Answer for owners** (Simulated) and answers the other offers of round 1: Mahaveer **No** to Bournvita, everyone else Yes (New Hira's first 3 Horlicks included) | Parv (as Manjunatha): "Only three." Then: "The other owners answer on their own phones; here I answer for them, and the screen says Simulated. Mahaveer says no." | Phone 2: "Accepted 3"; dashboard approvals all answered, each tagged Simulated | A4 |
+| 1:58 | Laptop | Daivik: "Once every owner in the round has answered, it re-plans in under a second. New Hira can sell 3 more. And it does **not** ask Sri Sai again; it remembers he already agreed." | Planner round 2; trace: "Re-planning round 2 around the answers", "Sri Sai Super Mart already agreed… not asking again." Request to New Hira for 3 more; Mahaveer's no remembered, Bournvita offered to Raghavendra instead | A4, A5, A1, C-4 |
 | 2:10 | Parv switches phone 2 to New Hira (Demo picker), taps **Approve** | "New Hira says yes, so nothing moves without the receiver's yes either." | Commit: draft credit note + fresh invoices in the Documents tab | A6, A3 |
 | 2:22 | Phone 3 (Amogh) | Daivik: "The route goes to the driver, and it changes live." | Delivery app: stop list re-orders; New Hira drop highlighted | T1, A3, C-5 |
-| 2:35 | Amogh at stop 1 (Sri Sai): enters **9** Horlicks (3 + 2 + 4 after the re-plan); Daivik taps **Confirm** on the S24 | "Count on the driver's phone, tap from the owner." | Dashboard twin: Sri Sai's Horlicks lot drops; trace "picked up" | T3, T1, C-5 |
+| 2:35 | Amogh at stop 1 (Sri Sai): enters **9** Horlicks (3 + 3 + 3 after the re-plan); Daivik taps **Confirm** on the S24 | "Count on the driver's phone, tap from the owner." | Dashboard twin: Sri Sai's Horlicks lot drops; trace "picked up" | T3, T1, C-5 |
 | 2:48 | Daivik | "In a separate 90-day simulation of a 40-shop route, it cut expired stock by 96% (synthetic backtest). Our proposed pricing: the distributor pays per active shop; shops use it free. Stockbridge." | Impact line on the dashboard, **Synthetic** label | T2, E3, C-7 |
 | 3:00 | — | end | — | — |
 
@@ -83,8 +83,8 @@ Same cast and devices. Beats F1–F4 are acts 1–3 above, slightly faster (abou
 ---
 
 ## Rehearsal checklist (for prompts 31, 32 and 34)
-- [ ] Seed reset script brings back the exact state above (bread with 2 days left, Manjunatha budget ₹6,240 of ₹8,000 spent).
-- [ ] The demo sale transcripts use "ek surf ek good day" word order, so the one-tap question is about Surf (the current `SAMPLE_SALES` has Good Day first, which asks about Good Day).
+- [x] Seed reset script brings back the exact state above (bread with 2 days left, Manjunatha budget ₹6,240 of ₹8,000 spent): `scripts/demo-reset.sh`; every beat checked by `backend/tests/test_demo_story.py`.
+- [x] The demo sale transcripts use "ek surf ek good day" word order, so the one-tap question is about Surf (task 31).
 - [ ] A real UPI notification run on the S24 recorded with scrcpy, kept for the video as proof the listener is real.
 - [ ] 5 runs of the 3-minute script in a row with no crash (PRD §0).
 - [ ] Airplane-mode beat tested on the S24 (the bill waits, then sends).

@@ -69,7 +69,7 @@ LOTS = [
 # Sample counter conversations for the shop-app demo (transcript, amount paid by UPI; None = cash).
 SAMPLE_SALES = [
     ("bhaiya teen parle g ek surf dena", 50),
-    ("ek good day ek surf de do", 30),
+    ("ek surf ek good day de do", 30),
     ("do maggi aur ek lays", 38),
     ("ek dairy milk chocolate", 10),
     ("tata namak ek packet", None),
