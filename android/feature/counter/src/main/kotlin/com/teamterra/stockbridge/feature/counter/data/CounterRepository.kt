@@ -776,15 +776,22 @@ class CounterRepository(
                 when (val r = api.closeCash(shop, body, key)) {
                     is ApiResult.Ok -> {
                         dispatch(CounterEvent.SaleShown(r.value))
-                        (api.counter(shop) as? ApiResult.Ok)?.let { dispatch(CounterEvent.CounterLoaded(it.value)) }
+                        // Read after the close: the server no longer lists the closed lines, so the claim can go.
+                        (api.counter(shop) as? ApiResult.Ok)?.let {
+                            dispatch(CounterEvent.CounterLoaded(it.value))
+                            dispatch(CounterEvent.BasketClosed(ids.toSet()))
+                        }
                         loadShelf(shop)
                     }
 
                     is ApiResult.Failure -> {
                         val e = r.error
                         when {
-                            e is ApiError.Http && e.status == CONFLICT ->
+                            // The lines changed on the server: release them and show the server's counter.
+                            e is ApiError.Http && e.status == CONFLICT -> {
+                                dispatch(CounterEvent.BasketReleased(ids.toSet()))
                                 (api.counter(shop) as? ApiResult.Ok)?.let { dispatch(CounterEvent.CounterLoaded(it.value)) }
+                            }
 
                             e.isNetwork() -> {
                                 val row =
@@ -802,7 +809,12 @@ class CounterRepository(
                                 }
                             }
 
-                            else -> problem(e)
+                            // A failed close releases its claim, so the basket comes back to close again (#63).
+                            else -> {
+                                dispatch(CounterEvent.BasketReleased(ids.toSet()))
+                                (api.counter(shop) as? ApiResult.Ok)?.let { dispatch(CounterEvent.CounterLoaded(it.value)) }
+                                problem(e)
+                            }
                         }
                     }
                 }

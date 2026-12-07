@@ -116,7 +116,12 @@ data class CounterState(
     /** A late alert waiting for its items in Manual (task 21). */
     val handoff: ManualPayment.Late? = null,
     /** The one Manual draft the late alert is bound to, once a draft took it; no other draft ever gets it. */
-    val handoffDraft: String? = null
+    val handoffDraft: String? = null,
+    /**
+     * Counter lines a cash close has claimed and not yet released (task 24, #63): a counter read that started before
+     * the close can't bring them back, so a second cash tap has nothing to close.
+     */
+    val claimed: Set<String> = emptySet()
 ) {
     val outcome: Outcome
         get() {
@@ -219,6 +224,10 @@ sealed interface CounterEvent {
     /** A cash close is on its way for these lines: they are no longer open on the counter. */
     data class BasketClaimed(val lineIds: Set<String>) : CounterEvent
 
+    data class BasketReleased(val lineIds: Set<String>) : CounterEvent
+
+    data class BasketClosed(val lineIds: Set<String>) : CounterEvent
+
     /** Words are kept on the phone for the pool window only (privacy and the server's matching window). */
     data class Prune(val now: Long) : CounterEvent
 }
@@ -246,7 +255,7 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
         )
     }
 
-    is CounterEvent.CounterLoaded -> state.copy(counter = event.counter)
+    is CounterEvent.CounterLoaded -> state.copy(counter = event.counter.withoutClaimed(state.claimed))
 
     is CounterEvent.PaymentPosted ->
         if (event.out.status == "ignored") {
@@ -291,14 +300,21 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
     // Shown only if it is the latest request and the live counter is not in the middle of a customer: a late
     // Simulated answer never clears a real payment or the words heard for it (the bill is in Bills either way).
     is CounterEvent.SimulatedSale ->
-        if (event.request == state.simulation && (state.outcome == Outcome.Idle || state.finished())) {
+        // A bill still queued on this phone stays on screen: a late Simulated answer never erases it (task 24, #63).
+        if (event.request == state.simulation && state.queued == null && (state.outcome == Outcome.Idle || state.finished())) {
             state.nextCustomer().copy(payment = event.view, sale = event.sale)
         } else {
             state.copy(simulation = if (event.request == state.simulation) null else state.simulation)
         }
 
     is CounterEvent.BasketClaimed ->
-        state.copy(counter = state.counter?.let { c -> c.copy(lines = c.lines.filter { it.id !in event.lineIds }, cashTotalPaise = null) })
+        state.copy(claimed = state.claimed + event.lineIds, counter = state.counter?.withoutClaimed(state.claimed + event.lineIds))
+
+    // The close failed for good: the lines are the owner's to close again (the next counter read shows them).
+    is CounterEvent.BasketReleased -> state.copy(claimed = state.claimed - event.lineIds)
+
+    // The close is done (a bill, or queued with its key): its lines never come back.
+    is CounterEvent.BasketClosed -> state.copy(claimed = state.claimed - event.lineIds)
 
     is CounterEvent.Prune -> {
         val kept = state.words.filter { event.now - it.atMillis <= CounterRules.POOL_MS }
@@ -342,4 +358,8 @@ private fun CounterState.finished(): Boolean = when (outcome) {
 // A new customer abandons a late alert that no bill took: it is dropped, never offered to the next draft, and the
 // owner is told (the payment came in, but its items were not added).
 private fun CounterState.nextCustomer() =
-    CounterState(shopId = shopId, counter = counter, problem = if (handoff != null) CounterProblem.LateDropped else null)
+    CounterState(shopId = shopId, counter = counter, claimed = claimed, problem = if (handoff != null) CounterProblem.LateDropped else null)
+
+/** The counter without lines a cash close has claimed; with any claimed line gone, no cash total is offered. */
+private fun CounterOut.withoutClaimed(claimed: Set<String>): CounterOut =
+    if (claimed.isEmpty() || lines.none { it.id in claimed }) this else copy(lines = lines.filter { it.id !in claimed }, cashTotalPaise = null)
