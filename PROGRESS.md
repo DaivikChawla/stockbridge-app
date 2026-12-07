@@ -16,6 +16,23 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-07 15:30 · p24 Shop polish + carried leftovers · Parv's Mac (Claude Code, autopilot runner)
+**Branch / PR:** p24-shop-polish · PR opened by this run
+**Done (leftovers first, in value order):**
+- **EventStreamTest deterministic** (the CI flake): the snapshot test waits for the handler, not the `Syncing` state; tests on `Waiting` hold the backoff and end it themselves.
+- **Reschedule Yes/No card** (c3, ADR-030/031/035): backend sends `reschedule` to the shop's stream, push and inbox; the app shows item, missed van, new van, Yes (all) or No. Partial answers refused on the phone too.
+- **One login id per sign-in** (ADR-035): `sid` claim + `SessionOut.session_id`; `StoredSession.loginId`; consent reads, Manual parse and save sent as the captured login to its own server; Sarvam socket on the bound server; last mic check inside `MicAudioSource`; a late parse never lands in a later draft; notification tags carry the login; sign-out awaits the clear; stock refresh checks the login inside the state update.
+- **Money and data:** `/sales` replays that reference a payment are decided after the consent guard; `ManualSaleIn.typed` (only typed demo words skip the mic consent); khata `client_key` (migration **0010**); sent-order lookup by van day; wrong code retried with the same key spends one try (server and app); dashboard line "N units in the van now".
+- **#63 P1s:** claimed cash-close lines can't come back from a stale read; a failed close releases its claim; a late Simulated result keeps a queued bill.
+- **Smaller:** no 2-minute grace on an open mic's re-check; no answer after an offer's deadline; zero-bill week shows savings; one line when nothing needed a tap.
+- Screens: `docs/screens/android/shop/p24/` (previews rendered: light, dark, Hindi, 200%).
+**Not done / next step (for task 31 or a follow-up):** the prompt's own polish pass (motion, baseline profile, Perfetto, reviewers' top 10) was not reached; CounterService Robolectric test; device registration retry on reconnect; deep link through rotation; answered state after a restart; expiry alert with no sales history; report image retention; receipt only for the suggested van day; mixed drop split; two phones counting one stop; push/socket scope for the assigned driver; code tied to the JWT secret; giver's `lot_id` in `RequestOut`; `/khata/heard` direct write (Codex plan P0 4). Merged counts at one door already fail safe (driver recounts).
+**Decisions:** ADR-035.
+**Gates:** backend tests ✓ (384, ruff clean) · contract check ✓ · android build ✓ (spotless, lint, unit tests, assemble; CI Text() grep clean) · web lint/typecheck/test ✓ (53) · reviewed by codex/agy: see PR
+**Blockers / questions for Daivik:** migration 0010 must be applied to the shared database on merge. HUMAN (S24): the reschedule card with two real owners, the open-mic stop when the network drops, push tags after a re-sign-in.
+
+---
+
 ## 2026-12-07 14:00 · p26 Delivery confirm and re-plan · Parv's Mac (Claude Code, autopilot runner)
 **Branch / PR:** p26-delivery-confirm-replan · PR opened by this run
 **Done:**
