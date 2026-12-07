@@ -206,6 +206,9 @@ async def payment_notification(request: Request, body: PaymentIn, idempotency_ke
         amount, app_name, ref = got.amount_paise, got.upi_app, got.ref
     if amount is None or app_name is None:
         raise ApiError(422, "payment_unreadable", "Send amount_paise and upi_app, or the notification text")
+    if app_name == "simulated" and not get_settings().demo_mode:
+        # A Simulated alert is a demo tool: outside demo mode it would close a real basket with no money (task 24c).
+        raise ApiError(422, "demo_only", "Simulated payments work only in demo mode")
     digest = body.notification_hash or cf.notification_hash(app_name, amount, ref, body.posted_at)
     # A replay is returned only after the alerts consent is checked again under the route lock (task 24b).
     idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()), early=False)
@@ -264,6 +267,8 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
         raise ApiError(422, "items_or_text", "Send either text or items")
     if body.demo_line is not None:
         check_demo_line(body, get_settings().demo_mode)
+    if (body.payment_source == "simulated_upi" or body.upi_app == "simulated") and not get_settings().demo_mode:
+        raise ApiError(422, "demo_only", "Simulated payments work only in demo mode")
     cash = body.payment_source == "cash"
     if cash != (body.paid_paise is None):
         raise ApiError(422, "paid_mismatch", "A cash bill has no paid_paise; a UPI bill must have one")

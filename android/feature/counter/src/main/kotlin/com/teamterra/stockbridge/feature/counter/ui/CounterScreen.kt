@@ -595,6 +595,7 @@ private fun Idle() {
 /** Items heard, each animating in as the server reads it; a cash close when there is no UPI payment. */
 @Composable
 private fun Listening(ui: CounterUi, actions: CounterActions) {
+    val reducedMotion = rememberReducedMotion()
     val spacing = StockbridgeTheme.spacing
     val lines = ui.counter.counter?.lines.orEmpty()
     if (lines.isNotEmpty()) {
@@ -608,7 +609,8 @@ private fun Listening(ui: CounterUi, actions: CounterActions) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
             lines.forEach { line ->
                 key(line.id) {
-                    val shown = remember { MutableTransitionState(false).apply { targetState = true } }
+                    // Reduced motion: the line is simply there.
+                    val shown = remember { MutableTransitionState(reducedMotion).apply { targetState = true } }
                     AnimatedVisibility(
                         shown,
                         enter =

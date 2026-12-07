@@ -398,6 +398,18 @@ async def test_a_server_demo_line_skips_the_mic_consent_only_as_a_simulated_bill
     r = await client.post("/v1/sales", headers=h, json=body)
     assert r.status_code == 422 and r.json()["code"] == "demo_only"
     assert (await client.get("/v1/counter/demo-lines", headers=h)).status_code == 404
+    # Task 24c: outside demo mode no Simulated payment closes a basket or makes a bill.
+    async with sessionmaker()() as s:
+        await s.exec(update(Consent).where(Consent.shop_id == SHARMA)  # type: ignore[call-overload]
+                     .values(revoked_at=None))
+        await s.commit()
+    alert = {"shop_id": str(SHARMA), "amount_paise": 3800, "upi_app": "simulated",
+             "posted_at": datetime.now(UTC).isoformat()}
+    r = await client.post("/v1/payments/notification", headers=h, json=alert)
+    assert r.status_code == 422 and r.json()["code"] == "demo_only", r.text
+    r = await client.post("/v1/sales", headers=h, json={"shop_id": str(SHARMA), "text": "ek lays", "paid_paise": 1000,
+                                                       "payment_source": "simulated_upi"})
+    assert r.status_code == 422 and r.json()["code"] == "demo_only", r.text
 
 
 async def test_a_spoken_replay_after_the_mic_consent_is_withdrawn_during_parsing_is_refused(client, login, seeded,
@@ -412,7 +424,7 @@ async def test_a_spoken_replay_after_the_mic_consent_is_withdrawn_during_parsing
     assert (await client.post("/v1/sales", headers={**h, **key}, json=body)).status_code == 201
     real = cf.parse_text
 
-    async def withdraw_then_parse(text, cat):
+    async def withdraw_then_parse(text, cat, use_llm=True):
         async with sessionmaker()() as s:
             await s.exec(update(Consent).where(Consent.shop_id == SHARMA, Consent.kind == "microphone")  # type: ignore[call-overload]
                          .values(revoked_at=datetime.now(UTC)))
@@ -451,7 +463,7 @@ async def test_a_committed_spoken_cash_bill_retried_after_the_total_changed_retu
     assert first.status_code == 201, first.text
     real = cf.parse_text
 
-    async def now_two(text, cat):  # the same words now parse to a bigger bill
+    async def now_two(text, cat, use_llm=True):  # the same words now parse to a bigger bill
         parsed = await real(text, cat)
         parsed.lines = [type(ln)(ln.qty * 2, ln.candidates, ln.heard) for ln in parsed.lines]
         return parsed

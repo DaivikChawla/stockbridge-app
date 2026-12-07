@@ -3,6 +3,7 @@ package com.teamterra.stockbridge.feature.bills
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -314,7 +315,9 @@ private fun Detail(ui: BillDetailUi, sale: SaleOut, vm: BillDetailViewModel?) {
     val spacing = StockbridgeTheme.spacing
     val status = statusOf(sale)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        AmountText((sale.paidPaise ?: sale.totalPaise).toLong(), modifier = Modifier.weight(1f).sharedPaper(SharedKeys.bill(sale.id)))
+        Box(Modifier.weight(1f)) {
+            AmountText((sale.paidPaise ?: sale.totalPaise).toLong(), modifier = Modifier.sharedPaper(SharedKeys.bill(sale.id)))
+        }
         StatusTagFor(status)
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s)) {

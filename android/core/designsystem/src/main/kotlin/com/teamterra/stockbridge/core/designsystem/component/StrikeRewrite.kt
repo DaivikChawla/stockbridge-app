@@ -46,12 +46,14 @@ fun StrikeRewrite(
     style: TextStyle = LocalTextStyle.current,
     color: Color = LocalContentColor.current,
     /** An entry already corrected: shown struck beside [value] from the start (previews, a restored screen). */
-    was: String? = null
+    was: String? = null,
+    /** What the entry belongs to (a customer): a new owner starts fresh, never as a correction of the last one. */
+    key: Any? = Unit
 ) {
     val colors = StockbridgeTheme.colors
     val reduced = rememberReducedMotion()
-    var shown by remember { mutableStateOf(value) }
-    var old by remember { mutableStateOf(was) }
+    var shown by remember(key) { mutableStateOf(value) }
+    var old by remember(key) { mutableStateOf(was) }
     val strike = remember { Animatable(1f) }
     val write = remember { Animatable(1f) }
     val sweep = remember { Animatable(0f) }
@@ -68,8 +70,9 @@ fun StrikeRewrite(
         strike.snapTo(0f)
         write.snapTo(0f)
         sweep.snapTo(1f)
+        // The strike and the new entry start together, so the true figure is never hidden behind the highlight.
         coroutineScope {
-            strike.animateTo(1f, tween(PaperMotion.STRIKE_MS, easing = FastOutSlowInEasing))
+            launch { strike.animateTo(1f, tween(PaperMotion.STRIKE_MS, easing = FastOutSlowInEasing)) }
             launch { write.animateTo(1f, tween(PaperMotion.REWRITE_MS, easing = FastOutSlowInEasing)) }
             launch { sweep.animateTo(0f, tween(PaperMotion.SWEEP_MS, easing = LinearEasing)) }
         }

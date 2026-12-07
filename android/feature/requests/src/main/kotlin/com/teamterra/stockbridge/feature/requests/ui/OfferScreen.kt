@@ -1,6 +1,8 @@
 package com.teamterra.stockbridge.feature.requests.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -71,6 +73,7 @@ import com.teamterra.stockbridge.core.designsystem.component.StepperShapes
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
+import com.teamterra.stockbridge.core.designsystem.component.rememberReducedMotion
 import com.teamterra.stockbridge.core.designsystem.component.sharedPaper
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
@@ -360,7 +363,19 @@ private fun AnswerBlock(o: Offer, n: Int, onN: (Int) -> Unit, onAnswer: (Offer, 
     }
     // The button rewrites itself ("Take only 9") on the expressive effects spring.
     val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    AnimatedContent(targetState = n, transitionSpec = { fadeIn(effects) togetherWith fadeOut(effects) }, label = "answer") { count ->
+    val reduced = rememberReducedMotion()
+    AnimatedContent(
+        targetState = n,
+        transitionSpec = {
+            if (reduced) {
+                EnterTransition.None togetherWith ExitTransition.None
+            } else {
+                fadeIn(effects) togetherWith
+                    fadeOut(effects)
+            }
+        },
+        label = "answer"
+    ) { count ->
         StockbridgeButton(
             answerButton(o, count),
             onClick = { onAnswer(o, count, null) },
