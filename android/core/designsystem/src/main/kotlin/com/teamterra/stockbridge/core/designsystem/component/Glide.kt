@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
@@ -18,15 +17,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.unveilIn
 import androidx.compose.animation.veilOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -34,12 +27,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import com.teamterra.stockbridge.core.designsystem.theme.GlideMotion
-import com.teamterra.stockbridge.core.designsystem.theme.PaperMotion
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 /**
  * How one page change plays (task 32c, Daivik chose Glide on 11 Dec):
@@ -171,36 +161,3 @@ fun Modifier.tabContent(): Modifier {
 /** CSS ease-out, as in the preview Daivik chose. */
 private val EaseOut = CubicBezierEasing(0f, 0f, EASE_OUT_X2, 1f)
 private const val EASE_OUT_X2 = 0.58f
-
-/**
- * A tappable card, row or button sinks a little while pressed ([GlideMotion.PRESS_SCALE], over
- * [PaperMotion.PRESS_MS]). Pass the same [interactionSource] the clickable uses. Presses are followed in an effect and
- * the scale is read in the layer only: a press never recomposes anything. Reduced motion: no scaling.
- */
-@Composable
-fun Modifier.pressScale(interactionSource: InteractionSource): Modifier {
-    if (rememberReducedMotion()) return this
-    val scale = remember { Animatable(1f) }
-    LaunchedEffect(interactionSource) {
-        interactionSource.interactions.collect { i ->
-            val to =
-                when (i) {
-                    is PressInteraction.Press -> GlideMotion.PRESS_SCALE
-                    is PressInteraction.Release, is PressInteraction.Cancel -> 1f
-                    else -> null
-                }
-            if (to != null) launch { scale.animateTo(to, tween(PaperMotion.PRESS_MS, easing = EaseOut)) }
-        }
-    }
-    return graphicsLayer {
-        scaleX = scale.value
-        scaleY = scale.value
-    }
-}
-
-/** A clickable row or card that sinks a little while pressed ([pressScale]), with the usual ripple. */
-@Composable
-fun Modifier.pressableClick(onClickLabel: String? = null, role: Role? = null, onClick: () -> Unit): Modifier {
-    val source = remember { MutableInteractionSource() }
-    return pressScale(source).clickable(source, ripple(), onClickLabel = onClickLabel, role = role, onClick = onClick)
-}

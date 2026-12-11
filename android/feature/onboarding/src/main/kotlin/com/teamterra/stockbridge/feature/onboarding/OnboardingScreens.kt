@@ -1,11 +1,11 @@
+@file:OptIn(ExperimentalSharedTransitionApi::class)
+
 package com.teamterra.stockbridge.feature.onboarding
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +27,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,8 +51,6 @@ import com.teamterra.stockbridge.core.designsystem.component.SimulatedTag
 import com.teamterra.stockbridge.core.designsystem.component.StampTone
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
-import com.teamterra.stockbridge.core.designsystem.component.pressScale
-import com.teamterra.stockbridge.core.designsystem.component.rememberGlide
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.animatedSelectionShape
 import com.teamterra.stockbridge.core.model.api.ConsentKind
@@ -63,6 +60,14 @@ import com.teamterra.stockbridge.core.ui.Speaker
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+
+/** The two scopes a shared element needs; null in previews and tests. */
+class SharedScopes(val transition: SharedTransitionScope, val visibility: AnimatedVisibilityScope)
+
+/** The language word stays on its page: nothing flies between pages (task 32c, ADR-039). */
+@Composable
+@Suppress("UnusedParameter") // kept for its callers: the word no longer flies between pages (ADR-039)
+fun Modifier.sharedLanguage(scopes: SharedScopes?, tag: String): Modifier = this
 
 /** English or Hindi, each written in its own script so either reader finds theirs. */
 data class LanguageOption(val tag: String, val word: Int, val hint: Int, val spoken: Int)
@@ -76,7 +81,7 @@ val LanguageOptions =
 // ---------------------------------------------------------------- language
 
 @Composable
-fun LanguageScreen(selected: String?, onChoose: (String) -> Unit, speaker: Speaker, speakerReady: Boolean) {
+fun LanguageScreen(selected: String?, onChoose: (String) -> Unit, speaker: Speaker, speakerReady: Boolean, scopes: SharedScopes? = null) {
     val spacing = StockbridgeTheme.spacing
     val spoken = LanguageOptions.map { it.tag to stringResource(it.spoken) }
     // The page reads itself out once, in both languages, as soon as the voice engine is ready.
@@ -98,7 +103,6 @@ fun LanguageScreen(selected: String?, onChoose: (String) -> Unit, speaker: Speak
             LanguageOptions.forEach { option ->
                 val isSelected = option.tag == selected
                 val word = stringResource(option.word)
-                val source = remember { MutableInteractionSource() }
                 Surface(
                     selected = isSelected,
                     onClick = { onChoose(option.tag) },
@@ -108,12 +112,15 @@ fun LanguageScreen(selected: String?, onChoose: (String) -> Unit, speaker: Speak
                     border = androidx.compose.foundation.BorderStroke(spacing.xxs / 2, StockbridgeTheme.colors.rule),
                     modifier = Modifier.fillMaxWidth().heightIn(min = spacing.xxxl * 2).semantics {
                         role = Role.RadioButton
-                    }.pressScale(source).testTag("lang-${option.tag}"),
-                    interactionSource = source
+                    }.testTag("lang-${option.tag}")
                 ) {
                     Row(Modifier.padding(start = spacing.l, end = spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(vertical = spacing.m)) {
-                            Text(word, style = MaterialTheme.typography.headlineMedium)
+                            Text(
+                                word,
+                                style = MaterialTheme.typography.headlineMedium,
+                                modifier = Modifier.sharedLanguage(scopes, option.tag)
+                            )
                             Text(stringResource(option.hint), style = MaterialTheme.typography.bodyMedium)
                         }
                         if (speaker.canSpeak(option.tag)) {
@@ -137,9 +144,9 @@ fun LanguageScreen(selected: String?, onChoose: (String) -> Unit, speaker: Speak
 
 private fun mutableStateOfFalse() = androidx.compose.runtime.mutableStateOf(false)
 
-/** The chosen language, small, at the top of the next page. */
+/** The chosen language, small, at the top of the next page: the tile's word lands here. */
 @Composable
-fun LanguageLine(tag: String) {
+fun LanguageLine(tag: String, scopes: SharedScopes?) {
     val option = LanguageOptions.firstOrNull { it.tag == tag } ?: return
     val spacing = StockbridgeTheme.spacing
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -150,7 +157,7 @@ fun LanguageLine(tag: String) {
             modifier = Modifier.size(spacing.l)
         )
         Spacer(Modifier.width(spacing.xs))
-        Text(stringResource(option.word), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(option.word), style = MaterialTheme.typography.titleMedium, modifier = Modifier.sharedLanguage(scopes, tag))
     }
 }
 
@@ -181,98 +188,75 @@ fun SignInScreen(
     // Back from the code goes to the number (nothing is saved yet); never while a code is being sent or checked.
     val back = if (codePhase != null) onChangeNumber else onBack
     BackHandler(enabled = back != null) { if (!busy) back?.invoke() }
-    // The code page glides in over the number, and back reverses it (task 32c), as between onboarding's steps.
-    val glide = rememberGlide()
-    AnimatedContent(
-        targetState = codePhase,
-        contentKey = { it != null },
-        transitionSpec = {
-            when {
-                initialState == null && targetState != null -> glide.enter togetherWith glide.exit
-
-                initialState != null && targetState == null -> (glide.popEnter togetherWith glide.popExit).apply {
-                    targetContentZIndex = -1f
-                }
-
-                else -> EnterTransition.None togetherWith ExitTransition.None
-            }
-        },
-        label = "sign-in"
-    ) { shownCode ->
-        OnboardingPage(
-            topLine = topLine,
-            onBack = back?.takeUnless { busy },
-            buttons = {
-                if (shownCode == null) {
-                    MainButton(stringResource(R.string.ob_signin_send), {
-                        submitted = true
-                        onSend(phone)
-                    }, enabled = !busy)
-                } else {
-                    MainButton(stringResource(R.string.ob_signin_verify), {
-                        submitted = true
-                        onVerify(code)
-                    }, enabled = !busy)
-                    QuietButton(stringResource(R.string.ob_signin_change_number), onChangeNumber, enabled = !busy)
-                }
-            }
-        ) {
-            if (ui.ownerNext) RedHand(stringResource(R.string.ob_signin_owner_next))
-            if (shownCode == null) {
-                PageTitle(stringResource(R.string.ob_signin_title))
-                PageBody(body ?: stringResource(R.string.ob_signin_body))
-                OutlinedTextField(
-                    value = phone,
-                    onValueChange = {
-                        phone = it.filter { c -> c.isDigit() || c == ' ' || c == '+' }.take(PHONE_CHARS)
-                        submitted = false
-                    },
-                    label = { Text(stringResource(R.string.ob_signin_phone)) },
-                    supportingText = { Text(stringResource(R.string.ob_signin_phone_hint)) },
-                    prefix = { Text(stringResource(R.string.ob_signin_prefix)) },
-                    singleLine = true,
-                    isError = shownError == SignInError.Phone || phoneLooksWrong,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
-                    textStyle = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.fillMaxWidth().testTag("phone")
-                )
+    OnboardingPage(
+        topLine = topLine,
+        onBack = back?.takeUnless { busy },
+        buttons = {
+            if (codePhase == null) {
+                MainButton(stringResource(R.string.ob_signin_send), {
+                    submitted = true
+                    onSend(phone)
+                }, enabled = !busy)
             } else {
-                PageTitle(stringResource(R.string.ob_signin_code_title))
-                PageBody(stringResource(R.string.ob_signin_code_sent, shownCode.phone))
-                if (shownCode.simulated) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.s)
-                    ) {
-                        SimulatedTag()
-                    }
-                    Text(
-                        stringResource(R.string.ob_signin_simulated),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = StockbridgeTheme.colors.inkSoft
-                    )
+                MainButton(stringResource(R.string.ob_signin_verify), {
+                    submitted = true
+                    onVerify(code)
+                }, enabled = !busy)
+                QuietButton(stringResource(R.string.ob_signin_change_number), onChangeNumber, enabled = !busy)
+            }
+        }
+    ) {
+        if (ui.ownerNext) RedHand(stringResource(R.string.ob_signin_owner_next))
+        if (codePhase == null) {
+            PageTitle(stringResource(R.string.ob_signin_title))
+            PageBody(body ?: stringResource(R.string.ob_signin_body))
+            OutlinedTextField(
+                value = phone,
+                onValueChange = {
+                    phone = it.filter { c -> c.isDigit() || c == ' ' || c == '+' }.take(PHONE_CHARS)
+                    submitted = false
+                },
+                label = { Text(stringResource(R.string.ob_signin_phone)) },
+                supportingText = { Text(stringResource(R.string.ob_signin_phone_hint)) },
+                prefix = { Text(stringResource(R.string.ob_signin_prefix)) },
+                singleLine = true,
+                isError = shownError == SignInError.Phone || phoneLooksWrong,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
+                textStyle = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.fillMaxWidth().testTag("phone")
+            )
+        } else {
+            PageTitle(stringResource(R.string.ob_signin_code_title))
+            PageBody(stringResource(R.string.ob_signin_code_sent, codePhase.phone))
+            if (codePhase.simulated) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.s)
+                ) {
+                    SimulatedTag()
                 }
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = {
-                        code = it.filter { c -> c.isDigit() }.take(CODE_DIGITS)
-                        submitted = false
-                    },
-                    label = { Text(stringResource(R.string.ob_signin_code)) },
-                    singleLine = true,
-                    isError = shownError == SignInError.Code,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
-                    textStyle = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.fillMaxWidth().testTag("code")
+                Text(
+                    stringResource(R.string.ob_signin_simulated),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = StockbridgeTheme.colors.inkSoft
                 )
             }
-            if (busy) LoadingState()
-            (
-                shownError ?: SignInError.Phone.takeIf {
-                    phoneLooksWrong && shownCode == null
-                }
-                )?.let { ErrorLine(stringResource(it.message())) }
+            OutlinedTextField(
+                value = code,
+                onValueChange = {
+                    code = it.filter { c -> c.isDigit() }.take(CODE_DIGITS)
+                    submitted = false
+                },
+                label = { Text(stringResource(R.string.ob_signin_code)) },
+                singleLine = true,
+                isError = shownError == SignInError.Code,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                textStyle = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.fillMaxWidth().testTag("code")
+            )
         }
+        if (busy) LoadingState()
+        (shownError ?: SignInError.Phone.takeIf { phoneLooksWrong && codePhase == null })?.let { ErrorLine(stringResource(it.message())) }
     }
 }
 

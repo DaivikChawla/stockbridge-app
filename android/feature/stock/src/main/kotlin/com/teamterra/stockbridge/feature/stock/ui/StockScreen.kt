@@ -2,6 +2,7 @@ package com.teamterra.stockbridge.feature.stock.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,7 +57,6 @@ import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
-import com.teamterra.stockbridge.core.designsystem.component.pressableClick
 import com.teamterra.stockbridge.core.designsystem.component.tabContent
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
@@ -271,7 +271,7 @@ fun StockRow(item: StockItemOut, openItem: (String) -> Unit, modifier: Modifier 
         modifier
             .fillMaxWidth()
             .heightIn(min = spacing.touchTarget)
-            .pressableClick(onClickLabel = open, role = Role.Button) { openItem(item.itemId) }
+            .clickable(onClickLabel = open, role = Role.Button) { openItem(item.itemId) }
             .clearAndSetSemantics { contentDescription = label }
             .padding(start = spacing.s, end = spacing.gutter, top = spacing.m)
     ) {

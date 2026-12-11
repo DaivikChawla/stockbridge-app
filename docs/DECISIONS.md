@@ -617,28 +617,22 @@ at-risk list and the plan, and the units would have expired unseen.
 - The shop app's reschedule card still says "If you say no, the office decides." Its words can follow in an Android task.
 
 ## ADR-039: Glide is the page change in both apps, with no shared-element movement (task 32c)
-**Status.** Decided by Daivik on 11 Dec ("go with glide", after trying the motion preview), built by the autopilot (ADR-022). Amends AGENTS.md section 6 ("shared-element transitions where content moves between screens") and ADR-021's motion notes for Android. No API change. Plan and reviews: `docs/reviews/2026-12-12-p32c-plan.md`, `-plan-decision.md`, `-pr-decision.md`.
-
-**Context.** The shop app slid pages by a few dp with a cross-fade, bills and stock rows flew into their detail pages as shared elements, and the delivery app used Navigation's default fade. The bottom bar lived in a Scaffold outside the NavHost, so it vanished with a layout jump whenever a page opened, and the window showed through the fades (32b fixed the colour). Daivik compared four options in a preview and chose Glide.
+**Status.** Decided by Daivik on 11 Dec ("go with glide", after trying the motion preview), built by the autopilot (ADR-022) and cut to its core on 12 Dec for the prototype submission. Amends AGENTS.md section 6 ("shared-element transitions where content moves between screens"). No API change. Plan and reviews: `docs/reviews/2026-12-12-p32c-plan.md`, `-plan-decision.md`, `-pr-decision.md`.
 
 **Decision.**
-1. **Glide.**
-   - **Open:** the new page slides in from the right, full width, as a solid page on top. The page under it moves left by 28% of the width under a black scrim that rises to 20%. Neither page fades.
-   - **Back:** the same in reverse, with the leaving page on top. Navigation 2.10.2 gives the popped entry the higher z-index.
-   - **Spring:** one critically damped spring for both pages (damping ratio 1.0, stiffness 270, settling to the pixel). The scrim is Compose's `veilOut` and `unveilIn` (Compose Animation 1.10 and later); no versions changed.
-   - **Predictive back:** the same moves on a linear timing, so the page stays under the finger. A cancelled gesture uses NavHost's own linear return.
-   - The values are in `design/tokens.json` (`motion.glide`) and are generated into `GlideMotion`. There is one implementation, `core/designsystem/.../Glide.kt`, used by the shop app, the delivery app and onboarding (including sign-in's number and code pages).
-2. **No shared-element movement.** The preview Daivik chose has none: pictures and amounts no longer fly between pages (`sharedPaper` and the onboarding language flight are removed). This is an exception to AGENTS.md section 6, by his choice.
-3. **Tabs don't slide.** The new tab's scrolling content fades in over 150 ms while scaling up from 0.985. The tab left stays under it until the fade ends. Back from a tab to Home is a tab change too.
-4. **The tab bar belongs to each tab page.** A page opened from a tab glides over the bar, as in the preview. The NavHost never changes size, so nothing jumps. Each page's bar shows the tab it came from for a moment, so the selection still moves across.
-5. **Press.** Tappable buttons, chips, cards and rows sink to 0.97 while pressed, over the existing press time (180 ms), through the shared components. Buttons keep their squared pressed corners and their haptics.
-6. **Safety.**
-   - A page that is leaving takes no taps, and back acts only on the page on top. This prevents a blank page after a quick double back.
+1. **Glide in the shop and delivery NavHosts.**
+   - **Open:** the new page slides in from the right as a solid page on top. The page under it moves left by 28% of the width under a black scrim rising to 20% (Compose's `veilOut`/`unveilIn`). Neither page fades.
+   - **Back:** the same in reverse, with the leaving page on top. Navigation 2.10.2 puts the popped entry on top.
+   - **Spring:** one critically damped spring (damping ratio 1.0, stiffness 270), settling to the pixel. Predictive back uses the same moves on a linear timing.
+   - The values are in `design/tokens.json` (`motion.glide`). The one implementation is in `core/designsystem/.../Glide.kt`.
+2. **No shared-element movement.** The preview he chose has none, so bills, offers, stock items and the onboarding language word no longer fly between pages. This is an exception to AGENTS.md section 6, by Daivik's choice.
+3. **Tabs don't slide.** The new tab's scrolling content fades in over 150 ms while scaling up from 0.985. The tab bar moves into each tab page, so a page opened from a tab glides over the bar with no layout jump.
+4. **Safety.**
+   - A leaving page takes no taps, and back acts only on the page on top, so a quick double back can't leave a blank page.
    - A tap opens a page only once the page on top has settled.
-   - A page opened from a notification simply appears: no chain of pages plays.
-7. **Reduced motion:** pages simply change, tabs don't fade, and nothing scales.
+   - A page opened from a notification simply appears.
+5. **Reduced motion:** pages simply change.
 
-**Consequences.**
-- Unchanged: the stamps, the strike and rewrite, the red handwriting and the counter's own animations.
-- Back in onboarding is a plain back that doesn't follow the finger. Only the two NavHosts seek with the gesture.
-- New screens use the `screen`/`tab`/`page` helpers in each app's navigation file. A screen's own clickable rows should use `pressableClick`.
+**Follow-ups, after selection:**
+- Onboarding and sign-in steps keep their old slide.
+- The press scale on tappable cards, rows and buttons.

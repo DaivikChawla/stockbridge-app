@@ -1,6 +1,5 @@
 package com.teamterra.stockbridge.feature.onboarding
 
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,7 +15,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -40,7 +38,6 @@ import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
-import com.teamterra.stockbridge.core.designsystem.component.pressScale
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeShapeTokens
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTextRoles
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
@@ -67,15 +64,13 @@ fun HelperShopScreen(
         PageTitle(stringResource(R.string.ob_helper_shop_title))
         PageBody(stringResource(R.string.ob_helper_shop_body))
         shops.forEach { shop ->
-            val source = remember { MutableInteractionSource() }
             Surface(
                 onClick = { onPick(shop.id) },
                 color = StockbridgeTheme.colors.card,
                 contentColor = StockbridgeTheme.colors.ink,
                 shape = StockbridgeShapeTokens.card,
                 border = androidx.compose.foundation.BorderStroke(spacing.xxs / 2, StockbridgeTheme.colors.rule),
-                modifier = Modifier.fillMaxWidth().heightIn(min = spacing.xxxl + spacing.l).pressScale(source).testTag("shop-${shop.id}"),
-                interactionSource = source
+                modifier = Modifier.fillMaxWidth().heightIn(min = spacing.xxxl + spacing.l).testTag("shop-${shop.id}")
             ) {
                 Row(Modifier.padding(horizontal = spacing.l, vertical = spacing.m), verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(DsR.drawable.sb_ic_storefront), contentDescription = null, modifier = Modifier.size(spacing.xl))

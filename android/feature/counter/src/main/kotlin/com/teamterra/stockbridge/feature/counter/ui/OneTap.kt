@@ -1,7 +1,6 @@
 package com.teamterra.stockbridge.feature.counter.ui
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,7 +38,6 @@ import com.teamterra.stockbridge.core.designsystem.component.ButtonKind
 import com.teamterra.stockbridge.core.designsystem.component.RedHand
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
-import com.teamterra.stockbridge.core.designsystem.component.pressScale
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.animatedSelectionShape
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
@@ -78,7 +76,6 @@ fun OneTapQuestion(
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(spacing.s)) {
             options.forEach { o ->
                 val selected = o.itemId == chosen
-                val source = remember { MutableInteractionSource() }
                 Surface(
                     selected = selected,
                     onClick = {
@@ -94,9 +91,7 @@ fun OneTapQuestion(
                         .fillMaxWidth()
                         .heightIn(min = spacing.xxxl + spacing.l)
                         .semantics { role = Role.RadioButton }
-                        .pressScale(source)
-                        .testTag("option-${o.itemId}"),
-                    interactionSource = source
+                        .testTag("option-${o.itemId}")
                 ) {
                     Row(
                         Modifier.padding(horizontal = spacing.l, vertical = spacing.s),

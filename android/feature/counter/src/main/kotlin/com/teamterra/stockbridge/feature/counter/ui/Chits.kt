@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +22,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
@@ -48,7 +46,6 @@ import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
 import com.teamterra.stockbridge.core.designsystem.component.RubberStamp
 import com.teamterra.stockbridge.core.designsystem.component.StampTone
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
-import com.teamterra.stockbridge.core.designsystem.component.pressScale
 import com.teamterra.stockbridge.core.designsystem.component.rememberReducedMotion
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeShapeTokens
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
@@ -241,16 +238,7 @@ fun BasketChit(
                 if (onClick != null) role = Role.Button
             }
     if (onClick != null && state == ChitState.Open) {
-        val source = remember { MutableInteractionSource() }
-        Surface(
-            onClick = onClick,
-            shape = shape,
-            color = colors.card,
-            contentColor = colors.ink,
-            border = border,
-            modifier = m.pressScale(source),
-            interactionSource = source
-        ) {
+        Surface(onClick = onClick, shape = shape, color = colors.card, contentColor = colors.ink, border = border, modifier = m) {
             content()
         }
     } else {
