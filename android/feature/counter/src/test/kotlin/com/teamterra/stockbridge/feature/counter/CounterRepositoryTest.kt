@@ -205,6 +205,9 @@ class CounterRepositoryTest {
 
     private val ticket = requireNotNull(AlertTicket.of(testSession(base)))
 
+    /** Past the held payment's last retry: retries run every 5 s, the last one starting inside the 30 s window. */
+    private val heldRetriesDoneMs = 10_000L
+
     private val gpay = UpiCredit(31300, UpiApp.GooglePay, verified = true)
 
     @Test
@@ -390,7 +393,12 @@ class CounterRepositoryTest {
         offline = true
         repo.onAlert(gpay, testScheduler.currentTime, "hash-uuuuuuuuuuuuuuuu", ticket)
         runCurrent()
+        // While the window's last retry (every 5 s, the last one starting inside the 30 s) may still send it, it waits.
         advanceTimeBy(CounterRules.WORDS_AFTER_PAYMENT_MS + 1_000)
+        runCurrent()
+        assertNull("a retry may still send it", repo.state.value.handoff)
+        // Once that retry has failed too, it is handed over: never left unsent on the phone.
+        advanceTimeBy(heldRetriesDoneMs)
         runCurrent()
         assertEquals("hash-uuuuuuuuuuuuuuuu", repo.state.value.handoff?.hash)
         assertTrue("never queued as a bare payment", dao.rows.value.none { it.path.endsWith("/payments/notification") })
@@ -407,7 +415,7 @@ class CounterRepositoryTest {
         runCurrent()
         repo.onAlert(gpay, testScheduler.currentTime, "hash-vvvvvvvvvvvvvvvv", ticket)
         runCurrent()
-        advanceTimeBy(CounterRules.WORDS_AFTER_PAYMENT_MS + 1_000)
+        advanceTimeBy(CounterRules.WORDS_AFTER_PAYMENT_MS + 1_000 + heldRetriesDoneMs)
         runCurrent()
         assertEquals(1, dao.rows.value.size)
         assertNull(repo.state.value.handoff)
