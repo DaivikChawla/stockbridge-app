@@ -120,6 +120,12 @@ test("closing the shop drawer puts the keyboard back where it was", async ({ pag
 });
 
 test("the accountant's overview doesn't say the agent never ran", async ({ page }) => {
+  // Needs a run on the route, whatever ran before this test.
+  const admin = await (await page.request.post("/api/v1/auth/otp/verify", { data: { phone: ADMIN, code: "123456" } })).json();
+  const headers = { Authorization: `Bearer ${admin.token}` };
+  expect((await page.request.post("/api/v1/demo/reset", { headers })).ok()).toBeTruthy();
+  const run = await page.request.post(`/api/v1/routes/${admin.me.routes[0].id}/agent-cycles`, { headers });
+  expect(run.ok(), await run.text()).toBeTruthy();
   await session(page, ACCOUNTANT);
   await page.goto("/overview");
   await expect(page.getByText(/^Last run/)).toBeVisible({ timeout: 15_000 });

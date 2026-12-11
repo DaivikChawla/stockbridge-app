@@ -84,7 +84,7 @@ async def test_reserved_units_are_not_at_risk_and_expired_is_a_claim(seeded, cli
         await s.commit()
     items = (await client.get(f"/v1/shops/{SHARMA}/stock", headers=h)).json()["items"]
     ln = next(ln for it in items for ln in it["lots"] if ln["lot_id"] == str(SHARMA_LOT))
-    assert ln["unsold_at_expiry"] == 0 and ln["fate"] in ("sells_in_time", "cutting_close")
+    assert ln["unsold_at_expiry"] == 0 and ln["fate"] == "sells_in_time"
 
 
 # ---------------------------------------------------------------- stock count

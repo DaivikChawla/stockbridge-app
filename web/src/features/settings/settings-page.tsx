@@ -123,7 +123,8 @@ function ConsentView({ routeId }: { routeId: string | null }) {
   const shops = useShops(routeId);
   const ids = (shops.data ?? []).map((s) => s.id);
   const consents = useRouteConsents(routeId, ids, true);
-  if (shops.isLoadingError || consents.isLoadingError)
+  // Consent is never shown from an old read: a withdrawn one must not still say "Given".
+  if (shops.isLoadingError || consents.isError)
     return (
       <Panel>
         <ErrorState onRetry={() => void Promise.all([shops.refetch(), consents.refetch()])} />

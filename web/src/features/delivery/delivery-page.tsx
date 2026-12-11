@@ -142,7 +142,7 @@ export function DeliveryPage() {
     />
   ) : null;
   // Drafts, moves and failures are secondary reads: if one fails, say so with a retry, never show it as "none".
-  const secondaryFailed = docs.isLoadingError || failures.isLoadingError || moves.isLoadingError;
+  const secondaryFailed = docs.isError || failures.isError || moves.isError;
   const secondaryNote = secondaryFailed ? (
     <Panel>
       <ErrorState onRetry={() => void Promise.all([docs.refetch(), failures.refetch(), moves.refetch()])} />

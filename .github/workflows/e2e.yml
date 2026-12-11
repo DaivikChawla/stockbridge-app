@@ -70,6 +70,7 @@ jobs:
           (cd backend && exec uv run uvicorn app.main:app --host 127.0.0.1 --port 8010 > "$RUNNER_TEMP/api.log" 2>&1) &
           (cd web && exec pnpm start --port 3010 --hostname 127.0.0.1 > "$RUNNER_TEMP/web.log" 2>&1) &
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3010/api/v1/readyz && break; sleep 1; done
+          curl -fsS http://127.0.0.1:3010/api/v1/readyz
           cd web && pnpm exec playwright test e2e/agent.spec.ts e2e/p32.spec.ts
       - if: failure()
         run: tail -n 100 "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/web.log"

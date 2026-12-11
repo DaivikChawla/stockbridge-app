@@ -455,3 +455,13 @@ async def test_a_demo_line_that_does_not_add_up_keeps_the_heard_words(client, lo
                                                         "payment_source": "simulated_upi"})
     assert r.status_code == 201 and r.json()["status"] == "flagged", r.text
     assert len((await client.get(f"/v1/counter/{SHARMA}", headers=h)).json()["lines"]) == 2
+
+
+async def test_a_demo_line_sent_late_from_the_outbox_takes_nobodys_words(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "ek surf ek good day de do")  # the customer at the counter now
+    old = (datetime.now(UTC) - timedelta(minutes=5)).isoformat()
+    r = await client.post("/v1/sales", headers=h, json={"shop_id": str(SHARMA), "demo_line": 0, "paid_paise": 5000,
+                                                        "payment_source": "simulated_upi", "client_created_at": old})
+    assert r.status_code == 201 and r.json()["status"] == "saved", r.text
+    assert len((await client.get(f"/v1/counter/{SHARMA}", headers=h)).json()["lines"]) == 2
