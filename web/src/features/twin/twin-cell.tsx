@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { STATE_STYLE } from "@/components/common/states";
 import { decimal, shortDate, type Locale } from "@/lib/format";
 import type { GridCell } from "@/lib/twin";
-import { lotState } from "@/lib/twin";
+import { lotState, unsoldOf } from "@/lib/twin";
 import { cn } from "@/lib/utils";
 
 /**
@@ -26,7 +26,7 @@ export function TwinCell({ g, ratesShown, onOpen, label }: { g: GridCell; ratesS
   let status: string | null = null;
   if (lot?.risk === "claim") status = t("state.claim");
   else if (lot?.risk === "expired") status = t("state.expired");
-  else if (lot?.risk && lot.unsold_before_expiry) status = t("twin.unsold", { count: lot.unsold_before_expiry });
+  else if (lot?.risk && unsoldOf(lot)) status = t("twin.unsold", { count: unsoldOf(lot) });
   else if (lot && lot.reserved_qty > 0) status = t("twin.reserved", { count: lot.reserved_qty });
   else if (lot && cover !== null && cover !== undefined) status = t("common.daysStock", { days: decimal(cover, locale) });
 

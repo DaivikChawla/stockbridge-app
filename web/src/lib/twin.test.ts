@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { MoveOut, RouteTwinOut } from "@/lib/api/types";
 
-import { buildGrid, dailySeries, kpis, lotState, nextSevenDays, worst } from "./twin";
+import { buildGrid, dailySeries, kpis, lotState, nextSevenDays, unsoldOf, worst } from "./twin";
 
 const SRI_SAI = "s1";
 const MANJUNATHA = "s2";
@@ -139,4 +139,11 @@ describe("kpis", () => {
     expect(k.simulatedPaise).toBe(4 * 24000);
     expect(k.simulatedMoves).toBe(1);
   });
+});
+
+it("units an approved move takes are not left to expire", () => {
+  expect(unsoldOf({ unsold_before_expiry: 13, reserved_qty: 0 })).toBe(13);
+  expect(unsoldOf({ unsold_before_expiry: 13, reserved_qty: 5 })).toBe(8);
+  expect(unsoldOf({ unsold_before_expiry: 13, reserved_qty: 13 })).toBe(0);
+  expect(unsoldOf({ unsold_before_expiry: null, reserved_qty: 2 })).toBe(0);
 });

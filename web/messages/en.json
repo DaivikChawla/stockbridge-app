@@ -115,6 +115,7 @@
     "openTwin": "Route twin",
     "agentTitle": "What the agent did",
     "agentNone": "The agent hasn't run on this route yet. Run it to find stock that won't sell in time.",
+    "agentHidden": "The trace quotes shops' selling rates, so it isn't shown for your role.",
     "agentLast": "Last run {time}",
     "fullTrace": "Full trace",
     "rolesNoRun": "Only the admin can run the agent.",

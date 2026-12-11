@@ -87,7 +87,7 @@ export function TwinPage() {
         <p className="text-body-medium text-on-surface-variant">{t("twin.noRates")}</p>
       ) : null}
 
-      {twin.isError ? (
+      {twin.isLoadingError ? (
         <Panel>
           <ErrorState onRetry={() => void twin.refetch()} />
         </Panel>

@@ -53,7 +53,7 @@ export function ApprovalsPage() {
         }
         action={a.demo ? <SimulateSheet cycle={cycle} shopName={names.shop} /> : null}
       />
-      {a.cycles.isError || a.cycle.isError || names.isError ? (
+      {a.cycles.isLoadingError || a.cycle.isLoadingError || names.isError ? (
         <Panel>
           <ErrorState onRetry={() => void Promise.all([a.retry(), names.retry()])} />
         </Panel>

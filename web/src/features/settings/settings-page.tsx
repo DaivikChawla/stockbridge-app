@@ -71,7 +71,7 @@ export function SettingsPage() {
 function PolicyView() {
   const t = useTranslations("settings");
   const d = useDistributor();
-  if (d.isError)
+  if (d.isLoadingError)
     return (
       <Panel>
         <ErrorState onRetry={() => void d.refetch()} />
@@ -123,7 +123,7 @@ function ConsentView({ routeId }: { routeId: string | null }) {
   const shops = useShops(routeId);
   const ids = (shops.data ?? []).map((s) => s.id);
   const consents = useRouteConsents(routeId, ids, true);
-  if (shops.isError || consents.isError)
+  if (shops.isLoadingError || consents.isLoadingError)
     return (
       <Panel>
         <ErrorState onRetry={() => void Promise.all([shops.refetch(), consents.refetch()])} />
@@ -204,7 +204,7 @@ function ConsentCell({ status, locale }: { status?: ConsentStatus; locale: Local
 function PeopleView() {
   const t = useTranslations("settings");
   const users = useUsers(true);
-  if (users.isError)
+  if (users.isLoadingError)
     return (
       <Panel>
         <ErrorState onRetry={() => void users.refetch()} />

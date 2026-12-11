@@ -26,7 +26,7 @@ import uuid
 from datetime import UTC, datetime
 from urllib.parse import urlparse
 
-PORT = 8017
+PORT = int(os.environ.get("PERF_PORT", "8010"))
 _count: contextvars.ContextVar[list[int] | None] = contextvars.ContextVar("sql_count", default=None)
 
 

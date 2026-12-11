@@ -87,7 +87,7 @@ export function BookPage() {
     [router, path, reduce],
   );
 
-  const failed = a.cycles.isError || a.cycle.isError || names.isError;
+  const failed = a.cycles.isLoadingError || a.cycle.isLoadingError || names.isError;
   // Any answer from the dashboard's demo panel: the totals and "not asked again" say Simulated (AGENTS.md §5).
   const simulatedRun = !!cycle?.requests.some((r) => r.simulated);
   const loading = a.cycles.isPending || (!!a.latest && a.cycle.isPending) || !names.ready;
@@ -433,6 +433,8 @@ function Refusal({ lot, twin }: { lot: BookLot; twin?: RouteTwinOut }) {
             </p>
             <p className="mt-1 text-body-medium">{t("claimAmount", { amount: rupees(doc.data.amount_paise, locale) })}</p>
           </>
+        ) : doc.isLoadingError ? (
+          <ErrorState onRetry={() => void doc.refetch()} className="p-0" />
         ) : (
           <Skeleton className="h-24 w-full" />
         )}
