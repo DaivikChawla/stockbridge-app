@@ -16,6 +16,28 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-12 04:30 · p32c Glide page changes (core cut) and see-through controls · Daivik's Mac (Claude Code, autopilot runner)
+**Branch / PR:** p32c-glide · #81
+**Done:**
+- **Glide in the shop and delivery NavHosts:**
+  - the new page slides in as a solid page; the page under moves left 28% under a 20% scrim;
+  - back reverses it with the leaving page on top;
+  - one critically damped spring (1.0, 270), settling to the pixel, in `design/tokens.json` `motion.glide`;
+  - all six NavHost lambdas set, with predictive back linear.
+  - The code is in `core/designsystem/.../Glide.kt`.
+- **Tabs fade** instead of sliding. The tab bar lives in each tab page, so there is no layout jump.
+- **Safety:** back acts only on the page on top, leaving pages take no taps, and deep links simply appear.
+- **Shared elements no longer fly** (ADR-039).
+- **Outlined buttons, fields, segmented choices, steppers and number tiles** are filled with `card`. "Share as image" was see-through.
+**Not done / next step:**
+- Follow-ups after selection: onboarding and sign-in Glide, the press scale, guarding a quick double tap, and onboarding back following the finger.
+- Amogh's 10-line checklist is in #81.
+**Decisions:** ADR-039 (Glide; no shared-element movement, by Daivik's choice).
+**Gates:** android CI on #81 (see its checks; no SDK on this Mac) · web untouched (tokens only: generated web files unchanged, web CI green) · plan reviewed by a subagent (confirmed by the coordinator), diff reviewed by Codex (blockers fixed)
+**Blockers / questions for Daivik:** HUMAN (Amogh, phone): the #81 checklist.
+
+---
+
 ## 2026-12-12 00:50 · p32b Android fixes (review findings A1 to A6, phone findings B1 to B6) · Daivik's Mac (Claude Code, autopilot runner)
 **Branch / PR:** p32b-android-fixes · #80
 **Done:**
