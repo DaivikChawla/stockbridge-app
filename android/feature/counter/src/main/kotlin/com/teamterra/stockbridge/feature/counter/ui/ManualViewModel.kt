@@ -158,6 +158,8 @@ constructor(
             dropBilled()
             takeOffered()
         } else {
+            // One mic owner: Manual's "Say items" never stays open behind another screen or Auto.
+            mic.close()
             changePayment { d -> d.payment.takeUnless { it is ManualPayment.Waiting && d.isEmpty } }
             if (toAuto) releaseLate()
         }
@@ -165,13 +167,13 @@ constructor(
 
     /**
      * A late alert only for the draft it is bound to (claimed here, or by this draft before); a waiting payment for an
-     * open draft without one.
+     * open draft without one. Only while the owner is choosing the items: a bill being closed as cash, saved or done
+     * never takes one it can't use, so the next bill can.
      */
     private fun takeOffered() {
         val now = local.value
-        if (now.draft.payment != null || !now.step.open) return
-        val offered =
-            repository.claimHandoff(now.draft.id) ?: repository.paymentForManual()?.takeIf { now.step == ManualStep.Building } ?: return
+        if (now.draft.payment != null || now.step != ManualStep.Building) return
+        val offered = repository.claimHandoff(now.draft.id) ?: repository.paymentForManual() ?: return
         changePayment { it.payment ?: offered }
     }
 
@@ -266,7 +268,10 @@ constructor(
         save(ManualClose.Cash(total, khataLabel))
     }
 
-    override fun backToItems() = local.update { it.copy(step = ManualStep.Building) }
+    override fun backToItems() {
+        local.update { it.copy(step = ManualStep.Building) }
+        if (shown) takeOffered()
+    }
 
     /** The next customer: a new, empty bill. */
     override fun next() {

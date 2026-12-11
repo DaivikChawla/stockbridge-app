@@ -207,13 +207,22 @@ class ManualPaymentTest {
     }
 
     @Test
-    fun aLateAlertWaitsForTheBillOnScreenToFinish() = runTest {
+    fun aBillBeingClosedAsCashLeavesALateAlertForTheNextBill() = runTest {
         val vm = manual()
         vm.askCash()
         repo.dispatch(CounterEvent.HandedToManual(late))
-        assertEquals("the open bill takes it", late, vm.payment())
-        vm.next() // abandoned: dropped, and the owner told; never on the next bill
-        assertNull(vm.payment())
+        assertNull("the owner is closing this one as cash", vm.payment())
+        vm.next()
+        assertEquals("the next bill gets it", late, vm.payment())
+    }
+
+    @Test
+    fun backToTheItemsTheBillTakesTheAlert() = runTest {
+        val vm = manual()
+        vm.askCash()
+        repo.dispatch(CounterEvent.HandedToManual(late))
+        vm.backToItems()
+        assertEquals(late, vm.payment())
     }
 
     @Test
