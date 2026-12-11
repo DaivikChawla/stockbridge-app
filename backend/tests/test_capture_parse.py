@@ -212,3 +212,17 @@ def test_chatter_the_model_reads_as_no_items_is_not_a_fallback(fake_llm):
     # The rules still catch an order the model missed.
     lines, parser = capture.parse("ek namak", catalogue=CAT)
     assert parser == "rules" and got(lines) == {("tata_salt_1kg",): 1}
+
+
+async def test_an_order_the_model_missed_is_not_recorded_as_a_fallback(fake_llm, monkeypatch):
+    """The rules' lines are used and named as theirs, but the model did answer: no "language model didn't answer"."""
+    from app import capture_flow as cf
+
+    monkeypatch.setattr(cf.llm, "available", lambda: True)
+    fake_llm({"lines": []})
+    parsed = await cf.parse_text("ek namak", CAT)
+    assert got(parsed.lines) == {("tata_salt_1kg",): 1}
+    assert parsed.parser == "rules" and parsed.fallback is None
+    fake_llm(httpx.ReadTimeout("slow"))
+    parsed = await cf.parse_text("ek namak", CAT)
+    assert parsed.parser == "rules" and parsed.fallback == "rules"

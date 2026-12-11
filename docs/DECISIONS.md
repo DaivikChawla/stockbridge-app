@@ -414,7 +414,7 @@ Left on purpose:
   - a confirm must refuse a move whose `run_on` is not the plan day, or whose `pending_run_on` is set;
   - a failed drop after a confirmed pick-up (stock on the van) is its case to design;
   - rebuilding a day still resets its stops' statuses.
-- An approved move kept on a past day after a No waits for an office action (ask again or cancel), which is not built yet.
+- An approved move kept on a past day after a No waits for an office action (ask again or cancel), which is not built yet. *Amended by ADR-038: the agent cancels it once that day is over.*
 
 ## ADR-031: One van day per move after a failed stop, failed legs keep their state, move events per shop (task c4)
 **Status.** Decided by the autopilot on 6 Dec (ADR-022). Amends ADR-030 point 3. No migration; the API change is additive (descriptions, and `StopFailOut.pending_move_ids` also lists moves asked when their other stop failed first). Plan and reviews: `docs/reviews/2026-12-06-c4-plan.md`, `-plan-decision.md`, `-pr-decision.md`.
@@ -574,3 +574,33 @@ LLM read "do maggi aur ek lays" as one Maggi, so the demo bill came out ₹24 ag
 
 **Consequences.** Contract: additive (`DemoLineOut.paid_paise`). No migration. The LLM is not exercised by the demo
 panel; the live mic path still shows it. Demo mode only; every consent rule of ADR-036 stands.
+
+## ADR-038: An approved move that never left is cancelled once its van day is over (task 32a)
+**Status.** Decided by the autopilot on 11 Dec (ADR-022), from the review of #79. Amends ADR-030 (point 3 and its last
+consequence). No migration, no contract change.
+
+**Context.** After a No or no answer about a new van day, a move kept its day, and nothing looked at it again once that
+day was over. The same happened when nobody reported the stop. The move stayed `approved` and its units stayed
+reserved for good. Until task 32a those units still counted as at risk. Now that reserved units don't, the lot left the
+at-risk list and the plan, and the units would have expired unseen.
+
+**Decision.**
+1. **The worker's sweep cancels it** through `cancel_move`: the reservation and the receiver's budget are released and
+   the drafts voided (an exported one is flagged for reversal). It writes a `move.cancelled` audit row (reason
+   `van_day_over`, and whether the new day was not agreed or no pick-up was reported) and a trace line.
+   If no cycle is open, a recovery cycle plans the stock again. Every new move still needs both owners' yes.
+2. **Only goods that never left.** The move must still be `approved`. Left alone: a picked-up move (its drop may still be
+   open), a move whose owners are still asked about a new day, and a move the driver counted at the pick-up and whose
+   owner hasn't answered.
+3. **When.** Never during the van day. By the route's pinned day in the demo. On the real clock at noon the next day: a
+   count made with no network can still arrive in the morning, and owners are not asked again at midnight.
+4. **An unanswered new day still ends by itself** at its deadline (midnight before that day, or 12 hours on a pinned
+   day); the same sweep then cancels the move.
+5. **The past day stays history** (ADR-031): its plan is not rebuilt and no route update goes out. The delivery view
+   says the move was cancelled.
+
+**Consequences.**
+- A shop that never records its pick-ups in the delivery app gets its moves cancelled and is asked again after each van day.
+- Still open for the office: a count the owner never answers keeps its units reserved (they may be in the van), and
+  picked-up goods whose drop failed and whose new day was refused.
+- The shop app's reschedule card still says "If you say no, the office decides." Its words can follow in an Android task.

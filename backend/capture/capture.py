@@ -182,9 +182,15 @@ def llm_parse(transcript: str, catalogue: Catalogue = SEED, timeout: float = 12.
 def parse(transcript: str, use_llm: bool = True, catalogue: Catalogue = SEED,
           llm_timeout: float = 12.0) -> tuple[list[Line], str]:
     """Return (lines, parser_used). Falls back to rules if the LLM is off or fails."""
+    return parse_answered(transcript, use_llm, catalogue, llm_timeout)[:2]
+
+
+def parse_answered(transcript: str, use_llm: bool = True, catalogue: Catalogue = SEED,
+                   llm_timeout: float = 12.0) -> tuple[list[Line], str, bool]:
+    """(lines, whose lines they are, whether the model answered). The model can answer "no items" where the rules
+    find some: then the lines are the rules', but nothing failed, so it is not a fallback."""
     got = llm_parse(transcript, catalogue, timeout=llm_timeout) if use_llm else None
     if got:
-        return got, "llm"
+        return got, "llm", True
     lines = rule_parse(transcript, catalogue)
-    # The model answered "no items" and the rules agree: counter chatter, not a fallback.
-    return lines, "llm" if got is not None and not lines else "rules"
+    return lines, "llm" if got is not None and not lines else "rules", got is not None
