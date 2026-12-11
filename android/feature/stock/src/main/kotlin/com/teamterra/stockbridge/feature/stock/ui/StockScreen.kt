@@ -53,12 +53,12 @@ import com.teamterra.stockbridge.core.designsystem.component.FateTag
 import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
-import com.teamterra.stockbridge.core.designsystem.component.SharedKeys
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
-import com.teamterra.stockbridge.core.designsystem.component.sharedPaper
+import com.teamterra.stockbridge.core.designsystem.component.paperSegmentColors
+import com.teamterra.stockbridge.core.designsystem.component.tabContent
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.model.api.StockItemOut
@@ -114,7 +114,7 @@ fun StockContent(
             // The header stays; the list scrolls on a sheet of its own, so its lines move with the rows.
             else -> {
                 val list = rememberLazyListState()
-                LazyColumn(Modifier.fillMaxSize().ledgerPaper(list), state = list) {
+                LazyColumn(Modifier.fillMaxSize().ledgerPaper(list).tabContent(), state = list) {
                     if (ui.state.stale) item { SavedCopy(ui.state.savedAt, onRetry) }
                     ui.needsYou?.let { n -> item { NeedsYou(n, openOffer) } }
                     item { Filters(ui.filter, onFilter) }
@@ -234,6 +234,7 @@ private fun Filters(filter: StockFilter, onFilter: (StockFilter) -> Unit) {
     ) {
         options.forEachIndexed { i, (f, text) ->
             SegmentedButton(
+                colors = paperSegmentColors(),
                 selected = filter == f,
                 onClick = { onFilter(f) },
                 shape = SegmentedButtonDefaults.itemShape(i, options.size)
@@ -282,7 +283,7 @@ fun StockRow(item: StockItemOut, openItem: (String) -> Unit, modifier: Modifier 
                     Image(
                         painterResource(it),
                         contentDescription = null,
-                        modifier = Modifier.sharedPaper(SharedKeys.item(item.itemId)).size(spacing.xxxl)
+                        modifier = Modifier.size(spacing.xxxl)
                     )
                 }
             }

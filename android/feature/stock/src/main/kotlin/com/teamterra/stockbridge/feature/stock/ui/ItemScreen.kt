@@ -35,10 +35,8 @@ import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.LotCode
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.RedHand
-import com.teamterra.stockbridge.core.designsystem.component.SharedKeys
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
-import com.teamterra.stockbridge.core.designsystem.component.sharedPaper
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.model.api.StockItemOut
@@ -102,7 +100,7 @@ private fun ItemBody(item: StockItemOut, modifier: Modifier, openOffer: (String)
                 Image(
                     painterResource(it),
                     contentDescription = null,
-                    modifier = Modifier.sharedPaper(SharedKeys.item(item.itemId)).size(spacing.xxxl * 2)
+                    modifier = Modifier.size(spacing.xxxl * 2)
                 )
                 Spacer(Modifier.width(spacing.l))
             }

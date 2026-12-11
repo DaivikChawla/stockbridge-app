@@ -40,6 +40,8 @@ import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.StepperShapes
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
+import com.teamterra.stockbridge.core.designsystem.component.paperFieldColors
+import com.teamterra.stockbridge.core.designsystem.component.paperStepperColors
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.feature.route.R
@@ -56,7 +58,7 @@ fun CountLine(item: VisitItem, n: Int, onCount: (Int) -> Unit, enabled: Boolean)
         Text(item.name, style = MaterialTheme.typography.titleMedium)
         item.batchCode?.let { LotCode(stringResource(R.string.rt_batch, it)) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedIconButton(shapes = StepperShapes, onClick = {
+            OutlinedIconButton(shapes = StepperShapes, colors = paperStepperColors(), onClick = {
                 onCount(n - 1)
             }, enabled = enabled && n > 0, modifier = Modifier.size(spacing.xxxl + spacing.l)) {
                 Icon(painterResource(DsR.drawable.sb_ic_remove), contentDescription = stringResource(R.string.rt_count_less))
@@ -78,7 +80,7 @@ fun CountLine(item: VisitItem, n: Int, onCount: (Int) -> Unit, enabled: Boolean)
                     color = if (n < item.qty) StockbridgeTheme.colors.munim else StockbridgeTheme.colors.inkSoft
                 )
             }
-            OutlinedIconButton(shapes = StepperShapes, onClick = {
+            OutlinedIconButton(shapes = StepperShapes, colors = paperStepperColors(), onClick = {
                 onCount(n + 1)
             }, enabled = enabled && n < item.qty, modifier = Modifier.size(spacing.xxxl + spacing.l)) {
                 Icon(painterResource(DsR.drawable.sb_ic_add), contentDescription = stringResource(R.string.rt_count_more))
@@ -156,6 +158,7 @@ fun WaitingForOwner(visit: Visit, ui: HandOverUi, enabled: Boolean, vm: HandOver
     )
     Text(stringResource(R.string.rt_waiting_body, visit.shopName), style = MaterialTheme.typography.bodyLarge)
     OutlinedTextField(
+        colors = paperFieldColors(),
         value = ui.code,
         onValueChange = vm::typeCode,
         label = { Text(stringResource(R.string.rt_code_label)) },
