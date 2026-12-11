@@ -45,3 +45,19 @@ object PaperMotion {
     const val UNFOLD_STAMP_DELAY_MS: Int = 160
     const val PRESS_MS: Int = 180
 }
+
+/**
+ * Glide, the page change in both apps (task 32c): a critically damped spring, the page under moving left by
+ * UNDER_SHIFT of the width under a scrim of SCRIM_ALPHA; tabs fade and scale instead; presses scale. Reduced motion:
+ * none of it.
+ */
+object GlideMotion {
+    const val DAMPING_RATIO: Float = 1f
+    const val STIFFNESS: Float = 270f
+    const val UNDER_SHIFT: Float = 0.28f
+    const val SCRIM_ALPHA: Float = 0.2f
+    const val TAB_FADE_MS: Int = 150
+    const val TAB_FROM_SCALE: Float = 0.985f
+    const val PRESS_SCALE: Float = 0.97f
+    const val PRESS_MS: Int = 140
+}
