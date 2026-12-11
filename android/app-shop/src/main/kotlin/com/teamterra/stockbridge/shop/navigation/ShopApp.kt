@@ -200,9 +200,8 @@ private class ShopPages(val nav: NavHostController) {
         if (tab != null && from != null) cameFromTab[id] = from else cameFromTab.remove(id)
         lastTab = tab
         if (id != jumpTo) jumpTo = null
-        // Only entries still on the stack are remembered.
-        val alive = nav.currentBackStack.value.map { it.id }.toSet()
-        cameFromTab.keys.retainAll(alive)
+        // One small entry per tab change; a handful of tabs a minute stays tiny for a day at the counter.
+        if (cameFromTab.size > MAX_REMEMBERED) cameFromTab.clear()
     }
 
     /** The tab this tab page was left from, when it arrived by a tab change; null otherwise. */
@@ -230,6 +229,8 @@ private class ShopPages(val nav: NavHostController) {
         if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack()
     }
 }
+
+private const val MAX_REMEMBERED = 200
 
 /** The tab this destination is, or null for a page that opens on top of the tabs. */
 private fun NavDestination.topLevel(): KClass<*>? = TopLevels.firstOrNull { top ->
