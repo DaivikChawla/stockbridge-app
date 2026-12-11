@@ -12,12 +12,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -141,7 +144,8 @@ fun KhataScreen(ui: KhataUi, actions: KhataActions, onBack: () -> Unit, openCust
             }
         }
     ) { padding ->
-        Column(Modifier.padding(padding).ledgerPaper()) {
+        val list = rememberLazyListState()
+        Column(Modifier.padding(padding).fillMaxSize().ledgerPaper(list)) {
             when (ui.load) {
                 KhataLoad.Loading -> LoadingState(Modifier.padding(spacing.gutter))
 
@@ -160,7 +164,7 @@ fun KhataScreen(ui: KhataUi, actions: KhataActions, onBack: () -> Unit, openCust
                         Modifier.padding(spacing.gutter)
                     )
 
-                KhataLoad.Ready -> KhataList(ui, openCustomer)
+                KhataLoad.Ready -> KhataList(ui, openCustomer, list)
             }
         }
     }
@@ -175,7 +179,7 @@ fun KhataScreen(ui: KhataUi, actions: KhataActions, onBack: () -> Unit, openCust
 }
 
 @Composable
-private fun KhataList(ui: KhataUi, openCustomer: (String) -> Unit) {
+private fun KhataList(ui: KhataUi, openCustomer: (String) -> Unit, list: LazyListState) {
     val spacing = StockbridgeTheme.spacing
     val book = ui.book ?: return
     val customers = KhataMath.customers(book)
@@ -188,6 +192,7 @@ private fun KhataList(ui: KhataUi, openCustomer: (String) -> Unit) {
         return
     }
     LazyColumn(
+        state = list,
         contentPadding = PaddingValues(start = spacing.xxl, end = spacing.gutter, top = spacing.l, bottom = spacing.xxxl + spacing.xxxl),
         verticalArrangement = Arrangement.spacedBy(spacing.xs)
     ) {
@@ -473,7 +478,8 @@ fun KhataCustomerScreen(ui: CustomerUi, actions: CustomerActions, onBack: () -> 
     val snackbar = remember { SnackbarHostState() }
     SaveSnack(ui.save, snackbar, actions::savedShown)
     Scaffold(topBar = { SbTopBar(ui.label, onBack = onBack) }, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
-        Column(Modifier.padding(padding).ledgerPaper()) {
+        val list = rememberLazyListState()
+        Column(Modifier.padding(padding).fillMaxSize().ledgerPaper(list)) {
             when (ui.load) {
                 KhataLoad.Loading -> LoadingState(Modifier.padding(spacing.gutter))
 
@@ -491,7 +497,7 @@ fun KhataCustomerScreen(ui: CustomerUi, actions: CustomerActions, onBack: () -> 
                         Modifier.padding(spacing.gutter)
                     )
 
-                KhataLoad.Ready -> CustomerLedger(ui, actions) { paying = true }
+                KhataLoad.Ready -> CustomerLedger(ui, actions, list) { paying = true }
             }
         }
     }
@@ -504,9 +510,10 @@ fun KhataCustomerScreen(ui: CustomerUi, actions: CustomerActions, onBack: () -> 
 }
 
 @Composable
-private fun CustomerLedger(ui: CustomerUi, actions: CustomerActions, onPaid: () -> Unit) {
+private fun CustomerLedger(ui: CustomerUi, actions: CustomerActions, list: LazyListState, onPaid: () -> Unit) {
     val spacing = StockbridgeTheme.spacing
     LazyColumn(
+        state = list,
         contentPadding = PaddingValues(start = spacing.xxl, end = spacing.gutter, top = spacing.l, bottom = spacing.xxl),
         verticalArrangement = Arrangement.spacedBy(spacing.xs)
     ) {

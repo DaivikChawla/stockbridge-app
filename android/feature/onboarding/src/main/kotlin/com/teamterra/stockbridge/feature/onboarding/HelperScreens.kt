@@ -89,9 +89,16 @@ fun HelperShopScreen(
 }
 
 @Composable
-fun HelperOwnerScreen(shopName: String, onYes: () -> Unit, onLater: () -> Unit, topLine: @Composable () -> Unit) {
+fun HelperOwnerScreen(
+    shopName: String,
+    onYes: () -> Unit,
+    onLater: () -> Unit,
+    topLine: @Composable () -> Unit,
+    onBack: (() -> Unit)? = null
+) {
     OnboardingPage(
         topLine = topLine,
+        onBack = onBack,
         buttons = {
             MainButton(stringResource(R.string.ob_helper_owner_yes), onYes)
             QuietButton(stringResource(R.string.ob_helper_owner_no), onLater)

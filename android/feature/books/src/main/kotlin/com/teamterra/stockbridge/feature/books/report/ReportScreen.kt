@@ -1,8 +1,10 @@
 package com.teamterra.stockbridge.feature.books.report
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -104,7 +107,8 @@ fun ReportScreen(ui: ReportUi, onBack: () -> Unit, openOffer: (String) -> Unit, 
         },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
-        Column(Modifier.padding(padding).ledgerPaper().verticalScroll(rememberScrollState())) {
+        val scroll = rememberScrollState()
+        Column(Modifier.padding(padding).fillMaxSize().ledgerPaper(scroll).verticalScroll(scroll)) {
             val pad = Modifier.padding(start = spacing.xxl, end = spacing.gutter, top = spacing.l, bottom = spacing.xxl)
             when {
                 ui.load == ReportLoad.OwnerOnly ->
@@ -352,13 +356,22 @@ private suspend fun share(context: Context, layer: GraphicsLayer, chooserTitle: 
             }
         }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.books.share", file)
+    context.startActivity(shareIntent(context, uri, chooserTitle))
+}
+
+/**
+ * The share sheet for the card at [uri]. The picture also goes as the intent's clip, with the read grant: the
+ * sheet shows it as a preview and the app chosen can read it on every Android version from 10 on (task 32b).
+ */
+internal fun shareIntent(context: Context, uri: Uri, chooserTitle: String): Intent {
     val send =
         Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newUri(context.contentResolver, chooserTitle, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-    context.startActivity(Intent.createChooser(send, chooserTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    return Intent.createChooser(send, chooserTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }
 
 private const val BAR_MAX = 0.7f

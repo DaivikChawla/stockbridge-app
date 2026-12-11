@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -39,12 +41,15 @@ import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
  * One onboarding step on the ledger page: the wordmark and "Step 2 of 4" (text, never numbered circles), an
  * optional line under it (the helper badge, the chosen language), the page's one job, and its buttons at the bottom
  * where the thumb is. The content scrolls above the buttons, so 200% font never hides a button.
+ * [onBack]: a back arrow at the top, for a step where going back undoes nothing saved. The step handles system back
+ * itself, the same way.
  */
 @Composable
 fun OnboardingPage(
     modifier: Modifier = Modifier,
     stepText: String? = null,
     topLine: @Composable () -> Unit = {},
+    onBack: (() -> Unit)? = null,
     onListen: (() -> Unit)? = null,
     buttons: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
@@ -54,14 +59,22 @@ fun OnboardingPage(
         // Text on the bare page takes the theme's on-background colour (ink on paper, paper on the carbon sheet).
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                val scroll = rememberScrollState()
                 Column(
                     Modifier
                         .weight(1f)
-                        .verticalScroll(rememberScrollState())
+                        .ledgerPaper(scroll)
+                        .verticalScroll(scroll)
                         .padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.l, bottom = spacing.l),
                     verticalArrangement = Arrangement.spacedBy(spacing.l)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onBack != null) {
+                            IconButton(onClick = onBack, modifier = Modifier.size(spacing.touchTarget).testTag("ob-back")) {
+                                Icon(painterResource(DsR.drawable.sb_ic_arrow_back), contentDescription = stringResource(R.string.ob_back))
+                            }
+                            Spacer(Modifier.width(spacing.xs))
+                        }
                         Wordmark(height = spacing.xl)
                         Spacer(Modifier.weight(1f))
                         if (stepText != null) {

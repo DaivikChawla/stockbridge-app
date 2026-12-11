@@ -53,7 +53,7 @@ class CounterOutcomesTest {
             reopened++
         }
 
-        override fun answerPayment(yes: Boolean) = Unit
+        override fun answerPayment(yes: Boolean, hash: String) = Unit
 
         override fun closeCash() = Unit
 

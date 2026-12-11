@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -57,8 +58,10 @@ fun HistoryRoute(onBack: () -> Unit, openDocument: (String) -> Unit, vm: History
 fun HistoryScreen(ui: HistoryUi, onBack: () -> Unit, openDocument: (String) -> Unit, onRetry: () -> Unit) {
     val spacing = StockbridgeTheme.spacing
     Scaffold(topBar = { SbTopBar(stringResource(R.string.requests_recent), onBack = onBack) }) { padding ->
+        val list = rememberLazyListState()
         LazyColumn(
-            Modifier.padding(padding).fillMaxSize().ledgerPaper(),
+            Modifier.padding(padding).fillMaxSize().ledgerPaper(list),
+            state = list,
             contentPadding = PaddingValues(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.m, bottom = spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(spacing.m)
         ) {

@@ -3,6 +3,7 @@ package com.teamterra.stockbridge.feature.counter
 import com.teamterra.stockbridge.core.data.consent.ConsentRecord
 import com.teamterra.stockbridge.core.data.consent.ConsentRepository
 import com.teamterra.stockbridge.core.data.consent.ConsentState
+import com.teamterra.stockbridge.core.data.onboarding.CounterMode
 import com.teamterra.stockbridge.core.data.outbox.Outbox
 import com.teamterra.stockbridge.core.data.outbox.OutboxDao
 import com.teamterra.stockbridge.core.data.outbox.OutboxEntity
@@ -23,15 +24,19 @@ import com.teamterra.stockbridge.core.testing.testSession
 import com.teamterra.stockbridge.feature.counter.data.AlertTicket
 import com.teamterra.stockbridge.feature.counter.data.CheckedAlert
 import com.teamterra.stockbridge.feature.counter.data.CounterApi
+import com.teamterra.stockbridge.feature.counter.data.CounterEvent
 import com.teamterra.stockbridge.feature.counter.data.CounterProblem
 import com.teamterra.stockbridge.feature.counter.data.CounterRepository
+import com.teamterra.stockbridge.feature.counter.data.CounterRules
 import com.teamterra.stockbridge.feature.counter.data.Gate
 import com.teamterra.stockbridge.feature.counter.data.ManualClose
 import com.teamterra.stockbridge.feature.counter.data.ManualDraft
 import com.teamterra.stockbridge.feature.counter.data.ManualPayment
 import com.teamterra.stockbridge.feature.counter.data.ManualSave
 import com.teamterra.stockbridge.feature.counter.data.Outcome
+import com.teamterra.stockbridge.feature.counter.speech.ListenStatus
 import com.teamterra.stockbridge.feature.counter.speech.StopReason
+import com.teamterra.stockbridge.feature.counter.ui.shouldAutoStart
 import com.teamterra.stockbridge.feature.counter.upi.UpiApp
 import com.teamterra.stockbridge.feature.counter.upi.UpiCredit
 import io.ktor.client.HttpClient
@@ -82,13 +87,15 @@ class CounterRepositoryTest {
 
         override suspend fun update(id: Long, state: OutboxState, attempts: Int, errorCode: String?, now: Long) = Unit
 
-        override suspend fun finish(id: Long, state: OutboxState, attempts: Int, errorCode: String?, now: Long) = Unit
+        override suspend fun finish(id: Long, state: OutboxState, attempts: Int, errorCode: String?, body: String, now: Long) = Unit
 
         override fun observe(scopeKind: String, scopeId: String, baseUrl: String, userId: String): Flow<List<OutboxEntity>> = rows
 
         override fun pendingCount(baseUrl: String, userId: String): Flow<Int> = rows.map { it.size }
 
         override suspend fun pendingFor(baseUrl: String, userId: String, path: String): OutboxEntity? = null
+
+        override suspend fun deleteRefused(id: Long) = Unit
 
         override suspend fun deleteSentBefore(before: Long) = Unit
     }
@@ -171,6 +178,8 @@ class CounterRepositoryTest {
         install(ContentNegotiation) { json(StockbridgeJson) }
     }
 
+    private val mode = MutableStateFlow(CounterMode.Auto)
+
     private fun TestScope.repository(consents: ConsentRepository = Consents(live = true)): CounterRepository {
         val client = client()
         val outbox =
@@ -184,7 +193,8 @@ class CounterRepositoryTest {
             backgroundScope,
             MutableSharedFlow<EventOut>(),
             { Locale.EN },
-            clock = { testScheduler.currentTime }
+            clock = { testScheduler.currentTime },
+            mode = mode
         )
     }
 
@@ -195,6 +205,9 @@ class CounterRepositoryTest {
     }
 
     private val ticket = requireNotNull(AlertTicket.of(testSession(base)))
+
+    /** Past the held payment's last retry: retries run every 5 s, the last one starting inside the 30 s window. */
+    private val heldRetriesDoneMs = 10_000L
 
     private val gpay = UpiCredit(31300, UpiApp.GooglePay, verified = true)
 
@@ -281,6 +294,169 @@ class CounterRepositoryTest {
         repo.answerUnverified(true)
         runCurrent()
         assertEquals(1, requests.count { it.url.encodedPath == "/v1/payments/notification" })
+    }
+
+    /** Issue #56 (consent): whatever stopped the old login's counter, the next login's mic waits for its own Start. */
+    @Test
+    fun aNewLoginNeverInheritsAStopThatRestartsByItself() = runTest {
+        val repo = repository()
+        runCurrent()
+        repo.listen.value = ListenStatus.Stopped(StopReason.NoConsent)
+        tokens.save(testSession(base).copy(sessionId = "login-2"))
+        runCurrent()
+        assertEquals(ListenStatus.Off, repo.listen.value)
+        assertFalse(shouldAutoStart(resumed = true, canListen = true, stoppedByOwner = false, listen = repo.listen.value))
+    }
+
+    @Test
+    fun comingBackFromManualNeedsTheOwnersStart() = runTest {
+        val repo = repository()
+        runCurrent()
+        repo.listen.value = ListenStatus.Stopped(StopReason.NoConsent)
+        mode.value = CounterMode.Manual // Settings does this when the microphone consent is turned off
+        runCurrent()
+        mode.value = CounterMode.Auto
+        runCurrent()
+        assertFalse(shouldAutoStart(resumed = true, canListen = true, stoppedByOwner = false, listen = repo.listen.value))
+    }
+
+    /** The server's no can land after the switch to Manual: it must not wait there for the consent to come back. */
+    @Test
+    fun aStopThatLandsInManualIsJustOff() = runTest {
+        val repo = repository()
+        runCurrent()
+        mode.value = CounterMode.Manual
+        runCurrent()
+        repo.listenEnded(ListenStatus.Stopped(StopReason.NoConsent))
+        assertEquals(ListenStatus.Off, repo.listen.value)
+        mode.value = CounterMode.Auto
+        runCurrent()
+        repo.listenEnded(ListenStatus.Stopped(StopReason.NoConsent))
+        assertEquals("still Auto: the owner is told why", ListenStatus.Stopped(StopReason.NoConsent), repo.listen.value)
+    }
+
+    @Test
+    fun aNoForTheLastLoginIsASignOutForTheNext() = runTest {
+        val consents = Consents(live = false)
+        val repo = repository(consents)
+        runCurrent()
+        consents.during = { tokens.save(testSession(base).copy(sessionId = "login-2")) }
+        assertEquals(StopReason.SignedOut, repo.micStartBlocker(hasPermission = true))
+    }
+
+    @Test
+    fun aCounterStillListeningIsNotTouchedByTheReset() = runTest {
+        val repo = repository()
+        runCurrent()
+        repo.listen.value = ListenStatus.Starting
+        mode.value = CounterMode.Manual
+        runCurrent()
+        assertEquals("the service ends it, as Off", ListenStatus.Starting, repo.listen.value)
+    }
+
+    /** Issue #56 (money): both alerts reach the server, one Yes each, and a double tap answers only the one on screen. */
+    @Test
+    fun twoUnverifiedAlertsEachNeedTheirOwnYes() = runTest {
+        val repo = repository()
+        runCurrent()
+        requests.clear()
+        repo.onAlert(UpiCredit(24000, UpiApp.PhonePe), 0, "hash-one-one-one-one", ticket)
+        repo.onAlert(UpiCredit(9000, UpiApp.Paytm), 0, "hash-two-two-two-two", ticket)
+        repo.answerUnverified(true, "hash-one-one-one-one")
+        repo.answerUnverified(true, "hash-one-one-one-one")
+        runCurrent()
+        assertEquals(1, requests.count { it.url.encodedPath == "/v1/payments/notification" })
+        assertEquals("hash-two-two-two-two", repo.state.value.unverified?.hash)
+    }
+
+    @Test
+    fun anOvertakenAlertsYesGoesToManualAndIsNeverPosted() = runTest {
+        val repo = repository()
+        runCurrent()
+        answer = { respondJson("""{"status":"waiting","payment_id":"p1","amount_paise":31300,"upi_app":"gpay"}""") }
+        repo.onAlert(UpiCredit(24000, UpiApp.PhonePe), 0, "hash-one-one-one-one", ticket)
+        repo.onAlert(gpay, 1_000, "hash-cccccccccccccccc", ticket)
+        runCurrent()
+        assertEquals("still asked", "hash-one-one-one-one", repo.state.value.unverified?.hash)
+        requests.clear()
+        repo.answerUnverified(true, "hash-one-one-one-one")
+        runCurrent()
+        assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" })
+        assertEquals("hash-one-one-one-one", repo.state.value.handoff?.hash)
+        assertEquals("p1", repo.state.value.payment?.paymentId)
+    }
+
+    /** #80 review (money): Manual takes the payment whose button opened it, never another one waiting too. */
+    @Test
+    fun manualTakesThePaymentWhoseButtonOpenedIt() = runTest {
+        val repo = repository()
+        runCurrent()
+        val older = ManualPayment.Late(31300, UpiApp.PhonePe, "hash-older-older-old", 0, ticket)
+        repo.dispatch(CounterEvent.HandedToManual(older))
+        repo.dispatch(CounterEvent.PaymentPosted(Samples.view(hash = "hash-current-current"), Samples.payment("waiting", id = "p-current")))
+        // "Enter by hand" on the payment on screen: the same amount, but not the hand-off.
+        repo.pickForManual("hash-current-current")
+        assertNull(repo.claimHandoff("draft-1"))
+        assertEquals("p-current", (repo.paymentForManual() as ManualPayment.Waiting).paymentId)
+        // "Add items" on the hand-off: that one, not the payment on screen.
+        repo.pickForManual("hash-older-older-old")
+        assertEquals(older, repo.claimHandoff("draft-2"))
+    }
+
+    /** #80 review (money): offline, a payment that heard nothing in its 30 s goes to Manual, never lost or sent bare. */
+    @Test
+    fun anOfflinePaymentThatHeardNothingWaitsForItsItems() = runTest {
+        val repo = repository()
+        runCurrent()
+        offline = true
+        repo.onAlert(gpay, testScheduler.currentTime, "hash-uuuuuuuuuuuuuuuu", ticket)
+        runCurrent()
+        // While the window's last retry (every 5 s, the last one starting inside the 30 s) may still send it, it waits.
+        advanceTimeBy(CounterRules.WORDS_AFTER_PAYMENT_MS + 1_000)
+        runCurrent()
+        assertNull("a retry may still send it", repo.state.value.handoff)
+        // Once that retry has failed too, it is handed over: never left unsent on the phone.
+        advanceTimeBy(heldRetriesDoneMs)
+        runCurrent()
+        assertEquals("hash-uuuuuuuuuuuuuuuu", repo.state.value.handoff?.hash)
+        assertTrue("never queued as a bare payment", dao.rows.value.none { it.path.endsWith("/payments/notification") })
+        // Manual takes it as a late payment: saved with its own items, online, under this login.
+        assertEquals(31300L, repo.claimHandoff("draft-1")?.amountPaise)
+    }
+
+    @Test
+    fun anOfflinePaymentPairedWithItsWordsIsNotHandedOverToo() = runTest {
+        val repo = repository()
+        runCurrent()
+        offline = true
+        repo.onFinal("one Bournvita, one Tata salt, forty rupees of biscuits", "dv-1")
+        runCurrent()
+        repo.onAlert(gpay, testScheduler.currentTime, "hash-vvvvvvvvvvvvvvvv", ticket)
+        runCurrent()
+        advanceTimeBy(CounterRules.WORDS_AFTER_PAYMENT_MS + 1_000 + heldRetriesDoneMs)
+        runCurrent()
+        assertEquals(1, dao.rows.value.size)
+        assertNull(repo.state.value.handoff)
+    }
+
+    /** Task 32b: the phone reads its question aloud while Auto listens (beat F2). */
+    @Test
+    fun thePhonesOwnQuestionIsNotSentAsACustomersWords() = runTest {
+        val repo = repository()
+        runCurrent()
+        requests.clear()
+        repo.onSpoken("Which Bournvita? Tap the pack you sold.")
+        repo.onFinal("which Bournvita tap the pack you sold", "dv-echo")
+        runCurrent()
+        assertTrue(requests.none { it.url.encodedPath.endsWith("/heard") })
+        assertTrue(repo.state.value.words.isEmpty())
+        // A customer talking over it, a short answer, and the same words later are all still heard.
+        repo.onFinal("tap the pack you sold two Maggi one Parle-G please", "dv-2")
+        repo.onFinal("Bournvita", "dv-3")
+        advanceTimeBy(15_000)
+        repo.onFinal("which Bournvita tap the pack you sold", "dv-4")
+        runCurrent()
+        assertEquals(3, requests.count { it.url.encodedPath.endsWith("/heard") })
     }
 
     @Test
@@ -449,7 +625,7 @@ class CounterRepositoryTest {
         runCurrent()
         // Task 21: a late alert is never posted as a payment (the server would match it on arrival); Manual takes it.
         assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" })
-        assertTrue(repo.state.value.outcome is Outcome.HandOff)
+        assertEquals("hash-llllllllllllllll", repo.state.value.handoff?.hash)
         assertNull("a late alert is never offered as an ordinary payment", repo.paymentForManual())
         assertTrue(repo.claimHandoff("draft-1") is ManualPayment.Late)
     }

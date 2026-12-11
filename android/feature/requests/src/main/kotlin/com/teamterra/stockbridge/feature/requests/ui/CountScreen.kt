@@ -205,12 +205,13 @@ fun CountScreen(
     val spacing = StockbridgeTheme.spacing
     var refuse by rememberSaveable { mutableStateOf<String?>(null) }
     Scaffold(topBar = { SbTopBar(stringResource(R.string.count_title), onBack = onBack) }) { padding ->
+        val scroll = rememberScrollState()
         Column(
             Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .ledgerPaper()
-                .verticalScroll(rememberScrollState())
+                .ledgerPaper(scroll)
+                .verticalScroll(scroll)
                 .padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.m, bottom = spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(spacing.m)
         ) {

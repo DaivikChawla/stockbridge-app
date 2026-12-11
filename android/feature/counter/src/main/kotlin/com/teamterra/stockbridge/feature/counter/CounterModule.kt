@@ -3,6 +3,8 @@ package com.teamterra.stockbridge.feature.counter
 import android.content.Context
 import com.teamterra.stockbridge.core.data.consent.ConsentRepository
 import com.teamterra.stockbridge.core.data.di.ApplicationScope
+import com.teamterra.stockbridge.core.data.onboarding.CounterMode
+import com.teamterra.stockbridge.core.data.onboarding.OnboardingStore
 import com.teamterra.stockbridge.core.data.outbox.Outbox
 import com.teamterra.stockbridge.core.data.realtime.RealtimeRepository
 import com.teamterra.stockbridge.core.model.api.Locale
@@ -27,6 +29,8 @@ import io.ktor.client.HttpClient
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 
 /** Builds the counter's speech engines for the current language and shop. */
 class SpeechEngines
@@ -71,6 +75,7 @@ object CounterModule {
         consents: ConsentRepository,
         outbox: Outbox,
         realtime: RealtimeRepository,
+        onboarding: OnboardingStore,
         @ApplicationScope scope: CoroutineScope
     ): CounterRepository = CounterRepository(
         api = api,
@@ -80,6 +85,8 @@ object CounterModule {
         outbox = outbox,
         scope = scope,
         events = realtime.events,
-        locale = { if (AppLanguage.current() == AppLanguage.Hindi) Locale.HI else Locale.EN }
+        locale = { if (AppLanguage.current() == AppLanguage.Hindi) Locale.HI else Locale.EN },
+        // A preferences read that fails must not end the app (#80 review): the counter is then in Manual.
+        mode = onboarding.prefs.map { it.counterMode }.catch { emit(CounterMode.Manual) }
     )
 }

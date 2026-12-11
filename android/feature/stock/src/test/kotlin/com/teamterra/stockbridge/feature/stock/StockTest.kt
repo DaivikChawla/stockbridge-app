@@ -194,7 +194,7 @@ class StockRepositoryTest {
             rows.value = rows.value.map { if (it.id == id) it.copy(state = state) else it }
         }
 
-        override suspend fun finish(id: Long, state: OutboxState, attempts: Int, errorCode: String?, now: Long) =
+        override suspend fun finish(id: Long, state: OutboxState, attempts: Int, errorCode: String?, body: String, now: Long) =
             update(id, state, attempts, errorCode, now)
 
         override fun observe(scopeKind: String, scopeId: String, baseUrl: String, userId: String): Flow<List<OutboxEntity>> =
@@ -206,6 +206,8 @@ class StockRepositoryTest {
             it.path ==
                 path
         }
+
+        override suspend fun deleteRefused(id: Long) = Unit
 
         override suspend fun deleteSentBefore(before: Long) = Unit
     }

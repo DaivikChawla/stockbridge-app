@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -118,8 +119,10 @@ fun InboxScreen(
             }
         }
     ) { padding ->
+        val list = rememberLazyListState()
         LazyColumn(
-            Modifier.padding(padding).fillMaxSize().ledgerPaper(),
+            Modifier.padding(padding).fillMaxSize().ledgerPaper(list),
+            state = list,
             contentPadding = PaddingValues(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.m, bottom = spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(spacing.m)
         ) {

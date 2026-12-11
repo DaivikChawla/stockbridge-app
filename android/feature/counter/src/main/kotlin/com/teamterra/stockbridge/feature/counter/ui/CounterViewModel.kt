@@ -6,6 +6,10 @@ import com.teamterra.stockbridge.core.data.consent.ConsentRepository
 import com.teamterra.stockbridge.core.data.onboarding.CounterMode
 import com.teamterra.stockbridge.core.data.onboarding.OnboardingStore
 import com.teamterra.stockbridge.core.data.outbox.Outbox
+import com.teamterra.stockbridge.core.data.outbox.OutboxEntity
+import com.teamterra.stockbridge.core.data.outbox.OutboxKind
+import com.teamterra.stockbridge.core.data.outbox.OutboxScope
+import com.teamterra.stockbridge.core.data.outbox.OutboxState
 import com.teamterra.stockbridge.core.data.settings.SettingsRepository
 import com.teamterra.stockbridge.core.model.api.DemoLineOut
 import com.teamterra.stockbridge.core.model.api.SaleOut
@@ -19,11 +23,14 @@ import com.teamterra.stockbridge.feature.counter.data.suggestMode
 import com.teamterra.stockbridge.feature.counter.speech.ListenStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -48,6 +55,8 @@ data class CounterUi(
     val alertsConsent: Boolean = false,
     val demo: Boolean = false,
     val waitingToSend: Int = 0,
+    /** Bills the server refused for good, waiting in Bills for the owner to see them (task 32b). */
+    val notSaved: Int = 0,
     /** The owner pressed Stop (here or in the drawer): listening waits for their Start. */
     val stoppedByOwner: Boolean = false,
     /** The other mode may suit the shop better today (task 21). */
@@ -65,7 +74,8 @@ interface CounterActions {
 
     fun reopen()
 
-    fun answerPayment(yes: Boolean)
+    /** [hash]: the alert that was on screen for this tap. */
+    fun answerPayment(yes: Boolean, hash: String)
 
     fun closeCash()
 
@@ -88,8 +98,25 @@ interface CounterActions {
 
     /** "Not today" on the mode hint. */
     fun dismissHint() = Unit
+
+    /** The question is being read aloud: Auto must not take the phone's own voice for a customer's. */
+    fun onSpoken(question: String) = Unit
+
+    /** The owner gives up a payment waiting for its items (they are told how to add that bill by hand). */
+    fun dropHandoff(hash: String) = Unit
+
+    /** The payment whose button is opening Manual: Manual takes that one. */
+    fun pickForManual(hash: String) = Unit
 }
 
+/**
+ * A bill that will never be sent and kept its items: the owner is told on the Counter until they have seen it in
+ * Bills. Rows refused before task 32b kept nothing, so there is nothing to show for them.
+ */
+private fun isRefusedBill(row: OutboxEntity) =
+    row.kind == OutboxKind.Sale && (row.state == OutboxState.Failed || row.state == OutboxState.Rejected) && row.bodyJson.isNotBlank()
+
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class CounterViewModel
 @Inject
@@ -108,6 +135,11 @@ constructor(
             CounterUi(s, shop, listen, p.counterMode, c.loaded, c.micAllowed, c.alertsAllowed)
         }
 
+    private val notSaved =
+        repository.state.map { it.shopId }.distinctUntilChanged().flatMapLatest { shop ->
+            if (shop == null) flowOf(0) else outbox.observe(OutboxScope.shop(shop)).map { rows -> rows.count(::isRefusedBill) }
+        }
+
     private val bills = MutableStateFlow<List<SaleOut>>(emptyList())
     private val dismissed = MutableStateFlow(false)
     private val demoLines = MutableStateFlow<DemoLines>(DemoLines.Loading)
@@ -120,9 +152,10 @@ constructor(
                     it.demoMode
                 },
                 outbox.pendingCount,
-                repository.stoppedByOwner
-            ) { u, demo, pending, stopped ->
-                u.copy(demo = demo, waitingToSend = pending, stoppedByOwner = stopped)
+                repository.stoppedByOwner,
+                notSaved
+            ) { u, demo, pending, stopped, refused ->
+                u.copy(demo = demo, waitingToSend = pending, stoppedByOwner = stopped, notSaved = refused)
             },
             bills,
             dismissed,
@@ -159,7 +192,13 @@ constructor(
 
     override fun reopen() = repository.reopen()
 
-    override fun answerPayment(yes: Boolean) = repository.answerUnverified(yes)
+    override fun answerPayment(yes: Boolean, hash: String) = repository.answerUnverified(yes, hash)
+
+    override fun onSpoken(question: String) = repository.onSpoken(question)
+
+    override fun dropHandoff(hash: String) = repository.dropHandoff(hash)
+
+    override fun pickForManual(hash: String) = repository.pickForManual(hash)
 
     override fun closeCash() = repository.closeCash()
 

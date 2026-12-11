@@ -11,6 +11,10 @@
     </plurals>
     <string name="bills_need_you">%1$d में आपकी ज़रूरत</string>
     <string name="bills_no_items">अभी कोई सामान नहीं</string>
+    <string name="bills_items_not_kept">बोला हुआ सामान, फ़ोन पर नहीं रखा गया</string>
+    <string name="bills_refused_payment">यह भुगतान पहले से दूसरे बिल पर है, इसलिए यह बिल नहीं जुड़ा। देख लें कि उस बिल में सारा सामान है।</string>
+    <string name="bills_refused_other">सर्वर ने यह बिल नहीं लिया। यह इस सूची में न हो तो मैनुअल में फिर जोड़ें।</string>
+    <string name="bills_refused_done">ठीक है</string>
     <string name="bills_time_source">%1$s · %2$s</string>
     <string name="bills_src_upi">UPI</string>
     <string name="bills_src_cash">नकद</string>

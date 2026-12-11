@@ -16,6 +16,30 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-12 00:50 · p32b Android fixes (review findings A1 to A6, phone findings B1 to B6) · Daivik's Mac (Claude Code, autopilot runner)
+**Branch / PR:** p32b-android-fixes · #80
+**Done:**
+- **Money (A3, A4):**
+  - Unanswered PhonePe, Paytm and BHIM alerts wait in a list until the owner answers each one. An alert overtaken by the next payment, or by words past its 30 s window, goes to Manual on Yes.
+  - A hidden Manual takes no payment.
+  - An offline bill refused with `payment_used` now fails for good. It keeps its items and amount and shows in Bills, with why and a Done button. The Counter tells the owner.
+  - Offline, the next customer's payment no longer stays under a queued bill (found by the plan review).
+- **Consent (A2):** Manual, sign-out, another shop, or a no landing in Manual or while Paused ends as Off or SignedOut. The mic never opens again without the owner's Start.
+- **Crash (A1):** a dropped or closed speech socket hands over to the phone's recognizer.
+- **A5:** hold to talk falls back on errors 12 and 13.
+- **A6:** the phone's own question is not taken as heard words.
+- **B1 to B6:** back arrows in sign-in, centred answer chips, ledger lines that scroll (`ledgerPaper(ScrollState)` and `ledgerPaper(LazyListState)`), the delivery menu anchor, the app's own ground behind both apps (the grey flash), and share `ClipData`.
+- The new-day card says what a No does after ADR-038.
+- No transition or animation changed.
+**Not done / next step:**
+- Glide page motion is task 32c, branch `p32c-glide`, stacked on this branch. The test apps are built from that branch, so one install covers both.
+- Follow-up: hold several "nothing heard" payments on the counter (plan review point 2).
+**Decisions:** none new.
+**Gates:** android CI run 48854457434 ✓ (spotlessCheck, lint, testDebugUnitTest with 333 tests, assembleDebug; Text() grep clean; no SDK on this Mac) · backend and web: untouched · reviewed: Codex out of quota, Gemini empty, fresh reviewer subagent for the plan and the diff (`docs/reviews/2026-12-11-p32b-plan-decision.md`, `2026-12-12-p32b-pr-decision.md`). Unit-test tasks now have an 8 minute limit (the first run hung until GitHub cancelled it).
+**Blockers / questions for Daivik:** HUMAN (Amogh, phone): the 14-line checklist in #80.
+
+---
+
 ## 2026-12-12 01:30 · p32a QA and performance, backend and web · Daivik's Mac (Claude Code, autopilot runner)
 **Branch / PR:** p32-qa-backend-web · #79
 **Done:**

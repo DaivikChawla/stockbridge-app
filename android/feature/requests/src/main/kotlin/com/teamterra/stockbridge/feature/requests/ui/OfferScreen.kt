@@ -141,12 +141,13 @@ fun OfferScreen(ui: OfferUi, result: AnswerResult?, actions: OfferActions) {
             }
         }
     ) { padding ->
+        val scroll = rememberScrollState()
         Column(
             Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .ledgerPaper()
-                .verticalScroll(rememberScrollState())
+                .ledgerPaper(scroll)
+                .verticalScroll(scroll)
                 .padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.m, bottom = spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(spacing.l)
         ) {

@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,11 +65,12 @@ fun OneTapQuestion(
     modifier: Modifier = Modifier,
     onLater: (() -> Unit)? = null,
     laterLabel: String = stringResource(R.string.onetap_later),
-    undoSeconds: Int = UNDO_SECONDS
+    undoSeconds: Int = UNDO_SECONDS,
+    onSpoken: (String) -> Unit = {}
 ) {
     val spacing = StockbridgeTheme.spacing
     val haptics = LocalHapticFeedback.current
-    SpeakOnce(question)
+    SpeakOnce(question, onSpoken)
     Column(modifier.testTag("one-tap"), verticalArrangement = Arrangement.spacedBy(spacing.s)) {
         RedHand(question)
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(spacing.s)) {
@@ -159,12 +161,21 @@ fun ListenButton(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Reads [text] aloud once when it first shows (and again if it changes). Silent in previews and tests. */
+/**
+ * Reads [text] aloud once when it first shows (and again if it changes). Silent in previews and tests. [onSpoken] is
+ * told as it starts, for a screen whose mic may be open.
+ */
 @Composable
-fun SpeakOnce(text: String) {
+fun SpeakOnce(text: String, onSpoken: (String) -> Unit = {}) {
     val (speaker, ready) = rememberSpeaker()
     val tag = languageTag()
-    LaunchedEffect(text, ready) { if (ready) speaker.speak(text, tag) }
+    val told by rememberUpdatedState(onSpoken)
+    LaunchedEffect(text, ready) {
+        if (ready) {
+            told(text)
+            speaker.speak(text, tag)
+        }
+    }
 }
 
 /** The voice follows the app's language: Hindi or Indian English. */

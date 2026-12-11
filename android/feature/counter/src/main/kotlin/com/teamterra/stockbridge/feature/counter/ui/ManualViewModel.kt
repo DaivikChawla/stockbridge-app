@@ -42,6 +42,9 @@ sealed interface ManualStep {
     data class Done(val result: ManualSave) : ManualStep
 }
 
+/** The bill can still change: it is not on its way to the server, and not done. */
+private val ManualStep.open: Boolean get() = this == ManualStep.Building || this == ManualStep.CashConfirm
+
 /** Everything Manual shows. */
 data class ManualUi(
     val draft: ManualDraft = ManualDraft(id = ""),
@@ -109,6 +112,9 @@ constructor(
     ManualActions {
     private val local = MutableStateFlow(ManualUi(draft = newDraft(claim = true)))
     private var hasMic = false
+
+    /** Whether this Manual is on screen. Hidden, it takes no payment: Auto may be running (issue #56, money). */
+    private var shown = true
     private var undoJob: Job? = null
 
     private val mic =
@@ -133,24 +139,62 @@ constructor(
 
     init {
         viewModelScope.launch { repository.loadTopItems() }
-        // A payment that arrives while the bill is being made (Auto is off in Manual, so nothing else takes it).
-        viewModelScope.launch {
-            repository.state.collect {
-                // A late alert only for the draft it is bound to (claimed here, or by this draft before); a waiting
-                // payment for any open draft without one.
-                val draftId = local.value.draft.id
-                val offered = repository.claimHandoff(draftId) ?: repository.paymentForManual() ?: return@collect
-                local.update { u ->
-                    if (u.draft.payment == null &&
-                        u.step == ManualStep.Building
-                    ) {
-                        u.copy(draft = u.draft.copy(payment = offered))
-                    } else {
-                        u
-                    }
-                }
-            }
+        // A payment that arrives while the bill is being made, for the Manual on screen only.
+        viewModelScope.launch { repository.state.collect { if (shown) takeOffered() else dropBilled() } }
+    }
+
+    /**
+     * Told by the screen as it comes and goes. This ViewModel outlives its screen: in the Counter tab it stays while
+     * Auto is on, and a payment it took then would sit on the next Manual bill.
+     * - Hidden: a payment waiting on an empty bill is let go, and so is a late alert, so the counter's "Add items" can
+     *   open it in its own Manual. A bill with items keeps a waiting payment, unless the counter bills it meanwhile.
+     * - Shown again: whatever is still open is offered, as when Manual first opens. A late alert nobody else took comes
+     *   back to this bill.
+     */
+    fun shown(on: Boolean) {
+        if (shown == on) return
+        shown = on
+        if (on) {
+            dropBilled()
+            takeOffered()
+        } else {
+            // One mic owner: Manual's "Say items" never stays open behind another screen or Auto.
+            mic.close()
+            changePayment { d -> d.payment.takeUnless { it is ManualPayment.Waiting && d.isEmpty } }
+            releaseLate()
         }
+    }
+
+    /**
+     * A late alert only for the draft it is bound to (claimed here, or by this draft before); a waiting payment for an
+     * open draft without one. Only while the owner is choosing the items: a bill being closed as cash, saved or done
+     * never takes one it can't use, so the next bill can.
+     */
+    private fun takeOffered() {
+        val now = local.value
+        if (now.draft.payment != null || now.step != ManualStep.Building) return
+        val offered = repository.claimHandoff(now.draft.id) ?: repository.paymentForManual() ?: return
+        changePayment { it.payment ?: offered }
+    }
+
+    private fun releaseLate() {
+        val now = local.value
+        val late = now.draft.payment as? ManualPayment.Late ?: return
+        if (!now.step.open) return
+        changePayment { d -> d.payment.takeUnless { it == late } }
+        repository.releaseHandoff(late.hash, now.draft.id)
+    }
+
+    /** The counter made a bill for this draft's payment while Manual was away: it is no longer this bill's. */
+    private fun dropBilled() {
+        val s = repository.state.value
+        if (s.sale == null && s.queued == null) return
+        changePayment { d -> d.payment.takeUnless { it is ManualPayment.Waiting && it.paymentId == s.payment?.paymentId } }
+    }
+
+    /** Only while the bill is open: never under a save on its way, or a bill already done. */
+    private fun changePayment(next: (ManualDraft) -> ManualPayment?) = local.update { u ->
+        if (u.step.open) u.copy(draft = u.draft.copy(payment = next(u.draft))) else u
     }
 
     private fun edit(change: (ManualDraft) -> ManualDraft) = local.update {
@@ -224,7 +268,10 @@ constructor(
         save(ManualClose.Cash(total, khataLabel))
     }
 
-    override fun backToItems() = local.update { it.copy(step = ManualStep.Building) }
+    override fun backToItems() {
+        local.update { it.copy(step = ManualStep.Building) }
+        if (shown) takeOffered()
+    }
 
     /** The next customer: a new, empty bill. */
     override fun next() {
@@ -232,6 +279,8 @@ constructor(
         abandonLate()
         // A new customer: never the late alert of the bill before (it was used, or is dropped now).
         local.update { ManualUi(draft = newDraft(claim = false)) }
+        // Another late alert the owner said yes to while that bill was on screen is this bill's, if no bill has it.
+        if (shown) takeOffered()
     }
 
     override fun holdStart(hasPermission: Boolean) {

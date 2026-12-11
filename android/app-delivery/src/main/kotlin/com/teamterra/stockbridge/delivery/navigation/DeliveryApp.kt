@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -110,16 +111,24 @@ private fun DeliveryNav(shell: ShellViewModel, route: RouteViewModel) {
 @Composable
 private fun OverflowMenu(open: (Any) -> Unit, onSignOut: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    IconButton(onClick = { menu = true }) {
-        Icon(painterResource(DsR.drawable.sb_ic_more_vert), contentDescription = stringResource(R.string.more))
+    // The menu opens from its button only when they share a parent: on its own it was placed at the screen's left edge.
+    Box {
+        IconButton(onClick = { menu = true }) {
+            Icon(painterResource(DsR.drawable.sb_ic_more_vert), contentDescription = stringResource(R.string.more))
+        }
+        OverflowItems(menu, { menu = false }, open, onSignOut)
     }
-    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+}
+
+@Composable
+private fun OverflowItems(menu: Boolean, close: () -> Unit, open: (Any) -> Unit, onSignOut: () -> Unit) {
+    DropdownMenu(expanded = menu, onDismissRequest = close) {
         DropdownMenuItem(text = { Text(stringResource(R.string.dest_settings)) }, onClick = {
-            menu = false
+            close()
             open(Settings)
         })
         DropdownMenuItem(text = { Text(stringResource(R.string.sign_out)) }, onClick = {
-            menu = false
+            close()
             onSignOut()
         })
     }

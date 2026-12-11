@@ -2,6 +2,7 @@
 
 package com.teamterra.stockbridge.feature.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -172,7 +173,9 @@ fun SignInScreen(
     onVerify: (String) -> Unit,
     onChangeNumber: () -> Unit,
     topLine: @Composable () -> Unit = {},
-    body: String? = null
+    body: String? = null,
+    /** Back from the phone number page (the shop app's language step); null where there is nothing before it. */
+    onBack: (() -> Unit)? = null
 ) {
     var phone by rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
     var code by rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
@@ -185,8 +188,12 @@ fun SignInScreen(
     val phase = ui.phase
     val codePhase = phase as? SignInPhase.EnterCode ?: (phase as? SignInPhase.Verifying)?.request
     val busy = phase is SignInPhase.Sending || phase is SignInPhase.Verifying
+    // Back from the code goes to the number (nothing is saved yet); never while a code is being sent or checked.
+    val back = if (codePhase != null) onChangeNumber else onBack
+    BackHandler(enabled = back != null) { if (!busy) back?.invoke() }
     OnboardingPage(
         topLine = topLine,
+        onBack = back?.takeUnless { busy },
         buttons = {
             if (codePhase == null) {
                 MainButton(stringResource(R.string.ob_signin_send), {
@@ -541,10 +548,12 @@ fun MessageScreen(
     body: String,
     primary: Pair<String, () -> Unit>,
     secondary: Pair<String, () -> Unit>? = null,
-    topLine: @Composable () -> Unit = {}
+    topLine: @Composable () -> Unit = {},
+    onBack: (() -> Unit)? = null
 ) {
     OnboardingPage(
         topLine = topLine,
+        onBack = onBack,
         buttons = {
             MainButton(primary.first, primary.second)
             secondary?.let { QuietButton(it.first, it.second) }

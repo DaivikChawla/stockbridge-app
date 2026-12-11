@@ -107,6 +107,9 @@ class Outbox(
     /** The waiting row [session] already has for [path], so one answer is never queued twice. */
     suspend fun pendingFor(session: StoredSession, path: String): OutboxEntity? = dao.pendingFor(session.baseUrl, session.userId, path)
 
+    /** The owner has seen a bill that could not be saved: it leaves the phone. */
+    suspend fun dismiss(id: Long) = dao.deleteRefused(id)
+
     /** Tries to send now; if anything is left, schedules the background worker (also called at app start). */
     fun flushNow() {
         scope.launch {

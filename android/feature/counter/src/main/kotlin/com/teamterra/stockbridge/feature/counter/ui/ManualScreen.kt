@@ -68,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.AmountText
@@ -110,6 +111,10 @@ fun ManualRoute(
     vm: ManualViewModel = hiltViewModel()
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    LifecycleStartEffect(vm) {
+        vm.shown(true)
+        onStopOrDispose { vm.shown(false) }
+    }
     ManualContent(ui, vm, onBack, openBill, header, footer)
 }
 
@@ -123,13 +128,14 @@ fun ManualContent(
     footer: @Composable () -> Unit = {}
 ) {
     val spacing = StockbridgeTheme.spacing
-    Column(Modifier.fillMaxSize().ledgerPaper()) {
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxSize().ledgerPaper(scroll)) {
         if (onBack != null) SbTopBar(stringResource(R.string.manual_title), onBack = onBack)
         Column(
             Modifier
                 .fillMaxSize()
                 .then(if (onBack == null) Modifier.statusBarsPadding() else Modifier)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.m, bottom = spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(spacing.l)
         ) {

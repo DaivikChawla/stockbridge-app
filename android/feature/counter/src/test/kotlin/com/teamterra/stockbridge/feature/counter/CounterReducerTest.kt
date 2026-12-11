@@ -5,17 +5,21 @@ import com.teamterra.stockbridge.feature.counter.Samples.heard
 import com.teamterra.stockbridge.feature.counter.Samples.payment
 import com.teamterra.stockbridge.feature.counter.Samples.sale
 import com.teamterra.stockbridge.feature.counter.Samples.view
+import com.teamterra.stockbridge.feature.counter.data.AlertTicket
 import com.teamterra.stockbridge.feature.counter.data.Chosen
 import com.teamterra.stockbridge.feature.counter.data.CounterEvent
+import com.teamterra.stockbridge.feature.counter.data.CounterProblem
 import com.teamterra.stockbridge.feature.counter.data.CounterRules
 import com.teamterra.stockbridge.feature.counter.data.CounterState
 import com.teamterra.stockbridge.feature.counter.data.HeardWords
+import com.teamterra.stockbridge.feature.counter.data.ManualPayment
 import com.teamterra.stockbridge.feature.counter.data.Outcome
 import com.teamterra.stockbridge.feature.counter.data.QueuedSale
 import com.teamterra.stockbridge.feature.counter.data.UnverifiedPayment
 import com.teamterra.stockbridge.feature.counter.data.reduce
 import com.teamterra.stockbridge.feature.counter.upi.UpiApp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -136,8 +140,140 @@ class CounterReducerTest {
     fun anUnverifiedAppAsksFirst() {
         var s = fold(CounterEvent.UnverifiedArrived(UnverifiedPayment(24000, UpiApp.PhonePe, 0, "h")))
         assertTrue(s.outcome is Outcome.ConfirmPayment)
-        s = reduce(s, CounterEvent.UnverifiedDismissed)
+        s = reduce(s, CounterEvent.UnverifiedAnswered("h"))
         assertTrue(s.outcome is Outcome.Idle)
+    }
+
+    private fun asked(hash: String, paise: Long = 24000, at: Long = 0) =
+        CounterEvent.UnverifiedArrived(UnverifiedPayment(paise, UpiApp.PhonePe, at, hash))
+
+    /** Issue #56 (money): the next customer's payment used to wipe an alert the owner had not answered. */
+    @Test
+    fun anUnansweredAlertSurvivesTheNextPayment() {
+        val before = fold(asked("phonepe-a"))
+        val online = reduce(before, CounterEvent.PaymentPosted(view(), payment("saved", sale("saved", lines = Samples.savedLines))))
+        val offline = reduce(before, CounterEvent.PaymentHeld(view()))
+        listOf(online, offline).forEach { s ->
+            assertEquals("phonepe-a", (s.outcome as Outcome.ConfirmPayment).payment.hash)
+            assertEquals(view().hash, s.payment?.hash)
+        }
+        // Answered: the bill that was made meanwhile is there.
+        assertTrue(reduce(online, CounterEvent.UnverifiedAnswered("phonepe-a")).outcome is Outcome.Saved)
+    }
+
+    @Test
+    fun anAlertOvertakenByAnotherPaymentIsLate() {
+        // Its Yes goes to Manual: posted now, the server would match it with the words of the customer who paid since.
+        val s = reduce(fold(asked("phonepe-a")), CounterEvent.PaymentPosted(view(), payment("waiting")))
+        assertTrue(s.unverified!!.late)
+        // An answer still on its way for a payment made before this alert doesn't overtake it.
+        val earlier = reduce(fold(asked("phonepe-b", at = 2_000_000)), CounterEvent.PaymentPosted(view(), payment("waiting")))
+        assertFalse(earlier.unverified!!.late)
+    }
+
+    @Test
+    fun twoAlertsInARowBothKeepTheFastPath() {
+        // Yes to the first posts it; the second came after that payment, so it is not overtaken.
+        var s = fold(asked("a", at = 1_000), asked("b", at = 5_000))
+        s = reduce(s, CounterEvent.UnverifiedAnswered("a"))
+        s = reduce(s, CounterEvent.PaymentPosted(view(hash = "a", at = 1_000), payment("waiting")))
+        assertFalse(s.unverified!!.late)
+    }
+
+    @Test
+    fun anAlertIsLateOnceWordsCameTooLateToBeItsOwn() {
+        val inTime = fold(asked("a", at = 0), words("one Bournvita", "u1", at = CounterRules.WORDS_AFTER_PAYMENT_MS))
+        assertFalse(inTime.unverified!!.late)
+        val after = reduce(inTime, words("two Parle-G", "u2", at = CounterRules.WORDS_AFTER_PAYMENT_MS + 1))
+        assertTrue(after.unverified!!.late)
+        // Asked again after the server didn't answer: still late, not fast again.
+        val back = reduce(after, CounterEvent.UnverifiedReturned(UnverifiedPayment(24000, UpiApp.PhonePe, 0, "a")))
+        assertTrue(back.unverified!!.late)
+    }
+
+    /** Offline, the next payment stayed under the bill waiting to send, and that customer's words then erased it. */
+    @Test
+    fun offlineTheNextPaymentStartsTheNextCustomer() {
+        val queued = fold(CounterEvent.PaymentHeld(view("a")), CounterEvent.SaleQueued(QueuedSale(31300, "one Bournvita", false, "t")))
+        var s = reduce(queued, CounterEvent.PaymentHeld(view("b")))
+        assertNull(s.queued)
+        s = reduce(s, words("two Parle-G", "u2"))
+        assertEquals("b", s.payment?.hash)
+        assertEquals(listOf("u2"), s.words.map { it.utteranceId })
+    }
+
+    @Test
+    fun alertsAreAskedOneAtATimeOldestFirstAndOnlyAnAnswerRemovesOne() {
+        var s = fold(asked("a"), asked("b"), asked("a"))
+        assertEquals(listOf("a", "b"), s.toConfirm.map { it.hash })
+        s = reduce(s, CounterEvent.NextCustomer)
+        s = reduce(s, words("two Parle-G", "u9"))
+        assertEquals("a", s.unverified?.hash)
+        s = reduce(s, CounterEvent.UnverifiedAnswered("a"))
+        assertEquals("b", s.unverified?.hash)
+        s = reduce(s, CounterEvent.UnverifiedAnswered("b"))
+        assertTrue(s.outcome is Outcome.Listening)
+    }
+
+    @Test
+    fun anOpenQuestionDoesNotKeepTheLastBillUnderTheNextCustomersWords() {
+        val s =
+            fold(
+                CounterEvent.PaymentPosted(view(), payment("saved", sale("saved", lines = Samples.savedLines))),
+                asked("a"),
+                words("two Parle-G", "u2")
+            )
+        assertNull(s.sale)
+        assertEquals(listOf("u2"), s.words.map { it.utteranceId })
+        assertEquals("a", s.unverified?.hash)
+    }
+
+    @Test
+    fun aNewLoginNeverSeesTheOldLoginsAlerts() {
+        val s = reduce(fold(asked("a"), asked("b")), CounterEvent.ShopChanged("shop-1", "login-2"))
+        assertTrue(s.toConfirm.isEmpty())
+    }
+
+    private val ticket = AlertTicket("owner-1", "shop-1", "https://api.test")
+
+    private fun late(hash: String) = CounterEvent.HandedToManual(ManualPayment.Late(24000, UpiApp.PhonePe, hash, 0, ticket))
+
+    /** #80 review: a payment waiting for Manual is its own card. It never hides the next bill or question. */
+    @Test
+    fun aWaitingHandOffNeverHidesTheNextBill() {
+        val flagged = fold(late("a"), CounterEvent.PaymentPosted(view(), payment("flagged", sale("flagged"))))
+        assertTrue(flagged.outcome is Outcome.Mismatch)
+        assertEquals("a", flagged.handoff?.hash)
+        val question = sale("needs_answer", question = Samples.packQuestion)
+        assertTrue(fold(late("a"), CounterEvent.PaymentPosted(view(), payment("needs_answer", question))).outcome is Outcome.Ask)
+        assertTrue(fold(late("a"), asked("b")).outcome is Outcome.ConfirmPayment)
+        assertTrue(fold(late("a"), words("two Parle-G", "u2")).outcome is Outcome.Listening)
+    }
+
+    @Test
+    fun aSecondYesWaitsItsTurnOnTheCard() {
+        var s = fold(late("a"), late("b"), late("a"))
+        assertEquals(listOf("a", "b"), s.handoffs.map { it.hash })
+        assertTrue("never bounced back as a question", s.toConfirm.isEmpty())
+        s = reduce(s, CounterEvent.HandoffDone("a"))
+        assertEquals("b", s.handoff?.hash)
+    }
+
+    @Test
+    fun theCardLivesUntilManualSavesItOrTheOwnerDropsIt() {
+        var s = fold(late("a"))
+        // Customers come and go; the payment stays on its card.
+        s = reduce(s, CounterEvent.PaymentPosted(view(), payment("saved", sale("saved", lines = Samples.savedLines))))
+        s = reduce(s, words("two Parle-G", "u2"))
+        s = reduce(s, CounterEvent.NextCustomer)
+        assertEquals("a", s.handoff?.hash)
+        // A Manual bill took it and was abandoned by the owner's Next: dropped, and the owner is told.
+        s = reduce(s, CounterEvent.HandoffClaimed("a", "draft-1"))
+        s = reduce(s, CounterEvent.NextCustomer)
+        assertNull(s.handoff)
+        assertEquals(CounterProblem.LateDropped, s.problem)
+        // Another login never sees the last one's.
+        assertTrue(reduce(fold(late("c")), CounterEvent.ShopChanged("shop-1", "login-2")).handoffs.isEmpty())
     }
 
     @Test
