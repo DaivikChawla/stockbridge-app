@@ -22,7 +22,7 @@ services:
     # Deploys only by hand (Manual Deploy), never on a merge: Render starts the new instance before it stops the old one,
     # and for that overlap two processes each hold their own in-memory event hub and agent worker (ADR-010), so a live
     # client can miss an update. Deploy outside the demo, then reload the dashboard and the phones (DEPLOY.md §2b).
-    autoDeployTrigger: off
+    autoDeployTrigger: "off"     # quoted: a bare off is a boolean in YAML 1.1
     envVars:
       # Required
       - key: DATABASE_URL        # Supabase session pooler URL, port 5432
