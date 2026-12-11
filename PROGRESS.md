@@ -22,11 +22,33 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - `render.yaml`: one free web service in Singapore from `backend/Dockerfile`, health check `/v1/readyz`, auto-deploy off (deploy by hand outside the demo: the old and new instance overlap), every variable `sync: false` with no values. One Uvicorn worker (the image CMD); no migration on start.
 - `app/config.py`: a blank variable takes the default when the default isn't blank, so an unfilled Render field can't crash the start or empty `DEMO_OTP`. Test `tests/test_settings_blank.py`.
 - `docs/DEPLOY.md` §2b (Render, marked fallback): steps, variables and where each comes from, Vercel URLs, demo-day wake rule. `DEMO_OTP` is `123456` everywhere (matches the sign-in hint).
-- ADR-039: Render free is the fallback if Azure is unavailable.
-**Not done / next step:** follow-up from the Codex review: in demo mode the fixed code should sign in only synthetic tenants (pre-existing; ADR-039 consequences). Memory under 512 MB was not measured (the coordinator switched back to Azure first; skipped). Measure it in Render's Metrics tab if the fallback is ever used.
-**Decisions:** ADR-039.
+- ADR-040: Render free is the fallback if Azure is unavailable.
+**Not done / next step:** follow-up from the Codex review: in demo mode the fixed code should sign in only synthetic tenants (pre-existing; ADR-040 consequences). Memory under 512 MB was not measured (the coordinator switched back to Azure first; skipped). Measure it in Render's Metrics tab if the fallback is ever used.
+**Decisions:** ADR-040.
 **Gates:** backend ruff ✓, pytest 429 ✓ (throwaway local Postgres 16) · no API change, openapi untouched · android, web: not touched · reviewed by codex (see PR).
 **Blockers / questions for Daivik:** HUMAN (Daivik or Amogh): Azure subscription; only if it fails, create the Render Blueprint (DEPLOY.md §2b).
+
+---
+
+## 2026-12-12 04:30 · p32c Glide page changes (core cut) and see-through controls · Daivik's Mac (Claude Code, autopilot runner)
+**Branch / PR:** p32c-glide · #81
+**Done:**
+- **Glide in the shop and delivery NavHosts:**
+  - the new page slides in as a solid page; the page under moves left 28% under a 20% scrim;
+  - back reverses it with the leaving page on top;
+  - one critically damped spring (1.0, 270), settling to the pixel, in `design/tokens.json` `motion.glide`;
+  - all six NavHost lambdas set, with predictive back linear.
+  - The code is in `core/designsystem/.../Glide.kt`.
+- **Tabs fade** instead of sliding. The tab bar lives in each tab page, so there is no layout jump.
+- **Safety:** back acts only on the page on top, leaving pages take no taps, and deep links simply appear.
+- **Shared elements no longer fly** (ADR-039).
+- **Outlined buttons, fields, segmented choices, steppers and number tiles** are filled with `card`. "Share as image" was see-through.
+**Not done / next step:**
+- Follow-ups after selection: onboarding and sign-in Glide, the press scale, guarding a quick double tap, and onboarding back following the finger.
+- Amogh's 10-line checklist is in #81.
+**Decisions:** ADR-039 (Glide; no shared-element movement, by Daivik's choice).
+**Gates:** android CI on #81 (see its checks; no SDK on this Mac) · web untouched (tokens only: generated web files unchanged, web CI green) · plan reviewed by a subagent (confirmed by the coordinator), diff reviewed by Codex (blockers fixed)
+**Blockers / questions for Daivik:** HUMAN (Amogh, phone): the #81 checklist.
 
 ---
 

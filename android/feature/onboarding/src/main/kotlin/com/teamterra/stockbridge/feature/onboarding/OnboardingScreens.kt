@@ -51,6 +51,7 @@ import com.teamterra.stockbridge.core.designsystem.component.SimulatedTag
 import com.teamterra.stockbridge.core.designsystem.component.StampTone
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
+import com.teamterra.stockbridge.core.designsystem.component.paperFieldColors
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.animatedSelectionShape
 import com.teamterra.stockbridge.core.model.api.ConsentKind
@@ -64,13 +65,10 @@ import java.time.format.DateTimeFormatter
 /** The two scopes a shared element needs; null in previews and tests. */
 class SharedScopes(val transition: SharedTransitionScope, val visibility: AnimatedVisibilityScope)
 
-/** The language word travels from its tile to the next page's header. */
+/** The language word stays on its page: nothing flies between pages (task 32c, ADR-039). */
 @Composable
-fun Modifier.sharedLanguage(scopes: SharedScopes?, tag: String): Modifier = if (scopes == null) {
-    this
-} else {
-    with(scopes.transition) { this@sharedLanguage.sharedElement(rememberSharedContentState("lang-$tag"), scopes.visibility) }
-}
+@Suppress("UnusedParameter") // kept for its callers: the word no longer flies between pages (ADR-039)
+fun Modifier.sharedLanguage(scopes: SharedScopes?, tag: String): Modifier = this
 
 /** English or Hindi, each written in its own script so either reader finds theirs. */
 data class LanguageOption(val tag: String, val word: Int, val hint: Int, val spoken: Int)
@@ -214,6 +212,7 @@ fun SignInScreen(
             PageTitle(stringResource(R.string.ob_signin_title))
             PageBody(body ?: stringResource(R.string.ob_signin_body))
             OutlinedTextField(
+                colors = paperFieldColors(),
                 value = phone,
                 onValueChange = {
                     phone = it.filter { c -> c.isDigit() || c == ' ' || c == '+' }.take(PHONE_CHARS)
@@ -245,6 +244,7 @@ fun SignInScreen(
                 )
             }
             OutlinedTextField(
+                colors = paperFieldColors(),
                 value = code,
                 onValueChange = {
                     code = it.filter { c -> c.isDigit() }.take(CODE_DIGITS)

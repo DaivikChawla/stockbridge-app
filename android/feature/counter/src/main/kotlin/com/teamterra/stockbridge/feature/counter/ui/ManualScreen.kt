@@ -84,6 +84,8 @@ import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
+import com.teamterra.stockbridge.core.designsystem.component.paperFieldColors
+import com.teamterra.stockbridge.core.designsystem.component.tabContent
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.animatedSelectionShape
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
@@ -135,6 +137,7 @@ fun ManualContent(
             Modifier
                 .fillMaxSize()
                 .then(if (onBack == null) Modifier.statusBarsPadding() else Modifier)
+                .tabContent()
                 .verticalScroll(scroll)
                 .padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.m, bottom = spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(spacing.l)
@@ -347,6 +350,7 @@ fun ItemPickerSheet(
         Column(Modifier.padding(horizontal = spacing.gutter), verticalArrangement = Arrangement.spacedBy(spacing.s)) {
             Text(stringResource(R.string.manual_all_items), style = MaterialTheme.typography.titleLarge)
             OutlinedTextField(
+                colors = paperFieldColors(),
                 value = query,
                 onValueChange = { query = it },
                 label = { Text(stringResource(R.string.manual_search)) },
@@ -711,6 +715,7 @@ private fun CashConfirm(ui: ManualUi, actions: ManualActions) {
             )
         } else {
             OutlinedTextField(
+                colors = paperFieldColors(),
                 value = name,
                 onValueChange = { name = it.take(MAX_NAME) },
                 label = { Text(stringResource(R.string.cash_khata_name)) },

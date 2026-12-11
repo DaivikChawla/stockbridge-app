@@ -4,7 +4,7 @@
 (Azure for Students, Vercel, Supabase, the domain). Nothing here was run by an agent.
 Hosting decision: `docs/DECISIONS.md` (API on Azure App Service, Central India; Postgres on Supabase, Mumbai; web on
 Vercel) and `docs/ARCHITECTURE.md` §12 (B1 Linux, Always On, WebSockets on, one instance, ADR-010).
-**Fallback if Azure is unavailable:** the API on Render's free plan, Singapore, from `render.yaml` (§2b, ADR-039). Steps
+**Fallback if Azure is unavailable:** the API on Render's free plan, Singapore, from `render.yaml` (§2b, ADR-040). Steps
 §1, §3, §4 and §5 are the same for both hosts; only the API URL changes.
 
 Placeholders: `<app>` is the App Service name (it becomes `https://<app>.azurewebsites.net`), `<acr>` the container
@@ -78,7 +78,7 @@ shell; never paste them into a chat, an issue or a commit).
 | `JWT_SECRET` | 48 random characters | `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `DEMO_MODE` | `true` for the demo server | turns on the Simulated OTP and `/v1/demo/reset` |
 | `DEMO_RESET_ENABLED` | `true` only on the demo server | the second switch for `/v1/demo/reset`; default off |
-| `DEMO_OTP` | `123456` | Daivik's choice (ADR-039); the sign-in page prints it. Anyone with a seeded number and this code can sign in to the synthetic tenant |
+| `DEMO_OTP` | `123456` | Daivik's choice (ADR-040); the sign-in page prints it. Anyone with a seeded number and this code can sign in to the synthetic tenant |
 | `NVIDIA_API_KEY` | NIM key | empty = the rule parser (labelled in the trace) |
 | `STOCKBRIDGE_MODEL` | as in `backend/.env.example` | |
 | `SARVAM_API_KEY` | Sarvam key | empty = the phone's own recogniser |
@@ -139,7 +139,7 @@ A variable left blank takes the code's default (`app/config.py`).
 | `DATABASE_URL` | required | Supabase dashboard → Connect → **Session pooler** (port 5432), as in `backend/.env.example` |
 | `JWT_SECRET` | required | new: `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `DEMO_MODE` | `true` | turns on the Simulated OTP and `/v1/demo/reset` |
-| `DEMO_OTP` | `123456` | Daivik's choice (ADR-039); matches the sign-in page's hint |
+| `DEMO_OTP` | `123456` | Daivik's choice (ADR-040); matches the sign-in page's hint |
 | `DEMO_RESET_ENABLED` | `true` | the second switch for `scripts/demo-reset.sh` |
 | `NVIDIA_API_KEY` | optional | build.nvidia.com API key; blank = the rule parser |
 | `STOCKBRIDGE_MODEL` | blank | blank = the default in `backend/.env.example` |
@@ -183,7 +183,7 @@ REST goes through the Next rewrite (`/api/v1/*` to `BACKEND_URL`), so the API ne
 straight to `NEXT_PUBLIC_WS_URL`. Both are read at **build** time: after changing one, deploy again. If the socket can't
 open, the dashboard falls back to the event stream through the rewrite after about 15 s.
 
-**The demo code is `123456`** (Daivik's choice, ADR-039): set `DEMO_OTP=123456` on the API, whichever host. The sign-in page
+**The demo code is `123456`** (Daivik's choice, ADR-040): set `DEMO_OTP=123456` on the API, whichever host. The sign-in page
 prints "code 123456" (`login.demoHint` in `web/messages/en.json` and `hi.json`), so the two match. If the code ever
 changes, change that text too before building: otherwise a judge types a wrong code, and five wrong tries lock that phone
 number out for up to 10 minutes.

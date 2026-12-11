@@ -1,4 +1,4 @@
-# Render Blueprint for the Stockbridge API: the FALLBACK host if Azure is unavailable (ADR-039, docs/DEPLOY.md §2b).
+# Render Blueprint for the Stockbridge API: the FALLBACK host if Azure is unavailable (ADR-040, docs/DEPLOY.md §2b).
 # Azure App Service stays the decided host (docs/DEPLOY.md §2). The database stays on Supabase (Mumbai); the dashboard
 # stays on Vercel.
 #
