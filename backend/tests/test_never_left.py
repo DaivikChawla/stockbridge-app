@@ -63,7 +63,7 @@ async def _sweep(now: datetime | None = None) -> int:
     return sum([await worker.system_write(app.state, r, now, service.sweep) for r in await worker.routes_to_sweep(now)])
 
 
-async def _is_released(m: Move, lot: Lot, shop: Shop, why: str) -> None:
+async def _is_released(m: Move, lot: Lot, shop: Shop, why: str, only_move_to_shop: bool = False) -> None:
     """The move is cancelled, and everything it held is given back once."""
     after = await _move(m.id)
     assert after.status == "cancelled" and after.pending_run_on is None and after.run_on == m.run_on
@@ -74,8 +74,9 @@ async def _is_released(m: Move, lot: Lot, shop: Shop, why: str) -> None:
         open_asks = (await s.exec(select(Request).where(Request.move_id == m.id, Request.status == "pending"))).all()
     now_lot = await _row(Lot, m.lot_id)
     assert now_lot.qty == lot.qty and now_lot.reserved_qty == same_lot
-    assert (await _row(Shop, m.to_shop_id)).spent_this_week_paise <= \
-        shop.spent_this_week_paise - m.approved_qty * m.unit_price_paise
+    spent = (await _row(Shop, m.to_shop_id)).spent_this_week_paise
+    back = shop.spent_this_week_paise - m.approved_qty * m.unit_price_paise
+    assert spent == back if only_move_to_shop else spent <= back  # given back once, never twice
     assert docs and {d.status for d in docs} == {"void"} and not open_asks
     detail = (await _cancels())[str(m.id)]
     assert detail["why"] == why and detail["run_on"] == m.run_on.isoformat() and detail["qty"] == m.approved_qty
@@ -100,7 +101,7 @@ async def test_a_refused_new_day_is_released_once_the_van_day_is_over(seeded, cl
     async with sessionmaker()() as s:
         head = (await s.exec(select(func.max(Event.seq)))).one()
     await _sweep()
-    await _is_released(m, lot, shop, "new_day_not_agreed")
+    await _is_released(m, lot, shop, "new_day_not_agreed", only_move_to_shop=True)
     assert await _at_risk(m.lot_id) >= hidden + m.approved_qty  # the units count as at risk again
     assert "the owners did not agree a new van day" in await h.trace_text(cid)
     # The past day's plan is history: no new version and no route update about it.
@@ -243,4 +244,86 @@ async def test_the_real_clock_waits_until_noon_the_next_day(seeded, client, logi
     await _sweep(midnight + timedelta(hours=11, minutes=59))
     assert len(await _approved()) == n and not await _cancels()
     await _sweep(midnight + timedelta(hours=12, minutes=1))
+    assert not await _approved() and len(await _cancels()) == n
+
+
+async def test_freed_while_a_run_is_open_needs_a_new_yes_and_is_planned_after_it(seeded, client, login):
+    """The run is still waiting on one owner when a move is cancelled. The holder's old yes is used up (they refused
+    the new day), so nothing on that lot is approved without a new answer; and once the run is done, a recovery run
+    plans the freed stock (it was reserved when this run planned)."""
+    cid = await h.start(client, login)
+    reqs = await h.pending(cid)
+    hold = next(r for r in reqs if r.kind == "take")
+    for r in reqs:
+        if r.id != hold.id:
+            await h.answer(client, login, r, r.qty)
+    await h.run()
+    async with sessionmaker()() as s:
+        plan = (await s.exec(select(RoutePlan).where(RoutePlan.route_id == ROUTE_ID)
+                             .order_by(col(RoutePlan.version).desc()))).first()
+        stop = (await s.exec(select(Stop).where(Stop.route_plan_id == plan.id, Stop.action == "pick_up")
+                             .order_by(Stop.seq))).first()
+    r = await _fail(client, login, stop)
+    assert r.status_code == 200 and r.json()["pending_move_ids"], r.text
+    m = await _move(uuid.UUID(r.json()["pending_move_ids"][0]))
+    await h.answer(client, login, (await _asks(m.id))[0], 0)
+    await _pin(plan.run_on + timedelta(days=1))
+    await _sweep()
+    assert (await _move(m.id)).status == "cancelled" and (await h.cycle(cid)).status == "waiting_answers"
+    async with sessionmaker()() as s:
+        before = set((await s.exec(select(Request.id))).all())
+    # The last owner says no: the open run plans its next round, then every owner answers.
+    await h.answer(client, login, hold, 0)
+    await h.run()
+    from app.models.tables import Answer
+    async with sessionmaker()() as s:
+        assumed = (await s.exec(select(Request).where(
+            Request.lot_id == m.lot_id, Request.kind == "give", col(Request.id).not_in(before),
+            col(Request.status).in_(("accepted", "partial")),
+            ~select(Answer.id).where(Answer.request_id == Request.id).exists()))).all()
+    assert not assumed, "the holder's refused yes was reused for the freed units"
+    await h.answer_all(client, login, cid, lambda q: q.qty)
+    assert (await h.cycle(cid)).status == "done"
+    async with sessionmaker()() as s:
+        later = (await s.exec(select(AgentCycle).where(AgentCycle.route_id == ROUTE_ID, AgentCycle.id != cid,
+                                                       AgentCycle.trigger == "recovery"))).all()
+    assert later, "no run planned the stock freed while the last run was open"
+
+
+async def test_a_count_from_the_old_day_does_not_hold_the_move_on_its_new_day(seeded, client, login):
+    """Counted at the pick-up, never tapped; the drop failed and both owners moved the move to the next van. That old
+    count can't be answered any more, so once the new day is over too, the move is freed."""
+    plan = await _day(client, login)
+    stop = _first(plan, "pick_up")
+    assert (await count_stop(client, login, plan, stop)).status_code == 200
+    mid = stop["items"][0]["move_id"]
+    drop = next(s for s in plan["stops"] if s["action"] == "drop" and any(i["move_id"] == mid for i in s["items"]))
+    r = await _fail(client, login, Stop(id=uuid.UUID(drop["id"])))
+    assert r.status_code == 200 and mid in r.json()["pending_move_ids"], r.text
+    for ask in await _asks(uuid.UUID(mid)):
+        await h.answer(client, login, ask, ask.qty)
+    m = await _move(uuid.UUID(mid))
+    assert m.run_on == date.fromisoformat(r.json()["next_visit_on"]) and m.status == "approved"
+    await _pin(m.run_on)
+    await _sweep()
+    assert (await _move(m.id)).status == "approved"  # its new day is today
+    await _pin(m.run_on + timedelta(days=1))
+    await _sweep()
+    assert (await _move(m.id)).status == "cancelled"
+
+
+async def test_the_real_clock_frees_stock_by_day_only(seeded, client, login):
+    """Owners are not asked again in the night: a real route's stock is freed from 8 am."""
+    await _committed_stop(client, login)
+    today = datetime.now(IST).date()
+    async with sessionmaker()() as s:
+        for m in (await s.exec(select(Move).where(Move.status == "approved"))).all():
+            m.run_on = today - timedelta(days=2)
+            s.add(m)
+        await s.commit()
+    await _pin(None)
+    n = len(await _approved())
+    await _sweep(ist_midnight(today) + timedelta(minutes=30))
+    assert len(await _approved()) == n and not await _cancels()
+    await _sweep(ist_midnight(today) + timedelta(hours=8, minutes=1))
     assert not await _approved() and len(await _cancels()) == n

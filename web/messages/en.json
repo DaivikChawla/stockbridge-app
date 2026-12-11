@@ -552,6 +552,8 @@
       "approved": "Both owners said yes: it goes on the {date} van.",
       "declined": "{shops} said no. It stays on the {date} list; if it isn't picked up that day, it is cancelled and planned again.",
       "expired": "No answer in time. It stays on the {date} list; if it isn't picked up that day, it is cancelled and planned again.",
+      "declinedInVan": "{shops} said no. It stays on the {date} list, in the van; the office decides what next.",
+      "expiredInVan": "No answer in time. It stays on the {date} list, in the van; the office decides what next.",
       "cancelled": "The move was cancelled.",
       "cancelledFirst": "{cancelled, plural, one {# move cancelled: it would expire first.} other {# moves cancelled: they would expire first.}}",
       "stopWaiting": "Next van day {date}, if both owners say yes",

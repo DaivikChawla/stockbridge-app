@@ -28,3 +28,24 @@ blocker. It ran the twin code and TanStack Query itself to check its claims.
 | 5 | Stock tab: a lot that leaves completely could read "cutting close", and units leaving early counted as ahead | **Taken** |
 | 6 | A cached trace could show to the accountant after an admin signs out | **Rejected**: each sign-in gets a new query client, and the server sends that role no trace |
 | 7 | The accountant test leaned on an earlier test; the CI readiness loop could pass on a dead server | **Taken** |
+
+## Second review round (11 and 12 Dec): the coordinator's review of 9e8b4cd, then a fresh reviewer agent on the fix
+Codex was still out of quota, so a fresh reviewer agent read `git diff 9e8b4cd..9488c70`. It stopped once at the usage
+limit and was resumed. It reproduced most of its findings on a throwaway database.
+
+| # | Finding | Decision |
+|---|---|---|
+| C1 (blocker) | An approved move that never leaves (a No or no answer about a new day, or no report) keeps its reservation for good, and the lot drops off the at-risk list | **Taken**: the worker's sweep cancels it once the van day is over (ADR-038), `test_never_left.py` |
+| C2 | Delivery hides a failed re-read of the plan | **Taken**: `plan.isError` warns, Try again reads it (`p32.spec.ts`) |
+| C3 | A model "no items" with rule lines is logged as a fallback | **Taken**: `parse_answered`, test in `test_capture_parse.py` |
+| C4, C5 | Misplaced comment in the lots page; the Playwright config said e2e is not in CI | **Taken** |
+| R1 (blocker) | A cycle that was open at the cancel reused the holder's refused yes for the freed units ("already agreed"), so moves were approved for a day the giver had refused | **Taken**: a move that was approved and then cancelled uses up the yes (`test_freed_while_a_run_is_open…`) |
+| R2 | An unanswered count from the old day held a move on its new day for good | **Taken**: only a count from the move's own van day holds it (`test_a_count_from_the_old_day…`) |
+| R3 | Stock freed while a cycle was open was never planned again | **Taken**: the open cycle plans a recovery run when it ends; a failed stop's protective cancel too (same test as R1) |
+| R4 | On the real clock owners were asked again at midnight | **Taken**: a real route frees stock from 8 am to 9 pm IST (`test_the_real_clock_frees_stock_by_day_only`) |
+| R5 | A No to a new day is not remembered, so a later run can offer the same lot to the same owners | **Listed** in ADR-038: it needs a new failed stop each time; a No stays a No |
+| R6 | The copy promised a cancel for goods already in the van | **Taken**: those say "in the van; the office decides" |
+| R7 | A simulated tick cancels moves on a route that is not pinned | **Rejected**: demo mode and admin only, and the same tick already expires questions; ADR-038 point 6 says so |
+| R8 | "Cancelled" overrode a move that had been moved to another day | **Taken**: only for a move still on the day it was asked about |
+| R9 | Tests missed the open-cycle, old-count and midnight paths; the budget check was loose | **Taken**: three tests added, the budget is exact where one move goes to the shop. Each new guard was broken on purpose and a test failed |
+| R10 | The sweep's query runs every 2 s with no index of its own | **Listed**: fine at demo size; an index would be migration 0011 |

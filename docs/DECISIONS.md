@@ -588,19 +588,30 @@ at-risk list and the plan, and the units would have expired unseen.
 1. **The worker's sweep cancels it** through `cancel_move`: the reservation and the receiver's budget are released and
    the drafts voided (an exported one is flagged for reversal). It writes a `move.cancelled` audit row (reason
    `van_day_over`, and whether the new day was not agreed or no pick-up was reported) and a trace line.
-   If no cycle is open, a recovery cycle plans the stock again. Every new move still needs both owners' yes.
+   A recovery cycle plans the stock again: at once, or when the open cycle is done (that cycle was planned while
+   the units were reserved; a failed stop's protective cancel does the same). Every new move still needs both owners'
+   yes. The holder's earlier yes is used up by any move that was approved and then cancelled, so it never carries
+   over to the freed units.
 2. **Only goods that never left.** The move must still be `approved`. Left alone: a picked-up move (its drop may still be
-   open), a move whose owners are still asked about a new day, and a move the driver counted at the pick-up and whose
-   owner hasn't answered.
+   open), a move whose owners are still asked about a new day, and a move the driver counted at the pick-up on its
+   van day and whose owner hasn't answered. A count from an earlier van day can't be answered any more and holds
+   nothing.
 3. **When.** Never during the van day. By the route's pinned day in the demo. On the real clock at noon the next day: a
-   count made with no network can still arrive in the morning, and owners are not asked again at midnight.
+   count made with no network can still arrive in the morning. A real route frees stock only between 8 am and 9 pm
+   IST, so owners are never asked again in the night.
 4. **An unanswered new day still ends by itself** at its deadline (midnight before that day, or 12 hours on a pinned
    day); the same sweep then cancels the move.
 5. **The past day stays history** (ADR-031): its plan is not rebuilt and no route update goes out. The delivery view
-   says the move was cancelled.
+   says the move was cancelled; goods in the van after a No say "the office decides".
+6. **A simulated clock counts.** The demo's tick with `now` frees stock like any other sweep, as it already expires
+   questions. A pinned route uses its pinned day instead.
 
 **Consequences.**
 - A shop that never records its pick-ups in the delivery app gets its moves cancelled and is asked again after each van day.
 - Still open for the office: a count the owner never answers keeps its units reserved (they may be in the van), and
   picked-up goods whose drop failed and whose new day was refused.
+- A No to a new van day is not remembered, so after a later failed stop the same owners can be offered the same lot
+  again. They can say no again; nothing moves without their yes.
+- The sweep's query runs every 2 seconds without its own indexes. That's fine at the size of the demo route; a
+  partial index on approved moves is a migration for later.
 - The shop app's reschedule card still says "If you say no, the office decides." Its words can follow in an Android task.

@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, update
+from sqlalchemy import func, literal, or_, update
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -49,6 +49,7 @@ from app.models.tables import (
     Delivery,
     Distributor,
     Document,
+    Handover,
     Lot,
     Move,
     Proposal,
@@ -281,7 +282,9 @@ async def plan_input(session: AsyncSession, route: Route, cycle: AgentCycle, now
             agreed[str(r.lot_id)] = agreed.get(str(r.lot_id), 0) + answers[r.id].accepted_qty
     used: dict[str, int] = {}
     for m in await cycle_moves(session, cycle.id):
-        if m.status in LIVE_MOVES:
+        # A move that was approved and later cancelled (never picked up, none picked, it would expire first) used up
+        # the holder's yes too: the freed units need a new yes, never "already agreed" for another van day (ADR-038).
+        if m.status in LIVE_MOVES or (m.status == "cancelled" and m.approved_qty > 0):
             used[str(m.lot_id)] = used.get(str(m.lot_id), 0) + m.approved_qty
     agreed_left = {lot: n - used.get(lot, 0) for lot, n in agreed.items()}
 
@@ -525,6 +528,12 @@ async def finish(ctx: Ctx, cycle: AgentCycle, why: str | None = None) -> None:
                             "sell it.", None, approved_moves=len(moves), **({"simulated": True} if sim is not None else {}))
     cycle.status, cycle.finished_at, cycle.lease_until = "done", ctx.now, None
     ctx.session.add(cycle)
+    if any(line.get("data", {}).get("recovery_owed") for line in cycle.trace):
+        # Moves were cancelled while this cycle was open (ADR-038): its rounds were planned with those units still
+        # reserved, so plan the freed stock now.
+        c = new_cycle(ctx, "recovery")
+        await ctx.session.flush()
+        ctx.step(c, "recover", "Planning again for stock freed while the last run was still open.", None)
 
 
 # ---------------------------------------------------------------- documents
@@ -934,6 +943,7 @@ async def close_round_if_final(ctx: Ctx, cycle: AgentCycle, prop: Proposal) -> N
 
 
 LATE_REPORT_HOURS = 12  # after the van day: a count the driver made with no network can still arrive
+ASK_FROM_HOUR, ASK_UNTIL_HOUR = 8, 21  # IST: a real route frees stock (and asks owners again) by day only
 
 
 def over_before(now: datetime) -> date:
@@ -948,9 +958,13 @@ def never_left(now: datetime) -> list[Any]:
     whose owner hasn't answered: those units may be in the van. A picked-up move is no longer `approved`."""
     asked = select(Request.id).where(Request.move_id == Move.id, Request.kind == "reschedule",
                                      Request.status == "pending")
-    counted = select(Delivery.id).where(Delivery.move_id == Move.id, Delivery.status == "submitted")
+    # A count made on this van day that its owner hasn't answered (one from an earlier day can't be answered any more).
+    counted = select(Delivery.id).join(Handover, Handover.id == Delivery.submission_id).where(
+        Delivery.move_id == Move.id, Delivery.status == "submitted", Handover.run_on == Move.run_on)
+    # On the real clock owners are never asked again at night: the recovery run asks them.
+    daytime = ASK_FROM_HOUR <= now.astimezone(IST).hour < ASK_UNTIL_HOUR
     return [Move.status == "approved", col(Move.run_on) < func.coalesce(Route.twin_today, over_before(now)),
-            ~asked.exists(), ~counted.exists()]
+            or_(col(Route.twin_today).is_not(None), literal(daytime)), ~asked.exists(), ~counted.exists()]
 
 
 async def cancel_never_left(ctx: Ctx) -> int:
@@ -983,10 +997,14 @@ async def cancel_never_left(ctx: Ctx) -> int:
                                        f"{await ctx.shop_name(m.from_shop_id)} on {van_words(m.run_on)}'s van: {why}. "
                                        "Cancelled, the units are free to plan again and the drafts are void.", None,
                      move_id=str(m.id))
-    if await open_cycle(s, ctx.route.id) is None:
+    open_ = await open_cycle(s, ctx.route.id)
+    if open_ is None:
         c = new_cycle(ctx, "recovery")
         await s.flush()
         ctx.step(c, "recover", "Planning again for stock that never left on its van day.", None)
+    else:
+        ctx.step(open_, "recover", f"{plural(len(moves), 'move')} freed; the agent plans that stock again once this run "
+                                   "is done.", None, recovery_owed=True)
     return len(moves)
 
 
@@ -1254,7 +1272,8 @@ async def fail_stop(ctx: Ctx, stop: Stop, reason: str) -> dict:
         elif staged:
             parts.append("The route stays as it is.")
         ctx.step(log_cycle, "recover", " ".join(parts), None, stop_id=str(stop.id), staged=len(staged),
-                 cancelled=len(cancelled), next_visit_on=new_day.isoformat())
+                 cancelled=len(cancelled), next_visit_on=new_day.isoformat(),
+                 **({"recovery_owed": True} if cancelled and cycle is not None and cycle.id == log_cycle.id else {}))
     if staged:
         assert log_cycle is not None  # a move exists, so the cycle that planned it does
         mem = await active_memory(s, list({m.from_shop_id for m in staged} | {m.to_shop_id for m in staged}), ctx.now)
@@ -1420,8 +1439,8 @@ async def route_changes(s: AsyncSession, move_ids: list[uuid.UUID]) -> dict[uuid
     for mid, asks in latest.items():
         m = moves[mid]
         st = {r.status for r in asks}
-        if m.status == "cancelled":
-            state = "cancelled"  # also after a No: the move no longer stays on its day
+        if m.status == "cancelled" and m.run_on is not None and m.run_on.isoformat() == asks[0].message_params["from_on"]:
+            state = "cancelled"  # after a No it stayed on its day and was then cancelled (ADR-038)
         elif m.pending_run_on is not None and "pending" in st:
             state = "waiting_owners"
         elif "declined" in st:
