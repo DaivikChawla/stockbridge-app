@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stockbridge: prototype-round deck</title>
+<!--
+  Source of docs/submission/stockbridge-deck.pdf and .pptx. Build: docs/submission/deck/README.md.
+  Colours are design v2 tokens (design/tokens.json): paper F7F3EA, ink 1E2230, rule C9D3E3,
+  munim red D2401E, stamp green 1E7A4C, haldi D99A1E, carbon 3B3F8F, kraft E6D3B3.
+-->
+<style>
+@font-face { font-family: "Anek"; src: url("../../../android/core/designsystem/src/main/res/font/anek_latin.ttf"); font-weight: 100 800; font-stretch: 75% 125%; }
+@font-face { font-family: "Kalam"; src: url("../../../android/core/designsystem/src/main/res/font/kalam_bold.ttf"); font-weight: 700; }
+:root {
+  --paper: #F7F3EA; --white: #FFFFFF; --kraft: #E6D3B3; --ink: #1E2230; --ink-2: #545A6E;
+  --rule: #C9D3E3; --red: #D2401E; --green: #1E7A4C; --haldi: #D99A1E; --carbon: #3B3F8F;
+  --raised: #2A2F42;
+}
+@page { size: 1920px 1080px; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #888; }
+body { font-family: "Anek", sans-serif; color: var(--ink); font-variant-numeric: tabular-nums; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.slide {
+  position: relative; width: 1920px; height: 1080px; overflow: hidden; page-break-after: always; break-after: page;
+  background-color: var(--paper);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 59px, rgba(201,211,227,.55) 59px 60px);
+  padding: 72px 120px 0 168px;
+}
+.slide::before { content: ""; position: absolute; left: 120px; top: 0; bottom: 0; width: 2px; background: var(--red); opacity: .7; }
+.slide.dark { background-color: var(--ink); color: var(--paper); background-image: repeating-linear-gradient(to bottom, transparent 0 59px, rgba(58,65,87,.7) 59px 60px); }
+h1 { font-weight: 800; font-stretch: 125%; font-size: 64px; line-height: 1.05; letter-spacing: -0.5px; max-width: 1560px; }
+h2 { font-weight: 700; font-stretch: 112%; font-size: 32px; line-height: 1.15; }
+p, li, td, th { font-size: 26px; line-height: 1.35; }
+.muted { color: var(--ink-2); }
+.dark .muted { color: #B4B8C6; }
+.hand { font-family: "Kalam", cursive; color: var(--red); font-weight: 700; font-size: 40px; line-height: 1.2; }
+.dark .hand { color: #F08A6C; }
+.big { font-weight: 800; font-stretch: 125%; font-size: 84px; white-space: nowrap; line-height: 1; letter-spacing: -1px; }
+.mid { font-weight: 800; font-stretch: 125%; font-size: 60px; line-height: 1; }
+.src { position: absolute; left: 168px; right: 120px; bottom: 30px; font-size: 17px; line-height: 1.35; color: var(--ink-2); }
+.dark .src { color: #B4B8C6; }
+.pg { position: absolute; right: 120px; top: 34px; font-size: 18px; color: var(--ink-2); }
+.dark .pg { color: #B4B8C6; }
+.tag { display: inline-block; font-size: 18px; font-weight: 600; padding: 3px 10px; border-radius: 6px; border: 1.5px solid currentColor; vertical-align: middle; white-space: nowrap; }
+.t-ver { color: var(--green); } .t-est { color: #8F5C08; } .t-syn { color: var(--carbon); } .t-ind { color: #6E5A3A; } .t-pend { color: var(--red); }
+.dark .t-syn { color: #9EA3F0; } .dark .t-est { color: #E8B54E; }
+.row { display: flex; gap: 48px; }
+.col { flex: 1; }
+table.ledger { width: 100%; border-collapse: collapse; }
+table.ledger th { text-align: left; font-weight: 600; font-size: 21px; color: var(--ink-2); padding: 8px 18px 8px 0; border-bottom: 3px double var(--ink); }
+table.ledger td { padding: 13px 18px 13px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; }
+.shot { border: 1.5px solid var(--rule); border-radius: 14px; overflow: hidden; background: var(--white); }
+.shot img { display: block; width: 100%; }
+.cap { font-size: 19px; color: var(--ink-2); margin-top: 10px; line-height: 1.3; }
+.bar { height: 34px; border-radius: 4px; }
+.verb { font-family: "Kalam", cursive; color: var(--red); font-weight: 700; font-size: 32px; width: 170px; flex: none; }
+.box { border: 1.5px solid var(--ink); border-radius: 12px; padding: 16px 20px; background: var(--white); }
+.box h3 { font-size: 24px; font-weight: 700; margin-bottom: 4px; }
+.box p { font-size: 19px; line-height: 1.3; color: var(--ink-2); }
+</style>
+</head>
+<body>
+
+<!-- 1 · Title and team -->
+<section class="slide dark" data-title="Stockbridge">
+  <div style="margin-top:120px">
+    <img src="../../../design/brand/logo/wordmark-reversed.svg" alt="Stockbridge" style="width:760px">
+  </div>
+  <h1 style="margin-top:56px; font-size:72px; max-width:1500px">An agent that moves stock between kirana shops before it expires.</h1>
+  <p class="hand" style="margin-top:40px; font-size:46px">Nobody sees both shelves. Stockbridge does.</p>
+  <p style="margin-top:96px; font-size:30px">Tech4Bharat GAVS Hackathon 2026 &middot; Problem statement 5.1 &middot; Agentic AI</p>
+  <p class="muted" style="margin-top:12px; font-size:30px">Team Terra: Daivik Chawla, Amogh Anand, Parv Dua &middot; Thapar Institute of Engineering and Technology, Patiala</p>
+  <p class="src">Prototype round, December 2026. Every number in this deck carries its source or a label: verified, industry estimate, our estimate, synthetic or measured.</p>
+</section>
+
+<!-- 2 · Problem -->
+<section class="slide" data-title="Problem">
+  <span class="pg">2</span>
+  <h1>One shop's stock expires while the shop 1&nbsp;km away runs&nbsp;out</h1>
+  <div class="row" style="margin-top:56px">
+    <div class="col">
+      <div class="big">1.3&ndash;1.4 cr</div>
+      <p style="margin-top:10px">kirana stores in India <span class="tag t-ver">Verified</span></p>
+      <div class="big" style="margin-top:52px">4.5 lakh+</div>
+      <p style="margin-top:10px">FMCG distributors in AICPDF, on margins of 3.5&ndash;5% they call &ldquo;no longer sufficient&rdquo; <span class="tag t-ver">Verified</span></p>
+    </div>
+    <div class="col">
+      <div class="big">~&#8377;5 cr</div>
+      <p style="margin-top:10px">of expired and damaged stock lying uncollected at distributors in Kerala, April 2026 <span class="tag t-ver">Verified</span></p>
+      <div class="big" style="margin-top:52px; font-stretch:100%">15+ months</div>
+      <p style="margin-top:10px">that damage claims have waited at one brand&rsquo;s distributors; most contracts have no clause for it <span class="tag t-ver">Verified</span></p>
+    </div>
+    <div class="col" style="flex:.9; padding-top:6px">
+      <h2>Why it keeps happening</h2>
+      <p style="margin-top:16px">Shop apps know what sold, but not batches or expiry.</p>
+      <p style="margin-top:14px">Distributor software knows batches and expiry, but not what each shop sells this week.</p>
+      <p style="margin-top:14px">Nobody joins the two, because kiranas don&rsquo;t type item-level sales.</p>
+      <p class="hand" style="margin-top:28px">Nobody sees both shelves.</p>
+    </div>
+  </div>
+  <p class="src">Sources (docs/research/MARKET.md, deck numbers 1&ndash;6): AICPDF via KNN, Oct 2024 (1.3 cr) and DPIIT/ONDC via Swarajya, Jun 2026 (1.4 cr); Outlook Business, 9 Jun 2026 (4.5 lakh+, 3.5&ndash;5%); Madhyamam and South First, Apr 2026 (&#8377;5 cr, Kerala); Storyboard18 (claims 15+ months, Tata Consumer distributors); Business Standard, 16 Jun 2025 (no compensation clause).</p>
+</section>
+
+<!-- 3 · Solution -->
+<section class="slide" data-title="Solution">
+  <span class="pg">3</span>
+  <h1>Three surfaces, one agent, and a person approves every step</h1>
+  <table class="ledger" style="margin-top:44px">
+    <tr><th style="width:290px">Where</th><th>What happens</th><th style="width:420px">Who decides</th></tr>
+    <tr><td><b>Shop app</b>, at the counter</td><td>The phone hears the order. The UPI amount is the checksum: the items must add up to what was paid, or the owner answers one tap.</td><td>The owner, in one tap when two baskets fit</td></tr>
+    <tr><td><b>Route twin</b></td><td>Every shop&rsquo;s stock by batch and expiry, and each shop&rsquo;s selling rate, live from the counter.</td><td>Nobody: it only counts</td></tr>
+    <tr><td><b>The agent</b></td><td>Finds lots that won&rsquo;t sell in time. Refuses moves that would expire on the next shelf and drafts a brand claim. Plans the rest with an optimiser.</td><td>Proposes only</td></tr>
+    <tr><td><b>Both owners</b></td><td>Each gets an offer on their phone: Approve, Only N, or Decline. A no is remembered; the agent re-plans around it.</td><td>Giver and receiver, each</td></tr>
+    <tr><td><b>Delivery app</b></td><td>The move rides the van that already visits. The driver counts; the owner taps. Documents are drafts for the accountant.</td><td>Owner confirms the count</td></tr>
+  </table>
+  <p class="hand" style="margin-top:34px">It acts across shops, a van and documents. People approve.</p>
+  <p class="src">Built for problem statement 5.1, tagged Agentic AI. Scope: docs/PRD.md. Shop app and delivery app: Android, Kotlin and Jetpack Compose. Dashboard: Next.js.</p>
+</section>
+
+<!-- 4 · Demo stills -->
+<section class="slide" data-title="Demo stills">
+  <span class="pg">4</span>
+  <h1>What it looks like today</h1>
+  <div class="row" style="margin-top:36px; gap:36px; align-items:flex-start">
+    <div style="width:280px">
+      <div class="shot"><img src="../../screens/android/shop/35-counter-two-baskets-light.png" alt="Shop app counter: two baskets make the same UPI amount; the owner taps the one sold"></div>
+      <p class="cap"><b>Counter.</b> Two baskets add up to the payment, so it asks one tap.</p>
+    </div>
+    <div style="width:280px">
+      <div class="shot"><img src="../../screens/android/shop/p22/offer.png" alt="Shop app offer: the stock chit, how many will you take"></div>
+      <p class="cap"><b>Offer.</b> The receiving owner chooses how many to take.</p>
+    </div>
+    <div style="width:280px">
+      <div class="shot"><img src="../../screens/android/delivery/p26/today-replan-dark.png" alt="Delivery app: route version 5 is in, one stop changed"></div>
+      <p class="cap"><b>Delivery.</b> The route changes live; the change is spelled out.</p>
+    </div>
+    <div style="flex:1">
+      <div class="shot"><img src="../../screens/p30/book-1440-light.png" alt="Dashboard route book: lots in this run, the carton unfolded with each owner's stamp"></div>
+      <p class="cap"><b>Dashboard route book.</b> Horlicks 9 units: 6 to Manjunatha Provisions, 3 to New Hira Provisions, each owner&rsquo;s yes stamped. Bread is sent to a brand claim.</p>
+    </div>
+  </div>
+  <p class="src">Android stills: Android emulator captures (docs/screens/android/), not the Galaxy S24; S24 footage is in the video. Dashboard: Playwright capture at 1440 px (docs/screens/p30/). All shops, stock and sales are synthetic demo data on a Jayanagar to JP Nagar route in Bengaluru; answers tagged Simulated were given from the dashboard&rsquo;s demo sheet.</p>
+</section>
+
+<!-- 5 · Agentic proof -->
+<section class="slide" data-title="Agentic proof">
+  <span class="pg">5</span>
+  <h1>One agent cycle, every step written in the day book</h1>
+  <div class="row" style="margin-top:40px; gap:56px">
+    <div style="flex:1.15">
+      <div style="display:flex; gap:20px; padding:9px 0; border-bottom:1px solid var(--rule)"><span class="verb">Saw</span><p>5 lots won&rsquo;t sell before expiry: &#8377;5,018 at risk.</p></div>
+      <div style="display:flex; gap:20px; padding:9px 0; border-bottom:1px solid var(--rule)"><span class="verb">Refused</span><p>Bread with 2 days left: it would expire on the next shelf too. Drafted a brand claim instead.</p></div>
+      <div style="display:flex; gap:20px; padding:9px 0; border-bottom:1px solid var(--rule)"><span class="verb">Planned</span><p>OR-Tools CP-SAT, within each shop&rsquo;s weekly budget and selling speed: 9 Horlicks from Sri Sai, 6 to Manjunatha, 3 to New Hira.</p></div>
+      <div style="display:flex; gap:20px; padding:9px 0; border-bottom:1px solid var(--rule)"><span class="verb">Asked</span><p>Both owners, on their own phones. A receiver never sees the giver&rsquo;s sales.</p></div>
+      <div style="display:flex; gap:20px; padding:9px 0; border-bottom:1px solid var(--rule)"><span class="verb">Heard</span><p>Manjunatha: &ldquo;Only 3.&rdquo; Mahaveer: no to Bournvita.</p></div>
+      <div style="display:flex; gap:20px; padding:9px 0; border-bottom:1px solid var(--rule)"><span class="verb">Re-planned</span><p>New Hira takes 3 more. Sri Sai is not asked again. Bournvita goes to Raghavendra.</p></div>
+      <div style="display:flex; gap:20px; padding:9px 0; border-bottom:1px solid var(--rule)"><span class="verb">Committed</span><p>Credit note and invoices, drafted for the accountant.</p></div>
+      <div style="display:flex; gap:20px; padding:9px 0"><span class="verb">Routed</span><p>Pick-ups, then drops, on the driver&rsquo;s app.</p></div>
+    </div>
+    <div style="flex:.85">
+      <div class="shot" style="height:610px"><img src="../../screens/p30/daybook-1440-light.png" alt="Dashboard day book: saw, refused, planned, asked, heard, committed, routed" style="width:100%; object-fit:cover; object-position:top; height:610px"></div>
+      <p class="cap">The dashboard&rsquo;s day book, one run on the synthetic seed. Filters: saw, refused, planned, asked, heard, re-planned, committed, routed.</p>
+    </div>
+  </div>
+  <p class="src">Story numbers come from the synthetic demo seed and are pinned beat by beat by backend/tests/test_demo_story.py (&#8377;5,018 at risk; Horlicks 9 = 6 + 3; &ldquo;Only 3&rdquo; re-plan without asking Sri Sai again; Mahaveer&rsquo;s no remembered). Booklet verbs covered: goal over many steps, plan, act in other systems, memory, recovery, human approval.</p>
+</section>
+
+<!-- 6 · AI quality -->
+<section class="slide" data-title="AI quality">
+  <span class="pg">6</span>
+  <h1>Measured, and labelled with where each number came from</h1>
+  <div class="row" style="margin-top:40px; gap:64px">
+    <div style="flex:1.1">
+      <h2>UPI bills saved wrong with no warning, of 224</h2>
+      <p class="muted" style="font-size:21px; margin-top:6px">300 synthetic counter conversations <span class="tag t-syn">Synthetic</span></p>
+      <div style="margin-top:22px">
+        <p style="font-size:22px">Rule parser, first guess</p>
+        <div style="display:flex; align-items:center; gap:16px"><div class="bar" style="width:318px; background:var(--red)"></div><span class="mid" style="font-size:44px">53</span></div>
+        <p style="font-size:22px; margin-top:8px">Rule parser + amount checksum</p>
+        <div style="display:flex; align-items:center; gap:16px"><div class="bar" style="width:8px; background:var(--green)"></div><span class="mid" style="font-size:44px">1</span></div>
+        <p style="font-size:22px; margin-top:20px">LLM parser, first guess</p>
+        <div style="display:flex; align-items:center; gap:16px"><div class="bar" style="width:606px; background:var(--red)"></div><span class="mid" style="font-size:44px">101</span></div>
+        <p style="font-size:22px; margin-top:8px">LLM parser + amount checksum</p>
+        <div style="display:flex; align-items:center; gap:16px"><div class="bar" style="width:12px; background:var(--green)"></div><span class="mid" style="font-size:44px">2</span></div>
+      </div>
+      <p class="hand" style="margin-top:24px; font-size:36px">The checksum is what keeps either parser safe.</p>
+    </div>
+    <div style="flex:1">
+      <table class="ledger">
+        <tr><th>Eval</th><th style="text-align:right">Result</th></tr>
+        <tr><td>Agent backtest: expired stock on a 40-shop route, 90 days, 5 seeds <span class="tag t-syn">Synthetic</span></td><td class="num">&#8377;3,247 to &#8377;116<br><span style="color:var(--green)">&minus;96%</span></td></tr>
+        <tr><td>Parsers on 30 team-written clip lines, perfect transcript: saved wrong without warning</td><td class="num">0 of 30</td></tr>
+        <tr><td>UPI bills saved with no tap, correct: rules / LLM <span class="tag t-syn">Synthetic</span></td><td class="num">203 / 141<br>of 224</td></tr>
+        <tr><td>Plan solve, 40 solves: p95 / slowest <span class="tag t-ind">Local laptop</span></td><td class="num">4 ms / 46 ms</td></tr>
+        <tr><td>Speech on real recorded clips</td><td class="num"><span class="tag t-pend">Pending</span></td></tr>
+      </table>
+      <p style="margin-top:18px; font-size:22px">No speech accuracy is claimed until the team&rsquo;s clips are measured. The LLM parser saves fewer bills on its own (it often drops the quantity), so more are flagged for the owner, not saved wrong.</p>
+    </div>
+  </div>
+  <p class="src">backend/evals/results/REPORT.md, made by one command (uv run python -m evals.report): capture eval seed 7, 224 UPI and 76 cash conversations; backtest 5 seeds with simulated owners. docs/PERF.md: Apple M2 laptop, Postgres on the same machine, synthetic seed, no network. None of these numbers is from real shops.</p>
+</section>
+
+<!-- 7 · Architecture -->
+<section class="slide" data-title="Architecture">
+  <span class="pg">7</span>
+  <h1>One server is the source of truth; three screens stay live</h1>
+  <div style="position:relative; margin-top:40px; height:640px">
+    <svg width="1632" height="640" style="position:absolute; left:0; top:0" aria-hidden="true">
+      <defs><marker id="a" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 z" fill="#1E2230"/></marker></defs>
+      <g stroke="#1E2230" stroke-width="2.5" fill="none" marker-end="url(#a)">
+        <path d="M380,90 L556,170"/><path d="M380,300 L556,230"/><path d="M380,510 L556,275"/>
+        <path d="M1044,170 L1186,112"/><path d="M1044,230 L1186,292"/><path d="M1044,270 L1186,478"/>
+        <path d="M800,292 L800,514"/>
+      </g>
+    </svg>
+    <div class="box" style="position:absolute; left:0; top:20px; width:380px"><h3>Shop app (Android)</h3><p>Counter, offers, stock, khata, consent. Room cache and an outbox for sales made offline.</p></div>
+    <div class="box" style="position:absolute; left:0; top:230px; width:380px"><h3>Delivery app (Android)</h3><p>Route in order, counts, owner tap. Outbox for confirmations.</p></div>
+    <div class="box" style="position:absolute; left:0; top:440px; width:380px"><h3>Distributor dashboard (Next.js)</h3><p>Route book, approvals, day book, documents, what-if, evals.</p></div>
+    <div class="box" style="position:absolute; left:560px; top:120px; width:480px; border-width:3px"><h3>FastAPI server, one process</h3><p>REST /v1 with idempotency keys. WebSocket hub, with an event-stream fallback. Speech proxy: audio in memory only. Agent worker. Pure core: route twin, CP-SAT planner, checksum, parsers.</p></div>
+    <div class="box" style="position:absolute; left:600px; top:520px; width:400px"><h3>Postgres</h3><p>Domain tables, plus an event outbox replayed on reconnect.</p></div>
+    <div class="box" style="position:absolute; left:1190px; top:60px; width:440px"><h3>Sarvam speech to text</h3><p>Streaming, code-mixed, with the shop&rsquo;s catalogue names as keyterms.</p></div>
+    <div class="box" style="position:absolute; left:1190px; top:245px; width:440px"><h3>LLM on NVIDIA NIM</h3><p>Parses items; words owner messages. A rule parser takes over when it is slow or down.</p></div>
+    <div class="box" style="position:absolute; left:1190px; top:430px; width:440px"><h3>Push, Tally, WhatsApp</h3><p>Push via Firebase. Tally import and export and WhatsApp are Simulated, and tagged so.</p></div>
+  </div>
+  <p class="src">docs/ARCHITECTURE.md. One API contract: backend/openapi.json, generated from the server, with generated TypeScript and Kotlin clients. The route is the unit of locking and planning. Backend: 427 tests; 7 of 7 failure drills; Playwright 26 of 26 on the production web build (PROGRESS.md, 11&ndash;12 Dec). Deploy: Azure App Service and Vercel, pending.</p>
+</section>
+
+<!-- 8 · Innovation -->
+<section class="slide" data-title="Innovation">
+  <span class="pg">8</span>
+  <h1>What is new here</h1>
+  <div class="row" style="margin-top:40px; gap:72px">
+    <div style="flex:1">
+      <h2>Payment as checksum</h2>
+      <p style="margin-top:8px">The spoken items must add up to the UPI amount. One fit: saved. Two fits: one tap. None: flagged. A bill is never saved on a guess.</p>
+      <h2 style="margin-top:30px">A route twin by batch and expiry</h2>
+      <p style="margin-top:8px">The distributor&rsquo;s batches joined to each shop&rsquo;s selling rate from the counter, so the agent sees weeks ahead which lot will be left over.</p>
+      <h2 style="margin-top:30px">It refuses</h2>
+      <p style="margin-top:8px">Stock that would expire on the next shelf is not passed on. The agent drafts the brand claim instead.</p>
+      <h2 style="margin-top:30px">Shop-to-shop, on the van that already visits</h2>
+      <p style="margin-top:8px">Take-back with a credit note, or a clearance sale between two shops, with both owners&rsquo; yes.</p>
+    </div>
+    <div style="flex:1">
+      <h2>Every product we found sits on one side</h2>
+      <table class="ledger" style="margin-top:14px">
+        <tr><th>Product</th><th>Knows</th><th>Moves stock between shops?</th></tr>
+        <tr><td>VoiceKhata</td><td>Voice bills; free</td><td>No: no batches or expiry</td></tr>
+        <tr><td>Marg ERP 9+</td><td>Batches and expiry; &#8377;5,550&ndash;26,000</td><td>No: not what each shop sells</td></tr>
+        <tr><td>ShelfLifePro</td><td>Expiry claims; &#8377;6,999 a month</td><td>No: recovers claims only</td></tr>
+        <tr><td>Udaan, Jumbotail, JioMart Partner</td><td>B2B ordering</td><td>No: stock flows one way</td></tr>
+      </table>
+      <p class="hand" style="margin-top:30px; font-size:36px">Selling rate plus expiry, on the same route.</p>
+    </div>
+  </div>
+  <p class="src">Competitors and prices: docs/research/MARKET.md section 5 (VoiceKhata, Marg and ShelfLifePro checked on their sites; B2B platforms are our reading). &ldquo;No product found&rdquo; that checks spoken items against the UPI amount is from our desk search, not proof that none exists.</p>
+</section>
+
+<!-- 9 · Market -->
+<section class="slide" data-title="Market">
+  <span class="pg">9</span>
+  <h1>&#8377;702 crore a year in India, counting each shop once</h1>
+  <div class="row" style="margin-top:44px; gap:72px">
+    <div style="flex:1.1">
+      <table class="ledger">
+        <tr><th></th><th style="text-align:right">India</th><th style="text-align:right">Punjab</th></tr>
+        <tr><td>Kirana stores</td><td class="num">1.3 crore</td><td class="num">~2.85 lakh</td></tr>
+        <tr><td>Reachable soon: on UPI, on a paying distributor&rsquo;s route (30%)</td><td class="num">39 lakh</td><td class="num">~85,500</td></tr>
+        <tr><td>Price: &#8377;150 per active shop a month</td><td class="num">&#8377;1,800 a year</td><td class="num">&#8377;1,800 a year</td></tr>
+        <tr><td><b>Revenue a year</b></td><td class="num" style="font-size:34px">&#8377;702 Cr</td><td class="num" style="font-size:34px">~&#8377;15.4 Cr</td></tr>
+      </table>
+      <p style="margin-top:18px"><span class="tag t-est">Our estimate</span> The 30% and the price are our assumptions, not yet tested with distributors. Punjab, where the team studies, is the planned pilot; its shop count is the national count times its 2.19% population share.</p>
+    </div>
+    <div style="flex:.9">
+      <h2>Why now</h2>
+      <p style="margin-top:12px">Kiranas still hold over 85% of India&rsquo;s grocery market. <span class="tag t-ver">Verified</span></p>
+      <p style="margin-top:14px">Quick commerce reached &#8377;64,000 Cr gross order value in FY25, up from &#8377;30,000 Cr. <span class="tag t-ver">Verified</span></p>
+      <p style="margin-top:14px">AICPDF says about 2 lakh kiranas closed in the year to October 2024. <span class="tag t-ind">AICPDF&rsquo;s claim</span></p>
+      <p class="hand" style="margin-top:26px; font-size:36px">Less waste, same shops, same van.</p>
+    </div>
+  </div>
+  <p class="src">docs/research/MARKET.md sections 1, 6 and 8: AICPDF via KNN (1.3 cr); StatisticsTimes (Punjab 2.19%); Indian Chamber of Commerce (85%); CareEdge (&#8377;64,000 Cr); Business Standard, 30 Oct 2024 (closures, AICPDF). A higher count that charges every distributor serving a shop (&#8377;3,645 Cr) counts shops several times, so we don&rsquo;t lead with it.</p>
+</section>
+
+<!-- 10 · Business model -->
+<section class="slide" data-title="Business model">
+  <span class="pg">10</span>
+  <h1>The distributor pays per active shop; shops use it free</h1>
+  <div class="row" style="margin-top:40px; gap:64px">
+    <div style="flex:1">
+      <div class="big">&#8377;150</div>
+      <p style="margin-top:8px">per active shop a month, paid by the distributor <span class="tag t-est">Our estimate</span></p>
+      <p style="margin-top:22px">Brands already spend &#8377;200&ndash;250 per kirana a month on digital enablement. <span class="tag t-ind">ONDC&rsquo;s claim</span></p>
+      <h2 style="margin-top:34px">Cost to serve a shop, a month</h2>
+      <p style="margin-top:8px">Speech: about &#8377;80 with on-device voice gating. Servers: about &#8377;1 a shop at 1,000 shops. <span class="tag t-ind">Indicative</span></p>
+      <p style="margin-top:8px">Speech is the cost, so the free on-device recogniser is the lever.</p>
+      <p style="margin-top:22px">Onboarding: &#8377;250 per active shop to a JanAI Caf&eacute; helper, paid back in under 2 months. <span class="tag t-est">Our estimate</span></p>
+    </div>
+    <div style="flex:1.1">
+      <h2>Does it pay for the distributor?</h2>
+      <table class="ledger" style="margin-top:14px">
+        <tr><th>Distributor</th><th style="text-align:right">Fee a year</th><th style="text-align:right">Expiry loss a year</th></tr>
+        <tr><td>&#8377;15 Cr turnover, 200 shops</td><td class="num">&#8377;3.6 lakh</td><td class="num">&#8377;22&ndash;45 lakh</td></tr>
+        <tr><td colspan="3" style="color:var(--green)">Pays back if it cuts losses by 8&ndash;16%.</td></tr>
+        <tr><td>&#8377;2.4 Cr turnover, 150 shops</td><td class="num">&#8377;2.7 lakh</td><td class="num">&#8377;1.2&ndash;4.8 lakh</td></tr>
+        <tr><td colspan="3" style="color:var(--red)">Doesn&rsquo;t work: the fee is close to the whole loss.</td></tr>
+      </table>
+      <p style="margin-top:20px">So we start with distributors above about &#8377;10 Cr turnover. Option: a share of the value of stock actually moved, instead of a flat fee.</p>
+      <p class="muted" style="margin-top:10px; font-size:21px">Expiry losses are an <b>industry estimate</b> from software vendors; no independent survey found.</p>
+    </div>
+  </div>
+  <p class="src">docs/research/MARKET.md section 4 (ROI check, vendor loss figures from SpireStock and ShelfLifePro) and section 9 (onboarding); ONDC newsletter FY25-26 (&#8377;200&ndash;250); docs/ARCHITECTURE.md section 12 (cost per shop: 40 spoken bills a day, 8 s each, Sarvam at about &#8377;30 an audio hour, all indicative). Not validated with a distributor yet.</p>
+</section>
+
+<!-- 11 · Scalability and jobs -->
+<section class="slide" data-title="Scalability and job creation">
+  <span class="pg">11</span>
+  <h1>The route is the unit, so it grows route by route</h1>
+  <div class="row" style="margin-top:44px; gap:72px">
+    <div style="flex:1">
+      <h2>Scale</h2>
+      <p style="margin-top:12px">Each route is locked, planned and streamed on its own. Routes never wait on each other, and the optimiser&rsquo;s problem stays the size of one route (40 shops or fewer). Plan solve on the demo route: p95 4 ms on a laptop <span class="tag t-ind">Local laptop</span>.</p>
+      <p style="margin-top:14px">At 25&ndash;40 shops a route, 1,000 routes is about 30,000 shops. What changes: more server instances, database locks per route, a separate worker pool, and push for phones in the background.</p>
+      <p style="margin-top:14px">Online-first: the server is the truth, and a sale made with no network waits in the phone&rsquo;s outbox.</p>
+      <p class="hand" style="margin-top:30px; font-size:36px">Each route plans alone, in milliseconds.</p>
+    </div>
+    <div style="flex:1">
+      <h2>Jobs</h2>
+      <p style="margin-top:12px">JanAI Caf&eacute; helpers set shops up and do a weekly stock check, from the same apps.</p>
+      <table class="ledger" style="margin-top:14px">
+        <tr><td>Per shop onboarded</td><td class="num">&#8377;100</td></tr>
+        <tr><td>Bonus if it logs sales on 14+ days in month 1</td><td class="num">&#8377;150</td></tr>
+        <tr><td><b>Part-time helper, 3 shops a day, 75% active</b></td><td class="num" style="font-size:32px">&#8377;12,750 a month</td></tr>
+      </table>
+      <p style="margin-top:14px"><span class="tag t-est">Our estimate</span> Benchmark: a Paytm service agent earns up to &#8377;300 per merchant. <span class="tag t-ver">Verified, secondary</span></p>
+      <p style="margin-top:14px">Moves ride the van that already visits: more work per trip for delivery partners.</p>
+    </div>
+  </div>
+  <p class="src">docs/ARCHITECTURE.md section 13 (1,000 routes); docs/research/MARKET.md section 9 (helper pay; Paytm benchmark from FirstGuide, Sep 2025; the 75% activation is borrowed from JanAI&rsquo;s Doot figure and is a guess for us).</p>
+</section>
+
+<!-- 12 · Status, roadmap, team -->
+<section class="slide dark" data-title="Status, roadmap and team">
+  <span class="pg">12</span>
+  <h1>Where it stands, and what comes next</h1>
+  <div class="row" style="margin-top:44px; gap:72px">
+    <div style="flex:1">
+      <h2>Works today</h2>
+      <p style="margin-top:10px">Shop app, delivery app and dashboard on one server, live updates, the full agent cycle, documents, evals, failure drills.</p>
+      <h2 style="margin-top:28px">Still open, said plainly</h2>
+      <p style="margin-top:10px">Speech on real recorded clips. The S24 run of the demo. The public deploy. No field interviews yet: the problem is desk research.</p>
+      <h2 style="margin-top:28px">Next</h2>
+      <p style="margin-top:10px">A Patiala pilot: 1 distributor, 1 route, 10&ndash;15 shops. Year 1: 10 distributors, 1,500 shops, about &#8377;27 lakh revenue <span class="tag t-est">Our estimate</span>.</p>
+    </div>
+    <div style="flex:.9">
+      <h2>Team Terra</h2>
+      <p style="margin-top:10px">Daivik Chawla &middot; Amogh Anand &middot; Parv Dua</p>
+      <p class="muted">First-year CSE, Thapar Institute of Engineering and Technology, Patiala</p>
+      <h2 style="margin-top:34px">See it</h2>
+      <p style="margin-top:10px">Video: &lt;DEMO_VIDEO_URL&gt;</p>
+      <p>Dashboard: &lt;LIVE_DASHBOARD_URL&gt;</p>
+      <p>Apps: &lt;SHOP_APK_URL&gt;, &lt;DELIVERY_APK_URL&gt;</p>
+      <p>Code: private repository; read access for judges on request</p>
+      <p class="hand" style="margin-top:34px">Less stock expires. People still decide.</p>
+    </div>
+  </div>
+  <p class="src">The demo runs on a synthetic Bengaluru route (Jayanagar to JP Nagar); the pilot plan is in Patiala, where the team is. Targets: docs/research/MARKET.md section 8.</p>
+</section>
+
+</body>
+</html>
