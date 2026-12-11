@@ -15,7 +15,7 @@ function watch(qc: QueryClient, queryKey: string[], queryFn: () => Promise<unkno
 }
 
 describe("live refresher", () => {
-  it("drops a first read that started before the event, so its old answer never lands", async () => {
+  it("reads once more after a first read that started before the event, so its old answer never stays", async () => {
     const qc = new QueryClient();
     let release: (v: string) => void = () => {};
     const fn = vi
@@ -28,6 +28,21 @@ describe("live refresher", () => {
     release("before the event");
     await tick();
     expect(qc.getQueryData(["cycle", "c"])).toBe("after the event");
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  it("steady events never starve a slow first read", async () => {
+    const qc = new QueryClient();
+    const fn = vi.fn().mockImplementation(() => tick(60).then(() => "data"));
+    watch(qc, ["cycle", "c"], fn);
+    const r = createRefresher(qc, 1);
+    for (let i = 0; i < 5; i++) {
+      r.stale([["cycle"]]);
+      await tick(8);
+    }
+    expect(fn).toHaveBeenCalledTimes(1); // still the first one, not restarted
+    await tick(150);
+    expect(qc.getQueryData(["cycle", "c"])).toBe("data");
     expect(fn).toHaveBeenCalledTimes(2);
   });
 

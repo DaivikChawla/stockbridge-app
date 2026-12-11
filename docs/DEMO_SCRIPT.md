@@ -16,7 +16,7 @@ There is no projector. The judges stand at the table and look at the phones and 
 | **Customer's phone** | Any UPI app, unlocked, payee saved, ₹50 ready | Amogh (customer) |
 
 **Before the judges arrive:** the owner checks the shop's consents in Settings on the S24; seed reset with `scripts/demo-reset.sh` (it checks `/v1/readyz`: database reachable and migrations at head); all phones charged, on the venue Wi-Fi plus a hotspot as backup; UPI app unlocked; the S24 on the counter in **Manual** (the mic is off; Auto starts only on the owner's own Start tap, never by itself); the dashboard signed in again that day (a sign-in lasts 12 hours) and open on the Route book.
-**Every fallback is labelled.** If the real UPI payment doesn't arrive in 5 s, Daivik first asks Amogh whether he sent it. **If he did, wait for that real alert** (never add a Simulated bill for a basket that was really paid; if it never lands, say so and reconcile after the demo). **Only if no transfer was made**, Daivik opens the demo panel, picks the matching demo line and taps **Send as a Simulated bill**; the bill shows the "Simulated" tag. Say so out loud.
+**Every fallback is labelled.** If the real UPI payment doesn't arrive in 5 s, Daivik first asks Amogh whether he sent it. **If he did, wait for that real alert** (never add a Simulated bill for a basket that was really paid; if it never lands, say so and reconcile after the demo). **Only if no transfer was made**, Daivik opens the demo panel, picks the matching demo line and taps **Send as a Simulated bill**; the bill shows the "Simulated" tag. Say so out loud. **The next customer waits until that bill shows:** the Simulated bill takes every word heard so far.
 
 ---
 
@@ -56,6 +56,8 @@ Three acts. Times are cumulative. The whole script proves **A7**: the agent acts
 | 2:35 | Amogh at stop 1 (Sri Sai): ticks the batch and counts each Horlicks line, 3, 3 and 3 (9 in all, one line per move after the re-plan); Daivik taps **Confirm** on the S24 | "Count on the driver's phone, tap from the owner." | Dashboard twin: Sri Sai's Horlicks lot drops; trace "picked up" | T3, T1, C-5 |
 | 2:48 | Daivik | "In a separate 90-day simulation of a 40-shop route, it cut expired stock by 96% (synthetic backtest). Our proposed pricing: the distributor pays per active shop; shops use it free. Stockbridge." | Impact line on the dashboard, **Synthetic** label | T2, E3, C-7 |
 | 3:00 | — | end | — | — |
+
+**When to record:** use a plain reset (today). Offers close at the start of the van day, so don't run act 2 in the last hour before a Tuesday or a Thursday.
 
 **If short on time:** drop the 0:30 dashboard tick and the 1:25 planner line. Never drop the refusal, the "only 3" re-plan or the driver confirm.
 
