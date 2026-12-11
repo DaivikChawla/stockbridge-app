@@ -16,7 +16,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
-## 2026-12-11 15:30 · p32a QA and performance, backend and web · Daivik's Mac (Claude Code, autopilot runner)
+## 2026-12-11 23:50 · p32a QA and performance, backend and web · Daivik's Mac (Claude Code, autopilot runner)
 **Branch / PR:** p32-qa-backend-web · #79
 **Done:**
 - **Reviews** of backend, web and android; every backend and web finding checked in the code: `docs/reviews/2026-12-10-qa-decision.md` (fixed, listed, and six Android findings for the A track).
@@ -27,7 +27,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - **CI:** new `e2e` workflow: the dashboard's agent run on a throwaway Postgres.
 **Not done / next step:** Parv: Android findings A1 to A4 first (A2 is consent, A3 money), the device checks, release builds, the freeze tag. `p26.spec.ts` needs a day worked on by the delivery app, so it was not run.
 **Decisions:** none new. No migration, no contract change.
-**Gates:** see the PR body (final run after review)
+**Gates:** backend ruff ✓, pytest 414 ✓ (throwaway Postgres) · evals offline run ✓ · contract ✓ · web lint, typecheck, test 58, build ✓ · Playwright 25/25 on the production build ✓ · CI ✓ · android: not touched, not run · reviewed by agy ✓ and a fresh reviewer agent ✓ (codex out of quota until 12 Dec, 02:48): `docs/reviews/2026-12-11-p32a-pr-decision.md`
 **Blockers / questions for Daivik:** HUMAN: choose `DEMO_OTP` for the deploy. The sign-in page prints 123456 (DEPLOY.md section 3).
 
 ---
