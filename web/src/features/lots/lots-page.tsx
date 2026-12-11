@@ -29,7 +29,6 @@ import { useLatestCycle, useNames } from "../agent/use-agent";
 const FILTERS = ["all", "take_back", "clearance", "claim", "expired"] as const;
 type Filter = (typeof FILTERS)[number];
 
-/** Units that won't sell, as the server values them: reserved units are already leaving on an approved move. */
 const refused = (r: Treatment) => r === "claim" || r === "expired";
 
 /**

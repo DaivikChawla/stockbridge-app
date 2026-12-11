@@ -166,3 +166,50 @@ test("the live socket opens at NEXT_PUBLIC_WS_URL, and a sale shows without a re
   expect((await page.request.post("/api/v1/demo/reset", { headers: { Authorization: `Bearer ${admin}` } })).ok()).toBeTruthy();
   await expect(line).toHaveCount(0);
 });
+
+test("the delivery page warns when the plan itself can't be read again, and the stops stay", async ({ page }) => {
+  test.setTimeout(120_000);
+  const admin = await (await page.request.post("/api/v1/auth/otp/verify", { data: { phone: ADMIN, code: "123456" } })).json();
+  const routeId = admin.me.routes[0].id as string;
+  const post = (url: string, data?: object) =>
+    page.request.post(url, {
+      headers: { Authorization: `Bearer ${admin.token}`, "Idempotency-Key": crypto.randomUUID() },
+      data,
+    });
+  // A van day: one settled cycle, every offer answered yes (Simulated).
+  expect((await post("/api/v1/demo/reset")).ok()).toBeTruthy();
+  const cycle = (await (await post(`/api/v1/routes/${routeId}/agent-cycles`)).json()).id as string;
+  await expect
+    .poll(
+      async () => {
+        const c = await (
+          await page.request.get(`/api/v1/agent-cycles/${cycle}`, { headers: { Authorization: `Bearer ${admin.token}` } })
+        ).json();
+        for (const r of c.requests.filter((x: { status: string }) => x.status === "pending"))
+          await post(`/api/v1/demo/requests/${r.id}/answer`, { accepted_qty: r.qty });
+        return c.status;
+      },
+      { timeout: 60_000 },
+    )
+    .toBe("done");
+
+  await session(page, ADMIN);
+  await page.goto("/delivery");
+  await live(page);
+  const stops = page.getByRole("heading", { name: "Stops in order" });
+  const warning = page.getByText("Couldn't reach the server");
+  await expect(stops).toBeVisible();
+  await expect(warning).toHaveCount(0);
+  let down = true;
+  await page.route(/\/api\/v1\/routes\/[^/]+\/plan(\?.*)?$/, (route) => (down ? route.abort() : route.continue()));
+  // The driver reports a closed shop, so the page reads the plan again, and that read fails.
+  const plan = await (
+    await page.request.get(`/api/v1/routes/${routeId}/plan`, { headers: { Authorization: `Bearer ${admin.token}` } })
+  ).json();
+  expect((await post(`/api/v1/stops/${plan.stops[0].id}/fail`, { reason: "shop_closed" })).ok()).toBeTruthy();
+  await expect(warning).toBeVisible({ timeout: 30_000 });
+  await expect(stops).toBeVisible(); // the last plan read stays on screen, under the warning
+  down = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(warning).toHaveCount(0, { timeout: 15_000 });
+});

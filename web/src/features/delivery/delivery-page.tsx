@@ -142,10 +142,11 @@ export function DeliveryPage() {
     />
   ) : null;
   // Drafts, moves and failures are secondary reads: if one fails, say so with a retry, never show it as "none".
-  const secondaryFailed = docs.isError || failures.isError || moves.isError;
+  // So is a failed re-read of the plan itself: the stops below are then the last ones read, not live.
+  const secondaryFailed = plan.isError || docs.isError || failures.isError || moves.isError;
   const secondaryNote = secondaryFailed ? (
     <Panel>
-      <ErrorState onRetry={() => void Promise.all([docs.refetch(), failures.refetch(), moves.refetch()])} />
+      <ErrorState onRetry={() => void Promise.all([plan.refetch(), docs.refetch(), failures.refetch(), moves.refetch()])} />
     </Panel>
   ) : null;
 

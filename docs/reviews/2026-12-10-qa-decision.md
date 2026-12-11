@@ -34,7 +34,7 @@ Android half of task 32. States: **fixed** (with a test), **listed** (real, not 
 | W13 | DEMO_SCRIPT points at things the dashboard shows elsewhere | minor (docs) | **fixed in the docs**: DEMO_SCRIPT 1:00 and F10 |
 | W14 | Found while fixing B2: the dashboard worked out "won't sell" with the same wrong formula on the twin and the lots page | major | **fixed**: one `unsoldOf` in `lib/twin.ts` (`twin.test.ts`) |
 
-## Android: for the A track (not edited here, not re-checked by this run)
+## Android: fixed in task 32b (`p32b-android-fixes`, on Daivik's Mac), not edited here
 | # | Finding | Severity | Where |
 |---|---|---|---|
 | A1 | The app crashes when the network drops while **Sarvam** listens (`closeReason.await()` rethrows inside the catch). The default Device engine is not affected. Fix: `runCatching` around it, then `ensureActive()`; send a `Fallback` on a clean server close | major | `feature/counter/.../speech/SarvamSpeechEngine.kt:185-193` |
