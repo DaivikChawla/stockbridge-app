@@ -175,7 +175,9 @@ class CounterService : Service() {
                         }
                     }
                 }
-                combine(consents.state, store.prefs, repository.state) { c, p, s -> gateEnd(s.shopId, c, p.counterMode, hasMic()) }
+                combine(consents.state, store.prefs, repository.state) { c, p, s ->
+                    gateEnd(s.shopId, c, p.counterMode, hasMic(), paused = mic.phase == MicGate.Phase.Paused)
+                }
                     .distinctUntilChanged()
                     .collect { why -> if (why != null) end(why) }
             }
@@ -277,7 +279,7 @@ class CounterService : Service() {
         gates?.cancel()
         gates = null
         repository.onPartial(null)
-        repository.listen.value = status
+        repository.listenEnded(status)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

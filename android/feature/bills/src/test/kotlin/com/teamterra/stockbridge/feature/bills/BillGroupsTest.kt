@@ -85,6 +85,7 @@ class BillGroupsTest {
         assertEquals(2800L, row.amountPaise)
         assertEquals(RefusedBill(7, paymentUsed = true), row.refused)
         assertEquals(1, summarize(listOf(row), BillRange.Today, today).needYou)
+        assertEquals("found from any day", 1, summarize(listOf(row), BillRange.Today, today.plusDays(9)).needYou)
         assertEquals(false, rowOf(entry.copy(lastErrorCode = "total_changed"))!!.refused!!.paymentUsed)
         assertEquals(null, rowOf(entry.copy(state = OutboxState.Pending))!!.refused)
     }

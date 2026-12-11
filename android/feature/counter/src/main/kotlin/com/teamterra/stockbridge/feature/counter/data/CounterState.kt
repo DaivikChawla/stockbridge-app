@@ -32,7 +32,7 @@ data class PaymentView(
  * A credit the owner confirms first: from an app whose alert shape is not yet checked on a device, or one held unread
  * while the server couldn't confirm consent ([late]). [ticket] is the session it was read under; the Yes acts under it
  * only. A late one's Yes hands it to Manual instead of posting it (task 21): the server would match it on arrival. An
- * alert still unanswered when another customer pays is late too (task 32b): the words heard now are not its own.
+ * alert still unanswered once the next customer has paid or spoken is late too (task 32b, see [overtook]).
  */
 data class UnverifiedPayment(
     val amountPaise: Long,
@@ -273,7 +273,7 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
     is CounterEvent.WordsHeard -> {
         // Words after a finished bill belong to the next customer.
         val base = if (state.finished()) state.forNextCustomer() else state
-        base.copy(words = base.words + event.words, partial = null)
+        base.copy(words = base.words + event.words, partial = null).withOvertaken()
     }
 
     is CounterEvent.HeardApplied -> {
@@ -296,18 +296,15 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
         } else {
             val view = event.view.copy(paymentId = event.out.paymentId, simulated = event.view.simulated || event.out.simulated)
             val base = if (state.finished() && state.payment?.hash != view.hash) state.forNextCustomer() else state
-            base.copy(
-                payment = view,
-                sale = event.out.sale,
-                waitingExpired = false,
-                toConfirm = state.toConfirm.overtakenBy(view),
-                chosen = null,
-                problem = null
-            )
+            base.copy(payment = view, sale = event.out.sale, waitingExpired = false, chosen = null, problem = null).withOvertaken()
         }
 
-    is CounterEvent.PaymentHeld ->
-        state.copy(payment = event.view, sale = null, waitingExpired = false, toConfirm = state.toConfirm.overtakenBy(event.view))
+    is CounterEvent.PaymentHeld -> {
+        // As online: after a finished bill (one waiting to send included) this is the next customer's payment. Left on
+        // the old bill, it was never paired with its own words and the next customer erased it.
+        val base = if (state.finished() && state.payment?.hash != event.view.hash) state.forNextCustomer() else state
+        base.copy(payment = event.view, sale = null, waitingExpired = false).withOvertaken()
+    }
 
     is CounterEvent.SaleQueued -> state.copy(queued = event.sale, partial = null)
 
@@ -367,7 +364,8 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
 
     is CounterEvent.UnverifiedAnswered -> state.copy(toConfirm = state.toConfirm.filter { it.hash != event.hash })
 
-    is CounterEvent.UnverifiedReturned -> state.copy(toConfirm = state.toConfirm.withFirst(event.payment))
+    // It was off the list while the server was asked: what happened meanwhile counts too.
+    is CounterEvent.UnverifiedReturned -> state.copy(toConfirm = state.toConfirm.withFirst(event.payment)).withOvertaken()
 
     is CounterEvent.HandedToManual ->
         if (state.handoff != null && state.handoff.hash != event.payment.hash) {
@@ -431,9 +429,17 @@ private fun CounterState.nextCustomer() = if (handoff != null && handoffDraft !=
     forNextCustomer()
 }
 
-/** Another customer has paid since these alerts came: their Yes goes to Manual, never to the words heard now. */
-private fun List<UnverifiedPayment>.overtakenBy(view: PaymentView): List<UnverifiedPayment> =
-    filter { it.hash != view.hash }.map { if (view.atMillis >= it.postedAtMillis) it.copy(late = true) else it }
+/**
+ * The next customer is at the counter: another payment came after this alert, or words were heard past the window in
+ * which they could still be its own. Its Yes then goes to Manual: the server would match it with the words heard now.
+ */
+internal fun CounterState.overtook(alert: UnverifiedPayment): Boolean =
+    (payment != null && payment.hash != alert.hash && payment.atMillis >= alert.postedAtMillis) ||
+        words.any { it.atMillis - alert.postedAtMillis > CounterRules.WORDS_AFTER_PAYMENT_MS }
+
+/** Marks the open alerts that were overtaken; one whose payment is on screen now needs no answer any more. */
+private fun CounterState.withOvertaken() =
+    copy(toConfirm = toConfirm.filter { it.hash != payment?.hash }.map { if (overtook(it)) it.copy(late = true) else it })
 
 private fun List<UnverifiedPayment>.withFirst(payment: UnverifiedPayment) = listOf(payment) + filter { it.hash != payment.hash }
 

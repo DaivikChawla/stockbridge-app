@@ -12,8 +12,8 @@
     <string name="bills_need_you">%1$d need you</string>
     <string name="bills_no_items">No items yet</string>
     <string name="bills_items_not_kept">Spoken items, not kept on the phone</string>
-    <string name="bills_refused_payment">Another bill already has this payment, so this one was not saved. If these items were sold too, add them in Manual.</string>
-    <string name="bills_refused_other">The server did not take this bill, so it was not saved. Add it again in Manual.</string>
+    <string name="bills_refused_payment">This payment is already on another bill, so this one was not added. Check that bill has all the items.</string>
+    <string name="bills_refused_other">The server did not take this bill. If it is not in this list, add it again in Manual.</string>
     <string name="bills_refused_done">Done</string>
     <string name="bills_time_source">%1$s · %2$s</string>
     <string name="bills_src_upi">UPI</string>

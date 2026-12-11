@@ -207,6 +207,16 @@ class ManualPaymentTest {
     }
 
     @Test
+    fun aLateAlertWaitsForTheBillOnScreenToFinish() = runTest {
+        val vm = manual()
+        vm.askCash()
+        repo.dispatch(CounterEvent.HandedToManual(late))
+        assertEquals("the open bill takes it", late, vm.payment())
+        vm.next() // abandoned: dropped, and the owner told; never on the next bill
+        assertNull(vm.payment())
+    }
+
+    @Test
     fun anotherScreenInFrontDoesNotTakeTheLateAlertAway() = runTest {
         val vm = manual()
         repo.dispatch(CounterEvent.HandedToManual(late))

@@ -22,15 +22,23 @@ import kotlinx.coroutines.flow.flowOn
  * [release] asks it to stop and hand over what it heard, so the last words are not lost when the finger lifts. It is
  * started only by Manual's [com.teamterra.stockbridge.feature.counter.MicGate] after the server's yes.
  * Words are passed on, never logged or stored.
+ *
+ * On a phone whose on-device recognizer has no pack for the language, the phone's speech service takes the same press,
+ * once, as in Auto ([DeviceSpeechEngine]). A finger already lifted never opens the mic again.
  */
 class HoldToTalkEngine(private val context: Context, private val languageTag: String) : OneShotEngine {
     private val handler = Handler(Looper.getMainLooper())
 
-    @Volatile private var active: SpeechRecognizer? = null
+    /** Main thread only, as is [released]. */
+    private var active: SpeechRecognizer? = null
+    private var released = false
 
     /** The finger lifted: stop listening and deliver the final result (or nothing). */
     override fun release() {
-        handler.post { active?.stopListening() }
+        handler.post {
+            released = true
+            active?.stopListening()
+        }
     }
 
     override fun events(): Flow<SpeechEvent> = callbackFlow {
@@ -40,13 +48,15 @@ class HoldToTalkEngine(private val context: Context, private val languageTag: St
             close()
             return@callbackFlow
         }
-        val recognizer =
+        var usingOnDevice = onDevice
+        var recognizer =
             if (onDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
             } else {
                 SpeechRecognizer.createSpeechRecognizer(context)
             }
         active = recognizer
+        released = false
         val intent =
             Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -55,11 +65,26 @@ class HoldToTalkEngine(private val context: Context, private val languageTag: St
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
-        recognizer.setRecognitionListener(
+
+        // The same listener hears both recognizers.
+        lateinit var listener: RecognitionListener
+
+        fun phoneService() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                runCatching { recognizer.triggerModelDownload(intent) } // for next time
+            }
+            recognizer.destroy()
+            usingOnDevice = false
+            recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+            active = recognizer
+            recognizer.setRecognitionListener(listener)
+            recognizer.startListening(intent)
+        }
+        listener =
             object : RecognitionListener {
                 // "Speak now" only once the recognizer is really listening, so the first words are not clipped.
                 override fun onReadyForSpeech(params: Bundle?) {
-                    trySend(SpeechEvent.Ready(if (onDevice) EngineLabel.OnDevice else EngineLabel.PhoneService))
+                    trySend(SpeechEvent.Ready(if (usingOnDevice) EngineLabel.OnDevice else EngineLabel.PhoneService))
                 }
 
                 override fun onBeginningOfSpeech() {
@@ -84,11 +109,18 @@ class HoldToTalkEngine(private val context: Context, private val languageTag: St
                 }
 
                 override fun onError(error: Int) {
-                    when (error) {
+                    if (missingLanguage(error) && usingOnDevice && !released && SpeechRecognizer.isRecognitionAvailable(context)) {
+                        phoneService()
+                        return
+                    }
+                    when {
                         // Nothing heard: the one-shot simply ends.
-                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> Unit
+                        error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> Unit
 
-                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> trySend(SpeechEvent.Stopped(StopReason.RecognizerPermission))
+                        error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+                            trySend(SpeechEvent.Stopped(StopReason.RecognizerPermission))
+
+                        missingLanguage(error) -> if (!released) trySend(SpeechEvent.Stopped(StopReason.NoRecognizer))
 
                         else -> trySend(SpeechEvent.Stopped(StopReason.Failing))
                     }
@@ -97,7 +129,7 @@ class HoldToTalkEngine(private val context: Context, private val languageTag: St
 
                 override fun onEvent(eventType: Int, params: Bundle?) = Unit
             }
-        )
+        recognizer.setRecognitionListener(listener)
         recognizer.startListening(intent)
         awaitClose {
             active = null

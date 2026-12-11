@@ -274,6 +274,8 @@ constructor(
         abandonLate()
         // A new customer: never the late alert of the bill before (it was used, or is dropped now).
         local.update { ManualUi(draft = newDraft(claim = false)) }
+        // Another late alert the owner said yes to while that bill was on screen is this bill's, if no bill has it.
+        if (shown) takeOffered()
     }
 
     override fun holdStart(hasPermission: Boolean) {

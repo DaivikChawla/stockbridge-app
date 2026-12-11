@@ -171,6 +171,37 @@ class CounterReducerTest {
     }
 
     @Test
+    fun twoAlertsInARowBothKeepTheFastPath() {
+        // Yes to the first posts it; the second came after that payment, so it is not overtaken.
+        var s = fold(asked("a", at = 1_000), asked("b", at = 5_000))
+        s = reduce(s, CounterEvent.UnverifiedAnswered("a"))
+        s = reduce(s, CounterEvent.PaymentPosted(view(hash = "a", at = 1_000), payment("waiting")))
+        assertFalse(s.unverified!!.late)
+    }
+
+    @Test
+    fun anAlertIsLateOnceWordsCameTooLateToBeItsOwn() {
+        val inTime = fold(asked("a", at = 0), words("one Bournvita", "u1", at = CounterRules.WORDS_AFTER_PAYMENT_MS))
+        assertFalse(inTime.unverified!!.late)
+        val after = reduce(inTime, words("two Parle-G", "u2", at = CounterRules.WORDS_AFTER_PAYMENT_MS + 1))
+        assertTrue(after.unverified!!.late)
+        // Asked again after the server didn't answer: still late, not fast again.
+        val back = reduce(after, CounterEvent.UnverifiedReturned(UnverifiedPayment(24000, UpiApp.PhonePe, 0, "a")))
+        assertTrue(back.unverified!!.late)
+    }
+
+    /** Offline, the next payment stayed under the bill waiting to send, and that customer's words then erased it. */
+    @Test
+    fun offlineTheNextPaymentStartsTheNextCustomer() {
+        val queued = fold(CounterEvent.PaymentHeld(view("a")), CounterEvent.SaleQueued(QueuedSale(31300, "one Bournvita", false, "t")))
+        var s = reduce(queued, CounterEvent.PaymentHeld(view("b")))
+        assertNull(s.queued)
+        s = reduce(s, words("two Parle-G", "u2"))
+        assertEquals("b", s.payment?.hash)
+        assertEquals(listOf("u2"), s.words.map { it.utteranceId })
+    }
+
+    @Test
     fun alertsAreAskedOneAtATimeOldestFirstAndOnlyAnAnswerRemovesOne() {
         var s = fold(asked("a"), asked("b"), asked("a"))
         assertEquals(listOf("a", "b"), s.toConfirm.map { it.hash })

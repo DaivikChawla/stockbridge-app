@@ -103,7 +103,7 @@ class DeviceSpeechEngine(
                             close()
                         }
 
-                        ERROR_LANGUAGE_NOT_SUPPORTED, ERROR_LANGUAGE_UNAVAILABLE ->
+                        LANGUAGE_NOT_SUPPORTED, LANGUAGE_UNAVAILABLE ->
                             if (usingOnDevice) {
                                 // No on-device pack for this language: the phone's speech service takes over, and
                                 // the screen says so. The download is asked for, for next time.
@@ -158,12 +158,15 @@ class DeviceSpeechEngine(
         const val MAX_BACKOFF_MS = 10_000L
         const val MAX_SHIFT = 5
         const val MAX_FAILURES = 8
-
-        // SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED and ERROR_LANGUAGE_UNAVAILABLE (Android 12+).
-        const val ERROR_LANGUAGE_NOT_SUPPORTED = 12
-        const val ERROR_LANGUAGE_UNAVAILABLE = 13
     }
 }
+
+// SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED and ERROR_LANGUAGE_UNAVAILABLE (Android 12+).
+private const val LANGUAGE_NOT_SUPPORTED = 12
+private const val LANGUAGE_UNAVAILABLE = 13
+
+/** The on-device recognizer has no pack for this language. */
+internal fun missingLanguage(error: Int) = error == LANGUAGE_NOT_SUPPORTED || error == LANGUAGE_UNAVAILABLE
 
 /** Starts the recognizer only while [mayListen] says so; otherwise [refuse] (stop capture). Unit-tested. */
 class GuardedStart(private val mayListen: () -> Boolean, private val start: () -> Unit, private val refuse: () -> Unit) {

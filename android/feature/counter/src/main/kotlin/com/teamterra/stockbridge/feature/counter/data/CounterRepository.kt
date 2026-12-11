@@ -151,6 +151,8 @@ class CounterRepository(
     /** The signed-in login the counter belongs to now (ADR-035). */
     @Volatile private var loginNow: String? = null
 
+    @Volatile private var inManual = false
+
     /** The question the phone read aloud last, and when: its own voice is not a customer (task 32b). */
     @Volatile private var spoken: Pair<String, Long>? = null
 
@@ -172,7 +174,12 @@ class CounterRepository(
         scope.launch { events.collect(::onEvent) }
         // Manual ends Auto's turn: coming back to Auto needs the owner's Start, whatever stopped it before. Either way
         // round, so a stop that lands just after the switch to Manual is forgotten on the way back.
-        scope.launch { mode.distinctUntilChanged().collect { forgetStop() } }
+        scope.launch {
+            mode.distinctUntilChanged().collect {
+                inManual = it != CounterMode.Auto
+                forgetStop()
+            }
+        }
         scope.launch {
             while (true) {
                 delay(PRUNE_MS)
@@ -188,6 +195,11 @@ class CounterRepository(
      * when their gate reopens, so after a sign-in or a switch to Manual the counter is simply off (issue #56, consent).
      */
     private fun forgetStop() = listen.update { if (it is ListenStatus.Stopped) ListenStatus.Off else it }
+
+    /** The counter service ended as [status]. In Manual that is always plain Off, however late the reason arrives. */
+    fun listenEnded(status: ListenStatus) {
+        listen.value = if (inManual) ListenStatus.Off else status
+    }
 
     private val shopId: String? get() = mutable.value.shopId
 
@@ -325,7 +337,8 @@ class CounterRepository(
             // The yes is for this session and shop only: if either changed while the server was asked, no start.
             Confirmed.Yes -> if (still(ticket)) MicStart.Allowed(ticket) else MicStart.Blocked(StopReason.SignedOut)
 
-            Confirmed.No -> MicStart.Blocked(StopReason.NoConsent)
+            // That no is about this login only: after a sign-out it must not wait for the next owner's consent.
+            Confirmed.No -> MicStart.Blocked(if (still(ticket)) StopReason.NoConsent else StopReason.SignedOut)
 
             Confirmed.NoAnswer -> MicStart.Blocked(StopReason.ConsentUnverified)
         }
@@ -409,12 +422,14 @@ class CounterRepository(
 
     // ---------------------------------------------------------------- speech
 
-    fun onPartial(text: String?) = dispatch(CounterEvent.Partial(text))
+    fun onPartial(text: String?) = dispatch(CounterEvent.Partial(text?.takeUnless(::isOwnVoice)))
 
     /** The screen is reading [question] aloud now (the one-tap question, beat F2). */
     fun onSpoken(question: String) {
         spoken = question to clock()
     }
+
+    private fun isOwnVoice(text: String) = spoken?.let { (question, since) -> clock() - since <= ECHO_MS && isEcho(text, question) } == true
 
     /** A final result from the phone's own recognizer: the server parses and matches it. */
     fun onFinal(text: String, utteranceId: String = newUtteranceId(), ticket: AlertTicket? = null) {
@@ -423,7 +438,7 @@ class CounterRepository(
         if (ticket != null && (ticket.shopId != shop || ticket.login != loginNow)) return
         val at = clock()
         // The phone asked its question aloud and heard itself: never a customer's words.
-        if (spoken?.let { (question, since) -> at - since <= ECHO_MS && isEcho(text, question) } == true) {
+        if (isOwnVoice(text)) {
             dispatch(CounterEvent.Partial(null))
             return
         }
@@ -531,7 +546,8 @@ class CounterRepository(
                 Confirmed.NoAnswer -> return@launch askAgain(u)
             }
             if (!still(ticket)) return@launch
-            if (u.late) {
+            // Again now: the next customer may have paid or spoken while the server was asked.
+            if (u.late || mutable.value.overtook(u)) {
                 // Never posted as a payment: the server would match it on arrival against whatever words are in the
                 // pool, maybe the next customer's. Manual saves it with its own items only (task 21).
                 dispatch(CounterEvent.HandedToManual(ManualPayment.Late(u.amountPaise, u.app, u.hash, u.postedAtMillis, ticket)))
@@ -984,6 +1000,7 @@ class CounterRepository(
 
         e is ApiError.Http && e.code == "payment_used" -> {
             val id = (draft.payment as? ManualPayment.Waiting)?.paymentId
+            late?.let { dispatch(CounterEvent.HandoffDone(it.hash)) } // on another bill already: nothing left to add
             ManualSave.PaymentTaken(mutable.value.sale?.takeIf { id != null && mutable.value.payment?.paymentId == id }?.id)
         }
 

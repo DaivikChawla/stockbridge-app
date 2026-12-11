@@ -98,7 +98,7 @@ fun rowOf(entry: OutboxEntity): BillRow? {
     )
 }
 
-/** The rows of [range] around [today], grouped by shop day, newest first. */
+/** The rows of [range] around [today], grouped by shop day, newest first. Refused bills are always there. */
 fun summarize(rows: List<BillRow>, range: BillRange, today: LocalDate): BillSummary {
     val from =
         when (range) {
@@ -107,7 +107,8 @@ fun summarize(rows: List<BillRow>, range: BillRange, today: LocalDate): BillSumm
             BillRange.Week -> today.minusDays(WEEK_DAYS - 1)
         }
     val to = if (range == BillRange.Yesterday) today.minusDays(1) else today
-    val kept = rows.filter { !it.day.isBefore(from) && !it.day.isAfter(to) }.sortedByDescending { it.at }
+    // A refused bill is in every range: the owner is sent here to see it, whenever it was made.
+    val kept = rows.filter { it.refused != null || (!it.day.isBefore(from) && !it.day.isAfter(to)) }.sortedByDescending { it.at }
     val days =
         kept.groupBy { it.day }.toSortedMap(compareByDescending { it }).map { (day, r) ->
             BillDay(day, r, r.filter { it.status in SETTLED }.sumOf { it.amountPaise ?: 0 }, r.count { it.status !in SETTLED })

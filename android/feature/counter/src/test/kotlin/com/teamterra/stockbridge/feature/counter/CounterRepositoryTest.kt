@@ -315,6 +315,30 @@ class CounterRepositoryTest {
         assertFalse(shouldAutoStart(resumed = true, canListen = true, stoppedByOwner = false, listen = repo.listen.value))
     }
 
+    /** The server's no can land after the switch to Manual: it must not wait there for the consent to come back. */
+    @Test
+    fun aStopThatLandsInManualIsJustOff() = runTest {
+        val repo = repository()
+        runCurrent()
+        mode.value = CounterMode.Manual
+        runCurrent()
+        repo.listenEnded(ListenStatus.Stopped(StopReason.NoConsent))
+        assertEquals(ListenStatus.Off, repo.listen.value)
+        mode.value = CounterMode.Auto
+        runCurrent()
+        repo.listenEnded(ListenStatus.Stopped(StopReason.NoConsent))
+        assertEquals("still Auto: the owner is told why", ListenStatus.Stopped(StopReason.NoConsent), repo.listen.value)
+    }
+
+    @Test
+    fun aNoForTheLastLoginIsASignOutForTheNext() = runTest {
+        val consents = Consents(live = false)
+        val repo = repository(consents)
+        runCurrent()
+        consents.during = { tokens.save(testSession(base).copy(sessionId = "login-2")) }
+        assertEquals(StopReason.SignedOut, repo.micStartBlocker(hasPermission = true))
+    }
+
     @Test
     fun aCounterStillListeningIsNotTouchedByTheReset() = runTest {
         val repo = repository()

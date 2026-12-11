@@ -22,8 +22,9 @@ class GateEndTest {
         shopId: String? = "shop-1",
         consents: ConsentState = live,
         mode: CounterMode = CounterMode.Auto,
-        hasMic: Boolean = true
-    ) = gateEnd(shopId, consents, mode, hasMic)
+        hasMic: Boolean = true,
+        paused: Boolean = false
+    ) = gateEnd(shopId, consents, mode, hasMic, paused)
 
     @Test
     fun withEverythingInPlaceItGoesOn() = assertNull(end())
@@ -41,6 +42,13 @@ class GateEndTest {
         assertEquals(ListenStatus.Stopped(StopReason.SignedOut), end(consents = live.copy(shopId = "shop-2")))
         // Sign-out clears the consents before the session: what is known is gone, not turned off.
         assertEquals(ListenStatus.Stopped(StopReason.ConsentUnverified), end(consents = ConsentState()))
+    }
+
+    @Test
+    fun theOwnersPauseNeverTurnsIntoListening() {
+        assertNull(end(paused = true))
+        assertEquals(ListenStatus.Off, end(paused = true, consents = live.copy(live = emptyMap())))
+        assertEquals(ListenStatus.Off, end(paused = true, hasMic = false))
     }
 
     @Test
