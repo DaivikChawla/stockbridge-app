@@ -94,8 +94,9 @@ class CounterService : Service() {
                     // The engine starts only for the session and shop the server's yes was for.
                     ticket == null || !repository.isCurrent(ticket) -> stop(StopReason.SignedOut)
 
-                    // The owner switched to Manual while the server was asked: the mic never opens.
-                    prefs.counterMode != CounterMode.Auto -> stop(null)
+                    // The owner switched to Manual while the server was asked, even if back to Auto since: the mic
+                    // never opens for that Start (#80 review).
+                    prefs.counterMode != CounterMode.Auto || repository.modeChanges != startedInMode -> stop(null)
 
                     else -> {
                         watchGates()
@@ -104,6 +105,9 @@ class CounterService : Service() {
                 }
             }
         )
+
+    /** [CounterRepository.modeChanges] when this Start was asked for. */
+    private var startedInMode = 0
 
     /** The session and shop of the last server yes for the mic. */
     private var checked: AlertTicket? = null
@@ -203,6 +207,7 @@ class CounterService : Service() {
     }
 
     private fun resume() {
+        startedInMode = repository.modeChanges
         repository.listen.value = ListenStatus.Starting
         update(paused = false)
         mic.open()

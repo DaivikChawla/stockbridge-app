@@ -804,7 +804,10 @@ private fun HandOffCard(waiting: List<ManualPayment.Late>, nav: CounterNav, acti
         }
         Spacer(Modifier.height(StockbridgeTheme.spacing.s))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.s)) {
-            StockbridgeButton(stringResource(R.string.counter_handoff_open), nav.openManual)
+            StockbridgeButton(stringResource(R.string.counter_handoff_open), {
+                actions.pickForManual(p.hash)
+                nav.openManual()
+            })
             StockbridgeButton(stringResource(R.string.counter_handoff_drop), { actions.dropHandoff(p.hash) }, kind = ButtonKind.Text)
         }
     }
@@ -864,7 +867,14 @@ private fun Waiting(p: PaymentView, expired: Boolean, actions: CounterActions, n
         Text(stringResource(R.string.counter_waiting_body), style = MaterialTheme.typography.bodyMedium)
     } else {
         RedHand(stringResource(R.string.counter_nothing_heard, formatRupees(p.amountPaise)))
-        StockbridgeButton(stringResource(R.string.counter_enter_by_hand), nav.openManual)
+        // A payment held offline has no button here: it comes to the "no items yet" card once its last retry is over,
+        // and is saved from there with its alert, never typed in a second time (#80 review).
+        if (p.paymentId != null) {
+            StockbridgeButton(stringResource(R.string.counter_enter_by_hand), {
+                actions.pickForManual(p.hash)
+                nav.openManual()
+            })
+        }
         StockbridgeButton(stringResource(R.string.counter_next), actions::nextCustomer, kind = ButtonKind.Text)
     }
 }
