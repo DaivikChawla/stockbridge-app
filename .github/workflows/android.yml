@@ -11,10 +11,10 @@ on:
   workflow_dispatch:
     inputs:
       azure_url:
-        description: "Deployed API (https://...). Empty = the apps start on local_url"
+        description: "Deployed API (https://..., no trailing slash). Empty = the apps start on local_url"
         default: ""
       local_url:
-        description: "Local API. localhost works on a phone or emulator after `adb reverse tcp:8000 tcp:8000`"
+        description: "Local API, no trailing slash. localhost needs `adb reverse tcp:8000 tcp:8000`; without adb use the laptop's LAN address"
         default: "http://localhost:8000"
 
 concurrency:
