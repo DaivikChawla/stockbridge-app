@@ -60,7 +60,7 @@ class BillsViewModel
 constructor(
     private val api: CounterApi,
     private val counter: CounterRepository,
-    outbox: Outbox,
+    private val outbox: Outbox,
     realtime: RealtimeRepository
 ) : ViewModel() {
     private val range = MutableStateFlow(BillRange.Today)
@@ -93,6 +93,11 @@ constructor(
 
     fun setRange(r: BillRange) {
         range.value = r
+    }
+
+    /** The owner has read why this bill was not saved. */
+    fun dismiss(refused: RefusedBill) {
+        viewModelScope.launch { outbox.dismiss(refused.outboxId) }
     }
 
     fun refresh() {

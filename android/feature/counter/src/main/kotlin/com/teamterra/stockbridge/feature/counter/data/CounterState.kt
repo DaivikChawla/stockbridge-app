@@ -31,7 +31,8 @@ data class PaymentView(
 /**
  * A credit the owner confirms first: from an app whose alert shape is not yet checked on a device, or one held unread
  * while the server couldn't confirm consent ([late]). [ticket] is the session it was read under; the Yes acts under it
- * only. A late one's Yes hands it to Manual instead of posting it (task 21): the server would match it on arrival.
+ * only. A late one's Yes hands it to Manual instead of posting it (task 21): the server would match it on arrival. An
+ * alert still unanswered when another customer pays is late too (task 32b): the words heard now are not its own.
  */
 data class UnverifiedPayment(
     val amountPaise: Long,
@@ -109,7 +110,8 @@ data class CounterState(
     val payment: PaymentView? = null,
     val sale: SaleOut? = null,
     val waitingExpired: Boolean = false,
-    val unverified: UnverifiedPayment? = null,
+    /** Alerts waiting for the owner's Yes or No, oldest first: only an answer or a new login removes one (task 32b). */
+    val toConfirm: List<UnverifiedPayment> = emptyList(),
     val queued: QueuedSale? = null,
     val chosen: Chosen? = null,
     val problem: CounterProblem? = null,
@@ -125,20 +127,35 @@ data class CounterState(
      */
     val claimed: Set<String> = emptySet()
 ) {
+    /** The one alert the screen asks about now. */
+    val unverified: UnverifiedPayment? get() = toConfirm.firstOrNull()
+
     val outcome: Outcome
         get() {
             val s = sale
             val q = s?.question?.let(::parseQuestion)
+            val asks = s != null && s.status == STATUS_ASK && q != null
+            val confirm = unverified
             return when {
                 queued != null -> Outcome.Queued(queued)
-                unverified != null -> Outcome.ConfirmPayment(unverified)
-                handoff != null && s == null -> Outcome.HandOff(handoff)
+
+                // The alert the owner just said yes to comes before the next one, and before a bill that is done.
+                handoff != null && !asks -> Outcome.HandOff(handoff)
+
+                handoff == null && confirm != null -> Outcome.ConfirmPayment(confirm)
+
                 s != null && s.status == STATUS_ASK && q != null -> Outcome.Ask(s, q)
+
                 s != null && s.status == STATUS_FLAGGED -> Outcome.Mismatch(s)
+
                 s != null -> Outcome.Saved(s)
+
                 payment != null && waitingExpired -> Outcome.NothingHeard(payment)
+
                 payment != null -> Outcome.WaitingForWords(payment)
+
                 words.isNotEmpty() || !counter?.lines.isNullOrEmpty() -> Outcome.Listening
+
                 else -> Outcome.Idle
             }
         }
@@ -195,7 +212,11 @@ sealed interface CounterEvent {
 
     data class UnverifiedArrived(val payment: UnverifiedPayment) : CounterEvent
 
-    data object UnverifiedDismissed : CounterEvent
+    /** The owner answered the alert with this hash (Yes or No). */
+    data class UnverifiedAnswered(val hash: String) : CounterEvent
+
+    /** The Yes couldn't be acted on (the server didn't answer): the question comes back, first. */
+    data class UnverifiedReturned(val payment: UnverifiedPayment) : CounterEvent
 
     /** The owner said yes to a late alert: Manual takes it. */
     data class HandedToManual(val payment: ManualPayment.Late) : CounterEvent
@@ -205,6 +226,9 @@ sealed interface CounterEvent {
 
     /** The draft [draftId] took the late alert with this hash. */
     data class HandoffClaimed(val hash: String, val draftId: String) : CounterEvent
+
+    /** Manual went off screen with the late alert still on its draft [draftId]: any Manual may take it again. */
+    data class HandoffReleased(val hash: String, val draftId: String) : CounterEvent
 
     data class WaitExpired(val hash: String) : CounterEvent
 
@@ -248,7 +272,7 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
 
     is CounterEvent.WordsHeard -> {
         // Words after a finished bill belong to the next customer.
-        val base = if (state.finished()) state.nextCustomer() else state
+        val base = if (state.finished()) state.forNextCustomer() else state
         base.copy(words = base.words + event.words, partial = null)
     }
 
@@ -271,11 +295,19 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
             state
         } else {
             val view = event.view.copy(paymentId = event.out.paymentId, simulated = event.view.simulated || event.out.simulated)
-            val base = if (state.finished() && state.payment?.hash != view.hash) state.nextCustomer() else state
-            base.copy(payment = view, sale = event.out.sale, waitingExpired = false, unverified = null, chosen = null, problem = null)
+            val base = if (state.finished() && state.payment?.hash != view.hash) state.forNextCustomer() else state
+            base.copy(
+                payment = view,
+                sale = event.out.sale,
+                waitingExpired = false,
+                toConfirm = state.toConfirm.overtakenBy(view),
+                chosen = null,
+                problem = null
+            )
         }
 
-    is CounterEvent.PaymentHeld -> state.copy(payment = event.view, sale = null, waitingExpired = false, unverified = null)
+    is CounterEvent.PaymentHeld ->
+        state.copy(payment = event.view, sale = null, waitingExpired = false, toConfirm = state.toConfirm.overtakenBy(event.view))
 
     is CounterEvent.SaleQueued -> state.copy(queued = event.sale, partial = null)
 
@@ -311,7 +343,7 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
     is CounterEvent.SimulatedSale ->
         // A bill still queued on this phone stays on screen: a late Simulated answer never erases it (task 24, #63).
         if (event.request == state.simulation && state.queued == null && (state.outcome == Outcome.Idle || state.finished())) {
-            state.nextCustomer().copy(payment = event.view, sale = event.sale)
+            state.forNextCustomer().copy(payment = event.view, sale = event.sale)
         } else {
             state.copy(simulation = if (event.request == state.simulation) null else state.simulation)
         }
@@ -330,16 +362,28 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
         if (kept.size == state.words.size) state else state.copy(words = kept)
     }
 
-    is CounterEvent.UnverifiedArrived -> state.copy(unverified = event.payment)
+    is CounterEvent.UnverifiedArrived ->
+        if (state.toConfirm.any { it.hash == event.payment.hash }) state else state.copy(toConfirm = state.toConfirm + event.payment)
 
-    CounterEvent.UnverifiedDismissed -> state.copy(unverified = null)
+    is CounterEvent.UnverifiedAnswered -> state.copy(toConfirm = state.toConfirm.filter { it.hash != event.hash })
 
-    is CounterEvent.HandedToManual -> state.copy(handoff = event.payment, handoffDraft = null)
+    is CounterEvent.UnverifiedReturned -> state.copy(toConfirm = state.toConfirm.withFirst(event.payment))
+
+    is CounterEvent.HandedToManual ->
+        if (state.handoff != null && state.handoff.hash != event.payment.hash) {
+            // Manual takes one at a time. A second Yes goes back to being a question rather than push out the first.
+            state.copy(toConfirm = state.toConfirm.withFirst(event.payment.asQuestion()))
+        } else {
+            state.copy(handoff = event.payment, handoffDraft = null)
+        }
 
     is CounterEvent.HandoffDone -> if (state.handoff?.hash == event.hash) state.copy(handoff = null, handoffDraft = null) else state
 
     is CounterEvent.HandoffClaimed ->
         if (state.handoff?.hash == event.hash && state.handoffDraft == null) state.copy(handoffDraft = event.draftId) else state
+
+    is CounterEvent.HandoffReleased ->
+        if (state.handoff?.hash == event.hash && state.handoffDraft == event.draftId) state.copy(handoffDraft = null) else state
 
     is CounterEvent.WaitExpired ->
         if (state.payment?.hash == event.hash && state.sale == null) state.copy(waitingExpired = true) else state
@@ -358,16 +402,42 @@ internal fun sameInstant(a: String, b: String): Boolean {
     return x == y
 }
 
-/** A bill on screen is done: saved, flagged, queued, or paid with nothing heard past the window. */
-private fun CounterState.finished(): Boolean = when (outcome) {
+/**
+ * A bill on screen is done: saved, flagged, queued, or paid with nothing heard past the window. An alert still waiting
+ * for the owner doesn't keep the last customer's bill open: the question goes on to the next customer's screen.
+ */
+private fun CounterState.finished(): Boolean = when (copy(toConfirm = emptyList(), handoff = null).outcome) {
     is Outcome.Saved, is Outcome.Mismatch, is Outcome.Queued, is Outcome.NothingHeard -> true
     else -> false
 }
 
-// A new customer abandons a late alert that no bill took: it is dropped, never offered to the next draft, and the
-// owner is told (the payment came in, but its items were not added).
-private fun CounterState.nextCustomer() =
-    CounterState(shopId = shopId, counter = counter, claimed = claimed, problem = if (handoff != null) CounterProblem.LateDropped else null)
+/** Words or a payment for someone else after a finished bill. Alerts the owner has not dealt with go along. */
+private fun CounterState.forNextCustomer() = CounterState(
+    shopId = shopId,
+    loginId = loginId,
+    counter = counter,
+    claimed = claimed,
+    toConfirm = toConfirm,
+    handoff = handoff,
+    handoffDraft = handoffDraft
+)
+
+// The owner's own Next abandons a late alert that a Manual bill took and didn't save: it is dropped, never offered to
+// the next draft, and the owner is told (the payment came in, but its items were not added). One that no bill took yet
+// stays, as do the alerts still waiting for an answer (task 32b).
+private fun CounterState.nextCustomer() = if (handoff != null && handoffDraft != null) {
+    forNextCustomer().copy(handoff = null, handoffDraft = null, problem = CounterProblem.LateDropped)
+} else {
+    forNextCustomer()
+}
+
+/** Another customer has paid since these alerts came: their Yes goes to Manual, never to the words heard now. */
+private fun List<UnverifiedPayment>.overtakenBy(view: PaymentView): List<UnverifiedPayment> =
+    filter { it.hash != view.hash }.map { if (view.atMillis >= it.postedAtMillis) it.copy(late = true) else it }
+
+private fun List<UnverifiedPayment>.withFirst(payment: UnverifiedPayment) = listOf(payment) + filter { it.hash != payment.hash }
+
+private fun ManualPayment.Late.asQuestion() = UnverifiedPayment(amountPaise, app, postedAtMillis, hash, ticket, late = true)
 
 /** The counter without lines a cash close has claimed; with any claimed line gone, no cash total is offered. */
 private fun CounterOut.withoutClaimed(claimed: Set<String>): CounterOut = if (claimed.isEmpty() ||

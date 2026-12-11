@@ -72,6 +72,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -119,6 +120,7 @@ import com.teamterra.stockbridge.feature.counter.data.ModeHint
 import com.teamterra.stockbridge.feature.counter.data.Outcome
 import com.teamterra.stockbridge.feature.counter.data.PaymentView
 import com.teamterra.stockbridge.feature.counter.data.Question
+import com.teamterra.stockbridge.feature.counter.data.UnverifiedPayment
 import com.teamterra.stockbridge.feature.counter.data.baskets
 import com.teamterra.stockbridge.feature.counter.speech.EngineLabel
 import com.teamterra.stockbridge.feature.counter.speech.ListenStatus
@@ -205,8 +207,10 @@ fun CounterRoute(nav: CounterNav, vm: CounterViewModel = hiltViewModel()) {
             GateCards(gates.copy(manual = false), controls, nav)
             HintLine(ui, vm)
             ui.counter.problem?.let { ProblemLine(it) }
+            NotSavedCard(ui.notSaved, nav)
             // An alert that needs the owner's yes must not sit unseen while Manual is open.
-            ui.counter.unverified?.let { ConfirmPayment(it.amountPaise, appName(it.app.wire), vm) }
+            // One at a time: while this bill holds a late alert, the next question waits.
+            ui.counter.unverified?.takeIf { ui.counter.handoff == null }?.let { ConfirmPayment(it, vm) }
         }, footer = {
             // Demo mode: the panel works in Manual too, so a stage with both consents off can still show a bill (24c).
             if (ui.demo) {
@@ -265,6 +269,7 @@ fun CounterContent(ui: CounterUi, gates: Gates, controls: ListenControls, action
         GateCards(gates, controls, nav)
         HintLine(ui, actions)
         ui.counter.problem?.let { ProblemLine(it) }
+        NotSavedCard(ui.notSaved, nav)
         OutcomeSection(ui, actions, nav)
         Shelf(ui)
         if (ui.demo) DemoTools(ui, actions)
@@ -468,6 +473,19 @@ private fun GateCard(title: Int, body: Int, action: Int, onAction: () -> Unit) {
     }
 }
 
+/** Bills made offline that the server then refused: kept in Bills until the owner has seen them there. */
+@Composable
+private fun NotSavedCard(count: Int, nav: CounterNav) {
+    if (count == 0) return
+    PaperChit(Modifier.testTag("not-saved")) {
+        Text(
+            pluralStringResource(R.plurals.counter_not_saved, count, count),
+            style = MaterialTheme.typography.titleMedium
+        )
+        StockbridgeButton(stringResource(R.string.counter_open_bills), nav.openBills, kind = ButtonKind.Tonal)
+    }
+}
+
 @Composable
 private fun ProblemLine(p: CounterProblem) {
     StatusTag(
@@ -523,7 +541,7 @@ private fun OutcomeSection(ui: CounterUi, actions: CounterActions, nav: CounterN
                     is Outcome.Mismatch -> Mismatch(ui, outcome.sale, actions, nav)
                     is Outcome.WaitingForWords -> Waiting(outcome.payment, expired = false, actions, nav)
                     is Outcome.NothingHeard -> Waiting(outcome.payment, expired = true, actions, nav)
-                    is Outcome.ConfirmPayment -> ConfirmPayment(outcome.payment.amountPaise, appName(outcome.payment.app.wire), actions)
+                    is Outcome.ConfirmPayment -> ConfirmPayment(outcome.payment, actions)
                     is Outcome.Queued -> Queued(outcome.sale.amountPaise, outcome.sale.cash, actions)
                     is Outcome.HandOff -> HandOff(outcome.payment, nav)
                 }
@@ -707,7 +725,8 @@ private fun Ask(ui: CounterUi, sale: SaleOut, q: Question, actions: CounterActio
                 stringResource(R.string.counter_ask_two, formatRupees(paid ?: 0))
             } else {
                 stringResource(R.string.counter_ask_many, drawn.size, formatRupees(paid ?: 0))
-            }
+            },
+            onSpoken = actions::onSpoken
         )
         RedHand(
             if (drawn.size == 2) {
@@ -727,7 +746,8 @@ private fun Ask(ui: CounterUi, sale: SaleOut, q: Question, actions: CounterActio
             options = q.options.map { OneTapOption(it.itemId, label(ui, it.itemId), it.pricePaise) },
             chosen = chosen?.itemId,
             onPick = { id -> actions.choose(Chosen(sale.id, q.line, id, null, System.currentTimeMillis(), sale.version)) },
-            onUndo = actions::reopen
+            onUndo = actions::reopen,
+            onSpoken = actions::onSpoken
         )
     }
 }
@@ -835,17 +855,22 @@ private fun Waiting(p: PaymentView, expired: Boolean, actions: CounterActions, n
 }
 
 @Composable
-private fun ConfirmPayment(amount: Long, app: String, actions: CounterActions) {
+private fun ConfirmPayment(payment: UnverifiedPayment, actions: CounterActions) {
     PaperChit(Modifier.testTag("confirm-payment")) {
-        Text(stringResource(R.string.counter_confirm_payment, formatRupees(amount), app), style = MaterialTheme.typography.titleLarge)
+        Text(
+            stringResource(R.string.counter_confirm_payment, formatRupees(payment.amountPaise), appName(payment.app.wire)),
+            style = MaterialTheme.typography.titleLarge
+        )
         Text(
             stringResource(R.string.counter_confirm_payment_body),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(vertical = StockbridgeTheme.spacing.s)
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.s)) {
-            StockbridgeButton(stringResource(R.string.counter_confirm_yes), { actions.answerPayment(true) }, confirms = true)
-            StockbridgeButton(stringResource(R.string.counter_not_bill), { actions.answerPayment(false) }, kind = ButtonKind.Outlined)
+            StockbridgeButton(stringResource(R.string.counter_confirm_yes), { actions.answerPayment(true, payment.hash) }, confirms = true)
+            StockbridgeButton(stringResource(R.string.counter_not_bill), {
+                actions.answerPayment(false, payment.hash)
+            }, kind = ButtonKind.Outlined)
         }
     }
 }

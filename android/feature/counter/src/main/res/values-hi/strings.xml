@@ -86,6 +86,11 @@
     <string name="counter_problem_signed_out">साइन आउट हो गया। फिर साइन इन करें।</string>
     <string name="counter_problem_not_allowed">यह खाता यहाँ बिल नहीं बना सकता।</string>
     <string name="counter_problem_server">सर्वर ने जवाब नहीं दिया। फिर कोशिश करें।</string>
+    <plurals name="counter_not_saved">
+        <item quantity="one">%1$d बिल सेव नहीं हो पाया। वजह बिल में देखें।</item>
+        <item quantity="other">%1$d बिल सेव नहीं हो पाए। वजह बिल में देखें।</item>
+    </plurals>
+    <string name="counter_open_bills">बिल खोलें</string>
     <string name="counter_problem_payment_used">यह भुगतान पहले से एक बिल पर है।</string>
     <string name="counter_problem_late_dropped">देर से आया UPI भुगतान बिना सामान के रह गया, इसलिए सेव नहीं हुआ। वह बिल मैनुअल में रकम डालकर जोड़ें।</string>
     <string name="counter_problem_alert_unchecked">भुगतान आया, पर सर्वर से सहमति जाँच नहीं हो पाई, इसलिए उसे पढ़ा नहीं गया। यह बिल मैनुअल में जोड़ें।</string>
@@ -111,7 +116,7 @@
     <string name="hint_try_auto">हाल के ज़्यादातर बिल ऑटो ने बिना टैप के सेव किए। ऑटो आज़माएँ?</string>
     <string name="hint_switch">बदलें</string>
     <string name="hint_dismiss">आज नहीं</string>
-    <string name="counter_handoff">%2$s से %1$s आए जब सर्वर से जाँच नहीं हो पाई। इसका सामान मैनुअल में जोड़ें।</string>
+    <string name="counter_handoff">%2$s से आए %1$s का सामान अभी नहीं जुड़ा। इसे मैनुअल में जोड़ें।</string>
     <string name="counter_handoff_open">सामान जोड़ें</string>
     <string name="counter_fix_bill">यह बिल ठीक करें</string>
     <string name="counter_cash_confirm">नकद पक्का करें</string>

@@ -28,8 +28,13 @@ data class BillRow(
     val status: BillStatus,
     val source: String,
     val simulated: Boolean,
-    val sale: SaleOut? = null
+    val sale: SaleOut? = null,
+    /** Set for a bill the server refused for good: it stays on this phone until the owner has seen why. */
+    val refused: RefusedBill? = null
 )
+
+/** Why a bill made offline was not saved. [paymentUsed]: another bill already has its payment (task 32b). */
+data class RefusedBill(val outboxId: Long, val paymentUsed: Boolean)
 
 /** One day of bills: its rows, newest first, and the total of the bills that are settled. */
 data class BillDay(val day: LocalDate, val rows: List<BillRow>, val settledPaise: Long, val open: Int)
@@ -46,6 +51,9 @@ fun statusOf(sale: SaleOut): BillStatus = when (sale.status) {
 
 /** Settled bills count in the totals; a bill that needs an answer or a check is shown but not added up. */
 private val SETTLED = setOf(BillStatus.Saved, BillStatus.Cash)
+
+/** Bills only the owner can settle. A refused one counts too: it is not on the server, so nobody else will see it. */
+private val NEEDS_OWNER = setOf(BillStatus.NeedsAnswer, BillStatus.Check, BillStatus.CouldNotSend)
 
 fun rowOf(sale: SaleOut): BillRow? {
     val at = parseInstant(sale.clientCreatedAt) ?: return null
@@ -64,7 +72,7 @@ fun rowOf(sale: SaleOut): BillRow? {
     )
 }
 
-/** A Manual bill still on the phone: shown at once as Waiting to send (or Couldn't send). */
+/** A Manual bill still on the phone: shown at once as Waiting to send (or Couldn't send, with its items and amount). */
 fun rowOf(entry: OutboxEntity): BillRow? {
     if (entry.kind != OutboxKind.Sale || entry.state == OutboxState.Sent) return null
     val body = runCatching { StockbridgeJson.decodeFromString(ManualSaleIn.serializer(), entry.bodyJson) }.getOrNull()
@@ -85,7 +93,8 @@ fun rowOf(entry: OutboxEntity): BillRow? {
         amountPaise = body?.paidPaise?.toLong() ?: body?.confirmedTotalPaise?.toLong() ?: close?.totalPaise?.toLong(),
         status = if (entry.state == OutboxState.Pending) BillStatus.Waiting else BillStatus.CouldNotSend,
         source = body?.paymentSource ?: "cash",
-        simulated = body?.paymentSource == "simulated_upi"
+        simulated = body?.paymentSource == "simulated_upi",
+        refused = RefusedBill(entry.id, entry.lastErrorCode == "payment_used").takeIf { entry.state != OutboxState.Pending }
     )
 }
 
@@ -108,10 +117,7 @@ fun summarize(rows: List<BillRow>, range: BillRange, today: LocalDate): BillSumm
         days,
         settled.size,
         settled.sumOf { it.amountPaise ?: 0 },
-        kept.count {
-            it.status == BillStatus.NeedsAnswer ||
-                it.status == BillStatus.Check
-        }
+        kept.count { it.status in NEEDS_OWNER }
     )
 }
 

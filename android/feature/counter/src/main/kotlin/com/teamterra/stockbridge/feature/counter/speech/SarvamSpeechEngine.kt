@@ -14,21 +14,21 @@ import com.teamterra.stockbridge.core.network.auth.TokenStore
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.webSocket
-import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
+import io.ktor.websocket.close
 import io.ktor.websocket.readText
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -144,15 +144,24 @@ class SarvamSpeechEngine(
                             this@channelFlow.send(SpeechEvent.Stopped(StopReason.SignedOut))
                             return@launch
                         }
-                        audio.frames { stillBound(token) }.collect { frame ->
-                            val step = gate.process(frame)
-                            for (f in step.send) send(Frame.Binary(true, f.toLittleEndian()))
-                            if (step.ended) send(Frame.Text("""{"type":"flush"}"""))
-                            if (step.speaking != wasSpeaking) {
-                                wasSpeaking = step.speaking
-                                this@channelFlow.send(SpeechEvent.Speaking(step.speaking))
+                        try {
+                            audio.frames { stillBound(token) }.collect { frame ->
+                                val step = gate.process(frame)
+                                for (f in step.send) send(Frame.Binary(true, f.toLittleEndian()))
+                                if (step.ended) send(Frame.Text("""{"type":"flush"}"""))
+                                if (step.speaking != wasSpeaking) {
+                                    wasSpeaking = step.speaking
+                                    this@channelFlow.send(SpeechEvent.Speaking(step.speaking))
+                                }
                             }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            // The socket broke under a frame, or the mic failed. This job belongs to the socket, so
+                            // an exception left here would end the app, not the engine (issue #56).
                         }
+                        // No more audio: close the socket, so the reader below ends and the counter hands over.
+                        this@webSocket.close()
                     }
                 var lastFinal: String? = null
                 for (frame in incoming) {
@@ -182,15 +191,17 @@ class SarvamSpeechEngine(
                     }
                 }
                 audioJob.cancel()
-                stopFor(closeReason.await())?.let { this@channelFlow.send(it) }
+                // A clean close hands over too: otherwise the counter would stop as "Speech keeps failing".
+                this@channelFlow.send(closedAs(closeReason))
             }
-        } catch (e: CancellationException) {
-            throw e
+        } catch (_: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            // Not ours: the socket was cancelled under us, which is the network going away.
+            send(closedAs(session?.closeReason))
         } catch (_: Exception) {
             // A 4401/4403/4404 close (token, consent or shop) stops listening; anything else (network, server,
             // Android 17's local-network block) hands over to the device engine. PCM is never replayed.
-            val reason = withTimeoutOrNull(CLOSE_WAIT_MS) { session?.closeReason?.await() }
-            send(stopFor(reason) ?: SpeechEvent.Fallback("unreachable"))
+            send(closedAs(session?.closeReason))
         }
     }.flowOn(Dispatchers.IO)
 
@@ -200,20 +211,6 @@ class SarvamSpeechEngine(
     private fun message(text: String): JsonObject? = runCatching { StockbridgeJson.parseToJsonElement(text).jsonObject }.getOrNull()
 
     private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.jsonPrimitive?.content
-
-    private fun stopFor(r: CloseReason?): SpeechEvent.Stopped? = when (r?.code?.toInt()) {
-        CLOSE_TOKEN -> SpeechEvent.Stopped(StopReason.SignedOut)
-        CLOSE_FORBIDDEN -> SpeechEvent.Stopped(StopReason.NoConsent)
-        CLOSE_NOT_FOUND -> SpeechEvent.Stopped(StopReason.NotAllowedHere)
-        else -> null
-    }
-
-    private companion object {
-        const val CLOSE_TOKEN = 4401
-        const val CLOSE_FORBIDDEN = 4403
-        const val CLOSE_NOT_FOUND = 4404
-        const val CLOSE_WAIT_MS = 1_000L
-    }
 }
 
 internal fun ShortArray.toLittleEndian(): ByteArray {

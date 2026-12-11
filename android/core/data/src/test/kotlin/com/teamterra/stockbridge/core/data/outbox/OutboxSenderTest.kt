@@ -32,13 +32,13 @@ private class FakeOutboxDao : OutboxDao {
         rows.value = rows.value.map { if (it.id == id) it.copy(state = state, attempts = attempts, lastErrorCode = errorCode) else it }
     }
 
-    override suspend fun finish(id: Long, state: OutboxState, attempts: Int, errorCode: String?, now: Long) {
+    override suspend fun finish(id: Long, state: OutboxState, attempts: Int, errorCode: String?, body: String, now: Long) {
         rows.value =
             rows.value.map {
                 if (it.id ==
                     id
                 ) {
-                    it.copy(state = state, attempts = attempts, lastErrorCode = errorCode, bodyJson = "")
+                    it.copy(state = state, attempts = attempts, lastErrorCode = errorCode, bodyJson = body)
                 } else {
                     it
                 }
@@ -53,6 +53,10 @@ private class FakeOutboxDao : OutboxDao {
 
     override suspend fun pendingFor(baseUrl: String, userId: String, path: String): OutboxEntity? =
         rows.value.firstOrNull { it.baseUrl == baseUrl && it.userId == userId && it.path == path && it.state == OutboxState.Pending }
+
+    override suspend fun deleteRefused(id: Long) {
+        rows.value = rows.value.filterNot { it.id == id && (it.state == OutboxState.Rejected || it.state == OutboxState.Failed) }
+    }
 
     override suspend fun deleteSentBefore(before: Long) = Unit
 
@@ -73,21 +77,25 @@ class OutboxSenderTest {
             answers.removeFirstOrNull() ?: ApiResult.Ok(Unit)
         }, tokens)
 
-    private suspend fun row(kind: OutboxKind = OutboxKind.Sale, user: String = "owner-1", key: String = "k${dao.rows.value.size + 1}") =
-        dao.insert(
-            OutboxEntity(
-                baseUrl = base,
-                userId = user,
-                scopeKind = "shop",
-                scopeId = "shop-1",
-                kind = kind,
-                method = "POST",
-                path = "/v1/sales",
-                bodyJson = "{}",
-                idempotencyKey = key,
-                createdAt = 0
-            )
+    private suspend fun row(
+        kind: OutboxKind = OutboxKind.Sale,
+        user: String = "owner-1",
+        key: String = "k${dao.rows.value.size + 1}",
+        body: String = "{}"
+    ) = dao.insert(
+        OutboxEntity(
+            baseUrl = base,
+            userId = user,
+            scopeKind = "shop",
+            scopeId = "shop-1",
+            kind = kind,
+            method = "POST",
+            path = "/v1/sales",
+            bodyJson = body,
+            idempotencyKey = key,
+            createdAt = 0
         )
+    )
 
     private fun http(status: Int, code: String) =
         ApiResult.Failure(ApiError.Http(status, Problem(title = code, status = status, code = code)))
@@ -204,6 +212,46 @@ class OutboxSenderTest {
         sender.drain()
         assertEquals(OutboxState.Failed, dao.state(a))
         assertEquals("", dao.rows.value.first { it.id == a }.bodyJson)
+    }
+
+    /** Issue #56 (money): another bill has the payment, so this one was not saved. It used to be counted as sent. */
+    @Test
+    fun aBillWhosePaymentIsOnAnotherBillFailsAndKeepsItsItems() = runTest {
+        val tapped =
+            row(
+                body = """{"shop_id":"shop-1","items":[{"item_id":"maggi_14","qty":2}],"paid_paise":2800,"payment_source":"upi",
+                "payment_id":"p1","client_created_at":"2026-12-11T10:00:00Z"}"""
+            )
+        val spoken =
+            row(
+                body = """{"shop_id":"shop-1","text":"two Maggi","paid_paise":2800,"payment_source":"upi","khata_label":"Ramesh",
+                "notification_hash":"digest"}"""
+            )
+        answers += http(409, "payment_used")
+        answers += http(409, "payment_used")
+        val result = sender.drain()
+        assertEquals(0, result.sent)
+        listOf(tapped, spoken).forEach { assertEquals(OutboxState.Failed, dao.state(it)) }
+        val kept = dao.rows.value.first { it.id == tapped }
+        assertEquals("payment_used", kept.lastErrorCode)
+        assertTrue(kept.bodyJson.contains("maggi_14") && kept.bodyJson.contains("2800"))
+        // The amount stays, the words heard, the name and the alert's digest never do.
+        val words = dao.rows.value.first { it.id == spoken }.bodyJson
+        assertTrue(words.contains("2800"))
+        assertFalse(words.contains("two Maggi") || words.contains("Ramesh") || words.contains("digest"))
+    }
+
+    @Test
+    fun aRefusedBillLeavesOnlyWhenTheOwnerHasSeenIt() = runTest {
+        val refused = row(body = """{"shop_id":"shop-1","paid_paise":2800,"payment_source":"upi"}""")
+        answers += http(409, "payment_used")
+        val outbox = Outbox(dao, sender, tokens, { null }, backgroundScope)
+        outbox.drainOnce()
+        val waiting = row()
+        outbox.dismiss(waiting)
+        assertEquals("a bill still waiting is never removed", 2, dao.rows.value.size)
+        outbox.dismiss(refused)
+        assertEquals(listOf(waiting), dao.rows.value.map { it.id })
     }
 
     /** p18 review note: rows another account left behind never count as this account's waiting writes. */

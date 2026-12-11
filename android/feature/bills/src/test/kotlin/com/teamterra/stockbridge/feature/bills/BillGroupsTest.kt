@@ -70,6 +70,25 @@ class BillGroupsTest {
         assertEquals(0L, summarize(listOf(row), BillRange.Today, today).settledPaise)
     }
 
+    /** Issue #56 (money): a bill the server refused stays with its items and amount, and counts as needing the owner. */
+    @Test
+    fun aRefusedBillKeepsItsItemsAndSaysWhy() {
+        val body = """{"shop_id":"shop-1","items":[{"item_id":"maggi_14","qty":2}],"paid_paise":2800,"payment_source":"upi",
+            "client_created_at":"2026-12-06T07:00:00Z"}"""
+        val entry =
+            OutboxEntity(
+                7, "b", "u", "shop", "shop-1", OutboxKind.Sale, "POST", "/v1/sales", body, "k", 0,
+                state = OutboxState.Failed, lastErrorCode = "payment_used"
+            )
+        val row = rowOf(entry)!!
+        assertEquals(listOf("maggi_14" to 2), row.itemIds)
+        assertEquals(2800L, row.amountPaise)
+        assertEquals(RefusedBill(7, paymentUsed = true), row.refused)
+        assertEquals(1, summarize(listOf(row), BillRange.Today, today).needYou)
+        assertEquals(false, rowOf(entry.copy(lastErrorCode = "total_changed"))!!.refused!!.paymentUsed)
+        assertEquals(null, rowOf(entry.copy(state = OutboxState.Pending))!!.refused)
+    }
+
     @Test
     fun editRefusalsBecomeWordsTheOwnerCanActOn() {
         fun http(code: String) = ApiError.Http(409, Problem(type = "about:blank", title = "x", status = 409, code = code))

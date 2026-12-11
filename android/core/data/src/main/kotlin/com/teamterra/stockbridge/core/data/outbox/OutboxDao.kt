@@ -18,13 +18,14 @@ interface OutboxDao {
     suspend fun update(id: Long, state: OutboxState, attempts: Int, errorCode: String?, now: Long)
 
     /**
-     * A row is done (sent, rejected or failed for good): its state and, in the same statement, its body is blanked,
-     * since a body can hold words heard at the counter.
+     * A row is done (sent, rejected or failed for good): its state and, in the same statement, [body] in place of the
+     * request, since a request can hold words heard at the counter. Blank, except for a bill that could not be saved
+     * ([billToKeep]).
      */
     @Query(
-        "UPDATE outbox SET state = :state, attempts = :attempts, lastErrorCode = :errorCode, updatedAt = :now, bodyJson = '' WHERE id = :id"
+        "UPDATE outbox SET state = :state, attempts = :attempts, lastErrorCode = :errorCode, updatedAt = :now, bodyJson = :body WHERE id = :id"
     )
-    suspend fun finish(id: Long, state: OutboxState, attempts: Int, errorCode: String?, now: Long)
+    suspend fun finish(id: Long, state: OutboxState, attempts: Int, errorCode: String?, body: String, now: Long)
 
     /** One shop's or route's rows for one session (server and user): another account's rows never show. */
     @Query(
@@ -38,6 +39,10 @@ interface OutboxDao {
     /** The waiting row for one endpoint and session, if any: a second tap on the same answer reuses it. */
     @Query("SELECT * FROM outbox WHERE baseUrl = :baseUrl AND userId = :userId AND path = :path AND state = 'Pending' LIMIT 1")
     suspend fun pendingFor(baseUrl: String, userId: String, path: String): OutboxEntity?
+
+    /** The owner has seen why this row could not be saved. A row still waiting, or sent, is never removed here. */
+    @Query("DELETE FROM outbox WHERE id = :id AND state IN ('Rejected', 'Failed')")
+    suspend fun deleteRefused(id: Long)
 
     @Query("DELETE FROM outbox WHERE state = 'Sent' AND updatedAt < :before")
     suspend fun deleteSentBefore(before: Long)

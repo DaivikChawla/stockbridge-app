@@ -84,11 +84,17 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun BillsRoute(openBill: (String) -> Unit, vm: BillsViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    BillsContent(ui, vm::setRange, vm::refresh, openBill)
+    BillsContent(ui, vm::setRange, vm::refresh, openBill, vm::dismiss)
 }
 
 @Composable
-fun BillsContent(ui: BillsUi, onRange: (BillRange) -> Unit, onRetry: () -> Unit, openBill: (String) -> Unit) {
+fun BillsContent(
+    ui: BillsUi,
+    onRange: (BillRange) -> Unit,
+    onRetry: () -> Unit,
+    openBill: (String) -> Unit,
+    onDismiss: (RefusedBill) -> Unit = {}
+) {
     val spacing = StockbridgeTheme.spacing
     Column(
         Modifier
@@ -133,7 +139,7 @@ fun BillsContent(ui: BillsUi, onRange: (BillRange) -> Unit, onRetry: () -> Unit,
                         StockbridgeButton(stringResource(R.string.bills_retry), onRetry, kind = ButtonKind.Text)
                     }
                 }
-                BillList(ui, openBill)
+                BillList(ui, openBill, onDismiss)
             }
         }
     }
@@ -158,7 +164,7 @@ private fun RangeSwitch(range: BillRange, onRange: (BillRange) -> Unit) {
 }
 
 @Composable
-private fun BillList(ui: BillsUi, openBill: (String) -> Unit) {
+private fun BillList(ui: BillsUi, openBill: (String) -> Unit, onDismiss: (RefusedBill) -> Unit) {
     val spacing = StockbridgeTheme.spacing
     LazyColumn(verticalArrangement = Arrangement.spacedBy(spacing.xs), modifier = Modifier.testTag("bill-list")) {
         item {
@@ -191,7 +197,10 @@ private fun BillList(ui: BillsUi, openBill: (String) -> Unit) {
                 }
             }
             items(day.rows, key = { it.id }) { row ->
-                BillRowItem(ui, row, onClick = row.sale?.let { { openBill(it.id) } }, modifier = Modifier.animateItem())
+                Column(Modifier.animateItem()) {
+                    BillRowItem(ui, row, onClick = row.sale?.let { { openBill(it.id) } })
+                    row.refused?.let { NotSaved(it, onDismiss) }
+                }
             }
         }
         item { Spacer(Modifier.size(spacing.xxl)) }
@@ -213,7 +222,9 @@ private fun BillRowItem(ui: BillsUi, row: BillRow, onClick: (() -> Unit)?, modif
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
             Text(
                 row.itemIds.joinToString(", ") { (id, n) -> if (n > 1) "$n ${ui.label(id)}" else ui.label(id) }
-                    .ifEmpty { stringResource(R.string.bills_no_items) },
+                    .ifEmpty {
+                        stringResource(if (row.refused != null) R.string.bills_items_not_kept else R.string.bills_no_items)
+                    },
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -239,6 +250,18 @@ private fun BillRowItem(ui: BillsUi, row: BillRow, onClick: (() -> Unit)?, modif
             }
             StatusTagFor(row.status)
         }
+    }
+}
+
+/** Under a bill the server refused: why, what to do, and Done once the owner has read it. */
+@Composable
+private fun NotSaved(refused: RefusedBill, onDismiss: (RefusedBill) -> Unit) {
+    Column(Modifier.testTag("not-saved-${refused.outboxId}")) {
+        Text(
+            stringResource(if (refused.paymentUsed) R.string.bills_refused_payment else R.string.bills_refused_other),
+            style = MaterialTheme.typography.bodyMedium
+        )
+        StockbridgeButton(stringResource(R.string.bills_refused_done), { onDismiss(refused) }, kind = ButtonKind.Text)
     }
 }
 

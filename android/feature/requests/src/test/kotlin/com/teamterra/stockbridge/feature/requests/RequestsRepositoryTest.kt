@@ -76,7 +76,7 @@ class RequestsRepositoryTest {
             rows.value = rows.value.map { if (it.id == id) it.copy(state = state) else it }
         }
 
-        override suspend fun finish(id: Long, state: OutboxState, attempts: Int, errorCode: String?, now: Long) =
+        override suspend fun finish(id: Long, state: OutboxState, attempts: Int, errorCode: String?, body: String, now: Long) =
             update(id, state, attempts, errorCode, now)
 
         override fun observe(scopeKind: String, scopeId: String, baseUrl: String, userId: String): Flow<List<OutboxEntity>> =
@@ -86,6 +86,8 @@ class RequestsRepositoryTest {
 
         override suspend fun pendingFor(baseUrl: String, userId: String, path: String): OutboxEntity? =
             rows.value.firstOrNull { it.baseUrl == baseUrl && it.userId == userId && it.path == path && it.state == OutboxState.Pending }
+
+        override suspend fun deleteRefused(id: Long) = Unit
 
         override suspend fun deleteSentBefore(before: Long) = Unit
     }

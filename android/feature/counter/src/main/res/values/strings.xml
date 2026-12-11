@@ -102,6 +102,11 @@
     <string name="counter_problem_signed_out">Signed out. Sign in again.</string>
     <string name="counter_problem_not_allowed">This account can\'t take bills here.</string>
     <string name="counter_problem_server">The server didn\'t answer. Try again.</string>
+    <plurals name="counter_not_saved">
+        <item quantity="one">%1$d bill could not be saved. See why in Bills.</item>
+        <item quantity="other">%1$d bills could not be saved. See why in Bills.</item>
+    </plurals>
+    <string name="counter_open_bills">Open Bills</string>
     <string name="counter_problem_payment_used">That payment is already on a bill.</string>
     <string name="counter_problem_late_dropped">A late UPI payment was left without its items, so it was not saved. Add that bill in Manual with the amount typed.</string>
     <string name="counter_problem_alert_unchecked">A payment came in, but consent couldn\'t be checked with the server, so it wasn\'t read. Add this bill in Manual.</string>
@@ -134,7 +139,7 @@
     <string name="hint_try_auto">Auto saved most recent bills without a tap. Try Auto?</string>
     <string name="hint_switch">Switch</string>
     <string name="hint_dismiss">Not today</string>
-    <string name="counter_handoff">%1$s from %2$s came while the server couldn\'t be checked. Add its items in Manual.</string>
+    <string name="counter_handoff">%1$s from %2$s has no items yet. Add them in Manual.</string>
     <string name="counter_handoff_open">Add items</string>
     <string name="counter_fix_bill">Fix this bill</string>
     <string name="counter_cash_confirm">Confirm cash</string>
