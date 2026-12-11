@@ -10,6 +10,7 @@ test.describe.configure({ mode: "default" });
 
 const ADMIN = "+919000000001";
 const ACCOUNTANT = "+919000000002";
+const SHOTS = "../docs/screens/p32";
 
 async function session(page: Page, phone: string): Promise<string> {
   const r = await page.request.post("/api/v1/auth/otp/verify", { data: { phone, code: "123456" } });
@@ -123,4 +124,39 @@ test("the accountant's overview doesn't say the agent never ran", async ({ page 
   await page.goto("/overview");
   await expect(page.getByText(/^Last run/)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("The agent hasn't run on this route yet.", { exact: false })).toHaveCount(0);
+  await expect(page.getByText("The trace quotes shops' selling rates", { exact: false })).toBeVisible();
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(600);
+      await page.screenshot({ path: `${SHOTS}/overview-accountant-${width}-${scheme}.png`, fullPage: true });
+    }
+  }
+});
+
+test("the live socket opens at NEXT_PUBLIC_WS_URL, and a sale shows without a reload", async ({ page }) => {
+  await session(page, ADMIN);
+  const opened = page.waitForEvent("websocket");
+  await page.goto("/twin");
+  expect((await opened).url()).toMatch(/\/v1\/ws\/route\//);
+  await live(page);
+  const owner = await (await page.request.post("/api/v1/auth/otp/verify", { data: { phone: "+919000000101", code: "123456" } })).json();
+  const sale = await page.request.post("/api/v1/sales", {
+    headers: { Authorization: `Bearer ${owner.token}`, "Idempotency-Key": crypto.randomUUID() },
+    data: {
+      shop_id: owner.me.shops[0].id,
+      items: [{ item_id: "parle_g_10", qty: 2 }],
+      payment_source: "cash",
+      owner_confirmed: true,
+      client_created_at: new Date().toISOString(),
+    },
+  });
+  expect(sale.ok(), await sale.text()).toBeTruthy();
+  const line = page.getByText(/Sri Sai Super Mart sold 2 Parle-G/);
+  await expect(line).toBeVisible({ timeout: 5_000 });
+  // A demo reset starts a new story: the last run's sale line goes.
+  const admin = await page.evaluate(() => JSON.parse(localStorage.getItem("sb.session")!).token as string);
+  expect((await page.request.post("/api/v1/demo/reset", { headers: { Authorization: `Bearer ${admin}` } })).ok()).toBeTruthy();
+  await expect(line).toHaveCount(0);
 });
