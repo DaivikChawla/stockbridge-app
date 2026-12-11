@@ -142,6 +142,7 @@ describe("day book", () => {
   it("covers every family a judge reads in one full cycle", () => {
     const seen = new Set(DONE.trace.map((t) => familyOf(t.step)));
     for (const f of FAMILIES) expect(seen, f).toContain(f);
+    expect([familyOf("deliver"), familyOf("explain")]).toEqual(["route", "ask"]); // written after the run (handoff, messages)
     expect(familyOf("something_new")).toBeNull();
   });
 

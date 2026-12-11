@@ -98,6 +98,11 @@ export function DeliveryPage() {
   const failures = useStopFailures(a.routeId);
   const moves = useMoves(a.routeId);
   const inVan = useMemo(() => unitsInVan(moves.data ?? []), [moves.data]);
+  // Picked-up moves: a refused new day leaves them in the van, and they are never cancelled by the agent (ADR-038).
+  const pickedUp = useMemo(
+    () => new Set((moves.data ?? []).filter((m) => m.status === "picked_up").map((m) => m.id)),
+    [moves.data],
+  );
   // Moves whose yes came from the demo panel: their stops and drafts say Simulated (AGENTS.md §5).
   const simulated = useMemo(
     () => new Set((moves.data ?? []).filter((m) => m.simulated).map((m) => m.id)),
@@ -139,13 +144,15 @@ export function DeliveryPage() {
       item={names.item}
       locale={locale}
       demo={a.demo}
+      pickedUp={pickedUp}
     />
   ) : null;
   // Drafts, moves and failures are secondary reads: if one fails, say so with a retry, never show it as "none".
-  const secondaryFailed = docs.isError || failures.isError || moves.isError;
+  // So is a failed re-read of the plan itself: the stops below are then the last ones read, not live.
+  const secondaryFailed = plan.isError || docs.isError || failures.isError || moves.isError;
   const secondaryNote = secondaryFailed ? (
     <Panel>
-      <ErrorState onRetry={() => void Promise.all([docs.refetch(), failures.refetch(), moves.refetch()])} />
+      <ErrorState onRetry={() => void Promise.all([plan.refetch(), docs.refetch(), failures.refetch(), moves.refetch()])} />
     </Panel>
   ) : null;
 
@@ -169,7 +176,7 @@ export function DeliveryPage() {
         <Panel>
           <EmptyState icon={Truck} title={t("noRoute")} />
         </Panel>
-      ) : plan.isError || names.isError ? (
+      ) : plan.isLoadingError || names.isError ? (
         <Panel>
           <ErrorState onRetry={() => void Promise.all([plan.refetch(), names.retry()])} />
         </Panel>
@@ -230,6 +237,7 @@ function Exceptions({
   item,
   locale,
   demo,
+  pickedUp,
 }: {
   items: StopFailure[];
   changes: RouteChangeOut[];
@@ -237,6 +245,7 @@ function Exceptions({
   item: (id: string) => string;
   locale: Locale;
   demo: boolean;
+  pickedUp: Set<string>;
 }) {
   const t = useTranslations("delivery");
   return (
@@ -263,7 +272,15 @@ function Exceptions({
                   })}
                 </p>
                 {line === "asked" ? (
-                  <ChangeSummary failure={f} changes={mine} shop={shop} item={item} locale={locale} demo={demo} />
+                  <ChangeSummary
+                    failure={f}
+                    changes={mine}
+                    shop={shop}
+                    item={item}
+                    locale={locale}
+                    demo={demo}
+                    pickedUp={pickedUp}
+                  />
                 ) : line === "moved" && f.nextVisitOn ? (
                   // Reported before task c3: the moves went to the next van at once.
                   <p className="text-body-medium text-on-surface-variant">
@@ -300,6 +317,7 @@ function ChangeSummary({
   item,
   locale,
   demo,
+  pickedUp,
 }: {
   failure: StopFailure;
   changes: RouteChangeOut[];
@@ -307,6 +325,7 @@ function ChangeSummary({
   item: (id: string) => string;
   locale: Locale;
   demo: boolean;
+  pickedUp: Set<string>;
 }) {
   const t = useTranslations("delivery");
   const tc = useTranslations("common");
@@ -318,6 +337,8 @@ function ChangeSummary({
   const saidNo = [
     ...new Set(changes.flatMap((c) => c.answers.filter((x) => x.status === "declined").map((x) => shop(x.shop_id)))),
   ];
+  // Goods already in the van stay there after a No: the office decides, the agent never cancels them.
+  const inVan = changes.some((c) => c.state === state && pickedUp.has(c.move_id));
   const line = !state
     ? t("change.asked", { date: shortDate(to, locale) })
     : state === "waiting_owners"
@@ -325,9 +346,12 @@ function ChangeSummary({
       : state === "approved"
         ? t("change.approved", { date: shortDate(to, locale) })
         : state === "declined"
-          ? t("change.declined", { shops: saidNo.join(", "), date: shortDate(from, locale) })
+          ? t(inVan ? "change.declinedInVan" : "change.declined", {
+              shops: saidNo.join(", "),
+              date: shortDate(from, locale),
+            })
           : state === "expired"
-            ? t("change.expired", { date: shortDate(from, locale) })
+            ? t(inVan ? "change.expiredInVan" : "change.expired", { date: shortDate(from, locale) })
             : t("change.cancelled");
   return (
     <div className="flex flex-col gap-2">

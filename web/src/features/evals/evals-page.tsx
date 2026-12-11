@@ -27,7 +27,7 @@ export function EvalsPage() {
   return (
     <div className="mx-auto flex max-w-screen-xl flex-col gap-6 pt-6">
       <PageHead title={t("title")} subtitle={t("subtitle")} />
-      {q.isError ? (
+      {q.isLoadingError ? (
         <Panel>
           <ErrorState onRetry={() => void q.refetch()} />
         </Panel>

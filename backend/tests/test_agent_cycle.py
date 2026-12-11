@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 from sqlalchemy import func
@@ -255,3 +255,30 @@ async def test_one_cycle_at_a_time(seeded, client, login):
     assert (await client.post(f"/v1/routes/{ROUTE_ID}/agent-cycles", headers=admin)).status_code == 202
     r = await client.post(f"/v1/routes/{ROUTE_ID}/agent-cycles", headers=admin)
     assert r.status_code == 409 and r.json()["code"] == "cycle_in_progress"
+
+
+async def test_offers_stay_open_when_the_clock_is_past_the_pinned_van_day(db, client, login):
+    """The demo route's day is pinned. Once the real clock passes its next van day, an offer used to be born expired,
+    so no owner could answer and the cycle ended with nothing moved (task 32)."""
+    from app.seed.load import load_demo
+
+    async with sessionmaker()() as s:
+        await load_demo(s, date(2026, 1, 3))  # the van day after it is long gone
+        await s.commit()
+    cid = await h.start(client, login)
+    asked = await h.pending(cid)
+    assert asked and all(r.expires_at > utcnow() + timedelta(hours=11) for r in asked)
+    await h.run()  # the sweep closes none of them
+    assert {r.id for r in await h.pending(cid)} == {r.id for r in asked}
+    await h.answer(client, login, asked[0], asked[0].qty)
+
+
+async def test_approved_stock_is_not_at_risk_again(seeded, client, login):
+    """After every offer is approved only the refused bread stays at risk, and a second run asks nobody (task 32)."""
+    cid = await h.start(client, login)
+    await h.answer_all(client, login, cid, lambda r: r.qty)
+    admin = await login(ADMIN)
+    lots = (await client.get(f"/v1/routes/{ROUTE_ID}/twin", headers=admin)).json()["lots"]
+    assert {lt["item_id"] for lt in lots if lt["risk"]} == {"bread_400"}
+    again = await h.start(client, login)
+    assert await h.pending(again) == []

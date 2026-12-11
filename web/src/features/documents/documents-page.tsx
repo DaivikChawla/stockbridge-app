@@ -89,7 +89,7 @@ export function DocumentsPage() {
           </>
         }
       />
-      {docs.isError || names.isError ? (
+      {docs.isLoadingError || names.isError ? (
         <Panel>
           <ErrorState onRetry={() => void Promise.all([docs.refetch(), names.retry()])} />
         </Panel>

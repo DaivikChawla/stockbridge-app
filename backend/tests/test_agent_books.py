@@ -88,6 +88,13 @@ async def test_reorder_suggestion_respects_budget_and_owner_sends_it(seeded, cli
     from tests.demo_ids import ROUTE_ID
     seen = (await client.get(f"/v1/routes/{ROUTE_ID}/reorders", headers=admin)).json()["items"]
     assert [x["id"] for x in seen] == [sug["id"]]
+    # The accountant sees the order and its money, never the shop's selling rate (ARCHITECTURE 8.1, task 32).
+    assert seen[0]["lines"][0]["reason"]
+    acc = await login(ACCOUNTANT)
+    for url in (f"/v1/routes/{ROUTE_ID}/reorders", f"/v1/shops/{SHARMA}/reorder-suggestions"):
+        got = (await client.get(url, headers=acc)).json()["items"]
+        assert got[0]["total_paise"] == seen[0]["total_paise"]
+        assert all(ln["reason"] == "" and ln["days_of_cover"] is None for x in got for ln in x["lines"])
     async with sessionmaker()() as s:
         shop = (await s.exec(select(Shop).where(Shop.id == SHARMA))).one()
         assert shop.spent_this_week_paise <= shop.weekly_budget_paise

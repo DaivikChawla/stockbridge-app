@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, update
+from sqlalchemy import func, literal, or_, update
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -46,8 +46,10 @@ from app.models.tables import (
     AuditEvent,
     Batch,
     CatalogueItem,
+    Delivery,
     Distributor,
     Document,
+    Handover,
     Lot,
     Move,
     Proposal,
@@ -280,7 +282,9 @@ async def plan_input(session: AsyncSession, route: Route, cycle: AgentCycle, now
             agreed[str(r.lot_id)] = agreed.get(str(r.lot_id), 0) + answers[r.id].accepted_qty
     used: dict[str, int] = {}
     for m in await cycle_moves(session, cycle.id):
-        if m.status in LIVE_MOVES:
+        # A move that was approved and later cancelled (never picked up, none picked, it would expire first) used up
+        # the holder's yes too: the freed units need a new yes, never "already agreed" for another van day (ADR-038).
+        if m.status in LIVE_MOVES or (m.status == "cancelled" and m.approved_qty > 0):
             used[str(m.lot_id)] = used.get(str(m.lot_id), 0) + m.approved_qty
     agreed_left = {lot: n - used.get(lot, 0) for lot, n in agreed.items()}
 
@@ -321,6 +325,13 @@ def item_of(twin: RouteTwin, lot_id: uuid.UUID) -> str:
     return lot.item_id if lot else ""
 
 
+def answer_by(van: date, now: datetime) -> datetime:
+    """When an offer closes: the start of its van day. A demo route's day is pinned, so the real clock can already be
+    past that; then the owners get 12 hours, never an offer that is born expired."""
+    closes = ist_midnight(van)
+    return closes if closes > now else now + timedelta(hours=12)
+
+
 def solve(pi: PlanInput) -> tuple[list[PlannedMove], int, str]:
     t = time.perf_counter()
     moves, _ = plan(pi.twin, excluded=pi.excluded, caps=pi.caps, lots=pi.lots)
@@ -359,7 +370,7 @@ async def run_round(ctx: Ctx, cycle: AgentCycle, pre: tuple[PlanInput, list[Plan
     s.add(prop)
     await s.flush()
     van = next_visit(ctx.route.visit_days, ctx.today, twin.policy.lead_days)
-    expires = ist_midnight(van)
+    expires = answer_by(van, ctx.now)
     ctx.step(cycle, "plan", f"Round {rnd}: {len(moves)} moves planned in {ms} ms ({'OR-Tools CP-SAT' if solver == 'cp_sat' else 'greedy'}"
                             "), inside each shop's weekly budget and selling speed, none expiring on the next shelf.",
              rnd, solve_ms=ms, solver=solver, moves=[m.to_dict() for m in moves])
@@ -517,6 +528,12 @@ async def finish(ctx: Ctx, cycle: AgentCycle, why: str | None = None) -> None:
                             "sell it.", None, approved_moves=len(moves), **({"simulated": True} if sim is not None else {}))
     cycle.status, cycle.finished_at, cycle.lease_until = "done", ctx.now, None
     ctx.session.add(cycle)
+    if any(line.get("data", {}).get("recovery_owed") for line in cycle.trace):
+        # Moves were cancelled while this cycle was open (ADR-038): its rounds were planned with those units still
+        # reserved, so plan the freed stock now.
+        c = new_cycle(ctx, "recovery")
+        await ctx.session.flush()
+        ctx.step(c, "recover", "Planning again for stock freed while the last run was still open.", None)
 
 
 # ---------------------------------------------------------------- documents
@@ -922,12 +939,79 @@ async def close_round_if_final(ctx: Ctx, cycle: AgentCycle, prop: Proposal) -> N
         await finish(ctx, cycle)
 
 
-# ---------------------------------------------------------------- reminders, WhatsApp fallback, expiry
+# ---------------------------------------------------------------- reminders, WhatsApp fallback, expiry, moves that never left
+
+
+LATE_REPORT_HOURS = 12  # after the van day: a count the driver made with no network can still arrive
+ASK_FROM_HOUR, ASK_UNTIL_HOUR = 8, 21  # IST: a real route frees stock (and asks owners again) by day only
+
+
+def over_before(now: datetime) -> date:
+    """On the real clock a van day is closed at noon the next day. A pinned demo day has no such wait (its route's
+    `twin_today` is used instead)."""
+    return (now - timedelta(hours=LATE_REPORT_HOURS)).astimezone(IST).date()
+
+
+def never_left(now: datetime) -> list[Any]:
+    """Conditions (joined with `Route`) for an approved move whose van day is over and whose goods never left the giver
+    (ADR-038). Not one whose owners are still asked about a new van day, nor one the driver counted at the pick-up and
+    whose owner hasn't answered: those units may be in the van. A picked-up move is no longer `approved`."""
+    asked = select(Request.id).where(Request.move_id == Move.id, Request.kind == "reschedule",
+                                     Request.status == "pending")
+    # A count made on this van day that its owner hasn't answered (one from an earlier day can't be answered any more).
+    counted = select(Delivery.id).join(Handover, Handover.id == Delivery.submission_id).where(
+        Delivery.move_id == Move.id, Delivery.status == "submitted", Handover.run_on == Move.run_on)
+    # On the real clock owners are never asked again at night: the recovery run asks them.
+    daytime = ASK_FROM_HOUR <= now.astimezone(IST).hour < ASK_UNTIL_HOUR
+    return [Move.status == "approved", col(Move.run_on) < func.coalesce(Route.twin_today, over_before(now)),
+            or_(col(Route.twin_today).is_not(None), literal(daytime)), ~asked.exists(), ~counted.exists()]
+
+
+async def cancel_never_left(ctx: Ctx) -> int:
+    """Release what an approved move still holds when its van day passed without a pick-up: the owners refused or
+    ignored the new day, or nobody reported the stop. Otherwise the units stay reserved for good, hidden from the
+    at-risk list, and expire. The past day's route plan is history and is not rebuilt (ADR-031)."""
+    s = ctx.session
+    await s.flush()
+    moves = list((await s.exec(select(Move).join(Proposal, Proposal.id == Move.proposal_id)
+                               .join(AgentCycle, AgentCycle.id == Proposal.cycle_id)
+                               .join(Route, Route.id == AgentCycle.route_id)
+                               .where(Route.id == ctx.route.id, *never_left(ctx.now))
+                               .order_by(Move.id).with_for_update(of=Move))).all())
+    if not moves:
+        return 0
+    cycle = await trace_cycle(ctx)
+    names = await item_names(s, ctx.route.distributor_id, {m.item_id for m in moves})
+    changes = await route_changes(s, [m.id for m in moves])
+    for m in moves:
+        assert m.run_on is not None
+        ch = changes.get(m.id)
+        refused = ch is not None and ch.from_run_on == m.run_on and ch.state in ("declined", "expired")
+        voided = await cancel_move(ctx, cycle, m, "van_day_over", None)
+        audit(s, m.distributor_id, None, "move.cancelled", "move", m.id,
+              {"reason": "van_day_over", "why": "new_day_not_agreed" if refused else "no_pick_up_reported",
+               "run_on": m.run_on, "qty": m.approved_qty, "documents": voided, "route_id": str(ctx.route.id)})
+        if cycle is not None:
+            why = "the owners did not agree a new van day" if refused else "no pick-up was reported"
+            ctx.step(cycle, "recover", f"{m.approved_qty} × {names.get(m.item_id, m.item_id)} never left "
+                                       f"{await ctx.shop_name(m.from_shop_id)} on {van_words(m.run_on)}'s van: {why}. "
+                                       "Cancelled, the units are free to plan again and the drafts are void.", None,
+                     move_id=str(m.id))
+    open_ = await open_cycle(s, ctx.route.id)
+    if open_ is None:
+        c = new_cycle(ctx, "recovery")
+        await s.flush()
+        ctx.step(c, "recover", "Planning again for stock that never left on its van day.", None)
+    else:
+        ctx.step(open_, "recover", f"{plural(len(moves), 'move')} freed; the agent plans that stock again once this run "
+                                   "is done.", None, recovery_owed=True)
+    return len(moves)
 
 
 async def sweep(ctx: Ctx) -> int:
     """Reminders, then the (simulated) WhatsApp fallback, then expiry, for pending requests on this route.
-    Each is stamped on the request in the same transaction, so a restart never sends one twice."""
+    Each is stamped on the request in the same transaction, so a restart never sends one twice. Then the moves whose
+    van day passed without a pick-up (`cancel_never_left`)."""
     s = ctx.session
     rows = list((await s.exec(select(Request, Proposal, AgentCycle).join(Proposal, Proposal.id == Request.proposal_id)
                               .join(AgentCycle, AgentCycle.id == Proposal.cycle_id)
@@ -961,7 +1045,7 @@ async def sweep(ctx: Ctx) -> int:
                                         "message leaves the server).", prop.round, request_id=str(r.id))
             await send_whatsapp(ctx, r, "no_answer")
             n += 1
-    return n
+    return n + await cancel_never_left(ctx)  # after the expiries: an unanswered new van day ends first
 
 
 # ---------------------------------------------------------------- route plan and a failed stop
@@ -1188,7 +1272,8 @@ async def fail_stop(ctx: Ctx, stop: Stop, reason: str) -> dict:
         elif staged:
             parts.append("The route stays as it is.")
         ctx.step(log_cycle, "recover", " ".join(parts), None, stop_id=str(stop.id), staged=len(staged),
-                 cancelled=len(cancelled), next_visit_on=new_day.isoformat())
+                 cancelled=len(cancelled), next_visit_on=new_day.isoformat(),
+                 **({"recovery_owed": True} if cancelled and cycle is not None and cycle.id == log_cycle.id else {}))
     if staged:
         assert log_cycle is not None  # a move exists, so the cycle that planned it does
         mem = await active_memory(s, list({m.from_shop_id for m in staged} | {m.to_shop_id for m in staged}), ctx.now)
@@ -1221,7 +1306,7 @@ async def ask_reschedule(ctx: Ctx, cycle: AgentCycle, m: Move, label: str, from_
         r = Request(distributor_id=m.distributor_id, proposal_id=m.proposal_id, move_id=m.id, lot_id=m.lot_id,
                     shop_id=shop_id, kind="reschedule", qty=m.approved_qty, unit_price_paise=0,
                     message_key=RESCHEDULE_KEY, message_params=dict(params), lot_version=lot.version if lot else 0,
-                    expires_at=ist_midnight(to_day), status="pending")
+                    expires_at=answer_by(to_day, ctx.now), status="pending")
         ctx.session.add(r)
         await ask(ctx, cycle, r, await ctx.shop_name(shop_id), text, mem, None)
 
@@ -1247,7 +1332,8 @@ async def reschedule_pair(s: AsyncSession, req: Request) -> list[Request]:
 async def settle_reschedule(ctx: Ctx, req: Request, simulated: bool) -> None:
     """One owner answered (or did not, by the deadline) about a failed stop's new van day.
     Both yes → the move goes on the new day and that day's route is rebuilt and sent to the delivery app.
-    A no or no answer → the staged day is dropped, the other question is withdrawn and the move keeps its old day.
+    A no or no answer → the staged day is dropped, the other question is withdrawn and the move keeps its old day;
+    if that day passes without a pick-up, the sweep cancels the move (`cancel_never_left`).
     One yes → wait for the other owner; nothing on the route changes."""
     s = ctx.session
     m = (await s.exec(select(Move).where(Move.id == req.move_id).with_for_update()
@@ -1284,7 +1370,14 @@ async def settle_reschedule(ctx: Ctx, req: Request, simulated: bool) -> None:
                "expired": req.status == "expired", **({"simulated": True} if simulated else {})})
         said = (f"No answer from {who} by the deadline about moving {what} to {van_words(to_day)}'s van."
                 if req.status == "expired" else f"{who} said no to moving {what} to {van_words(to_day)}'s van.")
-        step("decline", f"{said} It stays on {van_words(from_day)}'s list; the office decides what next.{note}")
+        if m.status == "picked_up":
+            then = f"It stays on {van_words(from_day)}'s list, in the van; the office decides what next."
+        elif from_day >= ctx.today:
+            then = (f"It stays on {van_words(from_day)}'s list; if it isn't picked up that day, the agent cancels it "
+                    "and plans again.")
+        else:
+            then = f"{van_words(from_day)}'s van is over, so the agent cancels it and plans again."
+        step("decline", f"{said} {then}{note}")
         # It stays on its day: if a rebuild of that day left it off while its owners were asked, put it back
         # (its failed stop keeps its failed state, see `rebuild_route_plans`). No date moves (task c4). A day that is
         # already over is history: it is not rebuilt, so no route update or push goes out about a past van.
@@ -1346,7 +1439,9 @@ async def route_changes(s: AsyncSession, move_ids: list[uuid.UUID]) -> dict[uuid
     for mid, asks in latest.items():
         m = moves[mid]
         st = {r.status for r in asks}
-        if m.pending_run_on is not None and "pending" in st:
+        if m.status == "cancelled" and m.run_on is not None and m.run_on.isoformat() == asks[0].message_params["from_on"]:
+            state = "cancelled"  # after a No it stayed on its day and was then cancelled (ADR-038)
+        elif m.pending_run_on is not None and "pending" in st:
             state = "waiting_owners"
         elif "declined" in st:
             state = "declined"

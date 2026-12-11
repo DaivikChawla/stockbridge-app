@@ -106,7 +106,12 @@ vercel --prod
 vercel domains add <the .tech domain>        # then set the DNS records Vercel prints, at the registrar
 ```
 REST goes through the Next rewrite (`/api/v1/*` to `BACKEND_URL`), so the API needs no CORS. The live socket goes
-straight to `NEXT_PUBLIC_WS_URL`.
+straight to `NEXT_PUBLIC_WS_URL`. Both are read at **build** time: after changing one, deploy again. If the socket can't
+open, the dashboard falls back to the event stream through the rewrite after about 15 s.
+
+**The demo code:** the sign-in page prints "code 123456" (`login.demoHint` in `web/messages/en.json` and `hi.json`). If you set
+another `DEMO_OTP` on the API, change or remove that text before building. Otherwise a judge types a wrong code, and five
+wrong tries lock that phone number out for up to 10 minutes.
 
 ## 4. Apps: point the demo builds at production
 The release and demo builds start on the server given by `-Pstockbridge.azureUrl` (empty = Local, the emulator's
@@ -126,7 +131,8 @@ API=https://<app>.azurewebsites.net DEMO_OTP=<code> scripts/demo-reset.sh --toda
 ```
 It checks `/v1/readyz`, signs in as the demo admin and resets the route; every connected phone and the dashboard get
 `demo.reset` and re-fetch. Then: dashboard shows Live; each phone signed in (Sri Sai, Manjunatha, driver); the owner (Daivik) checks the shop's
-consents in Settings on the S24; the S24 counter in **Manual** with the mic off. Auto starts only when Daivik taps
+consents in Settings on the S24; the laptop signed in again that day (a sign-in lasts 12 hours, then the dashboard goes back
+to the sign-in page); the S24 counter in **Manual** with the mic off. Auto starts only when Daivik taps
 Start after the customer agrees, and he taps Stop right after the counter beat (DEMO_SCRIPT
 "Before the judges arrive").
 

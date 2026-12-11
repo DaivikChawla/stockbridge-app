@@ -431,3 +431,37 @@ async def test_speech_socket_refuses_without_consent_or_token(live):
         with pytest.raises(ConnectionClosed) as e:
             await asyncio.wait_for(ws.recv(), 5)
         assert e.value.rcvd.code == code
+
+
+async def test_a_demo_line_takes_the_words_it_stands_in_for(client, login, seeded):
+    """DEMO_SCRIPT 0:20 fallback, then 0:38: the basket billed from the demo panel must not join the next one (task 32)."""
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "bhaiya teen parle g ek surf dena")
+    r = await client.post("/v1/sales", headers=h, json={"shop_id": str(SHARMA), "demo_line": 0, "paid_paise": 5000,
+                                                        "payment_source": "simulated_upi"})
+    assert r.status_code == 201 and r.json()["status"] == "saved", r.text
+    assert (await client.get(f"/v1/counter/{SHARMA}", headers=h)).json()["lines"] == []
+    await heard(client, h, "ek surf ek good day de do")
+    out = (await pay(client, h, 3000)).json()
+    q = out["sale"]["question"]
+    assert out["status"] == "needs_answer" and q["kind"] == "pack" and "surf" in q["heard"].lower(), out
+    assert {o["item_id"] for o in q["options"]} == {"surf_10", "surf_20"}
+
+
+async def test_a_demo_line_that_does_not_add_up_keeps_the_heard_words(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "bhaiya teen parle g ek surf dena")
+    r = await client.post("/v1/sales", headers=h, json={"shop_id": str(SHARMA), "demo_line": 0, "paid_paise": 5100,
+                                                        "payment_source": "simulated_upi"})
+    assert r.status_code == 201 and r.json()["status"] == "flagged", r.text
+    assert len((await client.get(f"/v1/counter/{SHARMA}", headers=h)).json()["lines"]) == 2
+
+
+async def test_a_demo_line_sent_late_from_the_outbox_takes_nobodys_words(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "ek surf ek good day de do")  # the customer at the counter now
+    old = (datetime.now(UTC) - timedelta(minutes=5)).isoformat()
+    r = await client.post("/v1/sales", headers=h, json={"shop_id": str(SHARMA), "demo_line": 0, "paid_paise": 5000,
+                                                        "payment_source": "simulated_upi", "client_created_at": old})
+    assert r.status_code == 201 and r.json()["status"] == "saved", r.text
+    assert len((await client.get(f"/v1/counter/{SHARMA}", headers=h)).json()["lines"]) == 2

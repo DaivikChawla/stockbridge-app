@@ -22,9 +22,10 @@ from agent.rules import next_visit
 from app import capture_flow as cf
 from app.agent.service import load_route_twin
 from app.api.agent import shop_for_own_data
-from app.authz import ADMIN, OFFICE, OWNER, Principal, get_route, principal
+from app.authz import ACCOUNTANT, ADMIN, OFFICE, OWNER, Principal, get_route, principal
 from app.errors import ApiError, forbidden, not_found, responses
 from app.models.base import utcnow
+from app.models.enums import Role
 from app.models.tables import KhataEntry, ReorderSuggestion, Route, Shop
 from app.schemas_agent import (
     KhataBalance,
@@ -47,10 +48,12 @@ router = APIRouter(prefix="/v1")
 # ---------------------------------------------------------------- reorder
 
 
-def _reorder_out(r: ReorderSuggestion, office: bool = False) -> ReorderOut:
+def _reorder_out(r: ReorderSuggestion, role: Role) -> ReorderOut:
     total = sum(ln["amount_paise"] for ln in r.lines)
     # A take-back line's lot is another shop's: only the office sees which one (minimal data).
-    lines = r.lines if office else [{**ln, "lot_id": None} for ln in r.lines]
+    lines = r.lines if role in OFFICE else [{**ln, "lot_id": None} for ln in r.lines]
+    if role == ACCOUNTANT:  # the reason quotes the shop's selling rate, which the accountant never sees (§8.1)
+        lines = [{**ln, "reason": "", "days_of_cover": None} for ln in lines]
     return ReorderOut(id=r.id, shop_id=r.shop_id, for_on=r.for_on, lines=lines, budget_left_paise=r.budget_left_paise,
                       total_paise=total, status=r.status, created_at=r.created_at,
                       over_budget_paise=max(0, total - r.budget_left_paise) if r.status == "sent" else 0)
@@ -84,7 +87,7 @@ async def create_reorder(shop_id: uuid.UUID, request: Request, idempotency_key: 
                                     "reason": ln.reason} for ln in lines])
     p.session.add(row)
     await p.session.flush()
-    out = _reorder_out(row, p.role in OFFICE)
+    out = _reorder_out(row, p.role)
     await commit_idempotent(p, idem, out, 201)
     return out
 
@@ -103,7 +106,7 @@ async def list_reorders(shop_id: uuid.UUID,
     if status_:
         q = q.where(ReorderSuggestion.status == status_)
     rows = (await p.session.exec(q.order_by(col(ReorderSuggestion.created_at).desc()).limit(20))).all()
-    return ReorderPage(items=[_reorder_out(r, p.role in OFFICE) for r in rows])
+    return ReorderPage(items=[_reorder_out(r, p.role) for r in rows])
 
 
 @router.get("/routes/{route_id}/reorders", response_model=ReorderPage, operation_id="list_route_reorders",
@@ -117,7 +120,7 @@ async def route_reorders(route_id: uuid.UUID, status_: str = Query("sent", alias
     rows = (await p.session.exec(select(ReorderSuggestion).join(Shop, Shop.id == ReorderSuggestion.shop_id).where(
         Shop.route_id == route_id, ReorderSuggestion.status == status_)
         .order_by(col(ReorderSuggestion.updated_at).desc()).limit(200))).all()
-    return ReorderPage(items=[_reorder_out(r, office=True) for r in rows])
+    return ReorderPage(items=[_reorder_out(r, p.role) for r in rows])
 
 
 @router.post("/reorder-suggestions/{suggestion_id}/send", response_model=ReorderOut, operation_id="send_reorder",
@@ -195,7 +198,7 @@ async def send_reorder(suggestion_id: uuid.UUID, body: ReorderSend, request: Req
     audit(p.session, p.distributor_id, p.id, "reorder.sent", "reorder_suggestion", fresh.id,
           {"shop_id": shop.id, "total_paise": total, "edited": edited, "lines": len(new_lines),
            "over_budget": bool(over), "over_paise": over})
-    out = _reorder_out(fresh, p.role in OFFICE)
+    out = _reorder_out(fresh, p.role)
     await commit_idempotent(p, idem, out, 200)
     return out
 
@@ -245,6 +248,7 @@ def khata_book(rows: list[KhataEntry], customer: str | None = None) -> KhataBook
 async def _add_khata(p: Principal, request: Request, shop: Shop, label: str, amount: int, source: str,
                      noted_at, idem_key, digest: str) -> KhataEntryOut:
     idem = await begin_idempotent(p, request, idem_key, digest)
+    shop_id = shop.id  # read now: a rollback below expires the row
     now = utcnow()
     if noted_at is not None and noted_at > now + timedelta(minutes=5):
         raise ApiError(422, "validation_error", "Check the request", "noted_at is in the future")
@@ -260,7 +264,7 @@ async def _add_khata(p: Principal, request: Request, shop: Shop, label: str, amo
     except IntegrityError:
         # A concurrent retry with the same key won: answer with its entry.
         await p.session.rollback()
-        kept = await _kept_khata(p, shop.id, idem_key, digest) if idem_key is not None else None
+        kept = await _kept_khata(p, shop_id, idem_key, digest) if idem_key is not None else None
         if kept is None:
             raise
         return kept

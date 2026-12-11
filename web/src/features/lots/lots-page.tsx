@@ -9,7 +9,7 @@ import { useMemo } from "react";
 
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel } from "@/components/common/panel";
-import { SyntheticTag } from "@/components/common/tag";
+import { SyntheticTag, Tag } from "@/components/common/tag";
 import { FateTag } from "@/components/paper/fate";
 import { Segmented } from "@/components/paper/segmented";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import type { Treatment } from "@/lib/agent";
 import type { MoveOut, RouteTwinOut, TwinLot } from "@/lib/api/types";
 import { rupees, shortDate, type Locale } from "@/lib/format";
 import { useMoves, useTwin } from "@/lib/queries";
+import { unsoldOf } from "@/lib/twin";
 import { cn } from "@/lib/utils";
 import { dashboardSprings } from "@/styles/motion";
 
@@ -28,8 +29,6 @@ import { useLatestCycle, useNames } from "../agent/use-agent";
 const FILTERS = ["all", "take_back", "clearance", "claim", "expired"] as const;
 type Filter = (typeof FILTERS)[number];
 
-/** Units that won't sell, as the server values them: reserved units are already leaving on an approved move. */
-export const unsoldOf = (l: TwinLot) => Math.min(l.unsold_before_expiry ?? 0, l.qty - l.reserved_qty);
 const refused = (r: Treatment) => r === "claim" || r === "expired";
 
 /**
@@ -82,7 +81,7 @@ export function LotsPage() {
           </>
         }
       />
-      {twin.isError || names.isError ? (
+      {twin.isLoadingError || names.isError ? (
         <Panel>
           <ErrorState onRetry={() => void Promise.all([twin.refetch(), names.retry()])} />
         </Panel>
@@ -232,6 +231,7 @@ function LotDrawer({
   onClose: () => void;
 }) {
   const t = useTranslations("lots");
+  const tc = useTranslations("common");
   const locale = useLocale() as Locale;
   const planned = lot ? moves.filter((m) => m.lot_id === lot.lot_id && m.status !== "cancelled") : [];
   const facts = lot
@@ -282,6 +282,7 @@ function LotDrawer({
                     {planned.map((m) => (
                       <li key={m.id} className={cn("border-b border-rule py-2 text-body-large text-on-surface tabular-figures")}>
                         {t("drawerMove", { qty: m.approved_qty || m.planned_qty, shop: shopName(m.to_shop_id) })}
+                        {m.simulated ? <Tag className="ml-2 border-dashed">{tc("simulated")}</Tag> : null}
                       </li>
                     ))}
                   </ul>

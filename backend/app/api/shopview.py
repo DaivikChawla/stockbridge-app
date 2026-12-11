@@ -73,14 +73,16 @@ def lot_fate(twin: RouteTwin, lot: TwinLot, claimed: bool) -> tuple[str, int]:
     if dte <= 0:
         return "claim", lot.qty  # past its date here: no shop can sell it (the agent drafts a claim for it)
     # Units already approved to leave on a move are not at risk here (as RouteTwin.at_risk counts them).
-    unsold = min(twin.unsold_before_expiry(lot), lot.free_qty)
+    unsold = twin.at_risk_units(lot)
     if unsold > 0:
         too_late = dte - twin.policy.lead_days < twin.policy.min_sell_days
         return ("claim" if (too_late or claimed) else "will_expire"), unsold
     rate = twin.rate(lot.shop_id, lot.item_id)
-    ahead = sum(x.qty for x in twin.shop_lots(lot.shop_id, lot.item_id) if x.expiry_day < lot.expiry_day
+    ahead = sum(x.free_qty for x in twin.shop_lots(lot.shop_id, lot.item_id) if x.expiry_day < lot.expiry_day
                 or (x.expiry_day == lot.expiry_day and x.id < lot.id))
-    sold_out_in = (ahead + lot.qty) / rate if rate > 0 else math.inf
+    if lot.free_qty == 0:
+        return "sells_in_time", 0  # every unit is leaving on an approved move: nothing here to cut close
+    sold_out_in = (ahead + lot.free_qty) / rate if rate > 0 else math.inf
     return ("cutting_close" if dte - sold_out_in < CLOSE_DAYS else "sells_in_time"), 0
 
 

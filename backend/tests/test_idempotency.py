@@ -221,3 +221,20 @@ async def test_clash_inside_the_transaction_returns_the_stored_response(seeded, 
     assert b.headers["idempotent-replayed"] == "true"
     # Without a key, a duplicate is still a 409.
     assert (await client.post("/v1/catalogue/items", headers=await login(ADMIN), json=item)).status_code == 409
+
+
+async def test_a_retry_that_waits_on_the_lock_gets_the_stored_answer_not_a_500(seeded, client, login):
+    """The rollback before a replay expires the signed-in user; reading its role then failed (task 32)."""
+    from tests import agent_helpers as ah
+
+    cid = await ah.start(client, login)
+    req = (await ah.pending(cid))[0]
+    h = {**await login(await ah.owner_phone_of(req.shop_id)), "Idempotency-Key": str(uuid.uuid4())}
+    body = {"accepted_qty": req.qty}
+    got = await asyncio.gather(*(client.post(f"/v1/requests/{req.id}/answer", headers=h, json=body) for _ in range(3)))
+    assert [r.status_code for r in got] == [200] * 3 and len({r.json()["lot_id"] for r in got}) == 1
+    k = {**await login(SHARMA_OWNER), "Idempotency-Key": str(uuid.uuid4())}
+    line = {"customer_label": "Sharma ji", "amount_paise": 12000, "source": "tap"}
+    got = await asyncio.gather(*(client.post(f"/v1/shops/{SHARMA}/khata", headers=k, json=line) for _ in range(3)))
+    assert all(r.status_code == 201 for r in got), [r.text for r in got]
+    assert len({r.json()["id"] for r in got}) == 1

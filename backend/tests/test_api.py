@@ -485,3 +485,25 @@ async def test_wrong_codes_are_throttled(seeded, client):
         assert (await client.post("/v1/auth/otp/verify", json={"phone": phone, "code": "000000"})).status_code == 401
     r = await client.post("/v1/auth/otp/verify", json={"phone": phone, "code": "123456"})
     assert r.status_code == 429
+
+
+async def test_the_people_list_reads_scopes_once_not_per_person(seeded, client, login):
+    from sqlalchemy import event
+
+    from app.db import engine
+
+    h = await login(ADMIN)
+    seen: list[str] = []
+
+    def count(conn, cursor, statement, *_):
+        seen.append(statement)
+
+    event.listen(engine().sync_engine, "before_cursor_execute", count)
+    try:
+        users = (await client.get("/v1/users", headers=h)).json()
+    finally:
+        event.remove(engine().sync_engine, "before_cursor_execute", count)
+    assert len(users) == 15 and len(seen) <= 5, seen  # it was one more statement for every person
+    by_phone = {u["phone"]: u for u in users}
+    assert by_phone["+919000000101"]["shop_ids"] == [str(SHARMA)]
+    assert by_phone["+919000000003"]["route_ids"] and len(by_phone["+919000000004"]["shop_ids"]) == 3

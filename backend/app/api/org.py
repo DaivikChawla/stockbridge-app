@@ -250,7 +250,11 @@ async def list_users(p: Principal = Depends(principal)) -> list[UserDetail]:
     p.require(ADMIN)
     users = (await p.session.exec(select(AppUser).where(AppUser.distributor_id == p.distributor_id)
                                   .order_by(AppUser.name))).all()
-    return [await _detail(p, u) for u in users]
+    scopes: dict[uuid.UUID, list[UserScope]] = {}
+    for r in (await p.session.exec(select(UserScope).where(UserScope.distributor_id == p.distributor_id))).all():
+        scopes.setdefault(r.user_id, []).append(r)  # one read for everyone, not one per person
+    return [UserDetail(**user_out(u).model_dump(), shop_ids=[r.shop_id for r in scopes.get(u.id, []) if r.shop_id],
+                       route_ids=[r.route_id for r in scopes.get(u.id, []) if r.route_id]) for u in users]
 
 
 @router.post("/users", response_model=UserDetail, status_code=status.HTTP_201_CREATED, tags=["users"],
