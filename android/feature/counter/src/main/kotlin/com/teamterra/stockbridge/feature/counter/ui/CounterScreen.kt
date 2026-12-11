@@ -116,6 +116,7 @@ import com.teamterra.stockbridge.feature.counter.data.BasketLine
 import com.teamterra.stockbridge.feature.counter.data.Chosen
 import com.teamterra.stockbridge.feature.counter.data.CounterProblem
 import com.teamterra.stockbridge.feature.counter.data.CounterRules
+import com.teamterra.stockbridge.feature.counter.data.ManualPayment
 import com.teamterra.stockbridge.feature.counter.data.ModeHint
 import com.teamterra.stockbridge.feature.counter.data.Outcome
 import com.teamterra.stockbridge.feature.counter.data.PaymentView
@@ -209,8 +210,7 @@ fun CounterRoute(nav: CounterNav, vm: CounterViewModel = hiltViewModel()) {
             ui.counter.problem?.let { ProblemLine(it) }
             NotSavedCard(ui.notSaved, nav)
             // An alert that needs the owner's yes must not sit unseen while Manual is open.
-            // One at a time: while this bill holds a late alert, the next question waits.
-            ui.counter.unverified?.takeIf { ui.counter.handoff == null }?.let { ConfirmPayment(it, vm) }
+            ui.counter.unverified?.let { ConfirmPayment(it, vm) }
         }, footer = {
             // Demo mode: the panel works in Manual too, so a stage with both consents off can still show a bill (24c).
             if (ui.demo) {
@@ -271,6 +271,7 @@ fun CounterContent(ui: CounterUi, gates: Gates, controls: ListenControls, action
         HintLine(ui, actions)
         ui.counter.problem?.let { ProblemLine(it) }
         NotSavedCard(ui.notSaved, nav)
+        HandOffCard(ui.counter.handoffs, nav, actions)
         OutcomeSection(ui, actions, nav)
         Shelf(ui)
         if (ui.demo) DemoTools(ui, actions)
@@ -544,7 +545,6 @@ private fun OutcomeSection(ui: CounterUi, actions: CounterActions, nav: CounterN
                     is Outcome.NothingHeard -> Waiting(outcome.payment, expired = true, actions, nav)
                     is Outcome.ConfirmPayment -> ConfirmPayment(outcome.payment, actions)
                     is Outcome.Queued -> Queued(outcome.sale.amountPaise, outcome.sale.cash, actions)
-                    is Outcome.HandOff -> HandOff(outcome.payment, nav)
                 }
             }
         }
@@ -783,16 +783,30 @@ private fun Reopen(actions: CounterActions, key: Any? = null) {
     }
 }
 
-/** A late alert the owner said yes to: its items go in Manual, where it is saved with that bill only. */
+/**
+ * Payments waiting for their items in Manual (a late alert the owner said yes to, or one held offline that heard
+ * nothing). Its own card above the bill: the counter's next bills and questions always show beside it. Manual takes
+ * the oldest; Drop gives it up and the owner is told how to add that bill by hand.
+ */
 @Composable
-private fun HandOff(p: com.teamterra.stockbridge.feature.counter.data.ManualPayment.Late, nav: CounterNav) {
+private fun HandOffCard(waiting: List<ManualPayment.Late>, nav: CounterNav, actions: CounterActions) {
+    val p = waiting.firstOrNull() ?: return
     PaperChit(Modifier.testTag("handoff")) {
         Text(
             stringResource(R.string.counter_handoff, formatRupees(p.amountPaise), appName(p.app.wire)),
             style = MaterialTheme.typography.titleMedium
         )
+        if (waiting.size > 1) {
+            Text(
+                pluralStringResource(R.plurals.counter_handoff_more, waiting.size - 1, waiting.size - 1),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
         Spacer(Modifier.height(StockbridgeTheme.spacing.s))
-        StockbridgeButton(stringResource(R.string.counter_handoff_open), nav.openManual)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.s)) {
+            StockbridgeButton(stringResource(R.string.counter_handoff_open), nav.openManual)
+            StockbridgeButton(stringResource(R.string.counter_handoff_drop), { actions.dropHandoff(p.hash) }, kind = ButtonKind.Text)
+        }
     }
 }
 

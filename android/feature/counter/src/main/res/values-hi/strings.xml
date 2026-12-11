@@ -118,6 +118,11 @@
     <string name="hint_dismiss">आज नहीं</string>
     <string name="counter_handoff">%2$s से आए %1$s का सामान अभी नहीं जुड़ा। इसे मैनुअल में जोड़ें।</string>
     <string name="counter_handoff_open">सामान जोड़ें</string>
+    <string name="counter_handoff_drop">छोड़ दें</string>
+    <plurals name="counter_handoff_more">
+        <item quantity="one">इसके बाद %1$d और भुगतान बाकी है।</item>
+        <item quantity="other">इसके बाद %1$d और भुगतान बाकी हैं।</item>
+    </plurals>
     <string name="counter_fix_bill">यह बिल ठीक करें</string>
     <string name="counter_cash_confirm">नकद पक्का करें</string>
     <string name="onetap_later">बाद में जवाब दें</string>

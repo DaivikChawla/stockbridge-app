@@ -20,3 +20,21 @@
 - **The hand-off ranks above the next customer's flagged bill or waiting payment.** This is deliberate. The owner said Yes to that alert, and "Add items" is the one action left for it. A flagged bill is saved on the server, is listed in Bills as "Check the bill" and counts in "need you". It shows on the Counter again once the hand-off is done or dropped.
 - **Ledger seams** where a scrolling sheet meets a fixed header (Bills, onboarding buttons). The lines restart at the sheet's edge. This is cosmetic, and lining them up would mean measuring the header's height on every frame. Amogh's checklist asks him to look at it.
 - **The back arrow on the shop sign-in for a returning owner.** It goes to the language step, which saves nothing and lets them change the language. Kept.
+
+## The coordinator's review of #80 (12 Dec)
+**Blocking, fixed: the hand-off hid every later bill.** In the first version a late alert the owner had said yes to ranked above every outcome. Unless the owner tapped Add items, Auto showed only that card for every later customer, so a flagged bill's one tap and new questions never appeared.
+- Hand-offs are now a list with their own card above the bill. `outcome` belongs to the bill again.
+- The card lives until Manual saves the payment, the owner taps Drop it (and is told how to add the bill by hand), or another login signs in.
+- A second Yes waits its turn on the card. In the first version it bounced back as the same question, again and again.
+- In Manual, the alert question is no longer held back while a hand-off waits.
+
+**Fixed:**
+- **Hold to talk:** a release before the recognizer started was undone when it started. Now there is one engine per press, and a release that came first stops it from opening.
+- **Money, offline:** a held payment that heard nothing for 30 s was never sent or queued. It now becomes a hand-off on the same card, and Manual saves it with its own items once online. It is deliberately not queued as a bare payment. The server pools words by a payment's arrival time, so a late payment could be matched with the next customer's words (task 21's rule for late alerts).
+- **Checklist:** a step for withdrawing consent while listening; the restart afterwards is the task 31 rule.
+
+**Listed, not fixed:**
+- A sale row that failed before 32b has no Done.
+- `paymentForManual()` has no age limit.
+- The first CI hang's cause is not proven.
+- The echo filter drops a customer who repeats three or more option names.

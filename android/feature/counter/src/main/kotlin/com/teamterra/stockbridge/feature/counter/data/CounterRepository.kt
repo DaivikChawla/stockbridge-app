@@ -133,6 +133,9 @@ class CounterRepository(
     val listenerConnected = MutableStateFlow(false)
 
     private val pairing = Mutex()
+
+    /** Held payments that were sent, or paired into a queued bill, after all. Under [pairing]. */
+    private val settledHeld = HashSet<String>()
     private val verifiedAt = mutableMapOf<String, Long>()
     private var closing = false
     private val alertIds = LinkedHashMap<String, Pair<Long, String>>()
@@ -639,6 +642,9 @@ class CounterRepository(
                         expireWait(view.hash)
                         pairOffline()
                         retryHeld(ticket, view, key, body)
+                        val left = view.atMillis + CounterRules.WORDS_AFTER_PAYMENT_MS - clock()
+                        if (left > 0) delay(left)
+                        handOverUnheard(ticket, view)
                     } else {
                         forget(view.hash) // a refused post may be tried again if Android posts the alert again
                         problem(r.error)
@@ -666,7 +672,10 @@ class CounterRepository(
             val r = api.payment(body, key, sessionOf(ticket) ?: return)
             if (!still(ticket)) return
             if (r is ApiResult.Ok) {
-                pairing.withLock { if (mutable.value.queued == null) dispatch(CounterEvent.PaymentPosted(view, r.value)) }
+                pairing.withLock {
+                    settledHeld += view.hash
+                    if (mutable.value.queued == null) dispatch(CounterEvent.PaymentPosted(view, r.value))
+                }
                 if (r.value.sale?.status in SAVED) loadShelf(shop)
                 return
             }
@@ -724,8 +733,23 @@ class CounterRepository(
         // Saved for the held payment's own login, so only that account sends it (task 24b).
         val owner = sessionOf(ticket) ?: return@withLock
         outbox.enqueueFor(owner, OutboxKind.Sale, CounterApi.SALES_PATH, json(body), OutboxScope.shop(shop), idempotencyKey = key)
+        settledHeld += pay.hash
         dispatch(CounterEvent.Delivered(words.map { it.utteranceId }.toSet(), Delivery.Paired))
         dispatch(CounterEvent.SaleQueued(QueuedSale(pay.amountPaise, text, cash = false, createdAt = created)))
+    }
+
+    /**
+     * A payment held offline that was neither sent nor paired with its words in its 30 s: it goes to Manual, as a late
+     * alert does, so it is never lost (task 32b review). It is never sent as a bare payment: the server would match it
+     * on arrival with whatever words are in its pool by then, maybe the next customer's. Manual saves it with its own
+     * items, online, under the login it was read under. A Simulated payment is the demo's and stays as it is.
+     */
+    private suspend fun handOverUnheard(ticket: AlertTicket, view: PaymentView) = pairing.withLock {
+        if (view.hash in settledHeld || view.simulated) return@withLock
+        if (!still(ticket) || withdrawn(ticket.shopId, ConsentKind.NOTIFICATION_ACCESS)) return@withLock
+        val app = UpiApp.entries.firstOrNull { it.wire == view.app } ?: return@withLock
+        settledHeld += view.hash
+        dispatch(CounterEvent.HandedToManual(ManualPayment.Late(view.amountPaise, app, view.hash, view.atMillis, ticket)))
     }
 
     // ---------------------------------------------------------------- the owner's taps
@@ -1050,7 +1074,7 @@ class CounterRepository(
      * to pay ([told] false): the alert is dropped, never posted, and when abandoned the owner is told.
      */
     fun dropHandoff(hash: String, told: Boolean = true) {
-        if (mutable.value.handoff?.hash != hash) return
+        if (mutable.value.handoffs.none { it.hash == hash }) return
         dispatch(CounterEvent.HandoffDone(hash))
         if (told) dispatch(CounterEvent.Problem(CounterProblem.LateDropped))
     }

@@ -141,6 +141,11 @@
     <string name="hint_dismiss">Not today</string>
     <string name="counter_handoff">%1$s from %2$s has no items yet. Add them in Manual.</string>
     <string name="counter_handoff_open">Add items</string>
+    <string name="counter_handoff_drop">Drop it</string>
+    <plurals name="counter_handoff_more">
+        <item quantity="one">%1$d more payment waits after this one.</item>
+        <item quantity="other">%1$d more payments wait after this one.</item>
+    </plurals>
     <string name="counter_fix_bill">Fix this bill</string>
     <string name="counter_cash_confirm">Confirm cash</string>
     <string name="onetap_later">Answer later</string>

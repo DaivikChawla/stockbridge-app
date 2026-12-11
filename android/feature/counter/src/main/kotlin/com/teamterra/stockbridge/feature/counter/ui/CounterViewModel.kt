@@ -101,6 +101,9 @@ interface CounterActions {
 
     /** The question is being read aloud: Auto must not take the phone's own voice for a customer's. */
     fun onSpoken(question: String) = Unit
+
+    /** The owner gives up a payment waiting for its items (they are told how to add that bill by hand). */
+    fun dropHandoff(hash: String) = Unit
 }
 
 /**
@@ -189,6 +192,8 @@ constructor(
     override fun answerPayment(yes: Boolean, hash: String) = repository.answerUnverified(yes, hash)
 
     override fun onSpoken(question: String) = repository.onSpoken(question)
+
+    override fun dropHandoff(hash: String) = repository.dropHandoff(hash)
 
     override fun closeCash() = repository.closeCash()
 
