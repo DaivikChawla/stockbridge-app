@@ -12,7 +12,7 @@ A kirana's phone hears the order at the counter, and the UPI payment checks it: 
 
 | | Link |
 |---|---|
-| Demo video (3 min) | `<DEMO_VIDEO_URL>` |
+| Demo video (3 min) | `<YOUTUBE_URL>` |
 | Distributor dashboard (live) | `<LIVE_DASHBOARD_URL>`: sign in as Nanda Kumar, 9000000001, with the Simulated OTP shown on the sign-in page |
 | Shop app (Android APK) | `<SHOP_APK_URL>` |
 | Delivery app (Android APK) | `<DELIVERY_APK_URL>` |

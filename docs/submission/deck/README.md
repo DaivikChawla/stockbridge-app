@@ -22,4 +22,4 @@ Check it: `pdftoppm -png -r 50 ../stockbridge-deck.pdf /tmp/slide` and look at a
 ## Rules the deck keeps
 - Every number has a source line or a label: Verified, Industry estimate, Our estimate, Synthetic, Indicative, Local laptop or Pending. The sources are `docs/research/MARKET.md`, `backend/evals/results/REPORT.md`, `docs/PERF.md` and the demo seed.
 - Android pictures are emulator captures, said so on the slide. Swap in S24 captures when they exist.
-- Placeholders to fill before submitting: `<DEMO_VIDEO_URL>`, `<LIVE_DASHBOARD_URL>`, `<SHOP_APK_URL>`, `<DELIVERY_APK_URL>` (slide 12).
+- Placeholders to fill before submitting: `<YOUTUBE_URL>`, `<LIVE_DASHBOARD_URL>`, `<SHOP_APK_URL>`, `<DELIVERY_APK_URL>` (slide 12).
