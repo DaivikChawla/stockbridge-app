@@ -1,0 +1,126 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * Task 32 (QA): the live edge cases that could stall the demo on the dashboard. It WRITES (demo reset, a cycle), so it
+ * runs only against an API on a throwaway Postgres, never Supabase:
+ *   E2E_THROWAWAY_DB=1 pnpm e2e e2e/p32.spec.ts
+ */
+test.skip(process.env.E2E_THROWAWAY_DB !== "1", "Writes data: set E2E_THROWAWAY_DB=1 with the API on a throwaway Postgres.");
+test.describe.configure({ mode: "default" });
+
+const ADMIN = "+919000000001";
+const ACCOUNTANT = "+919000000002";
+
+async function session(page: Page, phone: string): Promise<string> {
+  const r = await page.request.post("/api/v1/auth/otp/verify", { data: { phone, code: "123456" } });
+  expect(r.ok()).toBeTruthy();
+  const s = await r.json();
+  const value = JSON.stringify({ token: s.token, expiresAt: s.expires_at, me: s.me, simulated: s.simulated_otp });
+  await page.addInitScript((v) => window.localStorage.setItem("sb.session", v), value);
+  return s.token as string;
+}
+
+const live = (page: Page) =>
+  expect(page.getByRole("status").filter({ hasText: "Live" })).toBeVisible({ timeout: 20_000 });
+
+test("Run agent: a first read of the new cycle that comes back late never leaves the book on 'starting'", async ({ page }) => {
+  const token = await session(page, ADMIN);
+  const reset = await page.request.post("/api/v1/demo/reset", { headers: { Authorization: `Bearer ${token}` } });
+  expect(reset.ok()).toBeTruthy();
+  // The first read of the cycle is answered by the server at once (before the plan) and reaches the browser after
+  // every event of round 1: what a slow uplink does.
+  let held = false;
+  let gets = 0;
+  await page.route(/\/api\/v1\/agent-cycles\/[^/]+$/, async (route) => {
+    gets += 1;
+    if (held) return route.continue();
+    held = true;
+    const response = await route.fetch();
+    await new Promise((r) => setTimeout(r, 4_000));
+    await route.fulfill({ response }).catch(() => {}); // the page may have dropped this read already
+  });
+  await page.goto("/agent");
+  await live(page);
+  await page.getByRole("button", { name: "Run agent" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /Waiting for \d+ owners? to answer/ })).toBeVisible({
+    timeout: 12_000,
+  });
+  await expect(page.getByRole("button", { name: /Bread 400 g/ })).toBeVisible(); // the refusal, beat 1:10
+  await page.waitForTimeout(1_000);
+  console.log(`reads of the cycle in round 1: ${gets}`);
+  expect(gets).toBeLessThan(10); // one burst of events is a few reads, not one per event
+});
+
+test("a failed background read keeps the page on screen and heals by itself", async ({ page }) => {
+  test.setTimeout(90_000);
+  await session(page, ADMIN);
+  await page.goto("/twin");
+  await live(page);
+  await expect(page.getByRole("table")).toBeVisible();
+  let down = true;
+  let failed = 0;
+  await page.route(/\/api\/v1\/routes\/[^/]+\/twin$/, (route) => {
+    if (!down) return route.continue();
+    failed += 1;
+    return route.abort();
+  });
+  // A sale makes the twin stale while its read fails.
+  const owner = await (await page.request.post("/api/v1/auth/otp/verify", { data: { phone: "+919000000101", code: "123456" } })).json();
+  const sale = await page.request.post("/api/v1/sales", {
+    headers: { Authorization: `Bearer ${owner.token}`, "Idempotency-Key": crypto.randomUUID() },
+    data: {
+      shop_id: owner.me.shops[0].id,
+      items: [{ item_id: "parle_g_10", qty: 1 }],
+      payment_source: "cash",
+      owner_confirmed: true,
+      client_created_at: new Date().toISOString(),
+    },
+  });
+  expect(sale.ok(), await sale.text()).toBeTruthy();
+  await expect.poll(() => failed, { timeout: 20_000 }).toBeGreaterThanOrEqual(3); // every retry used up
+  await page.waitForTimeout(1_000);
+  await expect(page.getByRole("table")).toBeVisible();
+  await expect(page.getByText("Couldn't reach the server")).toHaveCount(0);
+  down = false;
+  const ok = page.waitForResponse((r) => /\/twin$/.test(r.url()) && r.ok(), { timeout: 20_000 });
+  await ok; // nobody pressed anything
+});
+
+test("the live socket's host swallows packets: the page goes live on the fallback within seconds", async ({ page }) => {
+  test.setTimeout(90_000);
+  await session(page, ADMIN);
+  // A socket that never opens, never errors and never closes (a venue firewall dropping packets).
+  await page.addInitScript(() => {
+    class Silent extends EventTarget {
+      onopen = null;
+      onclose = null;
+      onmessage = null;
+      onerror = null;
+      readyState = 0;
+      send() {}
+      close() {}
+    }
+    (window as unknown as { WebSocket: unknown }).WebSocket = Silent;
+  });
+  await page.goto("/twin");
+  await expect(page.getByRole("status").filter({ hasText: "Live" })).toBeVisible({ timeout: 30_000 });
+});
+
+test("closing the shop drawer puts the keyboard back where it was", async ({ page }) => {
+  await session(page, ADMIN);
+  await page.goto("/twin");
+  const open = page.getByRole("button", { name: "Open Sri Sai Super Mart" });
+  await open.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(open).toBeFocused();
+});
+
+test("the accountant's overview doesn't say the agent never ran", async ({ page }) => {
+  await session(page, ACCOUNTANT);
+  await page.goto("/overview");
+  await expect(page.getByText(/^Last run/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("The agent hasn't run on this route yet.", { exact: false })).toHaveCount(0);
+});
