@@ -106,6 +106,7 @@ import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
 import com.teamterra.stockbridge.core.designsystem.component.rememberReducedMotion
+import com.teamterra.stockbridge.core.designsystem.component.tabContent
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.model.api.SaleOut
@@ -262,6 +263,7 @@ fun CounterContent(ui: CounterUi, gates: Gates, controls: ListenControls, action
             .fillMaxSize()
             .ledgerPaper(scroll)
             .statusBarsPadding()
+            .tabContent()
             .verticalScroll(scroll)
             .padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.m, bottom = spacing.xxl),
         verticalArrangement = Arrangement.spacedBy(spacing.l)

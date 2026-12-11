@@ -2,6 +2,8 @@ package com.teamterra.stockbridge.shop.navigation
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,9 +21,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -43,13 +49,17 @@ import androidx.navigation.toRoute
 import com.teamterra.stockbridge.core.data.settings.ThemeMode
 import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.EmptyState
+import com.teamterra.stockbridge.core.designsystem.component.LocalTabArrival
 import com.teamterra.stockbridge.core.designsystem.component.PageChange
 import com.teamterra.stockbridge.core.designsystem.component.Wordmark
+import com.teamterra.stockbridge.core.designsystem.component.leavingTakesNoTaps
 import com.teamterra.stockbridge.core.designsystem.component.pageChange
 import com.teamterra.stockbridge.core.designsystem.component.rememberGlide
 import com.teamterra.stockbridge.core.designsystem.component.rememberReducedMotion
 import com.teamterra.stockbridge.core.designsystem.component.solidPage
 import com.teamterra.stockbridge.core.designsystem.component.tabArrival
+import com.teamterra.stockbridge.core.designsystem.component.tabContent
+import com.teamterra.stockbridge.core.designsystem.theme.GlideMotion
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.model.api.ConsentKind
 import com.teamterra.stockbridge.core.network.realtime.StreamState
@@ -121,7 +131,7 @@ private fun MainShell(shell: ShellViewModel, link: DeepLink?, onLinkOpened: () -
     val nav = rememberNavController()
     val pages = remember(nav) { ShopPages(nav) }
     DisposableEffect(nav) {
-        val listener = NavController.OnDestinationChangedListener { _, destination, _ -> pages.arrived(destination.isTopLevel()) }
+        val listener = NavController.OnDestinationChangedListener { controller, _, _ -> pages.arrived(controller.currentBackStackEntry) }
         nav.addOnDestinationChangedListener(listener)
         onDispose { nav.removeOnDestinationChangedListener(listener) }
     }
@@ -172,47 +182,68 @@ private fun MainShell(shell: ShellViewModel, link: DeepLink?, onLinkOpened: () -
 }
 
 /**
- * What the page changes need to know about the shop app's pages: which are tabs, whether the page arriving came by a
- * tab, and which one a notification opened. Plain fields: written by navigation events, read once by the transitions
- * and by a page as it first composes.
+ * What the page changes need to know about the shop app's pages (task 32c). Plain fields: written by navigation
+ * events, read by the transitions and by a page as it first composes.
+ * - How each page arrived, kept per back stack entry: by a tab tap (its content fades in), and from which tab (its tab
+ *   bar's selection moves from there).
+ * - The page a notification opened: it simply appears.
  */
 private class ShopPages(val nav: NavHostController) {
     private var jumpTo: String? = null
-    private var wasTopLevel = false
+    private var lastTab: KClass<*>? = null
+    private val cameFromTab = HashMap<String, KClass<*>>()
 
-    /** The last change was between two tabs: the arriving tab's content fades in instead. */
-    var byTab = false
-        private set
-
-    fun arrived(topLevel: Boolean) {
-        byTab = wasTopLevel && topLevel
-        wasTopLevel = topLevel
-        if (nav.currentBackStackEntry?.id != jumpTo) jumpTo = null
+    fun arrived(entry: NavBackStackEntry?) {
+        val id = entry?.id ?: return
+        val tab = entry.destination.topLevel()
+        val from = lastTab
+        if (tab != null && from != null) cameFromTab[id] = from else cameFromTab.remove(id)
+        lastTab = tab
+        if (id != jumpTo) jumpTo = null
+        // Only entries still on the stack are remembered.
+        val alive = nav.currentBackStack.value.map { it.id }.toSet()
+        cameFromTab.keys.retainAll(alive)
     }
+
+    /** The tab this tab page was left from, when it arrived by a tab change; null otherwise. */
+    fun fromTab(entry: NavBackStackEntry): KClass<*>? = cameFromTab[entry.id]
 
     /** A notification just opened the page on top: it simply appears. */
     fun jumped() {
         jumpTo = nav.currentBackStackEntry?.id
     }
 
-    fun change(from: NavBackStackEntry, to: NavBackStackEntry, reduced: Boolean): PageChange =
-        pageChange(from.destination.isTopLevel(), to.destination.isTopLevel(), jump = to.id == jumpTo, reduced = reduced)
+    fun change(from: NavBackStackEntry, to: NavBackStackEntry, reduced: Boolean): PageChange = pageChange(
+        from.destination.topLevel() != null,
+        to.destination.topLevel() != null,
+        jump = to.id == jumpTo,
+        reduced = reduced
+    )
 
-    /** A tap opens a page only when the page on top has settled: a second quick tap mid-Glide is dropped. Back always works. */
+    /** A tap opens a page only when the page on top has settled: a second quick tap mid-Glide is dropped. */
     fun open(route: Any) {
         if (nav.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) != false) nav.navigate(route)
     }
+
+    /** Back from [entry] only while it is the page on top: a second tap on a page already leaving does nothing. */
+    fun back(entry: NavBackStackEntry) {
+        if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack()
+    }
 }
 
-private fun NavDestination.isTopLevel() = TopLevels.any { top -> hierarchy.any { it.hasRoute(top.route::class) } }
+/** The tab this destination is, or null for a page that opens on top of the tabs. */
+private fun NavDestination.topLevel(): KClass<*>? = TopLevels.firstOrNull { top ->
+    hierarchy.any { it.hasRoute(top.route::class) }
+}?.route?.let { it::class }
 
 @Composable
 private fun ShopNavHost(nav: NavHostController, pages: ShopPages, shell: ShellViewModel, modifier: Modifier) {
     val settings by shell.settings.collectAsStateWithLifecycle()
     // Glide for every page change (task 32c); tabs change in place; reduced motion: screens simply change. Predictive
-    // back plays the same Glide along the gesture.
+    // back plays the same Glide along the gesture, on a linear timing so the page stays under the finger.
     val reduced = rememberReducedMotion()
     val glide = rememberGlide()
+    val tabFade = remember(reduced) { if (reduced) ExitTransition.None else fadeOut(tween(GlideMotion.TAB_FADE_MS)) }
     NavHost(
         navController = nav,
         startDestination = Home,
@@ -226,7 +257,14 @@ private fun ShopNavHost(nav: NavHostController, pages: ShopPages, shell: ShellVi
                 EnterTransition.None
             }
         },
-        exitTransition = { if (pages.change(initialState, targetState, reduced) == PageChange.Glide) glide.exit else ExitTransition.None },
+        // A tab tapped: the tab left stays under the new one until its content has faded in.
+        exitTransition = {
+            when (pages.change(initialState, targetState, reduced)) {
+                PageChange.Glide -> glide.exit
+                PageChange.Tab -> ExitTransition.KeepUntilTransitionsFinished
+                PageChange.Instant -> ExitTransition.None
+            }
+        },
         popEnterTransition = {
             if (pages.change(initialState, targetState, reduced) ==
                 PageChange.Glide
@@ -236,53 +274,63 @@ private fun ShopNavHost(nav: NavHostController, pages: ShopPages, shell: ShellVi
                 EnterTransition.None
             }
         },
+        // Back between tabs: the tab left is on top here, so it fades out over the one coming back.
         popExitTransition = {
-            if (pages.change(initialState, targetState, reduced) ==
-                PageChange.Glide
-            ) {
-                glide.popExit
-            } else {
-                ExitTransition.None
+            when (pages.change(initialState, targetState, reduced)) {
+                PageChange.Glide -> glide.popExit
+                PageChange.Tab -> tabFade
+                PageChange.Instant -> ExitTransition.None
             }
         },
         predictivePopEnterTransition = {
-            if (pages.change(initialState, targetState, reduced) == PageChange.Glide) glide.popEnter else EnterTransition.None
+            if (pages.change(initialState, targetState, reduced) == PageChange.Glide) glide.predictiveEnter else EnterTransition.None
         },
         predictivePopExitTransition = {
-            if (pages.change(initialState, targetState, reduced) == PageChange.Glide) glide.popExit else ExitTransition.None
+            if (pages.change(initialState, targetState, reduced) == PageChange.Glide) glide.predictiveExit else ExitTransition.None
         }
     ) {
         shopGraph(pages, shell, settings?.theme ?: ThemeMode.System)
     }
 }
 
-/** A page that opens on top of others: a solid sheet, so nothing shows through it while it glides. */
+/**
+ * A page that opens on top of others: a solid sheet, so nothing shows through it while it glides; once it is
+ * leaving it takes no taps.
+ */
 private inline fun <reified T : Any> NavGraphBuilder.screen(noinline content: @Composable (NavBackStackEntry) -> Unit) {
-    composable<T> { entry -> Box(Modifier.solidPage()) { content(entry) } }
+    composable<T> { entry -> Box(Modifier.solidPage().leavingTakesNoTaps(this)) { content(entry) } }
 }
 
 /**
- * A tab: its content above the tab bar, on one solid sheet. Arriving by a tab, only the content fades in; the bar stays
- * still. The content keeps clear of the navigation bar, which the tab bar already pads for.
+ * A tab: its content above the tab bar. Arriving by a tab tap, only its scrolling content fades in (screens mark it
+ * with `tabContent()`); the bar stays still and its selection moves from the tab left. The content keeps clear of
+ * the navigation bar, which the tab bar pads for.
  */
 private inline fun <reified T : Any> NavGraphBuilder.tab(pages: ShopPages, noinline content: @Composable (NavBackStackEntry) -> Unit) {
     composable<T> { entry ->
-        val byTab = remember { pages.byTab }
-        Column(Modifier.solidPage()) {
-            Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars).tabArrival(byTab)) { content(entry) }
-            TabBar(T::class, pages)
+        val from = remember { pages.fromTab(entry) }
+        val reduced = rememberReducedMotion()
+        val arrival = remember { tabArrival(this, byTab = from != null, reduced = reduced) }
+        Column(Modifier.fillMaxSize().leavingTakesNoTaps(this)) {
+            Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
+                CompositionLocalProvider(LocalTabArrival provides arrival) { content(entry) }
+            }
+            TabBar(T::class, from, pages)
         }
     }
 }
 
+/** The tab bar of one tab page: it shows the tab left selected for a moment, so the selection moves across. */
 @Composable
-private fun TabBar(current: KClass<*>, pages: ShopPages) {
+private fun TabBar(current: KClass<*>, from: KClass<*>?, pages: ShopPages) {
+    var shown by remember { mutableStateOf(from ?: current) }
+    LaunchedEffect(current) { shown = current }
     SbNavigationBar(
         TopLevels.map { top ->
             NavItem(
                 label = stringResource(top.label),
                 icon = top.icon,
-                selected = top.route::class == current,
+                selected = top.route::class == shown,
                 onClick = { if (top.route::class != current) pages.nav.navigateTopLevel(top.route) }
             )
         }
@@ -325,37 +373,37 @@ private fun NavGraphBuilder.shopGraph(pages: ShopPages, shell: ShellViewModel, t
 
             // One Manual bill from the Auto counter (a payment with nothing heard, a late alert, or Home).
             Manual -> screen<Manual> {
-                ManualRoute(onBack = { nav.popBackStack() }, openBill = { pages.open(BillDetail(it)) })
+                ManualRoute(onBack = { pages.back(it) }, openBill = { pages.open(BillDetail(it)) })
             }
 
             Khata -> screen<Khata> {
-                KhataRoute(onBack = { nav.popBackStack() }, openCustomer = { pages.open(KhataCustomer(it)) })
+                KhataRoute(onBack = { pages.back(it) }, openCustomer = { pages.open(KhataCustomer(it)) })
             }
 
-            Reorder -> screen<Reorder> { ReorderRoute(onBack = { nav.popBackStack() }) }
+            Reorder -> screen<Reorder> { ReorderRoute(onBack = { pages.back(it) }) }
 
-            Report -> screen<Report> { ReportRoute(onBack = { nav.popBackStack() }, openOffer = { pages.open(OfferDetail(it)) }) }
+            Report -> screen<Report> { ReportRoute(onBack = { pages.back(it) }, openOffer = { pages.open(OfferDetail(it)) }) }
         }
     }
-    screen<BillDetail> { BillDetailRoute(onBack = { nav.popBackStack() }) }
+    screen<BillDetail> { BillDetailRoute(onBack = { pages.back(it) }) }
     screen<StockItem> {
         StockItemRoute(
-            onBack = { nav.popBackStack() },
+            onBack = { pages.back(it) },
             openOffer = { pages.open(OfferDetail(it)) },
             openDocument = { pages.open(DocumentView(it)) }
         )
     }
-    screen<StockCheck> { StockCheckRoute(onBack = { nav.popBackStack() }) }
-    screen<KhataCustomer> { KhataCustomerRoute(onBack = { nav.popBackStack() }) }
-    screen<OfferDetail> { OfferRoute(onBack = { nav.popBackStack() }) }
-    screen<RecentOffers> { HistoryRoute(onBack = { nav.popBackStack() }, openDocument = { pages.open(DocumentView(it)) }) }
-    screen<DocumentView> { DocumentRoute(onBack = { nav.popBackStack() }) }
-    screen<Counts> { CountRoute(onBack = { nav.popBackStack() }, openDocument = { pages.open(DocumentView(it)) }) }
+    screen<StockCheck> { StockCheckRoute(onBack = { pages.back(it) }) }
+    screen<KhataCustomer> { KhataCustomerRoute(onBack = { pages.back(it) }) }
+    screen<OfferDetail> { OfferRoute(onBack = { pages.back(it) }) }
+    screen<RecentOffers> { HistoryRoute(onBack = { pages.back(it) }, openDocument = { pages.open(DocumentView(it)) }) }
+    screen<DocumentView> { DocumentRoute(onBack = { pages.back(it) }) }
+    screen<Counts> { CountRoute(onBack = { pages.back(it) }, openDocument = { pages.open(DocumentView(it)) }) }
     screen<Settings> {
         SettingsScreen(
             theme = theme,
             onTheme = shell::setTheme,
-            onBack = { nav.popBackStack() },
+            onBack = { pages.back(it) },
             onOpenCatalogue = { pages.open(Catalogue) },
             onOpenDebug = if (DebugMenu != null) ({ pages.open(Debug) }) else null,
             sections = {
@@ -367,17 +415,17 @@ private fun NavGraphBuilder.shopGraph(pages: ShopPages, shell: ShellViewModel, t
     }
     screen<ConsentAgain> { entry ->
         val kind = ConsentKind.valueOf(entry.toRoute<ConsentAgain>().kind)
-        ConsentAgainScreen(kind, hiltViewModel(), onDone = { nav.popBackStack() })
+        ConsentAgainScreen(kind, hiltViewModel(), onDone = { pages.back(entry) })
     }
     screen<About> {
-        Scaffold(topBar = { SbTopBar(stringResource(R.string.dest_about), onBack = { nav.popBackStack() }) }) { padding ->
+        Scaffold(topBar = { SbTopBar(stringResource(R.string.dest_about), onBack = { pages.back(it) }) }) { padding ->
             Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(StockbridgeTheme.spacing.gutter)) {
                 AboutContent()
             }
         }
     }
-    screen<Catalogue> { CatalogueScreen(onBack = { nav.popBackStack() }) }
-    screen<Debug> { DebugMenu?.invoke { nav.popBackStack() } }
+    screen<Catalogue> { CatalogueScreen(onBack = { pages.back(it) }) }
+    screen<Debug> { DebugMenu?.invoke { pages.back(it) } }
 }
 
 /** Home for now: who is live, and the screens that open from Home. Prompt 20 builds the real one. */
@@ -401,7 +449,7 @@ private fun HomeContent(stream: StreamState, online: Boolean, open: (Any) -> Uni
         }
     ) { padding ->
         Column(
-            Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(PaddingValues(spacing.gutter)),
+            Modifier.padding(padding).tabContent().verticalScroll(rememberScrollState()).padding(PaddingValues(spacing.gutter)),
             verticalArrangement = Arrangement.spacedBy(spacing.m)
         ) {
             Wordmark()

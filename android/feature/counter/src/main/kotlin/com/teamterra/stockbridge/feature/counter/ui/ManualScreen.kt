@@ -84,6 +84,7 @@ import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
+import com.teamterra.stockbridge.core.designsystem.component.tabContent
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.animatedSelectionShape
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
@@ -135,6 +136,7 @@ fun ManualContent(
             Modifier
                 .fillMaxSize()
                 .then(if (onBack == null) Modifier.statusBarsPadding() else Modifier)
+                .tabContent()
                 .verticalScroll(scroll)
                 .padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.m, bottom = spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(spacing.l)

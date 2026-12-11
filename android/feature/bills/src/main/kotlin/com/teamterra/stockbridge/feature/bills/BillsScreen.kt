@@ -1,7 +1,6 @@
 package com.teamterra.stockbridge.feature.bills
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,14 +51,14 @@ import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.RedHand
-import com.teamterra.stockbridge.core.designsystem.component.SharedKeys
 import com.teamterra.stockbridge.core.designsystem.component.SimulatedTag
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
-import com.teamterra.stockbridge.core.designsystem.component.sharedPaper
+import com.teamterra.stockbridge.core.designsystem.component.pressableClick
+import com.teamterra.stockbridge.core.designsystem.component.tabContent
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.model.api.SaleOut
@@ -175,7 +174,7 @@ private fun BillList(ui: BillsUi, openBill: (String) -> Unit, onDismiss: (Refuse
         state = list,
         contentPadding = PaddingValues(start = LedgerMargin.contentStart, end = spacing.gutter),
         verticalArrangement = Arrangement.spacedBy(spacing.xs),
-        modifier = Modifier.fillMaxSize().ledgerPaper(list).testTag("bill-list")
+        modifier = Modifier.fillMaxSize().ledgerPaper(list).tabContent().testTag("bill-list")
     ) {
         item {
             Text(
@@ -224,7 +223,7 @@ private fun BillRowItem(ui: BillsUi, row: BillRow, onClick: (() -> Unit)?, modif
         modifier
             .fillMaxWidth()
             .heightIn(min = spacing.touchTarget)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.pressableClick(onClick = onClick) else Modifier)
             .padding(vertical = spacing.s)
             .testTag("bill-${row.id}"),
         verticalAlignment = Alignment.CenterVertically
@@ -253,9 +252,7 @@ private fun BillRowItem(ui: BillsUi, row: BillRow, onClick: (() -> Unit)?, modif
                 Text(
                     formatRupees(it),
                     style = MaterialTheme.typography.titleMedium.tabularFigures(),
-                    fontWeight = FontWeight.Bold,
-                    // The amount carries over to the bill it opens (task 24c).
-                    modifier = row.sale?.let { sale -> Modifier.sharedPaper(SharedKeys.bill(sale.id)) } ?: Modifier
+                    fontWeight = FontWeight.Bold
                 )
             }
             StatusTagFor(row.status)
@@ -350,7 +347,7 @@ private fun Detail(ui: BillDetailUi, sale: SaleOut, vm: BillDetailViewModel?) {
     val status = statusOf(sale)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
-            AmountText((sale.paidPaise ?: sale.totalPaise).toLong(), modifier = Modifier.sharedPaper(SharedKeys.bill(sale.id)))
+            AmountText((sale.paidPaise ?: sale.totalPaise).toLong())
         }
         StatusTagFor(status)
     }

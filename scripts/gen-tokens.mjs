@@ -392,18 +392,18 @@ object PaperMotion {
 
 /**
  * Glide, the page change in both apps (task 32c): a critically damped spring, the page under moving left by
- * UNDER_SHIFT of the width under a scrim of SCRIM_ALPHA; tabs fade and scale instead; presses scale. Reduced motion:
- * none of it.
+ * UNDER_SHIFT of the width under a scrim of SCRIM_ALPHA; predictive back follows the finger linearly; tabs fade and
+ * scale instead; presses scale (over PaperMotion.PRESS_MS). Reduced motion: none of it.
  */
 object GlideMotion {
     const val DAMPING_RATIO: Float = ${fl(tokens.motion.glide.dampingRatio)}
     const val STIFFNESS: Float = ${fl(tokens.motion.glide.stiffness)}
+    const val PREDICTIVE_BACK_MS: Int = ${tokens.motion.glide.predictiveBackMs}
     const val UNDER_SHIFT: Float = ${fl(tokens.motion.glide.underShift)}
     const val SCRIM_ALPHA: Float = ${fl(tokens.motion.glide.scrimAlpha)}
     const val TAB_FADE_MS: Int = ${tokens.motion.glide.tabFadeMs}
     const val TAB_FROM_SCALE: Float = ${fl(tokens.motion.glide.tabFromScale)}
     const val PRESS_SCALE: Float = ${fl(tokens.motion.glide.pressScale)}
-    const val PRESS_MS: Int = ${tokens.motion.glide.pressMs}
 }
 `;
 }

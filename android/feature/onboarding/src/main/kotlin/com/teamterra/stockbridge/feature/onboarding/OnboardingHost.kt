@@ -1,20 +1,14 @@
-@file:OptIn(ExperimentalSharedTransitionApi::class)
-
 package com.teamterra.stockbridge.feature.onboarding
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -23,8 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.teamterra.stockbridge.core.designsystem.component.GlideTransitions
+import com.teamterra.stockbridge.core.designsystem.component.rememberGlide
 import com.teamterra.stockbridge.core.designsystem.component.rememberReducedMotion
 import com.teamterra.stockbridge.core.model.api.ConsentKind
 import com.teamterra.stockbridge.core.ui.AppLanguage
@@ -33,9 +28,9 @@ import com.teamterra.stockbridge.core.ui.rememberSpeaker
 import kotlinx.coroutines.delay
 
 /**
- * The shop app's onboarding, step by step. Steps slide in on the M3 Expressive spatial spring; the chosen language
- * travels from its tile into the next page's header (a shared element); the app's language changes after that
- * transition settles, so the page re-draws in the new language without cutting the motion.
+ * The shop app's onboarding, step by step. Steps change with Glide (task 32c): the next step slides in over the last,
+ * and going back reverses it, the leaving page on top. The app's language changes after that settles, so the page
+ * re-draws in the new language without cutting the motion.
  */
 @Composable
 fun OnboardingHost(vm: OnboardingViewModel) {
@@ -43,10 +38,9 @@ fun OnboardingHost(vm: OnboardingViewModel) {
     val (speaker, speakerReady) = rememberSpeaker()
     val effects = rememberConsentEffects()
     val reduced = rememberReducedMotion()
-    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
-    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val glide = rememberGlide()
 
-    // Apply the chosen language once the tile has landed in the next header.
+    // Apply the chosen language once the next page has glided in and settled.
     val chosen = ui.chosenLanguage
     LaunchedEffect(chosen, ui.step) {
         if (chosen != null && ui.step !is Step.Language && chosen != AppLanguage.current().tag) {
@@ -58,41 +52,24 @@ fun OnboardingHost(vm: OnboardingViewModel) {
     BackHandler(enabled = ui.step.backTarget() != null) { ui.step.backTarget()?.invoke(vm) }
 
     CompositionLocalProvider(LocalConsentEffects provides effects) {
-        SharedTransitionLayout {
-            AnimatedContent(
-                targetState = ui.step,
-                contentKey = { it.key() },
-                transitionSpec = {
-                    if (reduced) {
-                        fadeIn(fade) togetherWith fadeOut(fade)
-                    } else {
-                        (slideInHorizontally(spatial) { it / SLIDE_FRACTION } + fadeIn(fade)) togetherWith
-                            (slideOutHorizontally(spatial) { -it / SLIDE_FRACTION } + fadeOut(fade))
-                    }
-                },
-                label = "onboarding"
-            ) { step ->
-                val scopes = SharedScopes(this@SharedTransitionLayout, this@AnimatedContent)
-                // The page animating away still draws for a moment: it takes no taps, so nothing on it can answer.
-                val leaving = transition.targetState != EnterExitState.Visible
-                Box(Modifier.fillMaxSize()) {
-                    StepContent(vm, ui, step, speaker, speakerReady, scopes)
-                    if (leaving) Box(Modifier.matchParentSize().consumeAllTouches())
-                }
+        AnimatedContent(
+            targetState = ui.step,
+            contentKey = { it.key() },
+            transitionSpec = { stepChange(initialState, targetState, glide) },
+            label = "onboarding"
+        ) { step ->
+            // The page animating away still draws for a moment: it takes no taps, so nothing on it can answer.
+            val leaving = transition.targetState != EnterExitState.Visible
+            Box(Modifier.fillMaxSize()) {
+                StepContent(vm, ui, step, speaker, speakerReady)
+                if (leaving) Box(Modifier.matchParentSize().consumeAllTouches())
             }
         }
     }
 }
 
 @Composable
-private fun StepContent(
-    vm: OnboardingViewModel,
-    ui: OnboardingUi,
-    step: Step,
-    speaker: Speaker,
-    speakerReady: Boolean,
-    scopes: SharedScopes
-) {
+private fun StepContent(vm: OnboardingViewModel, ui: OnboardingUi, step: Step, speaker: Speaker, speakerReady: Boolean) {
     val helperOrg = ui.me?.user?.helperOrg
     val shopName = ui.shop?.name.orEmpty()
     val topLine: @Composable () -> Unit = { if (helperOrg != null) HelperBadge(helperOrg) }
@@ -101,7 +78,7 @@ private fun StepContent(
     when (step) {
         Step.Loading, Step.Done -> LoadingScreen()
 
-        Step.Language -> LanguageScreen(ui.chosenLanguage, vm::chooseLanguage, speaker, speakerReady, scopes)
+        Step.Language -> LanguageScreen(ui.chosenLanguage, vm::chooseLanguage, speaker, speakerReady)
 
         Step.SignIn ->
             SignInScreen(
@@ -109,7 +86,7 @@ private fun StepContent(
                 vm::requestCode,
                 vm::verifyCode,
                 vm::changeNumber,
-                topLine = { LanguageLine(ui.chosenLanguage ?: tag, scopes) },
+                topLine = { LanguageLine(ui.chosenLanguage ?: tag) },
                 onBack = vm::backToLanguage
             )
 
@@ -210,6 +187,45 @@ private fun Step.key(): Any = when (this) {
 }
 
 /**
+ * Where a step sits in onboarding's order, for the direction of the Glide: a later step slides in over an earlier one,
+ * an earlier one comes back from under it. Null for the pages that simply appear (loading, failures, the end
+ * messages). The decline pages follow their consent: the microphone is always asked first, data use last.
+ */
+internal fun Step.rank(): Float? = when (this) {
+    Step.Language -> 0f
+    Step.SignIn -> 1f
+    Step.HelperShop -> 2f
+    is Step.HelperAlreadyDone, Step.HelperOwner -> 3f
+    Step.HelperOwnerLater -> 4f
+    is Step.Consent -> CONSENT_RANK + number
+    is Step.ManualOnly -> CONSENT_RANK + DECLINE_AFTER_FIRST
+    is Step.DataDeclined -> CONSENT_RANK + ConsentOrder.size + DECLINE_AFTER_FIRST - 1f
+    Step.Review -> AFTER_CONSENT_RANK
+    Step.Catalogue -> AFTER_CONSENT_RANK + 1f
+    Step.Budget -> AFTER_CONSENT_RANK + 2f
+    Step.HandOff -> AFTER_CONSENT_RANK + 3f
+    Step.Loading, Step.Done, Step.NoShop, Step.WrongRole, Step.NeedsOwner, is Step.Failed -> null
+}
+
+/** Glide forwards or back by rank; equal ranks count as forwards. A page without a rank simply changes. */
+internal fun stepDirection(from: Step, to: Step): StepMove? {
+    val a = from.rank() ?: return null
+    val b = to.rank() ?: return null
+    return if (b < a) StepMove.Back else StepMove.Forward
+}
+
+internal enum class StepMove { Forward, Back }
+
+private fun stepChange(from: Step, to: Step, glide: GlideTransitions): ContentTransform {
+    val z = to.rank() ?: 0f
+    return when (stepDirection(from, to)) {
+        StepMove.Forward -> (glide.enter togetherWith glide.exit).apply { targetContentZIndex = z }
+        StepMove.Back -> (glide.popEnter togetherWith glide.popExit).apply { targetContentZIndex = z }
+        null -> EnterTransition.None togetherWith ExitTransition.None
+    }
+}
+
+/**
  * System back inside onboarding: only where going back can't undo something already saved (sign-in handles its own:
  * code to number, number to language). A consent page never goes back: its answer is saved.
  */
@@ -225,5 +241,11 @@ private fun Modifier.consumeAllTouches(): Modifier = pointerInput(Unit) {
     }
 }
 
-private const val SLIDE_FRACTION = 6
+private const val CONSENT_RANK = 10f
+private const val AFTER_CONSENT_RANK = 20f
+
+/** A decline page sits just after its consent page. */
+private const val DECLINE_AFTER_FIRST = 1.5f
+
+/** Glide settles in under 0.6 s (GlideTest): the language changes once the page is still. */
 private const val LOCALE_AFTER_TRANSITION_MS = 700L

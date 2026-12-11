@@ -1,5 +1,6 @@
 package com.teamterra.stockbridge.core.designsystem.component
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -10,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -34,6 +36,7 @@ fun AnswerChips(options: List<String>, selected: Int?, onSelect: (Int) -> Unit, 
     ) {
         options.forEachIndexed { index, label ->
             val isSelected = index == selected
+            val source = remember { MutableInteractionSource() }
             Surface(
                 selected = isSelected,
                 onClick = {
@@ -43,7 +46,8 @@ fun AnswerChips(options: List<String>, selected: Int?, onSelect: (Int) -> Unit, 
                 shape = animatedSelectionShape(isSelected),
                 color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
                 contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.heightIn(min = spacing.touchTarget).semantics { role = Role.RadioButton }
+                modifier = Modifier.heightIn(min = spacing.touchTarget).pressScale(source).semantics { role = Role.RadioButton },
+                interactionSource = source
             ) {
                 // The chip's minimum height reaches its content: the label is centred in a box, not stretched (task 32b).
                 Box(contentAlignment = Alignment.Center) {

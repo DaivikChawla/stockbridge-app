@@ -66,7 +66,6 @@ import com.teamterra.stockbridge.core.designsystem.component.LotCode
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.RedHand
 import com.teamterra.stockbridge.core.designsystem.component.RubberStamp
-import com.teamterra.stockbridge.core.designsystem.component.SharedKeys
 import com.teamterra.stockbridge.core.designsystem.component.SimulatedTag
 import com.teamterra.stockbridge.core.designsystem.component.StampTone
 import com.teamterra.stockbridge.core.designsystem.component.StepperShapes
@@ -74,7 +73,6 @@ import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
 import com.teamterra.stockbridge.core.designsystem.component.rememberReducedMotion
-import com.teamterra.stockbridge.core.designsystem.component.sharedPaper
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.ui.SbTopBar
@@ -239,7 +237,7 @@ fun StockChit(o: Offer, n: Int, answered: LocalAnswer?) {
                     Image(
                         painterResource(it),
                         contentDescription = null,
-                        modifier = Modifier.sharedPaper(SharedKeys.offer(o.id)).size(spacing.xxxl + spacing.xl)
+                        modifier = Modifier.size(spacing.xxxl + spacing.xl)
                     )
                     Spacer(Modifier.width(spacing.m))
                 }
@@ -474,7 +472,7 @@ fun RescheduleChit(o: Offer, answered: LocalAnswer?) {
                     Image(
                         painterResource(it),
                         contentDescription = null,
-                        modifier = Modifier.sharedPaper(SharedKeys.offer(o.id)).size(spacing.xxxl + spacing.xl)
+                        modifier = Modifier.size(spacing.xxxl + spacing.xl)
                     )
                     Spacer(Modifier.width(spacing.m))
                 }

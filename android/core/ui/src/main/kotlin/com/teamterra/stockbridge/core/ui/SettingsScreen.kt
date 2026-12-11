@@ -1,5 +1,6 @@
 package com.teamterra.stockbridge.core.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -30,6 +31,7 @@ import com.teamterra.stockbridge.core.data.settings.ThemeMode
 import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.AnswerChips
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgePreviews
+import com.teamterra.stockbridge.core.designsystem.component.pressScale
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 
 /**
@@ -91,7 +93,13 @@ fun Heading(text: String) {
 /** A full-width row that opens another screen. */
 @Composable
 fun LinkRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(onClick = onClick, color = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxWidth()) {
+    val source = remember { MutableInteractionSource() }
+    Surface(
+        onClick = onClick,
+        color = MaterialTheme.colorScheme.background,
+        modifier = modifier.fillMaxWidth().pressScale(source),
+        interactionSource = source
+    ) {
         Row(
             Modifier.heightIn(min = StockbridgeTheme.spacing.touchTarget).padding(vertical = StockbridgeTheme.spacing.s),
             verticalAlignment = Alignment.CenterVertically

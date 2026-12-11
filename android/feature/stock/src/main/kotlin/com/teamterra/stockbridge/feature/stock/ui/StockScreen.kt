@@ -2,7 +2,6 @@ package com.teamterra.stockbridge.feature.stock.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,12 +52,12 @@ import com.teamterra.stockbridge.core.designsystem.component.FateTag
 import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
-import com.teamterra.stockbridge.core.designsystem.component.SharedKeys
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
-import com.teamterra.stockbridge.core.designsystem.component.sharedPaper
+import com.teamterra.stockbridge.core.designsystem.component.pressableClick
+import com.teamterra.stockbridge.core.designsystem.component.tabContent
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.model.api.StockItemOut
@@ -114,7 +113,7 @@ fun StockContent(
             // The header stays; the list scrolls on a sheet of its own, so its lines move with the rows.
             else -> {
                 val list = rememberLazyListState()
-                LazyColumn(Modifier.fillMaxSize().ledgerPaper(list), state = list) {
+                LazyColumn(Modifier.fillMaxSize().ledgerPaper(list).tabContent(), state = list) {
                     if (ui.state.stale) item { SavedCopy(ui.state.savedAt, onRetry) }
                     ui.needsYou?.let { n -> item { NeedsYou(n, openOffer) } }
                     item { Filters(ui.filter, onFilter) }
@@ -272,7 +271,7 @@ fun StockRow(item: StockItemOut, openItem: (String) -> Unit, modifier: Modifier 
         modifier
             .fillMaxWidth()
             .heightIn(min = spacing.touchTarget)
-            .clickable(onClickLabel = open, role = Role.Button) { openItem(item.itemId) }
+            .pressableClick(onClickLabel = open, role = Role.Button) { openItem(item.itemId) }
             .clearAndSetSemantics { contentDescription = label }
             .padding(start = spacing.s, end = spacing.gutter, top = spacing.m)
     ) {
@@ -282,7 +281,7 @@ fun StockRow(item: StockItemOut, openItem: (String) -> Unit, modifier: Modifier 
                     Image(
                         painterResource(it),
                         contentDescription = null,
-                        modifier = Modifier.sharedPaper(SharedKeys.item(item.itemId)).size(spacing.xxxl)
+                        modifier = Modifier.size(spacing.xxxl)
                     )
                 }
             }
