@@ -24,6 +24,7 @@ import com.teamterra.stockbridge.core.testing.testSession
 import com.teamterra.stockbridge.feature.counter.data.AlertTicket
 import com.teamterra.stockbridge.feature.counter.data.CheckedAlert
 import com.teamterra.stockbridge.feature.counter.data.CounterApi
+import com.teamterra.stockbridge.feature.counter.data.CounterEvent
 import com.teamterra.stockbridge.feature.counter.data.CounterProblem
 import com.teamterra.stockbridge.feature.counter.data.CounterRepository
 import com.teamterra.stockbridge.feature.counter.data.CounterRules
@@ -383,6 +384,23 @@ class CounterRepositoryTest {
         assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" })
         assertEquals("hash-one-one-one-one", repo.state.value.handoff?.hash)
         assertEquals("p1", repo.state.value.payment?.paymentId)
+    }
+
+    /** #80 review (money): Manual takes the payment whose button opened it, never another one waiting too. */
+    @Test
+    fun manualTakesThePaymentWhoseButtonOpenedIt() = runTest {
+        val repo = repository()
+        runCurrent()
+        val older = ManualPayment.Late(31300, UpiApp.PhonePe, "hash-older-older-old", 0, ticket)
+        repo.dispatch(CounterEvent.HandedToManual(older))
+        repo.dispatch(CounterEvent.PaymentPosted(Samples.view(hash = "hash-current-current"), Samples.payment("waiting", id = "p-current")))
+        // "Enter by hand" on the payment on screen: the same amount, but not the hand-off.
+        repo.pickForManual("hash-current-current")
+        assertNull(repo.claimHandoff("draft-1"))
+        assertEquals("p-current", (repo.paymentForManual() as ManualPayment.Waiting).paymentId)
+        // "Add items" on the hand-off: that one, not the payment on screen.
+        repo.pickForManual("hash-older-older-old")
+        assertEquals(older, repo.claimHandoff("draft-2"))
     }
 
     /** #80 review (money): offline, a payment that heard nothing in its 30 s goes to Manual, never lost or sent bare. */

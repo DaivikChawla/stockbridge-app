@@ -156,6 +156,10 @@ class CounterRepository(
 
     @Volatile private var inManual = false
 
+    /** Counts mode changes: a Start still being checked when the mode changed never opens the mic (#80 review). */
+    @Volatile var modeChanges = 0
+        private set
+
     /** The question the phone read aloud last, and when: its own voice is not a customer (task 32b). */
     @Volatile private var spoken: Pair<String, Long>? = null
 
@@ -180,6 +184,7 @@ class CounterRepository(
         scope.launch {
             mode.distinctUntilChanged().collect {
                 inManual = it != CounterMode.Auto
+                modeChanges++
                 forgetStop()
             }
         }
@@ -932,7 +937,22 @@ class CounterRepository(
         val s = mutable.value
         val p = s.payment ?: return null
         val id = p.paymentId ?: return null
-        return if (s.sale == null && s.queued == null) ManualPayment.Waiting(id, p.amountPaise, p.app, p.simulated) else null
+        val pick = manualPick
+        // The owner opened Manual for a waiting hand-off: this payment is not the one.
+        if (pick != null && pick != p.hash && s.handoffs.any { it.hash == pick }) return null
+        if (s.sale != null || s.queued != null) return null
+        if (pick == p.hash) manualPick = null
+        return ManualPayment.Waiting(id, p.amountPaise, p.app, p.simulated)
+    }
+
+    /**
+     * The payment whose button opened Manual (#80 review, money): "Add items" on a hand-off, or "Enter by hand" on the
+     * payment on screen. Manual takes that one, never another payment that happens to be waiting too.
+     */
+    @Volatile private var manualPick: String? = null
+
+    fun pickForManual(hash: String) {
+        manualPick = hash
     }
 
     /**
@@ -1061,6 +1081,10 @@ class CounterRepository(
      */
     fun claimHandoff(draftId: String): ManualPayment.Late? {
         val h = mutable.value.handoff ?: return null
+        val pick = manualPick
+        // The owner opened Manual for the payment on screen, not for this hand-off.
+        if (pick != null && pick != h.hash && mutable.value.payment?.hash == pick) return null
+        if (pick == h.hash) manualPick = null
         dispatch(CounterEvent.HandoffClaimed(h.hash, draftId))
         val s = mutable.value
         return s.handoff?.takeIf { it.hash == h.hash && s.handoffDraft == draftId }

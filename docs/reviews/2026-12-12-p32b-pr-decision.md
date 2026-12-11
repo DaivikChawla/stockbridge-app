@@ -38,3 +38,18 @@
 - `paymentForManual()` has no age limit.
 - The first CI hang's cause is not proven.
 - The echo filter drops a customer who repeats three or more option names.
+
+## Codex review of the full diff (12 Dec, `2026-12-12-p32b-pr-codex.md`)
+Daivik's rule for the submission: fix only blockers about money, consent or crashes; everything else is a follow-up.
+
+**Fixed:**
+- **P0, money:** "Enter by hand" on the payment on screen could open Manual with an older hand-off instead, so that payment got the next customer's items. Both buttons now name their payment (`pickForManual`), and Manual takes that one. Test: `manualTakesThePaymentWhoseButtonOpenedIt`.
+- **P0, consent:** a Start still waiting for the server survived a switch to Manual and back. Any mode change while a Start is checked now cancels that Start (`modeChanges`).
+- **P1, money:** "Enter by hand" on a payment held offline could make a second bill for it. That button is hidden for a held payment, which reaches the hand-off card after its last retry.
+- **P1, crash:** a failed preferences read in the counter's mode flow is caught, and the counter counts as Manual.
+
+**Follow-ups, after selection:**
+- An unverified alert answered more than 30 s later, with nothing else happening, is still posted. Its age should be checked just before the send. (Older behaviour, also on main.)
+- Hold to talk: a consent withdrawn on another phone during a hold doesn't stop the fallback recognizer. The language-pack fallback should check consent again.
+- A refused offline cash bill (no items in its body) isn't counted on the Counter, and isn't kept beyond Today.
+- The Manual late-payment note blames a server outage for every hand-off.

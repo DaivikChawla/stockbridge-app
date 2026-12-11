@@ -104,6 +104,9 @@ interface CounterActions {
 
     /** The owner gives up a payment waiting for its items (they are told how to add that bill by hand). */
     fun dropHandoff(hash: String) = Unit
+
+    /** The payment whose button is opening Manual: Manual takes that one. */
+    fun pickForManual(hash: String) = Unit
 }
 
 /**
@@ -194,6 +197,8 @@ constructor(
     override fun onSpoken(question: String) = repository.onSpoken(question)
 
     override fun dropHandoff(hash: String) = repository.dropHandoff(hash)
+
+    override fun pickForManual(hash: String) = repository.pickForManual(hash)
 
     override fun closeCash() = repository.closeCash()
 
