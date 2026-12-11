@@ -1,7 +1,8 @@
 # DEPLOY: the API on Azure (Render as the fallback), the dashboard on Vercel, the apps on production
 
-**Status:** prepared in task 31 (7 Dec) and 31b (12 Dec, the Render fallback), **not run**. Every command below is for a person with the logins
-(Azure for Students, Vercel, Supabase, the domain). Nothing here was run by an agent.
+**Status:** prepared in task 31 (7 Dec) and 31b (12 Dec, the Render fallback). **Live since 12 Dec 2026:** the API at
+https://stockbridge-api-ur2b.azurewebsites.net (Azure App Service, B1) and the dashboard at https://stockbridge-three.vercel.app
+(Vercel). Every command below needs the logins (Azure for Students, Vercel, Supabase, the domain).
 Hosting decision: `docs/DECISIONS.md` (API on Azure App Service, Central India; Postgres on Supabase, Mumbai; web on
 Vercel) and `docs/ARCHITECTURE.md` §12 (B1 Linux, Always On, WebSockets on, one instance, ADR-010).
 **Fallback if Azure is unavailable:** the API on Render's free plan, Singapore, from `render.yaml` (§2b, ADR-040). Steps
