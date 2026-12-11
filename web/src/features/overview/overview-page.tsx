@@ -18,7 +18,7 @@ import type { AgentCycleDetail, AgentCycleOut, MoveOut, RouteTwinOut, TwinLot } 
 import { sessionStore } from "@/lib/auth";
 import { clock, longDate, rupees, shortDate, type Locale } from "@/lib/format";
 import { useCycle, useCycles, useMoves, useRoute, useRouteId, useShops, useTwin } from "@/lib/queries";
-import { buildGrid, kpis } from "@/lib/twin";
+import { buildGrid, kpis, unsoldOf } from "@/lib/twin";
 import { dashboardSprings } from "@/styles/motion";
 
 /** MapLibre touches window: load it in the browser only, with a skeleton in its place meanwhile. */
@@ -54,13 +54,14 @@ export function OverviewPage() {
     [shops.data, grid, tr],
   );
 
-  const failed = route.isError || twin.isError || shops.isError || moves.isError || cycles.isError;
+  const failed = route.isLoadingError || twin.isLoadingError || shops.isLoadingError || moves.isLoadingError || cycles.isLoadingError || cycle.isLoadingError;
   const retry = () => {
     void route.refetch();
     void twin.refetch();
     void shops.refetch();
     void moves.refetch();
     void cycles.refetch();
+    if (latest) void cycle.refetch();
   };
 
   return (
@@ -120,7 +121,7 @@ export function OverviewPage() {
                 )}
               </div>
             </Panel>
-            <AgentPanel loading={cycles.isPending} latest={latest} trace={cycle.data?.trace ?? []} locale={locale} />
+            <AgentPanel loading={cycles.isPending || (!!latest && cycle.isPending)} latest={latest} trace={cycle.data?.trace ?? []} hidden={!isAdmin} locale={locale} />
           </div>
         </>
       )}
@@ -252,7 +253,7 @@ function RefusalCard({ twin, locale }: { twin: RouteTwinOut; locale: Locale }) {
             item: `${lot.item_name} ${lot.pack}`,
             batch: lot.batch_code,
             shop,
-            units: t("common.units", { count: lot.unsold_before_expiry ?? lot.qty }),
+            units: t("common.units", { count: lot.unsold_before_expiry == null ? lot.qty : unsoldOf(lot) }),
             date: shortDate(lot.expiry_on, locale),
           })}
         </p>
@@ -266,11 +267,14 @@ function AgentPanel({
   loading,
   latest,
   trace,
+  hidden,
   locale,
 }: {
   loading: boolean;
   latest?: AgentCycleOut;
   trace: { at: string; step: string; msg: string }[];
+  /** The accountant gets no trace (ADR-019): say so, never "it hasn't run". */
+  hidden: boolean;
   locale: Locale;
 }) {
   const t = useTranslations("overview");
@@ -304,7 +308,7 @@ function AgentPanel({
             <Skeleton className="h-12 w-full" />
           </div>
         ) : !latest || lines.length === 0 ? (
-          <p className="text-body-medium text-on-surface-variant">{t("agentNone")}</p>
+          <p className="text-body-medium text-on-surface-variant">{t(latest && hidden ? "agentHidden" : "agentNone")}</p>
         ) : (
           <ol className="flex flex-col">
             <AnimatePresence initial={false}>

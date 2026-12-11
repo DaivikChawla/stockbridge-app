@@ -15,8 +15,8 @@ There is no projector. The judges stand at the table and look at the phones and 
 | **Laptop** | Dashboard (deployed URL), turned towards the judges | Parv drives; Daivik points |
 | **Customer's phone** | Any UPI app, unlocked, payee saved, ₹50 ready | Amogh (customer) |
 
-**Before the judges arrive:** the owner checks the shop's consents in Settings on the S24; seed reset with `scripts/demo-reset.sh` (it checks `/v1/readyz`: database reachable and migrations at head); all phones charged, on the venue Wi-Fi plus a hotspot as backup; UPI app unlocked; the S24 on the counter in **Manual** (the mic is off; Auto starts only on the owner's own Start tap, never by itself); the dashboard open on the Route tab.
-**Every fallback is labelled.** If the real UPI payment doesn't arrive in 5 s, Daivik first asks Amogh whether he sent it. **If he did, wait for that real alert** (never add a Simulated bill for a basket that was really paid; if it never lands, say so and reconcile after the demo). **Only if no transfer was made**, Daivik opens the demo panel, picks the matching demo line and taps **Send as a Simulated bill**; the bill shows the "Simulated" tag. Say so out loud.
+**Before the judges arrive:** the owner checks the shop's consents in Settings on the S24; seed reset with `scripts/demo-reset.sh` (it checks `/v1/readyz`: database reachable and migrations at head); all phones charged, on the venue Wi-Fi plus a hotspot as backup; UPI app unlocked; the S24 on the counter in **Manual** (the mic is off; Auto starts only on the owner's own Start tap, never by itself); the dashboard signed in again that day (a sign-in lasts 12 hours) and open on the Route book.
+**Every fallback is labelled.** If the real UPI payment doesn't arrive in 5 s, Daivik first asks Amogh whether he sent it. **If he did, wait for that real alert** (never add a Simulated bill for a basket that was really paid; if it never lands, say so and reconcile after the demo). **Only if no transfer was made**, Daivik opens the demo panel, picks the matching demo line and taps **Send as a Simulated bill**; the bill shows the "Simulated" tag. Say so out loud. **The next customer waits until that bill shows:** the Simulated bill takes every word heard so far.
 
 ---
 
@@ -39,7 +39,7 @@ Three acts. Times are cumulative. The whole script proves **A7**: the agent acts
 
 | Time | Who / device | What is said | What appears on screen | Criteria |
 |---|---|---|---|---|
-| 1:00 | Parv, laptop | "Now the route. Ten shops from Jayanagar to JP Nagar, one distributor." Clicks **Run agent** | Twin by batch and expiry; "5 lots won't sell before expiry, ₹5,018 at risk" (Synthetic) | A1, T1 |
+| 1:00 | Parv, laptop | "Now the route. Ten shops from Jayanagar to JP Nagar, one distributor." Clicks **Run agent** | Twin by batch and expiry; "5 lots won't sell before expiry, ₹5,018 at risk" (Synthetic; the total is on **Overview** and in the **Day book**, not on the route book) | A1, T1 |
 | 1:10 | Daivik | "First, what it refuses to do. Sri Sai's bread has 2 days left. Moving it just moves the loss. So it refuses, and drafts a claim to the brand instead." | **Refusal card**: "Refused: 2 days left, would expire on the next shelf. Brand claim drafted." | A1, A5, T4, C-3 |
 | 1:25 | Parv | "It plans the rest with an optimiser: each shop's budget, selling speed and expiry." | Planner: 9 Horlicks from Sri Sai → 6 Manjunatha, 3 New Hira; Good Day ₹20 as a clearance sale to Manjunatha (and 2 other lots) | A2, T2 |
 | 1:35 | S24 and phone 2 | Daivik: "Both owners are asked on their own phones. Manjunatha only sees his own sales, never Sri Sai's." | S24 inbox: "9 × Horlicks 500 g won't sell here before expiry. Return them on Tuesday's visit? Credit note ₹2,160." Phone 2: "6 × Horlicks 500 g… You sell about 3 a week." | A6, C5, A3 |
@@ -56,6 +56,8 @@ Three acts. Times are cumulative. The whole script proves **A7**: the agent acts
 | 2:35 | Amogh at stop 1 (Sri Sai): ticks the batch and counts each Horlicks line, 3, 3 and 3 (9 in all, one line per move after the re-plan); Daivik taps **Confirm** on the S24 | "Count on the driver's phone, tap from the owner." | Dashboard twin: Sri Sai's Horlicks lot drops; trace "picked up" | T3, T1, C-5 |
 | 2:48 | Daivik | "In a separate 90-day simulation of a 40-shop route, it cut expired stock by 96% (synthetic backtest). Our proposed pricing: the distributor pays per active shop; shops use it free. Stockbridge." | Impact line on the dashboard, **Synthetic** label | T2, E3, C-7 |
 | 3:00 | — | end | — | — |
+
+**When to record:** use a plain reset (today). Offers close at the start of the van day, so don't run act 2 in the last hour before a Tuesday or a Thursday.
 
 **If short on time:** drop the 0:30 dashboard tick and the 1:25 planner line. Never drop the refusal, the "only 3" re-plan or the driver confirm.
 
@@ -76,7 +78,7 @@ Same cast and devices. Beats F1–F4 are acts 1–3 above, slightly faster (abou
 | **F7** | 3:25–3:45 | Parv, laptop | "The accountant gets drafts, never automatic postings." | Documents tab: credit note to Sri Sai, invoices to Manjunatha and New Hira, brand claim for the bread, each "Draft for the accountant"; Tally export tagged Simulated (if built) | A3, A6, C6 |
 | **F8** | 3:45–4:10 | Parv on phone 2, signed in as the JanAI Café helper (Shalini M, +919000000004; signed in before the demo) | "A JanAI Café helper can set a shop up." Picks **Sri Venkateshwara Provisions** (seeded, not set up yet), Assisted setup toggle, consent screens read out to its owner (Amogh plays Prakash Nayak and says yes himself), **Load catalogue** (Simulated), then a weekly stock check on one batch | Consent screens with "audio is never stored"; stock check corrects the twin | C4, C5, A6, E5, C6 |
 | **F9** | 4:10–4:35 | Parv, laptop | "How good is it? We measured." | Eval page: the parser on the clip-script text, the synthetic capture eval and the backtest, each labelled; real-clip speech results (item F1, silent-wrong rate, sample size) only once they are measured, otherwise shown as pending | T2, C-7 |
-| **F10** | 4:35–5:00 | Daivik | "Our proposed pricing: distributors above ₹10 crore pay per active shop; helpers earn per shop they onboard." (problem and price lines from `docs/research/MARKET.md`, each cited) | Impact page (Synthetic); one market line: ₹702 Cr a year across India (our estimate, MARKET.md §8) | E1, E2, E3, E4, E5, C-7 |
+| **F10** | 4:35–5:00 | Daivik | "Our proposed pricing: distributors above ₹10 crore pay per active shop; helpers earn per shop they onboard." (problem and price lines from `docs/research/MARKET.md`, each cited) | **Impact and evals** page (Synthetic); one market line, **spoken** (the dashboard does not show it): ₹702 Cr a year across India (our estimate, MARKET.md §8) | E1, E2, E3, E4, E5, C-7 |
 
 **Finale rules:** reset the seed between runs. If Lyzr or Bulbul were cut, don't mention them.
 

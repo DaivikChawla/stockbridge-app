@@ -91,9 +91,10 @@ async def parse_text(text: str, cat: Catalogue, use_llm: bool = True) -> Parsed:
     reads with the rules only (the server's own demo lines: fixed words, so the same bill every time)."""
     t0 = time.perf_counter()
     want_llm = use_llm and llm.available()
-    lines, parser = await asyncio.to_thread(capture.parse, text, want_llm, cat, get_settings().llm_timeout_s)
+    lines, parser, answered = await asyncio.to_thread(capture.parse_answered, text, want_llm, cat,
+                                                      get_settings().llm_timeout_s)
     ms = int((time.perf_counter() - t0) * 1000)
-    return Parsed(lines, parser, "rules" if want_llm and parser == "rules" else None, ms)
+    return Parsed(lines, parser, "rules" if want_llm and not answered else None, ms)
 
 
 def notification_hash(app: str, amount_paise: int, ref: str | None, posted_at: datetime) -> str:
@@ -282,7 +283,11 @@ async def consume(session: AsyncSession, rows: list[CounterLine], res: checksum.
     """Put the lines this bill uses on it. A flagged bill takes none: they stay for the next payment."""
     if sale.status == "flagged":
         return
-    used = [rows[i] for i in res.used] if res.used is not None else rows
+    await put_on_bill(session, [rows[i] for i in res.used] if res.used is not None else rows, sale)
+
+
+async def put_on_bill(session: AsyncSession, used: list[CounterLine], sale: Sale) -> None:
+    """These lines are on this bill, so no later payment sees them; a session with none left is closed."""
     for r in used:
         r.sale_id = sale.id
         session.add(r)

@@ -100,6 +100,11 @@ class RouteTwin:
         can_sell = max(0.0, r * max(0, lot.days_to_expiry(self.today)) - ahead)
         return max(0, lot.qty - int(math.floor(can_sell)))
 
+    def at_risk_units(self, lot: Lot) -> int:
+        """Units that will expire here: the unsold ones, less those already leaving on an approved move (reserved).
+        The move takes from the units the shop would not sell, so its sales still cover the rest."""
+        return max(0, self.unsold_before_expiry(lot) - lot.reserved_qty)
+
     def extra_capacity(self, shop_id: str, item_id: str, sell_days: int) -> int:
         """How many more units this shop can sell within sell_days, on top of what it holds."""
         r = self.rate(shop_id, item_id)
@@ -115,8 +120,7 @@ class RouteTwin:
             dte = lot.days_to_expiry(self.today)
             if dte > self.policy.horizon_days:
                 continue  # too far out to act on; selling rates will change before then
-            # Reserved units are already leaving on an approved move, so they are not at risk here.
-            unsold = min(self.unsold_before_expiry(lot), lot.free_qty)
+            unsold = self.at_risk_units(lot)
             if unsold <= 0:
                 continue
             it = self.items[lot.item_id]

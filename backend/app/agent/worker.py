@@ -22,7 +22,7 @@ from app.agent import service
 from app.agent.service import Ctx
 from app.db import sessionmaker
 from app.models.base import utcnow
-from app.models.tables import AgentCycle, Proposal, Request, Route
+from app.models.tables import AgentCycle, Move, Proposal, Request, Route
 from app.writes import append_events
 
 log = logging.getLogger("stockbridge.agent")
@@ -111,18 +111,24 @@ async def run_cycle_step(state: Any, cycle_id: uuid.UUID, route_id: uuid.UUID, n
         await system_write(state, route_id, now, failed)
 
 
-async def routes_with_pending(now: datetime) -> list[uuid.UUID]:
+async def routes_to_sweep(now: datetime) -> list[uuid.UUID]:
+    """Routes with a question open, or with an approved move whose van day passed without a pick-up."""
     async with sessionmaker()() as s:
-        return list((await s.exec(select(AgentCycle.route_id).join(Proposal, Proposal.cycle_id == AgentCycle.id)
+        asking = set((await s.exec(select(AgentCycle.route_id).join(Proposal, Proposal.cycle_id == AgentCycle.id)
                                   .join(Request, Request.proposal_id == Proposal.id)
                                   .where(Request.status == "pending").distinct())).all())
+        left = set((await s.exec(select(AgentCycle.route_id).join(Proposal, Proposal.cycle_id == AgentCycle.id)
+                                 .join(Move, Move.proposal_id == Proposal.id)
+                                 .join(Route, Route.id == AgentCycle.route_id)
+                                 .where(*service.never_left(now)).distinct())).all())
+        return sorted(asking | left)
 
 
 async def run_once(state: Any, now: datetime | None = None, route_id: uuid.UUID | None = None) -> int:
-    """One pass: sweep reminders and expiries, then run every claimable cycle. Returns steps done."""
+    """One pass: sweep reminders, expiries and moves that never left, then run every claimable cycle. Returns steps done."""
     now = now or utcnow()
     done = 0
-    for rid in await routes_with_pending(now):
+    for rid in await routes_to_sweep(now):
         if route_id is None or rid == route_id:
             try:  # one bad route never blocks the others, or the planning below
                 done += await system_write(state, rid, now, service.sweep)

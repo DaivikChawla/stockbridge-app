@@ -107,7 +107,7 @@ export function DaybookPage() {
         <Panel>
           <EmptyState icon={NotebookPen} title={t("hiddenRole")} />
         </Panel>
-      ) : a.cycles.isError || a.cycle.isError || names.isError ? (
+      ) : a.cycles.isLoadingError || a.cycle.isLoadingError || names.isError ? (
         <Panel>
           <ErrorState onRetry={() => void Promise.all([a.retry(), names.retry()])} />
         </Panel>
@@ -173,7 +173,7 @@ function Recoveries({ routeId, locale }: { routeId: string | null; locale: Local
   return (
     <Panel aria-labelledby="recoveries-title">
       <PanelHeader id="recoveries-title" title={t("title")} subtitle={t("subtitle")} />
-      {q.isError ? (
+      {q.isLoadingError ? (
         <ErrorState onRetry={() => void q.refetch()} />
       ) : q.isPending ? (
         <Skeleton className="m-5 h-16 rounded-card" />

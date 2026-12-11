@@ -330,6 +330,8 @@ const FAMILY_OF: Record<string, Family> = {
   commit: "commit",
   done: "commit",
   route: "route",
+  deliver: "route", // a stop the owner confirmed
+  explain: "ask", // an owner's question about an offer
 };
 
 export function familyOf(step: string): Family | null {

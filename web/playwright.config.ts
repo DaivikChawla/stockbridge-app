@@ -1,7 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * Smoke tests against a running dashboard and API (not in CI: they need the seeded backend).
+ * End-to-end tests against a running dashboard and a seeded API. CI runs agent.spec.ts and p32.spec.ts on a
+ * throwaway Postgres (.github/workflows/e2e.yml); run the others by hand.
  *   backend: DEMO_MODE=true uv run uvicorn app.main:app --port 8000
  *   web:     pnpm dev
  *   then:    pnpm e2e            (E2E_BASE_URL to point elsewhere)

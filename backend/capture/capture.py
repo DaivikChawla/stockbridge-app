@@ -158,6 +158,8 @@ def llm_parse(transcript: str, catalogue: Catalogue = SEED, timeout: float = 12.
                          schema=bill_schema(catalogue.ids), timeout=timeout)
     if not data or not isinstance(data.get("lines"), list):
         return None
+    if not data["lines"]:
+        return []  # a real answer: no items in these words
     out: list[Line] = []
     for raw in data["lines"]:
         if not isinstance(raw, dict):
@@ -180,8 +182,15 @@ def llm_parse(transcript: str, catalogue: Catalogue = SEED, timeout: float = 12.
 def parse(transcript: str, use_llm: bool = True, catalogue: Catalogue = SEED,
           llm_timeout: float = 12.0) -> tuple[list[Line], str]:
     """Return (lines, parser_used). Falls back to rules if the LLM is off or fails."""
-    if use_llm:
-        got = llm_parse(transcript, catalogue, timeout=llm_timeout)
-        if got is not None:
-            return got, "llm"
-    return rule_parse(transcript, catalogue), "rules"
+    return parse_answered(transcript, use_llm, catalogue, llm_timeout)[:2]
+
+
+def parse_answered(transcript: str, use_llm: bool = True, catalogue: Catalogue = SEED,
+                   llm_timeout: float = 12.0) -> tuple[list[Line], str, bool]:
+    """(lines, whose lines they are, whether the model answered). The model can answer "no items" where the rules
+    find some: then the lines are the rules', but nothing failed, so it is not a fallback."""
+    got = llm_parse(transcript, catalogue, timeout=llm_timeout) if use_llm else None
+    if got:
+        return got, "llm", True
+    lines = rule_parse(transcript, catalogue)
+    return lines, "llm" if got is not None and not lines else "rules", got is not None

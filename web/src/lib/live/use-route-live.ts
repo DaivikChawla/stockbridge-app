@@ -9,6 +9,7 @@ import { currentToken, signOut } from "@/lib/auth";
 import { createStore } from "@/lib/store";
 
 import { invalidationsFor } from "./invalidate";
+import { createRefresher } from "./refresh";
 
 /**
  * Live updates for one route (ARCHITECTURE §5, ADR-015): WebSocket `/v1/ws/route/{id}`, SSE fallback. Keeps the
@@ -23,6 +24,8 @@ export const liveStore = createStore<LiveState>({ status: "connecting", transpor
 
 const HEARTBEAT_MS = 15_000;
 const WATCHDOG_MS = 2 * HEARTBEAT_MS + 5_000; // two missed pings → reconnect
+/** A firewall that drops packets never fails a socket: give up on an unopened one after this long. */
+const HANDSHAKE_MS = 6_000;
 const BACKOFF_MS = [1_000, 2_000, 4_000, 8_000, 15_000];
 const WS_FAILURES_BEFORE_SSE = 2;
 const CONTROL = new Set(["ready", "resync", "ping", "pong", "error"]);
@@ -47,6 +50,7 @@ export function useRouteLive(routeId: string | null) {
     let lastSeq: number | null = null;
     let attempt = 0;
     let wsFailures = 0;
+    let connected = false;
     let socket: WebSocket | null = null;
     let sseAbort: AbortController | null = null;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -55,12 +59,8 @@ export function useRouteLive(routeId: string | null) {
     const setStatus = (status: LiveStatus, transport: LiveState["transport"]) =>
       liveStore.set((s) => ({ ...s, status, transport }));
 
-    const invalidate = (type: Parameters<typeof invalidationsFor>[0]) => {
-      const keys = invalidationsFor(type, routeId);
-      if (keys === "all") void qc.invalidateQueries();
-      // Cancel a fetch already running: it may have started before this event and would come back stale.
-      else for (const queryKey of keys) void qc.invalidateQueries({ queryKey, refetchType: "active" });
-    };
+    const refresher = createRefresher(qc);
+    const invalidate = (type: Parameters<typeof invalidationsFor>[0]) => refresher.stale(invalidationsFor(type, routeId));
 
     /** Stop for good on codes retrying can't fix (routes.py close codes, also sent as SSE `error`). */
     let terminal = false;
@@ -89,7 +89,12 @@ export function useRouteLive(routeId: string | null) {
         if (m.type === "ready") {
           attempt = 0;
           wsFailures = 0;
+          // First connect: the server replays nothing, and the pages read before the stream was up. Read again, or
+          // whatever happened in between is missing while the bar says Live (ARCHITECTURE §5.4).
+          if (!connected) invalidate("resync");
+          connected = true;
         }
+        refresher.heal();
         if (m.type === "resync") {
           lastSeq = m.head_seq ?? null;
           invalidate("resync");
@@ -102,6 +107,7 @@ export function useRouteLive(routeId: string | null) {
         lastSeq = m.seq;
       }
       invalidate(m.type as EventOut["type"]);
+      if (m.type === "demo.reset") liveStore.set((s) => ({ ...s, lastSale: null })); // a sale of the run before
       if (m.type === "sale.saved" && m.data) {
         const d = m.data as { shop_id?: string; item_qty?: { item_id: string; qty: number }[] };
         if (d.shop_id) {
@@ -115,9 +121,9 @@ export function useRouteLive(routeId: string | null) {
 
     /** Two missed pings on either transport: drop the connection at once and retry (a dead network can take
      * minutes to fire `onclose`). */
-    const armWatchdog = (onDead: () => void) => {
+    const armWatchdog = (onDead: () => void, ms = WATCHDOG_MS) => {
       clearTimeout(watchdog);
-      watchdog = setTimeout(onDead, WATCHDOG_MS);
+      watchdog = setTimeout(onDead, ms);
     };
 
     const scheduleRetry = () => {
@@ -133,12 +139,13 @@ export function useRouteLive(routeId: string | null) {
       socket = ws;
       let ready = false;
       const dead = () => {
-        ws.onclose = ws.onmessage = ws.onerror = null;
+        ws.onopen = ws.onclose = ws.onmessage = ws.onerror = null;
         ws.close();
         socket = null;
         if (!ready) wsFailures += 1;
         scheduleRetry();
       };
+      armWatchdog(dead, HANDSHAKE_MS);
       ws.onopen = () => {
         ws.send(JSON.stringify({ type: "auth", token, last_seq: lastSeq, route_id: lastSeq === null ? null : routeId }));
         armWatchdog(dead);
@@ -215,8 +222,9 @@ export function useRouteLive(routeId: string | null) {
     connect();
     const onOnline = () => {
       if (liveStore.get().status !== "reconnecting") return; // back online: retry now, not after the backoff
-      clearTimeout(retryTimer);
       attempt = 0;
+      if (socket || (sseAbort && !sseAbort.signal.aborted)) return; // one is already on its way: never open a second
+      clearTimeout(retryTimer);
       connect();
     };
     window.addEventListener("online", onOnline);
@@ -225,6 +233,7 @@ export function useRouteLive(routeId: string | null) {
       window.removeEventListener("online", onOnline);
       clearTimeout(retryTimer);
       clearTimeout(watchdog);
+      refresher.stop();
       socket?.close(1000, "leaving");
       sseAbort?.abort();
       liveStore.set({ status: "connecting", transport: null, lastSale: null });

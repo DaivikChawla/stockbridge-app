@@ -384,9 +384,9 @@ async def test_a_server_demo_line_skips_the_mic_consent_only_as_a_simulated_bill
     # Task 24c: a demo line is read by the rules only (fixed words, the same bill every time), even with the LLM on.
     from app import capture_flow as cf
     asked: list[bool] = []
-    real_parse = cf.capture.parse
+    real_parse = cf.capture.parse_answered
     monkeypatch.setattr(cf.llm, "available", lambda: True)
-    monkeypatch.setattr(cf.capture, "parse", lambda text, use_llm, *a, **k: (asked.append(use_llm), real_parse(text, False, *a, **k))[1])
+    monkeypatch.setattr(cf.capture, "parse_answered", lambda text, use_llm, *a, **k: (asked.append(use_llm), real_parse(text, False, *a, **k))[1])
     ok = await client.post("/v1/sales", headers=h, json=body)
     assert ok.status_code == 201, ok.text
     assert asked == [False] and ok.json()["total_paise"] == 3800

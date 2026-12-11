@@ -39,7 +39,8 @@ export function useNames(routeId: string | null) {
     const item = new Map((catalogue.data ?? []).map((c) => [c.id, `${c.name} ${c.pack}`]));
     return {
       ready: !!shops.data && !!catalogue.data,
-      isError: shops.isError || catalogue.isError,
+      /** Failed with nothing to show. A failed refresh keeps the names on screen. */
+      isError: shops.isLoadingError || catalogue.isLoadingError,
       retry: () => Promise.all([shops.refetch(), catalogue.refetch()]),
       shop: (id: string) => shop.get(id) ?? id.slice(0, 8),
       item: (id: string) => item.get(id) ?? id,

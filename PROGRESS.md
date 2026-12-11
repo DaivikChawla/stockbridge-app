@@ -39,6 +39,23 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-12 01:30 · p32a QA and performance, backend and web · Daivik's Mac (Claude Code, autopilot runner)
+**Branch / PR:** p32-qa-backend-web · #79
+**Done:**
+- **Reviews** of backend, web and android; every backend and web finding checked in the code: `docs/reviews/2026-12-10-qa-decision.md` (fixed, listed, and six Android findings for the A track).
+- **Backend fixes, each with a test:** units reserved for an approved move are no longer "at risk" (a second Run agent asked again for them); a demo-panel bill takes the words it stands in for, so the 0:20 fallback no longer breaks the 0:38 question; offers are never born expired once the real clock passes the pinned van day (a default reset made on 11 Dec broke on 15 Dec); the accountant no longer reads selling rates in reorder lines; a retry of an owner's answer that waited on the lock gets its stored answer, not a 500; counter chatter is no longer shown as "the language model didn't answer"; `GET /v1/users` reads scopes once.
+- **Web fixes:** the route book can't stick on "starting" after Run agent; the live bar falls back to the event stream in about 15 s when a firewall swallows the socket; a failed background read keeps the page and heals by itself; the first `ready` reads the pages again; focus returns when a sheet closes; smaller ones in the decision file. `web/e2e/p32.spec.ts`, screens `docs/screens/p32/`.
+- **`docs/PERF.md`:** local timings of every endpoint, two runs; script `backend/evals/perf_local.py`.
+- **Production build** with `BACKEND_URL` and `NEXT_PUBLIC_WS_URL` as in DEPLOY.md section 3: sign-in, live socket, SSE fallback and all Playwright specs but p26 ran against it.
+- **CI:** new `e2e` workflow: the dashboard's agent run on a throwaway Postgres.
+- **After the coordinator's review (ADR-038):** an approved move that never left (a No or no answer about its new van day, or no report) is cancelled by the worker's sweep once its van day is over, so its units are at risk again and a recovery run plans them. Goods in the van, open questions and today's unanswered counts are never touched; a real route frees stock between 8 am and 9 pm. A fresh reviewer's round on that fix: a refused yes is never reused, stock freed during an open run is planned when it ends, an old count holds nothing. `tests/test_never_left.py` (12 tests, each guard broken on purpose once). Also: delivery warns when the plan can't be re-read; a model "no items" with rule lines is not a fallback.
+**Not done / next step:** task 32b (`p32b-android-fixes`, Daivik's Mac) takes Android findings A1 to A6; then the S24 checks, release builds and the freeze tag. Listed in ADR-038: a No to a new day is not remembered; the sweep has no index of its own. `p26.spec.ts` needs a day worked on by the delivery app, so it was not run.
+**Decisions:** ADR-038. No migration, no contract change.
+**Gates:** backend ruff ✓, pytest 427 ✓ (throwaway Postgres) · evals offline run ✓ · contract ✓ · web lint, typecheck, test 58, build ✓ · Playwright 26/26 on the production build ✓ · CI ✓ · android: not touched, not run · reviewed by agy ✓ and two fresh reviewer agents ✓ (codex out of quota until 12 Dec, 02:48): `docs/reviews/2026-12-11-p32a-pr-decision.md`
+**Blockers / questions for Daivik:** HUMAN: choose `DEMO_OTP` for the deploy. The sign-in page prints 123456 (DEPLOY.md section 3).
+
+---
+
 ## 2026-12-08 00:30 · p31a Integration, demo seed v2, failure drills (no outside logins) · Parv's Mac (Claude Code, autopilot runner)
 **Branch / PR:** p31-integration · PR opened by this run
 **Done:**

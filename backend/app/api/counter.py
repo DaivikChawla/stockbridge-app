@@ -335,7 +335,12 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
         sale = cf.new_sale(p, shop, mode="manual", parser=parser, paid=body.paid_paise, source=body.payment_source,
                            key=idempotency_key or uuid.uuid4(), created=body.client_created_at)
         events = await cf.write_bill(s, route, sale, res, lines)
-        if body.client_created_at is not None and utcnow() - body.client_created_at > OUTBOX_LATE:
+        late = body.client_created_at is not None and utcnow() - body.client_created_at > OUTBOX_LATE
+        if body.demo_line is not None and sale.status != "flagged" and not late:
+            # The demo line stands in for the basket the phone just heard, so those words are done: left in the pool,
+            # they would join the next customer's payment and ask the wrong question (task 32).
+            await cf.put_on_bill(s, await cf.pool(s, shop.id, utcnow()), sale)
+        if late:
             # Made while the phone was offline and sent from its outbox on reconnect (drill a): a trace line.
             events.append(cf.step_event(route, shop.id, "sync", "outbox", "server", "offline"))
         if (pay is not None or body.notification_hash) and body.paid_paise is not None:

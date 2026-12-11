@@ -7,6 +7,10 @@ import type { AgentCycleDetail, MoveOut, RouteTwinOut, TwinCell, TwinLot, TwinSh
 /** What a lot or a shop looks like on the screens. Each one has an icon, a word and a container colour. */
 export type LotState = "expired" | "claim" | "wont_sell" | "running_out" | "ok" | "stock";
 
+/** Units that will expire on this shelf: the unsold ones, less those an approved move already takes (twin.py at_risk). */
+export const unsoldOf = (l: Pick<TwinLot, "unsold_before_expiry" | "reserved_qty">) =>
+  Math.max(0, (l.unsold_before_expiry ?? 0) - l.reserved_qty);
+
 /** Higher is worse. A shop's pin shows its worst lot. */
 const SEVERITY: Record<LotState, number> = { stock: 0, ok: 1, running_out: 2, wont_sell: 3, claim: 4, expired: 5 };
 

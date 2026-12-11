@@ -18,3 +18,15 @@ def test_reserved_units_are_not_at_risk():
     assert twin.at_risk()[0]["unsold"] == 9
     lot.reserved_qty = 4
     assert twin.at_risk()[0]["unsold"] == 5
+
+
+def test_the_shops_own_sales_cover_what_a_move_leaves_behind():
+    """20 units, 7 sold before expiry, 13 approved to leave: nothing is at risk (it used to say 7, task 32)."""
+    shops = {"a": Shop("a", "A", 0, 0, 1000)}
+    lot = Lot("L", "a", "horlicks_500", "B1", qty=20, expiry_day=10)
+    twin = RouteTwin("r", (0, 0), shops, [lot], {("a", "horlicks_500"): 0.7})
+    assert twin.at_risk()[0]["unsold"] == 13
+    lot.reserved_qty = 5
+    assert twin.at_risk()[0]["unsold"] == 8
+    lot.reserved_qty = 13
+    assert twin.at_risk() == []
