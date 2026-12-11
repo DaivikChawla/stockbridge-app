@@ -19,19 +19,20 @@ Android half of task 32. States: **fixed** (with a test), **listed** (real, not 
 ## Web
 | # | Finding | Severity | State |
 |---|---|---|---|
-| W1 | The route book can stick on "planning" after Run agent: the first read isn't cancelled by the live events | major | verifying |
-| W2 | No handshake timeout on the live socket, so the SSE fallback can take minutes; events between the first reads and `ready` are lost | major | verifying |
-| W3 | The sign-in page prints the demo code 123456, which is wrong where `DEMO_OTP` is changed; five wrong tries lock that phone for 10 minutes | major, deploy only | verifying |
-| W4 | One failed background read replaces a working page with a full error, and nothing heals it | major | verifying |
-| W5 | The Day book prints raw step keys (`deliver`, `explain`) | minor | verifying |
-| W6 | The last-sale line survives a demo reset | minor | verifying |
-| W7 | The accountant's Overview says the agent never ran | minor | verifying |
-| W8 | The lot drawer's planned moves lack the Simulated tag | minor (AGENTS.md section 5) | verifying |
-| W9 | The claim slip shows a skeleton forever when its read fails | minor | verifying |
-| W10 | Keyboard focus is lost when a sheet opened without a trigger closes | minor | verifying |
-| W11 | The `online` event can open a second socket while one is connecting | minor | verifying |
-| W12 | After 12 h the laptop is signed out with no word; the checklist doesn't say to sign in again | minor | verifying |
-| W13 | DEMO_SCRIPT points at things the dashboard shows elsewhere | minor (docs) | verifying |
+| W1 | The route book can stick on "planning" after Run agent: the first read isn't cancelled by the live events | major | **fixed**: first reads in flight are cancelled before the invalidation, and a burst of events is one refetch (`refresh.ts`, `refresh.test.ts`, `p32.spec.ts`) |
+| W2 | No handshake timeout on the live socket, so the SSE fallback can take minutes; events between the first reads and `ready` are lost | major | **fixed**: an unopened socket is given up after 6 s, so the fallback is live in about 15 s; the first `ready` reads the pages again (`p32.spec.ts`) |
+| W3 | The sign-in page prints the demo code 123456, which is wrong where `DEMO_OTP` is changed; five wrong tries lock that phone for 10 minutes | major, deploy only | **listed, human decision**: keep `DEMO_OTP=123456` or change the hint. Removing it here could lock judges out of the demo. DEPLOY.md section 3 now says so |
+| W4 | One failed background read replaces a working page with a full error, and nothing heals it | major | **fixed**: a page shows its error only when it has nothing to show, and each server ping (15 s) tries failed reads again (`refresh.test.ts`, `p32.spec.ts`) |
+| W5 | The Day book prints raw step keys (`deliver`, `explain`) | minor | **fixed**: `deliver` is Routed, `explain` is Asked (`agent.test.ts`) |
+| W6 | The last-sale line survives a demo reset | minor | **fixed** (`p32.spec.ts`) |
+| W7 | The accountant's Overview says the agent never ran | minor | **fixed**: it says the trace is not shown for this role (`p32.spec.ts`, `docs/screens/p32/`) |
+| W8 | The lot drawer's planned moves lack the Simulated tag | minor (AGENTS.md section 5) | **fixed**: the tag shows when the move is Simulated (no test of its own) |
+| W9 | The claim slip shows a skeleton forever when its read fails | minor | **fixed**: an error with Try again (no test of its own) |
+| W10 | Keyboard focus is lost when a sheet opened without a trigger closes | minor | **fixed** for sheets and dialogs: `return-focus.ts` (`p32.spec.ts`) |
+| W11 | The `online` event can open a second socket while one is connecting | minor | **fixed**: no second connect while one is on its way (no test of its own) |
+| W12 | After 12 h the laptop is signed out with no word; the checklist doesn't say to sign in again | minor | **fixed in the docs**: DEPLOY.md section 5 and DEMO_SCRIPT say to sign the laptop in again that day |
+| W13 | DEMO_SCRIPT points at things the dashboard shows elsewhere | minor (docs) | **fixed in the docs**: DEMO_SCRIPT 1:00 and F10 |
+| W14 | Found while fixing B2: the dashboard worked out "won't sell" with the same wrong formula on the twin and the lots page | major | **fixed**: one `unsoldOf` in `lib/twin.ts` (`twin.test.ts`) |
 
 ## Android: for the A track (not edited here, not re-checked by this run)
 | # | Finding | Severity | Where |
