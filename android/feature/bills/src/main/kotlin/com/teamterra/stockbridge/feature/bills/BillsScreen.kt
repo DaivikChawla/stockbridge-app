@@ -58,6 +58,7 @@ import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
+import com.teamterra.stockbridge.core.designsystem.component.paperSegmentColors
 import com.teamterra.stockbridge.core.designsystem.component.tabContent
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
@@ -158,6 +159,7 @@ private fun RangeSwitch(range: BillRange, onRange: (BillRange) -> Unit) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("range")) {
         options.forEachIndexed { i, (r, text) ->
             SegmentedButton(
+                colors = paperSegmentColors(),
                 selected = range == r,
                 onClick = { onRange(r) },
                 shape = SegmentedButtonDefaults.itemShape(i, options.size)

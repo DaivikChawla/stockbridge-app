@@ -57,6 +57,7 @@ import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
+import com.teamterra.stockbridge.core.designsystem.component.paperSegmentColors
 import com.teamterra.stockbridge.core.designsystem.component.tabContent
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
@@ -233,6 +234,7 @@ private fun Filters(filter: StockFilter, onFilter: (StockFilter) -> Unit) {
     ) {
         options.forEachIndexed { i, (f, text) ->
             SegmentedButton(
+                colors = paperSegmentColors(),
                 selected = filter == f,
                 onClick = { onFilter(f) },
                 shape = SegmentedButtonDefaults.itemShape(i, options.size)

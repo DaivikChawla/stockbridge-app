@@ -105,6 +105,8 @@ import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
+import com.teamterra.stockbridge.core.designsystem.component.paperFieldColors
+import com.teamterra.stockbridge.core.designsystem.component.paperSegmentColors
 import com.teamterra.stockbridge.core.designsystem.component.rememberReducedMotion
 import com.teamterra.stockbridge.core.designsystem.component.tabContent
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
@@ -310,6 +312,7 @@ private fun ModeSwitch(ui: CounterUi, actions: CounterActions) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = label }.testTag("mode-switch")) {
         options.forEachIndexed { i, (mode, text) ->
             SegmentedButton(
+                colors = paperSegmentColors(),
                 selected = current == mode,
                 onClick = { actions.setMode(mode) },
                 enabled = mode == CounterMode.Manual || ui.micConsent,
@@ -1043,6 +1046,7 @@ private fun DemoTools(ui: CounterUi, actions: CounterActions) {
             }
         }
         OutlinedTextField(
+            colors = paperFieldColors(),
             value = amount,
             onValueChange = { amount = it },
             label = { Text(stringResource(R.string.counter_simulate_amount)) },

@@ -23,7 +23,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
@@ -90,10 +89,8 @@ private fun DeliveryNav(shell: ShellViewModel, route: RouteViewModel) {
     val settings by shell.settings.collectAsStateWithLifecycle()
     // Glide for every page change (task 32c), the same as the shop app; predictive back follows the finger linearly.
     val glide = rememberGlide()
-    // A tap opens a page only when the page on top has settled; back only from the page on top.
-    val open: (Any) -> Unit = { to ->
-        if (nav.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) != false) nav.navigate(to)
-    }
+    // Back only from the page on top: a second tap on a page already leaving never pops the one under it.
+    val open: (Any) -> Unit = { to -> nav.navigate(to) }
     val back: (NavBackStackEntry) -> Unit = { entry -> if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack() }
     NavHost(
         navController = nav,

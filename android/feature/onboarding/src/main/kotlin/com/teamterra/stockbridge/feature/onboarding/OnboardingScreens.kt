@@ -51,6 +51,7 @@ import com.teamterra.stockbridge.core.designsystem.component.SimulatedTag
 import com.teamterra.stockbridge.core.designsystem.component.StampTone
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
+import com.teamterra.stockbridge.core.designsystem.component.paperFieldColors
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.animatedSelectionShape
 import com.teamterra.stockbridge.core.model.api.ConsentKind
@@ -211,6 +212,7 @@ fun SignInScreen(
             PageTitle(stringResource(R.string.ob_signin_title))
             PageBody(body ?: stringResource(R.string.ob_signin_body))
             OutlinedTextField(
+                colors = paperFieldColors(),
                 value = phone,
                 onValueChange = {
                     phone = it.filter { c -> c.isDigit() || c == ' ' || c == '+' }.take(PHONE_CHARS)
@@ -242,6 +244,7 @@ fun SignInScreen(
                 )
             }
             OutlinedTextField(
+                colors = paperFieldColors(),
                 value = code,
                 onValueChange = {
                     code = it.filter { c -> c.isDigit() }.take(CODE_DIGITS)

@@ -72,6 +72,7 @@ import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
+import com.teamterra.stockbridge.core.designsystem.component.paperFieldColors
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.animatedSelectionShape
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
@@ -268,6 +269,7 @@ internal fun NewEntrySheet(ui: KhataUi, actions: KhataActions) {
             else -> Unit
         }
         OutlinedTextField(
+            colors = paperFieldColors(),
             value = name,
             onValueChange = { name = it.take(NAME_MAX) },
             label = { Text(stringResource(R.string.books_khata_name)) },
@@ -278,6 +280,7 @@ internal fun NewEntrySheet(ui: KhataUi, actions: KhataActions) {
             AnswerChips(names, names.indexOf(name.trim()).takeIf { it >= 0 }, { name = names[it] })
         }
         OutlinedTextField(
+            colors = paperFieldColors(),
             value = amount,
             onValueChange = { amount = it.filter { c -> c.isDigit() || c == '.' }.take(AMOUNT_CHARS) },
             label = { Text(stringResource(R.string.books_khata_amount)) },
@@ -610,6 +613,7 @@ private fun GotPaidDialog(prefill: Long, onDismiss: () -> Unit, onSave: (Long) -
         title = { Text(stringResource(R.string.books_khata_got_paid)) },
         text = {
             OutlinedTextField(
+                colors = paperFieldColors(),
                 value = amount,
                 onValueChange = { amount = it.filter { c -> c.isDigit() || c == '.' }.take(AMOUNT_CHARS) },
                 label = { Text(stringResource(R.string.books_khata_amount)) },

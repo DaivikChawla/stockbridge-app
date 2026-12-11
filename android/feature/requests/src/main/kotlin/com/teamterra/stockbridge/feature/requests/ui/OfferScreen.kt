@@ -72,6 +72,7 @@ import com.teamterra.stockbridge.core.designsystem.component.StepperShapes
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
+import com.teamterra.stockbridge.core.designsystem.component.paperStepperColors
 import com.teamterra.stockbridge.core.designsystem.component.rememberReducedMotion
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
@@ -339,7 +340,7 @@ private fun AnswerBlock(o: Offer, n: Int, onN: (Int) -> Unit, onAnswer: (Offer, 
     var declining by rememberSaveable(o.id) { mutableStateOf(false) }
     Text(questionLine(o), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedIconButton(shapes = StepperShapes, onClick = {
+        OutlinedIconButton(shapes = StepperShapes, colors = paperStepperColors(), onClick = {
             onN(n - 1)
         }, enabled = n > 1, modifier = Modifier.size(spacing.xxxl + spacing.l).testTag("offer-less")) {
             Icon(painterResource(DsR.drawable.sb_ic_remove), contentDescription = stringResource(R.string.offer_less))
@@ -354,7 +355,7 @@ private fun AnswerBlock(o: Offer, n: Int, onN: (Int) -> Unit, onAnswer: (Offer, 
                 liveRegion = LiveRegionMode.Polite
             }
         )
-        OutlinedIconButton(shapes = StepperShapes, onClick = {
+        OutlinedIconButton(shapes = StepperShapes, colors = paperStepperColors(), onClick = {
             onN(n + 1)
         }, enabled = n < o.qty, modifier = Modifier.size(spacing.xxxl + spacing.l).testTag("offer-more")) {
             Icon(painterResource(DsR.drawable.sb_ic_add), contentDescription = stringResource(R.string.offer_more))

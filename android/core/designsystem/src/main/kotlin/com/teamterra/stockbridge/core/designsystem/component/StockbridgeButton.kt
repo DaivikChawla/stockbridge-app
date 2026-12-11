@@ -2,6 +2,7 @@ package com.teamterra.stockbridge.core.designsystem.component
 
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonShapes
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -41,8 +42,13 @@ fun StockbridgeButton(
     val sized = modifier.heightIn(min = StockbridgeTheme.spacing.touchTarget)
     when (kind) {
         ButtonKind.Filled -> Button(onClick = click, shapes = shapes, modifier = sized, enabled = enabled) { Text(text) }
+
         ButtonKind.Tonal -> FilledTonalButton(onClick = click, shapes = shapes, modifier = sized, enabled = enabled) { Text(text) }
-        ButtonKind.Outlined -> OutlinedButton(onClick = click, shapes = shapes, modifier = sized, enabled = enabled) { Text(text) }
+
+        // A solid card fill, so the ledger's lines never show through the button (Amogh's phone test, task 32c).
+        ButtonKind.Outlined ->
+            OutlinedButton(onClick = click, shapes = shapes, modifier = sized, enabled = enabled, colors = outlinedOnPaper()) { Text(text) }
+
         ButtonKind.Text -> TextButton(onClick = click, shapes = shapes, modifier = sized, enabled = enabled) { Text(text) }
     }
 }
@@ -51,3 +57,15 @@ fun StockbridgeButton(
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 val StepperShapes: androidx.compose.material3.IconButtonShapes
     get() = androidx.compose.material3.IconButtonShapes(StockbridgeShapeTokens.button, StockbridgeShapeTokens.buttonPressed)
+
+/** An outlined button on the ledger page: the theme's card fill and ink, faded when disabled. */
+@Composable
+private fun outlinedOnPaper() = ButtonDefaults.outlinedButtonColors(
+    containerColor = StockbridgeTheme.colors.card,
+    contentColor = StockbridgeTheme.colors.ink,
+    disabledContainerColor = StockbridgeTheme.colors.card.copy(alpha = DISABLED_FILL_ALPHA),
+    disabledContentColor = StockbridgeTheme.colors.ink.copy(alpha = DISABLED_CONTENT_ALPHA)
+)
+
+private const val DISABLED_FILL_ALPHA = 0.6f
+private const val DISABLED_CONTENT_ALPHA = 0.38f
