@@ -146,12 +146,12 @@ constructor(
     /**
      * Told by the screen as it comes and goes. This ViewModel outlives its screen: in the Counter tab it stays while
      * Auto is on, and a payment it took then would sit on the next Manual bill.
-     * - Hidden: a payment waiting on an empty bill is let go. A bill with items keeps its payment, unless the counter
-     *   bills it meanwhile. When [toAuto] (the owner switched this tab to Auto), a late alert is let go as well, so the
-     *   counter's "Add items" can open it in its own Manual.
-     * - Shown again: whatever is still open is offered, as when Manual first opens.
+     * - Hidden: a payment waiting on an empty bill is let go, and so is a late alert, so the counter's "Add items" can
+     *   open it in its own Manual. A bill with items keeps a waiting payment, unless the counter bills it meanwhile.
+     * - Shown again: whatever is still open is offered, as when Manual first opens. A late alert nobody else took comes
+     *   back to this bill.
      */
-    fun shown(on: Boolean, toAuto: Boolean = false) {
+    fun shown(on: Boolean) {
         if (shown == on) return
         shown = on
         if (on) {
@@ -161,7 +161,7 @@ constructor(
             // One mic owner: Manual's "Say items" never stays open behind another screen or Auto.
             mic.close()
             changePayment { d -> d.payment.takeUnless { it is ManualPayment.Waiting && d.isEmpty } }
-            if (toAuto) releaseLate()
+            releaseLate()
         }
     }
 

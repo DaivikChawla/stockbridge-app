@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -168,9 +169,10 @@ fun ListenButton(text: String, modifier: Modifier = Modifier) {
 fun SpeakOnce(text: String, onSpoken: (String) -> Unit = {}) {
     val (speaker, ready) = rememberSpeaker()
     val tag = languageTag()
+    val told by rememberUpdatedState(onSpoken)
     LaunchedEffect(text, ready) {
         if (ready) {
-            onSpoken(text)
+            told(text)
             speaker.speak(text, tag)
         }
     }

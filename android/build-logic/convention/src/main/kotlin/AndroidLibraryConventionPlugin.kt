@@ -10,6 +10,7 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
         with(target) {
             pluginManager.apply("com.android.library")
             extensions.configure<LibraryExtension> { configureLibrary(this) }
+            configureUnitTests()
             dependencies {
                 add("testImplementation", libs.lib("junit"))
                 add("testImplementation", libs.lib("kotlinx-coroutines-test"))

@@ -160,8 +160,9 @@ class SarvamSpeechEngine(
                             // The socket broke under a frame, or the mic failed. This job belongs to the socket, so
                             // an exception left here would end the app, not the engine (issue #56).
                         }
-                        // No more audio: close the socket, so the reader below ends and the counter hands over.
-                        this@webSocket.close()
+                        // No more audio: close the socket, so the reader below ends and the counter hands over. A socket
+                        // that is already broken can't be closed politely: that is fine, the reader ends either way.
+                        runCatching { this@webSocket.close() }
                     }
                 var lastFinal: String? = null
                 for (frame in incoming) {

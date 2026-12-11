@@ -103,9 +103,12 @@ interface CounterActions {
     fun onSpoken(question: String) = Unit
 }
 
-/** A bill that will never be sent: the owner is told on the Counter until they have seen it in Bills. */
+/**
+ * A bill that will never be sent and kept its items: the owner is told on the Counter until they have seen it in
+ * Bills. Rows refused before task 32b kept nothing, so there is nothing to show for them.
+ */
 private fun isRefusedBill(row: OutboxEntity) =
-    row.kind == OutboxKind.Sale && (row.state == OutboxState.Failed || row.state == OutboxState.Rejected)
+    row.kind == OutboxKind.Sale && (row.state == OutboxState.Failed || row.state == OutboxState.Rejected) && row.bodyJson.isNotBlank()
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel

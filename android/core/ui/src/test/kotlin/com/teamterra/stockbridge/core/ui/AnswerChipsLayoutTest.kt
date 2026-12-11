@@ -32,7 +32,7 @@ class AnswerChipsLayoutTest {
                 StockbridgeTheme { AnswerChips(listOf(label), selected = null, onSelect = {}) }
             }
         }
-        val node = compose.onNodeWithTag("answer-0").fetchSemanticsNode()
+        val node = compose.onNodeWithTag("answer-0", useUnmergedTree = true).fetchSemanticsNode()
         val layouts = mutableListOf<TextLayoutResult>()
         node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
         val text = layouts.single()

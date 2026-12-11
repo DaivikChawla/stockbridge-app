@@ -43,9 +43,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -62,6 +62,8 @@ import org.robolectric.annotation.Config
  * take every payment Auto heard nothing for, and keep it for the next bill, whoever that was for.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+// runBlocking, not runTest: the repository's own loops run on the test's Main dispatcher, and runTest would drive them
+// on its clock. Nothing here needs virtual time.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ManualPaymentTest {
@@ -147,16 +149,16 @@ class ManualPaymentTest {
     private suspend fun ManualViewModel.payment() = ui.first().draft.payment
 
     @Test
-    fun onScreenItTakesAPaymentThatArrives() = runTest {
+    fun onScreenItTakesAPaymentThatArrives() = runBlocking {
         val vm = manual()
         repo.dispatch(waiting)
         assertEquals("pay-1", (vm.payment() as ManualPayment.Waiting).paymentId)
     }
 
     @Test
-    fun behindAutoItTakesNothing() = runTest {
+    fun behindAutoItTakesNothing() = runBlocking {
         val vm = manual()
-        vm.shown(false, toAuto = true)
+        vm.shown(false)
         repo.dispatch(waiting)
         assertNull(vm.payment())
         // Back in Manual with the payment still open: offered now, as when Manual first opens.
@@ -165,9 +167,9 @@ class ManualPaymentTest {
     }
 
     @Test
-    fun aPaymentAutoBilledIsNotOfferedAgain() = runTest {
+    fun aPaymentAutoBilledIsNotOfferedAgain() = runBlocking {
         val vm = manual()
-        vm.shown(false, toAuto = true)
+        vm.shown(false)
         repo.dispatch(waiting)
         repo.dispatch(CounterEvent.PaymentPosted(view(), payment("saved", sale("saved", lines = Samples.savedLines))))
         vm.shown(true)
@@ -175,11 +177,11 @@ class ManualPaymentTest {
     }
 
     @Test
-    fun aBillWithItemsKeepsItsPaymentUnlessAutoBillsIt() = runTest {
+    fun aBillWithItemsKeepsItsPaymentUnlessAutoBillsIt() = runBlocking {
         val vm = manual()
         repo.dispatch(waiting)
         vm.tap("parle_g_10")
-        vm.shown(false, toAuto = true)
+        vm.shown(false)
         assertEquals("pay-1", (vm.payment() as ManualPayment.Waiting).paymentId)
         repo.dispatch(CounterEvent.PaymentPosted(view(), payment("saved", sale("saved", lines = Samples.savedLines))))
         assertNull(vm.payment())
@@ -187,19 +189,19 @@ class ManualPaymentTest {
     }
 
     @Test
-    fun anEmptyBillLetsItsPaymentGoWhenHidden() = runTest {
+    fun anEmptyBillLetsItsPaymentGoWhenHidden() = runBlocking {
         val vm = manual()
         repo.dispatch(waiting)
-        vm.shown(false, toAuto = true)
+        vm.shown(false)
         assertNull(vm.payment())
     }
 
     @Test
-    fun aLateAlertGoesBackToTheCounterForItsOwnManual() = runTest {
+    fun aLateAlertGoesBackToTheCounterForItsOwnManual() = runBlocking {
         val hidden = manual()
         repo.dispatch(CounterEvent.HandedToManual(late))
         assertEquals(late, hidden.payment())
-        hidden.shown(false, toAuto = true)
+        hidden.shown(false)
         assertNull(hidden.payment())
         // "Add items" on the counter opens another Manual: it must get the alert, not an empty bill.
         assertEquals(late, manual().payment())
@@ -207,7 +209,7 @@ class ManualPaymentTest {
     }
 
     @Test
-    fun aBillBeingClosedAsCashLeavesALateAlertForTheNextBill() = runTest {
+    fun aBillBeingClosedAsCashLeavesALateAlertForTheNextBill() = runBlocking {
         val vm = manual()
         vm.askCash()
         repo.dispatch(CounterEvent.HandedToManual(late))
@@ -217,7 +219,7 @@ class ManualPaymentTest {
     }
 
     @Test
-    fun backToTheItemsTheBillTakesTheAlert() = runTest {
+    fun backToTheItemsTheBillTakesTheAlert() = runBlocking {
         val vm = manual()
         vm.askCash()
         repo.dispatch(CounterEvent.HandedToManual(late))
@@ -226,12 +228,12 @@ class ManualPaymentTest {
     }
 
     @Test
-    fun anotherScreenInFrontDoesNotTakeTheLateAlertAway() = runTest {
+    fun aLateAlertComesBackWhenItsManualShowsAgain() = runBlocking {
         val vm = manual()
         repo.dispatch(CounterEvent.HandedToManual(late))
-        vm.shown(false, toAuto = false)
-        assertEquals(late, vm.payment())
+        vm.tap("parle_g_10")
+        vm.shown(false)
         vm.shown(true)
-        assertEquals(late, vm.payment())
+        assertEquals("nobody else took it", late, vm.payment())
     }
 }

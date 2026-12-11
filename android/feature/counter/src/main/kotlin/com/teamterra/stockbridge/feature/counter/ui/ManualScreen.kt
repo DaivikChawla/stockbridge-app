@@ -68,7 +68,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.teamterra.stockbridge.core.designsystem.R as DsR
@@ -114,10 +113,7 @@ fun ManualRoute(
     val ui by vm.ui.collectAsStateWithLifecycle()
     LifecycleStartEffect(vm) {
         vm.shown(true)
-        onStopOrDispose {
-            // Gone while its tab is still on screen: the owner switched to Auto. Otherwise another screen is in front.
-            vm.shown(false, toAuto = onBack == null && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
-        }
+        onStopOrDispose { vm.shown(false) }
     }
     ManualContent(ui, vm, onBack, openBill, header, footer)
 }

@@ -166,7 +166,7 @@ class CounterReducerTest {
         val s = reduce(fold(asked("phonepe-a")), CounterEvent.PaymentPosted(view(), payment("waiting")))
         assertTrue(s.unverified!!.late)
         // An answer still on its way for a payment made before this alert doesn't overtake it.
-        val earlier = reduce(fold(asked("phonepe-b", at = 9_000)), CounterEvent.PaymentPosted(view(), payment("waiting")))
+        val earlier = reduce(fold(asked("phonepe-b", at = 2_000_000)), CounterEvent.PaymentPosted(view(), payment("waiting")))
         assertFalse(earlier.unverified!!.late)
     }
 

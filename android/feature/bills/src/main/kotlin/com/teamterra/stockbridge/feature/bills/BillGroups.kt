@@ -94,7 +94,10 @@ fun rowOf(entry: OutboxEntity): BillRow? {
         status = if (entry.state == OutboxState.Pending) BillStatus.Waiting else BillStatus.CouldNotSend,
         source = body?.paymentSource ?: "cash",
         simulated = body?.paymentSource == "simulated_upi",
-        refused = RefusedBill(entry.id, entry.lastErrorCode == "payment_used").takeIf { entry.state != OutboxState.Pending }
+        refused = RefusedBill(entry.id, entry.lastErrorCode == "payment_used").takeIf {
+            entry.state != OutboxState.Pending &&
+                entry.bodyJson.isNotBlank()
+        }
     )
 }
 
