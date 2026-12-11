@@ -158,7 +158,7 @@
     <string name="reschedule_question_no_day">Move them to the next van?</string>
     <string name="reschedule_missed">Missed van</string>
     <string name="reschedule_new">New van</string>
-    <string name="reschedule_both">The day changes only when both shops say yes. If you say no, the office decides.</string>
+    <string name="reschedule_both">The day changes only when both shops say yes. If you say no, packs not yet picked up are planned again after that van day. Packs already in the van are for the office to decide.</string>
     <string name="reschedule_yes">Yes, move them</string>
     <string name="reschedule_no">No</string>
     <string name="reschedule_stamp_yes">Moved</string>

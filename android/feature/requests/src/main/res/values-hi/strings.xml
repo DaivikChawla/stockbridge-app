@@ -158,7 +158,7 @@
     <string name="reschedule_question_no_day">इन्हें अगली वैन में भेजें?</string>
     <string name="reschedule_missed">छूटी वैन</string>
     <string name="reschedule_new">नई वैन</string>
-    <string name="reschedule_both">दिन तभी बदलेगा जब दोनों दुकानें हाँ कहें। आप ना कहें तो ऑफ़िस तय करेगा।</string>
+    <string name="reschedule_both">दिन तभी बदलेगा जब दोनों दुकानें हाँ कहें। आप ना कहें तो जो पैक अभी उठाए नहीं गए, वे उस वैन के दिन के बाद फिर से प्लान होंगे। जो पैक वैन में हैं, उनका फ़ैसला ऑफ़िस करेगा।</string>
     <string name="reschedule_yes">हाँ, भेज दें</string>
     <string name="reschedule_no">नहीं</string>
     <string name="reschedule_stamp_yes">बदला</string>
