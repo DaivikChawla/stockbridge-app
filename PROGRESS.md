@@ -16,7 +16,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
-## 2026-12-11 23:50 · p32a QA and performance, backend and web · Daivik's Mac (Claude Code, autopilot runner)
+## 2026-12-12 01:30 · p32a QA and performance, backend and web · Daivik's Mac (Claude Code, autopilot runner)
 **Branch / PR:** p32-qa-backend-web · #79
 **Done:**
 - **Reviews** of backend, web and android; every backend and web finding checked in the code: `docs/reviews/2026-12-10-qa-decision.md` (fixed, listed, and six Android findings for the A track).
@@ -25,9 +25,10 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - **`docs/PERF.md`:** local timings of every endpoint, two runs; script `backend/evals/perf_local.py`.
 - **Production build** with `BACKEND_URL` and `NEXT_PUBLIC_WS_URL` as in DEPLOY.md section 3: sign-in, live socket, SSE fallback and all Playwright specs but p26 ran against it.
 - **CI:** new `e2e` workflow: the dashboard's agent run on a throwaway Postgres.
-**Not done / next step:** Parv: Android findings A1 to A4 first (A2 is consent, A3 money), the device checks, release builds, the freeze tag. `p26.spec.ts` needs a day worked on by the delivery app, so it was not run.
-**Decisions:** none new. No migration, no contract change.
-**Gates:** backend ruff ✓, pytest 414 ✓ (throwaway Postgres) · evals offline run ✓ · contract ✓ · web lint, typecheck, test 58, build ✓ · Playwright 25/25 on the production build ✓ · CI ✓ · android: not touched, not run · reviewed by agy ✓ and a fresh reviewer agent ✓ (codex out of quota until 12 Dec, 02:48): `docs/reviews/2026-12-11-p32a-pr-decision.md`
+- **After the coordinator's review (ADR-038):** an approved move that never left (a No or no answer about its new van day, or no report) is cancelled by the worker's sweep once its van day is over, so its units are at risk again and a recovery run plans them. Goods in the van, open questions and today's unanswered counts are never touched; a real route frees stock between 8 am and 9 pm. A fresh reviewer's round on that fix: a refused yes is never reused, stock freed during an open run is planned when it ends, an old count holds nothing. `tests/test_never_left.py` (12 tests, each guard broken on purpose once). Also: delivery warns when the plan can't be re-read; a model "no items" with rule lines is not a fallback.
+**Not done / next step:** task 32b (`p32b-android-fixes`, Daivik's Mac) takes Android findings A1 to A6; then the S24 checks, release builds and the freeze tag. Listed in ADR-038: a No to a new day is not remembered; the sweep has no index of its own. `p26.spec.ts` needs a day worked on by the delivery app, so it was not run.
+**Decisions:** ADR-038. No migration, no contract change.
+**Gates:** backend ruff ✓, pytest 427 ✓ (throwaway Postgres) · evals offline run ✓ · contract ✓ · web lint, typecheck, test 58, build ✓ · Playwright 26/26 on the production build ✓ · CI ✓ · android: not touched, not run · reviewed by agy ✓ and two fresh reviewer agents ✓ (codex out of quota until 12 Dec, 02:48): `docs/reviews/2026-12-11-p32a-pr-decision.md`
 **Blockers / questions for Daivik:** HUMAN: choose `DEMO_OTP` for the deploy. The sign-in page prints 123456 (DEPLOY.md section 3).
 
 ---
