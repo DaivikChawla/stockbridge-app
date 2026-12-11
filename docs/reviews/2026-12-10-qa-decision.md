@@ -8,13 +8,13 @@ Android half of task 32. States: **fixed** (with a test), **listed** (real, not 
 ## Backend
 | # | Finding | Severity | State |
 |---|---|---|---|
-| B1 | A demo-panel bill leaves the customer's heard words in the counter pool, so the next customer's payment gets the wrong question (fallback at 0:20 breaks 0:38) | major | verifying |
-| B2 | Units already reserved for an approved move are still counted at risk; the KPI is too high and the next cycle over-asks | major | verifying |
-| B3 | Once the wall clock passes the pinned van day, every new request is born expired and the agent can't finish a cycle (a default reset today breaks on 15 Dec) | major | verifying |
-| B4 | The accountant can read shops' selling rates through reorder lines (`reason`, `days_of_cover`) | major (minimal data) | verifying |
-| B5 | Counter chatter the language model correctly reads as "no items" is recorded as "the language model didn't answer" | minor, visible | verifying |
-| B6 | A same-key retry that waited on the route lock can answer 500 (ORM user expired by the rollback) | minor | verifying |
-| B7 | With the day pinned ahead, the weekly report misses live bills, and seeded bills sort above a live one | minor | verifying |
+| B1 | A demo-panel bill leaves the customer's heard words in the counter pool, so the next customer's payment gets the wrong question (fallback at 0:20 breaks 0:38) | major | **fixed**: a demo line takes the pooled words with it, unless its bill is flagged (`test_a_demo_line_takes_the_words_it_stands_in_for`). Listed: after the owner edits a flagged Auto bill, its words stay up to 2 minutes; the worst case is one confirm question, never a silent save |
+| B2 | Units already reserved for an approved move are still counted at risk; the KPI is too high and the next cycle over-asks | major | **fixed**: `RouteTwin.at_risk_units` = unsold minus reserved, used by the agent, the dashboard and the Stock tab (`test_approved_stock_is_not_at_risk_again`, `test_the_shops_own_sales_cover_what_a_move_leaves_behind`). The story numbers are unchanged |
+| B3 | Once the wall clock passes the pinned van day, every new request is born expired and the agent can't finish a cycle (a default reset today breaks on 15 Dec) | major | **fixed**: `answer_by` gives 12 hours when the van day has already begun on the real clock; nothing changes otherwise (`test_offers_stay_open_when_the_clock_is_past_the_pinned_van_day`) |
+| B4 | The accountant can read shops' selling rates through reorder lines (`reason`, `days_of_cover`) | major (minimal data) | **fixed**: the accountant still sees the orders and their money; `reason` is empty and `days_of_cover` null for that role (`test_reorder_suggestion_respects_budget_and_owner_sends_it`). No contract change |
+| B5 | Counter chatter the language model correctly reads as "no items" is recorded as "the language model didn't answer" | minor, visible | **fixed**: model "no items" plus rules "no items" is an answer, not a fallback. The rules still catch an order the model missed (`test_chatter_the_model_reads_as_no_items_is_not_a_fallback`) |
+| B6 | A same-key retry that waited on the route lock can answer 500 (ORM user expired by the rollback) | minor | **fixed**: reproduced as a real 500 on the owner's answer; also guarded on khata (`test_a_retry_that_waits_on_the_lock_gets_the_stored_answer_not_a_500`) |
+| B7 | With the day pinned ahead, the weekly report misses live bills, and seeded bills sort above a live one | minor | **listed**: only when the day is pinned away from the real date. Record the video with a plain reset (today), and reset on 27 Dec itself |
 
 ## Web
 | # | Finding | Severity | State |

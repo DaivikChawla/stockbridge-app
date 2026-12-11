@@ -282,7 +282,11 @@ async def consume(session: AsyncSession, rows: list[CounterLine], res: checksum.
     """Put the lines this bill uses on it. A flagged bill takes none: they stay for the next payment."""
     if sale.status == "flagged":
         return
-    used = [rows[i] for i in res.used] if res.used is not None else rows
+    await put_on_bill(session, [rows[i] for i in res.used] if res.used is not None else rows, sale)
+
+
+async def put_on_bill(session: AsyncSession, used: list[CounterLine], sale: Sale) -> None:
+    """These lines are on this bill, so no later payment sees them; a session with none left is closed."""
     for r in used:
         r.sale_id = sale.id
         session.add(r)

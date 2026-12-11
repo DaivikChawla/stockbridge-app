@@ -204,3 +204,11 @@ def test_upi_non_credits_never_close_a_bill(package, title, text):
 def test_upi_reference_is_read():
     assert upi.parse("Rahul K paid you ₹38.00 UPI Ref No 432112345678",
                      "com.google.android.apps.nbu.paisa.user").ref == "432112345678"
+
+
+def test_chatter_the_model_reads_as_no_items_is_not_a_fallback(fake_llm):
+    fake_llm({"lines": []})
+    assert capture.parse("no typing the payment is the checksum", catalogue=CAT) == ([], "llm")
+    # The rules still catch an order the model missed.
+    lines, parser = capture.parse("ek namak", catalogue=CAT)
+    assert parser == "rules" and got(lines) == {("tata_salt_1kg",): 1}

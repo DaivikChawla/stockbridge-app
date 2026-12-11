@@ -255,9 +255,10 @@ async def _request_documents(session: AsyncSession, rows: Sequence[AskRow]) -> d
     return out
 
 
-async def _masked_replay(p: Principal, resp: Response) -> Response:
-    """A stored request reply as a shop viewer may see it: another shop's lot id becomes the stand-in (task 24b)."""
-    if p.role not in SHOP_ROLES or not isinstance(resp, JSONResponse):
+async def _masked_replay(p: Principal, role: Role, resp: Response) -> Response:
+    """A stored request reply as a shop viewer may see it: another shop's lot id becomes the stand-in (task 24b).
+    `role` is read before the write: the rollback before a replay expires `p.user`, and it can't be read after."""
+    if role not in SHOP_ROLES or not isinstance(resp, JSONResponse):
         return resp
     body = json.loads(bytes(resp.body))
     if not isinstance(body, dict) or not {"id", "lot_id", "shop_id"} <= body.keys():
@@ -367,10 +368,11 @@ async def answer(request_id: uuid.UUID, body: AnswerCreate, request: Request, id
                  p: Principal = Depends(principal)) -> RequestOut:
     """Approve (accepted_qty = qty), Only N, or Decline (0). Only the asked shop's owner answers. 409
     `request_closed` when the request was cancelled, expired or superseded meanwhile."""
+    role = p.role
     try:
         return await _answer(request_id, body, request, idempotency_key, p)
     except IdempotentReplay as replay:  # a stored reply is masked too, even one saved before task 24b
-        raise IdempotentReplay(await _masked_replay(p, replay.response)) from None
+        raise IdempotentReplay(await _masked_replay(p, role, replay.response)) from None
 
 
 async def _answer(request_id: uuid.UUID, body: AnswerCreate, request: Request, idempotency_key: IdempotencyKey,

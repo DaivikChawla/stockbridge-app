@@ -321,6 +321,13 @@ def item_of(twin: RouteTwin, lot_id: uuid.UUID) -> str:
     return lot.item_id if lot else ""
 
 
+def answer_by(van: date, now: datetime) -> datetime:
+    """When an offer closes: the start of its van day. A demo route's day is pinned, so the real clock can already be
+    past that; then the owners get 12 hours, never an offer that is born expired."""
+    closes = ist_midnight(van)
+    return closes if closes > now else now + timedelta(hours=12)
+
+
 def solve(pi: PlanInput) -> tuple[list[PlannedMove], int, str]:
     t = time.perf_counter()
     moves, _ = plan(pi.twin, excluded=pi.excluded, caps=pi.caps, lots=pi.lots)
@@ -359,7 +366,7 @@ async def run_round(ctx: Ctx, cycle: AgentCycle, pre: tuple[PlanInput, list[Plan
     s.add(prop)
     await s.flush()
     van = next_visit(ctx.route.visit_days, ctx.today, twin.policy.lead_days)
-    expires = ist_midnight(van)
+    expires = answer_by(van, ctx.now)
     ctx.step(cycle, "plan", f"Round {rnd}: {len(moves)} moves planned in {ms} ms ({'OR-Tools CP-SAT' if solver == 'cp_sat' else 'greedy'}"
                             "), inside each shop's weekly budget and selling speed, none expiring on the next shelf.",
              rnd, solve_ms=ms, solver=solver, moves=[m.to_dict() for m in moves])
@@ -1221,7 +1228,7 @@ async def ask_reschedule(ctx: Ctx, cycle: AgentCycle, m: Move, label: str, from_
         r = Request(distributor_id=m.distributor_id, proposal_id=m.proposal_id, move_id=m.id, lot_id=m.lot_id,
                     shop_id=shop_id, kind="reschedule", qty=m.approved_qty, unit_price_paise=0,
                     message_key=RESCHEDULE_KEY, message_params=dict(params), lot_version=lot.version if lot else 0,
-                    expires_at=ist_midnight(to_day), status="pending")
+                    expires_at=answer_by(to_day, ctx.now), status="pending")
         ctx.session.add(r)
         await ask(ctx, cycle, r, await ctx.shop_name(shop_id), text, mem, None)
 
