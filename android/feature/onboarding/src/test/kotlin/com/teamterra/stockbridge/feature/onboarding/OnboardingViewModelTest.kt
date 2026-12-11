@@ -51,6 +51,29 @@ class OnboardingViewModelTest {
         assertEquals("hi", v.state.value.chosenLanguage)
     }
 
+    /** Amogh's phone test: there was no way back from sign-in to the language (task 32b). */
+    @Test
+    fun `back from the phone number goes to the language and nowhere else`() {
+        val v = vm(FakeSessions(ApiResult.Ok(owner)), store = FakeStore(OnboardingPrefs()))
+        v.backToLanguage()
+        assertEquals("only from sign-in", Step.Language, v.state.value.step)
+        v.chooseLanguage("en")
+        assertEquals(Step.SignIn, v.state.value.step)
+        v.backToLanguage()
+        assertEquals(Step.Language, v.state.value.step)
+        v.chooseLanguage("hi")
+        assertEquals(Step.SignIn, v.state.value.step)
+        assertEquals("hi", v.state.value.chosenLanguage)
+    }
+
+    @Test
+    fun `back never leaves a page whose answer is saved`() {
+        val v = vm(signedIn(owner))
+        val before = v.state.value.step
+        v.backToLanguage()
+        assertEquals(before, v.state.value.step)
+    }
+
     @Test
     fun `an owner with every consent live goes straight to the shop`() {
         val v = vm(signedIn(owner), FakeConsents(live(*ConsentOrder.toTypedArray())))

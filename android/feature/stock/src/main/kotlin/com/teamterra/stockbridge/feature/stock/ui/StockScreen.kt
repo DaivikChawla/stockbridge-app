@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -110,8 +111,10 @@ fun StockContent(
                     DsR.drawable.sb_ic_inventory_2
                 )
 
-            else ->
-                LazyColumn(Modifier.fillMaxSize()) {
+            // The header stays; the list scrolls on a sheet of its own, so its lines move with the rows.
+            else -> {
+                val list = rememberLazyListState()
+                LazyColumn(Modifier.fillMaxSize().ledgerPaper(list), state = list) {
                     if (ui.state.stale) item { SavedCopy(ui.state.savedAt, onRetry) }
                     ui.needsYou?.let { n -> item { NeedsYou(n, openOffer) } }
                     item { Filters(ui.filter, onFilter) }
@@ -143,6 +146,7 @@ fun StockContent(
                         }
                     }
                 }
+            }
         }
     }
 }

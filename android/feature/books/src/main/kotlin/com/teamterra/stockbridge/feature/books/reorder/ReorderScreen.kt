@@ -6,12 +6,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -95,7 +98,8 @@ fun ReorderScreen(ui: ReorderUi, actions: ReorderActions, onBack: () -> Unit) {
     val title =
         ui.vanDay?.let { stringResource(R.string.books_reorder_title, dayLabel(it)) } ?: stringResource(R.string.books_reorder_title_plain)
     Scaffold(topBar = { SbTopBar(title, onBack = onBack) }) { padding ->
-        Column(Modifier.padding(padding).ledgerPaper()) {
+        val list = rememberLazyListState()
+        Column(Modifier.padding(padding).fillMaxSize().ledgerPaper(list)) {
             val order = ui.order
             when {
                 ui.load == ReorderLoad.OwnerOnly ->
@@ -124,7 +128,7 @@ fun ReorderScreen(ui: ReorderUi, actions: ReorderActions, onBack: () -> Unit) {
                         Modifier.padding(spacing.gutter)
                     )
 
-                else -> OrderPage(ui, order, actions)
+                else -> OrderPage(ui, order, actions, list)
             }
         }
     }
@@ -148,9 +152,10 @@ fun ReorderScreen(ui: ReorderUi, actions: ReorderActions, onBack: () -> Unit) {
 }
 
 @Composable
-private fun OrderPage(ui: ReorderUi, order: Order, actions: ReorderActions) {
+private fun OrderPage(ui: ReorderUi, order: Order, actions: ReorderActions, list: LazyListState) {
     val spacing = StockbridgeTheme.spacing
     LazyColumn(
+        state = list,
         contentPadding = PaddingValues(start = spacing.xxl, end = spacing.gutter, top = spacing.l, bottom = spacing.xxl),
         verticalArrangement = Arrangement.spacedBy(spacing.m)
     ) {

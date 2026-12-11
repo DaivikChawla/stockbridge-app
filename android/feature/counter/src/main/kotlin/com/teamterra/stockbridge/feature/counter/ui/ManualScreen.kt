@@ -132,13 +132,14 @@ fun ManualContent(
     footer: @Composable () -> Unit = {}
 ) {
     val spacing = StockbridgeTheme.spacing
-    Column(Modifier.fillMaxSize().ledgerPaper()) {
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxSize().ledgerPaper(scroll)) {
         if (onBack != null) SbTopBar(stringResource(R.string.manual_title), onBack = onBack)
         Column(
             Modifier
                 .fillMaxSize()
                 .then(if (onBack == null) Modifier.statusBarsPadding() else Modifier)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.m, bottom = spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(spacing.l)
         ) {

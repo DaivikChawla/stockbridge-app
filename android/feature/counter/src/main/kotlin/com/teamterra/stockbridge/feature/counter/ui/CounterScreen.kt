@@ -256,12 +256,13 @@ data class ListenControls(
 @Composable
 fun CounterContent(ui: CounterUi, gates: Gates, controls: ListenControls, actions: CounterActions, nav: CounterNav) {
     val spacing = StockbridgeTheme.spacing
+    val scroll = rememberScrollState()
     Column(
         Modifier
             .fillMaxSize()
-            .ledgerPaper()
+            .ledgerPaper(scroll)
             .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.m, bottom = spacing.xxl),
         verticalArrangement = Arrangement.spacedBy(spacing.l)
     ) {
