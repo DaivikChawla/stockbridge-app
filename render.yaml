@@ -1,0 +1,63 @@
+# Render Blueprint for the Stockbridge API: the FALLBACK host if Azure is unavailable (ADR-039, docs/DEPLOY.md §2b).
+# Azure App Service stays the decided host (docs/DEPLOY.md §2). The database stays on Supabase (Mumbai); the dashboard
+# stays on Vercel.
+#
+# - One free web service built from backend/Dockerfile. The image CMD already runs ONE Uvicorn worker on ${PORT}
+#   (Render sets PORT=10000 at run time), so the agent worker, its sweep, the housekeeping loop, the push dispatcher,
+#   the route locks and the live sockets all share one process (ADR-010). No dockerCommand override, on purpose.
+# - Migrations never run on start: the CMD has no alembic, the app doesn't migrate in its lifespan, and there is no
+#   preDeployCommand (paid plans only anyway). The shared Supabase is migrated by hand (docs/DEPLOY.md §1).
+#   /v1/readyz is 503 until the database is at the code's Alembic head, so a deploy ahead of the database never goes live.
+# - No values here. Every variable is `sync: false`: Render asks for it once, when the Blueprint is first created,
+#   and ignores it on later syncs. A variable left blank takes the code's default (app/config.py).
+services:
+  - type: web
+    name: stockbridge-api
+    runtime: docker
+    plan: free
+    region: singapore            # the closest region to India Render offers; can't be changed after creation
+    dockerContext: ./backend     # so backend/.dockerignore applies
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /v1/readyz
+    # Deploys only by hand (Manual Deploy), never on a merge: Render starts the new instance before it stops the old one,
+    # and for that overlap two processes each hold their own in-memory event hub and agent worker (ADR-010), so a live
+    # client can miss an update. Deploy outside the demo, then reload the dashboard and the phones (DEPLOY.md §2b).
+    autoDeployTrigger: off
+    envVars:
+      # Required
+      - key: DATABASE_URL        # Supabase session pooler URL, port 5432
+        sync: false
+      - key: JWT_SECRET          # 48 random characters
+        sync: false
+      # Demo server
+      - key: DEMO_MODE           # true
+        sync: false
+      - key: DEMO_OTP            # 123456 (Daivik's choice; the sign-in page prints it)
+        sync: false
+      - key: DEMO_RESET_ENABLED  # true on the demo server only
+        sync: false
+      # Optional keys: blank = the fallback named in docs/DEPLOY.md
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: STOCKBRIDGE_MODEL
+        sync: false
+      - key: LLM_TIMEOUT_S
+        sync: false
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: SARVAM_TTS_MODEL
+        sync: false
+      - key: SARVAM_TTS_SPEAKER
+        sync: false
+      - key: TTS_CACHE_DIR
+        sync: false
+      - key: LYZR_API_KEY
+        sync: false
+      - key: LYZR_AGENT_ID
+        sync: false
+      - key: LYZR_BASE_URL
+        sync: false
+      - key: FCM_CREDENTIALS_FILE  # /etc/secrets/firebase-adminsdk.json, only with push (a Render secret file)
+        sync: false
+      - key: SPEECH_CLIPS_DIR      # local speech eval only: leave blank
+        sync: false

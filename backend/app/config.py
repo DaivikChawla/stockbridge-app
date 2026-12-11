@@ -3,8 +3,9 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -55,6 +56,18 @@ class Settings(BaseSettings):
     tts_cache_dir: str = str(BACKEND / ".cache" / "tts")
     # Speech eval (prompt 17): local folder of the team-recorded clips (docs/field/recording_protocol.md).
     speech_clips_dir: str = ""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _blank_is_default(cls, data: Any) -> Any:
+        """A blank variable (a host that keeps an unfilled secret as "", like Render) takes the default when the default
+        isn't blank, so DEMO_MODE= or DEMO_OTP= neither crashes the start nor sets an empty code. A setting whose
+        default is blank keeps "" as before (perf_local blanks NVIDIA_API_KEY= on purpose)."""
+        if isinstance(data, dict):
+            fields = cls.model_fields
+            return {k: v for k, v in data.items()
+                    if not (v == "" and k in fields and fields[k].default not in ("", None))}
+        return data
 
     @property
     def sqlalchemy_url(self) -> str:
