@@ -16,6 +16,15 @@
           "design/brand/og.html"
         ],
         "createdAt": "2026-12-05T19:03:49.546Z"
+      },
+      {
+        "rule": "repeating-stripes-gradient",
+        "value": "*",
+        "files": [
+          "docs/submission/deck/deck.html"
+        ],
+        "createdAt": "2026-12-11T21:59:42.605Z",
+        "reason": "design v2 (ADR-021, FINAL_DIRECTION.md): the ledger's ruled lines are the paper-world ground, not decoration"
       }
     ]
   }
