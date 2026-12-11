@@ -8,6 +8,7 @@ import com.teamterra.stockbridge.feature.counter.Samples.view
 import com.teamterra.stockbridge.feature.counter.data.AlertTicket
 import com.teamterra.stockbridge.feature.counter.data.Chosen
 import com.teamterra.stockbridge.feature.counter.data.CounterEvent
+import com.teamterra.stockbridge.feature.counter.data.CounterProblem
 import com.teamterra.stockbridge.feature.counter.data.CounterRules
 import com.teamterra.stockbridge.feature.counter.data.CounterState
 import com.teamterra.stockbridge.feature.counter.data.HeardWords
@@ -233,20 +234,46 @@ class CounterReducerTest {
         assertTrue(s.toConfirm.isEmpty())
     }
 
-    @Test
-    fun aSecondYesWaitsRatherThanPushOutTheFirst() {
-        val ticket = AlertTicket("owner-1", "shop-1", "https://api.test")
+    private val ticket = AlertTicket("owner-1", "shop-1", "https://api.test")
 
-        fun late(hash: String) = ManualPayment.Late(24000, UpiApp.PhonePe, hash, 0, ticket)
-        val saved = CounterEvent.PaymentPosted(view(), payment("saved", sale("saved", lines = Samples.savedLines)))
-        var s = fold(saved, CounterEvent.HandedToManual(late("a")), CounterEvent.HandedToManual(late("b")))
-        assertEquals("over a finished bill too", "a", (s.outcome as Outcome.HandOff).payment.hash)
-        // The next customer's words start a new bill; what the owner still has to add stays.
-        s = reduce(s, words("two Parle-G", "u2"))
-        assertEquals("a", s.handoff?.hash)
+    private fun late(hash: String) = CounterEvent.HandedToManual(ManualPayment.Late(24000, UpiApp.PhonePe, hash, 0, ticket))
+
+    /** #80 review: a payment waiting for Manual is its own card. It never hides the next bill or question. */
+    @Test
+    fun aWaitingHandOffNeverHidesTheNextBill() {
+        val flagged = fold(late("a"), CounterEvent.PaymentPosted(view(), payment("flagged", sale("flagged"))))
+        assertTrue(flagged.outcome is Outcome.Mismatch)
+        assertEquals("a", flagged.handoff?.hash)
+        val question = sale("needs_answer", question = Samples.packQuestion)
+        assertTrue(fold(late("a"), CounterEvent.PaymentPosted(view(), payment("needs_answer", question))).outcome is Outcome.Ask)
+        assertTrue(fold(late("a"), asked("b")).outcome is Outcome.ConfirmPayment)
+        assertTrue(fold(late("a"), words("two Parle-G", "u2")).outcome is Outcome.Listening)
+    }
+
+    @Test
+    fun aSecondYesWaitsItsTurnOnTheCard() {
+        var s = fold(late("a"), late("b"), late("a"))
+        assertEquals(listOf("a", "b"), s.handoffs.map { it.hash })
+        assertTrue("never bounced back as a question", s.toConfirm.isEmpty())
         s = reduce(s, CounterEvent.HandoffDone("a"))
-        assertEquals("b", (s.outcome as Outcome.ConfirmPayment).payment.hash)
-        assertTrue(s.unverified!!.late)
+        assertEquals("b", s.handoff?.hash)
+    }
+
+    @Test
+    fun theCardLivesUntilManualSavesItOrTheOwnerDropsIt() {
+        var s = fold(late("a"))
+        // Customers come and go; the payment stays on its card.
+        s = reduce(s, CounterEvent.PaymentPosted(view(), payment("saved", sale("saved", lines = Samples.savedLines))))
+        s = reduce(s, words("two Parle-G", "u2"))
+        s = reduce(s, CounterEvent.NextCustomer)
+        assertEquals("a", s.handoff?.hash)
+        // A Manual bill took it and was abandoned by the owner's Next: dropped, and the owner is told.
+        s = reduce(s, CounterEvent.HandoffClaimed("a", "draft-1"))
+        s = reduce(s, CounterEvent.NextCustomer)
+        assertNull(s.handoff)
+        assertEquals(CounterProblem.LateDropped, s.problem)
+        // Another login never sees the last one's.
+        assertTrue(reduce(fold(late("c")), CounterEvent.ShopChanged("shop-1", "login-2")).handoffs.isEmpty())
     }
 
     @Test

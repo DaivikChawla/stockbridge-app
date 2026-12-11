@@ -26,6 +26,7 @@ import com.teamterra.stockbridge.feature.counter.data.CheckedAlert
 import com.teamterra.stockbridge.feature.counter.data.CounterApi
 import com.teamterra.stockbridge.feature.counter.data.CounterProblem
 import com.teamterra.stockbridge.feature.counter.data.CounterRepository
+import com.teamterra.stockbridge.feature.counter.data.CounterRules
 import com.teamterra.stockbridge.feature.counter.data.Gate
 import com.teamterra.stockbridge.feature.counter.data.ManualClose
 import com.teamterra.stockbridge.feature.counter.data.ManualDraft
@@ -377,8 +378,39 @@ class CounterRepositoryTest {
         repo.answerUnverified(true, "hash-one-one-one-one")
         runCurrent()
         assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" })
-        assertTrue(repo.state.value.outcome is Outcome.HandOff)
+        assertEquals("hash-one-one-one-one", repo.state.value.handoff?.hash)
         assertEquals("p1", repo.state.value.payment?.paymentId)
+    }
+
+    /** #80 review (money): offline, a payment that heard nothing in its 30 s goes to Manual, never lost or sent bare. */
+    @Test
+    fun anOfflinePaymentThatHeardNothingWaitsForItsItems() = runTest {
+        val repo = repository()
+        runCurrent()
+        offline = true
+        repo.onAlert(gpay, testScheduler.currentTime, "hash-uuuuuuuuuuuuuuuu", ticket)
+        runCurrent()
+        advanceTimeBy(CounterRules.WORDS_AFTER_PAYMENT_MS + 1_000)
+        runCurrent()
+        assertEquals("hash-uuuuuuuuuuuuuuuu", repo.state.value.handoff?.hash)
+        assertTrue("never queued as a bare payment", dao.rows.value.none { it.path.endsWith("/payments/notification") })
+        // Manual takes it as a late payment: saved with its own items, online, under this login.
+        assertEquals(31300L, repo.claimHandoff("draft-1")?.amountPaise)
+    }
+
+    @Test
+    fun anOfflinePaymentPairedWithItsWordsIsNotHandedOverToo() = runTest {
+        val repo = repository()
+        runCurrent()
+        offline = true
+        repo.onFinal("one Bournvita, one Tata salt, forty rupees of biscuits", "dv-1")
+        runCurrent()
+        repo.onAlert(gpay, testScheduler.currentTime, "hash-vvvvvvvvvvvvvvvv", ticket)
+        runCurrent()
+        advanceTimeBy(CounterRules.WORDS_AFTER_PAYMENT_MS + 1_000)
+        runCurrent()
+        assertEquals(1, dao.rows.value.size)
+        assertNull(repo.state.value.handoff)
     }
 
     /** Task 32b: the phone reads its question aloud while Auto listens (beat F2). */
@@ -567,7 +599,7 @@ class CounterRepositoryTest {
         runCurrent()
         // Task 21: a late alert is never posted as a payment (the server would match it on arrival); Manual takes it.
         assertTrue(requests.none { it.url.encodedPath == "/v1/payments/notification" })
-        assertTrue(repo.state.value.outcome is Outcome.HandOff)
+        assertEquals("hash-llllllllllllllll", repo.state.value.handoff?.hash)
         assertNull("a late alert is never offered as an ordinary payment", repo.paymentForManual())
         assertTrue(repo.claimHandoff("draft-1") is ManualPayment.Late)
     }

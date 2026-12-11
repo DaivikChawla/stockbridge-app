@@ -56,7 +56,13 @@ class HoldToTalkEngine(private val context: Context, private val languageTag: St
                 SpeechRecognizer.createSpeechRecognizer(context)
             }
         active = recognizer
-        released = false
+        // One engine per press: a finger lifted before the recognizer started is never undone here.
+        if (released) {
+            active = null
+            recognizer.destroy()
+            close()
+            return@callbackFlow
+        }
         val intent =
             Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
