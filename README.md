@@ -17,7 +17,7 @@ A kirana's phone hears the order at the counter, and the UPI payment checks it: 
 | Shop app (Android APK) | `<SHOP_APK_URL>` |
 | Delivery app (Android APK) | `<DELIVERY_APK_URL>` |
 | Deck (PDF, 12 slides) | [`docs/submission/stockbridge-deck.pdf`](docs/submission/stockbridge-deck.pdf) |
-| Code | This repository is private. Access for judges is arranged on request. |
+| Code | `<PUBLIC_REPO_LINK>` (a clean public copy of this repository, made at submission) |
 
 **Where to look first:** the [agent cycle](#what-the-agent-does), the [results](#results) (every number says where it came from), the [guardrails](#guardrails) and the [simulated integrations](#simulated-integrations). All data is synthetic; nothing here is from a real shop.
 

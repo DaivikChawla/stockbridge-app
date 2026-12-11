@@ -8,7 +8,7 @@
 - [ ] The video is on YouTube (unlisted is fine: anyone with the link can watch it) and its link replaces `<YOUTUBE_URL>` in the README, the deck (slide 12, `docs/submission/deck/deck.html`) and field 11.
 - [ ] The dashboard is deployed and `<LIVE_DASHBOARD_URL>` is replaced in the README, the deck and field 10. Sign in on it once from a private window with Nanda Kumar, 9000000001, and the code the sign-in page shows.
 - [ ] The two APKs are uploaded somewhere a judge can open without a login (a Drive link set to "anyone with the link"), and `<SHOP_APK_URL>` and `<DELIVERY_APK_URL>` are replaced in the README and the deck. A release on a private GitHub repository is **not** reachable by judges.
-- [ ] Field 9 decided (options below) and `<REPO_LINK>` filled in.
+- [ ] The public copy made (`docs/submission/PUBLIC_REPO.md`) and `<PUBLIC_REPO_LINK>` filled in the README, the deck and field 9.
 - [ ] The deck rebuilt after the placeholders change (`docs/submission/deck/README.md`), and the PDF opened once to check.
 - [ ] Nothing anywhere points to `DaivikChawla/stockbridge` (the frozen Homingo repo) as this project's code.
 
@@ -61,33 +61,18 @@ Scale: the route is the unit of planning and locking, so routes never wait on ea
 ```
 
 ## 7. Did you talk to any MSME owners or users while building? What did you learn and how did it contribute? (NA if no)*
-**On record:** no conversations. The team decided on 26 Nov not to do field interviews (ADR-013 in `docs/DECISIONS.md`); `docs/field/` holds only the template for a chance conversation and the speech-clip script, and no notes. So paste version A.
-
-**Version A (paste this):**
 ```
-NA. We did not interview MSME owners in this round; the team decided early that the time window did not allow field visits. The problem rests on cited desk research instead: the distributors' federation (AICPDF) on uncollected expired stock and thin margins, and competitors' own pricing pages. Because of that, we label our price and market size as our estimates. Talking to kirana owners and one distributor in Patiala is our first step after this round.
+<TBD>
 ```
-
-**Version B (only if a real conversation happened that is not on record):** first write it up in `docs/field/notes/` from `docs/field/notes_template.md`, the same day you paste it. Then fill this in with only what was really said; never a statistic from one conversation.
-```
-Yes. We spoke to [who: role and shop type, no names unless they agreed] in [locality, city] on [date]. They told us [what they said, in their words]. This changed [the feature or decision it changed]. One conversation is not a study, so we treat it as a direction, not evidence.
-```
+Daivik writes this one. No interview content is drafted here.
 
 ## 8. Presentation upload (PPT/PDF)
 Upload `docs/submission/stockbridge-deck.pdf` (12 slides, about 1.6 MB). Use the PDF, not the PPTX: the PPTX is pictures of the slides, so the PDF is sharper and its text can be searched.
 
 ## 9. GitHub Repository Link*
-**Not decided: Daivik chooses.** The repository `DaivikChawla/stockbridge-app` is private, and Daivik has decided not to publish it or a public copy, so that competitors can't see the code. The field is required. Options:
-
-| Option | What to paste | For | Against |
-|---|---|---|---|
-| A. Private link, access on request | The private repo URL, and in an answer above or the README: "The repository is private; we will add the judges' GitHub accounts as read-only collaborators on request." | Code stays private; the judges see a real link | A judge who clicks it sees a 404 until access is given; they may not ask |
-| B. Invite the judges' accounts now | The private repo URL, after asking the organisers for the judges' GitHub usernames and adding them as read-only collaborators | Judges see everything, including the history | Needs the usernames before the deadline; each judge must accept the invite |
-| C. A docs-only public repository | A new public repo with the README, the deck, the architecture and eval reports, and no source code | Anyone can read it; no code exposed | Not "the code"; judges checking the working prototype may mark it down |
-
-Whatever is chosen, never paste `DaivikChawla/stockbridge` (the frozen Homingo submission): it is not this project.
+**Decided (ADR-039):** a clean public copy of the final `main`, with a fresh history, made at the end. The plan and the exact commands are in `docs/submission/PUBLIC_REPO.md`. The working repo stays private. Never paste `DaivikChawla/stockbridge` (the frozen Homingo submission).
 ```
-<REPO_LINK>
+<PUBLIC_REPO_LINK>
 ```
 
 ## 10. Deployed Application Link (optional)
@@ -111,7 +96,7 @@ Unlisted counts as accessible by link. Before pasting, open it in a private wind
 | `<LIVE_DASHBOARD_URL>` | README, deck slide 12, field 10, `video/FOOTAGE.md` | The server deploy (Azure subscription, or Render as the fallback) and Vercel |
 | `<SHOP_APK_URL>` | README, deck slide 12 | The release build pointed at the deployed server (`docs/DEPLOY.md` section 4) and a public download link |
 | `<DELIVERY_APK_URL>` | README, deck slide 12 | Same as above |
-| `<REPO_LINK>` | Field 9 | Daivik's choice of option A, B or C |
+| `<PUBLIC_REPO_LINK>` | README, deck slide 12, field 9 | The public copy (`docs/submission/PUBLIC_REPO.md`), made last |
 
 ## After submitting
 - [ ] Save a screenshot of the confirmation in `docs/submission/`.

@@ -615,3 +615,16 @@ at-risk list and the plan, and the units would have expired unseen.
 - The sweep's query runs every 2 seconds without its own indexes. That's fine at the size of the demo route; a
   partial index on approved moves is a migration for later.
 - The shop app's reschedule card still says "If you say no, the office decides." Its words can follow in an Android task.
+
+## ADR-039: A clean public copy for the judges; the working repo stays private (task 33a)
+**Status.** Decided by Daivik on 12 Dec 2026. Answers the question AGENTS.md section 1 leaves for prompt 33.
+
+**Context.** The submission form requires a GitHub repository link. Daivik doesn't want the working repository, with its full history, public. The old public repo `DaivikChawla/stockbridge` is the frozen Homingo submission and is not this project.
+
+**Decision.**
+1. `DaivikChawla/stockbridge-app` stays private.
+2. Once everything is final, a **new public repository** (`DaivikChawla/stockbridge-tech4bharat`) is made from the final `main` by `git archive` and **one fresh commit**, so no history, removed file or secret can leak. It holds all the code and everything that helps selection, including the process folders (`playbook/`, `docs/reviews/`, `PROGRESS.md`, `.claude/agents` and `skills`).
+3. Never copied: env files, `google-services.json`, signing keys, `.claude/settings.local.json`, the team's media in the main checkout's root, worktrees and caches. A gitleaks scan, a pattern grep and a README check run before the push.
+4. The plan and exact commands: `docs/submission/PUBLIC_REPO.md`. The link is `<PUBLIC_REPO_LINK>` in the README, the deck and the checklist until then.
+
+**Consequences.** The public copy is a snapshot; later work stays private and a refresh repeats the same steps. Nothing public is created before the final day.

@@ -16,6 +16,20 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-12 04:30 · p33a Submission pack, the parts without footage (paused) · Daivik's Mac (Claude Code, autopilot runner)
+**Branch / PR:** p33a-submission-pack · no PR yet (paused by Daivik: the pack waits until the main app is finished)
+**Done (drafts):**
+- **Deck, 12 slides:** `docs/submission/stockbridge-deck.pdf` and `.pptx` (image-based), source `docs/submission/deck/deck.html`, build `docs/submission/deck/build.mjs` and its README. Every number labelled (Verified, Our estimate, Industry estimate, Synthetic, Indicative, Local laptop, Pending) with a source line. Android stills are emulator captures, said so.
+- `video/VOICEOVER.md` (3:00, six beats, word budget, number sources) and `video/FOOTAGE.md` (clips F01 to F10 for one session).
+- README for judges: summary, links table, architecture, run steps, Simulated integrations table, AI tools; test count 427.
+- `docs/round2_requirements.md` (the real form), `docs/submission/CHECKLIST.md` (answers per field; MSME answer left `<TBD>` for Daivik), `docs/submission/SELF_SCORE.md` (no 0s; 19 at 2, 10 at 1), `docs/submission/PUBLIC_REPO.md` and ADR-039 (clean public copy at the end).
+**Not done / next step:** when resumed: rebase on main; refresh numbers and screenshots that changed (S24 stills if they exist); run the one Codex judge pass on the deck PDF text and README (`scripts/ask-codex.sh judge ...`), fix what's quick, write `docs/reviews/<date>-p33a-pr-decision.md`; open the PR. Then footage, the Remotion cut (33b), the placeholders and the public copy.
+**Decisions:** ADR-039 (public copy, fresh history, made last).
+**Gates:** docs only: backend, web and android not touched, not run · deck PDF checked page by page with pdftoppm, PPTX validated · relative links checked · design hook clean but one advisory (Kalam red is large text) · Codex judge pass: not run yet
+**Blockers / questions for Daivik:** HUMAN: field 7 (MSME conversations) answer; the deploy (`<LIVE_DASHBOARD_URL>`); footage per `video/FOOTAGE.md`; public APK links; the public copy on the final day.
+
+---
+
 ## 2026-12-12 01:30 · p32a QA and performance, backend and web · Daivik's Mac (Claude Code, autopilot runner)
 **Branch / PR:** p32-qa-backend-web · #79
 **Done:**
