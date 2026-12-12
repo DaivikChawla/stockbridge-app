@@ -9,7 +9,7 @@
 |---|---|
 | Name | `DaivikChawla/stockbridge-tech4bharat` |
 | Visibility | Public |
-| Description | Stockbridge: an agent that moves stock between kirana shops before it expires. Tech4Bharat GAVS Hackathon 2026, problem statement 5.1 (Agentic AI). Team Terra, Thapar Institute. |
+| Description | Stockbridge: an AI agent that tracks kirana stock with almost no typing, and moves what won't sell in time to a nearby shop that will. Tech4Bharat GAVS Hackathon 2026, problem statement 5.1 (Agentic AI). Team Terra, Thapar Institute. |
 | Topics | `agentic-ai`, `kirana`, `fmcg`, `or-tools`, `jetpack-compose`, `fastapi`, `nextjs`, `tech4bharat` |
 | Licence | MIT, as in the working repo (`LICENSE`, Team Terra) |
 
@@ -91,7 +91,7 @@ git init -b main
 git add -A
 git -c user.name="Team Terra" commit -m "Stockbridge: prototype-round submission, Tech4Bharat GAVS Hackathon 2026 (from private main $SHA)"
 gh repo create DaivikChawla/stockbridge-tech4bharat --public \
-  --description "Stockbridge: an agent that moves stock between kirana shops before it expires. Tech4Bharat GAVS Hackathon 2026, problem statement 5.1 (Agentic AI). Team Terra, Thapar Institute." \
+  --description "Stockbridge: an AI agent that tracks kirana stock with almost no typing, and moves what won't sell in time to a nearby shop that will. Tech4Bharat GAVS Hackathon 2026, problem statement 5.1 (Agentic AI). Team Terra, Thapar Institute." \
   --source . --remote origin --push
 gh repo edit DaivikChawla/stockbridge-tech4bharat --add-topic agentic-ai,kirana,fmcg,or-tools,jetpack-compose,fastapi,nextjs,tech4bharat
 ```

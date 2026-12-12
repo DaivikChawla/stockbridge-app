@@ -20,6 +20,7 @@ node build.mjs ../../../web/node_modules/.pnpm/playwright@*/node_modules/playwri
 Check it: `pdftoppm -png -r 50 ../stockbridge-deck.pdf /tmp/slide` and look at all 12 pages.
 
 ## Rules the deck keeps
-- Every number has a source line or a label: Verified, Industry estimate, Our estimate, Synthetic, Indicative, Local laptop or Pending. The sources are `docs/research/MARKET.md`, `backend/evals/results/REPORT.md`, `docs/PERF.md` and the demo seed.
+- Every number has a source line or a label. Published figures are listed in the slide's source line (no per-number "Verified" tag, so slides stay easy to read). Other numbers carry a label: Industry estimate, Our estimate, Synthetic, Indicative, Local laptop or Pending. The sources are `docs/research/MARKET.md`, `backend/evals/results/REPORT.md`, `docs/PERF.md` and the demo seed.
+- Plain words for a judge with zero context: no "surfaces", "twin", "checksum", "lots" or "day book". Show a feature with a picture where it is named (cropped pictures live in `img/`).
 - Android pictures are emulator captures, said so on the slide. Swap in S24 captures when they exist.
 - Placeholders to fill before submitting: `<YOUTUBE_URL>`, `<SHOP_APK_URL>`, `<DELIVERY_APK_URL>`, `<PUBLIC_REPO_LINK>` (slide 12). The dashboard link (https://stockbridge-three.vercel.app) is filled.
