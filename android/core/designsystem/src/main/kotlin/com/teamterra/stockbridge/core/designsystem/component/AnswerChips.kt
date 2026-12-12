@@ -1,6 +1,7 @@
 package com.teamterra.stockbridge.core.designsystem.component
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -9,12 +10,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.animatedSelectionShape
 
@@ -41,11 +45,15 @@ fun AnswerChips(options: List<String>, selected: Int?, onSelect: (Int) -> Unit, 
                 contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.heightIn(min = spacing.touchTarget).semantics { role = Role.RadioButton }
             ) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(horizontal = spacing.xl, vertical = spacing.m)
-                )
+                // The chip's minimum height reaches its content: the label is centred in a box, not stretched (task 32b).
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelLarge,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = spacing.xl, vertical = spacing.m).testTag("answer-$index")
+                    )
+                }
             }
         }
     }

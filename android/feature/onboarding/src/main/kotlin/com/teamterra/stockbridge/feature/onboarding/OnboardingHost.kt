@@ -109,7 +109,8 @@ private fun StepContent(
                 vm::requestCode,
                 vm::verifyCode,
                 vm::changeNumber,
-                topLine = { LanguageLine(ui.chosenLanguage ?: tag, scopes) }
+                topLine = { LanguageLine(ui.chosenLanguage ?: tag, scopes) },
+                onBack = vm::backToLanguage
             )
 
         is Step.Consent ->
@@ -138,10 +139,11 @@ private fun StepContent(
                 stringResource(R.string.ob_helper_done_body),
                 stringResource(R.string.ob_back) to vm::helperBackToShops,
                 signOut,
-                topLine
+                topLine,
+                onBack = vm::helperBackToShops
             )
 
-        Step.HelperOwner -> HelperOwnerScreen(shopName, vm::helperOwnerHere, vm::helperOwnerLater, topLine)
+        Step.HelperOwner -> HelperOwnerScreen(shopName, vm::helperOwnerHere, vm::helperOwnerLater, topLine, onBack = vm::helperBackToShops)
 
         Step.HelperOwnerLater ->
             MessageScreen(
@@ -149,7 +151,8 @@ private fun StepContent(
                 stringResource(R.string.ob_helper_owner_later),
                 stringResource(R.string.ob_back) to vm::helperBackToShops,
                 signOut,
-                topLine
+                topLine,
+                onBack = vm::helperBackToShops
             )
 
         Step.Catalogue -> CatalogueScreen(
@@ -206,7 +209,10 @@ private fun Step.key(): Any = when (this) {
     else -> this::class
 }
 
-/** System back inside onboarding: only where going back can't undo something already saved. */
+/**
+ * System back inside onboarding: only where going back can't undo something already saved (sign-in handles its own:
+ * code to number, number to language). A consent page never goes back: its answer is saved.
+ */
 private fun Step.backTarget(): ((OnboardingViewModel) -> Unit)? = when (this) {
     Step.HelperOwner, Step.HelperOwnerLater, is Step.HelperAlreadyDone -> { vm -> vm.helperBackToShops() }
     else -> null

@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -16,12 +17,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -29,6 +33,9 @@ import androidx.navigation.toRoute
 import com.teamterra.stockbridge.core.data.settings.ThemeMode
 import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
+import com.teamterra.stockbridge.core.designsystem.component.leavingTakesNoTaps
+import com.teamterra.stockbridge.core.designsystem.component.rememberGlide
+import com.teamterra.stockbridge.core.designsystem.component.solidPage
 import com.teamterra.stockbridge.core.ui.CatalogueScreen
 import com.teamterra.stockbridge.core.ui.SettingsScreen
 import com.teamterra.stockbridge.core.ui.ShellViewModel
@@ -80,46 +87,72 @@ private fun AskForNotifications() {
 private fun DeliveryNav(shell: ShellViewModel, route: RouteViewModel) {
     val nav = rememberNavController()
     val settings by shell.settings.collectAsStateWithLifecycle()
-    val back: () -> Unit = { nav.popBackStack() }
-    NavHost(navController = nav, startDestination = Today) {
-        composable<Today> {
+    // Glide for every page change (task 32c), the same as the shop app; predictive back follows the finger linearly.
+    val glide = rememberGlide()
+    // Back only from the page on top: a second tap on a page already leaving never pops the one under it.
+    val open: (Any) -> Unit = { to -> nav.navigate(to) }
+    val back: (NavBackStackEntry) -> Unit = { entry -> if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack() }
+    NavHost(
+        navController = nav,
+        startDestination = Today,
+        enterTransition = { glide.enter },
+        exitTransition = { glide.exit },
+        popEnterTransition = { glide.popEnter },
+        popExitTransition = { glide.popExit },
+        predictivePopEnterTransition = { glide.predictiveEnter },
+        predictivePopExitTransition = { glide.predictiveExit }
+    ) {
+        page<Today> {
             TodayScreen(
-                onStart = { nav.navigate(Route) },
-                onOpenStop = { nav.navigate(Stop(it)) },
-                menu = { OverflowMenu(open = { nav.navigate(it) }, onSignOut = route::signOut) },
+                onStart = { open(Route) },
+                onOpenStop = { open(Stop(it)) },
+                menu = { OverflowMenu(open = open, onSignOut = route::signOut) },
                 vm = route
             )
         }
-        composable<Route> { RouteScreen(onBack = back, onOpenStop = { nav.navigate(Stop(it)) }, vm = route) }
-        composable<Stop> { entry -> StopScreen(entry.toRoute<Stop>().visitKey, onBack = back, vm = route) }
-        composable<Settings> {
+        page<Route> { RouteScreen(onBack = { back(it) }, onOpenStop = { stop -> open(Stop(stop)) }, vm = route) }
+        page<Stop> { entry -> StopScreen(entry.toRoute<Stop>().visitKey, onBack = { back(entry) }, vm = route) }
+        page<Settings> {
             SettingsScreen(
                 theme = settings?.theme ?: ThemeMode.Light,
                 onTheme = shell::setTheme,
-                onBack = back,
-                onOpenCatalogue = { nav.navigate(Catalogue) },
-                onOpenDebug = if (DebugMenu != null) ({ nav.navigate(Debug) }) else null
+                onBack = { back(it) },
+                onOpenCatalogue = { open(Catalogue) },
+                onOpenDebug = if (DebugMenu != null) ({ open(Debug) }) else null
             )
         }
-        composable<Catalogue> { CatalogueScreen(onBack = back) }
-        composable<Debug> { DebugMenu?.invoke(back) }
+        page<Catalogue> { CatalogueScreen(onBack = { back(it) }) }
+        page<Debug> { DebugMenu?.invoke { back(it) } }
     }
+}
+
+/** Each page is a solid sheet while it glides, and once it is leaving it takes no taps. */
+private inline fun <reified T : Any> NavGraphBuilder.page(noinline content: @Composable (NavBackStackEntry) -> Unit) {
+    composable<T> { entry -> Box(Modifier.solidPage().leavingTakesNoTaps(this)) { content(entry) } }
 }
 
 /** Settings and Sign out, out of the thumb's way. The re-plan, problems at a stop and day end live on Today and the stop. */
 @Composable
 private fun OverflowMenu(open: (Any) -> Unit, onSignOut: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    IconButton(onClick = { menu = true }) {
-        Icon(painterResource(DsR.drawable.sb_ic_more_vert), contentDescription = stringResource(R.string.more))
+    // The menu opens from its button only when they share a parent: on its own it was placed at the screen's left edge.
+    Box {
+        IconButton(onClick = { menu = true }) {
+            Icon(painterResource(DsR.drawable.sb_ic_more_vert), contentDescription = stringResource(R.string.more))
+        }
+        OverflowItems(menu, { menu = false }, open, onSignOut)
     }
-    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+}
+
+@Composable
+private fun OverflowItems(menu: Boolean, close: () -> Unit, open: (Any) -> Unit, onSignOut: () -> Unit) {
+    DropdownMenu(expanded = menu, onDismissRequest = close) {
         DropdownMenuItem(text = { Text(stringResource(R.string.dest_settings)) }, onClick = {
-            menu = false
+            close()
             open(Settings)
         })
         DropdownMenuItem(text = { Text(stringResource(R.string.sign_out)) }, onClick = {
-            menu = false
+            close()
             onSignOut()
         })
     }

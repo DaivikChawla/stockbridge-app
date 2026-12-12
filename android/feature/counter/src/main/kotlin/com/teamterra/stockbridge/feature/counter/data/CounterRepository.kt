@@ -1,6 +1,7 @@
 package com.teamterra.stockbridge.feature.counter.data
 
 import com.teamterra.stockbridge.core.data.consent.ConsentRepository
+import com.teamterra.stockbridge.core.data.onboarding.CounterMode
 import com.teamterra.stockbridge.core.data.outbox.Outbox
 import com.teamterra.stockbridge.core.data.outbox.OutboxKind
 import com.teamterra.stockbridge.core.data.outbox.OutboxScope
@@ -42,6 +43,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -106,7 +108,9 @@ class CounterRepository(
     private val scope: CoroutineScope,
     events: Flow<EventOut>,
     private val locale: () -> Locale,
-    private val clock: () -> Long = System::currentTimeMillis
+    private val clock: () -> Long = System::currentTimeMillis,
+    /** The saved counter mode, wherever it is changed (the Counter or Settings). */
+    private val mode: Flow<CounterMode> = emptyFlow()
 ) {
     private val mutable = MutableStateFlow(CounterState())
     val state: StateFlow<CounterState> = mutable.asStateFlow()
@@ -129,6 +133,9 @@ class CounterRepository(
     val listenerConnected = MutableStateFlow(false)
 
     private val pairing = Mutex()
+
+    /** Held payments that were sent, or paired into a queued bill, after all. Under [pairing]. */
+    private val settledHeld = HashSet<String>()
     private val verifiedAt = mutableMapOf<String, Long>()
     private var closing = false
     private val alertIds = LinkedHashMap<String, Pair<Long, String>>()
@@ -138,7 +145,6 @@ class CounterRepository(
 
     /** Alerts held unread right now, waiting for the server to confirm consent. */
     private val held = AtomicInteger(0)
-    private val waitingToAsk = ArrayDeque<UnverifiedPayment>()
     private val undoLock = Any()
     private var undoSending = false
 
@@ -148,12 +154,22 @@ class CounterRepository(
     /** The signed-in login the counter belongs to now (ADR-035). */
     @Volatile private var loginNow: String? = null
 
+    @Volatile private var inManual = false
+
+    /** Counts mode changes: a Start still being checked when the mode changed never opens the mic (#80 review). */
+    @Volatile var modeChanges = 0
+        private set
+
+    /** The question the phone read aloud last, and when: its own voice is not a customer (task 32b). */
+    @Volatile private var spoken: Pair<String, Long>? = null
+
     init {
         scope.launch {
             // A new login, even the same owner's on the same shop (ADR-035), starts a fresh counter: words heard for
             // the old login never reach the new one's bills (task 24b).
             tokens.session.map { it?.shopIds?.firstOrNull() to it?.loginId }.distinctUntilChanged().collect { (shopId, login) ->
                 loginNow = login
+                forgetStop()
                 undo?.cancel()
                 synchronized(recent) { recent.clear() }
                 shopInfo.value = CounterShop()
@@ -163,6 +179,15 @@ class CounterRepository(
             }
         }
         scope.launch { events.collect(::onEvent) }
+        // Manual ends Auto's turn: coming back to Auto needs the owner's Start, whatever stopped it before. Either way
+        // round, so a stop that lands just after the switch to Manual is forgotten on the way back.
+        scope.launch {
+            mode.distinctUntilChanged().collect {
+                inManual = it != CounterMode.Auto
+                modeChanges++
+                forgetStop()
+            }
+        }
         scope.launch {
             while (true) {
                 delay(PRUNE_MS)
@@ -172,6 +197,17 @@ class CounterRepository(
     }
 
     fun dispatch(event: CounterEvent) = mutable.update { reduce(it, event) }
+
+    /**
+     * Why the counter stopped belongs to the login and the mode it stopped in. Some reasons start again by themselves
+     * when their gate reopens, so after a sign-in or a switch to Manual the counter is simply off (issue #56, consent).
+     */
+    private fun forgetStop() = listen.update { if (it is ListenStatus.Stopped) ListenStatus.Off else it }
+
+    /** The counter service ended as [status]. In Manual that is always plain Off, however late the reason arrives. */
+    fun listenEnded(status: ListenStatus) {
+        listen.value = if (inManual) ListenStatus.Off else status
+    }
 
     private val shopId: String? get() = mutable.value.shopId
 
@@ -309,7 +345,8 @@ class CounterRepository(
             // The yes is for this session and shop only: if either changed while the server was asked, no start.
             Confirmed.Yes -> if (still(ticket)) MicStart.Allowed(ticket) else MicStart.Blocked(StopReason.SignedOut)
 
-            Confirmed.No -> MicStart.Blocked(StopReason.NoConsent)
+            // That no is about this login only: after a sign-out it must not wait for the next owner's consent.
+            Confirmed.No -> MicStart.Blocked(if (still(ticket)) StopReason.NoConsent else StopReason.SignedOut)
 
             Confirmed.NoAnswer -> MicStart.Blocked(StopReason.ConsentUnverified)
         }
@@ -393,7 +430,14 @@ class CounterRepository(
 
     // ---------------------------------------------------------------- speech
 
-    fun onPartial(text: String?) = dispatch(CounterEvent.Partial(text))
+    fun onPartial(text: String?) = dispatch(CounterEvent.Partial(text?.takeUnless(::isOwnVoice)))
+
+    /** The screen is reading [question] aloud now (the one-tap question, beat F2). */
+    fun onSpoken(question: String) {
+        spoken = question to clock()
+    }
+
+    private fun isOwnVoice(text: String) = spoken?.let { (question, since) -> clock() - since <= ECHO_MS && isEcho(text, question) } == true
 
     /** A final result from the phone's own recognizer: the server parses and matches it. */
     fun onFinal(text: String, utteranceId: String = newUtteranceId(), ticket: AlertTicket? = null) {
@@ -401,6 +445,11 @@ class CounterRepository(
         // Heard for a login that is no longer this counter's: dropped before it reaches any state (task 24b).
         if (ticket != null && (ticket.shopId != shop || ticket.login != loginNow)) return
         val at = clock()
+        // The phone asked its question aloud and heard itself: never a customer's words.
+        if (isOwnVoice(text)) {
+            dispatch(CounterEvent.Partial(null))
+            return
+        }
         dispatch(CounterEvent.WordsHeard(HeardWords(text, at, utteranceId)))
         scope.launch {
             // Sent only as the login the mic's yes was for (task 24b): a result that outlived it is dropped.
@@ -478,22 +527,18 @@ class CounterRepository(
         if (!remember(hash)) return
         keepTicket(hash, ticket)
         if (!credit.verified || late) {
-            val u = UnverifiedPayment(credit.amountPaise, credit.app, postedAtMillis, hash, ticket, late)
-            // One question at a time; a second unverified credit waits for the owner's answer to the first.
-            synchronized(waitingToAsk) {
-                if (mutable.value.unverified == null) dispatch(CounterEvent.UnverifiedArrived(u)) else waitingToAsk.addLast(u)
-            }
+            // One question at a time on screen; the others wait in the state for their turn.
+            dispatch(CounterEvent.UnverifiedArrived(UnverifiedPayment(credit.amountPaise, credit.app, postedAtMillis, hash, ticket, late)))
             return
         }
         post(PaymentView(credit.amountPaise, credit.app.wire, credit.app == UpiApp.Simulated, postedAtMillis, hash), ticket)
     }
 
-    fun answerUnverified(yes: Boolean) {
+    /** [hash]: the alert the owner saw when they tapped, so a second tap never answers the next one. */
+    fun answerUnverified(yes: Boolean, hash: String? = null) {
         val u = mutable.value.unverified ?: return
-        synchronized(waitingToAsk) {
-            dispatch(CounterEvent.UnverifiedDismissed)
-            waitingToAsk.removeFirstOrNull()?.let { dispatch(CounterEvent.UnverifiedArrived(it)) }
-        }
+        if (hash != null && u.hash != hash) return
+        dispatch(CounterEvent.UnverifiedAnswered(u.hash))
         if (!yes) return
         // Posted only under the ticket the alert was read under: the same session and shop, with the consent confirmed
         // by the server again now (time has passed). No answer means not posted, and the owner is told.
@@ -509,7 +554,8 @@ class CounterRepository(
                 Confirmed.NoAnswer -> return@launch askAgain(u)
             }
             if (!still(ticket)) return@launch
-            if (u.late) {
+            // Again now: the next customer may have paid or spoken while the server was asked.
+            if (u.late || mutable.value.overtook(u)) {
                 // Never posted as a payment: the server would match it on arrival against whatever words are in the
                 // pool, maybe the next customer's. Manual saves it with its own items only (task 21).
                 dispatch(CounterEvent.HandedToManual(ManualPayment.Late(u.amountPaise, u.app, u.hash, u.postedAtMillis, ticket)))
@@ -522,9 +568,7 @@ class CounterRepository(
     private suspend fun askAgain(u: UnverifiedPayment) {
         // Only for the session the alert was read under: another owner never sees it.
         if (u.ticket == null || !still(u.ticket)) return
-        synchronized(waitingToAsk) {
-            if (mutable.value.unverified == null) dispatch(CounterEvent.UnverifiedArrived(u)) else waitingToAsk.addFirst(u)
-        }
+        dispatch(CounterEvent.UnverifiedReturned(u))
         dispatch(CounterEvent.Problem(CounterProblem.ServerError))
     }
 
@@ -603,6 +647,9 @@ class CounterRepository(
                         expireWait(view.hash)
                         pairOffline()
                         retryHeld(ticket, view, key, body)
+                        val left = view.atMillis + CounterRules.WORDS_AFTER_PAYMENT_MS - clock()
+                        if (left > 0) delay(left)
+                        handOverUnheard(ticket, view)
                     } else {
                         forget(view.hash) // a refused post may be tried again if Android posts the alert again
                         problem(r.error)
@@ -630,7 +677,10 @@ class CounterRepository(
             val r = api.payment(body, key, sessionOf(ticket) ?: return)
             if (!still(ticket)) return
             if (r is ApiResult.Ok) {
-                pairing.withLock { if (mutable.value.queued == null) dispatch(CounterEvent.PaymentPosted(view, r.value)) }
+                pairing.withLock {
+                    settledHeld += view.hash
+                    if (mutable.value.queued == null) dispatch(CounterEvent.PaymentPosted(view, r.value))
+                }
                 if (r.value.sale?.status in SAVED) loadShelf(shop)
                 return
             }
@@ -688,8 +738,23 @@ class CounterRepository(
         // Saved for the held payment's own login, so only that account sends it (task 24b).
         val owner = sessionOf(ticket) ?: return@withLock
         outbox.enqueueFor(owner, OutboxKind.Sale, CounterApi.SALES_PATH, json(body), OutboxScope.shop(shop), idempotencyKey = key)
+        settledHeld += pay.hash
         dispatch(CounterEvent.Delivered(words.map { it.utteranceId }.toSet(), Delivery.Paired))
         dispatch(CounterEvent.SaleQueued(QueuedSale(pay.amountPaise, text, cash = false, createdAt = created)))
+    }
+
+    /**
+     * A payment held offline that was neither sent nor paired with its words in its 30 s: it goes to Manual, as a late
+     * alert does, so it is never lost (task 32b review). It is never sent as a bare payment: the server would match it
+     * on arrival with whatever words are in its pool by then, maybe the next customer's. Manual saves it with its own
+     * items, online, under the login it was read under. A Simulated payment is the demo's and stays as it is.
+     */
+    private suspend fun handOverUnheard(ticket: AlertTicket, view: PaymentView) = pairing.withLock {
+        if (view.hash in settledHeld || view.simulated) return@withLock
+        if (!still(ticket) || withdrawn(ticket.shopId, ConsentKind.NOTIFICATION_ACCESS)) return@withLock
+        val app = UpiApp.entries.firstOrNull { it.wire == view.app } ?: return@withLock
+        settledHeld += view.hash
+        dispatch(CounterEvent.HandedToManual(ManualPayment.Late(view.amountPaise, app, view.hash, view.atMillis, ticket)))
     }
 
     // ---------------------------------------------------------------- the owner's taps
@@ -872,7 +937,22 @@ class CounterRepository(
         val s = mutable.value
         val p = s.payment ?: return null
         val id = p.paymentId ?: return null
-        return if (s.sale == null && s.queued == null) ManualPayment.Waiting(id, p.amountPaise, p.app, p.simulated) else null
+        val pick = manualPick
+        // The owner opened Manual for a waiting hand-off: this payment is not the one.
+        if (pick != null && pick != p.hash && s.handoffs.any { it.hash == pick }) return null
+        if (s.sale != null || s.queued != null) return null
+        if (pick == p.hash) manualPick = null
+        return ManualPayment.Waiting(id, p.amountPaise, p.app, p.simulated)
+    }
+
+    /**
+     * The payment whose button opened Manual (#80 review, money): "Add items" on a hand-off, or "Enter by hand" on the
+     * payment on screen. Manual takes that one, never another payment that happens to be waiting too.
+     */
+    @Volatile private var manualPick: String? = null
+
+    fun pickForManual(hash: String) {
+        manualPick = hash
     }
 
     /**
@@ -964,6 +1044,7 @@ class CounterRepository(
 
         e is ApiError.Http && e.code == "payment_used" -> {
             val id = (draft.payment as? ManualPayment.Waiting)?.paymentId
+            late?.let { dispatch(CounterEvent.HandoffDone(it.hash)) } // on another bill already: nothing left to add
             ManualSave.PaymentTaken(mutable.value.sale?.takeIf { id != null && mutable.value.payment?.paymentId == id }?.id)
         }
 
@@ -1000,17 +1081,24 @@ class CounterRepository(
      */
     fun claimHandoff(draftId: String): ManualPayment.Late? {
         val h = mutable.value.handoff ?: return null
+        val pick = manualPick
+        // The owner opened Manual for the payment on screen, not for this hand-off.
+        if (pick != null && pick != h.hash && mutable.value.payment?.hash == pick) return null
+        if (pick == h.hash) manualPick = null
         dispatch(CounterEvent.HandoffClaimed(h.hash, draftId))
         val s = mutable.value
         return s.handoff?.takeIf { it.hash == h.hash && s.handoffDraft == draftId }
     }
+
+    /** Manual went off screen before its bill was saved: the late alert is free for the next Manual that opens. */
+    fun releaseHandoff(hash: String, draftId: String) = dispatch(CounterEvent.HandoffReleased(hash, draftId))
 
     /**
      * The draft that held the late alert was abandoned (back, cleared, a new customer) or the owner chose another way
      * to pay ([told] false): the alert is dropped, never posted, and when abandoned the owner is told.
      */
     fun dropHandoff(hash: String, told: Boolean = true) {
-        if (mutable.value.handoff?.hash != hash) return
+        if (mutable.value.handoffs.none { it.hash == hash }) return
         dispatch(CounterEvent.HandoffDone(hash))
         if (told) dispatch(CounterEvent.Problem(CounterProblem.LateDropped))
     }
@@ -1140,6 +1228,7 @@ class CounterRepository(
         private const val CONSENT_FRESH_MS = 30_000L
         private const val GATE_TIMEOUT_MS = 5_000L
         private const val MAX_HELD = 8
+        private const val ECHO_MS = 12_000L
 
         fun newUtteranceId(): String = "dv-" + UUID.randomUUID().toString().replace("-", "").take(UTTERANCE_CHARS)
 
@@ -1148,5 +1237,22 @@ class CounterRepository(
         fun iso(millis: Long): String = Instant.ofEpochMilli(millis).toString()
     }
 }
+
+/**
+ * Whether [heard] is the phone's own [question] picked up by its mic: at least three words, nearly all of them the
+ * question's. Anything more than that is kept, so a customer talking over the phone is still heard.
+ */
+internal fun isEcho(heard: String, question: String): Boolean {
+    val words = heard.spokenWords()
+    if (words.size < ECHO_MIN_WORDS) return false
+    val own = question.spokenWords().toSet()
+    return words.count { it in own } >= words.size * ECHO_SHARE
+}
+
+private fun String.spokenWords() = lowercase().split(NOT_A_WORD).filter { it.isNotEmpty() }
+
+private val NOT_A_WORD = Regex("[^\\p{L}\\p{M}\\p{N}]+")
+private const val ECHO_MIN_WORDS = 3
+private const val ECHO_SHARE = 0.8
 
 private fun ApiError.isNetwork() = this == ApiError.Offline || this == ApiError.Timeout

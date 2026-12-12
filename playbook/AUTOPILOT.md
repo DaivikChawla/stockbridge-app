@@ -108,9 +108,9 @@ The two parents talk on GitHub issue **#56** ("Autopilot coordination"), so Daiv
 | 24 | Shop polish, round 1: carried leftovers from #63, #65, #66, #68, #72, #73 (most closed; see #74) | A | emulator; S24 for the final check | 19–23 | done (#74) |
 | 24b | Shop polish, round 2: consent, money and data leftovers (see #75) | A | emulator; S24 for the final check | 24 | done (#75) |
 | 24c | Shop polish, round 3: the prompt 24 polish pass (motion: M3 Expressive springs, PaperMotion stamp/strike/rewrite, predictive back, shared elements; empty/loading/error states; accessibility; baseline profile; Perfetto jank check; the reviewers' top 10), plus the shop app's demo panel switched to the server's demo lines (`GET /v1/counter/demo-lines`, `ManualSaleIn.demo_line`), plus #75's left items only if time allows (khata read-back token, capture login id on outbox rows via a Room migration, answered state after restart, deep link through rotation, receipt only for the suggested van day, report image retention, CounterService test, delivery leftovers) | A | emulator; S24 for the final check | 24b | done (#76) |
-| 31 | Integration, demo seed, failure drills | F | S24; `backend/.env` | 24, 26, 30 | running (Daivik's Mac; Parv is off the project) |
-| 32 | QA, performance, crash sweep | F | S24 | 31 | running (Daivik's Mac: 32a backend and web, #79; 32b Android findings A1 to A6, `p32b-android-fixes`) |
-| 33 | Submission pack: video and deck | F | human: voice-over and portal upload | 32 | paused (Daivik's Mac: 33a docs and deck drafted on `p33a-submission-pack`; resumes after the main app is finished; video waits for footage) |
+| 31 | Integration, demo seed, failure drills | F | S24; `backend/.env` | 24, 26, 30 | done (#82, #83) |
+| 32 | QA, performance, crash sweep | F | S24 | 31 | done (#79, #80, #81) |
+| 33 | Submission pack: video and deck | F | human: voice-over and portal upload | 32 | running (Daivik Chawla) |
 | 34 | Finale prep | F | human | 33 | waiting |
 
 **Order when only one runner is going:**

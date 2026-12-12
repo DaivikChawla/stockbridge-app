@@ -616,7 +616,70 @@ at-risk list and the plan, and the units would have expired unseen.
   partial index on approved moves is a migration for later.
 - The shop app's reschedule card still says "If you say no, the office decides." Its words can follow in an Android task.
 
-## ADR-039: A clean public copy for the judges; the working repo stays private (task 33a)
+## ADR-039: Glide is the page change in both apps, with no shared-element movement (task 32c)
+**Status.** Decided by Daivik on 11 Dec ("go with glide", after trying the motion preview), built by the autopilot (ADR-022) and cut to its core on 12 Dec for the prototype submission. Amends AGENTS.md section 6 ("shared-element transitions where content moves between screens"). No API change. Plan and reviews: `docs/reviews/2026-12-12-p32c-plan.md`, `-plan-decision.md`, `-pr-decision.md`.
+
+**Decision.**
+1. **Glide in the shop and delivery NavHosts.**
+   - **Open:** the new page slides in from the right as a solid page on top. The page under it moves left by 28% of the width under a black scrim rising to 20% (Compose's `veilOut`/`unveilIn`). Neither page fades.
+   - **Back:** the same in reverse, with the leaving page on top. Navigation 2.10.2 puts the popped entry on top.
+   - **Spring:** one critically damped spring (damping ratio 1.0, stiffness 270), settling to the pixel. Predictive back uses the same moves on a linear timing.
+   - The values are in `design/tokens.json` (`motion.glide`). The one implementation is in `core/designsystem/.../Glide.kt`.
+2. **No shared-element movement.** The preview he chose has none, so bills, offers, stock items and the onboarding language word no longer fly between pages. This is an exception to AGENTS.md section 6, by Daivik's choice.
+3. **Tabs don't slide.** The new tab's scrolling content fades in over 150 ms while scaling up from 0.985. The tab bar moves into each tab page, so a page opened from a tab glides over the bar with no layout jump.
+4. **Safety.**
+   - A leaving page takes no taps, and back acts only on the page on top, so a quick double back can't leave a blank page.
+   - A tap opens a page only once the page on top has settled.
+   - A page opened from a notification simply appears.
+5. **Reduced motion:** pages simply change.
+
+**Follow-ups, after selection:**
+- Onboarding and sign-in steps keep their old slide.
+- The press scale on tappable cards, rows and buttons.
+
+## ADR-040: Render's free plan is the fallback API host if Azure is unavailable (task 31b)
+**Status.** Decided by the autopilot on 12 Dec (ADR-022), on the coordinator's instruction. Azure App Service (Central
+India) stays the decided host (the stack ADR above and ADR-010). This adds a fallback; it changes no stack choice, no
+migration and no contract.
+
+**Context.** On 12 Dec it was unclear whether an Azure for Students subscription would be available for the API.
+Render's free plan needs no card and runs the existing backend image unchanged. Supabase (Mumbai) and Vercel stay.
+
+**Decision.**
+1. `render.yaml` at the repo root: one free web service in **Singapore** (the closest Render region to India), built
+   from `backend/Dockerfile` with `backend/` as the context, health check `/v1/readyz`, auto-deploy **off**: Render
+   starts the new instance before stopping the old one, and in that overlap two processes hold separate event hubs and
+   workers (ADR-010). Deploys are manual, outside the demo, followed by a reload of the dashboard and the apps.
+2. **One process.** The image CMD runs one Uvicorn worker on `$PORT`. The agent worker and its sweep, housekeeping,
+   push, route locks and live sockets share it (ADR-010).
+3. **No migration on start.** No alembic in the CMD or the lifespan, no `preDeployCommand`. Supabase is migrated by hand
+   (DEPLOY.md §1).
+4. **Secrets by hand.** Every variable is `sync: false`, with no value in git. A blank variable now takes the code's
+   default where that default isn't blank (`app/config.py`), so an unfilled field can't crash the start or empty the
+   demo code.
+5. **`DEMO_OTP` is `123456`** (Daivik's choice). The sign-in page prints it, so anyone with a seeded number can sign in to
+   the synthetic demo tenant. Accepted for the prototype: the data is synthetic and five wrong codes lock a number.
+
+**Consequences (the trade-offs).**
+- **Cold start.** The service sleeps after 15 minutes with no HTTP request or WebSocket message, and takes about a
+  minute to wake. Rule for demo day: wake it with `curl /v1/readyz` until 200, open the dashboard 2 minutes before
+  judging and keep it open; its live socket pings every 15 s and keeps the service awake.
+- **Loops pause while asleep.** The sweep (ADR-038), reminders and expiries run only while awake; they catch up on the
+  next pass after a wake. A cycle cut by a sleep or restart is claimed again when its lease runs out.
+- **512 MB, 0.1 CPU.** CP-SAT runs with `num_workers = 8` and a time limit, with the greedy plan as its hint, so a slow
+  CPU gives a time-limited plan no worse than greedy. Memory under 512 MB was not measured (task 31b skipped it): measure
+  it after the first deploy (DEPLOY.md §2b).
+- **Restarts at any time.** Sockets reconnect and replay from `last_seq`; the outbox on the phones resends.
+- **Latency.** The API in Singapore and the database in Mumbai: every SQL statement crosses regions, and the heaviest
+  calls run 25 to 55 statements (docs/PERF.md). Time it after the deploy; don't quote a number before.
+- **Health check.** `/v1/readyz` is 503 on a database blip or a schema behind the code. A deploy ahead of the database
+  never goes live (good), but 60 s of a Supabase outage restarts the service (accepted).
+- **750 free hours a month** per workspace: enough for one always-awake service.
+- **Open (pre-existing, not changed here):** in demo mode the fixed code signs in any enabled account in the database,
+  not only synthetic tenants. Safe while the shared database holds only the synthetic demo tenant; before a real tenant
+  shares a demo server, the fixed code must require `Distributor.is_synthetic` (review of task 31b).
+
+## ADR-041: A clean public copy for the judges; the working repo stays private (task 33a)
 **Status.** Decided by Daivik on 12 Dec 2026. Answers the question AGENTS.md section 1 leaves for prompt 33.
 
 **Context.** The submission form requires a GitHub repository link. Daivik doesn't want the working repository, with its full history, public. The old public repo `DaivikChawla/stockbridge` is the frozen Homingo submission and is not this project.

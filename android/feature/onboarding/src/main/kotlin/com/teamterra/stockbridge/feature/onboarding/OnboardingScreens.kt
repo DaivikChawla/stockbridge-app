@@ -2,6 +2,7 @@
 
 package com.teamterra.stockbridge.feature.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -50,6 +51,7 @@ import com.teamterra.stockbridge.core.designsystem.component.SimulatedTag
 import com.teamterra.stockbridge.core.designsystem.component.StampTone
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
+import com.teamterra.stockbridge.core.designsystem.component.paperFieldColors
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.animatedSelectionShape
 import com.teamterra.stockbridge.core.model.api.ConsentKind
@@ -63,13 +65,10 @@ import java.time.format.DateTimeFormatter
 /** The two scopes a shared element needs; null in previews and tests. */
 class SharedScopes(val transition: SharedTransitionScope, val visibility: AnimatedVisibilityScope)
 
-/** The language word travels from its tile to the next page's header. */
+/** The language word stays on its page: nothing flies between pages (task 32c, ADR-039). */
 @Composable
-fun Modifier.sharedLanguage(scopes: SharedScopes?, tag: String): Modifier = if (scopes == null) {
-    this
-} else {
-    with(scopes.transition) { this@sharedLanguage.sharedElement(rememberSharedContentState("lang-$tag"), scopes.visibility) }
-}
+@Suppress("UnusedParameter") // kept for its callers: the word no longer flies between pages (ADR-039)
+fun Modifier.sharedLanguage(scopes: SharedScopes?, tag: String): Modifier = this
 
 /** English or Hindi, each written in its own script so either reader finds theirs. */
 data class LanguageOption(val tag: String, val word: Int, val hint: Int, val spoken: Int)
@@ -172,7 +171,9 @@ fun SignInScreen(
     onVerify: (String) -> Unit,
     onChangeNumber: () -> Unit,
     topLine: @Composable () -> Unit = {},
-    body: String? = null
+    body: String? = null,
+    /** Back from the phone number page (the shop app's language step); null where there is nothing before it. */
+    onBack: (() -> Unit)? = null
 ) {
     var phone by rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
     var code by rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
@@ -185,8 +186,12 @@ fun SignInScreen(
     val phase = ui.phase
     val codePhase = phase as? SignInPhase.EnterCode ?: (phase as? SignInPhase.Verifying)?.request
     val busy = phase is SignInPhase.Sending || phase is SignInPhase.Verifying
+    // Back from the code goes to the number (nothing is saved yet); never while a code is being sent or checked.
+    val back = if (codePhase != null) onChangeNumber else onBack
+    BackHandler(enabled = back != null) { if (!busy) back?.invoke() }
     OnboardingPage(
         topLine = topLine,
+        onBack = back?.takeUnless { busy },
         buttons = {
             if (codePhase == null) {
                 MainButton(stringResource(R.string.ob_signin_send), {
@@ -207,6 +212,7 @@ fun SignInScreen(
             PageTitle(stringResource(R.string.ob_signin_title))
             PageBody(body ?: stringResource(R.string.ob_signin_body))
             OutlinedTextField(
+                colors = paperFieldColors(),
                 value = phone,
                 onValueChange = {
                     phone = it.filter { c -> c.isDigit() || c == ' ' || c == '+' }.take(PHONE_CHARS)
@@ -238,6 +244,7 @@ fun SignInScreen(
                 )
             }
             OutlinedTextField(
+                colors = paperFieldColors(),
                 value = code,
                 onValueChange = {
                     code = it.filter { c -> c.isDigit() }.take(CODE_DIGITS)
@@ -541,10 +548,12 @@ fun MessageScreen(
     body: String,
     primary: Pair<String, () -> Unit>,
     secondary: Pair<String, () -> Unit>? = null,
-    topLine: @Composable () -> Unit = {}
+    topLine: @Composable () -> Unit = {},
+    onBack: (() -> Unit)? = null
 ) {
     OnboardingPage(
         topLine = topLine,
+        onBack = onBack,
         buttons = {
             MainButton(primary.first, primary.second)
             secondary?.let { QuietButton(it.first, it.second) }

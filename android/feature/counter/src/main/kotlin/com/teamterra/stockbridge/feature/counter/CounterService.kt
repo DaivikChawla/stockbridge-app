@@ -89,16 +89,25 @@ class CounterService : Service() {
             blocked = ::stop,
             listen = {
                 val ticket = checked
-                val choice = store.prefs.first().speechEngine
-                // The engine starts only for the session and shop the server's yes was for.
-                if (ticket == null || !repository.isCurrent(ticket)) {
-                    stop(StopReason.SignedOut)
-                } else {
-                    watchGates()
-                    run(choice, ticket)
+                val prefs = store.prefs.first()
+                when {
+                    // The engine starts only for the session and shop the server's yes was for.
+                    ticket == null || !repository.isCurrent(ticket) -> stop(StopReason.SignedOut)
+
+                    // The owner switched to Manual while the server was asked, even if back to Auto since: the mic
+                    // never opens for that Start (#80 review).
+                    prefs.counterMode != CounterMode.Auto || repository.modeChanges != startedInMode -> stop(null)
+
+                    else -> {
+                        watchGates()
+                        run(prefs.speechEngine, ticket)
+                    }
                 }
             }
         )
+
+    /** [CounterRepository.modeChanges] when this Start was asked for. */
+    private var startedInMode = 0
 
     /** The session and shop of the last server yes for the mic. */
     private var checked: AlertTicket? = null
@@ -171,19 +180,10 @@ class CounterService : Service() {
                     }
                 }
                 combine(consents.state, store.prefs, repository.state) { c, p, s ->
-                    when {
-                        s.shopId == null -> StopReason.SignedOut
-
-                        // The consent held here must be for the shop the counter is on.
-                        c.shopId != s.shopId || !c.micAllowed -> StopReason.NoConsent
-
-                        p.counterMode != CounterMode.Auto -> StopReason.NoConsent
-
-                        !hasMic() -> StopReason.NoPermission
-
-                        else -> null
-                    }
-                }.distinctUntilChanged().collect { reason -> if (reason != null) stop(reason) }
+                    gateEnd(s.shopId, c, p.counterMode, hasMic(), paused = mic.phase == MicGate.Phase.Paused)
+                }
+                    .distinctUntilChanged()
+                    .collect { why -> if (why != null) end(why) }
             }
     }
 
@@ -196,13 +196,18 @@ class CounterService : Service() {
             delay(CONSENT_CHECK_MS)
             if (mic.phase != MicGate.Phase.Open) continue
             if (!repository.micVerified()) {
-                stop(if (consents.state.value.micAllowed) StopReason.ConsentUnverified else StopReason.NoConsent)
+                val mode = store.prefs.first().counterMode
+                end(
+                    gateEnd(repository.state.value.shopId, consents.state.value, mode, hasMic())
+                        ?: ListenStatus.Stopped(StopReason.ConsentUnverified)
+                )
                 return
             }
         }
     }
 
     private fun resume() {
+        startedInMode = repository.modeChanges
         repository.listen.value = ListenStatus.Starting
         update(paused = false)
         mic.open()
@@ -272,12 +277,14 @@ class CounterService : Service() {
         update(paused = true)
     }
 
-    private fun stop(reason: StopReason?) {
+    private fun stop(reason: StopReason?) = end(reason?.let { ListenStatus.Stopped(it) } ?: ListenStatus.Off)
+
+    private fun end(status: ListenStatus) {
         mic.close()
         gates?.cancel()
         gates = null
         repository.onPartial(null)
-        repository.listen.value = reason?.let { ListenStatus.Stopped(it) } ?: ListenStatus.Off
+        repository.listenEnded(status)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

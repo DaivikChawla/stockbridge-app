@@ -22,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -85,7 +84,7 @@ fun NumberTile(number: Int, muted: Boolean, modifier: Modifier = Modifier) {
     val ink = if (muted) StockbridgeTheme.colors.inkSoft else MaterialTheme.colorScheme.onSurface
     Surface(
         shape = StockbridgeShapeTokens.chip,
-        color = Color.Transparent,
+        color = StockbridgeTheme.colors.card,
         contentColor = ink,
         border = BorderStroke(TILE_BORDER, ink),
         modifier = modifier.size(StockbridgeTheme.spacing.touchTarget - StockbridgeTheme.spacing.s)

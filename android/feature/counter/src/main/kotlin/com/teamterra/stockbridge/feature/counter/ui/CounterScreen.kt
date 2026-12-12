@@ -72,6 +72,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -104,7 +105,10 @@ import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
+import com.teamterra.stockbridge.core.designsystem.component.paperFieldColors
+import com.teamterra.stockbridge.core.designsystem.component.paperSegmentColors
 import com.teamterra.stockbridge.core.designsystem.component.rememberReducedMotion
+import com.teamterra.stockbridge.core.designsystem.component.tabContent
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.model.api.SaleOut
@@ -115,10 +119,12 @@ import com.teamterra.stockbridge.feature.counter.data.BasketLine
 import com.teamterra.stockbridge.feature.counter.data.Chosen
 import com.teamterra.stockbridge.feature.counter.data.CounterProblem
 import com.teamterra.stockbridge.feature.counter.data.CounterRules
+import com.teamterra.stockbridge.feature.counter.data.ManualPayment
 import com.teamterra.stockbridge.feature.counter.data.ModeHint
 import com.teamterra.stockbridge.feature.counter.data.Outcome
 import com.teamterra.stockbridge.feature.counter.data.PaymentView
 import com.teamterra.stockbridge.feature.counter.data.Question
+import com.teamterra.stockbridge.feature.counter.data.UnverifiedPayment
 import com.teamterra.stockbridge.feature.counter.data.baskets
 import com.teamterra.stockbridge.feature.counter.speech.EngineLabel
 import com.teamterra.stockbridge.feature.counter.speech.ListenStatus
@@ -205,8 +211,9 @@ fun CounterRoute(nav: CounterNav, vm: CounterViewModel = hiltViewModel()) {
             GateCards(gates.copy(manual = false), controls, nav)
             HintLine(ui, vm)
             ui.counter.problem?.let { ProblemLine(it) }
+            NotSavedCard(ui.notSaved, nav)
             // An alert that needs the owner's yes must not sit unseen while Manual is open.
-            ui.counter.unverified?.let { ConfirmPayment(it.amountPaise, appName(it.app.wire), vm) }
+            ui.counter.unverified?.let { ConfirmPayment(it, vm) }
         }, footer = {
             // Demo mode: the panel works in Manual too, so a stage with both consents off can still show a bill (24c).
             if (ui.demo) {
@@ -252,12 +259,14 @@ data class ListenControls(
 @Composable
 fun CounterContent(ui: CounterUi, gates: Gates, controls: ListenControls, actions: CounterActions, nav: CounterNav) {
     val spacing = StockbridgeTheme.spacing
+    val scroll = rememberScrollState()
     Column(
         Modifier
             .fillMaxSize()
-            .ledgerPaper()
+            .ledgerPaper(scroll)
             .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
+            .tabContent()
+            .verticalScroll(scroll)
             .padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.m, bottom = spacing.xxl),
         verticalArrangement = Arrangement.spacedBy(spacing.l)
     ) {
@@ -265,6 +274,8 @@ fun CounterContent(ui: CounterUi, gates: Gates, controls: ListenControls, action
         GateCards(gates, controls, nav)
         HintLine(ui, actions)
         ui.counter.problem?.let { ProblemLine(it) }
+        NotSavedCard(ui.notSaved, nav)
+        HandOffCard(ui.counter.handoffs, nav, actions)
         OutcomeSection(ui, actions, nav)
         Shelf(ui)
         if (ui.demo) DemoTools(ui, actions)
@@ -301,6 +312,7 @@ private fun ModeSwitch(ui: CounterUi, actions: CounterActions) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = label }.testTag("mode-switch")) {
         options.forEachIndexed { i, (mode, text) ->
             SegmentedButton(
+                colors = paperSegmentColors(),
                 selected = current == mode,
                 onClick = { actions.setMode(mode) },
                 enabled = mode == CounterMode.Manual || ui.micConsent,
@@ -468,6 +480,19 @@ private fun GateCard(title: Int, body: Int, action: Int, onAction: () -> Unit) {
     }
 }
 
+/** Bills made offline that the server then refused: kept in Bills until the owner has seen them there. */
+@Composable
+private fun NotSavedCard(count: Int, nav: CounterNav) {
+    if (count == 0) return
+    PaperChit(Modifier.testTag("not-saved")) {
+        Text(
+            pluralStringResource(R.plurals.counter_not_saved, count, count),
+            style = MaterialTheme.typography.titleMedium
+        )
+        StockbridgeButton(stringResource(R.string.counter_open_bills), nav.openBills, kind = ButtonKind.Tonal)
+    }
+}
+
 @Composable
 private fun ProblemLine(p: CounterProblem) {
     StatusTag(
@@ -523,9 +548,8 @@ private fun OutcomeSection(ui: CounterUi, actions: CounterActions, nav: CounterN
                     is Outcome.Mismatch -> Mismatch(ui, outcome.sale, actions, nav)
                     is Outcome.WaitingForWords -> Waiting(outcome.payment, expired = false, actions, nav)
                     is Outcome.NothingHeard -> Waiting(outcome.payment, expired = true, actions, nav)
-                    is Outcome.ConfirmPayment -> ConfirmPayment(outcome.payment.amountPaise, appName(outcome.payment.app.wire), actions)
+                    is Outcome.ConfirmPayment -> ConfirmPayment(outcome.payment, actions)
                     is Outcome.Queued -> Queued(outcome.sale.amountPaise, outcome.sale.cash, actions)
-                    is Outcome.HandOff -> HandOff(outcome.payment, nav)
                 }
             }
         }
@@ -707,7 +731,8 @@ private fun Ask(ui: CounterUi, sale: SaleOut, q: Question, actions: CounterActio
                 stringResource(R.string.counter_ask_two, formatRupees(paid ?: 0))
             } else {
                 stringResource(R.string.counter_ask_many, drawn.size, formatRupees(paid ?: 0))
-            }
+            },
+            onSpoken = actions::onSpoken
         )
         RedHand(
             if (drawn.size == 2) {
@@ -727,7 +752,8 @@ private fun Ask(ui: CounterUi, sale: SaleOut, q: Question, actions: CounterActio
             options = q.options.map { OneTapOption(it.itemId, label(ui, it.itemId), it.pricePaise) },
             chosen = chosen?.itemId,
             onPick = { id -> actions.choose(Chosen(sale.id, q.line, id, null, System.currentTimeMillis(), sale.version)) },
-            onUndo = actions::reopen
+            onUndo = actions::reopen,
+            onSpoken = actions::onSpoken
         )
     }
 }
@@ -762,16 +788,33 @@ private fun Reopen(actions: CounterActions, key: Any? = null) {
     }
 }
 
-/** A late alert the owner said yes to: its items go in Manual, where it is saved with that bill only. */
+/**
+ * Payments waiting for their items in Manual (a late alert the owner said yes to, or one held offline that heard
+ * nothing). Its own card above the bill: the counter's next bills and questions always show beside it. Manual takes
+ * the oldest; Drop gives it up and the owner is told how to add that bill by hand.
+ */
 @Composable
-private fun HandOff(p: com.teamterra.stockbridge.feature.counter.data.ManualPayment.Late, nav: CounterNav) {
+private fun HandOffCard(waiting: List<ManualPayment.Late>, nav: CounterNav, actions: CounterActions) {
+    val p = waiting.firstOrNull() ?: return
     PaperChit(Modifier.testTag("handoff")) {
         Text(
             stringResource(R.string.counter_handoff, formatRupees(p.amountPaise), appName(p.app.wire)),
             style = MaterialTheme.typography.titleMedium
         )
+        if (waiting.size > 1) {
+            Text(
+                pluralStringResource(R.plurals.counter_handoff_more, waiting.size - 1, waiting.size - 1),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
         Spacer(Modifier.height(StockbridgeTheme.spacing.s))
-        StockbridgeButton(stringResource(R.string.counter_handoff_open), nav.openManual)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.s)) {
+            StockbridgeButton(stringResource(R.string.counter_handoff_open), {
+                actions.pickForManual(p.hash)
+                nav.openManual()
+            })
+            StockbridgeButton(stringResource(R.string.counter_handoff_drop), { actions.dropHandoff(p.hash) }, kind = ButtonKind.Text)
+        }
     }
 }
 
@@ -829,23 +872,35 @@ private fun Waiting(p: PaymentView, expired: Boolean, actions: CounterActions, n
         Text(stringResource(R.string.counter_waiting_body), style = MaterialTheme.typography.bodyMedium)
     } else {
         RedHand(stringResource(R.string.counter_nothing_heard, formatRupees(p.amountPaise)))
-        StockbridgeButton(stringResource(R.string.counter_enter_by_hand), nav.openManual)
+        // A payment held offline has no button here: it comes to the "no items yet" card once its last retry is over,
+        // and is saved from there with its alert, never typed in a second time (#80 review).
+        if (p.paymentId != null) {
+            StockbridgeButton(stringResource(R.string.counter_enter_by_hand), {
+                actions.pickForManual(p.hash)
+                nav.openManual()
+            })
+        }
         StockbridgeButton(stringResource(R.string.counter_next), actions::nextCustomer, kind = ButtonKind.Text)
     }
 }
 
 @Composable
-private fun ConfirmPayment(amount: Long, app: String, actions: CounterActions) {
+private fun ConfirmPayment(payment: UnverifiedPayment, actions: CounterActions) {
     PaperChit(Modifier.testTag("confirm-payment")) {
-        Text(stringResource(R.string.counter_confirm_payment, formatRupees(amount), app), style = MaterialTheme.typography.titleLarge)
+        Text(
+            stringResource(R.string.counter_confirm_payment, formatRupees(payment.amountPaise), appName(payment.app.wire)),
+            style = MaterialTheme.typography.titleLarge
+        )
         Text(
             stringResource(R.string.counter_confirm_payment_body),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(vertical = StockbridgeTheme.spacing.s)
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(StockbridgeTheme.spacing.s)) {
-            StockbridgeButton(stringResource(R.string.counter_confirm_yes), { actions.answerPayment(true) }, confirms = true)
-            StockbridgeButton(stringResource(R.string.counter_not_bill), { actions.answerPayment(false) }, kind = ButtonKind.Outlined)
+            StockbridgeButton(stringResource(R.string.counter_confirm_yes), { actions.answerPayment(true, payment.hash) }, confirms = true)
+            StockbridgeButton(stringResource(R.string.counter_not_bill), {
+                actions.answerPayment(false, payment.hash)
+            }, kind = ButtonKind.Outlined)
         }
     }
 }
@@ -991,6 +1046,7 @@ private fun DemoTools(ui: CounterUi, actions: CounterActions) {
             }
         }
         OutlinedTextField(
+            colors = paperFieldColors(),
             value = amount,
             onValueChange = { amount = it },
             label = { Text(stringResource(R.string.counter_simulate_amount)) },

@@ -1,9 +1,12 @@
-# DEPLOY: the API on Azure, the dashboard on Vercel, the apps on production
+# DEPLOY: the API on Azure (Render as the fallback), the dashboard on Vercel, the apps on production
 
-**Status:** prepared in task 31 (7 Dec), **not run**. Every command below is for a person with the logins
-(Azure for Students, Vercel, Supabase, the domain). Nothing here was run by an agent.
+**Status:** prepared in task 31 (7 Dec) and 31b (12 Dec, the Render fallback). **Live since 12 Dec 2026:** the API at
+https://stockbridge-api-ur2b.azurewebsites.net (Azure App Service, B1) and the dashboard at https://stockbridge-three.vercel.app
+(Vercel). Every command below needs the logins (Azure for Students, Vercel, Supabase, the domain).
 Hosting decision: `docs/DECISIONS.md` (API on Azure App Service, Central India; Postgres on Supabase, Mumbai; web on
 Vercel) and `docs/ARCHITECTURE.md` §12 (B1 Linux, Always On, WebSockets on, one instance, ADR-010).
+**Fallback if Azure is unavailable:** the API on Render's free plan, Singapore, from `render.yaml` (§2b, ADR-040). Steps
+§1, §3, §4 and §5 are the same for both hosts; only the API URL changes.
 
 Placeholders: `<app>` is the App Service name (it becomes `https://<app>.azurewebsites.net`), `<acr>` the container
 registry name, `<tag>` the image tag (use the short git commit).
@@ -76,7 +79,7 @@ shell; never paste them into a chat, an issue or a commit).
 | `JWT_SECRET` | 48 random characters | `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `DEMO_MODE` | `true` for the demo server | turns on the Simulated OTP and `/v1/demo/reset` |
 | `DEMO_RESET_ENABLED` | `true` only on the demo server | the second switch for `/v1/demo/reset`; default off |
-| `DEMO_OTP` | your own 6 digits | anyone with a seeded phone number and this code can sign in |
+| `DEMO_OTP` | `123456` | Daivik's choice (ADR-040); the sign-in page prints it. Anyone with a seeded number and this code can sign in to the synthetic tenant |
 | `NVIDIA_API_KEY` | NIM key | empty = the rule parser (labelled in the trace) |
 | `STOCKBRIDGE_MODEL` | as in `backend/.env.example` | |
 | `SARVAM_API_KEY` | Sarvam key | empty = the phone's own recogniser |
@@ -94,13 +97,85 @@ curl -fsS https://<app>.azurewebsites.net/v1/readyz      # {"status":"ok","datab
 az webapp log tail -g $RG -n <app>                       # if it doesn't answer
 ```
 
+## 2b. API fallback: Render free plan (Singapore), only if Azure is unavailable
+Prepared in task 31b (12 Dec), **not run**. Needs a Render account (GitHub sign-in, no card) with access to this repo.
+`render.yaml` (repo root) declares one free web service from `backend/Dockerfile`:
+
+- **Region `singapore`**, the closest Render offers to India. It can't be changed later.
+- **One process:** the image runs one Uvicorn worker on `$PORT` (Render sets 10000). The agent worker, its sweep, the
+  live sockets and the route locks share it (ADR-010). Don't add instances or workers.
+- **No migrations on start:** nothing in the image or the Blueprint runs Alembic. Do §1 by hand first. `/v1/readyz` is
+  the health check and stays 503 until Supabase is at the code's head, so a deploy ahead of the database never goes live.
+- **No auto-deploy** (`autoDeployTrigger: off`). Render starts the new instance before stopping the old one; for that
+  overlap two processes each have their own event hub and agent worker (ADR-010), so a client can miss an update while
+  it still shows Live. Deploy by hand (**Manual Deploy → Deploy latest commit**), never during the demo, then reload the
+  dashboard and restart both apps.
+
+**Free plan limits (Render docs, Dec 2026):** 0.1 CPU and 512 MB; sleeps after 15 minutes with no HTTP request or
+WebSocket message and takes about a minute to wake; may restart at any time; 750 instance hours a month per workspace.
+
+### Steps
+1. Do §1 (Supabase migrated, demo seeded) if it isn't done.
+2. Render dashboard → **New → Blueprint** → connect GitHub and pick `DaivikChawla/stockbridge-app`, branch `main`. Render
+   reads `render.yaml` and shows the service `stockbridge-api`.
+3. Fill the variables it asks for (table below). Type secrets in the browser only. Render asks **only on this first
+   creation**; later changes are made in the service's **Environment** tab, then **Manual Deploy**. A later deploy:
+   **Manual Deploy → Deploy latest commit**, outside the demo, then reload the dashboard and restart both apps.
+4. **Apply.** The first build takes a few minutes. It's live when the deploy log shows the health check passing.
+5. Check, with the URL Render shows (`https://<service>.onrender.com`; the name may get a suffix):
+   ```bash
+   API=https://<service>.onrender.com
+   curl -fsS $API/v1/readyz        # {"status":"ok","database":true,"schema_current":true}
+   for i in 1 2 3; do curl -s -o /dev/null -w '%{time_total}s\n' $API/v1/healthz; done   # Singapore to you
+   ```
+   A 503 with `"schema_current":false` means §1 isn't done. Logs: the service's **Logs** tab.
+6. Memory: the service's **Metrics** tab after one `Run agent` from the dashboard. Task 31b did not measure it locally;
+   If it nears 512 MB, tell Daivik: Render's next plan (`0.5c-512mb`) has the same RAM; Azure B1 has 1.75 GB.
+
+### Variables (all `sync: false` in `render.yaml`; none has a value in git)
+A variable left blank takes the code's default (`app/config.py`).
+
+| Name | Type | Where the value comes from |
+|---|---|---|
+| `DATABASE_URL` | required | Supabase dashboard → Connect → **Session pooler** (port 5432), as in `backend/.env.example` |
+| `JWT_SECRET` | required | new: `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `DEMO_MODE` | `true` | turns on the Simulated OTP and `/v1/demo/reset` |
+| `DEMO_OTP` | `123456` | Daivik's choice (ADR-040); matches the sign-in page's hint |
+| `DEMO_RESET_ENABLED` | `true` | the second switch for `scripts/demo-reset.sh` |
+| `NVIDIA_API_KEY` | optional | build.nvidia.com API key; blank = the rule parser |
+| `STOCKBRIDGE_MODEL` | blank | blank = the default in `backend/.env.example` |
+| `LLM_TIMEOUT_S` | blank | blank = 2.0 s |
+| `SARVAM_API_KEY` | optional | dashboard.sarvam.ai → API keys; blank = the phone's own recogniser |
+| `SARVAM_TTS_MODEL`, `SARVAM_TTS_SPEAKER`, `TTS_CACHE_DIR` | blank | defaults; the TTS cache is lost on each restart, which is fine |
+| `LYZR_API_KEY`, `LYZR_AGENT_ID` | optional | Lyzr Agent Studio (studio.lyzr.ai); blank = NIM, then a template |
+| `LYZR_BASE_URL` | blank | default |
+| `FCM_CREDENTIALS_FILE` | optional | only with push: add the Firebase service-account JSON as a **Secret File** named `firebase-adminsdk.json` (Environment tab), then `/etc/secrets/firebase-adminsdk.json`. Never in the image or the repo |
+| `SPEECH_CLIPS_DIR` | blank | the local speech eval only |
+
+**CORS and hosts:** the API sets no CORS and no allowed-hosts list. REST goes through the Vercel rewrite; the phones and
+the dashboard's socket connect straight to the `onrender.com` URL. Nothing to configure.
+
+### Then
+- **Vercel (§3)** with the Render URL: `BACKEND_URL=https://<service>.onrender.com` and
+  `NEXT_PUBLIC_WS_URL=wss://<service>.onrender.com`, then deploy again (both are read at build time).
+- **Apps (§4):** `-Pstockbridge.azureUrl=https://<service>.onrender.com` (the property name stays; it takes any URL).
+- **Demo reset (§5):** `API=https://<service>.onrender.com DEMO_OTP=123456 scripts/demo-reset.sh --today 2026-12-27`,
+  after the wake below.
+- **Roll back:** the service's **Events** tab → an earlier deploy → **Rollback**.
+
+### Demo day on Render
+The free service sleeps. **2 minutes before judging:**
+1. Wake it: `until curl -fsS https://<service>.onrender.com/v1/readyz; do sleep 5; done` (about a minute from asleep).
+2. Open the dashboard and sign in; leave the tab open. Its live socket pings every 15 s, which keeps the service awake.
+3. Then the §5 checklist. If the API restarts mid-demo, the dashboard and the phones reconnect and catch up by themselves.
+
 ## 3. Dashboard: Vercel
 Project root is `web/` (framework Next.js; `web/vercel.json` pins functions to Mumbai, `bom1`).
 ```bash
 cd web
 vercel link                                  # pick or create the project; root directory web/
-vercel env add BACKEND_URL production        # https://<app>.azurewebsites.net
-vercel env add NEXT_PUBLIC_WS_URL production # wss://<app>.azurewebsites.net
+vercel env add BACKEND_URL production        # https://<app>.azurewebsites.net (Render: https://<service>.onrender.com)
+vercel env add NEXT_PUBLIC_WS_URL production # wss://<app>.azurewebsites.net (Render: wss://<service>.onrender.com)
 vercel env add NEXT_PUBLIC_SITE_URL production   # https://<the .tech domain>, once it exists
 vercel --prod
 vercel domains add <the .tech domain>        # then set the DNS records Vercel prints, at the registrar
@@ -109,9 +184,10 @@ REST goes through the Next rewrite (`/api/v1/*` to `BACKEND_URL`), so the API ne
 straight to `NEXT_PUBLIC_WS_URL`. Both are read at **build** time: after changing one, deploy again. If the socket can't
 open, the dashboard falls back to the event stream through the rewrite after about 15 s.
 
-**The demo code:** the sign-in page prints "code 123456" (`login.demoHint` in `web/messages/en.json` and `hi.json`). If you set
-another `DEMO_OTP` on the API, change or remove that text before building. Otherwise a judge types a wrong code, and five
-wrong tries lock that phone number out for up to 10 minutes.
+**The demo code is `123456`** (Daivik's choice, ADR-040): set `DEMO_OTP=123456` on the API, whichever host. The sign-in page
+prints "code 123456" (`login.demoHint` in `web/messages/en.json` and `hi.json`), so the two match. If the code ever
+changes, change that text too before building: otherwise a judge types a wrong code, and five wrong tries lock that phone
+number out for up to 10 minutes.
 
 ## 4. Apps: point the demo builds at production
 The release and demo builds start on the server given by `-Pstockbridge.azureUrl` (empty = Local, the emulator's

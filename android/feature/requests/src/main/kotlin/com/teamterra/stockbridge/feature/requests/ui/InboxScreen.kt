@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,13 +59,12 @@ import com.teamterra.stockbridge.core.designsystem.component.FateTag
 import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
-import com.teamterra.stockbridge.core.designsystem.component.SharedKeys
 import com.teamterra.stockbridge.core.designsystem.component.SimulatedTag
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
-import com.teamterra.stockbridge.core.designsystem.component.sharedPaper
+import com.teamterra.stockbridge.core.designsystem.component.tabContent
 import com.teamterra.stockbridge.core.designsystem.theme.PaperMotion
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.ui.SbTopBar
@@ -118,8 +118,10 @@ fun InboxScreen(
             }
         }
     ) { padding ->
+        val list = rememberLazyListState()
         LazyColumn(
-            Modifier.padding(padding).fillMaxSize().ledgerPaper(),
+            Modifier.padding(padding).fillMaxSize().ledgerPaper(list).tabContent(),
+            state = list,
             contentPadding = PaddingValues(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.m, bottom = spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(spacing.m)
         ) {
@@ -185,7 +187,7 @@ fun OfferCard(o: Offer, onClick: () -> Unit, modifier: Modifier = Modifier) {
                 Image(
                     painterResource(it),
                     contentDescription = null,
-                    modifier = Modifier.sharedPaper(SharedKeys.offer(o.id)).size(spacing.xxxl)
+                    modifier = Modifier.size(spacing.xxxl)
                 )
                 Spacer(Modifier.width(spacing.m))
             }

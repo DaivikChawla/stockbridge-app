@@ -70,7 +70,7 @@ Daivik writes this one. No interview content is drafted here.
 Upload `docs/submission/stockbridge-deck.pdf` (12 slides, about 1.6 MB). Use the PDF, not the PPTX: the PPTX is pictures of the slides, so the PDF is sharper and its text can be searched.
 
 ## 9. GitHub Repository Link*
-**Decided (ADR-039):** a clean public copy of the final `main`, with a fresh history, made at the end. The plan and the exact commands are in `docs/submission/PUBLIC_REPO.md`. The working repo stays private. Never paste `DaivikChawla/stockbridge` (the frozen Homingo submission).
+**Decided (ADR-041):** a clean public copy of the final `main`, with a fresh history, made at the end. The plan and the exact commands are in `docs/submission/PUBLIC_REPO.md`. The working repo stays private. Never paste `DaivikChawla/stockbridge` (the frozen Homingo submission).
 ```
 <PUBLIC_REPO_LINK>
 ```

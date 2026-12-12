@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -50,14 +52,14 @@ import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.RedHand
-import com.teamterra.stockbridge.core.designsystem.component.SharedKeys
 import com.teamterra.stockbridge.core.designsystem.component.SimulatedTag
 import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
-import com.teamterra.stockbridge.core.designsystem.component.sharedPaper
+import com.teamterra.stockbridge.core.designsystem.component.paperSegmentColors
+import com.teamterra.stockbridge.core.designsystem.component.tabContent
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.model.api.SaleOut
@@ -84,47 +86,55 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun BillsRoute(openBill: (String) -> Unit, vm: BillsViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    BillsContent(ui, vm::setRange, vm::refresh, openBill)
+    BillsContent(ui, vm::setRange, vm::refresh, openBill, vm::dismiss)
 }
 
 @Composable
-fun BillsContent(ui: BillsUi, onRange: (BillRange) -> Unit, onRetry: () -> Unit, openBill: (String) -> Unit) {
+fun BillsContent(
+    ui: BillsUi,
+    onRange: (BillRange) -> Unit,
+    onRetry: () -> Unit,
+    openBill: (String) -> Unit,
+    onDismiss: (RefusedBill) -> Unit = {}
+) {
     val spacing = StockbridgeTheme.spacing
     Column(
         Modifier
             .fillMaxSize()
             .ledgerPaper()
             .statusBarsPadding()
-            .padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.m)
+            .padding(top = spacing.m)
     ) {
+        // The heading and the range stay; the bills scroll on a sheet of their own, so its lines move with them.
+        val side = Modifier.padding(start = LedgerMargin.contentStart, end = spacing.gutter)
         Text(
             stringResource(R.string.bills_title),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.semantics { heading() }
+            modifier = side.semantics { heading() }
         )
         Spacer(Modifier.size(spacing.s))
-        RangeSwitch(ui.range, onRange)
+        Box(side) { RangeSwitch(ui.range, onRange) }
         Spacer(Modifier.size(spacing.s))
         when {
-            ui.load == Load.Loading && ui.summary.days.isEmpty() -> LoadingState()
+            ui.load == Load.Loading && ui.summary.days.isEmpty() -> Box(side) { LoadingState() }
 
             // Bills waiting on this phone still show when the server can't be read (the offline demo).
-            ui.load == Load.Failed && ui.summary.days.isEmpty() -> ErrorState(
-                stringResource(R.string.bills_error_title),
-                stringResource(R.string.bills_error_body),
-                onRetry = onRetry
-            )
+            ui.load == Load.Failed && ui.summary.days.isEmpty() -> Box(side) {
+                ErrorState(stringResource(R.string.bills_error_title), stringResource(R.string.bills_error_body), onRetry = onRetry)
+            }
 
-            ui.summary.days.isEmpty() -> EmptyState(
-                stringResource(R.string.bills_empty_title),
-                stringResource(R.string.bills_empty_body),
-                icon = DsR.drawable.sb_ic_receipt_long
-            )
+            ui.summary.days.isEmpty() -> Box(side) {
+                EmptyState(
+                    stringResource(R.string.bills_empty_title),
+                    stringResource(R.string.bills_empty_body),
+                    icon = DsR.drawable.sb_ic_receipt_long
+                )
+            }
 
             else -> {
                 if (ui.load == Load.Failed) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(side, verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             stringResource(R.string.bills_error_title),
                             style = MaterialTheme.typography.bodyMedium,
@@ -133,7 +143,7 @@ fun BillsContent(ui: BillsUi, onRange: (BillRange) -> Unit, onRetry: () -> Unit,
                         StockbridgeButton(stringResource(R.string.bills_retry), onRetry, kind = ButtonKind.Text)
                     }
                 }
-                BillList(ui, openBill)
+                BillList(ui, openBill, onDismiss)
             }
         }
     }
@@ -149,6 +159,7 @@ private fun RangeSwitch(range: BillRange, onRange: (BillRange) -> Unit) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("range")) {
         options.forEachIndexed { i, (r, text) ->
             SegmentedButton(
+                colors = paperSegmentColors(),
                 selected = range == r,
                 onClick = { onRange(r) },
                 shape = SegmentedButtonDefaults.itemShape(i, options.size)
@@ -158,9 +169,15 @@ private fun RangeSwitch(range: BillRange, onRange: (BillRange) -> Unit) {
 }
 
 @Composable
-private fun BillList(ui: BillsUi, openBill: (String) -> Unit) {
+private fun BillList(ui: BillsUi, openBill: (String) -> Unit, onDismiss: (RefusedBill) -> Unit) {
     val spacing = StockbridgeTheme.spacing
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(spacing.xs), modifier = Modifier.testTag("bill-list")) {
+    val list = rememberLazyListState()
+    LazyColumn(
+        state = list,
+        contentPadding = PaddingValues(start = LedgerMargin.contentStart, end = spacing.gutter),
+        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+        modifier = Modifier.fillMaxSize().ledgerPaper(list).tabContent().testTag("bill-list")
+    ) {
         item {
             Text(
                 pluralStringResource(R.plurals.bills_summary, ui.summary.count, ui.summary.count, formatRupees(ui.summary.settledPaise)),
@@ -191,7 +208,10 @@ private fun BillList(ui: BillsUi, openBill: (String) -> Unit) {
                 }
             }
             items(day.rows, key = { it.id }) { row ->
-                BillRowItem(ui, row, onClick = row.sale?.let { { openBill(it.id) } }, modifier = Modifier.animateItem())
+                Column(Modifier.animateItem()) {
+                    BillRowItem(ui, row, onClick = row.sale?.let { { openBill(it.id) } })
+                    row.refused?.let { NotSaved(it, onDismiss) }
+                }
             }
         }
         item { Spacer(Modifier.size(spacing.xxl)) }
@@ -213,7 +233,9 @@ private fun BillRowItem(ui: BillsUi, row: BillRow, onClick: (() -> Unit)?, modif
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
             Text(
                 row.itemIds.joinToString(", ") { (id, n) -> if (n > 1) "$n ${ui.label(id)}" else ui.label(id) }
-                    .ifEmpty { stringResource(R.string.bills_no_items) },
+                    .ifEmpty {
+                        stringResource(if (row.refused != null) R.string.bills_items_not_kept else R.string.bills_no_items)
+                    },
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -232,13 +254,23 @@ private fun BillRowItem(ui: BillsUi, row: BillRow, onClick: (() -> Unit)?, modif
                 Text(
                     formatRupees(it),
                     style = MaterialTheme.typography.titleMedium.tabularFigures(),
-                    fontWeight = FontWeight.Bold,
-                    // The amount carries over to the bill it opens (task 24c).
-                    modifier = row.sale?.let { sale -> Modifier.sharedPaper(SharedKeys.bill(sale.id)) } ?: Modifier
+                    fontWeight = FontWeight.Bold
                 )
             }
             StatusTagFor(row.status)
         }
+    }
+}
+
+/** Under a bill the server refused: why, what to do, and Done once the owner has read it. */
+@Composable
+private fun NotSaved(refused: RefusedBill, onDismiss: (RefusedBill) -> Unit) {
+    Column(Modifier.testTag("not-saved-${refused.outboxId}")) {
+        Text(
+            stringResource(if (refused.paymentUsed) R.string.bills_refused_payment else R.string.bills_refused_other),
+            style = MaterialTheme.typography.bodyMedium
+        )
+        StockbridgeButton(stringResource(R.string.bills_refused_done), { onDismiss(refused) }, kind = ButtonKind.Text)
     }
 }
 
@@ -272,7 +304,8 @@ fun BillDetailContent(ui: BillDetailUi, vm: BillDetailViewModel?, onBack: () -> 
     val title = sale?.let { s -> parseInstant(s.clientCreatedAt)?.let { stringResource(R.string.bills_detail_title, clock(it)) } }
     // Predictive back while changing the bill leaves the editor, not the bill.
     BackHandler(enabled = ui.editing != null) { vm?.cancelEdit() }
-    Column(Modifier.fillMaxSize().ledgerPaper()) {
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxSize().ledgerPaper(scroll)) {
         SbTopBar(
             title ?: stringResource(R.string.bills_title),
             onBack = if (ui.editing !=
@@ -299,7 +332,7 @@ fun BillDetailContent(ui: BillDetailUi, vm: BillDetailViewModel?, onBack: () -> 
             else -> Column(
                 Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scroll)
                     .padding(start = LedgerMargin.contentStart, end = spacing.gutter, bottom = spacing.xxl),
                 verticalArrangement = Arrangement.spacedBy(spacing.m)
             ) {
@@ -316,7 +349,7 @@ private fun Detail(ui: BillDetailUi, sale: SaleOut, vm: BillDetailViewModel?) {
     val status = statusOf(sale)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
-            AmountText((sale.paidPaise ?: sale.totalPaise).toLong(), modifier = Modifier.sharedPaper(SharedKeys.bill(sale.id)))
+            AmountText((sale.paidPaise ?: sale.totalPaise).toLong())
         }
         StatusTagFor(status)
     }

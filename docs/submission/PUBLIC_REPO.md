@@ -1,6 +1,6 @@
 # PUBLIC_REPO: the clean public copy for the judges
 
-**Decision:** ADR-039 (Daivik, 12 Dec 2026). The working repository, `DaivikChawla/stockbridge-app`, stays private. Once everything is final, **a new public repository** is made from the final `main` with **a fresh history**, holding all the code and everything that helps the judges select us. Its link goes in the form (field 9 in `CHECKLIST.md`), the README and the deck as `<PUBLIC_REPO_LINK>`.
+**Decision:** ADR-041 (Daivik, 12 Dec 2026). The working repository, `DaivikChawla/stockbridge-app`, stays private. Once everything is final, **a new public repository** is made from the final `main` with **a fresh history**, holding all the code and everything that helps the judges select us. Its link goes in the form (field 9 in `CHECKLIST.md`), the README and the deck as `<PUBLIC_REPO_LINK>`.
 **Not this:** `DaivikChawla/stockbridge` is the frozen Homingo Hack Days submission. It is not this project and is never linked as its code.
 **When:** last, after the final merge to `main`, the deploy and the video, on 14 Dec (internal target) and before 15 Dec, 11:59 PM IST. Nothing is created or pushed before then.
 

@@ -150,12 +150,13 @@ fun StopContent(
             }
         }
     ) { padding ->
+        val scroll = rememberScrollState()
         Column(
             Modifier
                 .fillMaxSize()
-                .ledgerPaper()
+                .ledgerPaper(scroll)
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.s, bottom = spacing.xl),
             verticalArrangement = Arrangement.spacedBy(spacing.m)
         ) {

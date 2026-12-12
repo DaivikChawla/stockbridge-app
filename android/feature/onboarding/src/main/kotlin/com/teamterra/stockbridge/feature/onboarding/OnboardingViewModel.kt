@@ -183,6 +183,13 @@ constructor(
         }
     }
 
+    /** Back from the phone number page to the language: nothing is saved yet, so nothing is undone. */
+    fun backToLanguage() {
+        if (ui.value.step != Step.SignIn) return
+        ui.update { it.copy(signIn = it.signIn.copy(phase = SignInPhase.EnterPhone, error = null)) }
+        go(Step.Language)
+    }
+
     fun changeNumber() {
         ui.update { it.copy(signIn = it.signIn.copy(phase = SignInPhase.EnterPhone, error = null)) }
     }
