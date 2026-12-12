@@ -13,7 +13,8 @@ import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel, PanelHeader } from "@/components/common/panel";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { AgentCycleDetail, AgentCycleOut, MoveOut, RouteTwinOut, TwinLot } from "@/lib/api/types";
+import type { AgentCycleDetail, AgentCycleOut, MoveOut, RouteTwinOut, TraceLine, TwinLot } from "@/lib/api/types";
+import { traceHasSimulated } from "@/lib/agent";
 import { sessionStore } from "@/lib/auth";
 import { clock, longDate, rupees, shortDate, type Locale } from "@/lib/format";
 import { useCycle, useCycles, useMoves, useRoute, useRouteId, useShops, useTwin } from "@/lib/queries";
@@ -261,12 +262,13 @@ function AgentPanel({
 }: {
   loading: boolean;
   latest?: AgentCycleOut;
-  trace: { at: string; step: string; msg: string }[];
+  trace: TraceLine[];
   /** The accountant gets no trace (ADR-019): say so, never "it hasn't run". */
   hidden: boolean;
   locale: Locale;
 }) {
   const t = useTranslations("overview");
+  const td = useTranslations("daybook");
   const format = useFormatter();
   const lines = trace.slice(-6).reverse();
   return (
@@ -299,28 +301,31 @@ function AgentPanel({
         ) : !latest || lines.length === 0 ? (
           <p className="text-body-medium text-on-surface-variant">{t(latest && hidden ? "agentHidden" : "agentNone")}</p>
         ) : (
-          <ol className="flex flex-col">
-            <AnimatePresence initial={false}>
-              {lines.map((l) => (
-                <motion.li
-                  key={`${l.at}-${l.step}-${l.msg}`}
-                  layout
-                  initial={{ opacity: 0, y: -8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={dashboardSprings.spatialDefault}
-                  className="border-b border-outline-variant py-3 last:border-b-0"
-                >
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="text-title-small text-on-surface">{t(`step.${stepKey(l.step)}`)}</span>
-                    <time dateTime={l.at} className="text-body-small text-on-surface-variant tabular-figures">
-                      {safeClock(l.at, locale)}
-                    </time>
-                  </div>
-                  <p className="mt-0.5 text-body-medium text-on-surface-variant">{l.msg}</p>
-                </motion.li>
-              ))}
-            </AnimatePresence>
-          </ol>
+          <>
+            {traceHasSimulated(lines) ? <p className="pb-1 text-body-small text-on-surface-variant">{td("simulatedNote")}</p> : null}
+            <ol className="flex flex-col">
+              <AnimatePresence initial={false}>
+                {lines.map((l) => (
+                  <motion.li
+                    key={`${l.at}-${l.step}-${l.msg}`}
+                    layout
+                    initial={{ opacity: 0, y: -8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={dashboardSprings.spatialDefault}
+                    className="border-b border-outline-variant py-3 last:border-b-0"
+                  >
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="text-title-small text-on-surface">{t(`step.${stepKey(l.step)}`)}</span>
+                      <time dateTime={l.at} className="text-body-small text-on-surface-variant tabular-figures">
+                        {safeClock(l.at, locale)}
+                      </time>
+                    </div>
+                    <p className="mt-0.5 text-body-medium text-on-surface-variant">{l.msg}</p>
+                  </motion.li>
+                ))}
+              </AnimatePresence>
+            </ol>
+          </>
         )}
       </div>
     </Panel>

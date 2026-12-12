@@ -22,11 +22,10 @@ import { useId, useMemo, useState } from "react";
 
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel, PanelHeader } from "@/components/common/panel";
-import { Tag } from "@/components/common/tag";
 import { Hand } from "@/components/paper/hand";
 import { Segmented } from "@/components/paper/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FAMILIES, familyOf, traceGroups, type Family } from "@/lib/agent";
+import { collapseRuns, FAMILIES, familyOf, traceGroups, traceHasSimulated, type Family, type TraceLineIn } from "@/lib/agent";
 import type { TraceLine } from "@/lib/api/types";
 import { clock, rupees, type Locale } from "@/lib/format";
 import { useRecoveries } from "@/lib/queries";
@@ -138,6 +137,10 @@ export function DaybookPage() {
               router.replace(s ? `${path}?${s}` : path, { scroll: false });
             }}
           />
+          {traceHasSimulated(trace) ? (
+            // Said once for the whole feed, not on every line (ADR-042).
+            <p className="text-body-medium text-on-surface-variant">{t("simulatedNote")}</p>
+          ) : null}
           {groups.length === 0 ? (
             <p className="text-body-large text-on-surface-variant">{t("emptyFilter")}</p>
           ) : (
@@ -148,9 +151,14 @@ export function DaybookPage() {
                 </h2>
                 <ol>
                   <AnimatePresence initial={false}>
-                    {g.lines.map((l) => (
-                      <Line key={l.index} line={l} locale={locale} names={names} />
-                    ))}
+                    {/* All lines: runs of one kind fold into one line that expands. A filter shows every line. */}
+                    {(filter === "all" ? collapseRuns(g.lines) : g.lines.map((line) => ({ kind: "line" as const, line }))).map((item) =>
+                      item.kind === "line" ? (
+                        <Line key={item.line.index} line={item.line} locale={locale} names={names} />
+                      ) : (
+                        <Run key={`run-${item.lines[0].index}`} family={item.family} lines={item.lines} locale={locale} names={names} />
+                      ),
+                    )}
                   </AnimatePresence>
                 </ol>
               </Panel>
@@ -169,6 +177,8 @@ const STAGES = new Set(["parse", "stt", "capture", "sync", "checksum"]);
 function Recoveries({ routeId, locale }: { routeId: string | null; locale: Locale }) {
   const t = useTranslations("daybook.recoveries");
   const q = useRecoveries(routeId);
+  // A row with no known stage and no endpoints says nothing ("Recovered from to ."): leave it out.
+  const rows = (q.data ?? []).filter((r) => STAGES.has(r.stage) || (r.fell_back_from && r.to));
   return (
     <Panel aria-labelledby="recoveries-title">
       <PanelHeader id="recoveries-title" title={t("title")} subtitle={t("subtitle")} />
@@ -176,11 +186,11 @@ function Recoveries({ routeId, locale }: { routeId: string | null; locale: Local
         <ErrorState onRetry={() => void q.refetch()} />
       ) : q.isPending ? (
         <Skeleton className="m-5 h-16 rounded-card" />
-      ) : q.data.length === 0 ? (
+      ) : rows.length === 0 ? (
         <p className="px-5 pb-5 text-body-large text-on-surface-variant">{t("empty")}</p>
       ) : (
         <ol>
-          {q.data.map((r) => (
+          {rows.map((r) => (
             <li
               key={r.seq}
               className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 border-t border-rule px-5 py-4"
@@ -210,14 +220,12 @@ function Recoveries({ routeId, locale }: { routeId: string | null; locale: Local
 
 function Line({ line, locale, names }: { line: TraceLine; locale: Locale; names: Names }) {
   const t = useTranslations("daybook");
-  const tc = useTranslations("common");
   const reduce = useReducedMotion();
   const [open, setOpen] = useState(false);
   const id = useId();
   const family = familyOf(line.step);
   const Icon = family ? ICON[family] : NotebookPen;
   const facts = factsOf(line, t, locale, names);
-  const simulated = (line.data as { simulated?: unknown } | undefined)?.simulated === true;
   return (
     <motion.li
       layout={!reduce}
@@ -237,7 +245,6 @@ function Line({ line, locale, names }: { line: TraceLine; locale: Locale; names:
           </time>
         </div>
         <p className="mt-1 max-w-prose text-body-large text-on-surface">{line.msg}</p>
-        {simulated ? <Tag className="mt-2 border-dashed">{tc("simulated")}</Tag> : null}
         {facts.length > 0 ? (
           <>
             <button
@@ -262,6 +269,61 @@ function Line({ line, locale, names }: { line: TraceLine; locale: Locale; names:
           </>
         ) : null}
       </div>
+    </motion.li>
+  );
+}
+
+/** A run of lines of one kind (9 questions, 9 answers) as one line; expanding it lists every line in order. */
+function Run({ family, lines, locale, names }: { family: Family; lines: TraceLineIn[]; locale: Locale; names: Names }) {
+  const t = useTranslations("daybook");
+  const reduce = useReducedMotion();
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const Icon = ICON[family];
+  const first = lines[0].at;
+  const last = lines.at(-1)!.at;
+  const time = (at: string) => (Number.isNaN(Date.parse(at)) ? at : clock(at, locale));
+  const summary =
+    family === "ask" || family === "answer" ? t(`group.${family}`, { count: lines.length }) : t("group.other", { count: lines.length });
+  return (
+    <motion.li
+      layout={!reduce}
+      initial={reduce ? false : { opacity: 0, y: -6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={dashboardSprings.spatialDefault}
+      className="border-b border-rule last:border-b-0"
+    >
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 px-5 py-4">
+        <span className="mt-1 flex size-10 items-center justify-center rounded-medium bg-surface-container-high text-on-surface">
+          <Icon aria-hidden className="size-5" />
+        </span>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <Hand as="span">{t(`family.${family}`)}</Hand>
+            <time dateTime={first} className="font-code text-label-large text-on-surface-variant">
+              {time(first) === time(last) ? time(first) : t("groupTimes", { from: time(first), to: time(last) })}
+            </time>
+          </div>
+          <p className="mt-1 max-w-prose text-body-large text-on-surface">{summary}</p>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={id}
+            onClick={() => setOpen((o) => !o)}
+            className="mt-1 inline-flex h-touch-target items-center gap-1 rounded-small text-label-large text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ChevronDown aria-hidden className={cn("size-5 transition-transform duration-(--sb-duration-short)", open && "rotate-180")} />
+            {open ? t("groupHide") : t("groupShow", { count: lines.length })}
+          </button>
+        </div>
+      </div>
+      {open ? (
+        <ol id={id} className="border-t border-rule bg-surface-container-low">
+          {lines.map((l) => (
+            <Line key={l.index} line={l} locale={locale} names={names} />
+          ))}
+        </ol>
+      ) : null}
     </motion.li>
   );
 }

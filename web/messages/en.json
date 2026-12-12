@@ -371,7 +371,16 @@
         "other": "Recovered from {from} to {to}."
       },
       "where": "{shop} at {time}"
-    }
+    },
+    "simulatedNote": "WhatsApp messages and answers given with Answer for owners are simulated. No message leaves the server.",
+    "group": {
+      "ask": "{count, plural, one {# message to owners} other {# messages to owners}}",
+      "answer": "{count, plural, one {# answer from owners} other {# answers from owners}}",
+      "other": "{count, plural, one {# line} other {# lines}}"
+    },
+    "groupShow": "Show all {count}",
+    "groupHide": "Hide",
+    "groupTimes": "{from} to {to}"
   },
   "documents": {
     "title": "Documents",

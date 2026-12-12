@@ -161,7 +161,10 @@ async def list_recoveries(route_id: uuid.UUID, limit: int = Query(20, ge=1, le=1
     bill took one tap, an offline sale arrived from a phone's outbox (task 31 drills). Office roles only."""
     await _office_route(p, route_id)
     rows = (await p.session.exec(select(Event).where(Event.route_id == route_id, Event.type == "agent.step",
-                                                     col(Event.payload)["step"].astext == "fallback")
+                                                     col(Event.payload)["step"].astext == "fallback",
+                                                     # Only capture recoveries carry a stage; the WhatsApp
+                                                     # escalations share the step name but are not recoveries.
+                                                     col(Event.payload)["stage"].astext != "")
                                  .order_by(col(Event.seq).desc()).limit(limit))).all()
     ids = {uuid.UUID(str(e.payload["shop_id"])) for e in rows if e.payload.get("shop_id")}
     names = {s.id: s.name for s in (await p.session.exec(select(Shop).where(col(Shop.id).in_(ids)))).all()} \

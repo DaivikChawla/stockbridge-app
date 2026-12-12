@@ -372,7 +372,16 @@
         "other": "{from} से {to} पर रिकवर हुआ।"
       },
       "where": "{shop}, {time}"
-    }
+    },
+    "simulatedNote": "WhatsApp संदेश और \"मालिकों की ओर से जवाब\" से दिए गए जवाब सिम्युलेटेड हैं। कोई संदेश सर्वर से बाहर नहीं जाता।",
+    "group": {
+      "ask": "{count, plural, one {मालिकों को # संदेश} other {मालिकों को # संदेश}}",
+      "answer": "{count, plural, one {मालिकों से # जवाब} other {मालिकों से # जवाब}}",
+      "other": "{count, plural, one {# पंक्ति} other {# पंक्तियाँ}}"
+    },
+    "groupShow": "सभी {count} देखें",
+    "groupHide": "छिपाएँ",
+    "groupTimes": "{from} से {to} तक"
   },
   "documents": {
     "title": "दस्तावेज़",

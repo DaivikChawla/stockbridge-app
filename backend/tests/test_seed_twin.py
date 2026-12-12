@@ -73,7 +73,7 @@ async def test_reset_moves_an_old_patiala_seed_to_bengaluru_in_place(seeded):
     async with sessionmaker()() as s:
         assert (await s.exec(select(func.count()).select_from(Distributor))).one() == 1
         dist, route = await s.get(Distributor, DISTRIBUTOR_ID), await s.get(Route, ROUTE_ID)
-        assert (dist.name, dist.city, route.name) == ("Nandi Distributors (synthetic)", "Bengaluru", ROUTE_NAME)
+        assert (dist.name, dist.city, route.name) == ("Nandi Distributors", "Bengaluru", ROUTE_NAME)
         assert 12.89 < route.depot_lat < 12.9 and 77.56 < route.depot_lng < 77.58
         shop = await s.get(Shop, SHARMA)
         assert shop.name == "Sri Sai Super Mart" and shop.address.endswith("Bengaluru") and 12.89 < shop.lat < 12.95

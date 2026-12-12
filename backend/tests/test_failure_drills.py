@@ -75,3 +75,19 @@ async def test_llm_down_shows_on_the_list_newest_first(seeded, client, login, mo
 async def test_only_the_office_reads_recoveries(seeded, client, login):
     r = await client.get(f"/v1/routes/{ROUTE_ID}/recoveries", headers=await login(SHARMA_OWNER))
     assert r.status_code == 404
+
+
+async def test_a_whatsapp_escalation_is_not_a_recovery(seeded, client, login):
+    """Task 33c (D8): the WhatsApp lines share the "fallback" step but carry no stage. They used to show on the list
+    as "Recovered from to ."; only capture recoveries belong there."""
+    from app.db import sessionmaker
+    from app.models.tables import Route
+    from app.writes import EventDraft, append_events
+
+    async with sessionmaker()() as s:
+        route = await s.get(Route, ROUTE_ID)
+        append_events(s, None, route, [EventDraft(
+            "agent.step", "agent_cycle", str(uuid.uuid4()), [f"route:{ROUTE_ID}"],
+            {"step": "fallback", "msg": "Sent the question on WhatsApp.", "data": {"simulated_channel": "whatsapp"}})])
+        await s.commit()
+    assert await recoveries(client, login) == []

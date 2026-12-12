@@ -439,8 +439,9 @@ async def ask(ctx: Ctx, cycle: AgentCycle, r: Request, shop: str, text: str, mem
     ctx.event("request.created", "request", r.id, request_payload(r), shops=(r.shop_id,), version=r.version)
     if prefers_whatsapp(mem, r.shop_id):
         r.whatsapp_at = ctx.now
-        ctx.step(cycle, "fallback", f"{shop} usually answers on WhatsApp: sent the same question there too "
-                                    "(Simulated: no message leaves the server).", rnd, request_id=str(r.id))
+        # The day book says once, above the feed, that WhatsApp is simulated (ADR-042); not on every line.
+        ctx.step(cycle, "fallback", f"{shop} usually answers on WhatsApp: sent the same question there too.", rnd,
+                 request_id=str(r.id), simulated_channel="whatsapp")
         await send_whatsapp(ctx, r, "preferred_channel")
 
 
@@ -1041,8 +1042,8 @@ async def sweep(ctx: Ctx) -> int:
         elif r.whatsapp_at is None and age >= min(timedelta(hours=WHATSAPP_AFTER_HOURS), window * 3 / 4):
             r.whatsapp_at = ctx.now
             s.add(r)
-            ctx.step(cycle, "fallback", f"Still no answer from {who}. Sent the question on WhatsApp (Simulated: no "
-                                        "message leaves the server).", prop.round, request_id=str(r.id))
+            ctx.step(cycle, "fallback", f"Still no answer from {who}. Sent the question on WhatsApp.", prop.round,
+                     request_id=str(r.id), simulated_channel="whatsapp")
             await send_whatsapp(ctx, r, "no_answer")
             n += 1
     return n + await cancel_never_left(ctx)  # after the expiries: an unanswered new van day ends first
