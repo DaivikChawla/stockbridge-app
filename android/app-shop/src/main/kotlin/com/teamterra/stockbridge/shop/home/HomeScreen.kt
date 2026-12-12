@@ -68,12 +68,7 @@ data class HomeNav(
  * The numbers come from the same view models as the Requests and Bills tabs.
  */
 @Composable
-fun HomeScreen(
-    shell: ShellViewModel,
-    nav: HomeNav,
-    inbox: InboxViewModel = hiltViewModel(),
-    bills: BillsViewModel = hiltViewModel()
-) {
+fun HomeScreen(shell: ShellViewModel, nav: HomeNav, inbox: InboxViewModel = hiltViewModel(), bills: BillsViewModel = hiltViewModel()) {
     val stream by shell.stream.collectAsStateWithLifecycle()
     val online by shell.online.collectAsStateWithLifecycle()
     val inboxUi by inbox.ui.collectAsStateWithLifecycle()
