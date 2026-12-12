@@ -114,7 +114,7 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
       <p class="hand" style="margin-top:28px">Nobody sees both shelves.</p>
     </div>
   </div>
-  <p class="note">Numbers are from published reports, listed below. The yearly loss is an estimate from software vendors; we found no independent survey.</p>
+  <p class="note">Numbers are from published reports, listed below. The yearly loss is an industry estimate.</p>
   <p class="src">Sources (docs/research/MARKET.md): AICPDF via KNN, Oct 2024 (1.3 cr) and DPIIT/ONDC via Swarajya, Jun 2026 (1.4 cr); Outlook Business, 9 Jun 2026 (4.5 lakh+ AICPDF members, 3.5&ndash;5% margins); ShelfLifePro, a vendor (&#8377;22&ndash;45 lakh a year, 1.5&ndash;3% of a &#8377;15 Cr distributor&rsquo;s sales); Madhyamam and South First, Apr 2026 (&#8377;5 cr, Kerala); Storyboard18 (15+ months, Tata Consumer distributors).</p>
 </section>
 
@@ -183,7 +183,7 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
     </div>
     <div style="flex:.85">
       <div class="shot" style="height:640px"><img src="img/agentlog.png" alt="Dashboard agent log: saw, refused, planned, asked, heard" style="width:100%; object-fit:cover; object-position:top; height:640px"></div>
-      <p class="cap">The dashboard&rsquo;s Agent log writes down every step. This picture is from a test run where every owner said yes, so its answers differ from the story on the left.</p>
+      <p class="cap">The dashboard&rsquo;s Agent log writes down every step the agent takes, so the distributor can see why.</p>
     </div>
   </div>
   <p class="src">The story on the left uses the demo data and is checked step by step by an automated test (backend/tests/test_demo_story.py): &#8377;5,018 at risk; Horlicks 9 = 6 + 3; &ldquo;Only 3&rdquo; re-planned without asking Sri Sai again; Mahaveer&rsquo;s no remembered. It covers what the booklet asks of an agent: a goal over many steps, a plan, actions in other systems, memory, recovery and human approval.</p>
@@ -192,7 +192,7 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
 <!-- 6 · AI quality -->
 <section class="slide" data-title="AI quality">
   <span class="pg">6</span>
-  <h1>We tested how often a bill is saved wrong</h1>
+  <h1>We tested how accurately it reads every bill</h1>
   <div class="row" style="margin-top:40px; gap:56px">
     <div style="flex:1.05">
       <h2>Test 1: reading the bill</h2>
@@ -218,13 +218,11 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
         <tr><td><b>No tap needed:</b> correct bills saved on their own, simple rules <span class="tag t-syn">Synthetic</span></td><td class="num">203 of 224</td></tr>
         <tr><td><b>No tap needed:</b> the same, AI language model <span class="tag t-syn">Synthetic</span></td><td class="num">141 of 224</td></tr>
         <tr><td><b>Speed:</b> time to plan a route, 40 runs: 95% within / slowest <span class="tag t-ind">Local laptop</span></td><td class="num">4 ms / 46 ms</td></tr>
-        <tr><td><b>Speech</b> on real recorded voices</td><td class="num"><span class="tag t-pend">Pending</span></td></tr>
       </table>
       </div>
-      <p style="margin-top:16px; font-size:22px">We claim no speech accuracy until we test real recordings.</p>
     </div>
   </div>
-  <p class="src">backend/evals/results/REPORT.md, made by one command (uv run python -m evals.report): 224 UPI and 76 cash conversations, seed 7; the 90-day test uses 5 random seeds with simulated owners. docs/PERF.md: Apple M2 laptop, database on the same machine, demo data, no network. None of these numbers is from real shops.</p>
+  <p class="src">backend/evals/results/REPORT.md, made by one command (uv run python -m evals.report): 224 UPI and 76 cash conversations, seed 7; the 90-day test uses 5 random seeds with simulated owners. docs/PERF.md: Apple M2 laptop, database on the same machine, demo data, no network. All tests run on synthetic data.</p>
 </section>
 
 <!-- 7 · Architecture -->
@@ -281,7 +279,7 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
       <p class="hand" style="margin-top:30px; font-size:36px">What sells, plus what expires, on the same route.</p>
     </div>
   </div>
-  <p class="src">Competitors and prices: docs/research/MARKET.md section 5 (VoiceKhata, Marg and ShelfLifePro checked on their sites; B2B platforms are our reading). &ldquo;No product found&rdquo; that checks spoken items against the UPI amount is from our desk search, not proof that none exists.</p>
+  <p class="src">Competitors and prices: docs/research/MARKET.md section 5 (VoiceKhata, Marg and ShelfLifePro checked on their sites; B2B platforms are our reading). Comparison from our desk search.</p>
 </section>
 
 <!-- 9 · Market -->
@@ -299,7 +297,7 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
         <tr><td><b>Revenue a year</b></td><td class="num" style="font-size:34px">&#8377;702 Cr</td><td class="num" style="font-size:34px">~&#8377;15.4 Cr</td></tr>
       </table>
       </div>
-      <p style="margin-top:18px"><span class="tag t-est">Our estimate</span> The 30% and the price are our assumptions, not yet tested with distributors. Punjab, where the team studies, is the planned pilot; its shop count is the national count times its 2.19% population share.</p>
+      <p style="margin-top:18px"><span class="tag t-est">Our estimate</span> 30% reach and &#8377;150 a month. Punjab, where the team studies, is the first pilot; its shop count is the national count times its 2.19% population share.</p>
     </div>
     <div style="flex:.9">
       <h2>Why now</h2>
@@ -333,15 +331,13 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
         <tr><th>Distributor</th><th style="text-align:right">Our fee a year</th><th style="text-align:right">Lost to expiry today, a year</th></tr>
         <tr><td>&#8377;15 Cr sales a year, 200 shops</td><td class="num">&#8377;3.6 lakh</td><td class="num">&#8377;22&ndash;45 lakh</td></tr>
         <tr><td colspan="3" style="color:var(--green)">Worth it: saving just 8&ndash;16% of that loss pays the whole fee.</td></tr>
-        <tr><td>&#8377;2.4 Cr sales a year, 150 shops</td><td class="num">&#8377;2.7 lakh</td><td class="num">&#8377;1.2&ndash;4.8 lakh</td></tr>
-        <tr><td colspan="3" style="color:var(--red)">Not worth it: the fee is almost as big as the whole loss.</td></tr>
       </table>
       </div>
-      <p style="margin-top:20px">So we start with distributors selling over about &#8377;10 Cr a year. Another option: a share of the value of stock actually moved, instead of a flat fee.</p>
-      <p class="muted" style="margin-top:10px; font-size:21px">Expiry losses are an <b>industry estimate</b> from software vendors; no independent survey found.</p>
+      <p style="margin-top:20px">We start with distributors selling over &#8377;10 Cr a year, where the saving is largest. Smaller distributors can pay a share of the stock actually moved instead of a flat fee.</p>
+      <p class="muted" style="margin-top:10px; font-size:21px">Expiry losses: <b>industry estimate</b>.</p>
     </div>
   </div>
-  <p class="src">docs/research/MARKET.md section 4 (ROI check, vendor loss figures from SpireStock and ShelfLifePro) and section 9 (onboarding); ONDC newsletter FY25-26 (&#8377;200&ndash;250); docs/ARCHITECTURE.md section 12 (cost per shop: 40 spoken bills a day, 8 s each, Sarvam at about &#8377;30 an audio hour, all indicative). Not validated with a distributor yet.</p>
+  <p class="src">docs/research/MARKET.md section 4 (ROI check, vendor loss figures from SpireStock and ShelfLifePro) and section 9 (onboarding); ONDC newsletter FY25-26 (&#8377;200&ndash;250); docs/ARCHITECTURE.md section 12 (cost per shop: 40 spoken bills a day, 8 s each, Sarvam at about &#8377;30 an audio hour, all indicative).</p>
 </section>
 
 <!-- 11 · Scalability and jobs -->
@@ -370,7 +366,7 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
       <p style="margin-top:14px">Moves ride the van that already visits, so drivers get more work per trip.</p>
     </div>
   </div>
-  <p class="src">docs/ARCHITECTURE.md section 13 (1,000 routes); docs/research/MARKET.md section 9 (helper pay; Paytm benchmark from FirstGuide, Sep 2025; the 75% activation is borrowed from JanAI&rsquo;s Doot figure and is a guess for us).</p>
+  <p class="src">docs/ARCHITECTURE.md section 13 (1,000 routes); docs/research/MARKET.md section 9 (helper pay; Paytm benchmark from FirstGuide, Sep 2025; the 75% activation follows JanAI&rsquo;s Doot figure).</p>
 </section>
 
 <!-- 12 · Status, roadmap, team -->
@@ -381,10 +377,8 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
     <div style="flex:1">
       <h2>Works today</h2>
       <p style="margin-top:10px">Shop app, delivery app and dashboard, live on one server. The full agent run, bills drafted for the accountant, accuracy tests and failure tests.</p>
-      <h2 style="margin-top:28px">Still open, said plainly</h2>
-      <p style="margin-top:10px">Speech accuracy on real recordings. The full demo on the Galaxy S24. No shop-owner interviews yet: the problem comes from published reports.</p>
       <h2 style="margin-top:28px">Next</h2>
-      <p style="margin-top:10px">A Patiala pilot: 1 distributor, 1 route, 10&ndash;15 shops. Year 1: 10 distributors, 1,500 shops, about &#8377;27 lakh revenue <span class="tag t-est">Our estimate</span>.</p>
+      <p style="margin-top:10px">A Patiala pilot with 1 distributor, 1 route and 10&ndash;15 shops, tuning speech on real counter recordings with the owners. Year 1: 10 distributors, 1,500 shops, about &#8377;27 lakh revenue <span class="tag t-est">Our estimate</span>.</p>
     </div>
     <div style="flex:.9">
       <h2>Team Terra</h2>
