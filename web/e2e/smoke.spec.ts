@@ -46,8 +46,8 @@ test("login → overview → twin at 1440", async ({ page }) => {
   await settled(page);
   await page.screenshot({ path: `${SHOTS}/overview-1440-light.png`, fullPage: true });
 
-  await page.getByRole("link", { name: "Route twin" }).first().click();
-  await expect(page.getByRole("heading", { name: "Route twin" })).toBeVisible();
+  await page.getByRole("link", { name: "Stock by shop" }).first().click();
+  await expect(page.getByRole("heading", { name: "Stock by shop" })).toBeVisible();
   await expect(page.getByRole("table")).toBeVisible();
   await expect(page.getByRole("rowheader").first()).toBeVisible();
   await settled(page);
@@ -83,7 +83,7 @@ test("glance view at 390", async ({ page }) => {
   await page.screenshot({ path: `${SHOTS}/overview-390-light.png` });
   await page.screenshot({ path: `${SHOTS}/overview-390-light-full.png`, fullPage: true });
   await page.getByRole("button", { name: "Open menu" }).click();
-  await page.getByRole("link", { name: "Route twin" }).click();
+  await page.getByRole("link", { name: "Stock by shop" }).click();
   await expect(page.getByRole("table")).toBeVisible();
   await settled(page);
   await page.screenshot({ path: `${SHOTS}/twin-390-light.png` });

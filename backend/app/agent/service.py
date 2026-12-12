@@ -411,7 +411,7 @@ async def run_round(ctx: Ctx, cycle: AgentCycle, pre: tuple[PlanInput, list[Plan
                                            Request.lot_id == lot.id, Answer.accepted_qty > 0,
                                            AppUser.role != Role.shop_owner))).first()
             ctx.step(cycle, "memory", f"{holder} already agreed to give this {it.label}; not asking again."
-                     + (" (That answer was Simulated from the dashboard.)" if sim_yes is not None else ""), rnd,
+                     + (" (That was a demo answer from the dashboard.)" if sim_yes is not None else ""), rnd,
                      lot_id=lot_id, **({"simulated": True} if sim_yes is not None else {}))
             s.add(give)
         else:
@@ -523,8 +523,8 @@ async def finish(ctx: Ctx, cycle: AgentCycle, why: str | None = None) -> None:
                                   .where(Proposal.cycle_id == cycle.id, Request.kind != "reschedule",
                                          AppUser.role != Role.shop_owner))).first()
     if sim is not None:
-        msg = (f"{why} Some answers were Simulated from the dashboard." if why
-               else "Plan complete. Some answers were Simulated from the dashboard.")
+        msg = (f"{why} Some answers came from the dashboard's demo panel." if why
+               else "Plan complete. Some answers came from the dashboard's demo panel.")
     ctx.step(cycle, "done", f"{msg} {len(moves)} moves approved, ₹{saved:,} of stock moving to shops that will "
                             "sell it.", None, approved_moves=len(moves), **({"simulated": True} if sim is not None else {}))
     cycle.status, cycle.finished_at, cycle.lease_until = "done", ctx.now, None
@@ -669,7 +669,7 @@ async def apply_answer(ctx: Ctx, req: Request, accepted: int, user: AppUser | No
         if kind == "decline":
             msg += why
         if simulated:  # the day book must never read as if the owner tapped
-            msg, data = f"{msg} (Simulated answer from the dashboard.)", {**data, "simulated": True}
+            msg, data = f"{msg} (Demo answer from the dashboard.)", {**data, "simulated": True}
         ctx.step(cycle, kind, msg, rnd, **data)
 
     if user is None:
@@ -879,7 +879,7 @@ async def approve_move(ctx: Ctx, cycle: AgentCycle, m: Move, q: int, give: Reque
               "documents": [d.number for d in docs]}
     audit(s, m.distributor_id, None, "move.approved", "move", m.id,
           {**detail, "simulated": True} if simulated else detail)
-    said = ("Both answers are in (Simulated from the dashboard)" if simulated else "Both owners said yes")
+    said = ("Both answers are in (demo answers from the dashboard)" if simulated else "Both owners said yes")
     van = f"{m.run_on.strftime('%A')} {day_label(m.run_on)}" if m.run_on else "the next van"
     ctx.step(cycle, "commit", f"{q} × {it.label}: {await ctx.shop_name(m.from_shop_id)} → "
                               f"{await ctx.shop_name(m.to_shop_id)}. {said}; {kinds} drafted for the "
@@ -1351,7 +1351,7 @@ async def settle_reschedule(ctx: Ctx, req: Request, simulated: bool) -> None:
     answers = (await s.exec(select(Answer.user_id, AppUser.role).join(AppUser, AppUser.id == Answer.user_id)
                             .where(col(Answer.request_id).in_([r.id for r in pair])))).all()
     sim = simulated or any(role != Role.shop_owner for _, role in answers)
-    note = " (Simulated answer from the dashboard.)" if simulated else ""
+    note = " (Demo answer from the dashboard.)" if simulated else ""
     data: dict[str, Any] = {"move_id": str(m.id), "request_id": str(req.id), **({"simulated": True} if simulated else {})}
 
     def step(kind: str, msg: str, **more: Any) -> None:
@@ -1398,7 +1398,7 @@ async def settle_reschedule(ctx: Ctx, req: Request, simulated: bool) -> None:
         detail = {"from_run_on": from_day, "to_run_on": to_day, "approved_by": sorted({str(u) for u, _ in answers})}
         audit(s, m.distributor_id, None, "move.rescheduled", "move", m.id,
               {**detail, "simulated": True} if sim else detail)
-        said = "Both answers are in (Simulated from the dashboard)" if sim else "Both owners said yes"
+        said = "Both answers are in (demo answers from the dashboard)" if sim else "Both owners said yes"
         step("commit", f"{said}: {what} goes on {van_words(to_day)}'s van.", **({"simulated": True} if sim else {}))
         # Both days: the move leaves the old day's list and joins the new one, so it is never listed twice (task c4).
         # The old day only while it is not over: a past van's plan is history and gets no route update or push.

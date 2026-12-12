@@ -140,7 +140,6 @@
     "kpiAgreed": "Agreed to move, next 7 days",
     "kpiAgreedSub": "Van days {from} to {to}, at what the receiving shops pay",
     "kpiAgreedSimulated": "{amount} of it rests on Simulated yeses",
-    "kpiMovingSubSimulated": "{count, plural, one {# move agreed; some yeses were Simulated} other {# moves agreed; some yeses were Simulated}}",
     "kpiAgreedAllSimulated": "All of it rests on Simulated yeses"
   },
   "state": {
@@ -264,13 +263,26 @@
     "simulateAskGive": "{shop}: give {qty} × {item}",
     "simulateAskTake": "{shop}: take {qty} × {item}",
     "claimSlipTitle": "Brand claim",
-    "stageDoneSimulated": "Plan complete. Some answers were Simulated.",
     "stageDoneExpired": "Plan complete. Some owners did not answer in time.",
     "driving": "{driver} driving",
     "unfoldAgain": "Unfold again",
     "replay": "Replay v1 to v{last}",
-    "approvedSubSimulated": "At our price, on moves whose yes includes Simulated answers",
-    "version": "v{round}"
+    "approvedSubSimulated": "At our price, on moves both sides said yes to. Includes demo answers.",
+    "version": "v{round}",
+    "simulateYesAll": "Say yes to all {count}",
+    "simulateYesAllSub": "Each answer goes in as yours, marked Simulated, the same as tapping every Yes below.",
+    "product": "Stockbridge finds stock that will expire on this route and moves it to a shop that will sell it, with both owners' yes.",
+    "startLabel": "Start here",
+    "startBefore": "{lots, plural, one {# lot} other {# lots}} worth {amount} won't sell in time. Let the agent plan.",
+    "startBeforeNone": "Nothing on this route is at risk right now. You can still run the agent.",
+    "startRunning": "The agent is reading the route and planning. This takes a few seconds.",
+    "startWaitingDemo": "The agent asked {owners, plural, one {# owner} other {# owners}} {questions, plural, one {# question} other {# questions}}. In the demo you answer for them.",
+    "startWaiting": "The agent asked {owners, plural, one {# owner} other {# owners}} {questions, plural, one {# question} other {# questions}}. Their answers arrive in the shop app.",
+    "startDone": "Approved. The van route and the drafts are ready.",
+    "startDoneNone": "Plan complete. No move was approved this time.",
+    "startFailed": "The agent stopped. Run it again.",
+    "seeRoute": "See the van route",
+    "seeDrafts": "See the drafts"
   },
   "lots": {
     "title": "At-risk lots",

@@ -233,7 +233,7 @@ async def test_simulated_yeses_commit_and_say_so(seeded, client, login):
         assert r.status_code == 200, r.text
     after = await _move(m.id)
     assert after.run_on == new_day and after.pending_run_on is None
-    assert "Both answers are in (Simulated from the dashboard)" in await h.trace_text(cid)
+    assert "Both answers are in (demo answers from the dashboard)" in await h.trace_text(cid)
     p = (await client.get(f"/v1/routes/{ROUTE_ID}/plan", params={"run_on": new_day.isoformat()}, headers=admin)).json()
     change = next(c for c in p["changes"] if c["move_id"] == str(m.id))
     assert change["state"] == "approved" and all(a["simulated"] for a in change["answers"])

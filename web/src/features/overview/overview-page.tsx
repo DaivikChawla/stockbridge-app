@@ -148,7 +148,8 @@ function KpiStrip({ twin, moves, cycle, locale }: { twin?: RouteTwinOut; moves?:
       value: k.movingUnits,
       fmt: count,
       unit: tc("unitsWord", { count: k.movingUnits }),
-      sub: k.simulatedMoves ? t("kpiMovingSubSimulated", { count: k.movingMoves }) : t("kpiMovingSub", { count: k.movingMoves }),
+      // Demo answers are noted once, on the agreed value below (ADR-042).
+      sub: t("kpiMovingSub", { count: k.movingMoves }),
     },
     {
       // Our own data only: the agreed moves' approved quantity at the price the receiving shop pays (ADR-025 flag).

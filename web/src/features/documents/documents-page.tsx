@@ -197,7 +197,6 @@ function DocList({
 /** The draft as a paper slip: carbon for a brand claim, white for the rest. Its stamp shows where it stands. */
 function DocSlip({ doc, names }: { doc: DocumentOut; names: Names }) {
   const t = useTranslations("documents");
-  const tc = useTranslations("common");
   const locale = useLocale() as Locale;
   const a = useLatestCycle();
   const approve = useApproveExport();
@@ -267,7 +266,6 @@ function DocSlip({ doc, names }: { doc: DocumentOut; names: Names }) {
 
       {doc.simulated ? (
         <div className="flex flex-col gap-1 border-y border-rule py-3">
-          <Tag className="self-start border-dashed">{tc("simulated")}</Tag>
           <Hand>{t("simulatedHand")}</Hand>
           <p className="text-body-medium text-on-surface-variant">{t("simulatedBody")}</p>
         </div>

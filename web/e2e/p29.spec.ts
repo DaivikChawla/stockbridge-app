@@ -71,12 +71,13 @@ test("documents say Simulated; the accountant approves and downloads the Simulat
   await page.goto("/documents");
   await expect(page.getByRole("heading", { level: 1, name: "Documents" })).toBeVisible();
   const list = page.getByRole("region", { name: "Drafts" });
-  await expect(list.getByText("Simulated").first()).toBeVisible();
+  // ADR-042: no tag on each draft in the list; the open draft says it rests on a demo answer.
+  await expect(list.getByText("Simulated")).toHaveCount(0);
   await expect(page.getByRole("article").getByText("An owner's yes here was Simulated.")).toBeVisible();
   await expect(page.getByText("Waiting for the accountant", { exact: true }).first()).toBeVisible();
   await shots(page, "documents", "/documents", async () => {
     await expect(page.getByRole("heading", { level: 1, name: "Documents" })).toBeVisible();
-    await expect(page.getByText("Simulated").first()).toBeVisible();
+    await expect(page.getByText("An owner's yes here was Simulated.")).toBeVisible();
   });
 
   // The accountant: lands on Documents, approves a move's draft, downloads the Simulated Tally file.
@@ -109,7 +110,7 @@ test("without and with: toggle, day stepper and a what-if", async ({ page }) => 
   await session(page, ADMIN);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/whatif");
-  await expect(page.getByRole("heading", { level: 1, name: "Without and with Stockbridge" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "What-if: without and with Stockbridge" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "If nothing moves" })).toBeVisible({ timeout: 30_000 });
   await page.getByRole("radio", { name: "With Stockbridge" }).click();
   await expect(page.getByRole("heading", { name: "With the agent" })).toBeVisible();
@@ -133,7 +134,7 @@ test("impact and evals quote the committed results", async ({ page }) => {
   await session(page, ADMIN);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/evals");
-  await expect(page.getByRole("heading", { level: 1, name: "Impact and evals" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Results" })).toBeVisible();
   await expect(page.getByText("₹3,247").first()).toBeVisible();
   await expect(page.getByText("₹116").first()).toBeVisible();
   await expect(page.getByText("Not measured yet")).toBeVisible(); // speech: pending, never a zero

@@ -1,7 +1,7 @@
 """The dashboard's "Answer for owners" panel (prompt 28): a **Simulated** answer, demo mode only.
 
-It must never read as the owner's consent: the answer and the audit name the admin, the trace says "Simulated",
-and no answer habit is learnt from it.
+It must never read as the owner's consent: the answer and the audit name the admin, the trace says it was a demo
+answer from the dashboard (and flags it `simulated`; ADR-042), and no answer habit is learnt from it.
 """
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ async def test_simulated_answer_is_the_admins_not_the_owners(seeded, client, log
 
     line = next(t for t in (await h.cycle(cid)).trace if t["data"].get("request_id") == str(req.id)
                 and t["step"] == "approve")
-    assert "Simulated" in line["msg"] and line["data"]["simulated"] is True
+    assert "(Demo answer from the dashboard.)" in line["msg"] and line["data"]["simulated"] is True
 
     again = await client.post(f"/v1/demo/requests/{req.id}/answer", headers=admin, json={"accepted_qty": 0})
     assert again.status_code == 409
@@ -84,9 +84,10 @@ async def test_commits_after_simulated_answers_say_so(seeded, client, login):
         await h.run()
     trace = (await h.cycle(cid)).trace
     commits = [t for t in trace if t["step"] == "commit"]
-    assert commits and all("Simulated" in t["msg"] and "Both owners said yes" not in t["msg"] for t in commits)
+    assert commits and all("(demo answers from the dashboard)" in t["msg"] and "Both owners said yes" not in t["msg"]
+                           for t in commits)
     assert all(t["data"]["simulated"] is True for t in commits)
-    assert "Simulated" in trace[-1]["msg"] and trace[-1]["step"] == "done" and trace[-1]["data"]["simulated"] is True
+    assert "demo panel" in trace[-1]["msg"] and trace[-1]["step"] == "done" and trace[-1]["data"]["simulated"] is True
     assert "All owners answered" not in trace[-1]["msg"]
     detail = (await client.get(f"/v1/agent-cycles/{cid}", headers=admin)).json()
     assert all(r["simulated"] for r in detail["requests"] if r["accepted_qty"] is not None)

@@ -141,7 +141,6 @@
     "kpiAgreed": "अगले 7 दिन में भेजने पर सहमति",
     "kpiAgreedSub": "गाड़ी के दिन {from} से {to}, लेने वाली दुकानों के दाम पर",
     "kpiAgreedSimulated": "इसमें से {amount} सिम्युलेटेड हाँ पर टिका है",
-    "kpiMovingSubSimulated": "{count, plural, one {# मूव पर सहमति; कुछ हाँ सिम्युलेटेड थीं} other {# मूव पर सहमति; कुछ हाँ सिम्युलेटेड थीं}}",
     "kpiAgreedAllSimulated": "यह सब सिम्युलेटेड हाँ पर टिका है"
   },
   "state": {
@@ -265,13 +264,26 @@
     "simulateAskGive": "{shop}: {qty} × {item} दें",
     "simulateAskTake": "{shop}: {qty} × {item} लें",
     "claimSlipTitle": "ब्रांड क्लेम",
-    "stageDoneSimulated": "योजना पूरी। कुछ जवाब सिम्युलेटेड थे।",
     "stageDoneExpired": "योजना पूरी। कुछ मालिकों ने समय पर जवाब नहीं दिया।",
     "driving": "{driver} चला रहे हैं",
     "unfoldAgain": "फिर से खोलें",
     "replay": "v1 से v{last} तक फिर दिखाएँ",
-    "approvedSubSimulated": "हमारे दाम पर, उन चालों पर जिनकी हाँ में सिम्युलेटेड जवाब हैं",
-    "version": "v{round}"
+    "approvedSubSimulated": "हमारे दाम पर, उन चालों पर जिन पर दोनों ने हाँ कहा। इसमें डेमो जवाब शामिल हैं।",
+    "version": "v{round}",
+    "simulateYesAll": "सभी {count} को हाँ कहें",
+    "simulateYesAllSub": "हर जवाब आपके नाम से, सिम्युलेटेड चिह्न के साथ जाता है, ठीक वैसे ही जैसे नीचे हर हाँ दबाना।",
+    "product": "Stockbridge इस रूट पर एक्सपायर होने वाला स्टॉक ढूँढता है और दोनों मालिकों की हाँ से उसे ऐसी दुकान पर भेजता है जो उसे बेच सके।",
+    "startLabel": "यहाँ से शुरू करें",
+    "startBefore": "{lots, plural, one {# लॉट} other {# लॉट}}, कीमत {amount}, समय पर नहीं बिकेंगे। एजेंट को योजना बनाने दें।",
+    "startBeforeNone": "अभी इस रूट पर कुछ भी जोखिम में नहीं है। आप फिर भी एजेंट चला सकते हैं।",
+    "startRunning": "एजेंट रूट पढ़ रहा है और योजना बना रहा है। इसमें कुछ सेकंड लगते हैं।",
+    "startWaitingDemo": "एजेंट ने {owners, plural, one {# मालिक} other {# मालिकों}} से {questions, plural, one {# सवाल} other {# सवाल}} पूछे। डेमो में आप उनकी ओर से जवाब दें।",
+    "startWaiting": "एजेंट ने {owners, plural, one {# मालिक} other {# मालिकों}} से {questions, plural, one {# सवाल} other {# सवाल}} पूछे। उनके जवाब दुकान ऐप में आते हैं।",
+    "startDone": "मंज़ूर। वैन का रूट और ड्राफ़्ट तैयार हैं।",
+    "startDoneNone": "योजना पूरी। इस बार कोई चाल मंज़ूर नहीं हुई।",
+    "startFailed": "एजेंट रुक गया। फिर से चलाएँ।",
+    "seeRoute": "वैन का रूट देखें",
+    "seeDrafts": "ड्राफ़्ट देखें"
   },
   "lots": {
     "title": "जोखिम वाले लॉट",

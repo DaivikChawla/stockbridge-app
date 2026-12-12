@@ -1,10 +1,11 @@
 "use client";
 
-import { BookOpen, CircleCheck, CircleDashed, LoaderCircle, Play, RotateCcw, TriangleAlert } from "lucide-react";
+import { BookOpen, CircleCheck, CircleDashed, LoaderCircle, Play, RotateCcw, TriangleAlert, Truck } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useCallback, useMemo, useState } from "react";
+import Link from "next/link";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 
 import { CountUp } from "@/components/common/count-up";
 import { EmptyState, ErrorState } from "@/components/common/feedback";
@@ -29,7 +30,7 @@ import {
   type Fold,
   type LotStatus,
 } from "@/lib/agent";
-import type { AgentCycleDetail, RouteTwinOut } from "@/lib/api/types";
+import type { AgentCycleDetail, AgentCycleOut, RouteTwinOut } from "@/lib/api/types";
 import { clock, longDate, rupees, type Locale } from "@/lib/format";
 import { useDocument, useRoute, useRoutePlan, useTwin, useUsers } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -102,15 +103,18 @@ export function BookPage() {
             {driver ? ` · ${t("driving", { driver })}` : null}
           </>
         }
-        action={
-          a.isAdmin ? (
-            <div className="flex flex-wrap items-start gap-3">
-              {a.demo ? <SimulateSheet cycle={cycle} shopName={names.shop} /> : null}
-              <RunAgent routeId={a.routeId} latest={cycle ?? a.latest} />
-            </div>
-          ) : null
-        }
       />
+      {a.isAdmin && !a.cycles.isPending ? (
+        <StartHere
+          cycle={cycle}
+          latest={a.latest}
+          routeId={a.routeId}
+          twin={twin.data}
+          demo={a.demo}
+          shopName={names.shop}
+          locale={locale}
+        />
+      ) : null}
 
       {a.isAccountant ? (
         <Panel>
@@ -154,12 +158,113 @@ export function BookPage() {
   );
 }
 
+/**
+ * What Stockbridge is, in one sentence, and the one next step for the state the route is in (task 33c, D6). The next
+ * step is always the main button; a disabled "Waiting" never is. Every number comes from the twin or the cycle.
+ */
+function StartHere({
+  cycle,
+  latest,
+  routeId,
+  twin,
+  demo,
+  shopName,
+  locale,
+}: {
+  cycle?: AgentCycleDetail;
+  latest?: AgentCycleOut;
+  routeId: string | null;
+  twin?: RouteTwinOut;
+  demo: boolean;
+  shopName: (id: string) => string;
+  locale: Locale;
+}) {
+  const t = useTranslations("book");
+  const status = cycle?.status ?? latest?.status;
+  const state = !latest
+    ? "before"
+    : status === "pending" || status === "running"
+      ? "running"
+      : status === "waiting_answers"
+        ? "waiting"
+        : status === "failed"
+          ? "failed"
+          : "done";
+  const pending = (cycle?.requests ?? []).filter((r) => r.status === "pending");
+  const owners = new Set(pending.map((r) => r.shop_id)).size;
+  const approved = cycle ? bookTotals(cycle).approvedPaise : 0;
+  const atRisk = twin?.lots.filter((l) => l.risk).length ?? 0;
+  const runAgent = (primary: boolean) => <RunAgent routeId={routeId} latest={cycle ?? latest} primary={primary} />;
+  const answer = (primary: boolean) => (demo ? <SimulateSheet cycle={cycle} shopName={shopName} primary={primary} /> : null);
+
+  let sentence: string;
+  let actions: ReactNode;
+  if (state === "before") {
+    sentence = atRisk
+      ? t("startBefore", { lots: atRisk, amount: rupees(twin?.value_at_risk_paise ?? 0, locale) })
+      : t("startBeforeNone");
+    actions = (
+      <>
+        {runAgent(true)}
+        {answer(false)}
+      </>
+    );
+  } else if (state === "running") {
+    sentence = t("startRunning");
+    actions = runAgent(false);
+  } else if (state === "waiting") {
+    sentence = t(demo ? "startWaitingDemo" : "startWaiting", { owners, questions: pending.length });
+    actions = answer(true);
+  } else if (state === "failed") {
+    sentence = t("startFailed");
+    actions = (
+      <>
+        {runAgent(true)}
+        {answer(false)}
+      </>
+    );
+  } else if (approved > 0) {
+    sentence = t("startDone");
+    actions = (
+      <>
+        <Button asChild>
+          <Link href="/delivery">
+            <Truck aria-hidden />
+            {t("seeRoute")}
+          </Link>
+        </Button>
+        <Link
+          href="/documents"
+          className="inline-flex h-touch-target items-center rounded-small px-2 text-label-large text-primary underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {t("seeDrafts")}
+        </Link>
+        {runAgent(false)}
+      </>
+    );
+  } else {
+    sentence = t("startDoneNone");
+    actions = runAgent(true);
+  }
+
+  return (
+    <section aria-labelledby="start-here" className="flex flex-col gap-3 rounded-card border border-outline-variant bg-surface-container-lowest px-5 py-4">
+      <p className="max-w-prose text-body-large text-on-surface">{t("product")}</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-rule pt-3">
+        <p id="start-here" className="min-w-0 max-w-prose text-title-medium text-on-surface">
+          <span className="font-semibold">{t("startLabel")}:</span> {sentence}
+        </p>
+        {actions ? <div className="flex flex-wrap items-start gap-3">{actions}</div> : null}
+      </div>
+    </section>
+  );
+}
+
 /** Where the run is, from the cycle detail itself (never a list that may lag behind the last answer). */
 function Stage({ cycle }: { cycle: AgentCycleDetail }) {
   const t = useTranslations("book");
   const waiting = new Set(cycle.requests.filter((r) => r.status === "pending").map((r) => r.shop_id)).size;
   const s = cycle.status;
-  const simulated = cycle.requests.some((r) => r.simulated);
   const expired = cycle.requests.some((r) => r.status === "expired");
   const [Icon, text] =
     s === "pending"
@@ -170,7 +275,7 @@ function Stage({ cycle }: { cycle: AgentCycleDetail }) {
           ? [CircleDashed, t("stageWaiting", { count: waiting })]
           : s === "failed"
             ? [TriangleAlert, t("stageFailed")]
-            : [CircleCheck, simulated ? t("stageDoneSimulated") : expired ? t("stageDoneExpired") : t("stageDone")];
+            : [CircleCheck, expired ? t("stageDoneExpired") : t("stageDone")];
   return (
     <p role="status" aria-live="polite" className="flex items-center gap-2 text-title-large text-on-surface">
       <Icon aria-hidden className={cn("size-6", s === "running" || s === "pending" ? "motion-safe:animate-spin" : "")} />
