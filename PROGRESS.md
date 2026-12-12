@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-12 17:30 · p33c Judge-first dashboard UX (D1 to D9, D10, D13) · Daivik's Mac (Claude Code, runner)
-**Branch / PR:** p33c-judge-ux · see PR (the Android items S1 and S2 are on a separate branch by another agent)
+**Branch / PR:** p33c-judge-ux · see PR #86 (the Android items S1 and S2 landed separately in #85)
 **Done:** plan in `docs/reviews/2026-12-12-ux-simplify.md`, approved by Daivik ("yeah do it").
 - D1: one "Demo data" note in the header (links to Settings, Simulated; `?view=simulated`); the per-page and sidebar Synthetic chips are gone.
 - D2: the seed distributor is "Nandi Distributors"; the guard reads `is_synthetic`.
@@ -30,6 +30,20 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 **Not done / next step:** the "should" and "could" items D11, D12, D14 to D20 wait for after 15 Dec. E2E specs updated for the new names but not run (they need a throwaway API).
 **Decisions:** ADR-042 (Daivik, 12 Dec).
 **Gates:** backend ruff ✓, pytest 430 passed ✓ (local disposable Postgres) · web lint, typecheck, test (60), build ✓ · android not touched · openapi unchanged · reviewed by codex: see PR
+**Blockers / questions for Daivik:** none.
+
+---
+
+## 2026-12-12 · p33d App judge UX: real shop Home, fewer demo tags · Daivik's Mac (Claude Code, runner)
+**Branch / PR:** p33d-app-judge-ux · #85
+**Done:**
+- **S1 shop Home** (`android/app-shop/.../shop/home/`): replaces the placeholder. Offers waiting (opens Requests), today's bills with count and total and "N bills need your answer" (opens Bills), one big **Start counter** button (bills still sending are counted too), then "More tools" with Khata, Reorder, Weekly report, Manual mode and Settings. Reads the existing `InboxViewModel` and `BillsViewModel` (no new endpoints); per-card loading, error (with Try again) and empty states; four `@Preview`s; `HomeCardsTest` for the mapping. Tabs are switched with `navigateTopLevel`, never pushed.
+- **S2 and the tag rule (ADR-042, added by the web agent on `p33c-judge-ux`):** dropped the Stock "Synthetic sales" chip, the delivery "Synthetic route" chip (R1) and the per-row Simulated chip on the Bills list (S3). The weekly report now has one data-driven footer line on the shared card (synthetic, simulated UPI, or both); `ReportWordsTest` rewritten for it. Delivery Settings gets one "Demo data" line, since the delivery app has no About. Kept: Counter demo tools and simulated payment, Manual payment panel, bill detail, offer detail and history, Khata reminder, sign-in code line, About and Settings lists.
+**Not done / next step:**
+- Screenshots need a device or emulator (none on this Mac): take Home (ready, empty, loading, error) and the report footer on the S24.
+- Should/could items left: S4 "Fill demo code" chip, S5 short consent summary, S6 "Stock offers" naming, R2 plan-change banner wording. Broad string shortening not done beyond Home.
+**Decisions:** none new (follows ADR-042).
+**Gates:** android CI (spotless, lint, unit tests, assemble) ✓ on GitHub (run 48964260432) · backend and web not touched · reviewed by codex ✓ (`docs/reviews/2026-12-12-p33d-app-judge-ux-codex.md`): fixed ktlint, queued bills on Home, "Simulated UPI" source text on the Bills list, report footer wording, delivery demo line only for a synthetic route
 **Blockers / questions for Daivik:** none.
 
 ---

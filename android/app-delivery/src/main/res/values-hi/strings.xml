@@ -6,6 +6,9 @@
     <string name="dest_settings">सेटिंग</string>
 
 
+    <string name="demo_data_title">डेमो डेटा</string>
+    <string name="demo_data_body">इस ऐप में रूट, दुकानें और स्टॉक नमूना (डेमो) डेटा हैं।</string>
+
     <string name="push_channel_route">रूट में बदलाव</string>
     <string name="push_route_title">आपका रूट बदल गया</string>
     <string name="push_route_body">कुछ भी सौंपने से पहले नया क्रम देखने के लिए ऐप खोलें।</string>

@@ -16,7 +16,6 @@
     <string name="stock_no_pace">Not enough sales yet</string>
     <string name="stock_cover">Lasts about %1$d days</string>
     <string name="stock_cover_less_day">Lasts less than a day</string>
-    <string name="stock_synthetic">Synthetic sales</string>
     <string name="stock_saved_copy">Saved on this phone at %1$s. Couldn\'t load the latest.</string>
     <string name="stock_retry">Try again</string>
     <string name="stock_count">Count stock</string>

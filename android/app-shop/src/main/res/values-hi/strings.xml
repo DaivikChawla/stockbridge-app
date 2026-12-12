@@ -22,9 +22,34 @@
     <string name="purpose_reorder">अपने बजट में डिस्ट्रीब्यूटर से ऑर्डर करें।</string>
     <string name="purpose_report">इस हफ़्ते क्या बिका, क्या एक्सपायरी से बचा, और क्या क्लेम हुआ।</string>
 
-    <string name="home_soon_title">काउंटर तैयार है</string>
-    <string name="home_soon_body">सुनने और बिल बनाने के लिए काउंटर खोलें। नीचे की पट्टी से बाकी स्क्रीन खुलती हैं।</string>
-    <string name="home_more">और</string>
+    <!-- Home (review S1, 12 Dec). -->
+    <string name="home_offers_title">स्टॉक के प्रस्ताव</string>
+    <string name="home_offers_open">स्टॉक के प्रस्ताव खोलें</string>
+    <string name="home_offers_none">कोई प्रस्ताव बाकी नहीं। स्टॉक आगे जा सके तो एजेंट भेजेगा।</string>
+    <plurals name="home_offers_waiting">
+        <item quantity="one">%1$d प्रस्ताव आपके जवाब का इंतज़ार कर रहा है</item>
+        <item quantity="other">%1$d प्रस्ताव आपके जवाब का इंतज़ार कर रहे हैं</item>
+    </plurals>
+    <string name="home_bills_title">आज के बिल</string>
+    <string name="home_bills_open">बिल खोलें</string>
+    <string name="home_bills_none">आज अभी कोई बिल नहीं।</string>
+    <plurals name="home_bills_today">
+        <item quantity="one">%1$d बिल · %2$s</item>
+        <item quantity="other">%1$d बिल · %2$s</item>
+    </plurals>
+    <plurals name="home_bills_need_you">
+        <item quantity="one">%1$d बिल में आपका जवाब चाहिए</item>
+        <item quantity="other">%1$d बिलों में आपका जवाब चाहिए</item>
+    </plurals>
+    <plurals name="home_bills_sending">
+        <item quantity="one">%1$d बिल भेजना बाकी</item>
+        <item quantity="other">%1$d बिल भेजना बाकी</item>
+    </plurals>
+    <string name="home_loading">लोड हो रहा है…</string>
+    <string name="home_failed">लोड नहीं हुआ। इंटरनेट देखें।</string>
+    <string name="home_retry">फिर कोशिश करें</string>
+    <string name="home_start_counter">काउंटर शुरू करें</string>
+    <string name="home_more">और टूल</string>
     <string name="dest_about">जानकारी</string>
     <string name="alerts_listener_label">Stockbridge पेमेंट अलर्ट</string>
 

@@ -17,6 +17,7 @@
     <string name="bills_refused_done">Done</string>
     <string name="bills_time_source">%1$s · %2$s</string>
     <string name="bills_src_upi">UPI</string>
+    <string name="bills_src_upi_simulated">Simulated UPI</string>
     <string name="bills_src_cash">Cash</string>
     <string name="bills_st_saved">Saved</string>
     <string name="bills_st_needs">Needs answer</string>

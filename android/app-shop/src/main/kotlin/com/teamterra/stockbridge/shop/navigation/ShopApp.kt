@@ -4,10 +4,8 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -18,11 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -32,7 +26,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,24 +43,18 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.teamterra.stockbridge.core.data.settings.ThemeMode
 import com.teamterra.stockbridge.core.designsystem.R as DsR
-import com.teamterra.stockbridge.core.designsystem.component.EmptyState
 import com.teamterra.stockbridge.core.designsystem.component.LocalTabArrival
 import com.teamterra.stockbridge.core.designsystem.component.PageChange
-import com.teamterra.stockbridge.core.designsystem.component.Wordmark
 import com.teamterra.stockbridge.core.designsystem.component.leavingTakesNoTaps
 import com.teamterra.stockbridge.core.designsystem.component.pageChange
 import com.teamterra.stockbridge.core.designsystem.component.rememberGlide
 import com.teamterra.stockbridge.core.designsystem.component.rememberReducedMotion
 import com.teamterra.stockbridge.core.designsystem.component.solidPage
 import com.teamterra.stockbridge.core.designsystem.component.tabArrival
-import com.teamterra.stockbridge.core.designsystem.component.tabContent
 import com.teamterra.stockbridge.core.designsystem.theme.GlideMotion
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.model.api.ConsentKind
-import com.teamterra.stockbridge.core.network.realtime.StreamState
 import com.teamterra.stockbridge.core.ui.CatalogueScreen
-import com.teamterra.stockbridge.core.ui.ConnectionStatus
-import com.teamterra.stockbridge.core.ui.LinkRow
 import com.teamterra.stockbridge.core.ui.NavItem
 import com.teamterra.stockbridge.core.ui.SbNavigationBar
 import com.teamterra.stockbridge.core.ui.SbTopBar
@@ -98,6 +85,8 @@ import com.teamterra.stockbridge.feature.stock.ui.StockItemRoute
 import com.teamterra.stockbridge.feature.stock.ui.StockRoute
 import com.teamterra.stockbridge.shop.DebugMenu
 import com.teamterra.stockbridge.shop.R
+import com.teamterra.stockbridge.shop.home.HomeNav
+import com.teamterra.stockbridge.shop.home.HomeScreen
 import kotlin.reflect.KClass
 
 private data class TopLevel(val route: Any, val label: Int, val icon: Int)
@@ -111,7 +100,7 @@ private val TopLevels =
         TopLevel(Bills, R.string.dest_bills, DsR.drawable.sb_ic_receipt_long)
     )
 
-/** The shop app: five destinations in the bottom bar; Khata, Reorder, the report and Settings open from Home. */
+/** The shop app: five destinations in the bottom bar; Khata, Reorder, the report, Manual mode and Settings open from Home. */
 @Composable
 fun ShopApp(
     shell: ShellViewModel,
@@ -345,7 +334,22 @@ private fun TabBar(current: KClass<*>, from: KClass<*>?, pages: ShopPages) {
 
 private fun NavGraphBuilder.shopGraph(pages: ShopPages, shell: ShellViewModel, theme: ThemeMode) {
     val nav = pages.nav
-    tab<Home>(pages) { HomeScreen(shell, open = pages::open) }
+    tab<Home>(pages) {
+        HomeScreen(
+            shell,
+            HomeNav(
+                // Counter, Requests and Bills are tabs: switch to them, never push a second copy on top of Home.
+                startCounter = { nav.navigateTopLevel(Counter) },
+                openOffers = { nav.navigateTopLevel(Requests) },
+                openBills = { nav.navigateTopLevel(Bills) },
+                openKhata = { pages.open(Khata) },
+                openReorder = { pages.open(Reorder) },
+                openReport = { pages.open(Report) },
+                openManual = { pages.open(Manual) },
+                openSettings = { pages.open(Settings) }
+            )
+        )
+    }
     ShopPlaceholders.forEach { spec ->
         when (spec.route) {
             Counter -> tab<Counter>(pages) {
@@ -434,43 +438,6 @@ private fun NavGraphBuilder.shopGraph(pages: ShopPages, shell: ShellViewModel, t
     screen<Debug> { DebugMenu?.invoke { pages.back(it) } }
 }
 
-/** Home for now: who is live, and the screens that open from Home. Prompt 20 builds the real one. */
-@Composable
-private fun HomeScreen(shell: ShellViewModel, open: (Any) -> Unit) {
-    val stream by shell.stream.collectAsStateWithLifecycle()
-    val online by shell.online.collectAsStateWithLifecycle()
-    HomeContent(stream, online, open)
-}
-
-@Composable
-private fun HomeContent(stream: StreamState, online: Boolean, open: (Any) -> Unit) {
-    val spacing = StockbridgeTheme.spacing
-    Scaffold(
-        topBar = {
-            SbTopBar(title = stringResource(R.string.dest_home)) {
-                IconButton(onClick = { open(Settings) }) {
-                    Icon(painterResource(DsR.drawable.sb_ic_settings), contentDescription = stringResource(R.string.dest_settings))
-                }
-            }
-        }
-    ) { padding ->
-        Column(
-            Modifier.padding(padding).tabContent().verticalScroll(rememberScrollState()).padding(PaddingValues(spacing.gutter)),
-            verticalArrangement = Arrangement.spacedBy(spacing.m)
-        ) {
-            Wordmark()
-            ConnectionStatus(stream, online)
-            EmptyState(stringResource(R.string.home_soon_title), stringResource(R.string.home_soon_body))
-            Text(stringResource(R.string.home_more), style = MaterialTheme.typography.titleMedium)
-            LinkRow(stringResource(R.string.dest_khata), { open(Khata) })
-            LinkRow(stringResource(R.string.dest_reorder), { open(Reorder) })
-            LinkRow(stringResource(R.string.dest_report), { open(Report) })
-            LinkRow(stringResource(R.string.dest_manual), { open(Manual) })
-            LinkRow(stringResource(R.string.dest_settings), { open(Settings) })
-        }
-    }
-}
-
 /** Top-level switch: one copy of each tab on the stack, state saved and restored. */
 private fun NavHostController.navigateTopLevel(route: Any) {
     navigate(route) {
@@ -478,10 +445,4 @@ private fun NavHostController.navigateTopLevel(route: Any) {
         launchSingleTop = true
         restoreState = true
     }
-}
-
-@com.teamterra.stockbridge.core.designsystem.component.StockbridgePreviews
-@Composable
-private fun HomePreview() {
-    StockbridgeTheme { HomeContent(StreamState.Live(42), online = true, open = {}) }
 }

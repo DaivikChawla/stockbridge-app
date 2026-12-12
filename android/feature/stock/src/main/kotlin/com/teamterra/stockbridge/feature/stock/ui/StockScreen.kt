@@ -53,9 +53,7 @@ import com.teamterra.stockbridge.core.designsystem.component.FateTag
 import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
-import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
-import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
 import com.teamterra.stockbridge.core.designsystem.component.paperSegmentColors
 import com.teamterra.stockbridge.core.designsystem.component.tabContent
@@ -137,14 +135,8 @@ fun StockContent(
                             )
                         }
                     }
+                    // No "Synthetic sales" chip here (ADR-042): onboarding and About say once that the data is demo data.
                     items(rows, key = { it.itemId }) { StockRow(it, openItem, Modifier.animateItem()) }
-                    if (ui.synthetic) {
-                        item {
-                            Box(Modifier.fillMaxWidth().padding(spacing.l), contentAlignment = Alignment.Center) {
-                                StatusTag(stringResource(R.string.stock_synthetic), TagTone.Neutral, DsR.drawable.sb_ic_info)
-                            }
-                        }
-                    }
                 }
             }
         }

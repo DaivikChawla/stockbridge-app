@@ -16,7 +16,6 @@
     <string name="stock_no_pace">अभी बिक्री कम है, अंदाज़ा नहीं</string>
     <string name="stock_cover">लगभग %1$d दिन चलेगा</string>
     <string name="stock_cover_less_day">एक दिन से कम चलेगा</string>
-    <string name="stock_synthetic">नमूना बिक्री</string>
     <string name="stock_saved_copy">इस फ़ोन में %1$s की कॉपी। नई जानकारी नहीं आ पाई।</string>
     <string name="stock_retry">फिर कोशिश करें</string>
     <string name="stock_count">स्टॉक गिनें</string>
