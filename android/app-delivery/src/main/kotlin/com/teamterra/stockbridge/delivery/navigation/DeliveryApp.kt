@@ -10,6 +10,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +38,7 @@ import com.teamterra.stockbridge.core.designsystem.component.leavingTakesNoTaps
 import com.teamterra.stockbridge.core.designsystem.component.rememberGlide
 import com.teamterra.stockbridge.core.designsystem.component.solidPage
 import com.teamterra.stockbridge.core.ui.CatalogueScreen
+import com.teamterra.stockbridge.core.ui.Heading
 import com.teamterra.stockbridge.core.ui.SettingsScreen
 import com.teamterra.stockbridge.core.ui.ShellViewModel
 import com.teamterra.stockbridge.delivery.DebugMenu
@@ -118,7 +120,12 @@ private fun DeliveryNav(shell: ShellViewModel, route: RouteViewModel) {
                 onTheme = shell::setTheme,
                 onBack = { back(it) },
                 onOpenCatalogue = { open(Catalogue) },
-                onOpenDebug = if (DebugMenu != null) ({ open(Debug) }) else null
+                onOpenDebug = if (DebugMenu != null) ({ open(Debug) }) else null,
+                // Said once here and at sign-in, not as a chip on Today (ADR-042).
+                sections = {
+                    Heading(stringResource(R.string.demo_data_title))
+                    Text(stringResource(R.string.demo_data_body), style = MaterialTheme.typography.bodyMedium)
+                }
             )
         }
         page<Catalogue> { CatalogueScreen(onBack = { back(it) }) }

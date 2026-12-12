@@ -86,8 +86,9 @@
     <!-- Weekly report -->
     <string name="books_report_title">This week</string>
     <string name="books_report_range">%1$s to %2$s</string>
-    <string name="books_report_synthetic">Synthetic demo data</string>
-    <string name="books_report_simulated">Simulated UPI payments</string>
+    <string name="books_report_synthetic">Demo data: these sales are synthetic.</string>
+    <string name="books_report_simulated">Some UPI payments this week were simulated.</string>
+    <string name="books_report_demo_both">Demo data: sales and UPI payments are simulated.</string>
     <string name="books_report_sales">Sales</string>
     <string name="books_report_bills">Bills</string>
     <string name="books_report_upi">UPI</string>

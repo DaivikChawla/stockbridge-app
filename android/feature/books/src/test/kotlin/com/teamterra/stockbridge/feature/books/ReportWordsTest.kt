@@ -47,13 +47,11 @@ class ReportWordsTest {
     }
 
     @Test
-    fun theCardCarriesEachLabelItsDataCallsFor() {
+    fun theCardCarriesTheOneFooterItsDataCallsFor() {
         val real = Samples.report.copy(synthetic = false, simulated = false)
-        assertEquals(emptyList<Int>(), ReportWords.labels(real))
-        assertEquals(listOf(R.string.books_report_simulated), ReportWords.labels(real.copy(simulated = true)))
-        assertEquals(
-            listOf(R.string.books_report_synthetic, R.string.books_report_simulated),
-            ReportWords.labels(real.copy(synthetic = true, simulated = true))
-        )
+        assertEquals(null, ReportWords.footer(real))
+        assertEquals(R.string.books_report_simulated, ReportWords.footer(real.copy(simulated = true)))
+        assertEquals(R.string.books_report_synthetic, ReportWords.footer(real.copy(synthetic = true)))
+        assertEquals(R.string.books_report_demo_both, ReportWords.footer(real.copy(synthetic = true, simulated = true)))
     }
 }

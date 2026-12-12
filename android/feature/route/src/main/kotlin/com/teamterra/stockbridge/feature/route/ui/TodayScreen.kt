@@ -103,10 +103,8 @@ fun TodayContent(
             verticalArrangement = Arrangement.spacedBy(spacing.m)
         ) {
             Header(day, menu)
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.s), verticalAlignment = Alignment.CenterVertically) {
-                ConnectionStatus(ui.stream, ui.online)
-                if (day?.synthetic == true) StatusTag(stringResource(R.string.rt_synthetic), TagTone.Neutral, DsR.drawable.sb_ic_science)
-            }
+            // No "Synthetic route" chip (ADR-042): the sign-in demo note and About say it once.
+            ConnectionStatus(ui.stream, ui.online)
             Body(ui, day, onOpenStop, onRetry, onChangeSeen)
         }
     }

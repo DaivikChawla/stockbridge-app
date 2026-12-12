@@ -240,14 +240,12 @@ private fun BillRowItem(ui: BillsUi, row: BillRow, onClick: (() -> Unit)?, modif
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
-                Text(
-                    stringResource(R.string.bills_time_source, clock(row.at), sourceName(row.source)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = StockbridgeTheme.colors.inkSoft
-                )
-                if (row.simulated) SimulatedTag()
-            }
+            // No chip per row: a demo payment is tagged once, on the bill itself (ADR-042).
+            Text(
+                stringResource(R.string.bills_time_source, clock(row.at), sourceName(row.source)),
+                style = MaterialTheme.typography.bodySmall,
+                color = StockbridgeTheme.colors.inkSoft
+            )
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
             row.amountPaise?.let {

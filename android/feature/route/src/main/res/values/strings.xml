@@ -35,7 +35,6 @@
     <string name="rt_go_to">Go to stop %1$d</string>
     <string name="rt_all_done">All stops done</string>
     <string name="rt_see_map">See the map</string>
-    <string name="rt_synthetic">Synthetic route</string>
     <string name="rt_no_plan_title">No route yet</string>
     <string name="rt_no_plan_body">Nothing is planned for your van yet. It shows here by itself as soon as both shops say yes.</string>
     <string name="rt_no_stops_title">No stops on this route</string>

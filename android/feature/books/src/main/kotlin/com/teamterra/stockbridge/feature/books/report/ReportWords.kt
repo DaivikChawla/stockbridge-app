@@ -13,13 +13,15 @@ enum class ReportState { FirstWeek, EmptyWeek, Full }
 
 object ReportWords {
     /**
-     * The labels on the card, and so on the shared image: "Synthetic" for seeded sales, "Simulated" when any bill in
-     * the week was paid by simulated UPI. Each comes from the report's own data, never from the screen.
+     * The one footer line on the card, and so on the shared image (ADR-042): seeded sales, simulated UPI payments, or
+     * both. It comes from the report's own data, never from the screen; null for a week of real sales.
      */
-    fun labels(r: WeeklyReportOut): List<Int> = listOfNotNull(
-        R.string.books_report_synthetic.takeIf { r.synthetic },
-        R.string.books_report_simulated.takeIf { r.simulated }
-    )
+    fun footer(r: WeeklyReportOut): Int? = when {
+        r.synthetic && r.simulated -> R.string.books_report_demo_both
+        r.synthetic -> R.string.books_report_synthetic
+        r.simulated -> R.string.books_report_simulated
+        else -> null
+    }
 
     fun state(r: WeeklyReportOut): ReportState = when {
         r.firstWeek -> ReportState.FirstWeek

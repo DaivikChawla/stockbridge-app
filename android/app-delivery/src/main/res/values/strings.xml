@@ -7,6 +7,9 @@
     <string name="dest_settings">Settings</string>
 
 
+    <string name="demo_data_title">Demo data</string>
+    <string name="demo_data_body">The route, shops and stock in this app are synthetic demo data.</string>
+
     <string name="push_channel_route">Route changes</string>
     <string name="push_route_title">Your route changed</string>
     <string name="push_route_body">Open the app to see the new order before you hand anything over.</string>
