@@ -82,8 +82,9 @@
 
     <string name="books_report_title">इस हफ़्ते का हिसाब</string>
     <string name="books_report_range">%1$s से %2$s</string>
-    <string name="books_report_synthetic">नमूना डेटा (डेमो)</string>
-    <string name="books_report_simulated">सिम्युलेटेड UPI भुगतान</string>
+    <string name="books_report_synthetic">डेमो डेटा: ये बिक्री नमूना हैं।</string>
+    <string name="books_report_simulated">इस हफ़्ते कुछ UPI भुगतान सिम्युलेटेड थे।</string>
+    <string name="books_report_demo_both">डेमो डेटा: बिक्री नमूना है, और कुछ UPI भुगतान सिम्युलेटेड थे।</string>
     <string name="books_report_sales">बिक्री</string>
     <string name="books_report_bills">बिल</string>
     <string name="books_report_upi">UPI</string>

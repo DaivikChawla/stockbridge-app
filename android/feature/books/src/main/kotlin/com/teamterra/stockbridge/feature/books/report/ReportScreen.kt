@@ -55,9 +55,7 @@ import com.teamterra.stockbridge.core.designsystem.component.ErrorState
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.RedHand
-import com.teamterra.stockbridge.core.designsystem.component.StatusTag
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
-import com.teamterra.stockbridge.core.designsystem.component.TagTone
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
@@ -137,7 +135,7 @@ fun ReportScreen(ui: ReportUi, onBack: () -> Unit, openOffer: (String) -> Unit, 
 
                 else -> Column(pad, verticalArrangement = Arrangement.spacedBy(spacing.l)) {
                     // The share card is drawn into a graphics layer as well as on screen, so "Share as image" sends
-                    // exactly what the owner sees, Synthetic tag included.
+                    // exactly what the owner sees, demo-data footer included.
                     ShareCard(
                         report,
                         Modifier.drawWithContent {
@@ -180,7 +178,6 @@ fun ShareCard(r: WeeklyReportOut, modifier: Modifier = Modifier) {
                 stringResource(R.string.books_report_range, fmt.format(LocalDate.parse(r.start)), fmt.format(LocalDate.parse(r.end))),
                 style = MaterialTheme.typography.titleMedium
             )
-            ReportWords.labels(r).forEach { StatusTag(stringResource(it), TagTone.Info, DsR.drawable.sb_ic_science) }
             Text(
                 stringResource(R.string.books_report_sales),
                 style = MaterialTheme.typography.labelLarge,
@@ -200,6 +197,9 @@ fun ShareCard(r: WeeklyReportOut, modifier: Modifier = Modifier) {
                 color = StockbridgeTheme.colors.inkSoft
             )
             DayBars(r)
+            ReportWords.footer(r)?.let {
+                Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = StockbridgeTheme.colors.inkSoft)
+            }
         }
     }
 }

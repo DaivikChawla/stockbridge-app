@@ -32,7 +32,6 @@
     <string name="rt_go_to">स्टॉप %1$d पर जाएँ</string>
     <string name="rt_all_done">सब स्टॉप पूरे</string>
     <string name="rt_see_map">नक्शा देखें</string>
-    <string name="rt_synthetic">नमूना रूट</string>
     <string name="rt_no_plan_title">अभी कोई रूट नहीं</string>
     <string name="rt_no_plan_body">आपकी गाड़ी के लिए अभी कुछ तय नहीं है। दोनों दुकानें हाँ कहते ही यह यहाँ अपने आप दिखेगा।</string>
     <string name="rt_no_stops_title">इस रूट पर कोई स्टॉप नहीं</string>

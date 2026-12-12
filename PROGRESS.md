@@ -16,6 +16,20 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-12 · p33d App judge UX: real shop Home, fewer demo tags · Daivik's Mac (Claude Code, runner)
+**Branch / PR:** p33d-app-judge-ux · #85
+**Done:**
+- **S1 shop Home** (`android/app-shop/.../shop/home/`): replaces the placeholder. Offers waiting (opens Requests), today's bills with count and total and "N bills need your answer" (opens Bills), one big **Start counter** button (bills still sending are counted too), then "More tools" with Khata, Reorder, Weekly report, Manual mode and Settings. Reads the existing `InboxViewModel` and `BillsViewModel` (no new endpoints); per-card loading, error (with Try again) and empty states; four `@Preview`s; `HomeCardsTest` for the mapping. Tabs are switched with `navigateTopLevel`, never pushed.
+- **S2 and the tag rule (ADR-042, added by the web agent on `p33c-judge-ux`):** dropped the Stock "Synthetic sales" chip, the delivery "Synthetic route" chip (R1) and the per-row Simulated chip on the Bills list (S3). The weekly report now has one data-driven footer line on the shared card (synthetic, simulated UPI, or both); `ReportWordsTest` rewritten for it. Delivery Settings gets one "Demo data" line, since the delivery app has no About. Kept: Counter demo tools and simulated payment, Manual payment panel, bill detail, offer detail and history, Khata reminder, sign-in code line, About and Settings lists.
+**Not done / next step:**
+- Screenshots need a device or emulator (none on this Mac): take Home (ready, empty, loading, error) and the report footer on the S24.
+- Should/could items left: S4 "Fill demo code" chip, S5 short consent summary, S6 "Stock offers" naming, R2 plan-change banner wording. Broad string shortening not done beyond Home.
+**Decisions:** none new (follows ADR-042).
+**Gates:** android CI (spotless, lint, unit tests, assemble) ✓ on GitHub (run 48964260432) · backend and web not touched · reviewed by codex ✓ (`docs/reviews/2026-12-12-p33d-app-judge-ux-codex.md`): fixed ktlint, queued bills on Home, "Simulated UPI" source text on the Bills list, report footer wording, delivery demo line only for a synthetic route
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-12-12 07:30 · p33a Submission pack: merge, live links, MSME answer, judge pass · Daivik's Mac (Claude Code, runner)
 **Branch / PR:** p33a-submission-pack · see PR
 **Done:**
