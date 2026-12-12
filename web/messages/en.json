@@ -54,7 +54,8 @@
     "roleAdmin": "Distributor admin",
     "roleAccountant": "Accountant",
     "demoData": "Demo data",
-    "demoDataHint": "Demo data: the shops, sales and answers are made up. See what is simulated."
+    "demoDataHint": "Demo data: the shops, sales and answers are made up. See what is simulated.",
+    "demoDataShort": "Demo"
   },
   "live": {
     "connecting": "Connecting",

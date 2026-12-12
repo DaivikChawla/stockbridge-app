@@ -79,10 +79,12 @@ function TopBar() {
             href="/settings?view=simulated"
             title={t("shell.demoDataHint")}
             aria-label={t("shell.demoDataHint")}
-            className="inline-flex h-touch-target items-center gap-1.5 rounded-button px-2 text-label-large text-on-surface-variant underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring sm:px-3"
+            className="inline-flex h-touch-target items-center gap-1.5 rounded-button px-2 text-label-large whitespace-nowrap text-on-surface-variant underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring sm:px-3"
           >
             <FlaskConical aria-hidden className="size-4" />
-            {t("shell.demoData")}
+            {/* Phones: one short word, so the route name keeps its room. */}
+            <span className="sm:hidden">{t("shell.demoDataShort")}</span>
+            <span className="hidden sm:inline">{t("shell.demoData")}</span>
           </Link>
         ) : null}
         <Button

@@ -16,6 +16,24 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-12 17:30 · p33c Judge-first dashboard UX (D1 to D9, D10, D13) · Daivik's Mac (Claude Code, runner)
+**Branch / PR:** p33c-judge-ux · see PR (the Android items S1 and S2 are on a separate branch by another agent)
+**Done:** plan in `docs/reviews/2026-12-12-ux-simplify.md`, approved by Daivik ("yeah do it").
+- D1: one "Demo data" note in the header (links to Settings, Simulated; `?view=simulated`); the per-page and sidebar Synthetic chips are gone.
+- D2: the seed distributor is "Nandi Distributors"; the guard reads `is_synthetic`.
+- D3, D4, D5: WhatsApp labelled once per table and feed; no tag on stamps, stops, the drafts list or "Not asked again". The "Approved to move" total keeps one tag and "Includes demo answers"; the open draft and its PDF keep their line; trace lines say "demo answer from the dashboard" and keep `simulated`.
+- D6: the route book says what Stockbridge does and gives a state-aware "Start here" line whose main button is the real next step (Run agent, Answer for owners, See the van route). D7: "Say yes to all" in the owners sheet, sent one at a time through the same demo answer path.
+- D8: recoveries no longer list WhatsApp escalations ("Recovered from to ."), backend filter plus a web guard. D9: Agent log, Stock by shop, What-if, Results (URLs unchanged). D10: main nav is Route book, Overview, Approvals, Documents, Delivery. D13: runs of 3+ log lines of one kind fold into one expandable line.
+- ADR-042 added; AGENTS.md section 5 and the README follow it.
+- Screens: `docs/screens/p33c/before/` and `after/` (1440 and 390 px; `counts.json` in each).
+- Tags after one demo round, 11 pages: before 76 Simulated + 19 Synthetic in page content + 22 in the header and sidebar (117). After: 8 Simulated + 7 Synthetic (6 are the evals' number sources), plus one "Demo data" note per page.
+**Not done / next step:** the "should" and "could" items D11, D12, D14 to D20 wait for after 15 Dec. E2E specs updated for the new names but not run (they need a throwaway API).
+**Decisions:** ADR-042 (Daivik, 12 Dec).
+**Gates:** backend ruff ✓, pytest 430 passed ✓ (local disposable Postgres) · web lint, typecheck, test (60), build ✓ · android not touched · openapi unchanged · reviewed by codex: see PR
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-12-12 07:30 · p33a Submission pack: merge, live links, MSME answer, judge pass · Daivik's Mac (Claude Code, runner)
 **Branch / PR:** p33a-submission-pack · see PR
 **Done:**

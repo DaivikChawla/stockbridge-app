@@ -1,0 +1,68 @@
+{
+  "agent": {
+    "simulated": 9,
+    "synthetic": 1,
+    "chrome": 2,
+    "words": 234
+  },
+  "overview": {
+    "simulated": 7,
+    "synthetic": 3,
+    "chrome": 2,
+    "words": 359
+  },
+  "approvals": {
+    "simulated": 10,
+    "synthetic": 1,
+    "chrome": 2,
+    "words": 189
+  },
+  "documents": {
+    "simulated": 12,
+    "synthetic": 1,
+    "chrome": 2,
+    "words": 246
+  },
+  "delivery": {
+    "simulated": 7,
+    "synthetic": 1,
+    "chrome": 2,
+    "words": 200
+  },
+  "lots": {
+    "simulated": 0,
+    "synthetic": 1,
+    "chrome": 2,
+    "words": 183
+  },
+  "daybook": {
+    "simulated": 30,
+    "synthetic": 1,
+    "chrome": 2,
+    "words": 913
+  },
+  "twin": {
+    "simulated": 0,
+    "synthetic": 1,
+    "chrome": 2,
+    "words": 707
+  },
+  "whatif": {
+    "simulated": 0,
+    "synthetic": 1,
+    "chrome": 2,
+    "words": 198
+  },
+  "evals": {
+    "simulated": 0,
+    "synthetic": 6,
+    "chrome": 2,
+    "words": 304
+  },
+  "settings": {
+    "simulated": 1,
+    "synthetic": 2,
+    "chrome": 2,
+    "words": 152
+  }
+}
