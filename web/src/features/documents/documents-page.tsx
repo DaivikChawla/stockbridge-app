@@ -7,7 +7,7 @@ import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel } from "@/components/common/panel";
-import { SyntheticTag, Tag } from "@/components/common/tag";
+import { Tag } from "@/components/common/tag";
 import { Hand } from "@/components/paper/hand";
 import { Segmented } from "@/components/paper/segmented";
 import { Button } from "@/components/ui/button";
@@ -85,7 +85,6 @@ export function DocumentsPage() {
         subtitle={
           <>
             {docs.data && shops.data ? t("subtitle", { count: waiting }) : null}
-            {a.synthetic ? <SyntheticTag /> : null}
           </>
         }
       />
@@ -151,7 +150,6 @@ function DocList({
   onSelect: (id: string) => void;
 }) {
   const t = useTranslations("documents");
-  const tc = useTranslations("common");
   const locale = useLocale() as Locale;
   return (
     <Panel aria-label={t("listLabel")}>
@@ -182,7 +180,6 @@ function DocList({
                   </span>
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="text-label-large text-on-surface">{t(`stage_${docStage(d)}`)}</span>
-                    {d.simulated ? <Tag className="border-dashed">{tc("simulated")}</Tag> : null}
                   </span>
                 </span>
                 <span className={cn("shrink-0 text-title-large tabular-figures", d.status === "void" ? "text-on-surface-variant line-through" : "text-on-surface")}>

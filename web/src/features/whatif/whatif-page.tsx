@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel, PanelHeader } from "@/components/common/panel";
-import { SyntheticTag, Tag } from "@/components/common/tag";
+import { Tag } from "@/components/common/tag";
 import { Hand } from "@/components/paper/hand";
 import { Segmented } from "@/components/paper/segmented";
 import { StrikeRewrite } from "@/components/paper/strike";
@@ -63,7 +63,6 @@ function WhatIf() {
         subtitle={
           <>
             {t("subtitle")}
-            {a.synthetic ? <SyntheticTag /> : null}
             <Tag className="border-dashed">{t("indicative")}</Tag>
           </>
         }

@@ -6,7 +6,6 @@ import { Fragment, useMemo } from "react";
 
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel } from "@/components/common/panel";
-import { SyntheticTag, Tag } from "@/components/common/tag";
 import { RubberStamp } from "@/components/paper/stamp";
 import { Skeleton } from "@/components/ui/skeleton";
 import { approvalRows, type ApprovalRow } from "@/lib/agent";
@@ -23,7 +22,6 @@ import { useLatestCycle, useNames } from "../agent/use-agent";
  */
 export function ApprovalsPage() {
   const t = useTranslations("approvals");
-  const tc = useTranslations("common");
   const locale = useLocale() as Locale;
   const a = useLatestCycle();
   const names = useNames(a.routeId);
@@ -40,6 +38,8 @@ export function ApprovalsPage() {
   const asked = rows.filter((r) => r.asked);
   const waiting = asked.filter((r) => r.stamp.kind === "waiting").length;
   const answered = asked.filter((r) => r.answeredAt).length;
+  // WhatsApp is simulated: said once for the table (column header) and once above the phone list (ADR-042).
+  const anyWhatsapp = rows.some((r) => r.whatsapp);
 
   return (
     <div className="mx-auto flex max-w-screen-2xl flex-col gap-6 pt-6">
@@ -48,7 +48,6 @@ export function ApprovalsPage() {
         subtitle={
           <>
             {t("subtitle")}
-            {a.synthetic ? <SyntheticTag /> : null}
           </>
         }
         action={a.demo ? <SimulateSheet cycle={cycle} shopName={names.shop} /> : null}
@@ -68,13 +67,13 @@ export function ApprovalsPage() {
           <p role="status" className="text-title-medium text-on-surface">
             {t("summary", { asked: asked.length, answered, waiting })}
           </p>
+          {anyWhatsapp ? <p className="text-body-medium text-on-surface-variant md:hidden">{t("whatsappNote")}</p> : null}
           <PhoneList
             rounds={rounds}
             rows={rows}
             shopName={names.shop}
             itemOf={(r) => itemFor(r)}
             locale={locale}
-            simulatedLabel={tc("simulated")}
           />
           <Panel className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-4xl text-left">
@@ -82,7 +81,7 @@ export function ApprovalsPage() {
                 <tr>
                   <th scope="col" className="px-5 py-3 font-medium">{t("colShop")}</th>
                   <th scope="col" className="px-3 py-3 font-medium">{t("colAsked")}</th>
-                  <th scope="col" className="px-3 py-3 font-medium">{t("colChannel")}</th>
+                  <th scope="col" className="px-3 py-3 font-medium">{anyWhatsapp ? t("colChannelWhatsapp") : t("colChannel")}</th>
                   <th scope="col" className="px-3 py-3 font-medium">{t("colReminders")}</th>
                   <th scope="col" className="px-3 py-3 text-center font-medium">{t("colAnswer")}</th>
                   <th scope="col" className="px-5 py-3 font-medium">{t("colTimes")}</th>
@@ -105,8 +104,7 @@ export function ApprovalsPage() {
                           shop={names.shop(r.shopId)}
                           item={itemFor(r)}
                           locale={locale}
-                          simulatedLabel={tc("simulated")}
-                        />
+                                      />
                       ))}
                   </Fragment>
                 ))}
@@ -124,13 +122,11 @@ function Row({
   shop,
   item,
   locale,
-  simulatedLabel,
 }: {
   r: ApprovalRow;
   shop: string;
   item: string;
   locale: Locale;
-  simulatedLabel: string;
 }) {
   const t = useTranslations("approvals");
   return (
@@ -148,7 +144,6 @@ function Row({
               <span className="inline-flex items-center gap-1">
                 <MessageCircle aria-hidden className="size-4" />
                 {t("channelWhatsapp")}
-                <Tag className="border-dashed">{simulatedLabel}</Tag>
               </span>
             ) : null}
           </span>
@@ -189,14 +184,12 @@ function PhoneList({
   shopName,
   itemOf,
   locale,
-  simulatedLabel,
 }: {
   rounds: number[];
   rows: ApprovalRow[];
   shopName: (id: string) => string;
   itemOf: (r: ApprovalRow) => string;
   locale: Locale;
-  simulatedLabel: string;
 }) {
   const t = useTranslations("approvals");
   return (
@@ -218,7 +211,6 @@ function PhoneList({
                     </p>
                     <p className="flex flex-wrap items-center gap-x-1 text-body-small text-on-surface-variant tabular-figures">
                       {r.asked ? (r.whatsapp ? `${t("channelApp")}, ${t("channelWhatsapp")}` : t("channelApp")) : t("notAsked")}
-                      {r.whatsapp ? <Tag className="border-dashed">{simulatedLabel}</Tag> : null}
                       {r.reminders > 0 ? (
                         <span className="inline-flex items-center gap-1">
                           {" · "}

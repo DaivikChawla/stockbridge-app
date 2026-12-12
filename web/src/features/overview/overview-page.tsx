@@ -11,7 +11,6 @@ import { useCallback, useMemo } from "react";
 import { CountUp } from "@/components/common/count-up";
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel, PanelHeader } from "@/components/common/panel";
-import { SyntheticTag, Tag } from "@/components/common/tag";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AgentCycleDetail, AgentCycleOut, MoveOut, RouteTwinOut, TwinLot } from "@/lib/api/types";
@@ -133,7 +132,6 @@ export function OverviewPage() {
 function KpiStrip({ twin, moves, cycle, locale }: { twin?: RouteTwinOut; moves?: MoveOut[]; cycle?: AgentCycleDetail; locale: Locale }) {
   const t = useTranslations("overview");
   const tc = useTranslations("common");
-  const synthetic = !!sessionStore.use()?.me.distributor.synthetic;
   if (!twin || !moves) {
     return <Skeleton className="h-36 w-full rounded-card" aria-label={tc("loading")} />;
   }
@@ -192,22 +190,13 @@ function KpiStrip({ twin, moves, cycle, locale }: { twin?: RouteTwinOut; moves?:
                 </dd>
                 <dd className="text-body-small text-on-surface-variant">{c.sub}</dd>
                 {"simulated" in c && c.simulated ? (
-                  <dd className="flex flex-wrap items-center gap-1.5 text-body-small text-on-surface-variant">
-                    <Tag className="border-dashed">{tc("simulated")}</Tag>
-                    {c.simulated}
-                  </dd>
+                  <dd className="text-body-small text-on-surface-variant">{c.simulated}</dd>
                 ) : null}
               </>
             )}
           </div>
         ))}
       </dl>
-      {synthetic ? (
-        <p className="flex flex-wrap items-center gap-2 text-body-small text-on-surface-variant">
-          <SyntheticTag />
-          {tc("syntheticNote")}
-        </p>
-      ) : null}
     </div>
   );
 }

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 
-import { SyntheticTag } from "@/components/common/tag";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { sessionStore } from "@/lib/auth";
 import { useRouteId } from "@/lib/queries";
@@ -41,11 +40,10 @@ export function Sidebar() {
         ))}
       </nav>
       {session ? (
-        // As on the board: whose books these are, which route, and that the data is synthetic.
+        // As on the board: whose books these are and which route. The header's "Demo data" note labels the data (ADR-042).
         <div className="hidden flex-col items-start gap-1.5 border-t border-rule px-6 py-4 text-body-small text-on-surface-variant xl:flex">
           <span>{session.me.distributor.name}</span>
           {route ? <span>{route.name}</span> : null}
-          {session.me.distributor.synthetic ? <SyntheticTag /> : null}
         </div>
       ) : null}
     </aside>

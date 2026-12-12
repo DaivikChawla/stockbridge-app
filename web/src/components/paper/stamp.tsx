@@ -4,7 +4,6 @@ import { useAnimate, useReducedMotion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 
-import { Tag } from "@/components/common/tag";
 import type { Stamp } from "@/lib/agent";
 import { cn } from "@/lib/utils";
 import { paper, reducedMotionFade } from "@/styles/motion";
@@ -32,11 +31,11 @@ export function useStampWord() {
 /**
  * The rubber stamp. Uppercase in Anek wide (the only capitals in the system), rotated −14°. It lands
  * (scale 1.8 → 0.94 → 1) only when its answer changes while it is on screen; first paint and reduced motion show
- * it in place. A simulated answer carries a "Simulated" tag under the stamp.
+ * it in place. No tag under it: a demo answer is labelled on the "Approved to move" total, the log and the drafts
+ * (ADR-042).
  */
 export function RubberStamp({ stamp, size = "md", className }: { stamp: Stamp; size?: "sm" | "md"; className?: string }) {
   const word = useStampWord()(stamp);
-  const tc = useTranslations("common");
   const reduce = useReducedMotion();
   const [scope, animate] = useAnimate<HTMLSpanElement>();
   const shown = useRef(`${stamp.kind}:${stamp.qty ?? ""}`);
@@ -76,7 +75,6 @@ export function RubberStamp({ stamp, size = "md", className }: { stamp: Stamp; s
           {word}
         </span>
       </span>
-      {stamp.simulated ? <Tag className="border-dashed">{tc("simulated")}</Tag> : null}
     </span>
   );
 }

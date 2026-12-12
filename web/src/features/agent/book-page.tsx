@@ -9,7 +9,7 @@ import { useCallback, useMemo, useState } from "react";
 import { CountUp } from "@/components/common/count-up";
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel, PanelHeader } from "@/components/common/panel";
-import { SyntheticTag, Tag } from "@/components/common/tag";
+import { Tag } from "@/components/common/tag";
 import { Carton } from "@/components/paper/carton";
 import { FateTag, type Fate } from "@/components/paper/fate";
 import { Hand } from "@/components/paper/hand";
@@ -100,7 +100,6 @@ export function BookPage() {
           <>
             {twin.data ? t("subtitle", { date: longDate(twin.data.today, locale), shops: names.count }) : null}
             {driver ? ` · ${t("driving", { driver })}` : null}
-            {a.synthetic ? <SyntheticTag /> : null}
           </>
         }
         action={
@@ -145,7 +144,7 @@ export function BookPage() {
               <LotList book={book} selected={selected?.lotId} onSelect={select} names={names} />
               <div className="flex min-w-0 flex-col gap-6">
                 {selected ? <LotDetail lot={selected} names={names} twin={twin.data} /> : null}
-                <Rounds cycle={cycle} locale={locale} simulated={simulatedRun} />
+                <Rounds cycle={cycle} locale={locale} />
               </div>
             </div>
           )}
@@ -444,8 +443,7 @@ function Refusal({ lot, twin }: { lot: BookLot; twin?: RouteTwinOut }) {
 }
 
 /** How the plan changed: one ledger line per round, with the solve time the planner measured. */
-function Rounds({ cycle, locale, simulated }: { cycle: AgentCycleDetail; locale: Locale; simulated: boolean }) {
-  const tc = useTranslations("common");
+function Rounds({ cycle, locale }: { cycle: AgentCycleDetail; locale: Locale }) {
   const t = useTranslations("book");
   const format = useFormatter();
   const reduce = useReducedMotion();
@@ -500,11 +498,8 @@ function Rounds({ cycle, locale, simulated }: { cycle: AgentCycleDetail; locale:
       </ol>
       <div className="mt-2 flex items-center justify-between gap-4 border-t border-outline-variant px-5 py-4">
         <div>
-          <p className="flex flex-wrap items-center gap-2 text-title-medium text-on-surface">
-            {t("carriedTotal")}
-            {simulated ? <Tag className="border-dashed">{tc("simulated")}</Tag> : null}
-          </p>
-          <p className="text-body-small text-on-surface-variant">{simulated ? t("carriedSubSimulated") : t("carriedSub")}</p>
+          <p className="text-title-medium text-on-surface">{t("carriedTotal")}</p>
+          <p className="text-body-small text-on-surface-variant">{t("carriedSub")}</p>
         </div>
         <span className="border-b-4 border-double border-on-surface font-wide text-headline-large font-extrabold text-on-surface tabular-figures">
           {carried}

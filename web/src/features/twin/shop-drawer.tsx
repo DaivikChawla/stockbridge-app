@@ -4,7 +4,6 @@ import { useLocale, useTranslations } from "next-intl";
 import { Bar, BarChart, Cell, ResponsiveContainer, XAxis } from "recharts";
 
 import { STATE_STYLE } from "@/components/common/states";
-import { SyntheticTag } from "@/components/common/tag";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { RouteTwinOut, ShopOut } from "@/lib/api/types";
 import { decimal, rupees, shortDate, type Locale } from "@/lib/format";
@@ -118,7 +117,6 @@ export function ShopDrawer({
                     {t("drawer.chartSub", { rate: decimal(chartItem.rate_per_day ?? 0, locale, 2) })}
                   </p>
                 </div>
-                <SyntheticTag />
               </div>
               <label className="flex flex-col gap-1 text-label-large text-on-surface-variant">
                 {t("drawer.chartPick")}

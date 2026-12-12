@@ -24,7 +24,7 @@ import { useMemo, useRef } from "react";
 
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel, PanelHeader } from "@/components/common/panel";
-import { SyntheticTag, Tag } from "@/components/common/tag";
+import { Tag } from "@/components/common/tag";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHead } from "@/features/agent/page-head";
@@ -103,11 +103,6 @@ export function DeliveryPage() {
     () => new Set((moves.data ?? []).filter((m) => m.status === "picked_up").map((m) => m.id)),
     [moves.data],
   );
-  // Moves whose yes came from the demo panel: their stops and drafts say Simulated (AGENTS.md §5).
-  const simulated = useMemo(
-    () => new Set((moves.data ?? []).filter((m) => m.simulated).map((m) => m.id)),
-    [moves.data],
-  );
   // Drops where the receiver took fewer than the van carried (task 26): flagged for the office on the stop.
   const short = useMemo(
     () =>
@@ -168,7 +163,6 @@ export function DeliveryPage() {
                 ? t("subtitleNone")
                 : null}
             {p && driver ? ` · ${t("assigned", { driver })}` : null}
-            {a.synthetic ? <SyntheticTag /> : null}
           </>
         }
       />
@@ -212,7 +206,6 @@ export function DeliveryPage() {
                     stop={s}
                     shop={names.shop(s.shop_id)}
                     docsByMove={docsByMove}
-                    simulated={simulated}
                     short={short}
                     locale={locale}
                   />
@@ -328,7 +321,6 @@ function ChangeSummary({
   pickedUp: Set<string>;
 }) {
   const t = useTranslations("delivery");
-  const tc = useTranslations("common");
   // No answers to read (not loaded yet): say what was asked, never guess a state.
   const state = topState(changes);
   const Icon = state ? CHANGE_ICON[state] : Hourglass;
@@ -373,7 +365,6 @@ function ChangeSummary({
                       shop: shop(x.shop_id),
                       answer: t(`change.answer.${answerKey(x.status)}`),
                     })}
-                    {x.simulated ? <Tag className="border-dashed">{tc("simulated")}</Tag> : null}
                     {demo && c.state === "waiting_owners" && x.status === "pending" ? (
                       <SimulateChangeAnswer requestId={x.request_id} qty={c.qty} shop={shop(x.shop_id)} />
                     ) : null}
@@ -435,19 +426,16 @@ function StopRow({
   stop,
   shop,
   docsByMove,
-  simulated,
   short,
   locale,
 }: {
   stop: StopOut;
   shop: string;
   docsByMove: Map<string, DocumentOut[]>;
-  simulated: Set<string>;
   short: Map<string, { got: number; sent: number }>;
   locale: Locale;
 }) {
   const t = useTranslations("delivery");
-  const tc = useTranslations("common");
   const items = stop.items as StopItem[];
   const key = (stop.status in STATUS ? stop.status : "pending") as StatusKey;
   const change = stop.change ?? null;
@@ -457,7 +445,6 @@ function StopRow({
   const pickup = stop.action === "pick_up";
   const ActionIcon = pickup ? ArrowUpFromLine : ArrowDownToLine;
   const drafts = items.flatMap((i) => (i.move_id ? (docsByMove.get(i.move_id) ?? []) : []));
-  const sim = items.some((i) => !!i.move_id && simulated.has(i.move_id));
   const reason =
     stop.fail_reason && REASONS.has(stop.fail_reason) ? stop.fail_reason : stop.fail_reason ? "other" : null;
   return (
@@ -478,7 +465,6 @@ function StopRow({
             <StatusIcon aria-hidden className="size-4" />
             {waiting ? t("status.waiting_owners") : t(`status.${key}`)}
           </p>
-          {sim ? <Tag className="self-center border-dashed">{tc("simulated")}</Tag> : null}
         </div>
         <p className="flex items-center gap-1.5 text-label-large text-on-surface">
           <ActionIcon aria-hidden className="size-4" />

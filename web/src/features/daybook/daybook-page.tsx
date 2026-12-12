@@ -22,7 +22,7 @@ import { useId, useMemo, useState } from "react";
 
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel, PanelHeader } from "@/components/common/panel";
-import { SyntheticTag, Tag } from "@/components/common/tag";
+import { Tag } from "@/components/common/tag";
 import { Hand } from "@/components/paper/hand";
 import { Segmented } from "@/components/paper/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -99,7 +99,6 @@ export function DaybookPage() {
                   }),
                 })
               : t("subtitle")}
-            {a.synthetic ? <SyntheticTag /> : null}
           </>
         }
       />

@@ -25,17 +25,17 @@
   "nav": {
     "label": "Main",
     "overview": "Overview",
-    "twin": "Route twin",
+    "twin": "Stock by shop",
     "openMenu": "Open menu",
     "skip": "Skip to content",
     "book": "Route book",
     "lots": "At-risk lots",
     "approvals": "Approvals",
-    "daybook": "Day book",
+    "daybook": "Agent log",
     "more": "More",
     "documents": "Documents",
-    "whatif": "Without and with",
-    "evals": "Impact and evals",
+    "whatif": "What-if",
+    "evals": "Results",
     "delivery": "Delivery",
     "settings": "Settings"
   },
@@ -52,7 +52,9 @@
     "signOut": "Sign out",
     "signedInAs": "Signed in as {name}",
     "roleAdmin": "Distributor admin",
-    "roleAccountant": "Accountant"
+    "roleAccountant": "Accountant",
+    "demoData": "Demo data",
+    "demoDataHint": "Demo data: the shops, sales and answers are made up. See what is simulated."
   },
   "live": {
     "connecting": "Connecting",
@@ -112,7 +114,7 @@
     "mapTitle": "The route today",
     "mapSubtitle": "Godown and shops on the map. A shop's colour shows its worst lot.",
     "godown": "Godown",
-    "openTwin": "Route twin",
+    "openTwin": "Stock by shop",
     "agentTitle": "What the agent did",
     "agentNone": "The agent hasn't run on this route yet. Run it to find stock that won't sell in time.",
     "agentHidden": "The trace quotes shops' selling rates, so it isn't shown for your role.",
@@ -150,7 +152,7 @@
     "stock": "In stock"
   },
   "twin": {
-    "title": "Route twin",
+    "title": "Stock by shop",
     "subtitle": "Every lot by batch and expiry at every shop, with each shop's selling rate.",
     "shop": "Shop",
     "noneInStock": "None in stock",
@@ -268,7 +270,6 @@
     "unfoldAgain": "Unfold again",
     "replay": "Replay v1 to v{last}",
     "approvedSubSimulated": "At our price, on moves whose yes includes Simulated answers",
-    "carriedSubSimulated": "Earlier yeses kept their stamp; some were Simulated",
     "version": "v{round}"
   },
   "lots": {
@@ -321,10 +322,12 @@
     "noAnswerYet": "No answer yet",
     "empty": "No owner has been asked yet. Run the agent from the route book.",
     "summary": "{asked, plural, one {# question} other {# questions}} · {answered} answered · {waiting} waiting",
-    "reminders": "{count, plural, one {# reminder} other {# reminders}}"
+    "reminders": "{count, plural, one {# reminder} other {# reminders}}",
+    "colChannelWhatsapp": "Channel (WhatsApp is simulated)",
+    "whatsappNote": "WhatsApp messages are simulated; none leave the server."
   },
   "daybook": {
-    "title": "Day book",
+    "title": "Agent log",
     "subtitle": "What the agent saw, decided, asked, heard and did, in order.",
     "filterLabel": "Show",
     "all": "All",
@@ -349,7 +352,7 @@
     "factDocuments": "{count, plural, one {# document drafted} other {# documents drafted}}",
     "empty": "The agent hasn't run on this route yet.",
     "emptyFilter": "No lines of this kind in this run.",
-    "hiddenRole": "The day book quotes shops' selling rates, so it isn't shown for your role.",
+    "hiddenRole": "The agent log quotes shops' selling rates, so it isn't shown for your role.",
     "run": "Run of {time}",
     "solver": {
       "cp_sat": "OR-Tools CP-SAT",
@@ -424,7 +427,7 @@
     "tallyError": "Couldn't download the file. Try again."
   },
   "whatif": {
-    "title": "Without and with Stockbridge",
+    "title": "What-if: without and with Stockbridge",
     "subtitle": "What would expire on this route, and what the agent would do",
     "indicative": "Indicative: assumes every owner says yes",
     "adminOnly": "Only the distributor admin sees this page",
@@ -480,7 +483,7 @@
     "totalWithoutIt": "Would expire without it"
   },
   "evals": {
-    "title": "Impact and evals",
+    "title": "Results",
     "subtitle": "What we measured, each figure with where it came from. None of it is from real shops yet.",
     "empty": "No eval results committed yet",
     "headline": "Expired stock in the backtest",
