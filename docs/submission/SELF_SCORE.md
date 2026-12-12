@@ -1,15 +1,15 @@
 # SELF_SCORE: every line of the criteria, scored honestly (12 Dec 2026)
 
-Scale from `playbook/CRITERIA.md`: **0** missing, **1** claimed, **2** shown with evidence. Scored by the task 33a run before the video, the S24 run and the deploy, so several lines say what moves them to 2. Paths are relative to the repo root.
+Scale from `playbook/CRITERIA.md`: **0** missing, **1** claimed, **2** shown with evidence. Scored by the task 33a run on 12 Dec, after the deploy but before the video and the S24 run, so several lines say what moves them to 2. Paths are relative to the repo root.
 
-**Summary:** no line is at 0. 19 lines at 2, 10 at 1. The 1s come from five gaps: no public deploy, no S24 footage or video yet, no real-clip speech eval, no field interviews, and business numbers that are our estimates.
+**Summary:** no line is at 0. 20 lines at 2, 9 at 1. The 1s come from four gaps: no S24 footage or video yet, no real-clip speech eval, no field interviews, and business numbers that are our estimates. The deploy is done (T1).
 
 ## A. Technical dimension
 | # | Criterion | Score | Evidence | What makes it a 2 |
 |---|---|---|---|---|
-| T1 | Architecture | **1** | Monorepo; one generated contract (`backend/openapi.json`, `scripts/gen-api-clients.sh`); event outbox and live updates to three surfaces; outbox on the phones; [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md) with a diagram; CI per folder (`.github/workflows/`) | The deploy: `<LIVE_DASHBOARD_URL>` live, with the server on Azure or Render ([`docs/DEPLOY.md`](../DEPLOY.md)) |
+| T1 | Architecture | **2** | Monorepo; one generated contract (`backend/openapi.json`, `scripts/gen-api-clients.sh`); event outbox and live updates to three surfaces; outbox on the phones; [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md) with a diagram; CI per folder (`.github/workflows/`); deployed since 12 Dec: dashboard https://stockbridge-three.vercel.app (Vercel), API https://stockbridge-api-ur2b.azurewebsites.net/v1/readyz (Azure App Service, Postgres on Supabase), [`docs/DEPLOY.md`](../DEPLOY.md) | Done. The rubric names a `.tech` domain; the dashboard is on its `vercel.app` address |
 | T2 | Quality of AI | **1** | Checksum, parsers and planner measured in [`backend/evals/results/REPORT.md`](../../backend/evals/results/REPORT.md) (synthetic: 53 to 1 silently wrong of 224; backtest −96%); parser ceiling 0 of 30 wrong; latency in [`docs/PERF.md`](../PERF.md); eval page in the dashboard ([`docs/screens/p29/evals-1440-light.png`](../screens/p29/evals-1440-light.png)) | The speech eval on the team's real recorded clips (`playbook/HUMAN_NEEDED.md`, Parv). The rubric names it |
-| T3 | Working prototype | **1** | The full flow runs on the emulator and the web: counter ([`docs/screens/android/shop/37-counter-basket-paid-light.png`](../screens/android/shop/37-counter-basket-paid-light.png)), offer ([`docs/screens/android/shop/p22/offer.png`](../screens/android/shop/p22/offer.png)), route book ([`docs/screens/p30/book-1440-light.png`](../screens/p30/book-1440-light.png)), delivery re-plan ([`docs/screens/android/delivery/p26/today-replan-dark.png`](../screens/android/delivery/p26/today-replan-dark.png)); every beat pinned by `backend/tests/test_demo_story.py`; 7 of 7 failure drills ([`docs/FAILURE_DRILLS.md`](../FAILURE_DRILLS.md)) | The DEMO_SCRIPT run on the S24 with no crash, and the 3-minute video (`video/FOOTAGE.md`) |
+| T3 | Working prototype | **1** | The dashboard and API are live (T1). The full flow runs on the emulator and the web: counter ([`docs/screens/android/shop/37-counter-basket-paid-light.png`](../screens/android/shop/37-counter-basket-paid-light.png)), offer ([`docs/screens/android/shop/p22/offer.png`](../screens/android/shop/p22/offer.png)), route book ([`docs/screens/p30/book-1440-light.png`](../screens/p30/book-1440-light.png)), delivery re-plan ([`docs/screens/android/delivery/p26/today-replan-dark.png`](../screens/android/delivery/p26/today-replan-dark.png)); every beat pinned by `backend/tests/test_demo_story.py`; 7 of 7 failure drills ([`docs/FAILURE_DRILLS.md`](../FAILURE_DRILLS.md)) | The DEMO_SCRIPT run on the S24 with no crash, and the 3-minute video (`video/FOOTAGE.md`) |
 | T4 | Innovation | **2** | Payment as checksum (`backend/capture/checksum.py`, `backend/tests/test_capture_checksum.py`); batch-level twin (`backend/twin/twin.py`); refusal with a brand claim ([`docs/screens/p28/agent-refused-1440-light.png`](../screens/p28/agent-refused-1440-light.png)); shop-to-shop clearance; competitor table in [`docs/research/MARKET.md`](../research/MARKET.md) section 5; deck slide 8 | |
 
 ### Agentic AI (the booklet's verbs)
@@ -36,7 +36,7 @@ Scale from `playbook/CRITERIA.md`: **0** missing, **1** claimed, **2** shown wit
 ## B. Entrepreneurial dimension
 | # | Criterion | Score | Evidence | What makes it a 2 |
 |---|---|---|---|---|
-| E1 | Problem relevance | **1** | Cited desk research only ([`docs/research/MARKET.md`](../research/MARKET.md) sections 2 and 6; deck slide 2). The team decided on 26 Nov not to do field interviews | Interviews with kirana owners and distributors, with quotes. Not possible before 15 Dec |
+| E1 | Problem relevance | **1** | Cited desk research only ([`docs/research/MARKET.md`](../research/MARKET.md) sections 2 and 6; deck slide 2). The team decided on 26 Nov not to do field interviews | Interviews with kirana owners and distributors, with quotes. Not possible before 15 Dec (exams); planned in Bengaluru before the finale (form field 7) |
 | E2 | Market | **1** | Bottom-up by shop: 1.3 crore × 30% reachable × ₹1,800 = ₹702 Cr India, ~₹15.4 Cr Punjab (MARKET.md section 8; deck slide 9). Every input cited or labelled | The 30% reach is our untested assumption; a route-level count (shops per route × routes × distributors) is not built |
 | E3 | Business model | **1** | ₹150 per active shop a month (our estimate), ONDC's ₹200–250 brand spend as support, the ROI check that says small distributors don't pay back (MARKET.md section 4; deck slide 10) | A distributor's own write-off figure or a letter of intent |
 | E4 | Scalability | **1** | The route as the unit and what changes at 1,000 routes ([`docs/ARCHITECTURE.md`](../ARCHITECTURE.md) section 13); cost per shop section 12, all indicative; local timings in [`docs/PERF.md`](../PERF.md) | Measured cost per shop (speech hours and LLM tokens on real use) |
@@ -63,7 +63,8 @@ None.
 ## Not quick, and who does it
 | Gap | Moves | Who |
 |---|---|---|
-| Deploy the server (Azure, or Render as the fallback) and the dashboard (Vercel) | T1 | Daivik or Amogh (logins) |
+| ~~Deploy the server and the dashboard~~ Done 12 Dec (Azure App Service, Vercel) | T1 | Daivik |
+| Release APKs pointed at the deployed server, on a public link | T3 | Daivik |
 | S24 run of DEMO_SCRIPT and the footage in `video/FOOTAGE.md` | T3, C-1, C1 | Amogh, Daivik, Parv |
 | Record the team clips and run the speech eval | T2, C1 | Parv |
 | Two or three distributor conversations, even by phone | E1, E3 | Any of the team, after submission |

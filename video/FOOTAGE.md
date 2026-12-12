@@ -6,7 +6,7 @@
 
 ## Before you start (15 minutes)
 1. **Pick the time.** Offers close when the van day starts, so **don't record F04 to F08 in the last hour before a Tuesday or a Thursday** (DEMO_SCRIPT). Daylight helps F01.
-2. **Server.** If the deployed server is up, use it (`<LIVE_DASHBOARD_URL>`). If not, run the backend on the Mac and put every phone on the same Wi-Fi (Local mode). Either way, run `scripts/demo-reset.sh` first; it checks `/v1/readyz`. Reset again before each second take of F04 to F08.
+2. **Server.** If the deployed server is up, use it (dashboard https://stockbridge-three.vercel.app; check the API at https://stockbridge-api-ur2b.azurewebsites.net/v1/readyz). If not, run the backend on the Mac and put every phone on the same Wi-Fi (Local mode). Either way, run `scripts/demo-reset.sh` first; it checks `/v1/readyz`. Reset again before each second take of F04 to F08.
 3. **Dashboard.** Sign in again on the day (a sign-in lasts 12 hours). Open the Route book. Browser at 1440 px wide, zoom 100%, light theme, bookmarks bar hidden.
 4. **S24 (shop app, Sri Sai Super Mart).** Charged; Do Not Disturb on so no personal notifications appear, but allow the UPI app's alerts; consents checked in Settings; counter in **Manual**, mic off. Auto starts only when Daivik taps **Start** after the customer agrees.
 5. **Phone 2 (shop app, Manjunatha Provisions)** and **phone 3 (delivery app, the driver)**: signed in, charged, Do Not Disturb on.

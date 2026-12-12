@@ -6,10 +6,10 @@
 
 ## Before you open the form
 - [ ] The video is on YouTube (unlisted is fine: anyone with the link can watch it) and its link replaces `<YOUTUBE_URL>` in the README, the deck (slide 12, `docs/submission/deck/deck.html`) and field 11.
-- [ ] The dashboard is deployed and `<LIVE_DASHBOARD_URL>` is replaced in the README, the deck and field 10. Sign in on it once from a private window with Nanda Kumar, 9000000001, and the code the sign-in page shows.
+- [x] The dashboard is deployed (12 Dec) and its link, https://stockbridge-three.vercel.app, is in the README, the deck and field 10. On submission day, sign in on it once from a private window with Nanda Kumar, 9000000001, code 123456, and check https://stockbridge-api-ur2b.azurewebsites.net/v1/readyz answers `{"status":"ok",...}`.
 - [ ] The two APKs are uploaded somewhere a judge can open without a login (a Drive link set to "anyone with the link"), and `<SHOP_APK_URL>` and `<DELIVERY_APK_URL>` are replaced in the README and the deck. A release on a private GitHub repository is **not** reachable by judges.
 - [ ] The public copy made (`docs/submission/PUBLIC_REPO.md`) and `<PUBLIC_REPO_LINK>` filled in the README, the deck and field 9.
-- [ ] The deck rebuilt after the placeholders change (`docs/submission/deck/README.md`), and the PDF opened once to check.
+- [ ] The deck rebuilt after the remaining placeholders change (`docs/submission/deck/README.md`), and the PDF opened once to check.
 - [ ] Nothing anywhere points to `DaivikChawla/stockbridge` (the frozen Homingo repo) as this project's code.
 
 ---
@@ -62,9 +62,9 @@ Scale: the route is the unit of planning and locking, so routes never wait on ea
 
 ## 7. Did you talk to any MSME owners or users while building? What did you learn and how did it contribute? (NA if no)*
 ```
-<TBD>
+NA. We have not interviewed MSME owners yet; the problem framing comes from desk research: the official problem-statement booklet (5.1) and public statements by the All India Consumer Products Distributors Federation (AICPDF) as reported by KNN, Outlook Business, Madhyamam and South First, plus ONDC's FY25-26 newsletter. We plan to speak with kirana owners in Bengaluru before the finale.
 ```
-Daivik writes this one. No interview content is drafted here.
+Honest on purpose: the team has not spoken to owners yet (exams). Never add interviews, quotes or counts here that did not happen. Sources: `docs/research/MARKET.md`.
 
 ## 8. Presentation upload (PPT/PDF)
 Upload `docs/submission/stockbridge-deck.pdf` (12 slides, about 1.6 MB). Use the PDF, not the PPTX: the PPTX is pictures of the slides, so the PDF is sharper and its text can be searched.
@@ -77,9 +77,9 @@ Upload `docs/submission/stockbridge-deck.pdf` (12 slides, about 1.6 MB). Use the
 
 ## 10. Deployed Application Link (optional)
 ```
-<LIVE_DASHBOARD_URL>
+https://stockbridge-three.vercel.app
 ```
-If the deploy isn't up by the deadline, leave it empty rather than paste a link that doesn't load. Add the sign-in hint to field 3 or 4 only if there is room: "Sign in as Nanda Kumar, 9000000001, with the Simulated code shown on the sign-in page."
+Sign in as Nanda Kumar, 9000000001, code 123456 (Simulated; the sign-in page prints it). The API behind it is https://stockbridge-api-ur2b.azurewebsites.net (Azure App Service, Postgres on Supabase). Open the link signed out just before submitting; if it doesn't load then, leave the field empty rather than paste a dead link. Add the sign-in line to field 3 or 4 if there is room.
 
 ## 11. Demo Video Link (a publicly accessible YouTube URL)
 ```
@@ -89,14 +89,15 @@ Unlisted counts as accessible by link. Before pasting, open it in a private wind
 
 ---
 
-## Open placeholders
-| Placeholder | Where | Waiting on |
-|---|---|---|
-| `<YOUTUBE_URL>` | README, deck slide 12, field 11 | The footage (`video/FOOTAGE.md`), the Remotion cut (task 33b), the upload |
-| `<LIVE_DASHBOARD_URL>` | README, deck slide 12, field 10, `video/FOOTAGE.md` | The server deploy (Azure subscription, or Render as the fallback) and Vercel |
-| `<SHOP_APK_URL>` | README, deck slide 12 | The release build pointed at the deployed server (`docs/DEPLOY.md` section 4) and a public download link |
-| `<DELIVERY_APK_URL>` | README, deck slide 12 | Same as above |
-| `<PUBLIC_REPO_LINK>` | README, deck slide 12, field 9 | The public copy (`docs/submission/PUBLIC_REPO.md`), made last |
+## Open placeholders (the four blanks left)
+The dashboard link is filled. These four are left, and humans fill them:
+
+| Placeholder | Where | Waiting on | Who |
+|---|---|---|---|
+| `<YOUTUBE_URL>` | README, deck slide 12, field 11 | The footage (`video/FOOTAGE.md`), the Remotion cut (task 33b), the upload | Daivik, Amogh (footage and voice-over) |
+| `<SHOP_APK_URL>` | README, deck slide 12 | The release build pointed at the deployed server (`docs/DEPLOY.md` section 4) and a public download link | Daivik (release build and Drive link) |
+| `<DELIVERY_APK_URL>` | README, deck slide 12 | Same as above | Daivik |
+| `<PUBLIC_REPO_LINK>` | README, deck slide 12, field 9 | The public copy (`docs/submission/PUBLIC_REPO.md`), made last | Daivik (GitHub login) |
 
 ## After submitting
 - [ ] Save a screenshot of the confirmation in `docs/submission/`.
