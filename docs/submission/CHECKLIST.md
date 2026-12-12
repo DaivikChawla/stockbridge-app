@@ -57,7 +57,7 @@ Data (all synthetic, labelled in the apps): a 10-shop demo route in Bengaluru (J
 ```
 Business model (our estimate, not yet validated with distributors): the distributor pays about Rs 150 per active shop a month; shops use it free. Brands already spend Rs 200 to 250 per kirana a month on digital enablement (ONDC's figure). For a Rs 15 crore distributor with 200 shops, the fee is Rs 3.6 lakh a year against an expiry loss of Rs 22 to 45 lakh (industry estimate), so it pays back if losses fall by 8 to 16%. For small distributors it doesn't, so we start with those above about Rs 10 crore turnover. Counting each shop once, the Indian market is about Rs 702 crore a year (our estimate: 1.3 crore shops, 30% reachable, Rs 1,800 a year).
 
-Scale: the route is the unit of planning and locking, so routes never wait on each other; 1,000 routes is about 30,000 shops. Speech is the main running cost (about Rs 80 a shop a month, indicative), so the free on-device recogniser is the lever. JanAI Café helpers onboard shops for a per-shop fee, which creates local part-time work.
+Scale: the route is the unit of planning and locking, so each plan stays the size of one route; 1,000 routes is about 30,000 shops. Speech is the main running cost (about Rs 80 a shop a month, indicative), so the free on-device recogniser is the lever. JanAI Café helpers onboard shops for a per-shop fee, which creates local part-time work.
 ```
 
 ## 7. Did you talk to any MSME owners or users while building? What did you learn and how did it contribute? (NA if no)*

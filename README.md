@@ -26,7 +26,8 @@ A kirana's phone hears the order at the counter, and the UPI payment checks it: 
 
 ## The problem
 
-**What changed.** India's kirana shops now take most payments by UPI, and every shop on a distributor's
+**What changed.** Kiranas now take many payments digitally (UPI and Aadhaar banking are 61% of transactions in PayNearby's
+retailer network, 2026; cash is still 37%), and every shop on a distributor's
 route is visited by the same salesman every week. The sale data and the delivery van are already there.
 
 **What's broken.** Stock still gets stranded. One shop sits on 9 jars of Horlicks it will never sell,
@@ -64,11 +65,12 @@ flowchart LR
   - several fit: the owner gets one question with one-tap answers;
   - none fit: the bill is flagged.
 
-  A bill is never saved on a guess.
+  A bill saves itself only when exactly one basket fits; on 224 synthetic UPI bills, 1 (rules) or 2 (LLM) were still saved wrong (see [Results](#results)).
 
 **2. The route twin.** A live model of one distributor route:
 - every shop's stock by batch and expiry (first-expiry-first-out);
-- each shop's selling rate, updated on every captured sale.
+- each shop's selling rate over the last 14 full days. A captured sale updates the bill and the batch counts at once; it
+  counts in the rate from the next day.
 
 From these it computes, for each batch, how many units will still be on the shelf on expiry day. It also runs "what if demand drops 30%" scenarios.
 
@@ -120,7 +122,7 @@ flowchart LR
 
 - **One contract.** `backend/openapi.json` is generated from the server; the web's TypeScript client and the Android Kotlin models are generated from it.
 - **Online-first.** The server is the source of truth and every screen is live. A sale, approval or delivery confirmation made with no network waits in the phone's outbox and is sent on reconnect.
-- **The route is the unit** of locking, planning and live events, so routes never wait on each other. More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (sections 12 and 13: cost per shop and what changes at 1,000 routes).
+- **The route is the unit** of locking, planning and live events, so each plan stays the size of one route. (Today one agent worker runs the claimed cycles one after another.) More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (sections 12 and 13: cost per shop and what changes at 1,000 routes).
 
 ## Results
 
@@ -212,7 +214,7 @@ The privacy suite signs in as Manjunatha Provisions and tries to read Sri Sai Su
 
 ## Guardrails
 
-- **No bill is saved on a guess.** It must add up to the amount paid, or the owner taps once.
+- **No bill is saved unless it adds up.** The items must equal the amount paid; if two baskets fit, the owner taps once.
 - **LLM output is checked against the catalogue.** Unknown items and quantities outside 1–50 are dropped. If the LLM is down, the rule parser takes over.
 - **Short-dated stock is refused, not passed on.** The agent drafts a brand claim instead.
 - **Hard limits in the solver.** Each receiver's weekly budget and selling speed.

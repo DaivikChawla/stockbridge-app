@@ -59,6 +59,8 @@ None.
 ## Quick fixes made in this task
 - README: the test count was 273 (5 Dec); it is 427 (11 Dec). Added the judges' summary, links, architecture, the Simulated integrations table and the AI tools used.
 - Deck and voice-over: every number labelled the same way as MARKET.md and REPORT.md.
+- 12 Dec, after the deploy: live dashboard and API links in the README, the deck and the form; T1 raised to 2.
+- 12 Dec, after the Codex judge pass (`docs/reviews/2026-12-12-p33a-judge-codex.md`): the checksum claim now shows its 1 or 2 residual wrong bills; the onboarding payback corrected to about 4 months (₹283 per active shop); "most payments by UPI" replaced by the cited 61%; "routes never wait on each other" removed; the selling-rate window stated (14 full days); slide 4 no longer says the video already has S24 footage; slide 5's day-book picture is labelled as an earlier run.
 
 ## Not quick, and who does it
 | Gap | Moves | Who |

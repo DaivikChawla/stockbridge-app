@@ -140,7 +140,7 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
       <p class="cap"><b>Dashboard route book.</b> Horlicks 9 units: 6 to Manjunatha Provisions, 3 to New Hira Provisions, each owner&rsquo;s yes stamped. Bread is sent to a brand claim.</p>
     </div>
   </div>
-  <p class="src">Android stills: Android emulator captures (docs/screens/android/), not the Galaxy S24; S24 footage is in the video. Dashboard: Playwright capture at 1440 px (docs/screens/p30/). All shops, stock and sales are synthetic demo data on a Jayanagar to JP Nagar route in Bengaluru; answers tagged Simulated were given from the dashboard&rsquo;s demo sheet. Pack pictures are AI-generated look-alikes, not brand artwork.</p>
+  <p class="src">Android stills: Android emulator captures (docs/screens/android/), not the Galaxy S24; the video will use S24 footage. Dashboard: Playwright capture at 1440 px (docs/screens/p30/). All shops, stock and sales are synthetic demo data on a Jayanagar to JP Nagar route in Bengaluru; answers tagged Simulated were given from the dashboard&rsquo;s demo sheet. Pack pictures are AI-generated look-alikes, not brand artwork.</p>
 </section>
 
 <!-- 5 · Agentic proof -->
@@ -160,7 +160,7 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
     </div>
     <div style="flex:.85">
       <div class="shot" style="height:610px"><img src="../../screens/p30/daybook-1440-light.png" alt="Dashboard day book: saw, refused, planned, asked, heard, committed, routed" style="width:100%; object-fit:cover; object-position:top; height:610px"></div>
-      <p class="cap">The dashboard&rsquo;s day book, one run on the synthetic seed. Filters: saw, refused, planned, asked, heard, re-planned, committed, routed.</p>
+      <p class="cap">The dashboard&rsquo;s day book from an earlier test run on the synthetic seed, so its answers differ from the story on the left (that story is pinned by backend/tests/test_demo_story.py). Filters: saw, refused, planned, asked, heard, re-planned, committed, routed.</p>
     </div>
   </div>
   <p class="src">Story numbers come from the synthetic demo seed and are pinned beat by beat by backend/tests/test_demo_story.py (&#8377;5,018 at risk; Horlicks 9 = 6 + 3; &ldquo;Only 3&rdquo; re-plan without asking Sri Sai again; Mahaveer&rsquo;s no remembered). Booklet verbs covered: goal over many steps, plan, act in other systems, memory, recovery, human approval.</p>
@@ -233,7 +233,7 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
   <div class="row" style="margin-top:40px; gap:72px">
     <div style="flex:1">
       <h2>Payment as checksum</h2>
-      <p style="margin-top:8px">The spoken items must add up to the UPI amount. One fit: saved. Two fits: one tap. None: flagged. A bill is never saved on a guess.</p>
+      <p style="margin-top:8px">The spoken items must add up to the UPI amount. One fit: saved. Two fits: one tap. None: flagged. Still wrong without warning: 1 or 2 of 224 synthetic bills.</p>
       <h2 style="margin-top:30px">A route twin by batch and expiry</h2>
       <p style="margin-top:8px">The distributor&rsquo;s batches joined to each shop&rsquo;s selling rate from the counter, so the agent sees weeks ahead which lot will be left over.</p>
       <h2 style="margin-top:30px">It refuses</h2>
@@ -294,7 +294,7 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
       <h2 style="margin-top:34px">Cost to serve a shop, a month</h2>
       <p style="margin-top:8px">Speech: about &#8377;80 with on-device voice gating. Servers: about &#8377;1 a shop at 1,000 shops. <span class="tag t-ind">Indicative</span></p>
       <p style="margin-top:8px">Speech is the cost, so the free on-device recogniser is the lever.</p>
-      <p style="margin-top:22px">Onboarding: &#8377;250 per active shop to a JanAI Caf&eacute; helper, paid back in under 2 months. <span class="tag t-est">Our estimate</span></p>
+      <p style="margin-top:22px">Onboarding: about &#8377;283 per active shop to a JanAI Caf&eacute; helper (&#8377;12,750 for 45 active shops at 75% activation), paid back in about 4 months after speech and server costs. <span class="tag t-est">Our estimate</span></p>
     </div>
     <div style="flex:1.1">
       <h2>Does it pay for the distributor?</h2>
@@ -319,7 +319,7 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
   <div class="row" style="margin-top:44px; gap:72px">
     <div style="flex:1">
       <h2>Scale</h2>
-      <p style="margin-top:12px">Each route is locked, planned and streamed on its own. Routes never wait on each other, and the optimiser&rsquo;s problem stays the size of one route (40 shops or fewer). Plan solve on the demo route: p95 4 ms on a laptop <span class="tag t-ind">Local laptop</span>.</p>
+      <p style="margin-top:12px">Each route is locked, planned and streamed on its own. The optimiser&rsquo;s problem stays the size of one route (40 shops or fewer). Plan solve on the demo route: p95 4 ms on a laptop <span class="tag t-ind">Local laptop</span>.</p>
       <p style="margin-top:14px">At 25&ndash;40 shops a route, 1,000 routes is about 30,000 shops. What changes: more server instances, database locks per route, a separate worker pool, and push for phones in the background.</p>
       <p style="margin-top:14px">Online-first: the server is the truth, and a sale made with no network waits in the phone&rsquo;s outbox.</p>
       <p class="hand" style="margin-top:30px; font-size:36px">Each route plans alone, in milliseconds.</p>
