@@ -86,12 +86,15 @@ async def test_a3_acts_on_the_right_phones_and_systems(seeded, client, login):
     inbox = (await client.get(f"/v1/shops/{BANSAL}/requests", headers=bh)).json()["items"]
     assert inbox and all(r["shop_id"] == str(BANSAL) for r in inbox)
     assert (await client.get(f"/v1/shops/{SHARMA}/requests", headers=bh)).status_code == 404
-    # A slow shop gets a reminder, then the WhatsApp fallback, labelled Simulated.
+    # A slow shop gets a reminder, then the WhatsApp fallback, flagged as the simulated channel (the day book says
+    # once, above the feed, that WhatsApp is simulated: ADR-042).
     now = utcnow()
     await h.run(now + timedelta(hours=5))
     await h.run(now + timedelta(hours=9))
     text = await h.trace_text(cid)
-    assert "Sent a reminder in the app" in text and "WhatsApp (Simulated" in text
+    assert "Sent a reminder in the app" in text and "Sent the question on WhatsApp" in text
+    fallbacks = [t for t in (await h.cycle(cid)).trace if t["step"] == "fallback"]
+    assert fallbacks and all(t["data"]["simulated_channel"] == "whatsapp" for t in fallbacks)
     async with sessionmaker()() as s:
         n = (await s.exec(select(func.count()).select_from(AuditEvent).where(
             AuditEvent.action == "message.whatsapp_simulated"))).one()

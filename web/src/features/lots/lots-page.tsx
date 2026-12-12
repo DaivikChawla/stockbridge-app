@@ -9,7 +9,7 @@ import { useMemo } from "react";
 
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel } from "@/components/common/panel";
-import { SyntheticTag, Tag } from "@/components/common/tag";
+import { Tag } from "@/components/common/tag";
 import { FateTag } from "@/components/paper/fate";
 import { Segmented } from "@/components/paper/segmented";
 import { Button } from "@/components/ui/button";
@@ -77,7 +77,6 @@ export function LotsPage() {
         subtitle={
           <>
             {t("subtitle")}
-            {a.synthetic ? <SyntheticTag /> : null}
           </>
         }
       />

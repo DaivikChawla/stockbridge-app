@@ -101,7 +101,7 @@ scripts/                 setup-tools.sh, ask-codex.sh, ask-gemini.sh, dev helper
 - **Minimal data.** A receiving shop never sees another shop's sales.
 - **Voice-first, English first (ADR-020).** Every user-facing string comes from resources: English (`values/`; web: `messages/en.json`), with Hindi optional (`values-hi/`, `hi.json`) and Kannada only if there is time. Punjabi is removed. No hard-coded UI strings.
 - **JanAI Café assisted path:** a helper can onboard a shop and do a weekly stock check from the same apps.
-- **Label every simulation.** Any mocked integration (Tally import, WhatsApp, UPI in demo mode) shows a visible "Simulated" tag in the UI and is listed in the README.
+- **Label every simulation (ADR-042).** Each mocked integration (Tally import, WhatsApp, UPI in demo mode) is tagged "Simulated" on the control that fakes it and listed in the README. Demo data is labelled once per surface. Numbers that could be read as real carry their source. No per-row or per-page chips.
 - **Never invent numbers.** Statistics in UI, README, deck or video must be cited, measured by our evals, or labelled "synthetic" or "indicative".
 
 ## 6. Design rules

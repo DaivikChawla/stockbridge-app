@@ -222,7 +222,7 @@ The privacy suite signs in as Manjunatha Provisions and tries to read Sri Sai Su
 - **Privacy.** A receiving shop never sees another shop's sales.
 - **Documents are drafts.** An accountant posts them. The agent never touches money.
 - **Consent first.** The shop app asks before it listens or reads payment notifications. Audio is processed in memory and never stored. Auto mode starts only on the owner's own Start tap.
-- **Simulations are labelled.** Every mocked input shows a "Simulated" tag in the app and is listed below.
+- **Simulations are labelled (ADR-042).** Each mocked input is tagged "Simulated" on the control that fakes it, demo data is labelled once per screen, and every one is listed below.
 
 ## Run it
 
@@ -322,7 +322,7 @@ In the database the demo distributor is marked synthetic (`synthetic: true` on `
 
 ## Simulated integrations
 
-Everything below is mocked for the prototype. Each one shows a visible **"Simulated"** tag where it appears.
+Everything below is mocked for the prototype. Each one carries a **"Simulated"** tag on the control that fakes it (once per table or feed, not on every row), and every dashboard page says "Demo data" in its header (ADR-042).
 
 | What | Where it shows | What is really happening |
 |---|---|---|

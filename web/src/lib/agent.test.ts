@@ -15,6 +15,8 @@ import {
   roundRows,
   stampFor,
   traceGroups,
+  collapseRuns,
+  traceHasSimulated,
 } from "./agent";
 
 // Real cycles from the seeded demo route (synthetic), captured from a local API with simulated answers.
@@ -153,5 +155,29 @@ describe("day book", () => {
     expect(flat).toEqual(DONE.trace.map((_, i) => i));
     expect(groups[0].lines.some((l) => l.step === "route")).toBe(true);
     expect(groups.at(-1)!.lines.at(-1)!.step).toBe("done");
+  });
+
+  it("folds runs of one family into a single item and drops no line (task 33c)", () => {
+    const line = (step: string, index: number) => ({ at: "", step, msg: step, round: 1, data: {}, index });
+    const lines = ["detect", "ask", "fallback", "ask", "remind", "approve", "approve", "plan"].map(line);
+    const items = collapseRuns(lines);
+    expect(items.map((i) => (i.kind === "run" ? `run:${i.family}:${i.lines.length}` : i.line.step))).toEqual([
+      "detect",
+      "run:ask:4",
+      "approve",
+      "approve",
+      "plan",
+    ]);
+    const back = items.flatMap((i) => (i.kind === "run" ? i.lines : [i.line])).map((l) => l.index);
+    expect(back).toEqual(lines.map((l) => l.index));
+    for (const g of traceGroups(DONE.trace)) {
+      expect(collapseRuns(g.lines).flatMap((i) => (i.kind === "run" ? i.lines : [i.line]))).toEqual(g.lines);
+    }
+  });
+
+  it("knows when the trace holds simulated lines", () => {
+    expect(traceHasSimulated([{ at: "", step: "fallback", msg: "", round: 1, data: {} }])).toBe(true);
+    expect(traceHasSimulated([{ at: "", step: "approve", msg: "", round: 1, data: { simulated: true } }])).toBe(true);
+    expect(traceHasSimulated([{ at: "", step: "approve", msg: "", round: 1, data: {} }])).toBe(false);
   });
 });

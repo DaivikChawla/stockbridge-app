@@ -9,7 +9,6 @@ import { useCallback, useMemo } from "react";
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel } from "@/components/common/panel";
 import { PIN_STATES, STATE_STYLE } from "@/components/common/states";
-import { SyntheticTag } from "@/components/common/tag";
 import { Skeleton } from "@/components/ui/skeleton";
 import { clock, type Locale } from "@/lib/format";
 import { liveStore } from "@/lib/live/use-route-live";
@@ -61,7 +60,6 @@ export function TwinPage() {
           <h1 className="text-headline-medium text-on-surface">{t("twin.title")}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-body-large text-on-surface-variant">
             {t("twin.subtitle")}
-            <SyntheticTag />
           </p>
         </div>
       </header>

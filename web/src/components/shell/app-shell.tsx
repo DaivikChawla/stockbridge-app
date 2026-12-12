@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, Search } from "lucide-react";
+import { FlaskConical, Menu, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -66,12 +66,27 @@ function SkipLabel() {
 
 function TopBar() {
   const t = useTranslations();
+  const synthetic = !!sessionStore.use()?.me.distributor.synthetic;
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-outline-variant bg-background/95 px-2 backdrop-blur-sm md:px-6">
       <MobileMenu />
       <RouteSwitcher />
       <LiveIndicator className="ml-1" />
       <div className="ml-auto flex items-center gap-1">
+        {synthetic ? (
+          // The one data label on every page (ADR-042): the full list of what is simulated is one click away.
+          <Link
+            href="/settings?view=simulated"
+            title={t("shell.demoDataHint")}
+            aria-label={t("shell.demoDataHint")}
+            className="inline-flex h-touch-target items-center gap-1.5 rounded-button px-2 text-label-large whitespace-nowrap text-on-surface-variant underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring sm:px-3"
+          >
+            <FlaskConical aria-hidden className="size-4" />
+            {/* Phones: one short word, so the route name keeps its room. */}
+            <span className="sm:hidden">{t("shell.demoDataShort")}</span>
+            <span className="hidden sm:inline">{t("shell.demoData")}</span>
+          </Link>
+        ) : null}
         <Button
           variant="ghost"
           className="hidden rounded-button border border-outline-variant bg-surface-container-lowest px-4 text-on-surface-variant hover:bg-surface-container-low lg:inline-flex"

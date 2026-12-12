@@ -11,10 +11,10 @@ import { useCallback, useMemo } from "react";
 import { CountUp } from "@/components/common/count-up";
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel, PanelHeader } from "@/components/common/panel";
-import { SyntheticTag, Tag } from "@/components/common/tag";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { AgentCycleDetail, AgentCycleOut, MoveOut, RouteTwinOut, TwinLot } from "@/lib/api/types";
+import type { AgentCycleDetail, AgentCycleOut, MoveOut, RouteTwinOut, TraceLine, TwinLot } from "@/lib/api/types";
+import { traceHasSimulated } from "@/lib/agent";
 import { sessionStore } from "@/lib/auth";
 import { clock, longDate, rupees, shortDate, type Locale } from "@/lib/format";
 import { useCycle, useCycles, useMoves, useRoute, useRouteId, useShops, useTwin } from "@/lib/queries";
@@ -133,7 +133,6 @@ export function OverviewPage() {
 function KpiStrip({ twin, moves, cycle, locale }: { twin?: RouteTwinOut; moves?: MoveOut[]; cycle?: AgentCycleDetail; locale: Locale }) {
   const t = useTranslations("overview");
   const tc = useTranslations("common");
-  const synthetic = !!sessionStore.use()?.me.distributor.synthetic;
   if (!twin || !moves) {
     return <Skeleton className="h-36 w-full rounded-card" aria-label={tc("loading")} />;
   }
@@ -149,7 +148,8 @@ function KpiStrip({ twin, moves, cycle, locale }: { twin?: RouteTwinOut; moves?:
       value: k.movingUnits,
       fmt: count,
       unit: tc("unitsWord", { count: k.movingUnits }),
-      sub: k.simulatedMoves ? t("kpiMovingSubSimulated", { count: k.movingMoves }) : t("kpiMovingSub", { count: k.movingMoves }),
+      // Never "both owners said yes" when a yes came from the demo panel.
+      sub: k.simulatedMoves ? t("kpiMovingSubDemo", { count: k.movingMoves }) : t("kpiMovingSub", { count: k.movingMoves }),
     },
     {
       // Our own data only: the agreed moves' approved quantity at the price the receiving shop pays (ADR-025 flag).
@@ -192,22 +192,13 @@ function KpiStrip({ twin, moves, cycle, locale }: { twin?: RouteTwinOut; moves?:
                 </dd>
                 <dd className="text-body-small text-on-surface-variant">{c.sub}</dd>
                 {"simulated" in c && c.simulated ? (
-                  <dd className="flex flex-wrap items-center gap-1.5 text-body-small text-on-surface-variant">
-                    <Tag className="border-dashed">{tc("simulated")}</Tag>
-                    {c.simulated}
-                  </dd>
+                  <dd className="text-body-small text-on-surface-variant">{c.simulated}</dd>
                 ) : null}
               </>
             )}
           </div>
         ))}
       </dl>
-      {synthetic ? (
-        <p className="flex flex-wrap items-center gap-2 text-body-small text-on-surface-variant">
-          <SyntheticTag />
-          {tc("syntheticNote")}
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -272,12 +263,13 @@ function AgentPanel({
 }: {
   loading: boolean;
   latest?: AgentCycleOut;
-  trace: { at: string; step: string; msg: string }[];
+  trace: TraceLine[];
   /** The accountant gets no trace (ADR-019): say so, never "it hasn't run". */
   hidden: boolean;
   locale: Locale;
 }) {
   const t = useTranslations("overview");
+  const td = useTranslations("daybook");
   const format = useFormatter();
   const lines = trace.slice(-6).reverse();
   return (
@@ -310,28 +302,31 @@ function AgentPanel({
         ) : !latest || lines.length === 0 ? (
           <p className="text-body-medium text-on-surface-variant">{t(latest && hidden ? "agentHidden" : "agentNone")}</p>
         ) : (
-          <ol className="flex flex-col">
-            <AnimatePresence initial={false}>
-              {lines.map((l) => (
-                <motion.li
-                  key={`${l.at}-${l.step}-${l.msg}`}
-                  layout
-                  initial={{ opacity: 0, y: -8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={dashboardSprings.spatialDefault}
-                  className="border-b border-outline-variant py-3 last:border-b-0"
-                >
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="text-title-small text-on-surface">{t(`step.${stepKey(l.step)}`)}</span>
-                    <time dateTime={l.at} className="text-body-small text-on-surface-variant tabular-figures">
-                      {safeClock(l.at, locale)}
-                    </time>
-                  </div>
-                  <p className="mt-0.5 text-body-medium text-on-surface-variant">{l.msg}</p>
-                </motion.li>
-              ))}
-            </AnimatePresence>
-          </ol>
+          <>
+            {traceHasSimulated(lines) ? <p className="pb-1 text-body-small text-on-surface-variant">{td("simulatedNote")}</p> : null}
+            <ol className="flex flex-col">
+              <AnimatePresence initial={false}>
+                {lines.map((l) => (
+                  <motion.li
+                    key={`${l.at}-${l.step}-${l.msg}`}
+                    layout
+                    initial={{ opacity: 0, y: -8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={dashboardSprings.spatialDefault}
+                    className="border-b border-outline-variant py-3 last:border-b-0"
+                  >
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="text-title-small text-on-surface">{t(`step.${stepKey(l.step)}`)}</span>
+                      <time dateTime={l.at} className="text-body-small text-on-surface-variant tabular-figures">
+                        {safeClock(l.at, locale)}
+                      </time>
+                    </div>
+                    <p className="mt-0.5 text-body-medium text-on-surface-variant">{l.msg}</p>
+                  </motion.li>
+                ))}
+              </AnimatePresence>
+            </ol>
+          </>
         )}
       </div>
     </Panel>

@@ -356,5 +356,37 @@ export function traceGroups(trace: TraceLine[]): TraceGroup[] {
   return groups;
 }
 
+export type TraceLineIn = TraceGroup["lines"][number];
+export type TraceItem = { kind: "line"; line: TraceLineIn } | { kind: "run"; family: Family; lines: TraceLineIn[] };
+
+/** Runs at least this long fold into one line that expands (task 33c, D13): 9 "Asked" lines read as one. */
+export const RUN_MIN = 3;
+
+/**
+ * A round's lines with each run of {@link RUN_MIN} or more consecutive lines of the same family folded into one
+ * item. Nothing is dropped: a run keeps every line, in order, for when it is expanded.
+ */
+export function collapseRuns(lines: TraceLineIn[]): TraceItem[] {
+  const out: TraceItem[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    const family = familyOf(lines[i].step);
+    let j = i + 1;
+    while (family && j < lines.length && familyOf(lines[j].step) === family) j++;
+    if (family && j - i >= RUN_MIN) out.push({ kind: "run", family, lines: lines.slice(i, j) });
+    else for (const line of lines.slice(i, j)) out.push({ kind: "line", line });
+    i = j;
+  }
+  return out;
+}
+
+/** The trace has lines the demo faked: a WhatsApp message or an answer given from the dashboard's demo panel. */
+export function traceHasSimulated(trace: TraceLine[]): boolean {
+  return trace.some((l) => {
+    const d = (l.data ?? {}) as { simulated?: unknown; simulated_channel?: unknown };
+    return l.step === "fallback" || d.simulated === true || typeof d.simulated_channel === "string";
+  });
+}
+
 /** A cycle that has not finished: the run button waits, the book shows progress. */
 export const BUSY = new Set(["pending", "running", "waiting_answers"]);

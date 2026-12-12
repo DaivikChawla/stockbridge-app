@@ -186,8 +186,8 @@ async def load_demo(session: AsyncSession, today: date | None = None) -> dict[st
     policy = {"return_window_days": 30, "min_sell_days": 7, "lead_days": 2, "clearance_discount": 0.6,
               "rate_window_days": 28, "horizon_days": 90}
     if dist is None:
-        dist = Distributor(id=DISTRIBUTOR_ID, name="Nandi Distributors (synthetic)", city="Bengaluru")
-    dist.name, dist.city = "Nandi Distributors (synthetic)", "Bengaluru"
+        dist = Distributor(id=DISTRIBUTOR_ID, name="Nandi Distributors", city="Bengaluru")
+    dist.name, dist.city = "Nandi Distributors", "Bengaluru"
     dist.gstin, dist.policy, dist.is_synthetic = None, policy, True
     dist.doc_seq = {"CN": 101, "INV": 101, "CLR": 101, "CLM": 101}
     session.add(dist)

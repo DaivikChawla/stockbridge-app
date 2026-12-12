@@ -25,17 +25,17 @@
   "nav": {
     "label": "Main",
     "overview": "Overview",
-    "twin": "Route twin",
+    "twin": "Stock by shop",
     "openMenu": "Open menu",
     "skip": "Skip to content",
     "book": "Route book",
     "lots": "At-risk lots",
     "approvals": "Approvals",
-    "daybook": "Day book",
+    "daybook": "Agent log",
     "more": "More",
     "documents": "Documents",
-    "whatif": "Without and with",
-    "evals": "Impact and evals",
+    "whatif": "What-if",
+    "evals": "Results",
     "delivery": "Delivery",
     "settings": "Settings"
   },
@@ -52,7 +52,10 @@
     "signOut": "Sign out",
     "signedInAs": "Signed in as {name}",
     "roleAdmin": "Distributor admin",
-    "roleAccountant": "Accountant"
+    "roleAccountant": "Accountant",
+    "demoData": "Demo data",
+    "demoDataHint": "Demo data: the shops, sales and answers are made up. See what is simulated.",
+    "demoDataShort": "Demo"
   },
   "live": {
     "connecting": "Connecting",
@@ -112,7 +115,7 @@
     "mapTitle": "The route today",
     "mapSubtitle": "Godown and shops on the map. A shop's colour shows its worst lot.",
     "godown": "Godown",
-    "openTwin": "Route twin",
+    "openTwin": "Stock by shop",
     "agentTitle": "What the agent did",
     "agentNone": "The agent hasn't run on this route yet. Run it to find stock that won't sell in time.",
     "agentHidden": "The trace quotes shops' selling rates, so it isn't shown for your role.",
@@ -138,8 +141,8 @@
     "kpiAgreed": "Agreed to move, next 7 days",
     "kpiAgreedSub": "Van days {from} to {to}, at what the receiving shops pay",
     "kpiAgreedSimulated": "{amount} of it rests on Simulated yeses",
-    "kpiMovingSubSimulated": "{count, plural, one {# move agreed; some yeses were Simulated} other {# moves agreed; some yeses were Simulated}}",
-    "kpiAgreedAllSimulated": "All of it rests on Simulated yeses"
+    "kpiAgreedAllSimulated": "All of it rests on Simulated yeses",
+    "kpiMovingSubDemo": "{count, plural, one {# move agreed; some yeses were demo answers} other {# moves agreed; some yeses were demo answers}}"
   },
   "state": {
     "wont_sell": "Won't sell in time",
@@ -150,7 +153,7 @@
     "stock": "In stock"
   },
   "twin": {
-    "title": "Route twin",
+    "title": "Stock by shop",
     "subtitle": "Every lot by batch and expiry at every shop, with each shop's selling rate.",
     "shop": "Shop",
     "noneInStock": "None in stock",
@@ -262,14 +265,27 @@
     "simulateAskGive": "{shop}: give {qty} × {item}",
     "simulateAskTake": "{shop}: take {qty} × {item}",
     "claimSlipTitle": "Brand claim",
-    "stageDoneSimulated": "Plan complete. Some answers were Simulated.",
     "stageDoneExpired": "Plan complete. Some owners did not answer in time.",
     "driving": "{driver} driving",
     "unfoldAgain": "Unfold again",
     "replay": "Replay v1 to v{last}",
-    "approvedSubSimulated": "At our price, on moves whose yes includes Simulated answers",
-    "carriedSubSimulated": "Earlier yeses kept their stamp; some were Simulated",
-    "version": "v{round}"
+    "approvedSubSimulated": "At our price, on moves both sides said yes to. Includes demo answers.",
+    "version": "v{round}",
+    "simulateYesAll": "Say yes to all {count}",
+    "simulateYesAllSub": "Each answer goes in as yours, marked Simulated, the same as tapping every Yes below.",
+    "product": "Stockbridge finds stock that will expire on this route and moves it to a shop that will sell it, with both owners' yes.",
+    "startLabel": "Start here",
+    "startBefore": "{lots, plural, one {# lot} other {# lots}} worth {amount} won't sell in time. Let the agent plan.",
+    "startBeforeNone": "Nothing on this route is at risk right now. You can still run the agent.",
+    "startRunning": "The agent is reading the route and planning. This takes a few seconds.",
+    "startWaitingDemo": "The agent asked {owners, plural, one {# owner} other {# owners}} {questions, plural, one {# question} other {# questions}}. In the demo you answer for them.",
+    "startWaiting": "The agent asked {owners, plural, one {# owner} other {# owners}} {questions, plural, one {# question} other {# questions}}. Their answers arrive in the shop app.",
+    "startDone": "Approved. The van route and the drafts are ready.",
+    "startDoneNone": "Plan complete. No move was approved this time.",
+    "startFailed": "The agent stopped. Run it again.",
+    "seeRoute": "See the van route",
+    "seeDrafts": "See the drafts",
+    "stageDoneDemo": "Plan complete. Some answers came from the demo panel."
   },
   "lots": {
     "title": "At-risk lots",
@@ -321,10 +337,12 @@
     "noAnswerYet": "No answer yet",
     "empty": "No owner has been asked yet. Run the agent from the route book.",
     "summary": "{asked, plural, one {# question} other {# questions}} · {answered} answered · {waiting} waiting",
-    "reminders": "{count, plural, one {# reminder} other {# reminders}}"
+    "reminders": "{count, plural, one {# reminder} other {# reminders}}",
+    "colChannelWhatsapp": "Channel (WhatsApp is simulated)",
+    "whatsappNote": "WhatsApp messages are simulated; none leave the server."
   },
   "daybook": {
-    "title": "Day book",
+    "title": "Agent log",
     "subtitle": "What the agent saw, decided, asked, heard and did, in order.",
     "filterLabel": "Show",
     "all": "All",
@@ -349,7 +367,7 @@
     "factDocuments": "{count, plural, one {# document drafted} other {# documents drafted}}",
     "empty": "The agent hasn't run on this route yet.",
     "emptyFilter": "No lines of this kind in this run.",
-    "hiddenRole": "The day book quotes shops' selling rates, so it isn't shown for your role.",
+    "hiddenRole": "The agent log quotes shops' selling rates, so it isn't shown for your role.",
     "run": "Run of {time}",
     "solver": {
       "cp_sat": "OR-Tools CP-SAT",
@@ -368,7 +386,17 @@
         "other": "Recovered from {from} to {to}."
       },
       "where": "{shop} at {time}"
-    }
+    },
+    "simulatedNote": "WhatsApp messages and answers given with Answer for owners are simulated. No message leaves the server.",
+    "group": {
+      "ask": "{count, plural, one {# message to owners} other {# messages to owners}}",
+      "answer": "{count, plural, one {# answer from owners} other {# answers from owners}}",
+      "other": "{count, plural, one {# line} other {# lines}}",
+      "expired": "{count, plural, one {# question with no answer by the deadline} other {# questions with no answer by the deadline}}"
+    },
+    "groupShow": "Show all {count}",
+    "groupHide": "Hide",
+    "groupTimes": "{from} to {to}"
   },
   "documents": {
     "title": "Documents",
@@ -424,7 +452,7 @@
     "tallyError": "Couldn't download the file. Try again."
   },
   "whatif": {
-    "title": "Without and with Stockbridge",
+    "title": "What-if: without and with Stockbridge",
     "subtitle": "What would expire on this route, and what the agent would do",
     "indicative": "Indicative: assumes every owner says yes",
     "adminOnly": "Only the distributor admin sees this page",
@@ -480,7 +508,7 @@
     "totalWithoutIt": "Would expire without it"
   },
   "evals": {
-    "title": "Impact and evals",
+    "title": "Results",
     "subtitle": "What we measured, each figure with where it came from. None of it is from real shops yet.",
     "empty": "No eval results committed yet",
     "headline": "Expired stock in the backtest",
@@ -572,7 +600,8 @@
       "simFailed": "Couldn't send that answer. Try again.",
       "yes": "Yes",
       "no": "No",
-      "asked": "Both owners were asked about the {date} van."
+      "asked": "Both owners were asked about the {date} van.",
+      "answerLineDemo": "{shop}: {answer} (demo answer)"
     },
     "noRoute": "No route is assigned to you yet"
   },

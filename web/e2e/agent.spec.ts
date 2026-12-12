@@ -82,10 +82,10 @@ test("a full cycle on the route book with simulated answers", async ({ page }) =
   await expect(page.getByText("Re-planned around 2 noes and smaller yeses")).toBeVisible();
 
   // The day book has every family a judge reads.
-  await page.getByRole("link", { name: "Day book" }).first().click();
-  await expect(page.getByRole("heading", { level: 1, name: "Day book" })).toBeVisible();
+  await page.getByRole("link", { name: "Agent log" }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Agent log" })).toBeVisible();
   for (const f of FAMILIES) await expect(page.getByRole("radio", { name: new RegExp(`^${f} \\d+$`) })).toBeVisible();
-  await expect(page.getByText(/Both answers are in \(Simulated from the dashboard\)/).first()).toBeVisible();
+  await expect(page.getByText(/Both answers are in \(demo answers from the dashboard\)/).first()).toBeVisible();
 });
 
 test("screens at 1440 and 390, light and dark", async ({ page }) => {

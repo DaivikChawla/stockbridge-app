@@ -14,10 +14,10 @@ import {
 } from "lucide-react";
 
 /**
- * Pages in the sidebar. The route book first: it is where a judge watches the agent (prompt 28). Four main pages,
- * as on the design v2 board; documents, what-if, evals (prompt 29), the overview and the route twin sit under "More"
- * so the sidebar stays uncluttered. The delivery view (p30)
- * joins them.
+ * Pages in the sidebar. The main group follows the story a judge watches (task 33c, D10): the route book where the
+ * agent runs, the overview that explains it at a glance, then approve, paperwork and the van. Every other page sits
+ * under "More", so the sidebar stays short and nothing leaves it. Keep the "More" pages together: the phone menu
+ * prints the "More" heading before the first of them.
  */
 export const NAV: {
   href: "/agent" | "/lots" | "/approvals" | "/daybook" | "/delivery" | "/documents" | "/whatif" | "/evals" | "/overview" | "/twin";
@@ -26,15 +26,15 @@ export const NAV: {
   more?: true;
 }[] = [
   { href: "/agent", key: "book", icon: BookOpen },
-  { href: "/lots", key: "lots", icon: PackageX },
+  { href: "/overview", key: "overview", icon: LayoutDashboard },
   { href: "/approvals", key: "approvals", icon: ClipboardCheck },
-  { href: "/daybook", key: "daybook", icon: NotebookPen },
-  { href: "/delivery", key: "delivery", icon: Truck, more: true },
-  { href: "/documents", key: "documents", icon: FileText, more: true },
+  { href: "/documents", key: "documents", icon: FileText },
+  { href: "/delivery", key: "delivery", icon: Truck },
+  { href: "/lots", key: "lots", icon: PackageX, more: true },
+  { href: "/daybook", key: "daybook", icon: NotebookPen, more: true },
+  { href: "/twin", key: "twin", icon: Grid2x2, more: true },
   { href: "/whatif", key: "whatif", icon: Scale, more: true },
   { href: "/evals", key: "evals", icon: FlaskConical, more: true },
-  { href: "/overview", key: "overview", icon: LayoutDashboard, more: true },
-  { href: "/twin", key: "twin", icon: Grid2x2, more: true },
 ];
 
 /** Settings lives behind the gear menu and the command palette, not the sidebar, so the sidebar stays short. */

@@ -206,11 +206,11 @@ test("every other page at 1440, 1280 and 390, light and dark", async ({ page }) 
     ["book", "/agent", /book$/],
     ["lots", "/lots", "At-risk lots"],
     ["approvals", "/approvals", "Approvals"],
-    ["daybook", "/daybook", "Day book"],
+    ["daybook", "/daybook", "Agent log"],
     ["documents", "/documents", "Documents"],
-    ["whatif", "/whatif", "Without and with Stockbridge"],
-    ["evals", "/evals", "Impact and evals"],
-    ["twin", "/twin", "Route twin"],
+    ["whatif", "/whatif", "What-if: without and with Stockbridge"],
+    ["evals", "/evals", "Results"],
+    ["twin", "/twin", "Stock by shop"],
   ] as const) {
     await shots(page, name, path, async () => {
       await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible({ timeout: 15_000 });

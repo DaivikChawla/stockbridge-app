@@ -1,15 +1,16 @@
 "use client";
 
-import { BookOpen, CircleCheck, CircleDashed, LoaderCircle, Play, RotateCcw, TriangleAlert } from "lucide-react";
+import { BookOpen, CircleCheck, CircleDashed, LoaderCircle, Play, RotateCcw, TriangleAlert, Truck } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useCallback, useMemo, useState } from "react";
+import Link from "next/link";
+import { Fragment, useCallback, useMemo, useState, type ReactNode } from "react";
 
 import { CountUp } from "@/components/common/count-up";
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel, PanelHeader } from "@/components/common/panel";
-import { SyntheticTag, Tag } from "@/components/common/tag";
+import { Tag } from "@/components/common/tag";
 import { Carton } from "@/components/paper/carton";
 import { FateTag, type Fate } from "@/components/paper/fate";
 import { Hand } from "@/components/paper/hand";
@@ -29,7 +30,7 @@ import {
   type Fold,
   type LotStatus,
 } from "@/lib/agent";
-import type { AgentCycleDetail, RouteTwinOut } from "@/lib/api/types";
+import type { AgentCycleDetail, AgentCycleOut, RouteTwinOut } from "@/lib/api/types";
 import { clock, longDate, rupees, type Locale } from "@/lib/format";
 import { useDocument, useRoute, useRoutePlan, useTwin, useUsers } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -100,18 +101,20 @@ export function BookPage() {
           <>
             {twin.data ? t("subtitle", { date: longDate(twin.data.today, locale), shops: names.count }) : null}
             {driver ? ` · ${t("driving", { driver })}` : null}
-            {a.synthetic ? <SyntheticTag /> : null}
           </>
         }
-        action={
-          a.isAdmin ? (
-            <div className="flex flex-wrap items-start gap-3">
-              {a.demo ? <SimulateSheet cycle={cycle} shopName={names.shop} /> : null}
-              <RunAgent routeId={a.routeId} latest={cycle ?? a.latest} />
-            </div>
-          ) : null
-        }
       />
+      {a.isAdmin && !a.cycles.isPending ? (
+        <StartHere
+          cycle={cycle}
+          latest={a.latest}
+          routeId={a.routeId}
+          twin={twin.data}
+          demo={a.demo}
+          shopName={names.shop}
+          locale={locale}
+        />
+      ) : null}
 
       {a.isAccountant ? (
         <Panel>
@@ -145,13 +148,111 @@ export function BookPage() {
               <LotList book={book} selected={selected?.lotId} onSelect={select} names={names} />
               <div className="flex min-w-0 flex-col gap-6">
                 {selected ? <LotDetail lot={selected} names={names} twin={twin.data} /> : null}
-                <Rounds cycle={cycle} locale={locale} simulated={simulatedRun} />
+                <Rounds cycle={cycle} locale={locale} />
               </div>
             </div>
           )}
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * What Stockbridge is, in one sentence, and the one next step for the state the route is in (task 33c, D6). The next
+ * step is always the main button; a disabled "Waiting" never is. Every number comes from the twin or the cycle.
+ */
+function StartHere({
+  cycle,
+  latest,
+  routeId,
+  twin,
+  demo,
+  shopName,
+  locale,
+}: {
+  cycle?: AgentCycleDetail;
+  latest?: AgentCycleOut;
+  routeId: string | null;
+  twin?: RouteTwinOut;
+  demo: boolean;
+  shopName: (id: string) => string;
+  locale: Locale;
+}) {
+  const t = useTranslations("book");
+  const status = cycle?.status ?? latest?.status;
+  const state = !latest
+    ? "before"
+    : status === "pending" || status === "running"
+      ? "running"
+      : status === "waiting_answers"
+        ? "waiting"
+        : status === "failed"
+          ? "failed"
+          : "done";
+  const pending = (cycle?.requests ?? []).filter((r) => r.status === "pending");
+  const owners = new Set(pending.map((r) => r.shop_id)).size;
+  const approved = cycle ? bookTotals(cycle).approvedPaise : 0;
+  const atRisk = twin?.lots.filter((l) => l.risk).length ?? 0;
+  const runAgent = (primary: boolean) => <RunAgent routeId={routeId} latest={cycle ?? latest} primary={primary} />;
+
+  // A run whose detail has not loaded yet: say nothing rather than guess "nothing approved".
+  if (latest && !cycle) return null;
+
+  let sentence: string;
+  let main: ReactNode;
+  if (state === "before") {
+    sentence = atRisk
+      ? t("startBefore", { lots: atRisk, amount: rupees(twin?.value_at_risk_paise ?? 0, locale) })
+      : t("startBeforeNone");
+    main = runAgent(true);
+  } else if (state === "running") {
+    sentence = t("startRunning");
+    main = runAgent(false);
+  } else if (state === "waiting") {
+    sentence = t(demo ? "startWaitingDemo" : "startWaiting", { owners, questions: pending.length });
+    main = null;
+  } else if (state === "failed") {
+    sentence = t("startFailed");
+    main = runAgent(true);
+  } else if (approved > 0) {
+    sentence = t("startDone");
+    main = (
+      <>
+        <Button asChild>
+          <Link href="/delivery">
+            <Truck aria-hidden />
+            {t("seeRoute")}
+          </Link>
+        </Button>
+        <Link
+          href="/documents"
+          className="inline-flex h-touch-target items-center rounded-small px-2 text-label-large text-primary underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {t("seeDrafts")}
+        </Link>
+        {runAgent(false)}
+      </>
+    );
+  } else {
+    sentence = t("startDoneNone");
+    main = runAgent(true);
+  }
+
+  return (
+    <section aria-labelledby="start-here" className="flex flex-col gap-3 rounded-card border border-outline-variant bg-surface-container-lowest px-5 py-4">
+      <p className="max-w-prose text-body-large text-on-surface">{t("product")}</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-rule pt-3">
+        <p id="start-here" className="min-w-0 max-w-prose text-title-medium text-on-surface">
+          <span className="font-semibold">{t("startLabel")}:</span> {sentence}
+        </p>
+        {/* The answer sheet keeps one place in the tree in every state, so a re-plan never closes it mid-answer. */}
+        <div className="flex flex-wrap items-start gap-3">
+          <Fragment key="main">{main}</Fragment>
+          {demo ? <SimulateSheet key="answer" cycle={cycle} shopName={shopName} primary={state === "waiting"} /> : null}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -171,7 +272,7 @@ function Stage({ cycle }: { cycle: AgentCycleDetail }) {
           ? [CircleDashed, t("stageWaiting", { count: waiting })]
           : s === "failed"
             ? [TriangleAlert, t("stageFailed")]
-            : [CircleCheck, simulated ? t("stageDoneSimulated") : expired ? t("stageDoneExpired") : t("stageDone")];
+            : [CircleCheck, simulated ? t("stageDoneDemo") : expired ? t("stageDoneExpired") : t("stageDone")];
   return (
     <p role="status" aria-live="polite" className="flex items-center gap-2 text-title-large text-on-surface">
       <Icon aria-hidden className={cn("size-6", s === "running" || s === "pending" ? "motion-safe:animate-spin" : "")} />
@@ -444,8 +545,7 @@ function Refusal({ lot, twin }: { lot: BookLot; twin?: RouteTwinOut }) {
 }
 
 /** How the plan changed: one ledger line per round, with the solve time the planner measured. */
-function Rounds({ cycle, locale, simulated }: { cycle: AgentCycleDetail; locale: Locale; simulated: boolean }) {
-  const tc = useTranslations("common");
+function Rounds({ cycle, locale }: { cycle: AgentCycleDetail; locale: Locale }) {
   const t = useTranslations("book");
   const format = useFormatter();
   const reduce = useReducedMotion();
@@ -500,11 +600,8 @@ function Rounds({ cycle, locale, simulated }: { cycle: AgentCycleDetail; locale:
       </ol>
       <div className="mt-2 flex items-center justify-between gap-4 border-t border-outline-variant px-5 py-4">
         <div>
-          <p className="flex flex-wrap items-center gap-2 text-title-medium text-on-surface">
-            {t("carriedTotal")}
-            {simulated ? <Tag className="border-dashed">{tc("simulated")}</Tag> : null}
-          </p>
-          <p className="text-body-small text-on-surface-variant">{simulated ? t("carriedSubSimulated") : t("carriedSub")}</p>
+          <p className="text-title-medium text-on-surface">{t("carriedTotal")}</p>
+          <p className="text-body-small text-on-surface-variant">{t("carriedSub")}</p>
         </div>
         <span className="border-b-4 border-double border-on-surface font-wide text-headline-large font-extrabold text-on-surface tabular-figures">
           {carried}

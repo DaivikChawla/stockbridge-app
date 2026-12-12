@@ -691,3 +691,17 @@ Render's free plan needs no card and runs the existing backend image unchanged. 
 4. The plan and exact commands: `docs/submission/PUBLIC_REPO.md`. The link is `<PUBLIC_REPO_LINK>` in the README, the deck and the checklist until then.
 
 **Consequences.** The public copy is a snapshot; later work stays private and a refresh repeats the same steps. Nothing public is created before the final day.
+
+## ADR-042: Label simulations once per surface and at the fake control, not on every row (task 33c)
+**Status.** Decided by Daivik on 12 Dec 2026. **Amends** AGENTS.md section 5, "Label every simulation", and the README's "Simulated integrations" wording.
+
+**Context.** Judges open the product cold. A 12 Dec review (`docs/reviews/2026-12-12-ux-simplify.md`) counted about 118 "Simulated" and "Synthetic" tags on the dashboard after one demo round: 30 on the Day book alone, 12 on Documents and one per delivery stop. They hide the product and read as noise. Everyone knows the prototype runs on demo data.
+
+**Decision.** Simulated labels: once per surface, plus on controls that fake an outside system; sources only where a number could pass for a real-world claim. A simulation is labelled honestly at three levels, and nowhere else:
+1. **Data:** one "Demo data" note on every dashboard page header and on each sign-in screen. It links to the full list in the app (Settings, Simulated on web; About, Simulated on Android).
+2. **Fake outside systems:** a "Simulated" tag on the control that fakes the system: the sign-in code, "Answer for owners", the Tally export, the shop's "Demo tools" and "Simulate payment", and the WhatsApp channel (once per table or feed, not per row).
+3. **Numbers:** a source or a "Synthetic" or "Indicative" label wherever a figure could be read as a real-world claim: evals, what-if, the "Approved to move" total and draft documents made from demo answers, and the shop's weekly report.
+
+Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The README "Simulated integrations" table remains the complete list. "Never invent numbers" is unchanged. The data behind each label is unchanged: moves, drafts and trace lines still carry their `simulated` flag, and a demo answer is still recorded as the admin's, never as an owner's.
+
+**Consequences.** AGENTS.md section 5 and the README change to match. The demo distributor is named "Nandi Distributors"; the seed's safety guard reads `Distributor.is_synthetic`, not the name. No feature, control or data is removed.
