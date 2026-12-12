@@ -96,7 +96,7 @@ The route book stays the landing page.
 | # | Where | Change | Why | Size | Priority | Feature kept: how |
 |---|---|---|---|---|---|---|
 | D1 | Shell header and sidebar footer | Remove the per-page "Synthetic" chip and the sidebar "Synthetic" chip. Add one quiet "Demo data" note in the header that links to Settings → Simulated (that tab already exists). | About 33 repeated chips; the label still shows on every page, once. | S | must | The data label stays visible on every page, and the full list is one click away. |
-| D2 | Seed `backend/app/seed/load.py:189` | Rename "Nandi Distributors (synthetic)" to "Nandi Distributors". | It repeats in the sidebar, Overview, Settings and the PDFs. The seed's synthetic marker is a flag, not the name; confirm against `test_seed_twin.py`. | S | must | Same tenant, same data, and the D1 header note says it is demo data. |
+| D2 | Seed `backend/app/seed/load.py:189` | Rename "Nandi Distributors (synthetic)" to "Nandi Distributors". | It repeats in the sidebar, Overview, Settings and the PDFs. Checked: the seed's safety guard reads `distributor.is_synthetic` (`load.py:164-169`), not the name, so the rename is safe. Update the assertion in `test_seed_twin.py:76`. | S | must | Same tenant, same data, and the D1 header note says it is demo data. |
 | D3 | Approvals table, Channel column | Drop the per-row "Simulated" chip after "WhatsApp". Label the column header once: "Channel (WhatsApp is simulated)". | Nine identical tags. | S | must | WhatsApp is still shown on each row and still labelled. |
 | D4 | Day book, Overview "What the agent did", and the approval history | Drop "(Simulated: no message leaves the server)" from each entry. One line above the feed: "WhatsApp messages are simulated; none leave the server." | 9 repeats on Day book and 6 on Overview. | S | must | Every escalation entry remains. |
 | D5 | Route book stamps, Delivery stops, Documents list | Remove the per-stamp, per-stop and per-draft "Simulated" chips. Keep one note on the "Approved to move" figure ("includes demo answers"). Keep one line on each draft PDF ("Made from demo answers"). | 28 tags after one demo answer round. Provenance stays where a number or a document could be mistaken for real. | S–M | must | Stamps, stops and drafts are unchanged. Provenance moves to the total and the document. |
@@ -189,7 +189,7 @@ The route book stays the landing page.
 
 ### Draft DECISIONS entry (for Daivik to approve; not added)
 
-> ## ADR-042: Label simulations once per surface and at the fake control, not on every row (task 33c)
+> ## ADR-0NN (next free number at merge): Label simulations once per surface and at the fake control, not on every row (task 33c)
 >
 > **Status:** proposed, needs Daivik's approval. **Amends** AGENTS.md section 5, "Label every simulation", and README lines 225 and 325 ("Each one shows a visible 'Simulated' tag where it appears").
 >
