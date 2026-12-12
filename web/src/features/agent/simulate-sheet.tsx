@@ -51,7 +51,8 @@ export function SimulateSheet({
           <p className="px-6 py-5 text-body-large text-on-surface-variant">{t("simulateNone")}</p>
         ) : (
           <>
-            {pending.length > 1 ? <YesToAll pending={pending} /> : null}
+            {/* Stays mounted while any question waits, so a failed last answer still shows its alert. */}
+            <YesToAll pending={pending} />
             <ul className="flex flex-col">
               {pending.map((r) => (
                 <AnswerRow key={r.id} r={r} shop={shopName(r.shop_id)} />

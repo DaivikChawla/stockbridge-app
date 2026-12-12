@@ -1,15 +1,15 @@
 {
   "agent": {
-    "simulated": 1,
+    "simulated": 2,
     "synthetic": 0,
     "chrome": 1,
-    "words": 269
+    "words": 276
   },
   "overview": {
     "simulated": 2,
     "synthetic": 0,
     "chrome": 1,
-    "words": 363
+    "words": 365
   },
   "approvals": {
     "simulated": 1,

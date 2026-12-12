@@ -148,8 +148,8 @@ function KpiStrip({ twin, moves, cycle, locale }: { twin?: RouteTwinOut; moves?:
       value: k.movingUnits,
       fmt: count,
       unit: tc("unitsWord", { count: k.movingUnits }),
-      // Demo answers are noted once, on the agreed value below (ADR-042).
-      sub: t("kpiMovingSub", { count: k.movingMoves }),
+      // Never "both owners said yes" when a yes came from the demo panel.
+      sub: k.simulatedMoves ? t("kpiMovingSubDemo", { count: k.movingMoves }) : t("kpiMovingSub", { count: k.movingMoves }),
     },
     {
       // Our own data only: the agreed moves' approved quantity at the price the receiving shop pays (ADR-025 flag).

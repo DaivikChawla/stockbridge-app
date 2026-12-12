@@ -2,8 +2,7 @@
 
 import { CircleCheck, CircleMinus, FlaskConical, type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel, PanelHeader } from "@/components/common/panel";
@@ -37,17 +36,12 @@ export function SettingsPage() {
   const t = useTranslations("settings");
   const a = useLatestCycle();
   const views: View[] = a.isAdmin ? ["policy", "consent", "people", "simulated"] : ["policy", "simulated"];
-  // The header's "Demo data" note links to ?view=simulated (ADR-042).
+  // The view lives in the URL, so the header's "Demo data" note (?view=simulated, ADR-042) always opens that view.
   const asked = useSearchParams().get("view");
-  const pick = (v: string | null): View | null => (v && (views as string[]).includes(v) ? (v as View) : null);
-  const [view, setView] = useState<View>(() => pick(asked) ?? "policy");
-  // Following the link again while on Settings switches the view (state adjusted during render, not in an effect).
-  const [seen, setSeen] = useState(asked);
-  if (asked !== seen) {
-    setSeen(asked);
-    const next = pick(asked);
-    if (next) setView(next);
-  }
+  const router = useRouter();
+  const path = usePathname();
+  const view: View = asked && (views as string[]).includes(asked) ? (asked as View) : "policy";
+  const setView = (v: View) => router.replace(v === "policy" ? path : `${path}?view=${v}`, { scroll: false });
   return (
     <div className="mx-auto flex max-w-screen-2xl flex-col gap-6 pt-6">
       {/* The views stay a readable width; the heading lines up with every other page. */}

@@ -142,7 +142,8 @@
     "kpiAgreed": "अगले 7 दिन में भेजने पर सहमति",
     "kpiAgreedSub": "गाड़ी के दिन {from} से {to}, लेने वाली दुकानों के दाम पर",
     "kpiAgreedSimulated": "इसमें से {amount} सिम्युलेटेड हाँ पर टिका है",
-    "kpiAgreedAllSimulated": "यह सब सिम्युलेटेड हाँ पर टिका है"
+    "kpiAgreedAllSimulated": "यह सब सिम्युलेटेड हाँ पर टिका है",
+    "kpiMovingSubDemo": "{count, plural, one {# मूव पर सहमति; कुछ हाँ डेमो जवाब थीं} other {# मूव पर सहमति; कुछ हाँ डेमो जवाब थीं}}"
   },
   "state": {
     "wont_sell": "समय पर नहीं बिकेगा",
@@ -284,7 +285,8 @@
     "startDoneNone": "योजना पूरी। इस बार कोई चाल मंज़ूर नहीं हुई।",
     "startFailed": "एजेंट रुक गया। फिर से चलाएँ।",
     "seeRoute": "वैन का रूट देखें",
-    "seeDrafts": "ड्राफ़्ट देखें"
+    "seeDrafts": "ड्राफ़्ट देखें",
+    "stageDoneDemo": "योजना पूरी। कुछ जवाब डेमो पैनल से आए।"
   },
   "lots": {
     "title": "जोखिम वाले लॉट",
@@ -390,7 +392,8 @@
     "group": {
       "ask": "{count, plural, one {मालिकों को # संदेश} other {मालिकों को # संदेश}}",
       "answer": "{count, plural, one {मालिकों से # जवाब} other {मालिकों से # जवाब}}",
-      "other": "{count, plural, one {# पंक्ति} other {# पंक्तियाँ}}"
+      "other": "{count, plural, one {# पंक्ति} other {# पंक्तियाँ}}",
+      "expired": "{count, plural, one {# सवाल का समय पर जवाब नहीं आया} other {# सवालों का समय पर जवाब नहीं आया}}"
     },
     "groupShow": "सभी {count} देखें",
     "groupHide": "छिपाएँ",
@@ -598,7 +601,8 @@
       "simFailed": "जवाब नहीं भेज सके। फिर कोशिश करें।",
       "yes": "हाँ",
       "no": "ना",
-      "asked": "दोनों मालिकों से {date} की गाड़ी के बारे में पूछा गया।"
+      "asked": "दोनों मालिकों से {date} की गाड़ी के बारे में पूछा गया।",
+      "answerLineDemo": "{shop}: {answer} (डेमो जवाब)"
     },
     "noRoute": "आपको अभी कोई रूट नहीं दिया गया"
   },

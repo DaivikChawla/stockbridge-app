@@ -283,8 +283,16 @@ function Run({ family, lines, locale, names }: { family: Family; lines: TraceLin
   const first = lines[0].at;
   const last = lines.at(-1)!.at;
   const time = (at: string) => (Number.isNaN(Date.parse(at)) ? at : clock(at, locale));
+  // Answers and deadlines share a family: count them apart, so a timeout never reads as an owner's reply.
+  const expired = lines.filter((l) => l.step === "expire").length;
   const summary =
-    family === "ask" || family === "answer" ? t(`group.${family}`, { count: lines.length }) : t("group.other", { count: lines.length });
+    family === "ask"
+      ? t("group.ask", { count: lines.length })
+      : family === "answer"
+        ? [lines.length - expired > 0 ? t("group.answer", { count: lines.length - expired }) : null, expired > 0 ? t("group.expired", { count: expired }) : null]
+            .filter(Boolean)
+            .join(" · ")
+        : t("group.other", { count: lines.length });
   return (
     <motion.li
       layout={!reduce}

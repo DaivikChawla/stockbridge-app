@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useMemo, useState, type ReactNode } from "react";
 
 import { CountUp } from "@/components/common/count-up";
 import { EmptyState, ErrorState } from "@/components/common/feedback";
@@ -195,37 +195,29 @@ function StartHere({
   const approved = cycle ? bookTotals(cycle).approvedPaise : 0;
   const atRisk = twin?.lots.filter((l) => l.risk).length ?? 0;
   const runAgent = (primary: boolean) => <RunAgent routeId={routeId} latest={cycle ?? latest} primary={primary} />;
-  const answer = (primary: boolean) => (demo ? <SimulateSheet cycle={cycle} shopName={shopName} primary={primary} /> : null);
+
+  // A run whose detail has not loaded yet: say nothing rather than guess "nothing approved".
+  if (latest && !cycle) return null;
 
   let sentence: string;
-  let actions: ReactNode;
+  let main: ReactNode;
   if (state === "before") {
     sentence = atRisk
       ? t("startBefore", { lots: atRisk, amount: rupees(twin?.value_at_risk_paise ?? 0, locale) })
       : t("startBeforeNone");
-    actions = (
-      <>
-        {runAgent(true)}
-        {answer(false)}
-      </>
-    );
+    main = runAgent(true);
   } else if (state === "running") {
     sentence = t("startRunning");
-    actions = runAgent(false);
+    main = runAgent(false);
   } else if (state === "waiting") {
     sentence = t(demo ? "startWaitingDemo" : "startWaiting", { owners, questions: pending.length });
-    actions = answer(true);
+    main = null;
   } else if (state === "failed") {
     sentence = t("startFailed");
-    actions = (
-      <>
-        {runAgent(true)}
-        {answer(false)}
-      </>
-    );
+    main = runAgent(true);
   } else if (approved > 0) {
     sentence = t("startDone");
-    actions = (
+    main = (
       <>
         <Button asChild>
           <Link href="/delivery">
@@ -244,7 +236,7 @@ function StartHere({
     );
   } else {
     sentence = t("startDoneNone");
-    actions = runAgent(true);
+    main = runAgent(true);
   }
 
   return (
@@ -254,7 +246,11 @@ function StartHere({
         <p id="start-here" className="min-w-0 max-w-prose text-title-medium text-on-surface">
           <span className="font-semibold">{t("startLabel")}:</span> {sentence}
         </p>
-        {actions ? <div className="flex flex-wrap items-start gap-3">{actions}</div> : null}
+        {/* The answer sheet keeps one place in the tree in every state, so a re-plan never closes it mid-answer. */}
+        <div className="flex flex-wrap items-start gap-3">
+          <Fragment key="main">{main}</Fragment>
+          {demo ? <SimulateSheet key="answer" cycle={cycle} shopName={shopName} primary={state === "waiting"} /> : null}
+        </div>
       </div>
     </section>
   );
@@ -265,6 +261,7 @@ function Stage({ cycle }: { cycle: AgentCycleDetail }) {
   const t = useTranslations("book");
   const waiting = new Set(cycle.requests.filter((r) => r.status === "pending").map((r) => r.shop_id)).size;
   const s = cycle.status;
+  const simulated = cycle.requests.some((r) => r.simulated);
   const expired = cycle.requests.some((r) => r.status === "expired");
   const [Icon, text] =
     s === "pending"
@@ -275,7 +272,7 @@ function Stage({ cycle }: { cycle: AgentCycleDetail }) {
           ? [CircleDashed, t("stageWaiting", { count: waiting })]
           : s === "failed"
             ? [TriangleAlert, t("stageFailed")]
-            : [CircleCheck, expired ? t("stageDoneExpired") : t("stageDone")];
+            : [CircleCheck, simulated ? t("stageDoneDemo") : expired ? t("stageDoneExpired") : t("stageDone")];
   return (
     <p role="status" aria-live="polite" className="flex items-center gap-2 text-title-large text-on-surface">
       <Icon aria-hidden className={cn("size-6", s === "running" || s === "pending" ? "motion-safe:animate-spin" : "")} />

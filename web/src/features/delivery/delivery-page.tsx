@@ -361,7 +361,7 @@ function ChangeSummary({
               <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 {c.answers.map((x) => (
                   <span key={x.request_id} className="inline-flex flex-wrap items-center gap-1.5">
-                    {t("change.answerLine", {
+                    {t(x.simulated ? "change.answerLineDemo" : "change.answerLine", {
                       shop: shop(x.shop_id),
                       answer: t(`change.answer.${answerKey(x.status)}`),
                     })}

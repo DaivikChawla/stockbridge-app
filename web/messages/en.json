@@ -141,7 +141,8 @@
     "kpiAgreed": "Agreed to move, next 7 days",
     "kpiAgreedSub": "Van days {from} to {to}, at what the receiving shops pay",
     "kpiAgreedSimulated": "{amount} of it rests on Simulated yeses",
-    "kpiAgreedAllSimulated": "All of it rests on Simulated yeses"
+    "kpiAgreedAllSimulated": "All of it rests on Simulated yeses",
+    "kpiMovingSubDemo": "{count, plural, one {# move agreed; some yeses were demo answers} other {# moves agreed; some yeses were demo answers}}"
   },
   "state": {
     "wont_sell": "Won't sell in time",
@@ -283,7 +284,8 @@
     "startDoneNone": "Plan complete. No move was approved this time.",
     "startFailed": "The agent stopped. Run it again.",
     "seeRoute": "See the van route",
-    "seeDrafts": "See the drafts"
+    "seeDrafts": "See the drafts",
+    "stageDoneDemo": "Plan complete. Some answers came from the demo panel."
   },
   "lots": {
     "title": "At-risk lots",
@@ -389,7 +391,8 @@
     "group": {
       "ask": "{count, plural, one {# message to owners} other {# messages to owners}}",
       "answer": "{count, plural, one {# answer from owners} other {# answers from owners}}",
-      "other": "{count, plural, one {# line} other {# lines}}"
+      "other": "{count, plural, one {# line} other {# lines}}",
+      "expired": "{count, plural, one {# question with no answer by the deadline} other {# questions with no answer by the deadline}}"
     },
     "groupShow": "Show all {count}",
     "groupHide": "Hide",
@@ -597,7 +600,8 @@
       "simFailed": "Couldn't send that answer. Try again.",
       "yes": "Yes",
       "no": "No",
-      "asked": "Both owners were asked about the {date} van."
+      "asked": "Both owners were asked about the {date} van.",
+      "answerLineDemo": "{shop}: {answer} (demo answer)"
     },
     "noRoute": "No route is assigned to you yet"
   },
