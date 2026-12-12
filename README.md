@@ -1,6 +1,6 @@
 <img src="design/brand/logo/wordmark.svg" alt="Stockbridge" width="340">
 
-**An agent that moves stock between kirana shops before it expires.**
+**An AI agent that tracks kirana stock with almost no typing, and moves what won't sell in time to a nearby shop that will.**
 
 Tech4Bharat GAVS Hackathon 2026 · problem statement 5.1 (Agentic AI) · Team Terra, Thapar Institute, Patiala
 
