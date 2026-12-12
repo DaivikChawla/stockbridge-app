@@ -1,4 +1,4 @@
-# Temporary (task 31c): build the API image as an artifact because ACR Tasks are blocked on this subscription.
+# Temporary (task 31c, redeploy after #86): build the API image as an artifact because ACR Tasks are blocked on this subscription.
 name: p31c-image
 on:
   push:
@@ -13,12 +13,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
-      - name: Build from a clean export of 1b8943b
+      - name: Build from a clean export of b7bd971
         run: |
           SRC=$(mktemp -d)
-          git archive 1b8943b backend | tar -x -C "$SRC"
-          docker build --platform linux/amd64 -t stockbridge-api:1b8943b "$SRC/backend"
-          docker save stockbridge-api:1b8943b -o image.tar
+          git archive b7bd971 backend | tar -x -C "$SRC"
+          docker build --platform linux/amd64 -t stockbridge-api:b7bd971 "$SRC/backend"
+          docker save stockbridge-api:b7bd971 -o image.tar
           ls -la image.tar
       - uses: actions/upload-artifact@v4
         with:
