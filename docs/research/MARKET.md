@@ -211,7 +211,8 @@ The raw report's "5% of the market in 3 years" (₹182 Cr) has no plan behind it
 **Proposed Stockbridge model** (ESTIMATE):
 - ₹100 when a shop is onboarded (app installed, permissions granted, 5 voice bills logged).
 - ₹150 bonus if the shop logs sales on 14+ days in month 1.
-- That's a **₹250 cost to acquire each active shop**, recovered in under 2 months at ₹150/month.
+- That's **₹250 per shop that activates**. With 75% activation (below) it is about **₹283 per active shop** (₹12,750 / 45),
+  recovered in about 4 months from the ₹69 a month left after speech (₹80) and servers (₹1), or about 2 months of gross fees (corrected 12 Dec, task 33a).
 
 **Agent earnings:** 3 shops a day × 20 days = 60 shops. At 75% activation:
 - 60 × ₹100 = ₹6,000;

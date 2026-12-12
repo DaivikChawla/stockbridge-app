@@ -6,9 +6,28 @@ Tech4Bharat GAVS Hackathon 2026 · problem statement 5.1 (Agentic AI) · Team Te
 
 ---
 
+## For judges: the short version
+
+A kirana's phone hears the order at the counter, and the UPI payment checks it: the items must add up to the amount paid, or the owner answers one tap. That gives the distributor something no one has today: what each shop sells, next to every batch and its expiry. An agent reads that route twin, refuses to move stock that would expire on the next shelf (it drafts a brand claim instead), plans the rest with an optimiser, asks both owners on their phones, remembers every "no", re-plans, drafts the credit note and invoice for the accountant, and puts the move on the van that already visits. **A person approves every step that touches money.**
+
+| | Link |
+|---|---|
+| Demo video (3 min) | `<YOUTUBE_URL>` |
+| Distributor dashboard (live) | https://stockbridge-three.vercel.app: sign in as Nanda Kumar, 9000000001, code 123456 (a Simulated OTP, printed on the sign-in page) |
+| API (live) | https://stockbridge-api-ur2b.azurewebsites.net ([health check](https://stockbridge-api-ur2b.azurewebsites.net/v1/readyz)): FastAPI on Azure App Service, Postgres on Supabase (Mumbai); the dashboard is on Vercel ([`docs/DEPLOY.md`](docs/DEPLOY.md)) |
+| Shop app (Android APK) | `<SHOP_APK_URL>` |
+| Delivery app (Android APK) | `<DELIVERY_APK_URL>` |
+| Deck (PDF, 12 slides) | [`docs/submission/stockbridge-deck.pdf`](docs/submission/stockbridge-deck.pdf) |
+| Code | `<PUBLIC_REPO_LINK>` (a clean public copy of this repository, made at submission) |
+
+**Where to look first:** the [agent cycle](#what-the-agent-does), the [results](#results) (every number says where it came from), the [guardrails](#guardrails) and the [simulated integrations](#simulated-integrations). All data is synthetic; nothing here is from a real shop.
+
+---
+
 ## The problem
 
-**What changed.** India's kirana shops now take most payments by UPI, and every shop on a distributor's
+**What changed.** Kiranas now take many payments digitally (UPI and Aadhaar banking are 61% of transactions in PayNearby's
+retailer network, 2026; cash is still 37%), and every shop on a distributor's
 route is visited by the same salesman every week. The sale data and the delivery van are already there.
 
 **What's broken.** Stock still gets stranded. One shop sits on 9 jars of Horlicks it will never sell,
@@ -46,11 +65,12 @@ flowchart LR
   - several fit: the owner gets one question with one-tap answers;
   - none fit: the bill is flagged.
 
-  A bill is never saved on a guess.
+  A bill saves itself only when exactly one basket fits; on 224 synthetic UPI bills, 1 (rules) or 2 (LLM) were still saved wrong (see [Results](#results)).
 
 **2. The route twin.** A live model of one distributor route:
 - every shop's stock by batch and expiry (first-expiry-first-out);
-- each shop's selling rate, updated on every captured sale.
+- each shop's selling rate over the last 14 full days. A captured sale updates the bill and the batch counts at once; it
+  counts in the rate from the next day.
 
 From these it computes, for each batch, how many units will still be on the shelf on expiry day. It also runs "what if demand drops 30%" scenarios.
 
@@ -81,7 +101,28 @@ From these it computes, for each batch, how many units will still be on the shel
 - Draft documents for the accountant: a credit note and invoice, or a clearance bill.
 - The delivery app gets the route: pick-ups first, then drops, nearest stop next.
 
-Every step goes into a trace you can read in the dashboard.
+Every step goes into a trace you can read in the dashboard (the Day book).
+
+## Architecture
+
+```mermaid
+flowchart LR
+  SHOP["Shop app (Android)<br/>counter, offers, stock, khata, consent<br/>Room cache + outbox"] -- "REST + Idempotency-Key" --> API
+  DEL["Delivery app (Android)<br/>route, counts, owner tap<br/>Room cache + outbox"] -- "REST + Idempotency-Key" --> API
+  WEB["Distributor dashboard<br/>Next.js"] -- "REST" --> API
+  API["FastAPI, one process<br/>REST /v1 · WebSocket hub with SSE fallback<br/>speech proxy (audio in memory only)<br/>agent worker · twin · CP-SAT planner · checksum"]
+  API <--> PG[("Postgres<br/>domain tables + event outbox")]
+  API -. "events" .-> SHOP
+  API -. "events" .-> DEL
+  API -. "events" .-> WEB
+  API <--> SARVAM["Sarvam speech to text"]
+  API <--> NIM["LLM on NVIDIA NIM<br/>(rule parser fallback)"]
+  API -.-> FCM["Firebase push"]
+```
+
+- **One contract.** `backend/openapi.json` is generated from the server; the web's TypeScript client and the Android Kotlin models are generated from it.
+- **Online-first.** The server is the source of truth and every screen is live. A sale, approval or delivery confirmation made with no network waits in the phone's outbox and is sent on reconnect.
+- **The route is the unit** of locking, planning and live events, so each plan stays the size of one route. (Today one agent worker runs the claimed cycles one after another.) More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (sections 12 and 13: cost per shop and what changes at 1,000 routes).
 
 ## Results
 
@@ -152,9 +193,11 @@ don't answer 5%. Demand shifts suddenly on day 30. These are simulation results,
 
 ### Tests
 
-`pytest` runs 273 tests (counted on 5 Dec, p28 gates). The 141 database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
-streams, push, idempotency) need a
+`pytest` runs 427 tests (counted on 11 Dec, task 32a, on a throwaway Postgres). The database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
+streams, push, idempotency, the demo story beat by beat) need a
 disposable Postgres in `TEST_DATABASE_URL` and are skipped without one (see [`backend/README.md`](backend/README.md)).
+Seven failure drills (`scripts/run-drills.sh`, [`docs/FAILURE_DRILLS.md`](docs/FAILURE_DRILLS.md)) and 26 Playwright specs on the production web build also pass.
+Local timings: [`docs/PERF.md`](docs/PERF.md) (plan solve p95 4 ms, slowest 46 ms, on a laptop with the synthetic seed).
 The pure-core tests cover:
 - the checksum's match, ask, mismatch and cash cases;
 - multi-word items;
@@ -171,60 +214,52 @@ The privacy suite signs in as Manjunatha Provisions and tries to read Sri Sai Su
 
 ## Guardrails
 
-- **No bill is saved on a guess.** It must add up to the amount paid, or the owner taps once.
+- **No bill is saved unless it adds up.** The items must equal the amount paid; if two baskets fit, the owner taps once.
 - **LLM output is checked against the catalogue.** Unknown items and quantities outside 1–50 are dropped. If the LLM is down, the rule parser takes over.
 - **Short-dated stock is refused, not passed on.** The agent drafts a brand claim instead.
 - **Hard limits in the solver.** Each receiver's weekly budget and selling speed.
 - **Owners decide.** Nothing moves without both owners saying yes. A "no" is remembered.
 - **Privacy.** A receiving shop never sees another shop's sales.
 - **Documents are drafts.** An accountant posts them. The agent never touches money.
+- **Consent first.** The shop app asks before it listens or reads payment notifications. Audio is processed in memory and never stored. Auto mode starts only on the owner's own Start tap.
+- **Simulations are labelled.** Every mocked input shows a "Simulated" tag in the app and is listed below.
 
 ## Run it
 
-Needs [uv](https://docs.astral.sh/uv/); it installs Python 3.12 for you.
+Needs [uv](https://docs.astral.sh/uv/) (it installs Python 3.12), Postgres 16, Node with pnpm, and Android Studio for the apps.
+
+**1. Server** (details in [`backend/README.md`](backend/README.md)):
 
 ```bash
-git clone https://github.com/DaivikChawla/stockbridge-app.git && cd stockbridge-app
-cp .env.example .env              # optional: add your NVIDIA NIM key for the LLM parser
-scripts/dev-backend.sh            # loads .env, then runs the backend with auto-reload on port 8000
+git clone <this repository> stockbridge-app && cd stockbridge-app
+cp backend/.env.example backend/.env     # DATABASE_URL, JWT_SECRET; NVIDIA_API_KEY and SARVAM_API_KEY are optional
+cd backend && uv sync
+uv run alembic upgrade head
+DEMO_MODE=true uv run python -m app.seed.load        # the synthetic Bengaluru route
+DEMO_MODE=true uv run uvicorn app.main:app --port 8000   # API docs at http://localhost:8000/docs
 ```
 
-Or by hand:
+Without the keys everything still runs: the rule parser replaces the LLM, and the shop app can use the phone's own speech recogniser instead of Sarvam.
+`scripts/demo-reset.sh` puts the demo back to its starting state (demo databases only).
+
+**2. Dashboard** (details in [`web/README.md`](web/README.md)):
 
 ```bash
-set -a; [ -f .env ] && . ./.env; set +a   # load .env from the repo root first
-cd backend
-uv sync
-uv run uvicorn app.main:app --port 8000
+cd web && cp .env.example .env.local && pnpm install && pnpm dev   # http://localhost:3000
 ```
 
-The API (`/v1/…`, docs at http://localhost:8000/docs) needs Postgres: set up `backend/.env` from
-[`backend/.env.example`](backend/.env.example), then `uv run alembic upgrade head` and
-`uv run python -m app.seed.load` in `backend/`. [`backend/README.md`](backend/README.md) has the details.
-Live updates go out on WebSockets (`/v1/ws/route/{id}`, `/v1/ws/shop/{id}`); `scripts/tail-events.sh --route <id>`
-prints them as they happen.
-The prototype demo page below runs in memory and needs no database.
+Sign in as **Nanda Kumar (admin), 9000000001**, with the Simulated OTP `123456`. Press **Run agent** on the Route book, answer the owners with **Answer for owners** (Simulated), and follow it in the Day book, Documents and Delivery.
 
-Open http://localhost:8000 and try this:
+**3. Android apps:** open `android/` in Android Studio, or `cd android && ./gradlew :app-shop:assembleDebug :app-delivery:assembleDebug`. With no server address given, the apps start in Local mode (the emulator's host machine); a build for a deployed server is in [`docs/DEPLOY.md`](docs/DEPLOY.md) section 4. The full three-minute walk-through, phone by phone, is [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md).
 
-1. **Shop app.**
-   - Tap a sample sale, or type one, then press Save.
-   - Try "ek good day ek surf de do" with ₹30: two pack sizes fit, so it asks one question.
-   - In Chrome you can also use the mic.
-2. **Distributor dashboard.**
-   - Press **Run agent**.
-   - Answer the owners' requests: Approve, Only N, or Decline.
-   - Watch the agent re-plan, then check the delivery route, draft documents and trace.
-3. **What if** slider: see how much stock expires if demand drops and nothing is moved.
-
-Re-run the evaluation and tests (from `backend/`):
+**Re-run the evals and tests** (from `backend/`):
 
 ```bash
 uv run python -m evals.report        # every eval; writes evals/results/REPORT.md and evals.json
 uv run ruff check . && uv run pytest -q
 ```
 
-Without an `NVIDIA_API_KEY`, everything still runs on the rule parser.
+**Quick look without a database:** `scripts/dev-backend.sh`, then http://localhost:8000 opens the first prototype's in-memory demo page (shop, dashboard and what-if on one page).
 
 ## Design
 
@@ -285,28 +320,42 @@ All data in this repo is **synthetic**, made up for the demo and tests:
 Product names and pack prices are common Indian MRPs, used only as realistic labels; MRPs are indicative. No real shop's data is used.
 In the database the demo distributor is marked synthetic (`synthetic: true` on `/v1/me`), and the apps show a "Synthetic data" tag.
 
-**Simulated:** the OTP in demo mode ("Simulated OTP"), the Tally/Busy file import ("Simulated import"), the shop app's bill-photo reading during JanAI Café setup (a sample
-bill is read instead of the photo, tagged "Simulated"; its lines go through the Simulated import), seeded sales
-(`simulated_upi`), the demo reset, the agent's WhatsApp fallback ("Simulated: no message leaves the server"; the would-be message is in the audit log as "Simulated WhatsApp") and the
-accountant's Tally export of document drafts ("Simulated Tally export"; the CSV in `docs/TALLY_EXPORT.md`, and a draft resting on a Simulated answer says "Simulated" on the dashboard, its PDF and the CSV), and the dashboard's "Answer for owners" sheet in
-demo mode (each answer is recorded as the demo admin's, tagged "Simulated" on the route book, approvals, day book and
-commit lines, and never taught to the agent as an owner's habit), and the shop app's Auto counter demo tools in demo
-mode ("Simulate payment" posts a payment no UPI app sent, and a server-owned demo line stands in for the mic, "Send as a
-Simulated bill"; both tagged "Simulated"), the shop app's khata reminder ("Reminder sent (Simulated)": WhatsApp is not
-connected), and the delivery app's sign-in code (the same "Simulated OTP" note). The demo reset (`scripts/demo-reset.sh`,
-`POST /v1/demo/reset`, demo mode only) is listed under Simulated in the dashboard's and the shop app's settings.
-Debug builds also read test notifications posted with adb as Simulated payments. GST fields on the drafts are indicative until
-the team's CA checks them.
+## Simulated integrations
+
+Everything below is mocked for the prototype. Each one shows a visible **"Simulated"** tag where it appears.
+
+| What | Where it shows | What is really happening |
+|---|---|---|
+| Sign-in code ("Simulated OTP") | Shop app, delivery app, dashboard sign-in | No SMS is sent; demo mode accepts a fixed code |
+| Tally/Busy file import ("Simulated import") | Shop setup, dashboard | A sample file is read, not the distributor's books |
+| Bill-photo reading in JanAI Café setup | Shop app, assisted setup | A sample bill is read instead of the photo; its lines go through the Simulated import |
+| Seeded sales (`simulated_upi`) | Every surface | The demo route's past sales are generated, not real payments |
+| Demo reset | Dashboard and shop app settings | `scripts/demo-reset.sh` / `POST /v1/demo/reset`, demo mode only |
+| WhatsApp fallback to owners | Audit log ("Simulated WhatsApp") | No message leaves the server |
+| Tally export of document drafts ("Simulated Tally export") | Dashboard Documents | A CSV in the format of [`docs/TALLY_EXPORT.md`](docs/TALLY_EXPORT.md); a draft resting on a Simulated answer says so on the dashboard, its PDF and the CSV |
+| "Answer for owners" sheet | Dashboard (demo mode) | The demo admin answers for owners who have no phone in the demo; tagged Simulated on the route book, approvals, day book and commit lines, and never taught to the agent as an owner's habit |
+| Counter demo tools ("Simulate payment", "Send as a Simulated bill") | Shop app, Auto counter (demo mode) | A payment no UPI app sent, and a server-owned demo line in place of the mic |
+| Khata reminder ("Reminder sent (Simulated)") | Shop app | WhatsApp is not connected |
+| Test notifications sent with adb | Debug builds only | Read as Simulated payments |
+
+GST fields on the document drafts are indicative until the team's CA checks them.
 
 ## AI tools used
 
-- **An LLM on NVIDIA NIM** (free developer API): turns counter speech into catalogue items at runtime. The model is set with `STOCKBRIDGE_MODEL` in `.env` (default in `backend/.env.example`); the eval results above were measured with that default.
-- **Lyzr agent** (when `LYZR_API_KEY` is set; not yet run live): answers an owner's questions about one request. Without it the NIM model answers with the same prompt and checks, and without that a template does. The trace says which.
-- **Sarvam Saaras v4** (speech to text): the server's streaming speech endpoint (`/v1/ws/speech/{shop_id}`) for counter audio, in code-mix mode with up to 50 of the shop's catalogue names as keyterms. Audio is processed in memory and never stored.
-- **Sarvam Bulbul** (text to speech): reads requests and bill outcomes aloud in English or Hindi; audio cached per message.
-- **Google OR-Tools CP-SAT**: optimisation solver for the stock-movement plan (not generative AI).
-- **Browser Web Speech API**: speech to text in the demo.
-- **Claude Code** (AI coding assistant): used to help write code, tests and docs. The team reviewed and ran everything.
+**Inside the product (runtime)**
+- **An LLM on NVIDIA NIM** (free developer API): turns counter speech into catalogue items and words the owners' messages. The model is set with `STOCKBRIDGE_MODEL` in `.env` (default in `backend/.env.example`); the eval results above were measured with that default. Its output is checked against the catalogue, and a rule parser takes over when it is slow (2 s) or down.
+- **Sarvam Saaras v4** (speech to text): the server's streaming speech endpoint (`/v1/ws/speech/{shop_id}`), in code-mix mode with up to 50 of the shop's catalogue names as keyterms. Audio is processed in memory and never stored.
+- **Android's on-device speech recogniser**: the free engine on the counter, chosen in the shop app's settings.
+- **Sarvam Bulbul** (text to speech): reads requests and bill outcomes aloud in English or Hindi.
+- **Lyzr agent** (only when `LYZR_API_KEY` is set; **not yet run live**): would answer an owner's questions about one request. Without it the NIM model answers with the same prompt and checks, and without that a template does. The trace says which.
+- **Google OR-Tools CP-SAT**: the optimisation solver for the stock-movement plan (not generative AI).
+
+**To build it (development)**
+- **Claude Code** (Anthropic): wrote much of the code, tests and docs under the team's direction, following [`AGENTS.md`](AGENTS.md) and the prompts in [`playbook/`](playbook/README.md).
+- **Codex** (OpenAI) and **Gemini** through the Antigravity CLI (Google): independent reviews of plans and pull requests (`scripts/ask-codex.sh`, `scripts/ask-gemini.sh`); the decisions are in [`docs/reviews/`](docs/reviews/).
+- **Claude Design**: the design v2 boards and the logo rounds.
+
+The team chose what to build, reviewed and ran everything, and owns every decision ([`docs/DECISIONS.md`](docs/DECISIONS.md)).
 
 ## Team workflow
 

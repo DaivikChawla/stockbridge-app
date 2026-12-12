@@ -16,6 +16,25 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-12 07:30 · p33a Submission pack: merge, live links, MSME answer, judge pass · Daivik's Mac (Claude Code, runner)
+**Branch / PR:** p33a-submission-pack · see PR
+**Done:**
+- Merged main. The public-copy decision is now **ADR-041** (main has ADR-039 Glide and ADR-040 Render); references fixed in PUBLIC_REPO.md, CHECKLIST.md and the earlier PROGRESS entry. AUTOPILOT queue: 31 done (#82, #83), 32 done (#79, #80, #81), 33 running.
+- Live links filled: dashboard https://stockbridge-three.vercel.app (Nanda Kumar, 9000000001, code 123456, Simulated) and API https://stockbridge-api-ur2b.azurewebsites.net (`/v1/readyz` answered ok with database and schema current; the Vercel `/api/v1` rewrite too). README links table, deck slides 7 and 12, CHECKLIST field 10, FOOTAGE, deck README.
+- Form field 7 (MSME owners): honest "NA" plus desk-research sources (booklet, AICPDF as reported by KNN, Outlook Business, Madhyamam, South First; ONDC newsletter) and a plan to talk to kirana owners in Bengaluru before the finale. No interviews invented.
+- SELF_SCORE: T1 raised to 2 (deploy linked; note: the rubric names a `.tech` domain, this is `vercel.app`); T3 stays 1 (needs the S24 run and the video). Now 20 at 2, 9 at 1.
+- Codex judge pass (`docs/reviews/2026-12-12-p33a-judge-codex.md`), fixed: checksum overclaim (residual 1 or 2 of 224 now shown), onboarding payback maths (₹283 per active shop, about 4 months; MARKET.md section 9 corrected too), "most payments by UPI" (now PayNearby's 61% UPI + Aadhaar banking, cash 37%), "routes never wait on each other" (removed; the worker runs claimed cycles one after another), selling-rate window (14 full days), slide 4 S24 claim (now future tense), slide 5 picture labelled as an earlier run.
+- Deck rebuilt: 12 pages, 1.6 MB; only the four allowed placeholders left in the PDF text.
+**Not done / next step:**
+- Codex findings not fixed (not cheap): a speech eval on real recorded clips (T2, C1); tie the backtest's ₹3,131 avoided expiry (40 shops, 90 days) to what the distributor pays; a route-level Punjab market count (distributors × routes × shops); re-capture slide 5's day book from the demo-story run so the picture matches the text.
+- Humans: `<YOUTUBE_URL>` (footage and cut), `<SHOP_APK_URL>` and `<DELIVERY_APK_URL>` (release builds on a public link), `<PUBLIC_REPO_LINK>` (public copy, made last). Then rebuild the deck.
+- The live dashboard is shared: a judge pressing Run agent changes the demo state. Reset before the video and the finale (not done here).
+**Decisions:** ADR-041 renumbered from ADR-039 (content unchanged).
+**Gates:** docs only: backend, web and android not touched, not run · deck PDF checked (12 pages, slides 5, 7, 10, 12 looked at) · reviewed by Codex ✓ (judge pass)
+**Blockers / questions for Daivik:** HUMAN: the four placeholders above; confirm the field 7 answer reads right to you.
+
+---
+
 ## 2026-12-12 · p31b Render free plan as the fallback API host · Daivik's Mac (Claude Code, autopilot runner)
 **Branch / PR:** p31b-render · see PR
 **Done:**
@@ -73,6 +92,20 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 **Decisions:** none new.
 **Gates:** android CI run 48854457434 ✓ (spotlessCheck, lint, testDebugUnitTest with 333 tests, assembleDebug; Text() grep clean; no SDK on this Mac) · backend and web: untouched · reviewed: Codex out of quota, Gemini empty, fresh reviewer subagent for the plan and the diff (`docs/reviews/2026-12-11-p32b-plan-decision.md`, `2026-12-12-p32b-pr-decision.md`). Unit-test tasks now have an 8 minute limit (the first run hung until GitHub cancelled it).
 **Blockers / questions for Daivik:** HUMAN (Amogh, phone): the 14-line checklist in #80.
+
+---
+
+## 2026-12-12 04:30 · p33a Submission pack, the parts without footage (paused) · Daivik's Mac (Claude Code, autopilot runner)
+**Branch / PR:** p33a-submission-pack · no PR yet (paused by Daivik: the pack waits until the main app is finished)
+**Done (drafts):**
+- **Deck, 12 slides:** `docs/submission/stockbridge-deck.pdf` and `.pptx` (image-based), source `docs/submission/deck/deck.html`, build `docs/submission/deck/build.mjs` and its README. Every number labelled (Verified, Our estimate, Industry estimate, Synthetic, Indicative, Local laptop, Pending) with a source line. Android stills are emulator captures, said so.
+- `video/VOICEOVER.md` (3:00, six beats, word budget, number sources) and `video/FOOTAGE.md` (clips F01 to F10 for one session).
+- README for judges: summary, links table, architecture, run steps, Simulated integrations table, AI tools; test count 427.
+- `docs/round2_requirements.md` (the real form), `docs/submission/CHECKLIST.md` (answers per field; MSME answer left `<TBD>` for Daivik), `docs/submission/SELF_SCORE.md` (no 0s; 19 at 2, 10 at 1), `docs/submission/PUBLIC_REPO.md` and ADR-041 (clean public copy at the end).
+**Not done / next step:** when resumed: rebase on main; refresh numbers and screenshots that changed (S24 stills if they exist); run the one Codex judge pass on the deck PDF text and README (`scripts/ask-codex.sh judge ...`), fix what's quick, write `docs/reviews/<date>-p33a-pr-decision.md`; open the PR. Then footage, the Remotion cut (33b), the placeholders and the public copy.
+**Decisions:** ADR-041 (public copy, fresh history, made last).
+**Gates:** docs only: backend, web and android not touched, not run · deck PDF checked page by page with pdftoppm, PPTX validated · relative links checked · design hook clean but one advisory (Kalam red is large text) · Codex judge pass: not run yet
+**Blockers / questions for Daivik:** HUMAN: field 7 (MSME conversations) answer; the deploy (`<LIVE_DASHBOARD_URL>`); footage per `video/FOOTAGE.md`; public APK links; the public copy on the final day.
 
 ---
 
