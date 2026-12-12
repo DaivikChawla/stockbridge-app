@@ -12,11 +12,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
       - name: Build from a clean export of b7bd971
         run: |
           SRC=$(mktemp -d)
-          git archive b7bd971 backend | tar -x -C "$SRC"
+          git fetch -q origin main && git archive b7bd971 backend | tar -x -C "$SRC"
           docker build --platform linux/amd64 -t stockbridge-api:b7bd971 "$SRC/backend"
           docker save stockbridge-api:b7bd971 -o image.tar
           ls -la image.tar
