@@ -41,6 +41,10 @@
         <item quantity="one">%1$d बिल में आपका जवाब चाहिए</item>
         <item quantity="other">%1$d बिलों में आपका जवाब चाहिए</item>
     </plurals>
+    <plurals name="home_bills_sending">
+        <item quantity="one">%1$d बिल भेजना बाकी</item>
+        <item quantity="other">%1$d बिल भेजना बाकी</item>
+    </plurals>
     <string name="home_loading">लोड हो रहा है…</string>
     <string name="home_failed">लोड नहीं हुआ। इंटरनेट देखें।</string>
     <string name="home_retry">फिर कोशिश करें</string>

@@ -121,10 +121,13 @@ private fun DeliveryNav(shell: ShellViewModel, route: RouteViewModel) {
                 onBack = { back(it) },
                 onOpenCatalogue = { open(Catalogue) },
                 onOpenDebug = if (DebugMenu != null) ({ open(Debug) }) else null,
-                // Said once here and at sign-in, not as a chip on Today (ADR-042).
+                // Said once here and at sign-in, not as a chip on Today (ADR-042); only for a route the server marks synthetic.
                 sections = {
-                    Heading(stringResource(R.string.demo_data_title))
-                    Text(stringResource(R.string.demo_data_body), style = MaterialTheme.typography.bodyMedium)
+                    val day by route.ui.collectAsStateWithLifecycle()
+                    if (day.route.day?.synthetic == true) {
+                        Heading(stringResource(R.string.demo_data_title))
+                        Text(stringResource(R.string.demo_data_body), style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             )
         }

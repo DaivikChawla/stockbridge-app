@@ -178,6 +178,9 @@ private fun BillsCard(bills: HomeBills, onOpen: () -> Unit, onRetry: () -> Unit)
                 } else {
                     Big(pluralStringResource(R.plurals.home_bills_today, bills.count, bills.count, formatRupees(bills.totalPaise)))
                 }
+                if (bills.sending > 0) {
+                    Quiet(pluralStringResource(R.plurals.home_bills_sending, bills.sending, bills.sending))
+                }
                 if (bills.needYou > 0) {
                     Text(
                         pluralStringResource(R.plurals.home_bills_need_you, bills.needYou, bills.needYou),

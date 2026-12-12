@@ -41,6 +41,10 @@
         <item quantity="one">%1$d bill needs your answer</item>
         <item quantity="other">%1$d bills need your answer</item>
     </plurals>
+    <plurals name="home_bills_sending">
+        <item quantity="one">%1$d bill waiting to send</item>
+        <item quantity="other">%1$d bills waiting to send</item>
+    </plurals>
     <string name="home_loading">Loading…</string>
     <string name="home_failed">Couldn\'t load. Check the internet.</string>
     <string name="home_retry">Try again</string>

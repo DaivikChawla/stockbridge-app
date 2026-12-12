@@ -17,6 +17,7 @@
     <string name="bills_refused_done">ठीक है</string>
     <string name="bills_time_source">%1$s · %2$s</string>
     <string name="bills_src_upi">UPI</string>
+    <string name="bills_src_upi_simulated">सिम्युलेटेड UPI</string>
     <string name="bills_src_cash">नकद</string>
     <string name="bills_st_saved">सेव</string>
     <string name="bills_st_needs">जवाब चाहिए</string>

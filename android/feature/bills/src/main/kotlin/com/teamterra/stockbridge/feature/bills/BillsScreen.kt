@@ -240,9 +240,9 @@ private fun BillRowItem(ui: BillsUi, row: BillRow, onClick: (() -> Unit)?, modif
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            // No chip per row: a demo payment is tagged once, on the bill itself (ADR-042).
+            // No chip per row (ADR-042): a demo payment reads "Simulated UPI" here, and the bill detail keeps its tag.
             Text(
-                stringResource(R.string.bills_time_source, clock(row.at), sourceName(row.source)),
+                stringResource(R.string.bills_time_source, clock(row.at), sourceName(row.source, row.simulated)),
                 style = MaterialTheme.typography.bodySmall,
                 color = StockbridgeTheme.colors.inkSoft
             )
@@ -538,9 +538,10 @@ private fun spoken(ui: BillDetailUi, sale: SaleOut): String {
 }
 
 @Composable
-private fun sourceName(source: String): String = stringResource(
-    when (source) {
-        "cash" -> R.string.bills_src_cash
+private fun sourceName(source: String, simulated: Boolean): String = stringResource(
+    when {
+        source == "cash" -> R.string.bills_src_cash
+        simulated -> R.string.bills_src_upi_simulated
         else -> R.string.bills_src_upi
     }
 )
