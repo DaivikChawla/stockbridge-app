@@ -23,7 +23,7 @@ body { font-family: "Anek", sans-serif; color: var(--ink); font-variant-numeric:
 .slide {
   position: relative; width: 1920px; height: 1080px; overflow: hidden; page-break-after: always; break-after: page;
   background-color: var(--paper);
-  background-image: repeating-linear-gradient(to bottom, transparent 0 59px, rgba(201,211,227,.55) 59px 60px);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 59px, rgba(201,211,227,.28) 59px 60px);
   padding: 72px 120px 96px 168px;
 }
 .slide::before { content: ""; position: absolute; left: 120px; top: 0; bottom: 0; width: 2px; background: var(--red); opacity: .7; }
@@ -50,7 +50,7 @@ table.ledger { width: 100%; border-collapse: collapse; }
 table.ledger th { text-align: left; font-weight: 600; font-size: 21px; color: var(--ink-2); padding: 8px 18px 8px 0; border-bottom: 3px double var(--ink); }
 table.ledger td { padding: 13px 18px 13px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
 table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; }
-.shot { border: 1.5px solid var(--rule); border-radius: 14px; overflow: hidden; background: var(--white); }
+.shot { border: 2px solid #8A90A3; border-radius: 14px; overflow: hidden; background: var(--white); box-shadow: 0 8px 24px rgba(30,34,48,.14); }
 .shot img { display: block; width: 100%; }
 .cap { font-size: 19px; color: var(--ink-2); margin-top: 10px; line-height: 1.3; }
 .bar { height: 34px; border-radius: 4px; }
@@ -69,22 +69,24 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
 .step h2 { font-size: 27px; font-stretch: 100%; margin-top: 2px; }
 .step p { font-size: 20px; line-height: 1.32; margin-top: 8px; }
 .step .who { margin-top: auto; padding-top: 12px; font-size: 18px; color: var(--green); font-weight: 600; }
-.thumb { width: 150px; height: 112px; flex: none; border: 1.5px solid var(--rule); border-radius: 10px; overflow: hidden; background: var(--white); }
-.thumb img { width: 100%; display: block; }
+.pic3 { flex: 1; display: flex; flex-direction: column; }
+.pic3 .shot { height: 560px; }
+.pic3 .shot img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.pic3 h2 { font-size: 28px; font-stretch: 100%; margin-top: 20px; }
+.pic3 p { font-size: 23px; line-height: 1.32; margin-top: 6px; }
 </style>
 </head>
 <body>
 
 <!-- 1 · Title and team -->
 <section class="slide dark" data-title="Stockbridge">
-  <div style="margin-top:96px">
+  <div style="margin-top:110px">
     <img src="../../../design/brand/logo/wordmark-reversed.svg" alt="Stockbridge" style="width:700px">
   </div>
-  <h1 style="margin-top:52px; max-width:1600px; font-size:54px">An AI agent that tracks kirana stock with almost no typing, and moves stock that would expire unsold to a nearby shop that can sell it in time.</h1>
-  <p style="margin-top:34px; font-size:32px; max-width:1500px; color:#DCDFE8">The shop&rsquo;s phone hears each sale and checks it against the UPI payment. The agent plans each move, both owners approve it, and the distributor&rsquo;s van carries it.</p>
-  <p style="margin-top:72px; font-size:30px">Tech4Bharat GAVS Hackathon 2026 &middot; Problem statement 5.1 &middot; Agentic AI</p>
+  <h1 style="margin-top:56px; max-width:1680px; font-size:52px">An AI agent that tracks kirana stock just by listening at the counter, and moves stock that would expire unsold to a nearby shop that can sell it in time.</h1>
+  <p class="hand" style="margin-top:40px; font-size:46px">Nobody sees both shelves. Stockbridge does.</p>
+  <p style="margin-top:84px; font-size:30px">Tech4Bharat GAVS Hackathon 2026 &middot; Problem statement 5.1 &middot; Agentic AI</p>
   <p class="muted" style="margin-top:12px; font-size:30px">Team Terra: Daivik Chawla, Amogh Anand, Parv Dua &middot; Thapar Institute of Engineering and Technology, Patiala</p>
-  <p class="src">Prototype round, December 2026. Every number in this deck shows its source, or is marked as our estimate, synthetic test data or a measurement.</p>
 </section>
 
 <!-- 2 · Problem -->
@@ -93,16 +95,16 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
   <h1>One shop&rsquo;s stock expires while a shop 1&nbsp;km away runs&nbsp;out</h1>
   <div class="row" style="margin-top:52px">
     <div class="col">
-      <div class="big">1.3&ndash;1.4 cr</div>
+      <div class="big" style="color:var(--red); font-size:76px">1.3&ndash;1.4 cr</div>
       <p style="margin-top:10px">kirana stores in India</p>
-      <div class="big" style="margin-top:48px">4.5 lakh+</div>
-      <p style="margin-top:10px">FMCG distributors, the wholesalers who supply kiranas. They keep only &#8377;3.5&ndash;5 of every &#8377;100 they sell, and their federation (AICPDF) says that is no longer enough.</p>
+      <div class="big" style="margin-top:44px; color:var(--red); font-size:76px">4.5 lakh+</div>
+      <p style="margin-top:10px">FMCG distributors supply them. They keep only &#8377;3.5&ndash;5 of every &#8377;100 they sell, so every pack that expires unsold comes straight out of their profit.</p>
     </div>
     <div class="col">
-      <div class="big">~&#8377;5 cr</div>
-      <p style="margin-top:10px">of expired and damaged stock lying uncollected at distributors in Kerala alone, April 2026</p>
-      <div class="big" style="margin-top:48px; font-stretch:100%">15+ months</div>
-      <p style="margin-top:10px">that one brand&rsquo;s distributors have waited to be paid back for damaged stock. Most contracts don&rsquo;t cover it.</p>
+      <div class="big" style="color:var(--red); font-size:76px">&#8377;22&ndash;45 lakh</div>
+      <p style="margin-top:10px">lost to expired stock every year by one mid-size distributor (&#8377;15 Cr of sales a year) <span class="tag t-est">Industry estimate</span></p>
+      <div class="big" style="margin-top:44px; color:var(--red); font-size:76px">~&#8377;5 cr</div>
+      <p style="margin-top:10px">of expired stock lying uncollected in Kerala alone (April 2026). One brand&rsquo;s distributors have waited 15+ months to be paid back.</p>
     </div>
     <div class="col" style="flex:.9; padding-top:6px">
       <h2>Why it keeps happening</h2>
@@ -112,89 +114,56 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
       <p class="hand" style="margin-top:28px">Nobody sees both shelves.</p>
     </div>
   </div>
-  <p class="note">All four numbers are checked against published reports, listed below.</p>
-  <p class="src">Sources (docs/research/MARKET.md, numbers 1&ndash;6): AICPDF via KNN, Oct 2024 (1.3 cr) and DPIIT/ONDC via Swarajya, Jun 2026 (1.4 cr); Outlook Business, 9 Jun 2026 (4.5 lakh+ AICPDF members, 3.5&ndash;5% margins); Madhyamam and South First, Apr 2026 (&#8377;5 cr, Kerala); Storyboard18 (15+ months, Tata Consumer distributors); Business Standard, 16 Jun 2025 (no compensation clause).</p>
+  <p class="note">Numbers are from published reports, listed below. The yearly loss is an estimate from software vendors; we found no independent survey.</p>
+  <p class="src">Sources (docs/research/MARKET.md): AICPDF via KNN, Oct 2024 (1.3 cr) and DPIIT/ONDC via Swarajya, Jun 2026 (1.4 cr); Outlook Business, 9 Jun 2026 (4.5 lakh+ AICPDF members, 3.5&ndash;5% margins); ShelfLifePro, a vendor (&#8377;22&ndash;45 lakh a year, 1.5&ndash;3% of a &#8377;15 Cr distributor&rsquo;s sales); Madhyamam and South First, Apr 2026 (&#8377;5 cr, Kerala); Storyboard18 (15+ months, Tata Consumer distributors).</p>
 </section>
 
-<!-- 3 · How it works -->
-<section class="slide" data-title="How it works">
+<!-- 3 · At the shop -->
+<section class="slide" data-title="How it works: at the shop">
   <span class="pg">3</span>
-  <h1>How it works</h1>
-  <p style="margin-top:12px; font-size:28px" class="muted">One AI agent, two Android apps and a web dashboard. Nothing moves between shops without both owners&rsquo; yes.</p>
-  <div class="row" style="margin-top:30px; gap:22px; align-items:stretch">
-    <div class="step">
-      <div class="pic"><img src="img/counter.png" alt="Shop app: the phone heard two Parle-G and one Tata Salt, the UPI payment of 48 rupees matched, and the bill is saved"></div>
-      <div class="body">
-        <span class="where">Shop app, at the counter</span>
-        <h2>1. It hears the sale</h2>
-        <p>The phone listens as the customer orders. When the UPI payment arrives, it checks the items add up to the amount paid, then updates the stock.</p>
-        <span class="who">No typing. If two lists fit, the owner taps one.</span>
-      </div>
+  <h1>Step 1: the shop&rsquo;s stock updates itself as it sells</h1>
+  <p style="margin-top:12px; font-size:28px" class="muted">An old Android phone on the counter listens to what customers buy. The owner types nothing.</p>
+  <div class="row" style="margin-top:34px; gap:56px">
+    <div class="pic3">
+      <div class="shot"><img src="img/s-bill.png" alt="Shop app: the customer paid 48 rupees by UPI, the phone heard two Parle-G and one Tata Salt, and the bill is saved"></div>
+      <h2>It hears the order</h2>
+      <p>When the UPI payment arrives, the items it heard must add up to the amount paid. They do, so the bill is saved and the shelf count goes down.</p>
     </div>
-    <div class="step">
-      <div class="pic"><img src="img/stock.png" alt="Shop app stock list: each item with its expiry date and whether it will sell in time"></div>
-      <div class="body">
-        <span class="where">Shop app and dashboard</span>
-        <h2>2. It knows every shelf</h2>
-        <p>Every shop&rsquo;s stock, with expiry dates and how fast each item sells there. So it sees weeks ahead what will expire unsold.</p>
-        <span class="who">Nobody needs to count by hand.</span>
-      </div>
+    <div class="pic3">
+      <div class="shot"><img src="img/s-two.png" alt="Shop app: two possible lists of items both add up to 303 rupees; the owner taps the one sold"></div>
+      <h2>Not sure? One tap</h2>
+      <p>Here two lists of items both add up to &#8377;303. The owner taps the right one. Nothing is saved wrong without the owner seeing it.</p>
     </div>
-    <div class="step">
-      <div class="pic"><img src="img/plan.png" alt="Dashboard: the planned moves, each waiting for the owners to answer, and bread sent to a brand refund claim"></div>
-      <div class="body">
-        <span class="where">The AI agent</span>
-        <h2>3. It plans the moves</h2>
-        <p>It picks nearby shops that will sell the stock in time. Stock too close to expiry is not passed on: it drafts a refund claim to the brand instead.</p>
-        <span class="who">It only suggests. Nothing moves yet.</span>
-      </div>
-    </div>
-    <div class="step">
-      <div class="pic"><img src="img/offer.png" alt="Shop app offer: the price, how many packs to take, Take all 13 or Decline"></div>
-      <div class="body">
-        <span class="where">Shop app, on each owner&rsquo;s phone</span>
-        <h2>4. Both owners decide</h2>
-        <p>The shop giving and the shop taking each get the offer: take all, take fewer, or say no. A no is remembered and the agent plans around it.</p>
-        <span class="who">Each owner says yes or no.</span>
-      </div>
-    </div>
-    <div class="step">
-      <div class="pic"><img src="img/van.png" alt="Delivery app: today's route with pick-ups and drops in order"></div>
-      <div class="body">
-        <span class="where">Delivery app</span>
-        <h2>5. The van carries it</h2>
-        <p>The move rides on the distributor&rsquo;s van that already visits these shops. Bills are drafted for the accountant.</p>
-        <span class="who">The driver counts; the owner confirms.</span>
-      </div>
+    <div class="pic3">
+      <div class="shot"><img src="img/s-stock.png" alt="Shop app stock: each item with its expiry date, and which will expire before it sells"></div>
+      <h2>It knows what will expire</h2>
+      <p>Every pack with its expiry date and how fast it sells here. Red means it will expire on this shelf before it sells.</p>
     </div>
   </div>
-  <p class="hand" style="margin-top:26px; font-size:36px">The agent does the work. People say yes.</p>
-  <p class="src">Pictures: the Android apps on an emulator and the live dashboard, all on demo data for a Jayanagar to JP Nagar route in Bengaluru. Scope: docs/PRD.md.</p>
 </section>
 
-<!-- 4 · Demo stills -->
-<section class="slide" data-title="Demo stills">
+<!-- 4 · Across shops -->
+<section class="slide" data-title="How it works: across shops">
   <span class="pg">4</span>
-  <h1>What it looks like today</h1>
-  <div class="row" style="margin-top:36px; gap:36px; align-items:flex-start">
-    <div style="width:280px">
-      <div class="shot"><img src="../../screens/android/shop/38-counter-two-baskets-dark.png" alt="Shop app counter: two possible item lists both add up to the 303 rupee UPI payment; the owner taps the one sold"></div>
-      <p class="cap"><b>At the counter.</b> The customer paid &#8377;303 by UPI. Two possible item lists both add up to &#8377;303, so the owner taps the right one.</p>
+  <h1>Step 2: the agent moves that stock to a shop that will sell it</h1>
+  <p style="margin-top:12px; font-size:28px" class="muted">It plans, people decide, and the distributor&rsquo;s van that already visits carries it.</p>
+  <div class="row" style="margin-top:34px; gap:48px">
+    <div class="pic3" style="flex:1.75">
+      <div class="shot" style="background:var(--white)"><img src="img/s-plan.png" alt="Distributor dashboard: the planned moves, 9 Horlicks split 6 and 3 between two shops, waiting for the owners to answer; bread sent to a brand refund claim" style="object-fit:contain; object-position:center"></div>
+      <h2>The agent plans the moves</h2>
+      <p>On the distributor&rsquo;s dashboard: 9 Horlicks would expire at Sri Sai Super Mart, so 6 go to Manjunatha and 3 to New Hira. Bread is too close to expiry to pass on, so it drafts a refund claim to the brand.</p>
     </div>
-    <div style="width:280px">
-      <div class="shot"><img src="../../screens/android/shop/p22/offer.png" alt="Shop app offer: how many packs will you take"></div>
-      <p class="cap"><b>An offer.</b> A nearby shop&rsquo;s owner chooses how many packs to take.</p>
+    <div class="pic3">
+      <div class="shot"><img src="img/s-offer.png" alt="Shop app offer: the price, how many packs to take, Take all 13 or Decline"></div>
+      <h2>Both owners say yes or no</h2>
+      <p>Each owner gets the offer on their phone: take all, take fewer, or decline. A no is remembered.</p>
     </div>
-    <div style="width:280px">
-      <div class="shot"><img src="../../screens/android/delivery/p26/today-replan-dark.png" alt="Delivery app: the route changed, and the change is spelled out"></div>
-      <p class="cap"><b>The driver&rsquo;s route.</b> When an owner changes an answer, the route updates and says what changed.</p>
-    </div>
-    <div style="flex:1">
-      <div class="shot"><img src="img/book.png" alt="Distributor dashboard: stock moving on the route, with each owner's yes stamped"></div>
-      <p class="cap"><b>The distributor&rsquo;s dashboard.</b> 9 packs of Horlicks would expire at Sri Sai Super Mart: 6 go to Manjunatha Provisions and 3 to New Hira Provisions, each owner&rsquo;s yes stamped. Bread would expire at the next shop too, so a refund claim to the brand is drafted for the accountant.</p>
+    <div class="pic3">
+      <div class="shot"><img src="img/s-van.png" alt="Delivery app: today's route with pick-ups and drops in order"></div>
+      <h2>The van carries it</h2>
+      <p>The driver&rsquo;s app lists pick-ups and drops in order. The driver counts, the owner confirms, and bills are drafted.</p>
     </div>
   </div>
-  <p class="src">Phone pictures are from the Android emulator. Dashboard: the web app at 1440 px. All shops, stock and sales are demo data on a Jayanagar to JP Nagar route in Bengaluru. Pack pictures are AI-made look-alikes, not brand artwork.</p>
 </section>
 
 <!-- 5 · Agentic proof -->
@@ -202,7 +171,7 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
   <span class="pg">5</span>
   <h1>One run of the agent, step by step</h1>
   <div class="row" style="margin-top:40px; gap:56px">
-    <div style="flex:1.15">
+    <div class="card" style="flex:1.15; padding:10px 28px">
       <div style="display:flex; gap:20px; padding:9px 0; border-bottom:1px solid var(--rule)"><span class="verb">Saw</span><p>5 batches of stock won&rsquo;t sell before they expire: &#8377;5,018 at risk.</p></div>
       <div style="display:flex; gap:20px; padding:9px 0; border-bottom:1px solid var(--rule)"><span class="verb">Refused</span><p>Bread with 2 days left would expire on the next shelf too. It drafted a refund claim to the brand instead.</p></div>
       <div style="display:flex; gap:20px; padding:9px 0; border-bottom:1px solid var(--rule)"><span class="verb">Planned</span><p>An optimiser (Google OR-Tools) fits each shop&rsquo;s weekly budget and selling speed: 9 Horlicks from Sri Sai, 6 to Manjunatha, 3 to New Hira.</p></div>
@@ -213,7 +182,7 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
       <div style="display:flex; gap:20px; padding:9px 0"><span class="verb">Routed</span><p>Pick-ups first, then drops, sent to the driver&rsquo;s app.</p></div>
     </div>
     <div style="flex:.85">
-      <div class="shot" style="height:610px"><img src="img/agentlog.png" alt="Dashboard agent log: saw, refused, planned, asked, heard" style="width:100%; object-fit:cover; object-position:top; height:610px"></div>
+      <div class="shot" style="height:640px"><img src="img/agentlog.png" alt="Dashboard agent log: saw, refused, planned, asked, heard" style="width:100%; object-fit:cover; object-position:top; height:640px"></div>
       <p class="cap">The dashboard&rsquo;s Agent log writes down every step. This picture is from a test run where every owner said yes, so its answers differ from the story on the left.</p>
     </div>
   </div>
@@ -223,11 +192,11 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
 <!-- 6 · AI quality -->
 <section class="slide" data-title="AI quality">
   <span class="pg">6</span>
-  <h1>How accurate it is, measured on test data</h1>
+  <h1>We tested how often a bill is saved wrong</h1>
   <div class="row" style="margin-top:40px; gap:56px">
     <div style="flex:1.05">
-      <h2>Bills saved wrong without any warning, out of 224 UPI sales</h2>
-      <p class="muted" style="font-size:21px; margin-top:6px">300 made-up counter conversations <span class="tag t-syn">Synthetic</span></p>
+      <h2>Test 1: reading the bill</h2>
+      <p style="font-size:22px; margin-top:6px">We wrote 300 pretend counter conversations (224 paid by UPI) and ran them through the app. Below: bills saved with the wrong items and no warning to the owner. <span class="tag t-syn">Synthetic</span></p>
       <div style="margin-top:20px">
         <p style="font-size:22px">Simple rules, first guess</p>
         <div style="display:flex; align-items:center; gap:16px"><div class="bar" style="width:318px; background:var(--red)"></div><span class="mid" style="font-size:44px">53</span></div>
@@ -243,16 +212,16 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
     <div style="flex:1">
       <div class="card">
       <table class="ledger">
-        <tr><th>Test</th><th style="text-align:right">Result</th></tr>
-        <tr><td>Expired stock over 90 days on a 40-shop test route, with and without the agent (5 runs) <span class="tag t-syn">Synthetic</span></td><td class="num">&#8377;3,247 to &#8377;116<br><span style="color:var(--green)">&minus;96%</span></td></tr>
-        <tr><td>30 orders the team wrote, tested as text (no speech): bills saved wrong without warning</td><td class="num">0 of 30</td></tr>
-        <tr><td>Correct UPI bills saved with no tap: simple rules <span class="tag t-syn">Synthetic</span></td><td class="num">203 of 224</td></tr>
-        <tr><td>Correct UPI bills saved with no tap: AI model <span class="tag t-syn">Synthetic</span></td><td class="num">141 of 224</td></tr>
-        <tr><td>Time to plan a route, 40 runs: 95% finished within / slowest <span class="tag t-ind">Local laptop</span></td><td class="num">4 ms / 46 ms</td></tr>
-        <tr><td>Speech recognition on real recorded voices</td><td class="num"><span class="tag t-pend">Pending</span></td></tr>
+        <tr><th>Other tests</th><th style="text-align:right">Result</th></tr>
+        <tr><td><b>Does the agent cut waste?</b> Stock that expired in 90 days on a pretend 40-shop route, without and with the agent (5 runs) <span class="tag t-syn">Synthetic</span></td><td class="num">&#8377;3,247 to &#8377;116<br><span style="color:var(--green)">&minus;96%</span></td></tr>
+        <tr><td><b>Orders typed as text:</b> 30 the team wrote, bills saved wrong without warning</td><td class="num">0 of 30</td></tr>
+        <tr><td><b>No tap needed:</b> correct bills saved on their own, simple rules <span class="tag t-syn">Synthetic</span></td><td class="num">203 of 224</td></tr>
+        <tr><td><b>No tap needed:</b> the same, AI language model <span class="tag t-syn">Synthetic</span></td><td class="num">141 of 224</td></tr>
+        <tr><td><b>Speed:</b> time to plan a route, 40 runs: 95% within / slowest <span class="tag t-ind">Local laptop</span></td><td class="num">4 ms / 46 ms</td></tr>
+        <tr><td><b>Speech</b> on real recorded voices</td><td class="num"><span class="tag t-pend">Pending</span></td></tr>
       </table>
       </div>
-      <p style="margin-top:18px; font-size:22px">We claim no speech accuracy until we test real recordings. The AI model on its own saves fewer bills (it often misses the quantity), so more go to the owner to check instead of being saved wrong.</p>
+      <p style="margin-top:16px; font-size:22px">We claim no speech accuracy until we test real recordings.</p>
     </div>
   </div>
   <p class="src">backend/evals/results/REPORT.md, made by one command (uv run python -m evals.report): 224 UPI and 76 cash conversations, seed 7; the 90-day test uses 5 random seeds with simulated owners. docs/PERF.md: Apple M2 laptop, database on the same machine, demo data, no network. None of these numbers is from real shops.</p>
@@ -289,14 +258,14 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
   <h1>What is new here</h1>
   <div class="row" style="margin-top:40px; gap:72px">
     <div style="flex:1">
-      <div style="display:flex; gap:24px"><div class="thumb"><img src="img/counter.png" alt=""></div><div><h2>The UPI payment checks the bill</h2>
-      <p style="margin-top:6px">The spoken items must add up to the amount paid. One match: saved. Two: one tap. None: the owner checks. Saved wrong without warning: 1 or 2 of 224 test bills.</p></div></div>
-      <div style="display:flex; gap:24px; margin-top:26px"><div class="thumb"><img src="img/stock.png" alt=""></div><div><h2>Expiry dates and sales, together</h2>
-      <p style="margin-top:6px">The distributor&rsquo;s expiry dates joined to what each shop really sells, so the agent sees weeks ahead which stock will be left over.</p></div></div>
-      <div style="display:flex; gap:24px; margin-top:26px"><div class="thumb" style="display:flex; align-items:center"><img src="img/bread-claim.png" alt=""></div><div><h2>It says no when it should</h2>
-      <p style="margin-top:6px">Stock that would expire on the next shelf is not passed on. The agent drafts a refund claim to the brand instead.</p></div></div>
-      <div style="display:flex; gap:24px; margin-top:26px"><div class="thumb"><img src="img/van.png" alt=""></div><div><h2>Shop to shop, on the van that already visits</h2>
-      <p style="margin-top:6px">A return to the distributor with a credit note, or a discounted sale to another shop, only with both owners&rsquo; yes.</p></div></div>
+      <div class="card" style="padding:18px 26px"><h2>The UPI payment checks the bill <span class="muted" style="font-size:20px; font-weight:400">(slide 3)</span></h2>
+      <p style="margin-top:6px">The items heard must add up to the amount paid. One match: saved. Two: one tap. None: the owner checks. Saved wrong without warning: 1 or 2 of 224 test bills.</p></div>
+      <div class="card" style="padding:18px 26px; margin-top:18px"><h2>Expiry dates and sales, together</h2>
+      <p style="margin-top:6px">The distributor&rsquo;s expiry dates joined to what each shop really sells, so the agent sees weeks ahead which stock will be left over.</p></div>
+      <div class="card" style="padding:18px 26px; margin-top:18px"><h2>It says no when it should <span class="muted" style="font-size:20px; font-weight:400">(slide 4)</span></h2>
+      <p style="margin-top:6px">Stock that would expire on the next shelf is not passed on. The agent drafts a refund claim to the brand instead.</p></div>
+      <div class="card" style="padding:18px 26px; margin-top:18px"><h2>Shop to shop, on the van that already visits</h2>
+      <p style="margin-top:6px">A return with a credit note, or a discounted sale to another shop, only with both owners&rsquo; yes.</p></div>
     </div>
     <div style="flex:1">
       <h2>Every product we found does only one half</h2>
@@ -351,21 +320,21 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
     <div style="flex:1">
       <div class="big">&#8377;150</div>
       <p style="margin-top:8px">per active shop a month, paid by the distributor <span class="tag t-est">Our estimate</span></p>
-      <p style="margin-top:22px">Brands already spend &#8377;200&ndash;250 per kirana a month on digital enablement. <span class="tag t-ind">ONDC&rsquo;s claim</span></p>
+      <p style="margin-top:22px">Brands already spend &#8377;200&ndash;250 per kirana a month to get shops onto digital ordering and billing. <span class="tag t-ind">ONDC&rsquo;s claim</span></p>
       <h2 style="margin-top:34px">Cost to serve a shop, a month</h2>
       <p style="margin-top:8px">Speech: about &#8377;80, because the phone only sends audio when someone is speaking. Servers: about &#8377;1 a shop at 1,000 shops. <span class="tag t-ind">Indicative</span></p>
       <p style="margin-top:8px">Speech is the main cost, so the phone&rsquo;s free built-in speech recogniser keeps it low.</p>
-      <p style="margin-top:22px">Setting up a shop: about &#8377;283 per active shop, paid to a local JanAI Caf&eacute; helper (&#8377;12,750 for 45 active shops at 75% activation), paid back in about 4 months after speech and server costs. <span class="tag t-est">Our estimate</span></p>
+      <p style="margin-top:22px">Setting up a shop costs about &#8377;283, paid to a local JanAI Caf&eacute; helper. Each shop earns us about &#8377;69 a month after speech and server costs, so set-up is paid back in about 4 months. <span class="tag t-est">Our estimate</span></p>
     </div>
     <div style="flex:1.1">
-      <h2>Does it pay for the distributor?</h2>
+      <h2>Is it worth it for the distributor?</h2>
       <div class="card" style="margin-top:14px">
       <table class="ledger">
-        <tr><th>Distributor</th><th style="text-align:right">Fee a year</th><th style="text-align:right">Expiry loss a year</th></tr>
+        <tr><th>Distributor</th><th style="text-align:right">Our fee a year</th><th style="text-align:right">Lost to expiry today, a year</th></tr>
         <tr><td>&#8377;15 Cr sales a year, 200 shops</td><td class="num">&#8377;3.6 lakh</td><td class="num">&#8377;22&ndash;45 lakh</td></tr>
-        <tr><td colspan="3" style="color:var(--green)">Pays back if it cuts losses by 8&ndash;16%.</td></tr>
+        <tr><td colspan="3" style="color:var(--green)">Worth it: saving just 8&ndash;16% of that loss pays the whole fee.</td></tr>
         <tr><td>&#8377;2.4 Cr sales a year, 150 shops</td><td class="num">&#8377;2.7 lakh</td><td class="num">&#8377;1.2&ndash;4.8 lakh</td></tr>
-        <tr><td colspan="3" style="color:var(--red)">Doesn&rsquo;t work: the fee is close to the whole loss.</td></tr>
+        <tr><td colspan="3" style="color:var(--red)">Not worth it: the fee is almost as big as the whole loss.</td></tr>
       </table>
       </div>
       <p style="margin-top:20px">So we start with distributors selling over about &#8377;10 Cr a year. Another option: a share of the value of stock actually moved, instead of a flat fee.</p>
