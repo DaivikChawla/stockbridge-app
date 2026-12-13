@@ -1,0 +1,86 @@
+{
+  "n": 300,
+  "seed": 7,
+  "parser": "llm_first",
+  "upi_sales": 224,
+  "cash_sales": 76,
+  "auto_saved_correct": 184,
+  "saved_after_one_tap": 3,
+  "saved_silently_wrong": 0,
+  "saved_wrong_after_tap": 0,
+  "flagged_for_owner": 37,
+  "cash_nothing_heard": 1,
+  "cash_confirmed_correct": 59,
+  "cash_confirmed_wrong": 16,
+  "item_precision": 0.996,
+  "item_recall": 0.839,
+  "item_f1": 0.911,
+  "baseline_no_checksum_wrong_bills_upi": 66,
+  "model_did_not_answer": 158,
+  "lines_decided_by_model": 203,
+  "examples": [
+    {
+      "heard": "ek surf aur ek colgate paste",
+      "paid": 65,
+      "status": "match",
+      "taps": 0,
+      "correct": true
+    },
+    {
+      "heard": "uncle do good day bada dena",
+      "paid": null,
+      "status": "cash_confirm",
+      "taps": 0,
+      "correct": false
+    },
+    {
+      "heard": "sun na 4 bournvita",
+      "paid": 980,
+      "status": "match",
+      "taps": 0,
+      "correct": true
+    },
+    {
+      "heard": "bhai sahab 1 maggi, 4 dettol sabun, do parle g, kitne hue de do",
+      "paid": 294,
+      "status": "match",
+      "taps": 0,
+      "correct": true
+    },
+    {
+      "heard": "bhai sahab char good day and char good day de do",
+      "paid": 120,
+      "status": "mismatch",
+      "taps": 0,
+      "correct": false
+    },
+    {
+      "heard": "sun na 1 dairy milk, 1 kurkure de do",
+      "paid": 20,
+      "status": "match",
+      "taps": 0,
+      "correct": true
+    },
+    {
+      "heard": "bhaiya 3 dettol, kitne hue, 1 chhota parle, 5 maggi please",
+      "paid": 425,
+      "status": "match",
+      "taps": 0,
+      "correct": true
+    },
+    {
+      "heard": "do dettol aur do colgate dedo ji",
+      "paid": 200,
+      "status": "match",
+      "taps": 0,
+      "correct": true
+    }
+  ],
+  "llm_model": "nvidia/nemotron-3.5-bolt-e4b",
+  "llm_answers": 300,
+  "llm_latency_ms_p50": 2043.2,
+  "llm_latency_ms_p95": 3363.8,
+  "llm_over_production_timeout": 158,
+  "llm_live_calls_this_run": 0,
+  "measured_at": "2026-12-13T00:16:22+00:00"
+}

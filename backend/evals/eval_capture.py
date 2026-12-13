@@ -10,9 +10,14 @@ Reports:
 - item-level precision, recall, F1 of the final bills
 - the same bills WITHOUT the checksum (always take the parser's first candidate pack), as a baseline
 
-Parsers: "rules" (deterministic) or "llm" (the NIM model constrained to catalogue ids, `STOCKBRIDGE_MODEL`).
+Parsers:
+- "rules": the deterministic rule parser alone;
+- "combined": the app's parser since task 34a, the rule parser's lines plus what the NIM model (constrained to
+  catalogue ids, `STOCKBRIDGE_MODEL`) adds (`capture.parse_answered`);
+- "llm_first": the app before task 34a, the model's lines when it answers, the rules only when it does not. Kept as
+  the comparison, on the same model answers.
 LLM answers are cached on disk (`evals/cache.py`), so only the first run calls the API. An answer that took longer
-than the production timeout (`LLM_TIMEOUT_S`, 2 s) counts as no answer and the rule parser is used, as in the app.
+than the production timeout (`LLM_TIMEOUT_S`, 2 s) counts as no answer, as in the app.
 
 Scope: the 18-item seed catalogue and `checksum.reconcile` (one utterance per sale), kept so the numbers stay
 comparable across prompts. `eval_speech.py` uses the full 44-item catalogue and the production `reconcile_pool`.
@@ -20,7 +25,7 @@ comparable across prompts. `eval_speech.py` uses the full 44-item catalogue and 
 Leakage, stated plainly: the sentences are built from the same aliases both parsers are given, so this measures
 parsing plus the checksum on in-vocabulary words, not speech recognition. `eval_speech.py` measures recognition.
 
-Usage: python -m evals.eval_capture [--n 300] [--seed 7] [--llm]
+Usage: python -m evals.eval_capture [--n 300] [--seed 7] [--parser rules|combined|llm_first]
 """
 from __future__ import annotations
 
@@ -68,7 +73,10 @@ def make_sale(rng: random.Random) -> tuple[str, list[tuple[str, int]], int | Non
 
 
 def bill_counter(bill: list[dict]) -> Counter:
-    return Counter({b["item_id"]: b["qty"] for b in bill})
+    out: Counter = Counter()
+    for b in bill:  # two rows can carry the same item: add them up
+        out[b["item_id"]] += b["qty"]
+    return out
 
 
 # The last model call's latency as first measured (ms), and whether it missed the production deadline.
@@ -86,10 +94,17 @@ def cached_llm(store: Store, timings: list[float]) -> Iterator[None]:
     real = llm.chat_json
     model = get_settings().stockbridge_model
     deadline_ms = get_settings().llm_timeout_s * 1000
+    failed = store.failed  # not cached on disk; within one store a failure stays one, so every parser compared on
+    # this store reads the same answers
 
     def chat_json(system: str, user: str, **kw):  # noqa: ANN202
         k = key("chat_json", model, system, user, kw.get("schema"))
+        if k in failed:
+            LAST["ms"], LAST["late"] = None, False
+            return None
         v, ms, _ = store.fetch(k, lambda: real(system, user, **kw))
+        if v is None:
+            failed.add(k)
         LAST["ms"], LAST["late"] = ms, False
         if v is not None:
             timings.append(ms)
@@ -105,25 +120,42 @@ def cached_llm(store: Store, timings: list[float]) -> Iterator[None]:
         llm.chat_json = real  # type: ignore[assignment]
 
 
-def run(n: int, seed: int, use_llm: bool) -> dict:
+PARSERS = ("rules", "combined", "llm_first")
+
+
+def run(n: int, seed: int, parser: str = "rules", store: Store | None = None) -> dict:
+    """One parser over the seeded conversations. Pass the same `store` to compare parsers on the same answers."""
+    assert parser in PARSERS, parser
+    if parser == "rules":
+        return _run(n, seed, parser)
     timings: list[float] = []
-    store = Store("nim_capture")
-    if use_llm:
-        with cached_llm(store, timings):
-            out = _run(n, seed, True)
-        limit_ms = get_settings().llm_timeout_s * 1000
-        out["llm_model"] = get_settings().stockbridge_model
-        out["llm_answers"] = len(timings)
-        out["llm_latency_ms_p50"] = percentile(timings, 50)
-        out["llm_latency_ms_p95"] = percentile(timings, 95)
-        out["llm_over_production_timeout"] = sum(1 for t in timings if t > limit_ms)
-        out["llm_live_calls_this_run"] = store.misses
-        out["measured_at"] = dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat()
-        return out
-    return _run(n, seed, False)
+    store = store or Store("nim_capture")
+    misses = store.misses
+    with cached_llm(store, timings):
+        out = _run(n, seed, parser)
+    limit_ms = get_settings().llm_timeout_s * 1000
+    out["llm_model"] = get_settings().stockbridge_model
+    out["llm_answers"] = len(timings)
+    out["llm_latency_ms_p50"] = percentile(timings, 50)
+    out["llm_latency_ms_p95"] = percentile(timings, 95)
+    out["llm_over_production_timeout"] = sum(1 for t in timings if t > limit_ms)
+    out["llm_live_calls_this_run"] = store.misses - misses
+    out["measured_at"] = dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat()
+    return out
 
 
-def _run(n: int, seed: int, use_llm: bool) -> dict:
+def parse_as(parser: str, text: str) -> tuple[list[capture.Line], bool]:
+    """(lines, whether the model answered) the way `parser` reads `text`."""
+    if parser == "rules":
+        return capture.rule_parse(text), False
+    if parser == "combined":
+        lines, _, answered = capture.parse_answered(text, True)
+        return lines, answered
+    got = capture.llm_parse(text)  # llm_first: the app before task 34a
+    return (got or capture.rule_parse(text)), got is not None
+
+
+def _run(n: int, seed: int, parser: str) -> dict:
     rng = random.Random(seed)
     stats = Counter()
     tp = fp = fn = 0
@@ -132,8 +164,9 @@ def _run(n: int, seed: int, use_llm: bool) -> dict:
     for _ in range(n):
         text, truth, paid = make_sale(rng)
         t = Counter(dict(truth))
-        lines, parser = capture.parse(text, use_llm=use_llm)
-        stats[f"parser_{parser}"] += 1
+        lines, answered = parse_as(parser, text)
+        stats["model_answered"] += answered
+        stats["model_lines"] += sum(1 for ln in lines if ln.source == "llm")
         # Baseline: no checksum, take this parser's first candidate pack for every line.
         first = Counter()
         for ln in lines:
@@ -177,7 +210,7 @@ def _run(n: int, seed: int, use_llm: bool) -> dict:
     prec = tp / (tp + fp) if tp + fp else 0
     rec = tp / (tp + fn) if tp + fn else 0
     out = {
-        "n": n, "seed": seed, "parser": "llm" if use_llm else "rules", "upi_sales": upi, "cash_sales": stats["cash"],
+        "n": n, "seed": seed, "parser": parser, "upi_sales": upi, "cash_sales": stats["cash"],
         "auto_saved_correct": stats["auto_correct"], "saved_after_one_tap": stats["one_tap_correct"],
         "saved_silently_wrong": stats["silent_wrong"],
         "saved_wrong_after_tap": stats["tap_wrong"],
@@ -187,7 +220,8 @@ def _run(n: int, seed: int, use_llm: bool) -> dict:
         "item_precision": round(prec, 3), "item_recall": round(rec, 3),
         "item_f1": round(2 * prec * rec / (prec + rec), 3) if prec + rec else 0,
         "baseline_no_checksum_wrong_bills_upi": base_wrong,
-        "parser_fallbacks_to_rules": stats["parser_rules"] if use_llm else 0,
+        "model_did_not_answer": n - stats["model_answered"] if parser != "rules" else 0,
+        "lines_decided_by_model": stats["model_lines"],
         "examples": examples,
     }
     return out
@@ -197,9 +231,10 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=300)
     ap.add_argument("--seed", type=int, default=7)
-    ap.add_argument("--llm", action="store_true", help="use the NVIDIA NIM parser (needs NVIDIA_API_KEY)")
+    ap.add_argument("--parser", choices=PARSERS, default="rules",
+                    help="combined and llm_first call the NVIDIA NIM model (needs NVIDIA_API_KEY)")
     a = ap.parse_args()
-    res = run(a.n, a.seed, a.llm)
+    res = run(a.n, a.seed, a.parser)
     Path("evals/results").mkdir(parents=True, exist_ok=True)
     Path(f"evals/results/capture_{res['parser']}.json").write_text(json.dumps(res, indent=2, ensure_ascii=False))
     print(json.dumps({k: v for k, v in res.items() if k != "examples"}, indent=2))

@@ -333,7 +333,10 @@ def settle(lines: list, paid: int, truth: Counter, cat: Catalogue) -> tuple[str,
         lines = checksum.apply_answer(lines, q["line"], pick)
         res = checksum.reconcile_pool(lines, paid, catalogue=cat)
     if res.status == "match":
-        return ("auto" if taps == 0 else "after_taps"), Counter({b["item_id"]: b["qty"] for b in res.bill}), taps
+        bill: Counter = Counter()
+        for b in res.bill:  # two rows can carry the same item: add them up
+            bill[b["item_id"]] += b["qty"]
+        return ("auto" if taps == 0 else "after_taps"), bill, taps
     return "flagged", Counter(), taps
 
 
@@ -369,9 +372,11 @@ def score_clip(clip: Clip, line: ScriptLine, truth: tuple[Counter, int], text: s
     e, n = item_word_errors(line.say, hyp, keys)
     t = time.perf_counter()
     LAST["ms"], LAST["late"] = None, False
-    lines, used = capture.parse(hyp, use_llm=parser == "llm", catalogue=cat) if hyp else ([], parser)
+    # "combined" is the app's parser: the rule parser's lines plus what the model adds (task 34a).
+    lines, used, answered = (capture.parse_answered(hyp, use_llm=parser == "combined", catalogue=cat) if hyp
+                             else ([], parser, False))
     parse_ms = (time.perf_counter() - t) * 1000
-    if parser == "llm" and LAST["ms"] is not None:  # the model call as first measured, never the cache lookup
+    if parser == "combined" and LAST["ms"] is not None:  # the model call as first measured, never the cache lookup
         deadline = get_settings().llm_timeout_s * 1000
         parse_ms = max(parse_ms, deadline if LAST["late"] else LAST["ms"])
     first: Counter = Counter()
@@ -387,7 +392,7 @@ def score_clip(clip: Clip, line: ScriptLine, truth: tuple[Counter, int], text: s
     fn = sum(items.values()) - tp
     return Score(clip.clip_id, clip.condition, line.language, system, parser, bool(hyp), e, n, outcome,
                  outcome != "flagged" and bill == items, bool(first) and first != items, taps, tp, fp, fn, stt_ms,
-                 parse_ms, {"parser_used": used}, *parser_counts)
+                 parse_ms, {"parser_used": used, "model_answered": answered}, *parser_counts)
 
 
 def prf(tp: int, fp: int, fn: int) -> tuple[float, float, float]:
@@ -437,7 +442,7 @@ def script_text_eval(use_llm: bool = False) -> dict:
     out: dict = {"source": "team_script_text", "label": f"parser on the {len(script)} team-written clip lines, "
                  "text only (a perfect transcript; no speech, not real shop counters)", "lines": len(script),
                  "parsers": {}}
-    for parser in (["rules", "llm"] if use_llm else ["rules"]):
+    for parser in (["rules", "combined"] if use_llm else ["rules"]):
         rows = [score_clip(Clip(cid, "", ln.condition, Path()), ln, truth[cid], ln.say, "script_text", parser, None,
                            cat, keys) for cid, ln in script.items()]
         agg = aggregate(rows)
@@ -448,8 +453,8 @@ def script_text_eval(use_llm: bool = False) -> dict:
                                      if k in ("clips", "item_f1", "saved_auto_correct", "saved_after_taps_correct",
                                               "saved_silently_wrong_with_checksum", "flagged_for_owner")}
                               for lang in dict.fromkeys(r.language for r in rows)}
-        if parser == "llm":  # lines the model answered; the rest fell back to the rule parser, as in the app
-            agg["answered_by_llm"] = sum(1 for r in rows if r.extra.get("parser_used") == "llm")
+        if parser == "combined":  # lines the model answered; on the rest the rules worked alone, as in the app
+            agg["answered_by_llm"] = sum(1 for r in rows if r.extra.get("model_answered"))
         out["parsers"][parser] = agg
     return out
 
@@ -476,7 +481,7 @@ def run(folder: Path | None, transcriber: Transcriber | None, *, use_llm: bool =
     if unknown:
         raise ValueError(f"clips_truth.csv has ids outside the catalogue: {unknown}")
     clips = [c for c in clips if c.clip_id not in missing]
-    parsers = ["rules", "llm"] if use_llm else ["rules"]
+    parsers = ["rules", "combined"] if use_llm else ["rules"]
     rows: list[Score] = []
     errors: list[str] = []
     live_calls = 0

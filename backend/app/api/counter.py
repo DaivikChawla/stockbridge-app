@@ -121,7 +121,7 @@ async def add_heard(conn: HTTPConnection, p: Principal, shop: Shop, text: str, u
             for i, ln in enumerate(parsed.lines):
                 s.add(CounterLine(distributor_id=p.distributor_id, shop_id=shop.id, session_id=cs.id,
                                   utterance_id=utterance_id, position=i, qty=ln.qty, candidates=ln.candidates,
-                                  heard=ln.heard or None, parser=parsed.parser, heard_at=now))
+                                  heard=ln.heard or None, parser=ln.source, heard_at=now))
             cs.last_heard_at = cs.updated_at = now
             s.add(cs)
             await s.flush()
@@ -178,7 +178,7 @@ async def close_cash(request: Request, shop_id: uuid.UUID, body: CounterClose, i
         res = checksum.reconcile(cf.as_lines(rows), None, catalogue=cat)
         if res.status == "cash_confirm" and res.heard_total != body.total_paise:
             raise ApiError(409, "total_changed", "The total changed; show the counter again")
-        sale = cf.new_sale(p, shop, mode="auto", parser=rows[-1].parser, paid=None, source="cash",
+        sale = cf.new_sale(p, shop, mode="auto", parser=cf.pool_parser(rows), paid=None, source="cash",
                            key=idempotency_key or uuid.uuid4())
         events = await cf.write_bill(s, route, sale, res, cf.as_lines(rows))
         await cf.consume(s, rows, res, sale)

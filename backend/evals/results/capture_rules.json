@@ -14,9 +14,10 @@
   "cash_confirmed_wrong": 10,
   "item_precision": 0.996,
   "item_recall": 0.891,
-  "item_f1": 0.941,
+  "item_f1": 0.94,
   "baseline_no_checksum_wrong_bills_upi": 53,
-  "parser_fallbacks_to_rules": 0,
+  "model_did_not_answer": 0,
+  "lines_decided_by_model": 0,
   "examples": [
     {
       "heard": "ek surf aur ek colgate paste",

@@ -1,7 +1,10 @@
 """One command for every eval: `uv run python -m evals.report` (from backend/).
 
 Writes, in evals/results/:
-- capture_rules.json, capture_llm.json: synthetic capture eval (300 seeded conversations), rule and LLM parsers;
+- capture_rules.json, capture_combined.json, capture_llm_first.json: synthetic capture eval (300 seeded
+  conversations): the rule parser, the app's parser (rules plus what the model adds, task 34a) and the app's parser
+  before task 34a (model first), the last two on the same model answers. capture_llm_before_34a.json is the model-first
+  result of 5 Dec (older prompt), kept as it was measured;
 - script_text.json: the parsers on the 30 clip-script lines as text (the parser's ceiling, no speech);
 - speech_results.json: the team-recorded clips (or a "pending" note when there are none);
 - backtest.json: the synthetic 40-shop, 90-day, 5-seed backtest;
@@ -34,6 +37,8 @@ from speech import llm
 
 RESULTS = BACKEND / "evals" / "results"
 SYN = "synthetic simulation"
+MODEL_PARTS = (("capture_combined", "combined"), ("capture_llm_first", "llm_first"))
+BEFORE = "capture_llm_before_34a.json"
 
 
 def _load(path: Path) -> dict | None:
@@ -53,30 +58,33 @@ def _git_sha() -> str:
 
 
 def collect(out: Path, only_speech: bool, use_llm: bool, offline: bool) -> dict:
-    """Run (or load) every part. Returns {"capture_rules", "capture_llm", "script_text", "speech", "backtest"}."""
+    """Run (or load) every part. Returns {"capture_rules", "capture_combined", "capture_llm_first",
+    "capture_before", "script_text", "speech", "backtest"}."""
     out.mkdir(parents=True, exist_ok=True)
     have_llm = use_llm and llm.available()
-    res: dict = {}
+    res: dict = {"capture_before": (_load(out / BEFORE) or _load(RESULTS / BEFORE)) if use_llm else None}
     if only_speech:
-        for k, f in (("capture_rules", "capture_rules.json"), ("capture_llm", "capture_llm.json"),
-                     ("backtest", "backtest.json")):
+        for k, f in (("capture_rules", "capture_rules.json"), ("backtest", "backtest.json"),
+                     *((k, f"{k}.json") for k, _ in MODEL_PARTS)):
             res[k] = _load(out / f) or _load(RESULTS / f)
-        if res.get("capture_llm"):  # reused, not re-measured: say so (and keep its original date)
-            res["capture_llm"]["kept_from_last_run"] = True
+        for k, _ in MODEL_PARTS:
+            if res.get(k):  # reused, not re-measured: say so (and keep its original date)
+                res[k]["kept_from_last_run"] = True
     else:
         print("capture eval, rule parser ...", flush=True)
-        res["capture_rules"] = eval_capture.run(300, 7, False)
+        res["capture_rules"] = eval_capture.run(300, 7, "rules")
         _save(out, "capture_rules.json", res["capture_rules"])
-        if have_llm:
-            print("capture eval, LLM parser (cached) ...", flush=True)
-            res["capture_llm"] = eval_capture.run(300, 7, True)
-            _save(out, "capture_llm.json", res["capture_llm"])
-        else:
-            # --no-llm: no LLM column. No key: keep the last committed column, marked as such.
-            res["capture_llm"] = None if not use_llm else (_load(out / "capture_llm.json")
-                                                          or _load(RESULTS / "capture_llm.json"))
-            if res["capture_llm"]:
-                res["capture_llm"]["kept_from_last_run"] = True
+        store = Store("nim_capture")  # one store: both parsers read the same model answers
+        for k, parser in MODEL_PARTS:
+            if have_llm:
+                print(f"capture eval, {parser} parser (cached) ...", flush=True)
+                res[k] = eval_capture.run(300, 7, parser, store)
+                _save(out, f"{k}.json", res[k])
+            else:
+                # --no-llm: no model columns. No key: keep the last committed column, marked as such.
+                res[k] = None if not use_llm else (_load(out / f"{k}.json") or _load(RESULTS / f"{k}.json"))
+                if res[k]:
+                    res[k]["kept_from_last_run"] = True
         print("backtest, 5 seeds ...", flush=True)
         res["backtest"] = backtest.main(5)
         _save(out, "backtest.json", res["backtest"])
@@ -118,9 +126,16 @@ def _ms(v: float | None) -> str:
     return "not measured" if v is None else f"{v:,.0f} ms"
 
 
-def capture_section(rules: dict, llm_res: dict | None) -> list[str]:
+def capture_section(rules: dict, combined: dict | None, llm_first: dict | None = None,
+                    before: dict | None = None) -> list[str]:
     upi = rules["upi_sales"]
-    cols = ["Rule parser + checksum"] + (["LLM parser + checksum"] if llm_res else [])
+    cols = [("Rule parser", rules)]
+    if combined:
+        cols.append(("**Rules + LLM additions (the app)**", combined))
+    if llm_first:
+        cols.append(("LLM first (the order before 13 Dec), new prompt", llm_first))
+    if before and combined:  # the old column means something only beside a measured one
+        cols.append((f"LLM first, older prompt ({before.get('measured_at', 'date unknown')[:10]})", before))
     rows = [
         ("UPI bills saved automatically, correct", "auto_saved_correct", f"/ {upi}"),
         ("UPI bills saved correct after one owner tap", "saved_after_one_tap", f"/ {upi}"),
@@ -137,35 +152,43 @@ def capture_section(rules: dict, llm_res: dict | None) -> list[str]:
            f"Seed {rules['seed']}: {upi} paid by UPI, {rules['cash_sales']} in cash. Romanised Hindi and English with "
            "filler words, background chatter and 8% of item words with a letter dropped. The sentences are built "
            "from the same names the parsers know, so this measures parsing and the "
-           "checksum, **not speech recognition**.", "",
-           "| | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
+           "checksum, **not speech recognition**. Every column has the amount checksum on, except the row that "
+           "says without.", "",
+           "| | " + " | ".join(c for c, _ in cols) + " |", "|---|" + "---|" * len(cols)]
     for label, k, suffix in rows:
         cells = []
-        for r in [rules] + ([llm_res] if llm_res else []):
+        for _, r in cols:
             if k is None:
                 cells.append(f"{r['cash_confirmed_correct']} / {r['cash_confirmed_wrong']} / "
                              f"{r.get('cash_nothing_heard', 0)}")
             else:
                 cells.append(f"{_n(r.get(k))} {suffix}".strip())
         out.append(f"| {label} | " + " | ".join(cells) + " |")
-    if llm_res:
-        out += ["", f"LLM parser: `{llm_res.get('llm_model')}` on NVIDIA NIM, JSON constrained to catalogue ids. "
-                f"{llm_res.get('llm_answers')} answers; latency p50 {_ms(llm_res.get('llm_latency_ms_p50'))}, "
-                f"p95 {_ms(llm_res.get('llm_latency_ms_p95'))} (measured on the first, uncached run). "
-                f"{llm_res.get('llm_over_production_timeout')} answers took longer than the app's "
-                f"{get_settings().llm_timeout_s:g} s timeout; as in the app, those sales used the rule parser. "
-                f"Fallbacks to the rule parser in the eval itself: {llm_res.get('parser_fallbacks_to_rules')}.", "",
-                "What it shows: the LLM parser often drops the quantity (\"do bournvita\" comes back as 1), so "
-                "the amount doesn't add up and the sale is flagged rather than saved wrong. With the checksum, silent "
-                f"errors stay at {rules['saved_silently_wrong']} (rules) and {llm_res['saved_silently_wrong']} (LLM) "
-                f"of {upi} UPI bills. Cash sales have no amount to check, so a dropped quantity "
-                "there reaches the owner's confirm screen as a wrong bill; the owner must catch it."]
-        if llm_res.get("kept_from_last_run"):
-            out += ["", f"_LLM column kept from the last run with a key ({llm_res.get('measured_at', 'date unknown')}); "
-                    "no NVIDIA_API_KEY this run. It was measured with the parser prompt and code of that date, so "
-                    "later parser changes are not in it._"]
-    else:
-        out += ["", "LLM parser: not run (no NVIDIA_API_KEY). No numbers claimed."]
+    if not combined:
+        return out + ["", "LLM parser: not run (no NVIDIA_API_KEY). No numbers claimed."]
+    out += ["", f"Model: `{combined.get('llm_model')}` on NVIDIA NIM, JSON constrained to catalogue ids. "
+            f"{combined.get('llm_answers')} answers; latency p50 {_ms(combined.get('llm_latency_ms_p50'))}, "
+            f"p95 {_ms(combined.get('llm_latency_ms_p95'))} (measured on the first, uncached call). "
+            f"{combined.get('llm_over_production_timeout')} answers took longer than the app's "
+            f"{get_settings().llm_timeout_s:g} s timeout and count as no answer, as in the app; the model gave no "
+            f"usable answer for {combined.get('model_did_not_answer')} of {combined['n']} conversations. "
+            + ("The two \"LLM first\" and \"rules + LLM\" columns read the same model answers. "
+               if llm_first else "")
+            + f"In the app's parser the model decided {combined.get('lines_decided_by_model')} lines (an item the "
+            "rules missed, or a count the rules didn't hear).", "",
+            "What it shows: the small model often drops a spoken quantity (\"5 lays\" comes back as 1). Since "
+            "13 Dec (task 34a) the app keeps the rule parser's lines and quantities and lets the model only add items "
+            f"the rules missed. With the checksum, bills saved wrong without warning: {rules['saved_silently_wrong']} "
+            f"(rules), {combined['saved_silently_wrong']} (the app)"
+            + (f", {llm_first['saved_silently_wrong']} (LLM first)" if llm_first else "")
+            + f" of {upi} UPI bills. Cash sales have no amount to check, so a wrong quantity there reaches the "
+            "owner's confirm screen as a wrong bill; the owner must catch it."]
+    kept = [c for c, r in cols[1:] if r.get("kept_from_last_run")]
+    if kept:
+        out += ["", f"_Kept from the last run with a key ({combined.get('measured_at', 'date unknown')}): "
+                f"{', '.join(kept)}. No NVIDIA_API_KEY this run; later parser changes are not in them._"]
+    if before and combined:
+        out += ["", "_The older-prompt column is the committed result of that date, not re-run._"]
     return out
 
 
@@ -190,13 +213,13 @@ def script_section(st: dict) -> list[str]:
             b = a["by_language"][lang]
             cells.append(f"{p} {b['saved_auto_correct'] + b['saved_after_taps_correct']}/{b['clips']}")
         out.append(f"- {lang}: " + ", ".join(cells))
-    if "answered_by_llm" in parsers.get("llm", {}):
-        out += ["", f"LLM column: the model answered {parsers['llm']['answered_by_llm']} of {st['lines']} lines; the "
-                "others went past the app's timeout or failed and used the rule parser, as in the app."]
+    if "answered_by_llm" in parsers.get("combined", {}):
+        out += ["", f"`combined` is the app's parser: the rule parser's lines plus what the model adds. The model "
+                f"answered {parsers['combined']['answered_by_llm']} of {st['lines']} lines; on the others it went past "
+                "the app's timeout or failed and the rules worked alone, as in the app."]
     out += ["", "What it shows: on Devanagari lines the rule parser misses names the catalogue doesn't list in that "
-            "word order (\"सर्फ़ बड़ा\" is listed only as \"बड़ा सर्फ़\"); on English lines it misses \"Lay's\" written with "
-            "an apostrophe (the catalogue says \"lays\"). The fix is more names from field notes, not from these lines. "
-            "A correction (\"ek... nahi, do\") is still added up, not replaced."]
+            "word order (\"सर्फ़ बड़ा\" is listed only as \"बड़ा सर्फ़\"). The fix is more names from field notes, not "
+            "from these lines. A correction (\"ek... nahi, do\") is still added up, not replaced."]
     return out
 
 
@@ -289,7 +312,8 @@ def write_report(out: Path, res: dict) -> str:
              ""]
     lines += speech_section(res["speech"]) + [""]
     lines += script_section(res["script_text"]) + [""]
-    lines += capture_section(res["capture_rules"], res.get("capture_llm")) + [""]
+    lines += capture_section(res["capture_rules"], res.get("capture_combined"), res.get("capture_llm_first"),
+                             res.get("capture_before")) + [""]
     lines += backtest_section(res["backtest"]) + [""]
     lines += ["## How to reproduce", "", "See `backend/evals/README.md`. Seeds are fixed; model answers are cached "
               "locally, so a re-run with the same cache gives the same numbers."]
@@ -343,10 +367,10 @@ def dashboard_json(res: dict, meta: dict) -> dict:
            r["saved_auto_correct"] + r["saved_after_taps_correct"], "bills", "team_script_text", st["lines"]),
         _m("script_silent_wrong", "Script lines saved wrong without warning (rule parser)",
            r["saved_silently_wrong_with_checksum"], "bills", "team_script_text", st["lines"]),
-    ] + ([_m("script_saved_correct_llm", "Script lines saved correct (LLM parser)",
-             st["parsers"]["llm"]["saved_auto_correct"] + st["parsers"]["llm"]["saved_after_taps_correct"], "bills",
-             "team_script_text", st["lines"])] if "llm" in st["parsers"] else [])})
-    cr, cl = res["capture_rules"], res.get("capture_llm")
+    ] + ([_m("script_saved_correct_combined", "Script lines saved correct (rules + LLM parser)",
+             st["parsers"]["combined"]["saved_auto_correct"] + st["parsers"]["combined"]["saved_after_taps_correct"],
+             "bills", "team_script_text", st["lines"])] if "combined" in st["parsers"] else [])})
+    cr, cl = res["capture_rules"], res.get("capture_combined")
     cap = [
         _m("capture_silent_wrong_rules", "UPI bills saved wrong without warning, rule parser + checksum",
            cr["saved_silently_wrong"], "bills", "synthetic", cr["upi_sales"]),
@@ -356,11 +380,11 @@ def dashboard_json(res: dict, meta: dict) -> dict:
     ]
     if cl:
         cap += [
-            _m("capture_silent_wrong_llm", "UPI bills saved wrong without warning, LLM parser + checksum",
+            _m("capture_silent_wrong_combined", "UPI bills saved wrong without warning, rules + LLM parser + checksum",
                cl["saved_silently_wrong"], "bills", "synthetic", cl["upi_sales"]),
-            _m("capture_wrong_no_checksum_llm", "UPI bills wrong without the checksum, LLM parser",
+            _m("capture_wrong_no_checksum_combined", "UPI bills wrong without the checksum, rules + LLM parser",
                cl["baseline_no_checksum_wrong_bills_upi"], "bills", "synthetic", cl["upi_sales"]),
-            _m("capture_item_f1_llm", "Item F1, LLM parser", cl["item_f1"], "ratio", "synthetic", cl["n"]),
+            _m("capture_item_f1_combined", "Item F1, rules + LLM parser", cl["item_f1"], "ratio", "synthetic", cl["n"]),
             _m("capture_llm_latency_p50", "LLM parse latency, p50", cl.get("llm_latency_ms_p50"), "ms", "synthetic",
                cl.get("llm_answers")),
             _m("capture_llm_latency_p95", "LLM parse latency, p95", cl.get("llm_latency_ms_p95"), "ms", "synthetic",
@@ -393,7 +417,8 @@ def dashboard_json(res: dict, meta: dict) -> dict:
 def rebuild_json(out: Path) -> None:
     """Re-write evals.json from the results already saved in `out`, keeping its date and commit. Runs nothing: for a
     change in what the dashboard reads, not in what was measured."""
-    res = {k: _load(out / f) for k, f in (("capture_rules", "capture_rules.json"), ("capture_llm", "capture_llm.json"),
+    res = {k: _load(out / f) for k, f in (("capture_rules", "capture_rules.json"),
+                                          ("capture_combined", "capture_combined.json"),
                                           ("script_text", "script_text.json"), ("speech", "speech_results.json"),
                                           ("backtest", "backtest.json"))}
     old = _load(out / "evals.json") or {}
