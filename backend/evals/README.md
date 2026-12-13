@@ -44,7 +44,7 @@ streamed; it is never copied into the repo. `results/` gets aggregates and per-c
 | File | What | Source label |
 |---|---|---|
 | `eval_speech.py` | Team clips through on-device text (if given), Sarvam with keyterms, Sarvam without. Item-word error rate, parser-only and end-to-end item F1, bills saved silently wrong with and without the checksum, taps per sale, latency p50/p95. Split by quiet/noisy and language. Also the parsers on the script text (perfect transcript). | measured on N team-recorded clips; team-written script text |
-| `eval_capture.py` | 300 seeded synthetic conversations; rule parser and LLM parser, each with and without the checksum | synthetic |
+| `eval_capture.py` | 300 seeded synthetic conversations; the rule parser, the app's parser (rules plus what the model adds, since task 34a) and the old model-first parser on the same model answers, each with and without the checksum | synthetic |
 | `backtest.py` | 40 simulated shops, 90 days, 5 seeds; no agent vs the agent with the database agent's memory and expiry rules | synthetic |
 | `report.py` | Runs all of them; writes REPORT.md and evals.json | |
 | `cache.py` | Disk cache for model calls; stores the latency measured on the first, live call | |

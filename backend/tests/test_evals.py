@@ -143,14 +143,14 @@ def test_settle_never_saves_a_wrong_bill_silently():
 
 
 def test_capture_eval_columns_are_comparable():
-    res = eval_capture.run(40, 7, False)
+    res = eval_capture.run(40, 7, "rules")
     assert res["upi_sales"] + res["cash_sales"] == 40
     assert res["saved_silently_wrong"] <= res["baseline_no_checksum_wrong_bills_upi"]
     assert "saved_wrong_after_tap" in res
 
 
 def test_report_says_pending_and_labels_every_metric(tmp_path):
-    res = {"capture_rules": eval_capture.run(30, 7, False), "capture_llm": None,
+    res = {"capture_rules": eval_capture.run(30, 7, "rules"), "capture_combined": None,
            "backtest": json.loads((RESULTS / "backtest.json").read_text()),
            "script_text": eval_speech.script_text_eval(), "speech": eval_speech.pending()}
     text = report.write_report(tmp_path, res)
