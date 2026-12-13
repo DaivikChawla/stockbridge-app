@@ -8,6 +8,8 @@ Writes, in evals/results/:
 - script_text.json: the parsers on the 30 clip-script lines as text (the parser's ceiling, no speech);
 - speech_results.json: the team-recorded clips (or a "pending" note when there are none);
 - backtest.json: the synthetic 40-shop, 90-day, 5-seed backtest;
+- backtest_calibrated.json is not run here (about 30 minutes): `python -m evals.backtest --world calibrated ...`
+  writes it and the report reads it;
 - REPORT.md: the summary, every number labelled with where it came from;
 - evals.json: what the dashboard's Impact and Evals page reads (prompt 29).
 
@@ -17,6 +19,8 @@ Without a key, the last committed result for that part is kept and the report sa
 
 Options:
   --only speech   refresh the speech parts only; keep the committed synthetic results
+  --only backtest rebuild REPORT.md and evals.json from the saved results; runs nothing (after a new
+                  `python -m evals.backtest --world calibrated ...` run)
   --no-llm        skip the LLM parser even with a key
   --offline       never call Sarvam (cached transcripts only)
   --out DIR       write somewhere else (CI smoke run)
@@ -303,6 +307,122 @@ def backtest_section(bt: dict) -> list[str]:
     ]
 
 
+def _lakh(v: float) -> str:
+    if abs(v) >= 1e7:
+        return f"₹{v / 1e7:,.2f} Cr"
+    return f"₹{v / 1e5:,.1f} lakh" if abs(v) >= 1e5 else f"₹{v:,.0f}"
+
+
+def calibrated_section(bt: dict) -> list[str]:
+    """The calibrated distributor backtest (evals/backtest.py, world `calibrated`): per distributor per year."""
+    s, y, w = bt["summary"], bt["summary"]["distributor_year"], bt["params"]
+    b, a = s["baseline"], s["stockbridge"]
+    pr = lambda lo_hi: f"{_lakh(lo_hi[0])} to {_lakh(lo_hi[1])}"  # noqa: E731
+    per_seed = y["expired_pct_of_sales_baseline_per_seed"]
+    dsales = y["sales_value"] - y["sales_value_agent"]
+    runtime = bt.get("runtime_note") or f"{bt['runtime_s'] / 60:.1f} min"
+    lines = [
+        f"### Calibrated distributor backtest: {bt['shops']} shops on {len(bt['routes'])} routes, {bt['days']} days, "
+        f"{bt['seeds']} seeds ({SYN})", "",
+        "The same agent, planner and rules as the backtest above, in a bigger world whose inputs were changed so that, "
+        "**without the agent**, expired stock is about 1.5-3% of the distributor's sales. That target is an industry "
+        "estimate, not a measurement (ShelfLifePro, a vendor, in `docs/research/MARKET.md` section 2: ₹22-45 lakh a "
+        "year for a ₹15 Cr distributor). Only the world's inputs were changed, never the result; the parameters were "
+        "chosen on the no-agent run alone, then the agent was run with them and nothing was tuned after. Each route "
+        f"is its own twin and agent, as in the product (routes of {', '.join(map(str, sorted(set(bt['routes']))))} shops). Sales = units delivered to "
+        "shops on restocks, at the distributor's unit cost; expired stock is valued the same way.", "",
+        f"| Per distributor per year, mean of {bt['seeds']} seeds (range) | No agent | Stockbridge |", "|---|---|---|",
+        f"| Sales to shops (₹ at distributor cost) | {_lakh(y['sales_value'])} ({_lakh(y['sales_per_shop'])} per shop; "
+        f"benchmark {_lakh(y['benchmark_sales_per_shop'])}) | {_lakh(y['sales_value_agent'])} |",
+        f"| Stock expired on shelves (₹ at cost) | {_lakh(y['expired_value_baseline'])} "
+        f"({pr(s['baseline']['range']['expired_value'])}) | **{_lakh(y['expired_value_agent'])}** "
+        f"({pr(s['stockbridge']['range']['expired_value'])}), {y['expired_cut_pct']:+.1f}% |",
+        f"| Expired as % of sales (both on the no-agent sales) | {y['expired_pct_of_sales_baseline']}% "
+        f"(seeds {min(per_seed)}% to {max(per_seed)}%) "
+        f"| {y['expired_pct_of_sales_agent']}% |",
+        f"| Clearance markdown (moved on clearance x (cost - clearance price)) | 0 | {_lakh(y['markdown_value'])} |",
+        f"| **Net saved** (expiry avoided - markdown; shops and distributor together) | | **{_lakh(y['net_saved'])}** "
+        f"({_lakh(y['net_saved_range'][0])} to {_lakh(y['net_saved_range'][1])}) |",
+        f"| Fee ({bt['shops']} shops x ₹150 x 12) | | {_lakh(y['fee'])}: net saved is {y['net_saved_per_fee']}x the fee |",
+        f"| **Without the opening stock** (made up for day 0; the every-year figure): expired, % of sales | "
+        f"{_lakh(y['expired_value_baseline_ex_opening'])}, {y['expired_pct_of_sales_baseline_ex_opening']}% | "
+        f"{_lakh(y['expired_value_agent_ex_opening'])}, {y['expired_cut_pct_ex_opening']:+.1f}%; net saved "
+        f"{_lakh(y['net_saved_ex_opening'])}, {y['net_saved_per_fee_ex_opening']}x the fee |",
+        f"| Moves committed; net saved per move (break-even handling cost) | 0 | {y['moves_per_shop_per_week']} per "
+        f"shop per week; ₹{y['net_saved_per_move']:,.0f} a move |",
+        f"| Stock-outs (shop-item-days with unmet demand) | {y['stockout_days_baseline']:,} | "
+        f"{y['stockout_days_agent']:,} ({s['change']['stockout_days_pct']:+.1f}%) |",
+        f"| Sales lost to stock-outs (₹ at retail) | {_lakh(y['lost_sales_baseline'])} | "
+        f"{_lakh(y['lost_sales_agent'])} ({s['change']['lost_sales_value_pct']:+.1f}%) |",
+        f"| Units moved between shops (take-back / clearance) | 0 | {a['moved_units']:,} "
+        f"({a['takeback_units']:,} / {a['clearance_units']:,}) |",
+        f"| Owner requests answered or timed out (asks cancelled after a holder's no are not counted) | 0 | "
+        f"{a['owner_requests']:,} ({y['owner_requests_per_shop_per_week']} per shop per week; "
+        f"{a['unanswered']:,} unanswered) |",
+        f"| Stock left at the end that the twin expects to expire later (₹ at cost) | "
+        f"{_lakh(b['year_end_at_risk_value'])} | {_lakh(a['year_end_at_risk_value'])} |",
+        f"| Expired stock that came from the opening stock (share) | "
+        f"{100 * b['expired_opening_value'] / max(1, b['expired_value']):.0f}% | "
+        f"{100 * a['expired_opening_value'] / max(1, a['expired_value']):.0f}% |",
+        "", "Expired-stock change per seed: " + ", ".join(f"{x:+.1f}%" for x in s["change"]["expired_value_pct_per_seed"])
+        + f". Runtime: {runtime} with {bt['jobs']} processes "
+        f"({b['shop_items']:,} shop-items per distributor; per seed {a['solves']:,} planner solves, "
+        f"{a['solves_stopped_early']:,} of them stopped on the solver budget with a feasible, not proven best, plan).",
+        "",
+        "**What changed from the backtest above, and why** (all synthetic inputs):", "",
+        "| Input | Above | Here | Why |", "|---|---|---|---|",
+        f"| Shops | 40, one route | {bt['shops']}, routes of at most {w['route_shops']} | a distributor with "
+        "4-6 weekly beats of 25-40 shops (MARKET.md section 1, an estimate) |",
+        f"| Days | 90 | {bt['days']}, after a {w['burn_in']}-day burn-in that is not counted | a year, from a settled "
+        "state rather than made-up opening stock |",
+        f"| SKUs | 17 real items | each real item plus {w['variants'] - 1} synthetic stand-ins of the same price, cost "
+        f"and case size; shelf life x {w['shelf_spread'][0]}-{w['shelf_spread'][1]} | a distributor carries hundreds "
+        "of SKUs and a kirana buys dozens of them |",
+        f"| Share of SKUs a shop stocks | 55% | {round(100 * w['stock_p'])}% | |",
+        f"| Selling rate at a median shop (units a day) | 1.2 fast lines, 0.12-0.5 slow categories | "
+        f"{w['other_rate']} fast lines, {min(w['base_rate'].values())}-{max(w['base_rate'].values())} slow "
+        "categories | demand split across more SKUs |",
+        f"| Spread of selling rates (log-normal sigma) | 0.8 | {w['rate_sigma']} | the long tail of slow SKUs in every "
+        "kirana |",
+        f"| Restock | below 10 days of cover, order 21 days | below {w['reorder_days']:g} days, order "
+        f"{w['cover_days']:g} days | always whole cases |",
+        f"| Shelf life left on arrival | 50-80% | {round(100 * w['fresh'][0])}-{round(100 * w['fresh'][1])}% | stock "
+        "passes a company depot and a distributor godown first |",
+        f"| Demand shifts | day 30 only | days {', '.join(str(d) for d in w['shift_days'])} | demand keeps changing "
+        "through a year |",
+        "",
+        "**Read with care.** This is a simulation. An approved move lands on the receiver's shelf the same day (the "
+        "product delivers it on the next van day, about 2 days later) and no drop fails (ideal execution); owners "
+        "answer as simulated above; handling cost of a move is not counted. Each owner "
+        "request is one lot for one shop, so a busy shop gets many a week; grouping them into one list per van day "
+        f"is not modelled. Moved stock replaces some restocks, so deliveries are {_lakh(dsales)} lower; at the "
+        f"distributor's 3.5-5% margin (MARKET.md) that is {_lakh(dsales * 0.035)} to {_lakh(dsales * 0.05)} of margin "
+        "a year, not netted above. CP-SAT runs here with one worker and a fixed deterministic budget per solve (the product "
+        "uses 8 workers and 1.2 s), so a re-run gives the same numbers. Expiry is "
+        "on kirana shelves only (not in the distributor's godown or van). Who bears the loss varies: in the "
+        "industry reports, distributors take expired stock back from shops and often cannot claim it from the "
+        "brand (MARKET.md section 2). The 1.5-3% target is a vendor claim, so read the result as \"if expiry "
+        "is about this share of sales, the agent cuts it by this much in our simulation\".",
+    ]
+    sens = bt.get("sensitivity")
+    if sens:
+        z = sens["summary"]["distributor_year"]
+        lines += ["", f"**Sensitivity: a low-expiry world** (`--world conservative`, {sens['seeds']} seeds, same "
+                  "shops, days and rules; the first guess in the log below, with the real items' selling rates). "
+                  f"Without the agent {z['expired_pct_of_sales_baseline']}% of sales expires "
+                  f"({_lakh(z['expired_value_baseline'])} a year on {_lakh(z['sales_value'])} of sales); with it "
+                  f"{_lakh(z['expired_value_agent'])} ({z['expired_cut_pct']:+.1f}%). Net saved "
+                  f"{_lakh(z['net_saved'])}, {z['net_saved_per_fee']}x the {_lakh(z['fee'])} fee."]
+    log = bt.get("calibration_log") or []
+    if log:
+        lines += ["", "**Calibration log** (no-agent runs only, one 34-shop route, 365 days, seeds 1-4; re-run with "
+                  "`python -m evals.backtest --calibration-log`; target 1.5-3% of sales and about ₹7.5 lakh per "
+                  "shop-year):", "", "| Inputs tried | Expired, % of sales | Sales per "
+                  "shop-year |", "|---|---|---|"]
+        lines += [f"| {r['change']} | {r['expired_pct']}% | {_lakh(r['sales_per_shop'])} |" for r in log]
+    return lines
+
+
 def write_report(out: Path, res: dict) -> str:
     meta = {"generated_at": dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat(), "git_sha": _git_sha()}
     lines = ["# Stockbridge evals", "",
@@ -315,6 +435,8 @@ def write_report(out: Path, res: dict) -> str:
     lines += capture_section(res["capture_rules"], res.get("capture_combined"), res.get("capture_llm_first"),
                              res.get("capture_before")) + [""]
     lines += backtest_section(res["backtest"]) + [""]
+    if res.get("backtest_calibrated"):
+        lines += calibrated_section(res["backtest_calibrated"]) + [""]
     lines += ["## How to reproduce", "", "See `backend/evals/README.md`. Seeds are fixed; model answers are cached "
               "locally, so a re-run with the same cache gives the same numbers."]
     text = "\n".join(lines) + "\n"
@@ -429,7 +551,7 @@ def rebuild_json(out: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json-only", action="store_true", help="rebuild evals.json from the saved results; run nothing")
-    ap.add_argument("--only", choices=["speech"], default=None)
+    ap.add_argument("--only", choices=["speech", "backtest"], default=None)
     ap.add_argument("--no-llm", action="store_true")
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--out", type=Path, default=RESULTS)
@@ -438,7 +560,19 @@ def main() -> None:
         rebuild_json(a.out)
         print(f"Rebuilt {a.out / 'evals.json'} from the saved results")
         return
-    res = collect(a.out, a.only == "speech", not a.no_llm, a.offline)
+    if a.only == "backtest":  # report only: every part from its saved JSON
+        res = {k: _load(a.out / f) or _load(RESULTS / f) for k, f in (
+            ("capture_rules", "capture_rules.json"), ("script_text", "script_text.json"),
+            ("speech", "speech_results.json"), ("backtest", "backtest.json"), ("capture_before", BEFORE),
+            *((k, f"{k}.json") for k, _ in MODEL_PARTS))}
+    else:
+        res = collect(a.out, a.only == "speech", not a.no_llm, a.offline)
+    res["backtest_calibrated"] = _load(a.out / "backtest_calibrated.json") or _load(RESULTS / "backtest_calibrated.json")
+    if res["backtest_calibrated"]:
+        res["backtest_calibrated"]["calibration_log"] = (_load(a.out / "backtest_calibration_log.json")
+                                                         or _load(RESULTS / "backtest_calibration_log.json"))
+        res["backtest_calibrated"]["sensitivity"] = (_load(a.out / "backtest_conservative.json")
+                                                     or _load(RESULTS / "backtest_conservative.json"))
     write_report(a.out, res)
     print(f"Wrote {a.out / 'REPORT.md'} and {a.out / 'evals.json'}")
 
