@@ -70,6 +70,25 @@ async def test_auto_mode_heard_then_paid_saves_the_bill_and_takes_stock(client, 
     assert counter["lines"] == []  # the payment took both lines
 
 
+async def test_a_spoken_quantity_the_model_dropped_is_kept(client, login, seeded, monkeypatch):
+    """Task 34a, found on the S24: "5 lays ke packet" was saved as 1 because the model's answer came first."""
+    from speech import llm
+
+    reply = {"lines": [{"op": "add", "qty": 1, "candidates": ["lays_10"], "heard": "lays"}]}
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(reply)}}]})
+    monkeypatch.setattr(llm, "transport", httpx.MockTransport(answer))
+    monkeypatch.setattr(llm, "_cfg", lambda: ("test-key", "test-model", "http://nim.test/v1/chat/completions"))
+    h = await login(SHARMA_OWNER)
+    out = await heard(client, h, "5 lays ke packet")
+    assert out["parser"] == "rules" and out["fallback"] is None
+    assert [(ln["qty"], ln["candidates"]) for ln in out["counter"]["lines"]] == [(5, ["lays_10"])]
+    body = (await pay(client, h, 5 * 1000)).json()
+    assert body["status"] == "saved" and body["sale"]["total_paise"] == 5000 and body["sale"]["parser"] == "rules"
+    assert [(ln["item_id"], ln["qty"]) for ln in body["sale"]["lines"]] == [("lays_10", 5)]
+
+
 async def test_two_packs_fit_asks_one_question_then_saves(client, login, seeded):
     h = await login(SHARMA_OWNER)
     await heard(client, h, "ek good day ek surf de do")

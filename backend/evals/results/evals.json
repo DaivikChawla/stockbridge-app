@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-05T10:19:57+00:00",
-  "git_sha": "723387a",
+  "generated_at": "2026-12-13T00:16:30+00:00",
+  "git_sha": "b2c2e7b",
   "sources": {
     "synthetic": "synthetic simulation",
     "team_script_text": "team-written script text, no speech",
@@ -21,7 +21,7 @@
         {
           "key": "script_saved_correct",
           "label": "Script lines saved correct (rule parser)",
-          "value": 21,
+          "value": 23,
           "unit": "bills",
           "source": "team_script_text",
           "n": 30
@@ -35,9 +35,9 @@
           "n": 30
         },
         {
-          "key": "script_saved_correct_llm",
-          "label": "Script lines saved correct (LLM parser)",
-          "value": 22,
+          "key": "script_saved_correct_combined",
+          "label": "Script lines saved correct (rules + LLM parser)",
+          "value": 24,
           "unit": "bills",
           "source": "team_script_text",
           "n": 30
@@ -49,7 +49,7 @@
       "status": "measured",
       "label": "300 synthetic counter conversations",
       "llm_kept_from_last_run": false,
-      "llm_measured_at": "2026-12-05T10:19:49+00:00",
+      "llm_measured_at": "2026-12-13T00:16:22+00:00",
       "metrics": [
         {
           "key": "capture_silent_wrong_rules",
@@ -70,31 +70,31 @@
         {
           "key": "capture_item_f1_rules",
           "label": "Item F1, rule parser",
-          "value": 0.941,
+          "value": 0.94,
           "unit": "ratio",
           "source": "synthetic",
           "n": 300
         },
         {
-          "key": "capture_silent_wrong_llm",
-          "label": "UPI bills saved wrong without warning, LLM parser + checksum",
-          "value": 2,
+          "key": "capture_silent_wrong_combined",
+          "label": "UPI bills saved wrong without warning, rules + LLM parser + checksum",
+          "value": 0,
           "unit": "bills",
           "source": "synthetic",
           "n": 224
         },
         {
-          "key": "capture_wrong_no_checksum_llm",
-          "label": "UPI bills wrong without the checksum, LLM parser",
-          "value": 101,
+          "key": "capture_wrong_no_checksum_combined",
+          "label": "UPI bills wrong without the checksum, rules + LLM parser",
+          "value": 51,
           "unit": "bills",
           "source": "synthetic",
           "n": 224
         },
         {
-          "key": "capture_item_f1_llm",
-          "label": "Item F1, LLM parser",
-          "value": 0.79,
+          "key": "capture_item_f1_combined",
+          "label": "Item F1, rules + LLM parser",
+          "value": 0.95,
           "unit": "ratio",
           "source": "synthetic",
           "n": 300
@@ -102,7 +102,7 @@
         {
           "key": "capture_llm_latency_p50",
           "label": "LLM parse latency, p50",
-          "value": 1618.1,
+          "value": 2043.2,
           "unit": "ms",
           "source": "synthetic",
           "n": 300
@@ -110,7 +110,7 @@
         {
           "key": "capture_llm_latency_p95",
           "label": "LLM parse latency, p95",
-          "value": 2538.8,
+          "value": 3363.8,
           "unit": "ms",
           "source": "synthetic",
           "n": 300

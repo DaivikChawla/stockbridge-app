@@ -5,18 +5,18 @@
   "parsers": {
     "rules": {
       "clips": 30,
-      "parser_only_precision": 0.926,
-      "parser_only_recall": 0.83,
-      "parser_only_f1": 0.876,
+      "parser_only_precision": 0.931,
+      "parser_only_recall": 0.887,
+      "parser_only_f1": 0.908,
       "item_precision": 1.0,
-      "item_recall": 0.67,
-      "item_f1": 0.802,
-      "saved_auto_correct": 21,
+      "item_recall": 0.764,
+      "item_f1": 0.866,
+      "saved_auto_correct": 23,
       "saved_after_taps_correct": 0,
       "saved_silently_wrong_with_checksum": 0,
       "saved_wrong_after_taps": 0,
-      "flagged_for_owner": 9,
-      "wrong_without_checksum": 9,
+      "flagged_for_owner": 7,
+      "wrong_without_checksum": 7,
       "empty_parse": 1,
       "taps_per_saved_sale": 0.0,
       "stt_completed": 0,
@@ -33,11 +33,11 @@
         },
         "English": {
           "clips": 8,
-          "item_f1": 0.649,
-          "saved_auto_correct": 5,
+          "item_f1": 0.936,
+          "saved_auto_correct": 7,
           "saved_after_taps_correct": 0,
           "saved_silently_wrong_with_checksum": 0,
-          "flagged_for_owner": 3
+          "flagged_for_owner": 1
         },
         "Hindi-English mix": {
           "clips": 10,
@@ -49,52 +49,52 @@
         }
       }
     },
-    "llm": {
+    "combined": {
       "clips": 30,
-      "parser_only_precision": 0.956,
-      "parser_only_recall": 0.821,
-      "parser_only_f1": 0.883,
+      "parser_only_precision": 0.931,
+      "parser_only_recall": 0.896,
+      "parser_only_f1": 0.913,
       "item_precision": 1.0,
-      "item_recall": 0.67,
-      "item_f1": 0.802,
-      "saved_auto_correct": 22,
-      "saved_after_taps_correct": 0,
+      "item_recall": 0.792,
+      "item_f1": 0.884,
+      "saved_auto_correct": 23,
+      "saved_after_taps_correct": 1,
       "saved_silently_wrong_with_checksum": 0,
       "saved_wrong_after_taps": 0,
-      "flagged_for_owner": 8,
-      "wrong_without_checksum": 8,
-      "empty_parse": 0,
-      "taps_per_saved_sale": 0.0,
+      "flagged_for_owner": 6,
+      "wrong_without_checksum": 7,
+      "empty_parse": 1,
+      "taps_per_saved_sale": 0.04,
       "stt_completed": 0,
-      "parse_latency_ms_p50": 1804.2,
+      "parse_latency_ms_p50": 1951.2,
       "parse_latency_ms_p95": 2000.0,
       "by_language": {
         "Hindi": {
           "clips": 12,
-          "item_f1": 0.812,
-          "saved_auto_correct": 9,
-          "saved_after_taps_correct": 0,
+          "item_f1": 0.698,
+          "saved_auto_correct": 6,
+          "saved_after_taps_correct": 1,
           "saved_silently_wrong_with_checksum": 0,
-          "flagged_for_owner": 3
+          "flagged_for_owner": 5
         },
         "English": {
           "clips": 8,
-          "item_f1": 0.81,
-          "saved_auto_correct": 6,
-          "saved_after_taps_correct": 0,
-          "saved_silently_wrong_with_checksum": 0,
-          "flagged_for_owner": 2
-        },
-        "Hindi-English mix": {
-          "clips": 10,
-          "item_f1": 0.788,
+          "item_f1": 0.936,
           "saved_auto_correct": 7,
           "saved_after_taps_correct": 0,
           "saved_silently_wrong_with_checksum": 0,
-          "flagged_for_owner": 3
+          "flagged_for_owner": 1
+        },
+        "Hindi-English mix": {
+          "clips": 10,
+          "item_f1": 1.0,
+          "saved_auto_correct": 10,
+          "saved_after_taps_correct": 0,
+          "saved_silently_wrong_with_checksum": 0,
+          "flagged_for_owner": 0
         }
       },
-      "answered_by_llm": 22
+      "answered_by_llm": 16
     }
   }
 }

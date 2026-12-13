@@ -143,14 +143,43 @@ def test_settle_never_saves_a_wrong_bill_silently():
 
 
 def test_capture_eval_columns_are_comparable():
-    res = eval_capture.run(40, 7, False)
+    res = eval_capture.run(40, 7, "rules")
     assert res["upi_sales"] + res["cash_sales"] == 40
     assert res["saved_silently_wrong"] <= res["baseline_no_checksum_wrong_bills_upi"]
     assert "saved_wrong_after_tap" in res
 
 
+def test_combined_and_llm_first_read_the_same_answers(tmp_path, monkeypatch):
+    """The model drops every count; the app's parser keeps the rules' counts, the old one doesn't."""
+    from evals.cache import Store
+    from speech import llm
+
+    calls: list[str] = []
+
+    def fake(system, user, **kw):  # noqa: ANN001, ANN202
+        calls.append(user)
+        return None if len(calls) % 5 == 0 else {"lines": []}  # every fifth call fails
+
+    monkeypatch.setattr(llm, "chat_json", fake)
+    monkeypatch.setattr(llm, "available", lambda: True)
+    store = Store("t", tmp_path)
+    combined = eval_capture.run(30, 7, "combined", store)
+    first_calls = len(calls)
+    old = eval_capture.run(30, 7, "llm_first", store)
+    assert len(calls) == first_calls  # answers and failures replayed, never asked again
+    assert combined["model_did_not_answer"] == old["model_did_not_answer"] > 0
+    rules = eval_capture.run(30, 7, "rules")
+    assert combined["auto_saved_correct"] == rules["auto_saved_correct"]  # "no items" from the model adds nothing
+
+
+def test_older_column_is_left_out_without_a_measured_one():
+    rules = eval_capture.run(20, 7, "rules")
+    text = "\n".join(report.capture_section(rules, None, None, {**rules, "measured_at": "2026-12-05"}))
+    assert "older prompt" not in text and "LLM parser: not run" in text
+
+
 def test_report_says_pending_and_labels_every_metric(tmp_path):
-    res = {"capture_rules": eval_capture.run(30, 7, False), "capture_llm": None,
+    res = {"capture_rules": eval_capture.run(30, 7, "rules"), "capture_combined": None,
            "backtest": json.loads((RESULTS / "backtest.json").read_text()),
            "script_text": eval_speech.script_text_eval(), "speech": eval_speech.pending()}
     text = report.write_report(tmp_path, res)
