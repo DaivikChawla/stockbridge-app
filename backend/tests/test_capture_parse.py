@@ -500,3 +500,39 @@ def test_a_count_said_before_the_item_is_never_the_models(fake_llm):
     fake_llm(_model((M_IDS, 4)))
     lines, _ = capture.parse("three Maggi, sorry four", catalogue=CAT)
     assert got(lines)[tuple(M_IDS)] == 3
+
+
+def test_one_second_is_a_wait_and_rs_10_is_a_price_not_counts_for_the_model(fake_llm):
+    fake_llm(_model((M_IDS, 1)))
+    lines, _ = capture.parse("Maggi four please, one second", catalogue=CAT)
+    assert got(lines) == {tuple(M_IDS): 4}
+    fake_llm(_model((["lays_10"], 10)))
+    lines, _ = capture.parse("Rs 10 Lays", catalogue=CAT)
+    assert got(lines) == {("lays_10",): 1}
+
+
+def test_de_do_is_give_not_two(fake_llm):
+    fake_llm(_model((["parle_g_10"], 1), (["lays_10"], 2)))
+    lines, _ = capture.parse("ek parleji fir chips de do", catalogue=CAT)
+    assert got(lines).get(("lays_10",)) == 1
+
+
+def test_a_model_line_with_no_name_is_dropped(fake_llm):
+    fake_llm({"lines": [{"op": "add", "qty": 1, "candidates": ["lays_10"], "heard": "one packets"},
+                        {"op": "add", "qty": 1, "candidates": ["goodday_10"], "heard": "one second"}]})
+    lines, _ = capture.parse("give me Surf times 3, one packets, one second", catalogue=CAT)
+    assert set(got(lines)) == {("surf_10", "surf_20")}
+
+
+def test_a_changed_count_does_not_free_it_for_the_next_line(fake_llm):
+    # Rules: Maggi 3 (after), Parle-G 4 (after). The model moves Maggi to 4 is blocked (Parle-G's), and Parle-G to 3
+    # is blocked (Maggi's, as said), whatever order they are checked in.
+    fake_llm(_model((M_IDS, 4), (P_IDS, 3)))
+    lines, _ = capture.parse("Maggi three, Parle-G four", catalogue=CAT)
+    assert got(lines) == {tuple(M_IDS): 3, tuple(P_IDS): 4}
+
+
+@pytest.mark.parametrize("words, ids", [("surf 1 chhota", ("surf_10",)), ("ek chhota surf", ("surf_10",)),
+                                        ("do bada maggi", ("maggi_56",)), ("maggi 2 bada", ("maggi_56",))])
+def test_a_size_word_before_the_item_or_after_its_count_picks_the_pack(words, ids):
+    assert set(got(capture.rule_parse(words, CAT))) == {ids}

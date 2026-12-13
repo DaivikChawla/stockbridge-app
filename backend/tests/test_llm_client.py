@@ -78,3 +78,12 @@ def test_a_late_model_answer_leaves_the_rules_lines(nim):
     llm.transport = httpx.MockTransport(handler)
     lines, who, answered = capture.parse_answered("a couple of Maggi", llm_timeout=0.01)
     assert not answered and who == "rules" and [ln.qty for ln in lines] == [2]
+
+
+def test_an_unrelated_400_about_thinking_is_not_retried(nim):
+    def handler(req: httpx.Request) -> httpx.Response:
+        nim.append(json.loads(req.content))
+        return httpx.Response(400, text='{"detail": "thinking token budget exceeded"}')
+
+    llm.transport = httpx.MockTransport(handler)
+    assert llm.chat_json("s", "u") is None and len(nim) == 1

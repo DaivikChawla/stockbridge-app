@@ -112,46 +112,47 @@ async def parse_text(text: str, cat: Catalogue, use_llm: bool = True) -> Parsed:
     return Parsed(lines, parser, "rules" if want_llm and not answered else None, ms)
 
 
-# Parses still running, per shop. One process serves the API (backend/Dockerfile: --workers 1), so memory is enough.
-_parsing: dict[uuid.UUID, int] = {}
-_idle: dict[uuid.UUID, asyncio.Event] = {}
+# Parses still running, per shop: when each started (its words' heard_at) and an event set when its lines are
+# written. One process serves the API (backend/Dockerfile: --workers 1), so memory is enough.
+_parsing: dict[uuid.UUID, dict[int, tuple[datetime, asyncio.Event]]] = {}
+PARSE_WAIT_MAX = 15.0  # seconds; the wait is the model's timeout plus 2 s, never more than this
 
 
 class parsing:
-    """Marks a shop's words as being parsed (the model may take up to LLM_TIMEOUT_S), until their lines are written."""
+    """Marks a shop's words, heard at `started`, as being parsed (the model may take up to LLM_TIMEOUT_S), until
+    their lines are written or the parse fails."""
 
-    def __init__(self, shop_id: uuid.UUID) -> None:
-        self.shop_id = shop_id
+    def __init__(self, shop_id: uuid.UUID, started: datetime) -> None:
+        self.shop_id, self.started, self.done = shop_id, started, asyncio.Event()
 
     async def __aenter__(self) -> None:
-        _parsing[self.shop_id] = _parsing.get(self.shop_id, 0) + 1
-        _idle.setdefault(self.shop_id, asyncio.Event()).clear()
+        _parsing.setdefault(self.shop_id, {})[id(self)] = (self.started, self.done)
 
     async def __aexit__(self, *exc: object) -> None:
-        left = _parsing.get(self.shop_id, 1) - 1
-        if left > 0:
-            _parsing[self.shop_id] = left
-            return
-        _parsing.pop(self.shop_id, None)
-        ev = _idle.pop(self.shop_id, None)
-        if ev is not None:
-            ev.set()
+        running = _parsing.get(self.shop_id, {})
+        running.pop(id(self), None)
+        if not running:
+            _parsing.pop(self.shop_id, None)
+        self.done.set()
 
 
-def parse_running(shop_id: uuid.UUID) -> bool:
-    return shop_id in _parsing
+def parse_running(shop_id: uuid.UUID, before: datetime | None = None) -> bool:
+    """Words of this shop heard before `before` (any, when None) are still being parsed."""
+    return any(before is None or st <= before for st, _ in _parsing.get(shop_id, {}).values())
 
 
-async def wait_for_parses(shop_id: uuid.UUID) -> float:
-    """A payment that arrives while the shop's words are still being parsed waits for their lines (at most the model's
-    timeout plus a little for the write), so it is checked against what was said, not only the rules' early lines.
-    Returns the seconds waited."""
-    ev = _idle.get(shop_id)
-    if ev is None:
+async def wait_for_parses(shop_id: uuid.UUID, arrived: datetime) -> float:
+    """A payment that arrived while words said before it were still being parsed waits for their lines (at most the
+    model's timeout plus 2 s for the write), so it is checked against what was said, not only the rules' early
+    lines. Words that started after the payment are not waited for: they are the next customer's. Returns the
+    seconds waited."""
+    events = [ev for st, ev in _parsing.get(shop_id, {}).values() if st <= arrived]
+    if not events:
         return 0.0
     t = time.perf_counter()
     try:
-        await asyncio.wait_for(ev.wait(), get_settings().llm_timeout_s + 2.0)
+        await asyncio.wait_for(asyncio.gather(*(ev.wait() for ev in events)),
+                               min(get_settings().llm_timeout_s + 2.0, PARSE_WAIT_MAX))
     except TimeoutError:
         log.warning("payment stopped waiting for a parse on shop %s", shop_id)
     return time.perf_counter() - t
@@ -404,12 +405,13 @@ async def neighbours(session: AsyncSession, pay: PaymentEvent) -> tuple[datetime
     return prev, nxt
 
 
-async def payment_pool(session: AsyncSession, pay: PaymentEvent, *, sale_id: uuid.UUID | None = None
-                       ) -> list[CounterLine]:
+async def payment_pool(session: AsyncSession, pay: PaymentEvent, *, sale_id: uuid.UUID | None = None,
+                       upto: datetime | None = None) -> list[CounterLine]:
     """The lines a payment's bill may use (task 36): heard from POOL_BEFORE before it, but after the previous payment
     (those were that customer's words), to LATE_WINDOW after it, but before the next payment (those are the next
     customer's). Not on another bill; the lines this payment's own flagged bill holds (`sale_id`) count. The newest
-    MAX_POOL, oldest first, locked (writers run under the route lock)."""
+    MAX_POOL, oldest first, locked (writers run under the route lock). `upto`: only lines heard by then (a new
+    payment's first check: words that began after it arrived are the next customer's until proven otherwise)."""
     prev, nxt = await neighbours(session, pay)
     free = col(CounterLine.sale_id).is_(None)
     q = select(CounterLine).where(CounterLine.shop_id == pay.shop_id,
@@ -420,14 +422,16 @@ async def payment_pool(session: AsyncSession, pay: PaymentEvent, *, sale_id: uui
         q = q.where(CounterLine.heard_at > prev)
     if nxt is not None:
         q = q.where(CounterLine.heard_at < nxt)
+    if upto is not None:
+        q = q.where(CounterLine.heard_at <= upto)
     q = q.order_by(col(CounterLine.heard_at).desc(), col(CounterLine.position).desc()).limit(MAX_POOL)
     return list(reversed((await session.exec(q.with_for_update())).all()))
 
 
-async def fit(session: AsyncSession, pay: PaymentEvent, cat: Catalogue, *, sale_id: uuid.UUID | None = None
-              ) -> tuple[list[CounterLine], checksum.Result] | None:
+async def fit(session: AsyncSession, pay: PaymentEvent, cat: Catalogue, *, sale_id: uuid.UUID | None = None,
+              upto: datetime | None = None) -> tuple[list[CounterLine], checksum.Result] | None:
     """The checksum for a payment over its pool. None when nothing was heard."""
-    rows = await payment_pool(session, pay, sale_id=sale_id)
+    rows = await payment_pool(session, pay, sale_id=sale_id, upto=upto)
     if not rows:
         return None
     return rows, checksum.reconcile_pool(as_lines(rows), pay.amount_paise, catalogue=cat)
@@ -578,7 +582,7 @@ async def bill_new_payment(p: Principal, shop: Shop, route: Route, pay: PaymentE
     the earlier bill is read again without them.
     """
     session = p.session
-    got = await fit(session, pay, cat)
+    got = await fit(session, pay, cat, upto=pay.created_at)
     if got is not None and got[1].status in ("match", "ask"):
         sale = payment_sale(p, shop, pay)
         return sale, await bill_payment(session, route, sale, pay, *got)

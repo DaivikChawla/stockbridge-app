@@ -701,39 +701,109 @@ async def test_manual_takes_over_a_late_question_nobody_answered(client, login, 
     assert r.status_code == 201 and r.json()["id"] == asked["id"] and r.json()["status"] == "saved"
 
 
+def _gated_parse(monkeypatch, fail: bool = False):
+    """parse_text that holds until the test opens the gate; `entered` is set once the parse runs."""
+    from app import capture_flow as cf
+
+    real, gate, entered = cf.parse_text, asyncio.Event(), asyncio.Event()
+
+    async def held(text, cat, use_llm=True):
+        entered.set()
+        await gate.wait()
+        if fail:
+            raise RuntimeError("parser crashed")
+        return await real(text, cat, use_llm)
+
+    monkeypatch.setattr(cf, "parse_text", held)
+    return gate, entered
+
+
+def _payment_waiting(monkeypatch):
+    """Set once a payment is blocked waiting for a parse."""
+    from app import capture_flow as cf
+
+    real, waiting = cf.wait_for_parses, asyncio.Event()
+
+    async def spy(shop_id, arrived):
+        waiting.set()
+        return await real(shop_id, arrived)
+
+    monkeypatch.setattr(cf, "wait_for_parses", spy)
+    return waiting
+
+
 async def test_a_payment_during_a_slow_parse_waits_for_its_words(client, login, seeded, monkeypatch):
     """The model may take up to LLM_TIMEOUT_S. A payment that arrives meanwhile is billed with those words, not on the
     rules' lines alone and not left waiting (Daivik, 14 Dec: accuracy over speed)."""
     from app import capture_flow as cf
 
-    real = cf.parse_text
-    started = asyncio.Event()
-
-    async def slow(text, cat, use_llm=True):
-        started.set()
-        await asyncio.sleep(0.6)
-        return await real(text, cat, use_llm)
-
-    monkeypatch.setattr(cf, "parse_text", slow)
+    gate, entered = _gated_parse(monkeypatch)
+    waiting = _payment_waiting(monkeypatch)
     h = await login(SHARMA_OWNER)
     words = asyncio.create_task(heard(client, h, "ek tata namak"))
-    await started.wait()
-    assert cf.parse_running(uuid.UUID(str(SHARMA)))
-    body = (await pay(client, h, 2800)).json()
+    await entered.wait()
+    payment = asyncio.create_task(pay(client, h, 2800))
+    await waiting.wait()  # the payment is blocked on the parse
+    assert not payment.done()
+    gate.set()
+    body = (await payment).json()
     await words
     assert body["status"] == "saved" and body["sale"]["paid_paise"] == 2800
     assert not cf.parse_running(uuid.UUID(str(SHARMA)))
 
 
-async def test_a_failed_parse_does_not_hold_the_next_payment(client, login, seeded, monkeypatch):
+async def test_a_failed_parse_releases_a_waiting_payment(client, login, seeded, monkeypatch):
     from app import capture_flow as cf
 
-    async def broken(text, cat, use_llm=True):
-        raise RuntimeError("parser crashed")
-
-    monkeypatch.setattr(cf, "parse_text", broken)
+    gate, entered = _gated_parse(monkeypatch, fail=True)
+    waiting = _payment_waiting(monkeypatch)
     h = await login(SHARMA_OWNER)
-    with pytest.raises(RuntimeError):
-        await client.post(f"/v1/counter/{SHARMA}/heard", headers=h, json={"text": "ek lays", "utterance_id": "x1"})
+
+    async def say() -> None:
+        with pytest.raises(RuntimeError):
+            await client.post(f"/v1/counter/{SHARMA}/heard", headers=h, json={"text": "ek lays", "utterance_id": "x1"})
+
+    words = asyncio.create_task(say())
+    await entered.wait()
+    payment = asyncio.create_task(pay(client, h, 1000))
+    await waiting.wait()
+    gate.set()
+    await words
+    assert (await asyncio.wait_for(payment, 5)).json()["status"] == "waiting"
     assert not cf.parse_running(uuid.UUID(str(SHARMA)))
-    assert (await pay(client, h, 1000)).json()["status"] == "waiting"
+
+
+async def test_a_payment_stops_waiting_at_the_deadline(client, login, seeded, monkeypatch):
+    from app import capture_flow as cf
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "llm_timeout_s", -1.8)  # a 0.2 s wait
+    gate, entered = _gated_parse(monkeypatch)
+    h = await login(SHARMA_OWNER)
+    words = asyncio.create_task(heard(client, h, "ek tata namak"))
+    await entered.wait()
+    body = (await asyncio.wait_for(pay(client, h, 2800), 5)).json()
+    assert body["status"] == "waiting"  # billed without the late words; they close it when they land
+    gate.set()
+    out = await words
+    assert out["sale"]["status"] == "saved" and out["sale"]["paid_paise"] == 2800
+    assert cf.PARSE_WAIT_MAX <= 15
+
+
+async def test_words_that_began_after_the_payment_are_not_waited_for_or_billed(client, login, seeded, monkeypatch):
+    """Codex's case: a Rs 20 Surf payment must not take a Rs 10 Lay's the next customer began after it arrived."""
+    from app import capture_flow as cf
+    from app.api import counter as api
+
+    shop = uuid.UUID(str(SHARMA))
+    async with cf.parsing(shop, datetime.now(UTC)):
+        assert await cf.wait_for_parses(shop, datetime.now(UTC) - timedelta(seconds=1)) == 0.0
+        assert not cf.parse_running(shop, datetime.now(UTC) - timedelta(seconds=1))
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "ek surf")
+    later = datetime.now(UTC) + timedelta(seconds=3)
+    monkeypatch.setattr(api, "utcnow", lambda: later)
+    await heard(client, h, "ek lays")  # began after the payment below arrived
+    monkeypatch.setattr(api, "utcnow", lambda: datetime.now(UTC))
+    body = (await pay(client, h, 2000)).json()
+    assert body["status"] == "saved" and [ln["item_id"] for ln in body["sale"]["lines"]] == ["surf_20"]

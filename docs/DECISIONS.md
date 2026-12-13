@@ -725,3 +725,21 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 **Consequences.**
 - The Android counter still uses 30 s (`CounterRules.WORDS_AFTER_PAYMENT_MS` and the "next 30 seconds" strings). It should follow 90 s (task 35's area).
 - A payment that hears nothing and is the last of the day stays `waiting` until the next payment arrives. The phone already shows it as "nothing heard, use Manual".
+
+## ADR-044: The counter parser waits for the bigger NIM model; accuracy over speed (task 36)
+**Status.** Decided on 14 Dec 2026: the model from the coordinator's measured comparison, the 4 s timeout by Daivik ("accuracy over speed; fine waiting 3 to 4 s, no wrong bills or quantities"). **Amends** the p14 model choice and ADR-043 (a payment's first check).
+
+**Context.** The old default, `nvidia/nemotron-3.5-bolt-e4b`, answers HTTP 400 "DEGRADED function cannot be invoked" since the evening of 13 Dec, so the live server parsed with rules only. The larger `nvidia/nemotron-3.5-super-vl-120b-a12b` is a reasoning model: without `enable_thinking: false` it spends its token budget thinking and returns no content.
+
+**Decision.**
+1. Default `STOCKBRIDGE_MODEL` is `nvidia/nemotron-3.5-super-vl-120b-a12b`. Every NIM call sends `chat_template_kwargs: {enable_thinking: false}` (`LLM_THINKING_OFF`, on by default); a model that answers 400 naming that field is asked once more without it, inside the same deadline.
+2. `LLM_TIMEOUT_S` is 4.0 s (was 2.0). Late or failed: the rule parser's lines, as before.
+3. A UPI payment that arrives while words heard before it are still being parsed waits for their lines (at most the timeout plus 2 s, never over 15 s), so it is checked against what the model read. Words that began after the payment arrived are not waited for and are not in its first check. Kept in memory: the API runs one worker (`backend/Dockerfile`).
+4. Rules stay first. The model may give a count only if that count was said (whole number spans, not "Rs 10", "one second" or "de do"), never a count the rules gave another item, and may correct a count the rules tied after the item ("Maggi three, sorry four"). A line only the model found needs a word that could name something ("one packets" is dropped).
+
+**Evidence** (synthetic, 300 seeded conversations, `backend/evals/results/REPORT.md`, measured 14 Dec at the 4 s deadline): UPI bills saved correct 216 of 224 (rules alone 206), wrong without warning 0 (rules 0), flagged for the owner 8 (rules 18); without the checksum 46 would be wrong; English only 224 of 232 correct, 0 wrong without warning, 8 flagged. Model latency p50 1.1 s, p95 1.9 s from Daivik's Mac; none over 4 s.
+
+**Consequences.**
+- A sale can take up to about 6 s to bill when the model is slow; the phone's "Waiting" state already covers that.
+- If the API ever runs more than one worker, the wait in point 3 must move to the database (a row per parse in flight).
+

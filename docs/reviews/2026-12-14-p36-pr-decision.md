@@ -31,3 +31,16 @@ at plan time (a tool permission), so it was not asked again.
   add a tap to the demo's pay-first story. A match after 30 s now asks.
   Reclaim then "no": the lines stay on the rejected bill, which the owner fixes in Bills, and the earlier payment
   keeps its empty flagged bill. Both bills need the owner anyway.
+
+## Round 2 (14 Dec): model switch, 4 s timeout, payments wait for a parse
+
+Codex review of the later diff: `docs/reviews/2026-12-14-p36-pr-codex-2.md`. All six findings taken.
+
+| Finding | Decision |
+|---|---|
+| P1 a waiting payment could take words the next customer began after it arrived | Fixed. The payment's time is its arrival; it waits only for parses that began before it, and its first check uses only lines heard by then (`payment_pool(upto=)`). Test with Codex's Surf / Lay's case; it fails without the cap. |
+| P2 the 400 retry could outlast the payment's wait | Fixed. One deadline for both tries; the wait is the timeout plus 2 s, capped at 15 s. |
+| P2 the model's count from "one second", "Rs 10", or a count another line freed | Fixed. Whole number spans, "one second" / "ek minute" and "de do" are not counts, other lines' counts are read before any change. Tests for each. |
+| P3 a stale answer could settle a Manual replacement | Taken as low risk: takeover needs zero taps on the question, and the phone sends `version`. Left as is, noted for the Android follow-up. |
+| P3 an unrelated 400 mentioning "thinking" was retried | Fixed: only a 400 naming `chat_template_kwargs` or `enable_thinking`. Test added. |
+| P3 sleep-based concurrency tests | Fixed: barriers (the parse holds until the payment is seen waiting), plus failure and deadline cases. |

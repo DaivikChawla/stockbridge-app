@@ -17,7 +17,7 @@ Parsers:
 - "llm_first": the app before task 34a, the model's lines when it answers, the rules only when it does not. Kept as
   the comparison, on the same model answers.
 LLM answers are cached on disk (`evals/cache.py`), so only the first run calls the API. An answer that took longer
-than the production timeout (`LLM_TIMEOUT_S`, 2 s) counts as no answer, as in the app.
+than the production timeout (`LLM_TIMEOUT_S`, 4 s since task 36) counts as no answer, as in the app.
 
 Scope: the 18-item seed catalogue and `checksum.reconcile` (one utterance per sale), kept so the numbers stay
 comparable across prompts. `eval_speech.py` uses the full 44-item catalogue and the production `reconcile_pool`.
@@ -145,7 +145,7 @@ LAST: dict = {"ms": None, "late": False}
 def cached_llm(store: Store, timings: list[float]) -> Iterator[None]:
     """Route the parser's model calls through the disk cache and record each call's latency.
 
-    Production semantics: an answer that took longer than `LLM_TIMEOUT_S` (2 s) when it was first fetched counts
+    Production semantics: an answer that took longer than `LLM_TIMEOUT_S` (4 s since task 36) when it was first fetched counts
     as no answer, so the parser falls back to rules, as the app would. The eval itself waits up to 12 s for the
     answer so it can say how many were late.
     """

@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-13T00:16:30+00:00",
-  "git_sha": "b2c2e7b",
+  "generated_at": "2026-12-13T19:27:28+00:00",
+  "git_sha": "06edafe",
   "sources": {
     "synthetic": "synthetic simulation",
     "team_script_text": "team-written script text, no speech",
@@ -49,12 +49,12 @@
       "status": "measured",
       "label": "300 synthetic counter conversations",
       "llm_kept_from_last_run": false,
-      "llm_measured_at": "2026-12-13T00:16:22+00:00",
+      "llm_measured_at": "2026-12-13T19:27:20+00:00",
       "metrics": [
         {
           "key": "capture_silent_wrong_rules",
           "label": "UPI bills saved wrong without warning, rule parser + checksum",
-          "value": 1,
+          "value": 0,
           "unit": "bills",
           "source": "synthetic",
           "n": 224
@@ -62,7 +62,7 @@
         {
           "key": "capture_wrong_no_checksum_rules",
           "label": "UPI bills wrong without the checksum, rule parser",
-          "value": 53,
+          "value": 50,
           "unit": "bills",
           "source": "synthetic",
           "n": 224
@@ -70,7 +70,7 @@
         {
           "key": "capture_item_f1_rules",
           "label": "Item F1, rule parser",
-          "value": 0.94,
+          "value": 0.949,
           "unit": "ratio",
           "source": "synthetic",
           "n": 300
@@ -86,7 +86,7 @@
         {
           "key": "capture_wrong_no_checksum_combined",
           "label": "UPI bills wrong without the checksum, rules + LLM parser",
-          "value": 51,
+          "value": 46,
           "unit": "bills",
           "source": "synthetic",
           "n": 224
@@ -94,7 +94,7 @@
         {
           "key": "capture_item_f1_combined",
           "label": "Item F1, rules + LLM parser",
-          "value": 0.95,
+          "value": 0.982,
           "unit": "ratio",
           "source": "synthetic",
           "n": 300
@@ -102,7 +102,7 @@
         {
           "key": "capture_llm_latency_p50",
           "label": "LLM parse latency, p50",
-          "value": 2043.2,
+          "value": 1116.2,
           "unit": "ms",
           "source": "synthetic",
           "n": 300
@@ -110,7 +110,7 @@
         {
           "key": "capture_llm_latency_p95",
           "label": "LLM parse latency, p95",
-          "value": 3363.8,
+          "value": 1930.7,
           "unit": "ms",
           "source": "synthetic",
           "n": 300

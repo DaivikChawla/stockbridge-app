@@ -180,9 +180,10 @@ def capture_section(rules: dict, combined: dict | None, llm_first: dict | None =
                if llm_first else "")
             + f"In the app's parser the model decided {combined.get('lines_decided_by_model')} lines (an item the "
             "rules missed, or a count the rules didn't hear).", "",
-            "What it shows: the small model often drops a spoken quantity (\"5 lays\" comes back as 1). Since "
-            "13 Dec (task 34a) the app keeps the rule parser's lines and quantities and lets the model only add items "
-            f"the rules missed. With the checksum, bills saved wrong without warning: {rules['saved_silently_wrong']} "
+            "What it shows: the rule parser decides first. Since 13 Dec (task 34a) the app keeps its lines and "
+            "quantities and lets the model add items the rules missed; since 14 Dec (task 36) the model may also give "
+            "a count the rules could not tie to an item, or correct one said after the item, but only a count the "
+            f"customer said and never another item's. With the checksum, bills saved wrong without warning: {rules['saved_silently_wrong']} "
             f"(rules), {combined['saved_silently_wrong']} (the app)"
             + (f", {llm_first['saved_silently_wrong']} (LLM first)" if llm_first else "")
             + f" of {upi} UPI bills. Cash sales have no amount to check, so a wrong quantity there reaches the "
@@ -194,6 +195,41 @@ def capture_section(rules: dict, combined: dict | None, llm_first: dict | None =
     if before and combined:
         out += ["", "_The older-prompt column is the committed result of that date, not re-run._"]
     return out
+
+
+def english_section(rules: dict | None, combined: dict | None) -> list[str]:
+    """The English-only slice (task 36: the finale is in English). Same scoring, English counter phrasing."""
+    if not rules:
+        return []
+    upi = rules["upi_sales"]
+    cols = [("Rule parser", rules)] + ([("**Rules + LLM (the app)**", combined)] if combined else [])
+    rows = [("UPI bills saved correct (automatically + after one tap)", None),
+            ("UPI bills saved **wrong without warning** (+ wrong after a tap)", "wrong"),
+            ("UPI bills flagged for the owner", "flagged_for_owner"), ("Item F1", "item_f1"),
+            ("Cash sales confirmed by the owner: correct / wrong", "cash")]
+    out = [f"### Sale capture, English only: {rules['n']} synthetic counter conversations ({SYN})", "",
+           f"Seed {rules['seed']}, `python -m evals.eval_capture --lang en`: {upi} paid by UPI. English counter "
+           "phrasing (\"a couple of\", \"Maggi two\", \"the 20 rupee Good Day\", \"do you have\"), the same noise "
+           "and dropped letters. Parsing and the checksum, not speech.", "",
+           "| | " + " | ".join(c for c, _ in cols) + " |", "|---|" + "---|" * len(cols)]
+    for label, k in rows:
+        cells = []
+        for _, r in cols:
+            if k is None:
+                cells.append(f"{r['auto_saved_correct']} + {r['saved_after_one_tap']} / {upi}")
+            elif k == "wrong":
+                cells.append(f"{r['saved_silently_wrong']} + {r['saved_wrong_after_tap']} / {upi}")
+            elif k == "cash":
+                cells.append(f"{r['cash_confirmed_correct']} / {r['cash_confirmed_wrong']}")
+            else:
+                cells.append(f"{_n(r.get(k))}" + (f" / {upi}" if k == "flagged_for_owner" else ""))
+        out.append(f"| {label} | " + " | ".join(cells) + " |")
+    if combined:
+        out += ["", f"Model `{combined.get('llm_model')}`, measured {combined.get('measured_at', '')[:10]} (UTC); "
+                f"latency p50 {_ms(combined.get('llm_latency_ms_p50'))}, p95 {_ms(combined.get('llm_latency_ms_p95'))}; "
+                f"{combined.get('llm_over_production_timeout')} answers over the app's "
+                f"{get_settings().llm_timeout_s:g} s timeout."]
+    return out + [""]
 
 
 def script_section(st: dict) -> list[str]:
@@ -434,6 +470,8 @@ def write_report(out: Path, res: dict) -> str:
     lines += script_section(res["script_text"]) + [""]
     lines += capture_section(res["capture_rules"], res.get("capture_combined"), res.get("capture_llm_first"),
                              res.get("capture_before")) + [""]
+    lines += english_section(_load(out / "capture_rules_en.json") or _load(RESULTS / "capture_rules_en.json"),
+                             _load(out / "capture_combined_en.json") or _load(RESULTS / "capture_combined_en.json"))
     lines += backtest_section(res["backtest"]) + [""]
     if res.get("backtest_calibrated"):
         lines += calibrated_section(res["backtest_calibrated"]) + [""]

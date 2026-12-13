@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import time
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.requests import HTTPConnection
@@ -100,14 +100,14 @@ async def add_heard(conn: HTTPConnection, p: Principal, shop: Shop, text: str, u
     """One final transcript, from the phone (device path) or from Sarvam (the speech socket). The line is heard at
     the server's clock on arrival, before the parse: a payment that came in while the words were being parsed is
     still after them (task 36)."""
-    async with cf.parsing(shop.id):  # a payment arriving meanwhile waits for these lines (task 36)
-        return await _add_heard(conn, p, shop, text, utterance_id, stt_ms, idem)
+    received = utcnow()
+    async with cf.parsing(shop.id, received):  # a payment arriving meanwhile waits for these lines (task 36)
+        return await _add_heard(conn, p, shop, text, utterance_id, stt_ms, idem, received)
 
 
 async def _add_heard(conn: HTTPConnection, p: Principal, shop: Shop, text: str, utterance_id: str,
-                     stt_ms: int | None, idem) -> HeardOut:
+                     stt_ms: int | None, idem, received: datetime) -> HeardOut:
     t0 = time.perf_counter()
-    received = utcnow()
     await cf.require_consent(p.session, shop.id, "microphone")
     cat = await cf.load_catalogue(p.session, p.distributor_id)
     await p.session.commit()  # hold no pooled connection while the LLM thinks
@@ -213,6 +213,7 @@ async def payment_notification(request: Request, body: PaymentIn, idempotency_ke
     previous payment count. The same notification twice → the first result. Debits, requests and offers →
     `ignored`. Raw `text` (demo mode only) is parsed here, never stored."""
     t0 = time.perf_counter()
+    arrived = utcnow()  # the payment's time: words heard after it are the next customer's
     shop = await counter_shop(p, body.shop_id)
     await cf.require_consent(p.session, shop.id, "notification_access")
     amount, app_name, ref = body.amount_paise, body.upi_app, None
@@ -233,9 +234,9 @@ async def payment_notification(request: Request, body: PaymentIn, idempotency_ke
     digest = body.notification_hash or cf.notification_hash(app_name, amount, ref, body.posted_at)
     # A replay is returned only after the alerts consent is checked again under the route lock (task 24b).
     idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()), early=False)
-    if cf.parse_running(shop.id):
+    if cf.parse_running(shop.id, arrived):
         await p.session.commit()  # hold no pooled connection while waiting
-        await cf.wait_for_parses(shop.id)  # words said just before paying are still being parsed: bill with them
+        await cf.wait_for_parses(shop.id, arrived)  # words said before paying are still being parsed: bill with them
     cat = await cf.load_catalogue(p.session, p.distributor_id)
 
     async def mutate(route: Route) -> tuple[PaymentOut, list[EventDraft]]:
@@ -258,7 +259,7 @@ async def payment_notification(request: Request, body: PaymentIn, idempotency_ke
         # Earlier payments still with no bill get theirs first (flagged), so this payment's pool starts clean.
         events = await cf.close_expired(p, shop, route, cat, now)
         pay = PaymentEvent(distributor_id=p.distributor_id, shop_id=shop.id, amount_paise=amount, upi_app=app_name,
-                           posted_at=body.posted_at, notification_hash=digest, created_at=now)
+                           posted_at=body.posted_at, notification_hash=digest, created_at=min(arrived, now))
         s.add(pay)
         await s.flush()
         # The heard words are the mic's: with its consent withdrawn they never make a bill; the payment waits for

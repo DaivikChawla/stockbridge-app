@@ -104,6 +104,11 @@ SOUNDS_LIKE = {"parley": "parle", "parlay": "parle", "parly": "parle", "magi": "
 # Hindi "do" is also "give", and English "do" a verb: never a count before these ("do you have", "do I"), nor after
 # an item ("maggi do" = give a Maggi).
 _DO = {"do", "dou", "दो"}
+_NOT_A_NAME = {"second", "seconds", "sec", "minute", "one", "it", "that", "this", "them", "item", "items", "thing",
+               "things", "saman", "cheez", "wo", "woh", "ye", "yeh", "packet", "packets", "pack", "packs", "of", "the"}
+SIZES = {"chhota", "chhote", "chhoti", "bada", "bade", "badi", "small", "big", "large", "family"}
+_A_MOMENT = {"second", "seconds", "sec", "secs", "minute", "minutes", "min", "moment", "mint"}
+_GIVE = {"de", "dila", "dilwa", "rakh", "bata", "kar", "nikal", "dikha", "pakda", "bhej"}
 _NOT_AFTER_DO = {"you", "u", "we", "i", "they", "it", "not", "have", "get", "this", "that", "me", "us", "one"}
 
 
@@ -180,8 +185,10 @@ def _number_at(toks: list[str], i: int) -> _Num | None:
     v = _value(t)
     if v is None:
         return None
-    if t in _DO and nxt in _NOT_AFTER_DO:
-        return None
+    if t in _DO and (nxt in _NOT_AFTER_DO or (i > 0 and toks[i - 1] in _GIVE)):
+        return None  # "do you have", and Hindi "de do" / "dila do" ("give"), not two
+    if nxt in _A_MOMENT:
+        return None  # "one second", "ek minute": a wait, not a count
     if t == "tin" and (nxt == "of" or (i > 0 and toks[i - 1] in ("a", "an"))):
         return None  # "a tin of Bournvita": a tin, not three
     after = toks[i + 2] if i + 2 < len(toks) else None
@@ -220,6 +227,14 @@ class _Reader:
             if cands:
                 return sorted(cands), 2
         return None
+
+    def sized(self, j: int, n: int, size: str, cands: list[str], name: str | None = None) -> list[str]:
+        """The candidates the catalogue gives the name with this size word ("surf chhota"), if they are a narrower
+        subset; else the same candidates."""
+        base = name if name is not None else " ".join(self.stems[j:j + n])
+        key = " ".join(stem(t) for t in base.split()) + " " + stem(size)
+        got = self.cat.lookup.get(key)
+        return sorted(got) if got and set(got) < set(cands) else cands
 
     def skip(self, j: int, over: set[str]) -> int:
         while j < len(self.toks) and self.toks[j] in over:
@@ -283,6 +298,8 @@ def _rule_parse(transcript: str, catalogue: Catalogue) -> tuple[list[Line], set[
         hit = rd.item_at(i)
         if hit is not None:
             cands, n = hit
+            if i > 0 and toks[i - 1] in SIZES:
+                cands = rd.sized(i, n, toks[i - 1], cands)  # "ek chhota surf": the small pack
             phrase = " ".join(toks[i:i + n])
             # A count binds to the item when at most one other word stands between them (fillers and a price don't
             # count: "two packets of Lays", "ek das wala lays"). Further away it is dropped: "do you have Maggi" is
@@ -319,6 +336,10 @@ def _rule_parse(transcript: str, catalogue: Catalogue) -> tuple[list[Line], set[
                     else:
                         line.qty, line.qty_said, line.qty_after = min(num.value, MAX_QTY), True, True
                     i = last_end = end + 1 if unit else end
+                    if i < len(toks) and toks[i] in SIZES and len(line.candidates) > 1:
+                        # "surf 1 chhota": the size said after the count is the item's
+                        line.candidates = rd.sized(0, 0, toks[i], line.candidates, name=line.heard)
+                        i = last_end = i + 1
             continue
         num = _number_at(toks, i)
         if num is not None and num.price:
@@ -462,19 +483,36 @@ def parse_answered(transcript: str, use_llm: bool = True, catalogue: Catalogue =
     # The model may give a count only if one was said ("maggi, I said four"): never from "to", "for" or "do you"
     # (task 36), which the rules read as no number at all.
     toks = words(transcript)
-    counts = {n.value for j in range(len(toks)) if (n := _number_at(toks, j)) is not None and not n.price}
-    for ln in lines:
+    counts: set[int] = set()
+    j = 0
+    while j < len(toks):  # whole spans: the 10 in "Rs 10" is part of a price, not a count
+        n = _number_at(toks, j)
+        if n is not None and not n.price:
+            counts.add(n.value)
+        j += n.size if n is not None else 1
+    said_for = [(o.qty if o.qty_said else None) for o in lines]  # before any change below
+    for k, ln in enumerate(lines):
         overlap = [m for m in model if not set(m.candidates).isdisjoint(ln.candidates)]
         if len(overlap) != 1 or overlap[0].qty in (ln.qty, ln.price_said) or overlap[0].qty not in counts:
             continue
         # A count the rules tied after the item ("Maggi two, Parle-G three", "five of them") is the one place the
         # rules may pick the wrong neighbour, so the model may correct it, but never to a count the rules gave another
         # item (main billed "Maggi two, Parle-G three" as two Parle-G; task 36).
-        others = {o.qty for o in lines if o is not ln and o.qty_said}
-        if not ln.qty_said or (ln.qty_after and overlap[0].qty not in others):
+        others = {q for i, q in enumerate(said_for) if i != k and q is not None}
+        if overlap[0].qty not in others and (not ln.qty_said or ln.qty_after):
             ln.qty, ln.source = overlap[0].qty, "llm"
     ruled = set().union(*(ln.candidates for ln in lines))
-    lines += [m for m in model if ruled.isdisjoint(m.candidates)]  # model lines that differ stay apart, as before
+    for m in model:
+        if not ruled.isdisjoint(m.candidates):
+            continue
+        # A line of its own needs a word that could name something: never "one packets" or "one second" alone
+        # (task 36, the 14 Dec eval). Its count, too, must have been said.
+        heard = tokens(m.heard)
+        if heard and all(t in _NOT_A_NAME or _value(t) is not None for t in heard):
+            continue
+        if m.qty != 1 and m.qty not in counts:
+            m.qty = 1
+        lines.append(m)
     answered = got is not None
     if not lines:
         return [], "llm" if got == [] else "rules", answered

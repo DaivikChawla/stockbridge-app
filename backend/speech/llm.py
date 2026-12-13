@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 
 import httpx
 
@@ -31,10 +32,13 @@ def _post(url: str, key: str, body: dict, timeout: float) -> httpx.Response:
     that refuses the field (HTTP 400 naming it) is asked once more without it; any other error goes to the caller,
     which falls back to the rules."""
     send = {**body, "chat_template_kwargs": {"enable_thinking": False}} if _thinking_off() else body
+    t0 = time.perf_counter()
     with httpx.Client(transport=transport, timeout=timeout) as client:
         r = client.post(url, json=send, headers={"Authorization": f"Bearer {key}"})
-        if r.status_code == 400 and send is not body and ("chat_template" in r.text or "thinking" in r.text):
-            r = client.post(url, json=body, headers={"Authorization": f"Bearer {key}"})
+        left = timeout - (time.perf_counter() - t0)  # one deadline for both tries
+        if (r.status_code == 400 and send is not body and left > 0.2
+                and ("chat_template_kwargs" in r.text or "enable_thinking" in r.text)):
+            r = client.post(url, json=body, headers={"Authorization": f"Bearer {key}"}, timeout=left)
     return r
 
 
