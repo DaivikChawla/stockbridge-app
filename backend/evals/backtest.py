@@ -72,6 +72,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
+from unittest import mock
 
 from agent.agent import Request, RouteAgent
 from agent.rules import DECLINE_MEMORY_DAYS, MAX_ROUNDS
@@ -284,6 +285,31 @@ class CycleAgent(RouteAgent):
             pending = [x for x in self.requests.values() if x.status == "pending"]
 
 
+DET_LIMIT = 2.0  # CP-SAT deterministic-time budget per solve in the calibrated backtest
+
+
+def _det_solver():
+    """CP-SAT for the calibrated backtest: one worker and a deterministic time budget, so a run gives the same
+    answer on any machine and under any load. The product keeps 8 workers and a 1.2 s wall-clock limit; with many
+    routes solving at once that limit would cut solves short at random. Counts solves that stopped on the budget."""
+    from ortools.sat.python import cp_model
+
+    class DetSolver(cp_model.CpSolver):
+        stopped_early = 0
+        solves = 0
+
+        def Solve(self, *args, **kwargs):  # noqa: N802 (OR-Tools' name)
+            self.parameters.num_workers = 1
+            self.parameters.max_time_in_seconds = 120.0  # a safety net only
+            self.parameters.max_deterministic_time = DET_LIMIT
+            status = super().Solve(*args, **kwargs)
+            DetSolver.solves += 1
+            DetSolver.stopped_early += int(status == cp_model.FEASIBLE)
+            return status
+
+    return DetSolver
+
+
 class Memory:
     """Long-term shop memory as the service keeps it: (shop, item) -> (kind, value, until day)."""
 
@@ -308,6 +334,16 @@ class Memory:
 def run(seed: int, use_agent: bool, world: World = LEGACY, route: int = 0, n_shops: int = N_SHOPS,
         days: int = DAYS) -> dict:
     """One route, one policy. Legacy route 0 keeps the original random streams, so 40 x 90 matches the old run."""
+    if world.name == "legacy" or not use_agent or planner_mod.cp_model is None:
+        return _run(seed, use_agent, world, route, n_shops, days)
+    solver = _det_solver()
+    with mock.patch.object(planner_mod.cp_model, "CpSolver", solver):
+        out = _run(seed, use_agent, world, route, n_shops, days)
+    out["solves"], out["solves_stopped_early"] = solver.solves, solver.stopped_early
+    return out
+
+
+def _run(seed: int, use_agent: bool, world: World, route: int, n_shops: int, days: int) -> dict:
     if world.name == "legacy":
         items = {it.id: it for it in ITEMSET}
         if route == 0:
@@ -336,7 +372,7 @@ def run(seed: int, use_agent: bool, world: World = LEGACY, route: int = 0, n_sho
            "sold_units": 0, "sold_value": 0, "sold_retail": 0, "delivered_units": 0, "delivered_value": 0,
            "moved_units": 0, "moves": 0, "takeback_units": 0, "clearance_units": 0, "markdown_value": 0,
            "claims": 0, "owner_requests": 0, "unanswered": 0, "left_pending": 0, "memory_rows": 0,
-           "slow_plan_rounds": 0, "expired_opening_value": 0, "year_end_at_risk_value": 0, "year_end_stock_value": 0,
+           "slow_plan_rounds": 0, "solves": 0, "solves_stopped_early": 0, "expired_opening_value": 0, "year_end_at_risk_value": 0, "year_end_stock_value": 0,
            "shops": n_shops, "shop_items": len(true_rate), "lot_seq": 0}
     unanswered: set[str] = set()
     mult = {k: 1.0 for k in true_rate}
@@ -464,7 +500,7 @@ def _job(args: tuple) -> tuple[tuple, dict]:
 SUM_KEYS = ["expired_units", "expired_value", "lost_units", "lost_value", "stockout_days", "sold_units", "sold_value",
             "sold_retail", "delivered_units", "delivered_value", "moved_units", "moves", "takeback_units",
             "clearance_units", "markdown_value", "owner_requests", "unanswered", "left_pending", "memory_rows", "claims",
-            "slow_plan_rounds", "expired_opening_value", "year_end_stock_value", "year_end_at_risk_value", "shops",
+            "slow_plan_rounds", "solves", "solves_stopped_early", "expired_opening_value", "year_end_stock_value", "year_end_at_risk_value", "shops",
             "shop_items"]
 
 
@@ -538,7 +574,8 @@ def main(seeds: int, shops: int = N_SHOPS, days: int = DAYS, world: World = LEGA
             "moved_units", "moves", "owner_requests", "unanswered", "memory_rows", "claims"]
     if world != LEGACY:
         keys += ["sold_value", "sold_retail", "delivered_units", "delivered_value", "takeback_units",
-                 "clearance_units", "markdown_value", "slow_plan_rounds", "shop_items", "left_pending",
+                 "clearance_units", "markdown_value", "slow_plan_rounds", "solves", "solves_stopped_early",
+                 "shop_items", "left_pending",
                  "expired_opening_value", "year_end_stock_value", "year_end_at_risk_value"]
     summary = {p: {k: mean(p, k) for k in keys} for p in ("baseline", "stockbridge")}
     for p in ("baseline", "stockbridge"):

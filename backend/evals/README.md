@@ -16,6 +16,21 @@ It runs the synthetic capture eval (rule parser, and the LLM parser when `NVIDIA
 the clip-script text, the speech eval on the team clips (when `SPEECH_CLIPS_DIR` is set), and the backtest
 (40 shops, 90 days, 5 seeds). About a minute without new model calls.
 
+## The calibrated distributor backtest (about 30 minutes)
+
+Not part of the one command. It runs a 200-shop distributor (six routes of 33-34 shops) for a year, in a world whose
+inputs were set so that, without the agent, expired stock is about 2% of sales (an industry estimate; see
+`backtest.py`'s docstring and REPORT.md):
+
+```bash
+uv run python -m evals.backtest --world calibrated --shops 200 --days 365 --seeds 10 --jobs 8
+uv run python -m evals.backtest --calibration-log --jobs 4   # the no-agent runs that chose the inputs
+uv run python -m evals.report --only backtest                 # rebuild REPORT.md from the saved results
+```
+
+Other options: `--route-shops` (most shops per route), `--baseline-only` with `--set key=value` to try a world's
+inputs without the agent, `--out` for the JSON. With no options it is the legacy 40 x 90 x 5 run.
+
 ## After recording the clips (Parv, once)
 
 1. Put the clips in the private folder, named as in `docs/field/recording_protocol.md`
@@ -45,7 +60,7 @@ streamed; it is never copied into the repo. `results/` gets aggregates and per-c
 |---|---|---|
 | `eval_speech.py` | Team clips through on-device text (if given), Sarvam with keyterms, Sarvam without. Item-word error rate, parser-only and end-to-end item F1, bills saved silently wrong with and without the checksum, taps per sale, latency p50/p95. Split by quiet/noisy and language. Also the parsers on the script text (perfect transcript). | measured on N team-recorded clips; team-written script text |
 | `eval_capture.py` | 300 seeded synthetic conversations; rule parser and LLM parser, each with and without the checksum | synthetic |
-| `backtest.py` | 40 simulated shops, 90 days, 5 seeds; no agent vs the agent with the database agent's memory and expiry rules | synthetic |
+| `backtest.py` | 40 simulated shops, 90 days, 5 seeds; no agent vs the agent with the database agent's memory and expiry rules. With `--world calibrated`: a 200-shop distributor for a year, expiry calibrated to about 2% of sales | synthetic |
 | `report.py` | Runs all of them; writes REPORT.md and evals.json | |
 | `cache.py` | Disk cache for model calls; stores the latency measured on the first, live call | |
 
