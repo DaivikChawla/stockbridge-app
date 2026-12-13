@@ -52,7 +52,7 @@ Daivik asked to include everything that helps selection. How we worked is part o
 
 ## Checks before the push
 1. **Secret scan with gitleaks** on the copy (no history to scan): `brew install gitleaks` once, then `gitleaks dir . -c .gitleaks.toml --redact -v`. It must say "no leaks found". `.gitleaks.toml` keeps gitleaks' default rules and allows only the random idempotency-key UUIDs in `backend/tests/test_shop_setup.py`, its one false positive. The local test databases (`stockbridge:stockbridge@localhost`, `postgres:postgres@127.0.0.1`) are not flagged.
-2. **Pattern grep** as a second net (gitleaks has no rule for NIM keys): NIM (`nvapi-`), OpenAI-style (`sk-`), AWS (`AKIA`), Google (`AIza`), private-key blocks, GitHub tokens (`ghp_`, `github_pat_`), Slack (`xox`), JWT-looking strings, Supabase secret keys, and Postgres URLs with a password that is not a local test one. `design/v2/final/canvas-export.html` is grepped on its own: it is one line of base64 images, where `AIza` turns up by chance.
+2. **Pattern grep** as a second net (gitleaks has no rule for NIM keys): NIM (`nvapi-`), OpenAI-style (`sk-`), AWS (`AKIA`), Google (`AIza`), private-key blocks, GitHub tokens (`ghp_`, `github_pat_`), Slack (`xox`), JWT-looking strings, Supabase secret keys (service-role keys are JWTs, caught by the JWT pattern), and Postgres URLs with a password that is not a local test one. `design/v2/final/canvas-export.html` is grepped on its own: it is one line of base64 images, where `AIza` turns up by chance.
 3. **File check:** no env file except examples, no `google-services.json`, no key or signing files, no local property or credential files, no media from the root.
 4. **Privacy and model-name check:** no personal email (only `noreply@anthropic.com` in the scrubbed trailer and the font foundry's `info@` in a licence), no AI model version names.
 5. **README check:** the top of `README.md` has no placeholder left (`<YOUTUBE_URL>`, `<SHOP_APK_URL>`, `<DELIVERY_APK_URL>`, `<PUBLIC_REPO_LINK>` all filled, or the row removed); every relative link resolves; the "Code" row points to this public repo; nothing links to `DaivikChawla/stockbridge` (the Homingo repo).
@@ -103,10 +103,10 @@ check "media in the root" root_media; check "worktrees and tool folders" tool_di
 # 3. Secret scan (gitleaks) and pattern grep (the local test URLs and the .env.example template are allowed)
 if gitleaks dir . -c .gitleaks.toml --redact --no-banner; then echo "ok: gitleaks"; else echo "STOP (gitleaks)"; fail=1; fi
 patterns() {
-  grep -rInE "nvapi-[A-Za-z0-9]|sk-[A-Za-z0-9_-]{20}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{20}|-----BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]{20}|github_pat_|xox[bpas]-|eyJhbGciOi[A-Za-z0-9_-]{30}|sb_secret_|service_role|postgres(ql)?(\+[a-z]+)?://[^:@ /]+:[^@ ]{3,}@" \
+  grep -rInE "nvapi-[A-Za-z0-9]|sk-[A-Za-z0-9_-]{20}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{20}|-----BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|xox[bpas]-[0-9A-Za-z-]{10}|eyJhbGciOi[A-Za-z0-9_-]{30}|sb_secret_[A-Za-z0-9_-]{10}|postgres(ql)?(\+[a-z]+)?://[^:@ /]+:[^@ ]{3,}@" \
     --exclude-dir=node_modules --exclude=canvas-export.html --exclude=pnpm-lock.yaml --exclude=uv.lock . \
     | grep -vE "stockbridge:stockbridge@localhost|postgres:postgres@127\.0\.0\.1|<project-ref>:<password>@"
-  grep -oE "nvapi-|sk-[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}|-----BEGIN|ghp_[A-Za-z0-9]{20}|github_pat_|xox[bp]-|postgres(ql)?://" design/v2/final/canvas-export.html
+  grep -oE "nvapi-[A-Za-z0-9]{8}|sk-[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*KEY|ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|xox[bp]-[0-9A-Za-z-]{10}|postgres(ql)?://[^ ]+@" design/v2/final/canvas-export.html
 }
 check "key patterns" patterns
 
