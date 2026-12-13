@@ -33,6 +33,7 @@ class Store:
         self.path = (directory or DIR) / f"{name}.jsonl"
         self.data: dict[str, dict] = {}
         self.hits = self.misses = 0
+        self.failed: set[str] = set()  # keys whose call failed in this run (failures are never written to disk)
         if self.path.exists():
             for line in self.path.read_text(encoding="utf-8").splitlines():
                 try:

@@ -62,6 +62,13 @@ CANCEL_PHRASES = {
 _CANCEL = {" ".join(tokens(p)) for p in CANCEL_PHRASES}
 _CANCEL_MAX = max(len(p.split()) for p in _CANCEL)
 _DIGITS = re.compile(r"\d{4,}")
+# A cancel phrase takes back the last item only when at most this many words came between them ("ek lays, nahi
+# rehne do"); further away it may be about an item the rules did not hear, so they take back nothing.
+_CANCEL_GAP = 3
+_QTY_GAP = 2  # a number binds to the item at most this many words after it for sure
+# Said right after a number, these make it a price ("bees rupaye ka", "das wala"), not a quantity.
+PRICE_MARKERS = {"rupaye", "rupay", "rupee", "rupees", "rupiya", "rs", "ka", "ki", "wala", "waala", "wali", "waali",
+                 "₹", "रुपये", "रुपए", "का", "की", "वाला", "वाली"}
 
 
 @dataclass
@@ -91,19 +98,27 @@ def rule_parse(transcript: str, catalogue: Catalogue = SEED) -> list[Line]:
 
 
 def _rule_parse(transcript: str, catalogue: Catalogue) -> tuple[list[Line], set[str]]:
-    """The rule parser's lines, and every item id a cancel phrase took back (so the model can't add it again)."""
+    """The rule parser's lines, and the item ids a cancel phrase took back, each with the words it was heard as (so
+    the model can't bring back that mention, but can still add a later order of the item said in other words)."""
     idx = catalogue.index
-    cancelled: set[str] = set()
+    cancelled: dict[str, set[str]] = {}
     toks = tokens(transcript)
     lines: list[Line] = []
     pending_qty: int | None = None
+    num_at = -1  # token index of the pending number
     last_end = -1  # token index just after the previous match
     i = 0
     while i < len(toks):
         cancel = next((n for n in range(min(_CANCEL_MAX, len(toks) - i), 0, -1)
                        if " ".join(toks[i:i + n]) in _CANCEL), 0)
-        if cancel and lines:
-            cancelled.update(lines.pop().candidates)
+        if cancel and lines and i - last_end <= _CANCEL_GAP:
+            gone = lines.pop()
+            for c in gone.candidates:
+                cancelled.setdefault(c, set()).update(tokens(gone.heard))
+            pending_qty = None
+            i += cancel
+            continue
+        if cancel:  # too far from the last item the rules heard: it may take back one they missed
             pending_qty = None
             i += cancel
             continue
@@ -116,8 +131,11 @@ def _rule_parse(transcript: str, catalogue: Catalogue) -> tuple[list[Line], set[
                     # "dairy milk chocolate": two names for the same thing, said back to back.
                     lines[-1].heard = clean_heard(lines[-1].heard + " " + phrase)
                 else:
+                    # The count is the item's own only when said right before it (one word may come between:
+                    # "do packet maggi"). "Surf, two packets and Good Day": the "two" may be Surf's.
+                    said = pending_qty is not None and i - num_at <= _QTY_GAP
                     lines.append(Line(qty=min(pending_qty or 1, MAX_QTY), candidates=cands, heard=clean_heard(phrase),
-                                      qty_said=pending_qty is not None))
+                                      qty_said=said))
                 pending_qty = None
                 last_end = i + n
                 i += n
@@ -127,7 +145,9 @@ def _rule_parse(transcript: str, catalogue: Catalogue) -> tuple[list[Line], set[
             continue
         tok = toks[i]
         if tok in NUMBER_WORDS:
-            pending_qty = NUMBER_WORDS[tok]
+            # "bees rupaye ka parle", "das wala lays": a price, not a count.
+            price = i + 1 < len(toks) and toks[i + 1] in PRICE_MARKERS
+            pending_qty, num_at = (None if price else NUMBER_WORDS[tok]), i
         i += 1
     return _merge(lines), cancelled
 
@@ -225,10 +245,10 @@ def parse_answered(transcript: str, use_llm: bool = True, catalogue: Catalogue =
 
     The rule parser's lines win, quantity included: the small model often drops a spoken quantity ("5 lays" -> 1),
     the rules never do (task 34a, `evals/results/REPORT.md`). The model only
-    - adds a line the rules missed: one whose candidates share no id with a rule line, and that the customer did not
-      take back ("ek lays, nahi rehne do"; this holds when the rules found nothing too);
-    - gives the quantity of a rule line where the rules heard no number at all ("maggi, four packets": the number
-      comes after the item, which the rules don't read), when exactly one model line overlaps it with more than 1.
+    - adds a line the rules missed: one whose candidates share no id with a rule line, and that is not a mention the
+      customer took back ("ek lays, nahi rehne do"; this holds when the rules found nothing too);
+    - gives the quantity of a rule line whose count the rules did not hear right before the item ("maggi, four
+      packets": the rules read numbers before an item only), when exactly one model line overlaps it.
     If the rules find nothing, the model's lines are used, or its "no items" answer.
 
     The label is "rules" when the rules decided any line, and "llm" when the model decided every line; each line keeps
@@ -236,16 +256,18 @@ def parse_answered(transcript: str, use_llm: bool = True, catalogue: Catalogue =
     """
     got = llm_parse(transcript, catalogue, timeout=llm_timeout) if use_llm else None
     lines, cancelled = _rule_parse(transcript, catalogue)
-    model = [ln for ln in got or [] if cancelled.isdisjoint(ln.candidates)]
+
+    def taken_back(m: Line) -> bool:  # the same mention the rules saw cancelled (or one the model gave no words for)
+        said = set(tokens(m.heard))
+        return any(c in cancelled and (not said or said & cancelled[c]) for c in m.candidates)
+
+    model = [m for m in got or [] if not taken_back(m)]
     for ln in lines:
         overlap = [m for m in model if not set(m.candidates).isdisjoint(ln.candidates)]
-        if not ln.qty_said and len(overlap) == 1 and overlap[0].qty > 1:
+        if not ln.qty_said and len(overlap) == 1 and overlap[0].qty != ln.qty:
             ln.qty, ln.source = overlap[0].qty, "llm"
-    taken = cancelled.union(*(ln.candidates for ln in lines))
-    for m in model:
-        if taken.isdisjoint(m.candidates):
-            lines.append(m)
-            taken.update(m.candidates)
+    ruled = set().union(*(ln.candidates for ln in lines))
+    lines += [m for m in model if ruled.isdisjoint(m.candidates)]  # model lines that differ stay apart, as before
     answered = got is not None
     if not lines:
         return [], "llm" if got == [] else "rules", answered

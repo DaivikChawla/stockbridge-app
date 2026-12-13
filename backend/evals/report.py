@@ -134,7 +134,7 @@ def capture_section(rules: dict, combined: dict | None, llm_first: dict | None =
         cols.append(("**Rules + LLM additions (the app)**", combined))
     if llm_first:
         cols.append(("LLM first (the app before 13 Dec)", llm_first))
-    if before:
+    if before and combined:  # the old column means something only beside a measured one
         cols.append((f"LLM first, older prompt ({before.get('measured_at', 'date unknown')[:10]})", before))
     rows = [
         ("UPI bills saved automatically, correct", "auto_saved_correct", f"/ {upi}"),
@@ -187,7 +187,7 @@ def capture_section(rules: dict, combined: dict | None, llm_first: dict | None =
     if kept:
         out += ["", f"_Kept from the last run with a key ({combined.get('measured_at', 'date unknown')}): "
                 f"{', '.join(kept)}. No NVIDIA_API_KEY this run; later parser changes are not in them._"]
-    if before:
+    if before and combined:
         out += ["", "_The older-prompt column is the committed result of that date, not re-run._"]
     return out
 

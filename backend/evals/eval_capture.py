@@ -73,7 +73,10 @@ def make_sale(rng: random.Random) -> tuple[str, list[tuple[str, int]], int | Non
 
 
 def bill_counter(bill: list[dict]) -> Counter:
-    return Counter({b["item_id"]: b["qty"] for b in bill})
+    out: Counter = Counter()
+    for b in bill:  # two rows can carry the same item: add them up
+        out[b["item_id"]] += b["qty"]
+    return out
 
 
 # The last model call's latency as first measured (ms), and whether it missed the production deadline.
@@ -91,8 +94,8 @@ def cached_llm(store: Store, timings: list[float]) -> Iterator[None]:
     real = llm.chat_json
     model = get_settings().stockbridge_model
     deadline_ms = get_settings().llm_timeout_s * 1000
-    failed: set[str] = set()  # a failure is not cached on disk; within one store it stays a failure, so every
-    # parser compared on this store reads the same answers
+    failed = store.failed  # not cached on disk; within one store a failure stays one, so every parser compared on
+    # this store reads the same answers
 
     def chat_json(system: str, user: str, **kw):  # noqa: ANN202
         k = key("chat_json", model, system, user, kw.get("schema"))

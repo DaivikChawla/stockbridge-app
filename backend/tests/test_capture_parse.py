@@ -188,6 +188,49 @@ def test_a_count_after_the_item_comes_from_the_model_when_the_rules_heard_none(f
     assert got(capture.parse("ek maggi", catalogue=CAT)[0]) == {("maggi_14", "maggi_56"): 1}
 
 
+def test_a_cancel_far_from_the_last_heard_item_does_not_take_it_back(fake_llm):
+    # The rules don't know "dant manjan": "rehne do" is about it, not the maggi said three words earlier.
+    fake_llm({"lines": [{"op": "add", "qty": 2, "candidates": ["maggi_14", "maggi_56"], "heard": "maggi"}]})
+    assert got(capture.parse("do maggi, ek dant manjan, nahi rehne do", catalogue=CAT)[0]) == {
+        ("maggi_14", "maggi_56"): 2}
+
+
+@pytest.mark.parametrize("words", ["bees rupaye ka parle g", "das ka lays", "20 wala lays"])
+def test_a_price_is_not_a_quantity(words):
+    assert set(got(capture.rule_parse(words, CAT)).values()) == {1}
+    assert not capture.rule_parse(words, CAT)[0].qty_said  # so the model may still give the count
+
+
+def test_bill_label_is_rules_if_the_rules_decided_any_line():
+    from app.capture_flow import pool_parser
+
+    rows = [SimpleNamespace(parser="llm"), SimpleNamespace(parser="rules"), SimpleNamespace(parser="llm")]
+    assert pool_parser(rows) == "rules" and pool_parser(rows[:1]) == "llm"
+
+
+def test_a_count_between_two_items_is_not_used_twice(fake_llm):
+    # "two" follows Surf and comes three words before Good Day: the rules can't tell whose it is, the model can.
+    fake_llm({"lines": [{"op": "add", "qty": 2, "candidates": ["surf_20"], "heard": "surf two packets"},
+                        {"op": "add", "qty": 1, "candidates": ["goodday_20"], "heard": "good day bada"}]})
+    lines, _ = capture.parse("surf, two packets and good day bada", catalogue=CAT)
+    assert got(lines) == {("surf_10", "surf_20"): 2, ("goodday_20",): 1}
+
+
+def test_two_model_lines_for_packs_of_one_item_both_stay():
+    lines = [Line(1, ["surf_10", "surf_20"], "washing powder", source="llm"), Line(1, ["surf_10"], "sachet", "llm")]
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(capture, "llm_parse", lambda *a, **k: lines)
+        got_lines, parser = capture.parse("washing powder and one detergent sachet", catalogue=CAT)
+    assert len(got_lines) == 2 and parser == "llm"
+
+
+def test_a_later_order_in_other_words_survives_a_cancel(fake_llm):
+    fake_llm({"lines": [{"op": "add", "qty": 1, "candidates": ["surf_20"], "heard": "large detergent pack"},
+                        {"op": "add", "qty": 2, "candidates": ["goodday_10", "goodday_20"], "heard": "two good day"}]})
+    lines, _ = capture.parse("ek surf, nahi chahiye. actually one large detergent pack and two good day", catalogue=CAT)
+    assert got(lines) == {("goodday_10", "goodday_20"): 2, ("surf_20",): 1}
+
+
 def test_only_the_model_found_items_then_its_lines_are_used(fake_llm):
     fake_llm({"lines": [{"op": "add", "qty": 2, "candidates": ["colgate_100"], "heard": "dant manjan"}]})
     lines, parser = capture.parse("do dant manjan", catalogue=CAT)

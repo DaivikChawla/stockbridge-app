@@ -333,7 +333,10 @@ def settle(lines: list, paid: int, truth: Counter, cat: Catalogue) -> tuple[str,
         lines = checksum.apply_answer(lines, q["line"], pick)
         res = checksum.reconcile_pool(lines, paid, catalogue=cat)
     if res.status == "match":
-        return ("auto" if taps == 0 else "after_taps"), Counter({b["item_id"]: b["qty"] for b in res.bill}), taps
+        bill: Counter = Counter()
+        for b in res.bill:  # two rows can carry the same item: add them up
+            bill[b["item_id"]] += b["qty"]
+        return ("auto" if taps == 0 else "after_taps"), bill, taps
     return "flagged", Counter(), taps
 
 
