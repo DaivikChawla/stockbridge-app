@@ -76,3 +76,92 @@ def test_stock_is_conserved():
     agent.run_cycle()
     agent.auto_answer(lambda r: r.qty)
     assert sum(l.qty for l in twin.lots) == before
+
+
+def _scripted(monkeypatch, rounds):
+    """Replace the planner with fixed moves per round, so a test can drive a lot through several re-plans."""
+    import agent.agent as agent_mod
+
+    calls: list[dict] = []
+
+    def fake_plan(twin, excluded=None, caps=None, lots=None):
+        calls.append({"lots": lots})
+        return (rounds.pop(0) if rounds else []), []
+
+    monkeypatch.setattr(agent_mod, "plan", fake_plan)
+    return calls
+
+
+def _move(to_shop, qty, lot="L1"):
+    from planner.planner import Move
+    return Move(lot, "horlicks_500", "B2307", "sharma", to_shop, qty, "take_back", 240, 60)
+
+
+def test_carried_yes_is_not_counted_twice(monkeypatch):
+    """Codex review 4 of #92: a yes the agent re-used in round 2 (not asked again) must not be added to the round-1
+    yes when round 3 checks how much the holder agreed to give."""
+    twin, agent = fresh()
+    next(lt for lt in twin.lots if lt.id == "L1").qty = 20
+    _scripted(monkeypatch, [[_move("bansal", 6), _move("school", 3)], [_move("arora", 4)], [_move("kaur", 10)]])
+    reqs = agent._plan_round()
+    give1 = next(r for r in reqs if r.kind == "give")
+    agent.respond(give1.id, 9)  # the holder agrees to give 9
+    agent.respond(next(r.id for r in reqs if r.shop_id == "bansal"), 1)  # takes only 1: re-plan
+    agent.respond(next(r.id for r in reqs if r.shop_id == "school"), 0)
+    give2 = next(r for r in agent.requests.values() if r.kind == "give" and r.round == 2)
+    assert give2.status == "accepted"  # 8 left of the yes, 4 planned: carried, not asked
+    agent.respond(next(r.id for r in agent.requests.values() if r.round == 2 and r.kind == "take"), 0)
+    assert agent.round == 3
+    give3 = next(r for r in agent.requests.values() if r.kind == "give" and r.round == 3)
+    assert give3.status == "pending", "10 is more than the 8 the holder still agreed to: ask again"
+    moved = sum(c["qty"] for c in agent.committed if c["lot_id"] == "L1")
+    assert moved == 1
+
+
+def test_replan_caps_a_lot_at_the_holders_yes():
+    """Like the service's plan_input: once the holder said yes this cycle, the planner gets at most the units of
+    that yes still unused for the lot, and a used-up yes takes the lot out of the plan."""
+    import agent.agent as agent_mod
+
+    twin, agent = fresh()
+    seen: list[list[dict]] = []
+    real = agent_mod.plan
+
+    def spy(twin, excluded=None, caps=None, lots=None):
+        seen.append(lots)
+        return real(twin, excluded=excluded, caps=caps, lots=lots)
+
+    agent_mod.plan = spy
+    try:
+        reqs = agent.run_cycle()
+        gives = {r.lot_id: r for r in reqs if r.kind == "give"}
+        first_take = {}
+        for r in reqs:
+            if r.kind == "take":
+                first_take.setdefault(r.lot_id, r.id)
+        for r in reqs:
+            if r.kind == "give":
+                agent.respond(r.id, max(2, r.qty // 2))  # a partial yes: less than the lot holds
+            else:
+                agent.respond(r.id, 1 if first_take[r.lot_id] == r.id else 0)
+    finally:
+        agent_mod.plan = real
+    assert len(seen) >= 2
+    for lot in seen[1]:
+        if lot["lot_id"] in gives:
+            moved = sum(c["qty"] for c in agent.committed if c["lot_id"] == lot["lot_id"] and c["round"] == 1)
+            assert 0 < lot["unsold"] <= gives[lot["lot_id"]].accepted_qty - moved
+
+
+def test_a_lot_never_moves_more_than_its_holder_agreed():
+    import random
+
+    for seed in range(8):
+        twin, agent = fresh()
+        rng = random.Random(seed)
+        agent.run_cycle()
+        agent.auto_answer(lambda r: r.qty if r.kind == "give" else rng.choice([0, 1, r.qty // 2, r.qty]))
+        for lot_id in {c["lot_id"] for c in agent.committed}:
+            said = sum(r.accepted_qty for r in agent.requests.values()
+                       if r.kind == "give" and r.lot_id == lot_id and not getattr(r, "carried", False))
+            assert sum(c["qty"] for c in agent.committed if c["lot_id"] == lot_id) <= said
