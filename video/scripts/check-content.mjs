@@ -23,14 +23,28 @@ for (const file of files) {
   });
 }
 
-const voiceover = fs.readFileSync(path.join(videoDir, "VOICEOVER.md"), "utf8").replace(/[‘’]/g, "'");
-const timeline = fs.readFileSync(path.join(src, "timeline.ts"), "utf8");
-const rows = [...timeline.matchAll(/kind: "(voice|customer)", text: "((?:[^"\\]|\\.)*)"/g)];
-if (rows.length === 0) problems.push("timeline.ts: no voice rows found");
-for (const [, kind, text] of rows) {
-  if (kind === "voice" && !voiceover.includes(text)) problems.push(`timeline.ts: voice line not in VOICEOVER.md: "${text.slice(0, 60)}..."`);
-  if (kind === "customer" && !voiceover.includes(`"${text}"`)) problems.push(`timeline.ts: subtitle not in VOICEOVER.md: "${text}"`);
+// Narrator lines and subtitles must be in VOICEOVER.md word for word. Numbers come from
+// src/numbers.ts; a line that differs only in its numbers is reported as a warning, so the
+// video can take a new eval result before the script is updated.
+const voiceover = fs.readFileSync(path.join(videoDir, "VOICEOVER.md"), "utf8").replace(/[\u2018\u2019]/g, "'");
+const { voiceRows } = await import(path.join(src, "timeline.ts"));
+const { captions } = await import(path.join(src, "captions.ts"));
+const maskDigits = (t) => t.replace(/\d+(\.\d+)?/g, "#");
+const maskedScript = maskDigits(voiceover);
+const warnings = [];
+if (!voiceRows.length) problems.push("timeline.ts: no voice rows found");
+for (const row of voiceRows) {
+  const want = row.kind === "customer" ? `"${row.text}"` : row.text;
+  if (voiceover.includes(want)) continue;
+  if (maskedScript.includes(maskDigits(want))) warnings.push(`numbers differ from VOICEOVER.md (src/numbers.ts wins): "${row.text}"`);
+  else problems.push(`timeline.ts: line not in VOICEOVER.md: "${row.text.slice(0, 70)}..."`);
 }
+for (const c of captions) {
+  if (c.text.includes("\u2014")) problems.push(`caption has an em dash: "${c.text}"`);
+  if (c.endMs <= c.startMs) problems.push(`caption has no time: "${c.text}"`);
+}
+if (warnings.length) console.warn(`warning:\n  ${warnings.join("\n  ")}`);
+const rows = voiceRows;
 
 if (problems.length) {
   console.error(problems.join("\n"));

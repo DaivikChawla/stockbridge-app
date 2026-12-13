@@ -4,6 +4,7 @@ import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { FootageSlot } from "../components/footage";
 import { CountUp, Source, Tag } from "../components/paper";
 import { At } from "../components/time";
+import { numbers as n } from "../numbers";
 import { cuts } from "../timeline";
 import { font, layout, paper, radius, size } from "../tokens";
 
@@ -26,9 +27,9 @@ const Checksum: React.FC = () => (
     </div>
     <div style={{ fontSize: size.body - 4, marginTop: 34 }}>Reading the words only</div>
     <div style={{ display: "flex", alignItems: "center", gap: 24, marginTop: 8 }}>
-      <Bar from={0} to={(51 / 51) * BAR_MAX} colour={paper.munim} />
+      <Bar from={0} to={BAR_MAX} colour={paper.munim} />
       <span style={num}>
-        <CountUp to={51} seconds={1.2} />
+        <CountUp to={n.wrongWordsOnly} seconds={1.2} />
       </span>
     </div>
   </div>
@@ -38,12 +39,17 @@ const Checked: React.FC = () => (
   <div style={{ position: "absolute", left: layout.left, top: 560, width: 860 }}>
     <div style={{ fontSize: size.body - 4 }}>Words checked against the UPI amount</div>
     <div style={{ display: "flex", alignItems: "center", gap: 24, marginTop: 8 }}>
-      <Bar from={BAR_MAX} to={6} colour={paper.stamp} delay={0.4} seconds={1.4} />
+      <Bar from={BAR_MAX} to={(n.wrongWithChecksum / n.wrongWordsOnly) * BAR_MAX} colour={paper.stamp} delay={0.4} seconds={1.4} />
       <span style={{ ...num, color: paper.stamp }}>
-        <CountUp from={51} to={0} seconds={1.4} delay={0.4} />
+        <CountUp from={n.wrongWordsOnly} to={n.wrongWithChecksum} seconds={1.4} delay={0.4} />
       </span>
     </div>
-    <div style={{ fontSize: size.body, marginTop: 24, fontWeight: font.weight.semibold }}>51 to 0, of 224 test UPI bills</div>
+    <div style={{ fontSize: size.body, marginTop: 24, fontWeight: font.weight.semibold }}>
+      {n.wrongWordsOnly} to {n.wrongWithChecksum}, of {n.upiBills} test UPI bills
+    </div>
+    <div style={{ fontSize: size.body - 4, marginTop: 10, color: paper.stamp, fontWeight: font.weight.semibold }}>
+      {n.savedRight} of {n.upiBills} UPI bills saved correctly
+    </div>
   </div>
 );
 
@@ -52,21 +58,23 @@ const Backtest: React.FC = () => (
     <div style={headline}>Expired stock</div>
     <div style={{ display: "flex", alignItems: "baseline", gap: 40, marginTop: 20 }}>
       <span style={{ ...num, fontSize: 200, color: paper.stamp }}>
-        −<CountUp to={96} seconds={1.4} />%
+        −<CountUp to={n.expiredDropPct} seconds={1.4} />%
       </span>
-      <span style={{ fontSize: 56, fontWeight: font.weight.bold }}>200 shops, 1 year</span>
+      <span style={{ fontSize: 56, fontWeight: font.weight.bold }}>
+        {n.backtestShops} shops, {n.backtestYears} year
+      </span>
     </div>
     <div style={{ marginTop: 10 }}>
       <Tag kind="Synthetic" />
     </div>
-    <div style={{ fontSize: size.body - 4, marginTop: 36 }}>Stock expired a year, without and with the agent: ₹24.9 lakh to ₹0.95 lakh</div>
+    <div style={{ fontSize: size.body - 4, marginTop: 36 }}>Stock expired a year, without and with the agent: ₹{n.expiredBeforeLakh} lakh to ₹{n.expiredAfterLakh} lakh</div>
     <div style={{ display: "grid", gridTemplateColumns: "300px 1fr", alignItems: "center", rowGap: 14, marginTop: 20, fontSize: size.source + 2 }}>
       <span>Without the agent</span>
       <Bar from={0} to={1200} colour={paper.munim} />
       <span>With the agent</span>
-      <Bar from={0} to={(0.95 / 24.9) * 1200} colour={paper.stamp} delay={0.6} />
+      <Bar from={0} to={(n.expiredAfterLakh / n.expiredBeforeLakh) * 1200} colour={paper.stamp} delay={0.6} />
     </div>
-    <Source style={{ marginTop: 22 }}>A pretend distributor with 200 shops, over a full year, 6 runs</Source>
+    <Source style={{ marginTop: 22 }}>A pretend distributor with {n.backtestShops} shops, over a full year, 6 runs</Source>
   </div>
 );
 

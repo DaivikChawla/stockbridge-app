@@ -4,6 +4,7 @@ import { FootageSlot, phoneRect } from "../components/footage";
 import { Callout, CountUp, Hand, Tag } from "../components/paper";
 import { At } from "../components/time";
 import { Trace, type TraceStep } from "../components/trace";
+import { numbers as n } from "../numbers";
 import { beats, cuts } from "../timeline";
 import { font, layout, paper, size } from "../tokens";
 
@@ -35,7 +36,7 @@ export const Agent: React.FC = () => (
     </At>
     <At from={70.5} to={76.1} name="At risk">
       <Callout x={200} y={600} tag="Synthetic" big>
-        <CountUp to={5018} prefix="₹" seconds={1.2} /> at risk
+        <CountUp to={n.atRisk} prefix="₹" seconds={1.2} /> at risk
       </Callout>
     </At>
     <At from={77} to={86} name="Would expire">
@@ -52,7 +53,7 @@ export const Agent: React.FC = () => (
     <FootageSlot cut={cuts.b3Owner2} rect={phone2} />
     <At from={92} to={104} name="Credit note">
       <Callout x={phone1.x} y={715} w={520}>
-        Credit note ₹2,160
+        Credit note ₹{n.creditNote.toLocaleString("en-IN")}
       </Callout>
     </At>
     <At from={92} to={99.4} name="You sell about 3">
@@ -68,7 +69,7 @@ export const Agent: React.FC = () => (
 
     <FootageSlot cut={cuts.b3Answers} rect={browser} fade={0} />
     <At from={104.5} to={115} name="Simulated answers">
-      <Tag kind="Simulated" text="Answers for the other owners: Simulated" style={{ position: "absolute", left: 200, top: 170 }} />
+      <Tag kind="Simulated" text="Answers for the other owners: Simulated" style={{ position: "absolute", left: 200, top: 230 }} />
     </At>
     <At from={108.6} to={115} name="Not asking again">
       <Hand x={200} y={740} fontSize={54} backing>

@@ -1,6 +1,6 @@
 // Splits each voice row into short captions (at most two lines at phone size) and times
 // them by length inside the row. Shape follows @remotion/captions' Caption (startMs, endMs, text).
-import { voiceRows, type CaptionKind } from "./timeline";
+import { voiceRows, type CaptionKind } from "./timeline.ts";
 
 export type Caption = { text: string; startMs: number; endMs: number; kind: CaptionKind };
 

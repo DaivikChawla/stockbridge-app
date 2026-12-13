@@ -1,6 +1,7 @@
 // The whole cut in one place. Times are seconds from the start of the video (30 fps, 3:00).
 // Beats and voice rows follow video/VOICEOVER.md. To re-time the cut, edit this file only.
 import type { ClipId } from "./media";
+import { numbers as n } from "./numbers.ts";
 
 export const FPS = 30;
 export const DURATION_S = 180;
@@ -97,9 +98,9 @@ export const voiceRows: CaptionRow[] = [
   { start: 115.2, end: 122.8, kind: "voice", text: "When both owners say yes, it drafts the credit note and invoices for the accountant. Nothing is posted by itself." },
   { start: 123.2, end: 131.6, kind: "voice", text: "The move rides the van that already visits. The driver's route changes live." },
   { start: 132.2, end: 144.6, kind: "voice", text: "At the first shop the driver counts, the owner taps confirm, and the distributor's twin updates." },
-  { start: 145.2, end: 152.6, kind: "voice", text: "We measured it. On 224 test UPI bills, reading the words alone saved 51 bills wrong without warning." },
+  { start: 145.2, end: 152.6, kind: "voice", text: `We measured it. On ${n.upiBills} test UPI bills, reading the words alone saved ${n.wrongWordsOnly} bills wrong without warning.` },
   { start: 152.8, end: 156.6, kind: "voice", text: "Checking them against the UPI amount: zero." },
-  { start: 156.9, end: 164.6, kind: "voice", text: "In a year-long simulation of a distributor with 200 shops, expired stock fell by 96 percent." },
+  { start: 156.9, end: 164.6, kind: "voice", text: `In a year-long simulation of a distributor with ${n.backtestShops} shops, expired stock fell by ${n.expiredDropPct} percent.` },
   { start: 165.2, end: 169.8, kind: "voice", text: "Our proposed model: the distributor pays per active shop, and shops use it free." },
   { start: 170, end: 172.4, kind: "voice", text: "Local helpers earn by setting shops up." },
   { start: 172.8, end: 179.4, kind: "voice", text: "We are Team Terra, from Thapar Institute. This is Stockbridge." },

@@ -4,6 +4,7 @@ import { Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "r
 import { FootageSlot } from "../components/footage";
 import { CountUp, Hand, Tag } from "../components/paper";
 import { At } from "../components/time";
+import { numbers as n } from "../numbers";
 import { cuts } from "../timeline";
 import { font, layout, paper, size } from "../tokens";
 
@@ -13,7 +14,7 @@ const Fee: React.FC = () => {
   return (
       <div style={{ position: "absolute", left: 1190, top: 150, width: 620 }}>
         <div style={{ fontSize: size.number, fontWeight: font.weight.extrabold, fontStretch: "125%", lineHeight: 1 }}>
-          <CountUp to={150} prefix="₹" seconds={1} />
+          <CountUp to={n.feePerShop} prefix="₹" seconds={1} />
         </div>
         <div style={{ fontSize: size.body, lineHeight: 1.25, marginTop: 16 }}>per active shop a month, paid by the distributor</div>
         <div style={{ marginTop: 16 }}>
