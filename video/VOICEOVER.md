@@ -6,7 +6,7 @@
 **Clips:** the IDs (F01 to F10) are in `video/FOOTAGE.md`.
 
 ## Rules for the cut
-- Every number on screen carries its label, as in the deck: **Verified**, **Our estimate**, **Synthetic** or **Pending**. The numbers below are the same as in `docs/submission/stockbridge-deck.pdf` and the README; change all three together.
+- Every number on screen carries its label, as in the deck: its source, **Our estimate**, **Industry estimate** or **Synthetic** (no per-number "Verified" tag; no limitations in the video). The numbers below are the same as in `docs/submission/stockbridge-deck.pdf` and the README; change all three together.
 - The counter scene is **staged** by the team. Show "Staged: team members play the customer and the owner" for the whole of beat 2.
 - Hindi lines spoken at the counter get English subtitles.
 - Anything answered from the dashboard's demo sheet carries the app's own "Simulated" tag; the voice-over says so once.
@@ -20,7 +20,7 @@
 |---|---|
 | **Footage** | F01 opening: the counter, wide. Then title cards over a still of the route. |
 | **Voice** | "India has 1.3 to 1.4 crore kirana shops. On one shelf, stock expires. One kilometre away, the same item runs out. Nobody sees both shelves. In April, distributors in Kerala had about five crore rupees of expired and damaged stock waiting to be collected." |
-| **On screen** | "1.3 to 1.4 crore kirana stores" with source "AICPDF; DPIIT/ONDC" and the tag **Verified**. Then "~₹5 crore of expired and damaged stock uncollected in Kerala, April 2026" with source "AICPDF, via Madhyamam and South First" and **Verified**. Red hand: "Nobody sees both shelves." |
+| **On screen** | "1.3 to 1.4 crore kirana stores" with source "AICPDF; DPIIT/ONDC". Then "~₹5 crore of expired and damaged stock uncollected in Kerala, April 2026" with source "AICPDF, via Madhyamam and South First". Red hand: "Nobody sees both shelves." |
 
 ## Beat 2 · The sale at the counter, on the S24 · 0:20 to 1:05 (about 90 words)
 
@@ -56,8 +56,8 @@
 | | |
 |---|---|
 | **Footage** | F09, with the numbers animated over it. |
-| **Voice** | "We measured it. On 224 synthetic UPI bills, the checksum cut bills saved wrong without warning from 53 to 1. In a 90-day simulation of a 40-shop route, expired stock fell by 96 percent. Speech on real recorded clips is still being measured." |
-| **On screen** | "Silently wrong bills: 53 to 1, of 224" with **Synthetic**. "Expired stock: −96%, 40 shops, 90 days" with **Synthetic**. "Speech on real clips" with **Pending**. |
+| **Voice** | "We measured it. On 224 test UPI bills, reading the words alone saved 51 bills wrong without warning. Checking them against the UPI amount: zero. In a year-long simulation of a distributor with 200 shops, expired stock fell by 96 percent." |
+| **On screen** | "Bills saved wrong without warning: 51 to 0, of 224" with **Synthetic**. "Expired stock: −96%, 200 shops, 1 year" with **Synthetic**. |
 
 ## Beat 6 · Business model and close · 2:45 to 3:00 (about 35 words)
 
@@ -85,10 +85,10 @@ At 130 words a minute, 395 words take about 3:02 with no pauses, so read beats 3
 ## Every number in the voice-over and its source
 | Number | Label | Source |
 |---|---|---|
-| 1.3 to 1.4 crore kirana shops | Verified | `docs/research/MARKET.md`, deck number 1 |
-| about ₹5 crore expired stock uncollected in Kerala, April 2026 | Verified | MARKET.md, deck number 4 |
+| 1.3 to 1.4 crore kirana shops | Source cited | `docs/research/MARKET.md`, deck number 1 |
+| about ₹5 crore expired stock uncollected in Kerala, April 2026 | Source cited | MARKET.md, deck number 4 |
 | ₹50, ₹30, ₹10 or ₹20 | Real prices in the staged sale | `docs/DEMO_SCRIPT.md` act 1 |
 | ten shops; ₹5,018 at risk; 9 = 6 + 3 Horlicks; credit note ₹2,160; "only three" | Synthetic seed | `backend/tests/test_demo_story.py`, DEMO_SCRIPT act 2 |
-| 53 to 1 of 224 | Synthetic | `backend/evals/results/REPORT.md`, sale capture |
-| −96% expired stock, 40 shops, 90 days | Synthetic | REPORT.md, agent backtest |
+| 51 to 0 of 224; 207 of 224 saved right with no tap | Synthetic | `backend/evals/results/REPORT.md`, sale capture (after #91) |
+| −96% expired stock (₹24.9 lakh to ₹0.95 lakh), 200 shops, 365 days, 6 runs | Synthetic | REPORT.md, calibrated distributor backtest (#92) |
 | ₹150 per active shop a month | Our estimate | MARKET.md sections 4 and 8 |
