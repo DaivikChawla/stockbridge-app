@@ -1,0 +1,176 @@
+[
+  {
+    "change": "First guess: 8 SKUs per real item, the real items' selling rates",
+    "set": [
+      "variants=8",
+      "other_rate=1.2",
+      "base_rate={\"health drinks\": 0.15, \"spreads\": 0.12, \"personal care\": 0.3, \"staples\": 0.5}"
+    ],
+    "expired_pct": 0.5,
+    "sales_per_shop": 999516,
+    "per_seed_pct": [
+      0.47,
+      0.48,
+      0.58,
+      0.46
+    ]
+  },
+  {
+    "change": "First guess, rates more spread out (sigma 1.5)",
+    "set": [
+      "variants=8",
+      "other_rate=1.2",
+      "base_rate={\"health drinks\": 0.15, \"spreads\": 0.12, \"personal care\": 0.3, \"staples\": 0.5}",
+      "rate_sigma=1.5"
+    ],
+    "expired_pct": 0.51,
+    "sales_per_shop": 1483401,
+    "per_seed_pct": [
+      0.52,
+      0.49,
+      0.57,
+      0.45
+    ]
+  },
+  {
+    "change": "First guess, restock below 14 days of cover and order 28",
+    "set": [
+      "variants=8",
+      "other_rate=1.2",
+      "base_rate={\"health drinks\": 0.15, \"spreads\": 0.12, \"personal care\": 0.3, \"staples\": 0.5}",
+      "reorder_days=14",
+      "cover_days=28"
+    ],
+    "expired_pct": 0.76,
+    "sales_per_shop": 1004426,
+    "per_seed_pct": [
+      0.77,
+      0.75,
+      0.81,
+      0.71
+    ]
+  },
+  {
+    "change": "First guess, 35-75% of shelf life left on arrival",
+    "set": [
+      "variants=8",
+      "other_rate=1.2",
+      "base_rate={\"health drinks\": 0.15, \"spreads\": 0.12, \"personal care\": 0.3, \"staples\": 0.5}",
+      "fresh=[0.35, 0.75]"
+    ],
+    "expired_pct": 0.85,
+    "sales_per_shop": 1002774,
+    "per_seed_pct": [
+      0.81,
+      0.82,
+      0.97,
+      0.79
+    ]
+  },
+  {
+    "change": "First guess, 12 SKUs per item, a shop stocks 40% of them",
+    "set": [
+      "variants=8",
+      "other_rate=1.2",
+      "base_rate={\"health drinks\": 0.15, \"spreads\": 0.12, \"personal care\": 0.3, \"staples\": 0.5}",
+      "variants=12",
+      "stock_p=0.4"
+    ],
+    "expired_pct": 0.55,
+    "sales_per_shop": 1238233,
+    "per_seed_pct": [
+      0.54,
+      0.55,
+      0.62,
+      0.51
+    ]
+  },
+  {
+    "change": "Selling rate per SKU halved, 8 SKUs per item",
+    "set": [
+      "variants=8"
+    ],
+    "expired_pct": 2.03,
+    "sales_per_shop": 515406,
+    "per_seed_pct": [
+      2.01,
+      1.91,
+      2.19,
+      2.0
+    ]
+  },
+  {
+    "change": "Rates halved, 8 SKUs, restock 14 / 28 days",
+    "set": [
+      "variants=8",
+      "reorder_days=14",
+      "cover_days=28"
+    ],
+    "expired_pct": 2.37,
+    "sales_per_shop": 519157,
+    "per_seed_pct": [
+      2.39,
+      2.26,
+      2.51,
+      2.32
+    ]
+  },
+  {
+    "change": "Rates halved, 8 SKUs, restock 14 / 28 days, 35-75% on arrival",
+    "set": [
+      "variants=8",
+      "fresh=[0.35, 0.75]",
+      "reorder_days=14",
+      "cover_days=28"
+    ],
+    "expired_pct": 3.66,
+    "sales_per_shop": 525656,
+    "per_seed_pct": [
+      3.72,
+      3.54,
+      3.9,
+      3.5
+    ]
+  },
+  {
+    "change": "**Chosen:** rates halved, 12 SKUs per item",
+    "set": [],
+    "expired_pct": 2.0,
+    "sales_per_shop": 795345,
+    "per_seed_pct": [
+      1.89,
+      1.98,
+      2.09,
+      2.05
+    ]
+  },
+  {
+    "change": "Rates halved, 12 SKUs, restock 14 / 28 days",
+    "set": [
+      "reorder_days=14",
+      "cover_days=28"
+    ],
+    "expired_pct": 2.34,
+    "sales_per_shop": 800383,
+    "per_seed_pct": [
+      2.18,
+      2.37,
+      2.45,
+      2.36
+    ]
+  },
+  {
+    "change": "Rates halved, 12 SKUs, 40-80% on arrival",
+    "set": [
+      "fresh=[0.4, 0.8]"
+    ],
+    "expired_pct": 2.42,
+    "sales_per_shop": 798685,
+    "per_seed_pct": [
+      2.34,
+      2.36,
+      2.5,
+      2.48
+    ]
+  }
+]

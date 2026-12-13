@@ -16,6 +16,20 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-13 15:30 · p34b Calibrated distributor backtest · Daivik's Mac (Claude Code, runner)
+**Branch / PR:** p34b-backtest-scale · see PR
+**Done:**
+- `backend/evals/backtest.py`: `--world legacy|calibrated|conservative`, `--shops`, `--days`, `--seeds`, `--route-shops`, `--jobs`, `--out`, `--baseline-only --set key=value`, `--calibration-log`, `--resummarise`. The legacy 40 x 90 x 5 run is unchanged (summary identical to the committed `backtest.json`; seed 1 pinned by a test). A distributor is split into routes of at most 34 shops, each with its own twin and agent. The indexed twin gives the same answers as the product twin (parity test after every mutation). In the calibrated world CP-SAT runs with one worker and a deterministic budget, so runs reproduce.
+- Calibration on no-agent runs only (`results/backtest_calibration_log.json`): first guess 0.50% of sales; chosen = per-SKU rates halved, 12 SKUs per real item (11 synthetic stand-ins), sigma 1.2, 45-85% shelf life left on arrival, demand re-drawn 4 times a year, 91-day burn-in.
+- Result (`results/backtest_calibrated.json`, 200 shops, 6 routes, 365 days, 6 seeds, Synthetic): sales ₹15.9 Cr (₹7.9 lakh per shop; benchmark ₹7.5 lakh); expired ₹32.5 lakh (2.05% of sales) without the agent, ₹2.0 lakh with it (-93.9%); net of clearance markdown ₹28.8 lakh saved, 8.0x the ₹3.6 lakh fee. Without the made-up opening stock (the every-year figure): 1.57% of sales, -96.2%, ₹22.2 lakh, 6.2x the fee. Stock-outs -17%. Cost: about 20 owner requests and 9.6 moves per shop per week; ₹29 net saved per move.
+- REPORT.md: new section "Calibrated distributor backtest" (legacy section untouched); `evals.report --only backtest` rebuilds the report from saved results.
+**Not done / next step:** the in-memory agent can count a holder's yes twice across re-plans (Codex PR review 4, `agent/agent.py`), so moves may be slightly overstated; fix in the agent, then re-run. Delivery lag (moves land on the shelf the same day here), a distributor-only ledger and receipt cohorts are follow-ups. The dashboard's evals.json still shows only the legacy backtest.
+**Decisions:** none new (eval-only change).
+**Gates:** backend ruff ✓, pytest: see PR · android, web not touched · reviewed by codex ✓ (plan + diff), gemini ✓ (plan only)
+**Blockers / questions for Daivik:** none. The deck can quote the every-year figure (1.57%, -96%, ₹22 lakh, 6x the fee) as Synthetic, with the owner-request load next to it.
+
+---
+
 ## 2026-12-13 06:00 · p34a Spoken quantity saved as 1 ("5 lays ke packet") · Daivik's Mac (Claude Code, runner)
 **Branch / PR:** p34a-qty-fix · see PR
 **Done:**

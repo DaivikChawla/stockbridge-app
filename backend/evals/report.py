@@ -317,7 +317,7 @@ def calibrated_section(bt: dict) -> list[str]:
     """The calibrated distributor backtest (evals/backtest.py, world `calibrated`): per distributor per year."""
     s, y, w = bt["summary"], bt["summary"]["distributor_year"], bt["params"]
     b, a = s["baseline"], s["stockbridge"]
-    pr = lambda lo_hi: f"{lo_hi[0]:,} to {lo_hi[1]:,}"  # noqa: E731
+    pr = lambda lo_hi: f"{_lakh(lo_hi[0])} to {_lakh(lo_hi[1])}"  # noqa: E731
     per_seed = y["expired_pct_of_sales_baseline_per_seed"]
     dsales = y["sales_value"] - y["sales_value_agent"]
     runtime = bt.get("runtime_note") or f"{bt['runtime_s'] / 60:.1f} min"
@@ -328,8 +328,8 @@ def calibrated_section(bt: dict) -> list[str]:
         "**without the agent**, expired stock is about 1.5-3% of the distributor's sales. That target is an industry "
         "estimate, not a measurement (ShelfLifePro, a vendor, in `docs/research/MARKET.md` section 2: ₹22-45 lakh a "
         "year for a ₹15 Cr distributor). Only the world's inputs were changed, never the result; the parameters were "
-        "chosen on the no-agent run alone, then the agent was run once. Each route is its own twin and agent, as in "
-        f"the product (routes of {', '.join(map(str, sorted(set(bt['routes']))))} shops). Sales = units delivered to "
+        "chosen on the no-agent run alone, then the agent was run with them and nothing was tuned after. Each route "
+        f"is its own twin and agent, as in the product (routes of {', '.join(map(str, sorted(set(bt['routes']))))} shops). Sales = units delivered to "
         "shops on restocks, at the distributor's unit cost; expired stock is valued the same way.", "",
         f"| Per distributor per year, mean of {bt['seeds']} seeds (range) | No agent | Stockbridge |", "|---|---|---|",
         f"| Sales to shops (₹ at distributor cost) | {_lakh(y['sales_value'])} ({_lakh(y['sales_per_shop'])} per shop; "
@@ -341,7 +341,7 @@ def calibrated_section(bt: dict) -> list[str]:
         f"(seeds {min(per_seed)}% to {max(per_seed)}%) "
         f"| {y['expired_pct_of_sales_agent']}% |",
         f"| Clearance markdown (moved on clearance x (cost - clearance price)) | 0 | {_lakh(y['markdown_value'])} |",
-        f"| **Net saved** (expiry avoided - markdown) | | **{_lakh(y['net_saved'])}** "
+        f"| **Net saved** (expiry avoided - markdown; shops and distributor together) | | **{_lakh(y['net_saved'])}** "
         f"({_lakh(y['net_saved_range'][0])} to {_lakh(y['net_saved_range'][1])}) |",
         f"| Fee ({bt['shops']} shops x ₹150 x 12) | | {_lakh(y['fee'])}: net saved is {y['net_saved_per_fee']}x the fee |",
         f"| **Without the opening stock** (made up for day 0; the every-year figure): expired, % of sales | "
@@ -391,8 +391,9 @@ def calibrated_section(bt: dict) -> list[str]:
         f"| Demand shifts | day 30 only | days {', '.join(str(d) for d in w['shift_days'])} | demand keeps changing "
         "through a year |",
         "",
-        "**Read with care.** This is a simulation. Moves are delivered on the next van day without failed drops "
-        "(ideal execution) and owners answer as simulated above; handling cost of a move is not counted. Each owner "
+        "**Read with care.** This is a simulation. An approved move lands on the receiver's shelf the same day (the "
+        "product delivers it on the next van day, about 2 days later) and no drop fails (ideal execution); owners "
+        "answer as simulated above; handling cost of a move is not counted. Each owner "
         "request is one lot for one shop, so a busy shop gets many a week; grouping them into one list per van day "
         f"is not modelled. Moved stock replaces some restocks, so deliveries are {_lakh(dsales)} lower; at the "
         f"distributor's 3.5-5% margin (MARKET.md) that is {_lakh(dsales * 0.035)} to {_lakh(dsales * 0.05)} of margin "
@@ -416,7 +417,7 @@ def calibrated_section(bt: dict) -> list[str]:
     if log:
         lines += ["", "**Calibration log** (no-agent runs only, one 34-shop route, 365 days, seeds 1-4; re-run with "
                   "`python -m evals.backtest --calibration-log`; target 1.5-3% of sales and about ₹7.5 lakh per "
-                  "shop-year):", "", "| Inputs changed from the first guess | Expired, % of sales | Sales per "
+                  "shop-year):", "", "| Inputs tried | Expired, % of sales | Sales per "
                   "shop-year |", "|---|---|---|"]
         lines += [f"| {r['change']} | {r['expired_pct']}% | {_lakh(r['sales_per_shop'])} |" for r in log]
     return lines
