@@ -16,23 +16,22 @@
     "pack-bread.png": "design/v2/assets/packs/britannia-bread-400g.png",
     "shop-listening.png": "docs/screens/android/shop/32-counter-listening-light.png",
     "shop-heard.png": "docs/screens/android/shop/34-counter-items-heard-light.png",
-    "shop-bill.png": "docs/submission/deck/img/s-bill.png",
     "shop-paid-first.png": "docs/screens/android/shop/43-counter-payment-first-saved-light.png",
-    "shop-two.png": "docs/submission/deck/img/s-two.png",
     "shop-basket-paid.png": "docs/screens/android/shop/37-counter-basket-paid-light.png",
     "shop-inbox.png": "docs/screens/android/shop/p22/inbox.png",
     "shop-offer-stamp.png": "docs/screens/android/shop/p22/offer-stamp.png",
-    "shop-offer.png": "docs/submission/deck/img/s-offer.png",
     "shop-offer-only.png": "docs/screens/android/shop/p22/offer-only.png",
     "dash-book.png": "docs/screens/p33c/after/book-cold-1440.png",
     "dash-plan.png": "docs/submission/deck/img/s-plan.png",
-    "dash-agentlog.png": "docs/submission/deck/img/agentlog.png",
     "dash-approvals.png": "docs/screens/p33c/after/approvals-1440.png",
     "dash-documents.png": "docs/screens/p33c/after/documents-1440.png",
     "dash-twin.png": "docs/screens/p35/twin-1440-light.png",
     "dash-evals.png": "docs/screens/p30/evals-1440-light.png",
-    "van-route.png": "docs/submission/deck/img/s-van.png",
     "van-count.png": "docs/screens/android/delivery/p26/stop-count-dark.png",
-    "logo-board.png": "design/brand/logo/logo-board.png"
+    "logo-board.png": "design/brand/logo/logo-board.png",
+    "shop-shade.png": "docs/screens/android/shop/p22/shade.png",
+    "shop-two-baskets.png": "docs/screens/android/shop/35-counter-two-baskets-light.png",
+    "shop-offer.png": "docs/screens/android/shop/p22/offer.png",
+    "van-route.png": "docs/screens/android/delivery/p25-today-light.png"
   }
 }

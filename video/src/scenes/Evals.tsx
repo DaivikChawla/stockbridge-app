@@ -35,7 +35,7 @@ const Checksum: React.FC = () => (
 );
 
 const Checked: React.FC = () => (
-  <div style={{ position: "absolute", left: layout.left, top: 470, width: 860 }}>
+  <div style={{ position: "absolute", left: layout.left, top: 560, width: 860 }}>
     <div style={{ fontSize: size.body - 4 }}>Words checked against the UPI amount</div>
     <div style={{ display: "flex", alignItems: "center", gap: 24, marginTop: 8 }}>
       <Bar from={BAR_MAX} to={6} colour={paper.stamp} delay={0.4} seconds={1.4} />

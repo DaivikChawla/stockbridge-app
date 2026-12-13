@@ -44,10 +44,10 @@ export const cuts = {
     clip: "F02", from: 20, to: 36, trim: 0, frame: "phone", label: "S24 screen",
     stills: [{ src: "shop-listening.png", until: 28 }, { src: "shop-heard.png", until: 36 }],
   },
-  b2Shade: { clip: "F03", from: 36, to: 41, trim: 0, frame: "phone", label: "S24 UPI notification", stills: [{ src: "shop-paid-first.png", until: 41 }] },
+  b2Shade: { clip: "F03", from: 36, to: 41, trim: 0, frame: "phone", label: "S24 UPI notification", stills: [{ src: "shop-shade.png", until: 41 }] },
   b2PhoneB: {
     clip: "F02", from: 41, to: 65, trim: 21, frame: "phone", label: "S24 screen",
-    stills: [{ src: "shop-bill.png", until: 52 }, { src: "shop-two.png", until: 57 }, { src: "shop-basket-paid.png", until: 65 }],
+    stills: [{ src: "shop-paid-first.png", until: 52 }, { src: "shop-two-baskets.png", until: 57 }, { src: "shop-basket-paid.png", until: 65 }],
   },
   b3Run: {
     clip: "F04", from: 65, to: 90, trim: 0, frame: "browser", label: "dashboard, agent run",
