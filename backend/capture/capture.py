@@ -360,7 +360,7 @@ SYSTEM_PROMPT = (
     '{"lines": [{"op": "add", "qty": <int>, "candidates": [<item ids>], "heard": "<words>"}]}. '
     "Use ONLY item ids from the catalogue given. "
     "A digit or a number word said with an item is its quantity; never drop it. Number words: "
-    "ek/one/एक 1, do/two/दो 2 (\"do\" is 2 when an item follows it, otherwise it means \"give\"), teen/तीन 3, "
+    "ek/one/एक 1, do/two/दो 2 (\"do\" is 2 when an item follows it, otherwise it means \"give\"; English \"do you\" / \"do I\" is no number), teen/तीन 3, "
     "char/चार 4, paanch/पांच 5, chhe/छह 6, saat/सात 7, aath/आठ 8, nau/नौ 9, das/दस 10. "
     "Use qty 1 only when no number is said for that item. "
     'Example: "5 lays ke packet aur do maggi" gives Lay\'s with qty 5 and Maggi with qty 2. '
@@ -455,9 +455,14 @@ def parse_answered(transcript: str, use_llm: bool = True, catalogue: Catalogue =
         return any(c in cancelled and (not said or said & cancelled[c]) for c in m.candidates)
 
     model = [m for m in got or [] if not taken_back(m)]
+    # The model may give a count only if one was said ("maggi, I said four"): never from "to", "for" or "do you"
+    # (task 36), which the rules read as no number at all.
+    toks = words(transcript)
+    counts = {n.value for j in range(len(toks)) if (n := _number_at(toks, j)) is not None and not n.price}
     for ln in lines:
         overlap = [m for m in model if not set(m.candidates).isdisjoint(ln.candidates)]
-        if not ln.qty_said and len(overlap) == 1 and overlap[0].qty not in (ln.qty, ln.price_said):
+        if not ln.qty_said and len(overlap) == 1 and overlap[0].qty not in (ln.qty, ln.price_said) \
+                and overlap[0].qty in counts:
             ln.qty, ln.source = overlap[0].qty, "llm"
     ruled = set().union(*(ln.candidates for ln in lines))
     lines += [m for m in model if ruled.isdisjoint(m.candidates)]  # model lines that differ stay apart, as before

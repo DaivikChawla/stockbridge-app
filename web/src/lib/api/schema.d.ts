@@ -482,8 +482,9 @@ export interface paths {
          * @description Manual mode: the owner says the items (`text`) or taps tiles (`items`), plus the amount. Same checksum:
          *     match → saved, ask → needs_answer, mismatch → flagged. Cash (`paid_paise` null) needs `owner_confirmed`.
          *     With `payment_id` (from a `waiting` payment) or `notification_hash`, that payment is tied to this bill, so it
-         *     never gets a second, Auto mode bill; the amounts must agree. A payment whose Auto bill was flagged and not yet
-         *     touched is taken over: this bill replaces it (same bill id). Any other bill on it → 409 `payment_used`.
+         *     never gets a second, Auto mode bill; the amounts must agree. A payment whose Auto bill was flagged, or asks a
+         *     question nobody answered, is taken over: this bill replaces it (same bill id). Any other bill on it → 409
+         *     `payment_used`.
          */
         post: operations["create_sale"];
         delete?: never;

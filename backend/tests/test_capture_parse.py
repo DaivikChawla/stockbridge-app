@@ -459,3 +459,16 @@ def test_names_as_english_speech_engines_write_them(words, want):
 def test_a_count_or_price_before_the_next_item_is_that_items(words, want):
     lines = capture.rule_parse(words, CAT)
     assert got(lines) == want and all(ln.qty >= 1 for ln in lines)
+
+
+@pytest.mark.parametrize("words, model_qty, item, want", [
+    ("I want to buy Maggi", 2, "maggi_14", 1),
+    ("Do you have Maggi", 2, "maggi_14", 1),
+    ("that's for Parle-G", 4, "parle_g_10", 1),
+    ("Lays too", 2, "lays_10", 1),
+    ("maggi, I said four", 4, "maggi_14", 4),  # a count was said: the model may tie it to the item
+])
+def test_the_model_cannot_read_a_homophone_as_a_count(fake_llm, words, model_qty, item, want):
+    fake_llm({"lines": [{"op": "add", "qty": model_qty, "candidates": [item], "heard": words}]})
+    lines, _ = capture.parse(words, catalogue=CAT)
+    assert [ln.qty for ln in lines] == [want]

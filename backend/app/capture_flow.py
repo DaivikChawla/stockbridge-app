@@ -435,6 +435,13 @@ def open_flag(sale: Sale | None) -> bool:
             and not q.get("owner_rejected") and not q.get("owner_edited"))
 
 
+def manual_may_take(sale: Sale | None) -> bool:
+    """A payment's Auto bill that a Manual bill for the same payment may replace: an open flagged bill, or a question
+    nobody has answered yet (the phone hands the payment to Manual at 30 s; late words may have asked meanwhile)."""
+    return open_flag(sale) or (sale is not None and sale.mode == "auto" and sale.status == "needs_answer"
+                               and sale.taps == 0)
+
+
 class _Usable:
     """Which stored payments may still be billed: the consent and Simulated rules of tasks 24b and 24c."""
 

@@ -686,3 +686,16 @@ async def test_saying_no_emits_no_sale_saved(client, login, seeded):
     start = await head()
     await client.post(f"/v1/sales/{body['sale']['id']}/answer", headers=h, json={"confirm": False})
     assert await event_types(start) == ["sale.updated"]
+
+
+async def test_manual_takes_over_a_late_question_nobody_answered(client, login, seeded):
+    """The phone handed the payment to Manual at 30 s; words at 46 s asked a confirm question meanwhile."""
+    h = await login(SHARMA_OWNER)
+    p = (await pay(client, h, 2800)).json()
+    await age_payment(p["payment_id"], 46)
+    asked = (await heard(client, h, "ek tata namak"))["sale"]
+    assert asked["status"] == "needs_answer"
+    r = await client.post("/v1/sales", headers=h, json={
+        "shop_id": str(SHARMA), "items": [{"item_id": "tata_salt_1kg", "qty": 1}], "paid_paise": 2800,
+        "payment_source": "upi", "payment_id": p["payment_id"]})
+    assert r.status_code == 201 and r.json()["id"] == asked["id"] and r.json()["status"] == "saved"

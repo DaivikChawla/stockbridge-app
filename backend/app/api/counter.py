@@ -285,8 +285,9 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
     """Manual mode: the owner says the items (`text`) or taps tiles (`items`), plus the amount. Same checksum:
     match → saved, ask → needs_answer, mismatch → flagged. Cash (`paid_paise` null) needs `owner_confirmed`.
     With `payment_id` (from a `waiting` payment) or `notification_hash`, that payment is tied to this bill, so it
-    never gets a second, Auto mode bill; the amounts must agree. A payment whose Auto bill was flagged and not yet
-    touched is taken over: this bill replaces it (same bill id). Any other bill on it → 409 `payment_used`."""
+    never gets a second, Auto mode bill; the amounts must agree. A payment whose Auto bill was flagged, or asks a
+    question nobody answered, is taken over: this bill replaces it (same bill id). Any other bill on it → 409
+    `payment_used`."""
     shop = await counter_shop(p, body.shop_id)
     if [body.text, body.items, body.demo_line].count(None) != 2:
         raise ApiError(422, "items_or_text", "Send either text or items")
@@ -352,10 +353,11 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
             if pay is not None and pay.amount_paise != body.paid_paise:
                 raise ApiError(422, "payment_amount_differs", "paid_paise is not this payment's amount")
         held = await s.get(Sale, pay.sale_id) if pay is not None and pay.sale_id is not None else None
-        if pay is not None and pay.sale_id is not None and not cf.open_flag(held):
+        if pay is not None and pay.sale_id is not None and not cf.manual_may_take(held):
             raise ApiError(409, "payment_used", "This payment is already on a bill")
         if held is not None:
-            # The payment's Auto bill didn't add up and nobody has touched it: this Manual bill takes it over (task 36),
+            # The payment's Auto bill didn't add up (or asks a question nobody answered) and nobody has touched it:
+            # this Manual bill takes it over (task 36),
             # the same bill row, so the payment never has two bills. The heard lines stay on it: they were this
             # customer's words and must not join the next bill.
             sale = (await s.exec(select(Sale).where(Sale.id == held.id).with_for_update()
