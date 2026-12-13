@@ -32,7 +32,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - Evals re-run with the new model from the shared answer cache (REPORT.md, README, evals.json): mixed 216 / 0 / 8 of 224 (correct / wrong without warning / flagged; rules 206 / 0 / 18); a size word before the item or after its count picks the pack ("ek chhota surf", "surf 1 chhota"), which fixed the last silent wrong; English 224 / 0 / 8 of 232 (rules 210 / 0 / 21).
 **Not done / next step:** script-text section of REPORT.md still shows its 5 Dec run (needs the speech eval command). Android (task 35): `CounterRules.WORDS_AFTER_PAYMENT_MS` and the "next 30 seconds" strings should become 90 s. Re-test the three cases on the S24 after deploy.
 **Decisions:** ADR-043, ADR-044.
-**Gates:** backend ruff ✓, pytest 575 passed (local throwaway Postgres) · web schema.d.ts regenerated (doc comments only), web gates not run (no node_modules) · android not touched · reviewed by codex ✓ (plan + diff, twice), gemini ✗ (headless permission refusal)
+**Gates:** backend ruff ✓, pytest 576 passed (local throwaway Postgres) · web schema.d.ts regenerated (doc comments only), web gates not run (no node_modules) · android not touched · reviewed by codex ✓ (plan + diff, twice), gemini ✗ (headless permission refusal)
 **Blockers / questions for Daivik:** HUMAN: set `STOCKBRIDGE_MODEL` (or leave it blank) and `LLM_TIMEOUT_S` blank on the live server when deploying, so the new defaults apply.
 
 ---

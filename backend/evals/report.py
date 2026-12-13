@@ -225,7 +225,9 @@ def english_section(rules: dict | None, combined: dict | None) -> list[str]:
                 cells.append(f"{_n(r.get(k))}" + (f" / {upi}" if k == "flagged_for_owner" else ""))
         out.append(f"| {label} | " + " | ".join(cells) + " |")
     if combined:
-        out += ["", f"Model `{combined.get('llm_model')}`, measured {combined.get('measured_at', '')[:10]} (UTC); "
+        at = combined.get("measured_at")
+        ist = (dt.datetime.fromisoformat(at) + dt.timedelta(hours=5, minutes=30)).date().isoformat() if at else "?"
+        out += ["", f"Model `{combined.get('llm_model')}`, measured {ist} (IST); "
                 f"latency p50 {_ms(combined.get('llm_latency_ms_p50'))}, p95 {_ms(combined.get('llm_latency_ms_p95'))}; "
                 f"{combined.get('llm_over_production_timeout')} answers over the app's "
                 f"{get_settings().llm_timeout_s:g} s timeout."]

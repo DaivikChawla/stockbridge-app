@@ -236,7 +236,19 @@ async def payment_notification(request: Request, body: PaymentIn, idempotency_ke
     idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()), early=False)
     if cf.parse_running(shop.id, arrived):
         await p.session.commit()  # hold no pooled connection while waiting
-        await cf.wait_for_parses(shop.id, arrived)  # words said before paying are still being parsed: bill with them
+        # Payments that wait bill in the order they arrived (a lock serves its waiters first come, first served).
+        order = cf.payment_order(shop.id)
+        await order.acquire()
+        try:
+            await cf.wait_for_parses(shop.id, arrived)  # words said before paying are still being parsed: bill with them
+            return await _record_payment(request, p, shop, body, amount, app_name, digest, idem, arrived, t0)
+        finally:
+            order.release()
+    return await _record_payment(request, p, shop, body, amount, app_name, digest, idem, arrived, t0)
+
+
+async def _record_payment(request: Request, p: Principal, shop: Shop, body: PaymentIn, amount: int, app_name: str,
+                          digest: str, idem, arrived: datetime, t0: float) -> PaymentOut:
     cat = await cf.load_catalogue(p.session, p.distributor_id)
 
     async def mutate(route: Route) -> tuple[PaymentOut, list[EventDraft]]:

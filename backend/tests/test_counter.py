@@ -807,3 +807,20 @@ async def test_words_that_began_after_the_payment_are_not_waited_for_or_billed(c
     monkeypatch.setattr(api, "utcnow", lambda: datetime.now(UTC))
     body = (await pay(client, h, 2000)).json()
     assert body["status"] == "saved" and [ln["item_id"] for ln in body["sale"]["lines"]] == ["surf_20"]
+
+
+async def test_two_payments_waiting_on_one_parse_bill_in_arrival_order(client, login, seeded, monkeypatch):
+    """A pays Rs 28 for "ek tata namak" (still being parsed); B pays Rs 28 a moment later. A gets the words, B waits."""
+    gate, entered = _gated_parse(monkeypatch)
+    waiting = _payment_waiting(monkeypatch)
+    h = await login(SHARMA_OWNER)
+    words = asyncio.create_task(heard(client, h, "ek tata namak"))
+    await entered.wait()
+    a = asyncio.create_task(pay(client, h, 2800))
+    await waiting.wait()
+    b = asyncio.create_task(pay(client, h, 2800))
+    await asyncio.sleep(0.05)
+    gate.set()
+    ra, rb = (await a).json(), (await b).json()
+    await words
+    assert ra["status"] == "saved" and rb["status"] == "waiting"

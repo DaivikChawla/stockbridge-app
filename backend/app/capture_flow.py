@@ -136,6 +136,15 @@ class parsing:
         self.done.set()
 
 
+_payment_order: dict[uuid.UUID, asyncio.Lock] = {}
+
+
+def payment_order(shop_id: uuid.UUID) -> asyncio.Lock:
+    """Held by a payment from before its wait for a parse until it is billed, so two payments that wait on the same
+    parse bill in the order they arrived (the earlier one's words are not the later one's)."""
+    return _payment_order.setdefault(shop_id, asyncio.Lock())
+
+
 def parse_running(shop_id: uuid.UUID, before: datetime | None = None) -> bool:
     """Words of this shop heard before `before` (any, when None) are still being parsed."""
     return any(before is None or st <= before for st, _ in _parsing.get(shop_id, {}).values())
