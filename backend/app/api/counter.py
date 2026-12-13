@@ -230,8 +230,13 @@ async def payment_notification(request: Request, body: PaymentIn, idempotency_ke
         s = p.session
         t_lock = time.perf_counter()
         simulated = app_name == "simulated"
-        dup = (await s.exec(select(PaymentEvent).where(PaymentEvent.shop_id == shop.id,
-                                                       PaymentEvent.notification_hash == digest))).first()
+        # The same alert twice: the same hash, or (posted again by the UPI app with a new key) the same amount, app and
+        # phone time to the millisecond, which two real payments never share (task 36).
+        dup = (await s.exec(select(PaymentEvent).where(
+            PaymentEvent.shop_id == shop.id,
+            (PaymentEvent.notification_hash == digest)
+            | ((PaymentEvent.amount_paise == amount) & (PaymentEvent.upi_app == app_name)
+               & (PaymentEvent.posted_at == body.posted_at))))).first()
         if dup is not None:
             sale = await s.get(Sale, dup.sale_id) if dup.sale_id else None
             return PaymentOut(status=sale.status if sale else "waiting", payment_id=dup.id,  # type: ignore[arg-type]

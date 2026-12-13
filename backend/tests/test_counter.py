@@ -638,3 +638,14 @@ async def test_a_flagged_bill_emits_no_sale_saved(client, login, seeded):
     await pay(client, h, 9900)
     types = await event_types(start)
     assert "sale.saved" not in types and "sale.updated" in types
+
+
+async def test_one_alert_posted_twice_with_a_new_key_is_one_payment(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "ek tata namak")
+    at = now()
+    a = (await pay(client, h, 2800, hash_="first-key-000001", posted_at=at)).json()
+    b = (await pay(client, h, 2800, hash_="second-key-00002", posted_at=at)).json()
+    assert a["payment_id"] == b["payment_id"] and b["sale"]["id"] == a["sale"]["id"]
+    async with sessionmaker()() as s:
+        assert len((await s.exec(select(PaymentEvent))).all()) == 1

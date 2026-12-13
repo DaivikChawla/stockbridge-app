@@ -2828,7 +2828,7 @@
           "counter"
         ],
         "summary": "Create Manual Sale",
-        "description": "Manual mode: the owner says the items (`text`) or taps tiles (`items`), plus the amount. Same checksum:\nmatch → saved, ask → needs_answer, mismatch → flagged. Cash (`paid_paise` null) needs `owner_confirmed`.\nWith `payment_id` (from a `waiting` payment) or `notification_hash`, that payment is tied to this bill, so it\nnever gets a second, Auto mode bill; the amounts must agree.",
+        "description": "Manual mode: the owner says the items (`text`) or taps tiles (`items`), plus the amount. Same checksum:\nmatch → saved, ask → needs_answer, mismatch → flagged. Cash (`paid_paise` null) needs `owner_confirmed`.\nWith `payment_id` (from a `waiting` payment) or `notification_hash`, that payment is tied to this bill, so it\nnever gets a second, Auto mode bill; the amounts must agree. A payment whose Auto bill was flagged and not yet\ntouched is taken over: this bill replaces it (same bill id). Any other bill on it → 409 `payment_used`.",
         "operationId": "create_sale",
         "security": [
           {
@@ -3392,7 +3392,7 @@
           "counter"
         ],
         "summary": "Payment Notification",
-        "description": "A UPI 'received' notification closes the bill (Auto mode). The amount is the checksum: match → saved;\ntwo packs fit → needs_answer with one question; nothing fits → flagged. Nothing heard yet → `waiting` (words\nthat arrive in the next 30 s still close it) and `prompt_manual`. The same notification twice → the first\nresult. Debits, requests and offers → `ignored`. Raw `text` (demo mode only) is parsed here, never stored.",
+        "description": "A UPI 'received' notification closes the bill (Auto mode). The amount is the checksum: match → saved;\ntwo packs fit → needs_answer with one question; nothing fits → flagged (the bill holds the words it was checked\nagainst). Nothing heard yet → `waiting` and `prompt_manual`: words in the next 90 s still close it (after 30 s\nas a confirm question); words that don't add up make it a flagged bill at once, and a payment still waiting when\nthe next one arrives gets an empty flagged bill, so every payment ends on a bill. Only words heard after the\nprevious payment count. The same notification twice → the first result. Debits, requests and offers →\n`ignored`. Raw `text` (demo mode only) is parsed here, never stored.",
         "operationId": "post_payment_notification",
         "security": [
           {
@@ -3598,7 +3598,7 @@
           "counter"
         ],
         "summary": "Answer Sale",
-        "description": "The owner's one tap on a `needs_answer` bill. `kind: pack` → `{line, item_id}`; the checksum runs again\n(saved, another question, or flagged). `kind: confirm` → `{confirm: true}` saves the bill shown;\n`false` flags it and puts its heard lines back for the next payment.",
+        "description": "The owner's one tap on a `needs_answer` bill. `kind: pack` → `{line, item_id}`; the checksum runs again\n(saved, another question, or flagged). `kind: confirm` → `{confirm: true}` saves the bill shown;\n`false` flags it; the bill keeps its heard lines for the owner to fix.",
         "operationId": "answer_sale",
         "security": [
           {
