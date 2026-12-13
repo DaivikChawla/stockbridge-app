@@ -16,6 +16,20 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-13 06:00 · p34a Spoken quantity saved as 1 ("5 lays ke packet") · Daivik's Mac (Claude Code, runner)
+**Branch / PR:** p34a-qty-fix · see PR
+**Done:**
+- `capture.parse_answered`: the rule parser's lines win, quantity included. The model only adds items the rules missed (no shared candidate id, not a mention taken back), and gives the count only where the rules heard none right before the item ("maggi, four packets"). Rules find nothing: the model's lines as before.
+- Labels without a migration: each `Line` has `source`; `counter_line.parser` is stored per line; a bill says "rules" if the rules decided any of its lines (`capture_flow.pool_parser`, on the lines the checksum used).
+- Rule parser: Hindi 11 to 20 (romanised and Devanagari), more Devanagari spellings (छे, छः, पाँच), apostrophes join words ("Lay's" is "lays"), a number before rupaye/ka/wala is a price, a cancel only takes back an item said within three words.
+- LLM prompt: number words and digits are quantities, with one example.
+- Evals: rules / the app (combined) / model first on the same answers, plus the 5 Dec result kept as `capture_llm_before_34a.json`. UPI bills saved correct 203 / 207 / 184 / 141 of 224; saved wrong without warning 1 / 0 / 0 / 2; wrong without the checksum 53 / 51 / 66 / 101. Script text: 23 / 24 of 30.
+- Tests: quantity cases, merge cases from both reviews, a Postgres counter test (model says 1, words say 5, Rs 50 saves 5 Lay's), eval replay test.
+**Not done / next step:** NIM was slow this run (158 of 300 answers past the 2 s timeout), so the model added only 7 lines; worth checking the timeout on the S24. Re-test "5 lays ke packet" on the S24 after deploy.
+**Decisions:** none new (no schema or API change; openapi unchanged).
+**Gates:** backend ruff ✓, pytest 190 passed, 258 skipped, 17 errors (no Postgres on this Mac; the same 17 on main; CI runs them) · web lint, typecheck, test (60), build ✓ · android not touched · reviewed by codex ✓ and a reviewer subagent (Gemini gave no answer)
+**Blockers / questions for Daivik:** none.
+
 ## 2026-12-12 17:30 · p33c Judge-first dashboard UX (D1 to D9, D10, D13) · Daivik's Mac (Claude Code, runner)
 **Branch / PR:** p33c-judge-ux · see PR #86 (the Android items S1 and S2 landed separately in #85)
 **Done:** plan in `docs/reviews/2026-12-12-ux-simplify.md`, approved by Daivik ("yeah do it").
