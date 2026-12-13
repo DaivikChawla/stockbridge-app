@@ -28,6 +28,10 @@
     <string name="stock_empty_filter_low">Nothing is running low.</string>
     <string name="stock_needs_sold_out">%1$s is sold out</string>
     <string name="stock_needs_at_risk">%1$s won\'t all sell in time</string>
+    <plurals name="stock_needs_multi_offers">
+        <item quantity="one">%1$d item won\'t sell in time</item>
+        <item quantity="other">%1$d items won\'t sell in time</item>
+    </plurals>
     <string name="stock_needs_offer_take">A nearby shop is offering you stock. Open it to see how much.</string>
     <string name="stock_needs_offer_give">A nearby shop can sell it in time. An offer is waiting.</string>
     <string name="stock_see_offer">See offer</string>

@@ -6,6 +6,7 @@ import { Fragment, useMemo } from "react";
 
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel } from "@/components/common/panel";
+import { Tag } from "@/components/common/tag";
 import { RubberStamp } from "@/components/paper/stamp";
 import { Skeleton } from "@/components/ui/skeleton";
 import { approvalRows, type ApprovalRow } from "@/lib/agent";
@@ -57,17 +58,21 @@ export function ApprovalsPage() {
           <ErrorState onRetry={() => void Promise.all([a.retry(), names.retry()])} />
         </Panel>
       ) : a.cycles.isPending || (!!a.latest && !cycle) || !names.ready ? (
-        <Skeleton className="h-96 w-full rounded-card" />
+        <Panel className="p-5">
+          <Skeleton className="h-96 w-full" />
+        </Panel>
       ) : rows.length === 0 ? (
         <Panel>
           <EmptyState icon={ClipboardCheck} title={t("empty")} />
         </Panel>
       ) : (
         <>
-          <p role="status" className="text-title-medium text-on-surface">
-            {t("summary", { asked: asked.length, answered, waiting })}
-          </p>
-          {anyWhatsapp ? <p className="text-body-medium text-on-surface-variant md:hidden">{t("whatsappNote")}</p> : null}
+          <Panel className="px-5 py-3">
+            <p role="status" className="text-title-medium text-on-surface">
+              {t("summary", { asked: asked.length, answered, waiting })}
+            </p>
+            {anyWhatsapp ? <p className="mt-1 text-body-medium text-on-surface-variant md:hidden">{t("whatsappNote")}</p> : null}
+          </Panel>
           <PhoneList
             rounds={rounds}
             rows={rows}
@@ -129,6 +134,7 @@ function Row({
   locale: Locale;
 }) {
   const t = useTranslations("approvals");
+  const tc = useTranslations("common");
   return (
     <tr className="border-b border-rule align-middle last:border-b-0">
       <td className="px-5 py-4 text-title-medium text-on-surface">{shop}</td>
@@ -140,6 +146,7 @@ function Row({
           <span className="flex flex-wrap items-center gap-2 text-body-large text-on-surface">
             <Smartphone aria-hidden className="size-4" />
             {t("channelApp")}
+            {r.stamp.simulated ? <Tag className="border-dashed">{tc("simulated")}</Tag> : null}
             {r.whatsapp ? (
               <span className="inline-flex items-center gap-1">
                 <MessageCircle aria-hidden className="size-4" />
@@ -162,7 +169,7 @@ function Row({
         )}
       </td>
       <td className="px-3 py-3 text-center">
-        <RubberStamp stamp={r.stamp} size="sm" />
+        <RubberStamp stamp={r.stamp} size="sm" flat />
       </td>
       <td className="px-5 py-4 text-body-medium text-on-surface-variant tabular-figures">
         <time dateTime={r.askedAt}>{clock(r.askedAt, locale)}</time>
@@ -223,7 +230,7 @@ function PhoneList({
                       {r.answeredAt ? `, ${clock(r.answeredAt, locale)}` : ""}
                     </p>
                   </div>
-                  <RubberStamp stamp={r.stamp} size="sm" />
+                  <RubberStamp stamp={r.stamp} size="sm" flat />
                 </li>
               ))}
           </ul>

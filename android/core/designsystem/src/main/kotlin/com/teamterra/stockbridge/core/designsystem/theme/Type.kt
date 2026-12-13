@@ -12,7 +12,7 @@ import com.teamterra.stockbridge.core.designsystem.R
 
 /** Anek's wdth axis values: wide headlines and big numbers, normal text, condensed lot codes. */
 object StockbridgeFontWidth {
-    const val WIDE: Float = 125f
+    const val WIDE: Float = 112f
     const val NORMAL: Float = 100f
     const val CONDENSED: Float = 75f
 }

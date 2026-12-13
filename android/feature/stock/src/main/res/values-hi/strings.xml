@@ -28,6 +28,10 @@
     <string name="stock_empty_filter_low">कुछ भी कम नहीं बचा।</string>
     <string name="stock_needs_sold_out">%1$s ख़त्म हो गया</string>
     <string name="stock_needs_at_risk">%1$s पूरा समय पर नहीं बिकेगा</string>
+    <plurals name="stock_needs_multi_offers">
+        <item quantity="one">%1$d सामान समय पर नहीं बिकेगा</item>
+        <item quantity="other">%1$d सामान समय पर नहीं बिकेंगे</item>
+    </plurals>
     <string name="stock_needs_offer_take">पास की एक दुकान आपको माल दे रही है। कितना है, खोलकर देखें।</string>
     <string name="stock_needs_offer_give">पास की एक दुकान इसे समय पर बेच सकती है। ऑफ़र इंतज़ार में है।</string>
     <string name="stock_see_offer">ऑफ़र देखें</string>

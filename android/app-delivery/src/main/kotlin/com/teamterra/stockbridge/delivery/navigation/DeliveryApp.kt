@@ -66,7 +66,7 @@ fun DeliveryApp(shell: ShellViewModel, route: RouteViewModel = hiltViewModel()) 
         RouteAccess.WrongRole, RouteAccess.NoRoute -> AccessProblem(ui.route.access, route::signOut)
 
         RouteAccess.Ok -> {
-            AskForNotifications()
+            if (ui.route.day != null) AskForNotifications()
             DeliveryNav(shell, route)
         }
     }

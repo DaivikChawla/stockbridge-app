@@ -37,7 +37,7 @@ export function TwinCell({ g, ratesShown, onOpen, label }: { g: GridCell; ratesS
 
       className={cn(
         "flex h-full w-full flex-col gap-0.5 rounded-small border border-outline-variant p-2 text-left text-body-small outline-none transition-colors duration-(--sb-duration-short) hover:border-outline focus-visible:ring-2 focus-visible:ring-ring",
-        s.container,
+        state === "running_out" ? "border-error/45 bg-error-container/35 text-on-surface" : s.container,
       )}
     >
       <span className="sr-only">

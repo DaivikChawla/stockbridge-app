@@ -7,7 +7,6 @@ import { useEffect, useMemo, useState } from "react";
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel, PanelHeader } from "@/components/common/panel";
 import { Tag } from "@/components/common/tag";
-import { Hand } from "@/components/paper/hand";
 import { Segmented } from "@/components/paper/segmented";
 import { StrikeRewrite } from "@/components/paper/strike";
 import { Button } from "@/components/ui/button";
@@ -83,7 +82,9 @@ function WhatIf() {
               <ErrorState onRetry={() => void res.refetch()} />
             </Panel>
           ) : !data ? (
-            <Skeleton className="h-96 w-full rounded-card" />
+            <Panel className="p-5">
+              <Skeleton className="h-96 w-full" />
+            </Panel>
           ) : data.lots.length === 0 ? (
             <Panel>
               <EmptyState icon={PackageCheck} title={t("empty")} body={t("emptyBody", { days: data.horizon_days })} />
@@ -102,7 +103,13 @@ function WhatIf() {
                 />
                 <DayStepper today={data.today} stops={stops} day={shownDay} onChange={setDay} />
               </div>
-              <p aria-live="polite" className={cn("text-body-medium text-on-surface-variant", !updating && "sr-only")}>
+              <p
+                aria-live="polite"
+                className={cn(
+                  "text-body-medium text-on-surface-variant",
+                  updating ? "inline-flex items-center gap-2 rounded-badge border border-outline-variant bg-card px-3 py-1 self-start" : "sr-only",
+                )}
+              >
                 {updating ? t("updating") : t("updated")}
               </p>
               <div className={cn("grid items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]", updating && "opacity-70")}>
@@ -186,7 +193,7 @@ function ScenarioBar({ value, onChange, shops }: { value: Scenario; onChange: (s
           <select
             value={value.closed_shop_id ?? ""}
             onChange={(e) => set({ closed_shop_id: e.target.value || null })}
-            className="h-touch-target min-w-56 rounded-button border border-outline bg-surface-container-lowest px-3 text-body-large text-on-surface outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-touch-target min-w-56 rounded-button border border-outline bg-card px-3 text-body-large text-on-surface outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <option value="">{t("closedNone")}</option>
             {shops.map((s) => (
@@ -229,19 +236,17 @@ function DayStepper({ today, stops, day, onChange }: { today: string; stops: num
   );
 }
 
-/** Units already approved before this dry run; the part resting on a Simulated yes says so (issue #60). */
+/** Units already approved before this dry run; section header marks Simulated per ADR-042. */
 function Approved({ lot }: { lot: WhatIfLot }) {
   const t = useTranslations("whatif");
-  const tc = useTranslations("common");
   const sim = lot.simulated_approved_qty ?? 0;
   if (!lot.approved_qty) return null;
   if (!sim) return <span>{t("movedApproved", { count: lot.approved_qty })}</span>;
   return (
-    <span className="flex flex-wrap items-center gap-2">
+    <span>
       {sim === lot.approved_qty
         ? t("movedApprovedSimulated", { count: lot.approved_qty })
         : t("movedApprovedSomeSimulated", { count: lot.approved_qty, sim })}
-      <Tag className="border-dashed">{tc("simulated")}</Tag>
     </span>
   );
 }
@@ -250,12 +255,19 @@ function LotLedger({ lots, view }: { lots: WhatIfLot[]; view: View }) {
   const t = useTranslations("whatif");
   const tc = useTranslations("common");
   const locale = useLocale() as Locale;
+  const hasSimulated = view === "with" && lots.some((l) => (l.simulated_approved_qty ?? 0) > 0);
   return (
     <Panel aria-labelledby="ledger-title">
-      <PanelHeader id="ledger-title" title={t("ledgerTitle")} subtitle={tc("lots", { count: lots.length })} />
+      <PanelHeader
+        id="ledger-title"
+        title={t("ledgerTitle")}
+        subtitle={tc("lots", { count: lots.length })}
+        action={hasSimulated ? <Tag className="border-dashed">{tc("simulated")}</Tag> : undefined}
+      />
       <ul>
         {lots.map((l) => {
           const without = l.without_qty * l.unit_cost_paise;
+          const remainingQty = l.lost_qty + l.claim_qty;
           return (
             <li key={l.lot_id} className="flex flex-wrap items-start justify-between gap-3 border-t border-rule px-5 py-3">
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -284,14 +296,20 @@ function LotLedger({ lots, view }: { lots: WhatIfLot[]; view: View }) {
                   <StrikeRewrite
                     className="text-title-large tabular-figures"
                     from={rupees(without, locale)}
-                    to={rupees((l.lost_qty + l.claim_qty) * l.unit_cost_paise, locale)}
+                    to={rupees(remainingQty * l.unit_cost_paise, locale)}
                     label={t("strikeLabel", {
                       from: rupees(without, locale),
-                      to: rupees((l.lost_qty + l.claim_qty) * l.unit_cost_paise, locale),
+                      to: rupees(remainingQty * l.unit_cost_paise, locale),
                     })}
                   />
                 )}
-                <span className="text-body-small text-on-surface-variant tabular-figures">{t("unitsExpire", { count: l.without_qty })}</span>
+                <span className="text-body-small text-on-surface-variant tabular-figures">
+                  {view === "without" || l.moved_qty === 0
+                    ? t("unitsExpire", { count: l.without_qty })
+                    : remainingQty > 0
+                      ? t("stillLost", { count: remainingQty })
+                      : t("unitsSaved", { count: l.moved_qty })}
+                </span>
               </span>
             </li>
           );
@@ -313,7 +331,7 @@ function Totals({ lots, view, solveMs, leadDays }: { lots: WhatIfLot[]; view: Vi
       : [
           { k: "moved", label: t("totalMoved"), v: paise.moved, n: units.moved, tone: "text-success" },
           { k: "claim", label: t("totalClaim"), v: paise.claim, n: units.claim, tone: "text-carbon" },
-          { k: "lost", label: t("totalLost"), v: paise.lost, n: units.lost, tone: "text-munim" },
+          { k: "lost", label: t("totalLost"), v: paise.lost, n: units.lost, tone: paise.lost > 0 ? "text-munim" : "text-on-surface" },
         ];
   return (
     <Panel aria-labelledby="totals-title" className="flex flex-col gap-4 p-5">
@@ -349,7 +367,9 @@ function Totals({ lots, view, solveMs, leadDays }: { lots: WhatIfLot[]; view: Vi
       </dl>
       {view === "with" ? (
         <>
-          <Hand>{t("solved", { s: decimal(solveMs / 1000, locale, 2) })}</Hand>
+          <p className="text-label-large text-on-surface-variant">
+            {solveMs < 1000 ? t("solvedFast") : t("solved", { s: decimal(solveMs / 1000, locale, 2) })}
+          </p>
           <p className="text-body-medium text-on-surface-variant">{t("withNote", { days: leadDays })}</p>
         </>
       ) : (

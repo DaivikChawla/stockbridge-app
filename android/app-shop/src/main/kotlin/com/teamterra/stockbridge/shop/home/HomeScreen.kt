@@ -48,6 +48,7 @@ import com.teamterra.stockbridge.core.ui.SbTopBar
 import com.teamterra.stockbridge.core.ui.ShellViewModel
 import com.teamterra.stockbridge.feature.bills.BillsViewModel
 import com.teamterra.stockbridge.feature.requests.ui.InboxViewModel
+import com.teamterra.stockbridge.feature.stock.ui.StockViewModel
 import com.teamterra.stockbridge.shop.R
 
 /** Where Home's taps go. Counter, Requests and Bills are tabs; the rest open on top. */
@@ -68,16 +69,24 @@ data class HomeNav(
  * The numbers come from the same view models as the Requests and Bills tabs.
  */
 @Composable
-fun HomeScreen(shell: ShellViewModel, nav: HomeNav, inbox: InboxViewModel = hiltViewModel(), bills: BillsViewModel = hiltViewModel()) {
+fun HomeScreen(
+    shell: ShellViewModel,
+    nav: HomeNav,
+    inbox: InboxViewModel = hiltViewModel(),
+    bills: BillsViewModel = hiltViewModel(),
+    stock: StockViewModel = hiltViewModel()
+) {
     val stream by shell.stream.collectAsStateWithLifecycle()
     val online by shell.online.collectAsStateWithLifecycle()
     val inboxUi by inbox.ui.collectAsStateWithLifecycle()
     val billsUi by bills.ui.collectAsStateWithLifecycle()
+    val stockUi by stock.ui.collectAsStateWithLifecycle()
     HomeContent(
         stream = stream,
         online = online,
         offers = HomeCards.offers(inboxUi),
         bills = HomeCards.bills(billsUi),
+        shopName = stockUi.who.shopName,
         nav = nav,
         retryOffers = inbox::refresh,
         retryBills = bills::refresh
@@ -91,6 +100,7 @@ fun HomeContent(
     offers: HomeOffers,
     bills: HomeBills,
     nav: HomeNav,
+    shopName: String? = null,
     retryOffers: () -> Unit = {},
     retryBills: () -> Unit = {}
 ) {
@@ -116,6 +126,9 @@ fun HomeContent(
             verticalArrangement = Arrangement.spacedBy(spacing.m)
         ) {
             Wordmark()
+            shopName?.let {
+                Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
             ConnectionStatus(stream, online)
             OffersCard(offers, nav.openOffers, retryOffers)
             BillsCard(bills, nav.openBills, retryBills)
@@ -140,7 +153,6 @@ fun HomeContent(
                 LinkRow(stringResource(R.string.dest_reorder), nav.openReorder)
                 LinkRow(stringResource(R.string.dest_report), nav.openReport)
                 LinkRow(stringResource(R.string.dest_manual), nav.openManual)
-                LinkRow(stringResource(R.string.dest_settings), nav.openSettings)
             }
         }
     }
@@ -156,7 +168,11 @@ private fun OffersCard(offers: HomeOffers, onOpen: () -> Unit, onRetry: () -> Un
 
             CardLoad.Ready ->
                 if (offers.waiting == 0) {
-                    Quiet(stringResource(R.string.home_offers_none))
+                    if (offers.answered > 0) {
+                        Quiet(pluralStringResource(R.plurals.home_offers_answered, offers.answered, offers.answered))
+                    } else {
+                        Quiet(stringResource(R.string.home_offers_none))
+                    }
                 } else {
                     Big(pluralStringResource(R.plurals.home_offers_waiting, offers.waiting, offers.waiting))
                 }

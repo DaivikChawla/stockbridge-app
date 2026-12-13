@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Requests (task 22): offers from the distributor's agent. English first (ADR-020); Hindi in values-hi. -->
 <resources>
-    <string name="requests_title">Requests</string>
+    <string name="requests_title">Offers</string>
     <string name="requests_recent">Recent offers</string>
+    <string name="requests_view_recent">View recent</string>
+    <plurals name="requests_answered_count">
+        <item quantity="one">%1$d answered today</item>
+        <item quantity="other">%1$d answered today</item>
+    </plurals>
     <string name="requests_empty_title">No offers waiting</string>
     <string name="requests_empty_body">When the distributor\'s agent has stock for you, or wants some back, it shows up here.</string>
     <string name="requests_error_title">Couldn\'t load your offers</string>
@@ -12,7 +17,7 @@
     <string name="requests_offline">You\'re offline. Answers save on this phone and go when you\'re back.</string>
     <string name="requests_answered_title">Answered just now</string>
 
-    <string name="offer_verb_return">Return %1$d</string>
+    <string name="offer_verb_return">Give %1$d</string>
     <string name="offer_verb_sell">Sell %1$d to a nearby shop</string>
     <string name="offer_verb_take">Take %1$d</string>
     <string name="offer_verb_take_clearance">Take %1$d at clearance price</string>
@@ -64,15 +69,15 @@
     <string name="hand_sell">Past the return window. A nearby shop sells it faster.</string>
     <string name="offer_your_rate">You sell about %1$d a week.</string>
     <string name="offer_q_take">How many will you take?</string>
-    <string name="offer_q_return">How many will you return?</string>
+    <string name="offer_q_return">How many will you give?</string>
     <string name="offer_q_sell">How many will you sell?</string>
     <string name="offer_less">One less</string>
     <string name="offer_more">One more</string>
     <string name="offer_count">%1$d packs</string>
     <string name="offer_take_all">Take all %1$d</string>
     <string name="offer_take_only">Take only %1$d</string>
-    <string name="offer_return_all">Return all %1$d</string>
-    <string name="offer_return_only">Return only %1$d</string>
+    <string name="offer_return_all">Give all %1$d</string>
+    <string name="offer_return_only">Give only %1$d</string>
     <string name="offer_sell_all">Sell all %1$d</string>
     <string name="offer_sell_only">Sell only %1$d</string>
     <string name="offer_decline">Decline</string>

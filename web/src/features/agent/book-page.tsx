@@ -60,8 +60,10 @@ export function BookPage() {
   const t = useTranslations("book");
   const locale = useLocale() as Locale;
   const a = useLatestCycle();
+  const cycle = a.cycle.data;
   const route = useRoute(a.routeId);
-  const plan = useRoutePlan(a.routeId);
+  const hasPlan = !!cycle && bookTotals(cycle).approvedPaise > 0;
+  const plan = useRoutePlan(hasPlan ? a.routeId : null);
   const users = useUsers(a.isAdmin);
   const driver = users.data?.find((u) => u.id === plan.data?.driver_user_id)?.name;
   const twin = useTwin(a.routeId);
@@ -69,8 +71,6 @@ export function BookPage() {
   const params = useSearchParams();
   const router = useRouter();
   const path = usePathname();
-
-  const cycle = a.cycle.data;
   const book = useMemo(() => (cycle ? buildBook(cycle) : []), [cycle]);
   const wanted = params.get("lot");
   const selected = book.find((l) => l.lotId === wanted) ?? book.find((l) => l.status === "waiting") ?? book[0];
@@ -113,6 +113,7 @@ export function BookPage() {
           demo={a.demo}
           shopName={names.shop}
           locale={locale}
+          stopsCount={plan.data?.stops.length}
         />
       ) : null}
 
@@ -126,8 +127,12 @@ export function BookPage() {
         </Panel>
       ) : loading ? (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <Skeleton className="h-96 w-full rounded-card" />
-          <Skeleton className="h-96 w-full rounded-card" />
+          <Panel className="p-5">
+            <Skeleton className="h-80 w-full" />
+          </Panel>
+          <Panel className="p-5">
+            <Skeleton className="h-80 w-full" />
+          </Panel>
         </div>
       ) : !a.latest || !cycle ? (
         <Panel>
@@ -135,10 +140,10 @@ export function BookPage() {
         </Panel>
       ) : (
         <>
-          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+          <Panel className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 px-5 py-4">
             <Stage cycle={cycle} />
             <Totals cycle={cycle} locale={locale} simulated={simulatedRun} />
-          </div>
+          </Panel>
           {book.length === 0 ? (
             <Panel>
               <EmptyState icon={CircleCheck} title={BUSY.has(cycle.status) ? t("stageRunning") : t("lotsEmpty")} />
@@ -147,7 +152,11 @@ export function BookPage() {
             <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
               <LotList book={book} selected={selected?.lotId} onSelect={select} names={names} />
               <div className="flex min-w-0 flex-col gap-6">
-                {selected ? <LotDetail lot={selected} names={names} twin={twin.data} /> : null}
+                {selected ? (
+                  <Panel className="p-5">
+                    <LotDetail lot={selected} names={names} twin={twin.data} />
+                  </Panel>
+                ) : null}
                 <Rounds cycle={cycle} locale={locale} />
               </div>
             </div>
@@ -170,6 +179,7 @@ function StartHere({
   demo,
   shopName,
   locale,
+  stopsCount,
 }: {
   cycle?: AgentCycleDetail;
   latest?: AgentCycleOut;
@@ -178,6 +188,7 @@ function StartHere({
   demo: boolean;
   shopName: (id: string) => string;
   locale: Locale;
+  stopsCount?: number;
 }) {
   const t = useTranslations("book");
   const status = cycle?.status ?? latest?.status;
@@ -222,7 +233,7 @@ function StartHere({
         <Button asChild>
           <Link href="/delivery">
             <Truck aria-hidden />
-            {t("seeRoute")}
+            {stopsCount !== undefined ? t("seeRouteStops", { stops: stopsCount }) : t("seeRoute")}
           </Link>
         </Button>
         <Link
@@ -230,6 +241,12 @@ function StartHere({
           className="inline-flex h-touch-target items-center rounded-small px-2 text-label-large text-primary underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t("seeDrafts")}
+        </Link>
+        <Link
+          href="/evals"
+          className="inline-flex h-touch-target items-center rounded-small px-2 text-label-large text-on-surface-variant underline underline-offset-4 outline-none hover:text-on-surface focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {t("seeResults")}
         </Link>
         {runAgent(false)}
       </>
@@ -240,7 +257,7 @@ function StartHere({
   }
 
   return (
-    <section aria-labelledby="start-here" className="flex flex-col gap-3 rounded-card border border-outline-variant bg-surface-container-lowest px-5 py-4">
+    <section aria-labelledby="start-here" className="flex flex-col gap-3 rounded-card border border-outline-variant bg-card px-5 py-4">
       <p className="max-w-prose text-body-large text-on-surface">{t("product")}</p>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-rule pt-3">
         <p id="start-here" className="min-w-0 max-w-prose text-title-medium text-on-surface">
@@ -285,16 +302,34 @@ function Stage({ cycle }: { cycle: AgentCycleDetail }) {
 function Totals({ cycle, locale, simulated }: { cycle: AgentCycleDetail; locale: Locale; simulated: boolean }) {
   const tc = useTranslations("common");
   const t = useTranslations("book");
-  const { approvedPaise, claimPaise } = bookTotals(cycle);
+  const { approvedPaise, plannedPaise, moveCostPaise, claimPaise } = bookTotals(cycle);
   const money = useCallback((n: number) => rupees(n, locale), [locale]);
+  const costNote =
+    moveCostPaise > 0
+      ? ` · ${t("transferCost", { transfer: rupees(approvedPaise, locale), cost: rupees(moveCostPaise, locale) })}`
+      : "";
   const cells = [
-    {
-      label: t("approved"),
-      sub: simulated ? t("approvedSubSimulated") : t("approvedSub"),
-      value: approvedPaise,
-      tone: "text-on-surface",
-      simulated,
-    },
+    ...(approvedPaise > 0
+      ? [
+          {
+            label: t("approved"),
+            sub: `${simulated ? t("approvedSubSimulated") : t("approvedSub")}${costNote}`,
+            value: approvedPaise,
+            tone: "text-on-surface",
+            simulated,
+          },
+        ]
+      : plannedPaise > 0
+        ? [
+            {
+              label: t("waitingValue"),
+              sub: t("plannedSub", { planned: rupees(plannedPaise, locale), cost: rupees(moveCostPaise, locale) }),
+              value: plannedPaise,
+              tone: "text-on-surface",
+              simulated: false,
+            },
+          ]
+        : []),
     { label: t("claims"), sub: t("claimsSub"), value: claimPaise, tone: "text-carbon", simulated: false },
   ];
   return (
@@ -459,20 +494,19 @@ function LotDetail({ lot, names, twin }: { lot: BookLot; names: Names; twin?: Ro
   );
 }
 
-const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 /** Replay: one round per carton-unfold spring, slow enough to read each line as it lands. */
 const REPLAY_STEP_S = paper.unfold.panelSpringMs / 1000;
 
 function FoldPanel({ fold, index, names }: { fold: Fold; index: number; names: Names }) {
   const t = useTranslations("book");
-  const letter = LETTERS[index] ?? String(index + 1);
+  const n = index + 1;
   const cut = LIVE_MOVES.has(fold.status) && fold.approved !== fold.planned;
   const [cutAtFirstPaint] = useState(cut); // the fold stays mounted, so a cut that lands while open strikes live
   const cancelled = fold.status === "cancelled";
   return (
     <div className="flex h-full flex-col gap-1">
       <p className="font-code text-label-large text-on-surface-variant">
-        {fold.round > 1 ? t("foldNew", { letter, round: fold.round }) : t("fold", { letter })}
+        {fold.round > 1 ? t("foldNew", { n, round: fold.round }) : t("fold", { n })}
       </p>
       <p className="font-wide text-display-small font-extrabold text-on-surface tabular-figures">
         {cut ? (
@@ -503,7 +537,7 @@ function Refusal({ lot, twin }: { lot: BookLot; twin?: RouteTwinOut }) {
   ].filter((x): x is string => !!x);
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <Panel aria-labelledby="refused-title" className="p-5">
+      <Panel aria-labelledby="refused-title" className="bg-surface-container-low p-5">
         <h3 id="refused-title" className="text-title-large text-on-surface">
           {t("refusedTitle")}
         </h3>
@@ -518,7 +552,7 @@ function Refusal({ lot, twin }: { lot: BookLot; twin?: RouteTwinOut }) {
       </Panel>
       <section
         aria-label={doc.data ? t("claimSlip", { number: doc.data.number }) : undefined}
-        className="rounded-card border-2 border-dashed border-carbon bg-surface-container-lowest p-5 text-carbon"
+        className="rounded-card border-2 border-dashed border-carbon bg-surface-container-low p-5 text-carbon"
       >
         {doc.data ? (
           <>
@@ -533,6 +567,12 @@ function Refusal({ lot, twin }: { lot: BookLot; twin?: RouteTwinOut }) {
               {rupees(doc.data.amount_paise, locale)}
             </p>
             <p className="mt-1 text-body-medium">{t("claimAmount", { amount: rupees(doc.data.amount_paise, locale) })}</p>
+            <Link
+              href="/documents"
+              className="mt-3 inline-flex items-center text-label-large text-primary underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {t("openDraft")}
+            </Link>
           </>
         ) : doc.isLoadingError ? (
           <ErrorState onRetry={() => void doc.refetch()} className="p-0" />
@@ -591,9 +631,9 @@ function Rounds({ cycle, locale }: { cycle: AgentCycleDetail; locale: Locale }) 
                   ? t("roundFirst", { moves: r.moves, asked: r.asked })
                   : t("roundNext", { answers: r.triggers, moves: r.moves })}
               </span>
-              <Hand as="span" className="ml-auto">
+              <span className="ml-auto text-label-medium text-on-surface-variant tabular-figures">
                 {t("roundMs", { ms: format.number(r.solveMs) })}
-              </Hand>
+              </span>
             </motion.li>
           );
         })}
