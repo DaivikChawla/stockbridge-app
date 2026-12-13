@@ -1,0 +1,9 @@
+# gitleaks config for the public copy check (docs/submission/PUBLIC_REPO.md).
+# Default rules, plus one allowlist: test idempotency keys are random UUIDs, not secrets.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Idempotency-Key UUIDs in tests"
+regexTarget = "line"
+regexes = ['''"Idempotency-Key": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"''']

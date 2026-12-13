@@ -1,7 +1,7 @@
 # Decision: the Claude Design prompt (4 Dec)
 
 **Inputs:**
-- **Codex** (gpt-6.2-astra at ultra effort, live web search): `2026-12-04-design-prompt-codex.md`.
+- **Codex** (highest effort, live web search): `2026-12-04-design-prompt-codex.md` (kept in the private repository only, with the Gemini transcript).
 - **Gemini** (agy, web search): `2026-12-04-design-prompt-gemini.md`. The first run failed because it tried a shell command that headless mode blocks. The second run had the context inline and worked.
 - **Claude's research:** `design/v2/PROMPT_RESEARCH.md`, plus Anthropic's frontend-design skill (github.com/anthropics/skills, `skills/frontend-design/SKILL.md`).
 - **Daivik's direction:**
@@ -35,7 +35,7 @@
 - **The list of AI default looks.**
   - Codex: cut it, and use it later only for a pattern that actually repeats.
   - Gemini: keep a tighter version.
-  - Anthropic's Opus 5.5 guide supports both: name the patterns, and "work iteratively: check which styles the first result used instead, and extend the list if needed".
+  - Anthropic's prompting guide supports both: name the patterns, and "work iteratively: check which styles the first result used instead, and extend the list if needed".
   - **Decision:** leave it out of the first prompt, because Daivik asked for no restrictions, and make it the first follow-up if defaults show up. That costs one message and keeps round 1 free.
 - **"Go straight into designing, no clarifying questions; finish every direction in full"** (Gemini). **Accepted.** It isn't a design limit; it stops the run from stalling or stopping early.
 - **"We should be able to tell the directions apart with names and logos covered"** (Codex). **Accepted.** It's a positive test for real difference, not a rule.

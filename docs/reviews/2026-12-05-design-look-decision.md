@@ -3,7 +3,7 @@
 ## How it was run
 - **Why a second pass:** Daivik wanted a preference on look and feel only. The first panel scored mostly function (see `2026-12-05-design-panel-decision.md`).
 - **How:** the look-only criteria went as a follow-up into each reviewer's first conversation, so they kept everything they had already seen and played.
-  - Codex: `gpt-6.2-sol`, high effort.
+  - Codex, high effort.
   - Gemini: Antigravity.
 - **The criteria,** each scored 1 to 10, so 60 in all: typography, colour and material, composition, motion and feel, character and distinctiveness, logo and identity.
 - **Still blind:** neither reviewer was told the team's ranking or which tool made which direction.

@@ -18,7 +18,7 @@ registry name, `<tag>` the image tag (use the short git commit).
   Postgres with it and answered `/v1/readyz`.
 
 ## 1. Database: apply the pending migrations to Supabase (shared; do this once, by hand)
-The shared database (project `jyudogpfxynfzfxnwflk`) is behind main: migrations **0006 to 0010** are not applied.
+The shared database (the team's Supabase project; its ref is in `backend/.env`) is behind main: migrations **0006 to 0010** are not applied.
 Apply them before the new API starts, or it will fail on missing columns.
 
 ```bash

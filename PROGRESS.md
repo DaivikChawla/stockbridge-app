@@ -944,11 +944,11 @@ Reasons: `docs/reviews/2026-12-05-c1-plan-decision.md`.
 **Branch / PR:** p11b-design-v2 · no PR yet
 **Done:**
 - Directions A to E rejected ("very trash", over-constrained). The reasons are in `design/v2/directions/README.md`.
-- Final Claude Design prompt in `design/v2/OPEN_PROMPT.md`. It was researched by Claude (Anthropic docs and the frontend-design skill), Codex (gpt-6.2-astra, ultra, web search) and Gemini (agy, Gemini 4 Neon High). How they were reconciled: `docs/reviews/2026-12-04-design-prompt-decision.md`.
+- Final Claude Design prompt in `design/v2/OPEN_PROMPT.md`. It was researched by Claude (Anthropic docs and the frontend-design skill), Codex (highest effort, web search) and Gemini (agy, highest effort). How they were reconciled: `docs/reviews/2026-12-04-design-prompt-decision.md`.
 - No attachments and no scripted numbers. The prompt asks for four or five directions, English UI, a new logo for each, and no ranking.
 - ADR-020 rewritten: English is the main language, Punjabi is removed, Hindi maybe, Kannada if there is time.
 **Not done / next step:**
-- Daivik runs the prompt in Claude Design (Opus 5.5, highest effort, attach nothing).
+- Daivik runs the prompt in Claude Design (the newest Opus, highest effort, attach nothing).
 - Then collect the directions into `design/v2/directions/`, use the follow-ups if needed, run Step 5 (blind panel), and stop for the team vote.
 **Decisions:**
 - AI packshots are approved for the app (`assets/packs/SOURCES.md`).
@@ -989,7 +989,7 @@ Reasons: `docs/reviews/2026-12-05-c1-plan-decision.md`.
 **Branch / PR:** p11b-design-v2 · no PR yet (Step 7 opens it)
 **Done:**
 - Design v2 workflow in `design/v2/WORKFLOW.md`. The step-by-step log is `design/v2/PROGRESS-DESIGN.md`; read that first.
-- Tools set up: agy (daivikchawlawork@gmail.com), pnpm 12.23.0, adb, Stitch MCP (user scope), Motion MCP in `.mcp.json`, and skills (impeccable, motion, imagegen-*, m3-expressive-compose). Installed skills are git-ignored; install commands are in PROGRESS-DESIGN.md.
+- Tools set up: agy (Daivik's work Google account), pnpm 12.23.0, adb, Stitch MCP (user scope), Motion MCP in `.mcp.json`, and skills (impeccable, motion, imagegen-*, m3-expressive-compose). Installed skills are git-ignored; install commands are in PROGRESS-DESIGN.md.
 - Step 1 context pack: `design/v2/BRIEF.md`, `HERO.md`, `DISLIKES.md`, `anti-refs/`.
 - Step 2: `design/v2/MASTER_BRIEF.md`, the paste-ready brief reconciled with HERO.md.
 
@@ -998,7 +998,7 @@ Reasons: `docs/reviews/2026-12-05-c1-plan-decision.md`.
 **Gates:** docs only, no code changed · reviewed by codex/agy ✗ (not yet)
 **Blockers / questions for Daivik:**
 - Allow the `gh pr` permission rules, needed for Step 7's PR.
-- Confirm the Stitch API key was made on daivikchawla001@gmail.com.
+- Confirm the Stitch API key was made on Daivik's personal Google account.
 
 ---
 
@@ -1248,7 +1248,7 @@ Reasons: `docs/reviews/2026-12-05-c1-plan-decision.md`.
   - same-shop keys tie sale lines, stock counts and moves to their lot;
   - RLS is on for every table, and `anon`/`authenticated` are revoked, which closes Supabase's Data API.
 
-  **Applied to Supabase** (`jyudogpfxynfzfxnwflk`, session pooler) and checked through the Supabase MCP: head `0001`, 28 tables, all RLS, 0 anon grants.
+  **Applied to Supabase** (the shared project, session pooler) and checked through the Supabase MCP: head `0001`, 28 tables, all RLS, 0 anon grants.
 - **Auth.** Simulated phone + OTP (demo mode, fixed code, "Simulated OTP"), JWT with `sub`/`distributor_id`/`role` for 12 h. Role, disabled status and scope are read from the database on every request (`backend/app/authz.py`). A tenant guard adds the distributor filter to every ORM query in a signed-in request (`backend/app/db.py`). Outside the tenant or scope → 404.
 - **Endpoints** (`/v1`, problem+json errors):
   - me; distributor; routes; shops; users with scope;

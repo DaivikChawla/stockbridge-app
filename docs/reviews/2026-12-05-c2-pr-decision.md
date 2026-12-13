@@ -1,7 +1,7 @@
 # c2 PR review decision
 
 **Reviews:**
-- `2026-12-05-c2-pr-codex.md` (Codex, `CODEX_MODEL=gpt-6.2-sol`);
+- `2026-12-05-c2-pr-codex.md` (Codex);
 - `2026-12-05-c2-pr-gemini.md` (Gemini via agy).
 
 Both reviewed `git diff main...HEAD` without the generated contract, the eval JSON, the screenshots and the review files.

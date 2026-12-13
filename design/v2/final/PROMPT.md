@@ -1,7 +1,7 @@
 # Claude Design prompt: the final direction (5 Dec)
 
 ## How to run it
-- **Where:** a new Claude Design project. Pick **Opus 5.5** at the **highest** effort.
+- **Where:** a new Claude Design project. Pick the **newest Opus** at the **highest** effort.
 - **Attach** the 7 files in `design/v2/final/refs/`:
   - `bahi-1-identity`, `bahi-2-counter`, `bahi-3-chit`, `bahi-4-book`;
   - `crease-1-split`, `crease-2-label`, `crease-3-counter`.
