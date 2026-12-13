@@ -16,6 +16,21 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-14 02:50 · p33p Public copy prep (dry run, nothing published) · Daivik's Mac (Claude Code, runner)
+**Branch / PR:** p33p-public-prep · #PR
+**Done:**
+- README headline is deck slide 1 ("tracks kirana stock just by listening at the counter ..."); so is the public repo description in `docs/submission/PUBLIC_REPO.md` (266 characters).
+- README numbers match `backend/evals/results/REPORT.md`: capture 216 of 224 saved right, 0 wrong without warning, 46 wrong without the checksum; clip-script table 23 / 24 of 30 (was 21 / 22); English-run latency on its own run; 576 tests (was 427). New section: the calibrated distributor backtest (200 shops, 6 routes, 365 days, 6 seeds, Synthetic): ₹24.9 lakh to ₹0.95 lakh, −96% leaving out the made-up opening stock (−94% with it), stock-outs −17%. Removed from pitch sections: the "real-clip results pending" block, Lyzr "not yet run live", "one agent worker ... one after another".
+- Privacy and AGENTS.md section 8 in docs: Daivik's two personal Gmail addresses, the Supabase project ref, and build-tool model version names removed. The two 4 Dec design-prompt research transcripts and `.claude/agents/prompt-runner.md`'s model names are dropped or scrubbed in the copy only.
+- `PUBLIC_REPO.md`: block A stages, checks (fail closed: `ok:` or `STOP`), and commits locally as Team Terra with the GitHub noreply address; block B (gh repo create, topics, homepage) is separate and was **not run**. `.gitleaks.toml` allows only the test idempotency-key UUIDs.
+- Dry run of block A from the branch head: every check ok (gitleaks: no leaks; patterns, emails, model names, files, Homingo links, backend builds), 4 placeholders left as expected, 1,827 files, about 155 MB tracked, .git 134 MB. Stage: `/private/tmp/claude-501/s/501322847688/scratchpad/public-stage` (local commit, no remote; scratch, may be cleared).
+**Not done / next step:** on the final day, after the placeholders are filled and merged: block 0, block A (without `DRY_RUN`), look through the folder, then block B. Then paste the URL in field 9 and record the source SHA here.
+**Decisions:** none new (ADR-041 process). Plan and PR review decisions in `docs/reviews/2026-12-14-p33p-public-prep-plan-decision.md` and `-pr-decision.md`.
+**Gates:** docs only; backend `uv sync && ruff check` from the staged copy ✓; android, web not touched · reviewed by codex ✓, gemini ✗ (headless permission refusal)
+**Blockers / questions for Daivik:** see the PR: personal machine paths in 40 review transcripts (optional shortening line in block A), the noreply commit identity, and the deck's −96% wording.
+
+---
+
 ## 2026-12-14 01:10 · p33b Remotion demo video (placeholders) · Daivik's Mac (Claude Code, runner)
 **Branch / PR:** p33b-remotion-video · #100
 **Done:**
