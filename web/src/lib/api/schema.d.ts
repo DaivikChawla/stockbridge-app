@@ -482,7 +482,9 @@ export interface paths {
          * @description Manual mode: the owner says the items (`text`) or taps tiles (`items`), plus the amount. Same checksum:
          *     match → saved, ask → needs_answer, mismatch → flagged. Cash (`paid_paise` null) needs `owner_confirmed`.
          *     With `payment_id` (from a `waiting` payment) or `notification_hash`, that payment is tied to this bill, so it
-         *     never gets a second, Auto mode bill; the amounts must agree.
+         *     never gets a second, Auto mode bill; the amounts must agree. A payment whose Auto bill was flagged, or asks a
+         *     question nobody answered, is taken over: this bill replaces it (same bill id). Any other bill on it → 409
+         *     `payment_used`.
          */
         post: operations["create_sale"];
         delete?: never;
@@ -603,9 +605,12 @@ export interface paths {
         /**
          * Payment Notification
          * @description A UPI 'received' notification closes the bill (Auto mode). The amount is the checksum: match → saved;
-         *     two packs fit → needs_answer with one question; nothing fits → flagged. Nothing heard yet → `waiting` (words
-         *     that arrive in the next 30 s still close it) and `prompt_manual`. The same notification twice → the first
-         *     result. Debits, requests and offers → `ignored`. Raw `text` (demo mode only) is parsed here, never stored.
+         *     two packs fit → needs_answer with one question; nothing fits → flagged (the bill holds the words it was checked
+         *     against). Nothing heard yet → `waiting` and `prompt_manual`: words in the next 90 s still close it (after 30 s
+         *     as a confirm question); words that don't add up make it a flagged bill at once, and a payment still waiting when
+         *     the next one arrives gets an empty flagged bill, so every payment ends on a bill. Only words heard after the
+         *     previous payment count. The same notification twice → the first result. Debits, requests and offers →
+         *     `ignored`. Raw `text` (demo mode only) is parsed here, never stored.
          */
         post: operations["post_payment_notification"];
         delete?: never;
@@ -648,7 +653,7 @@ export interface paths {
          * Answer Sale
          * @description The owner's one tap on a `needs_answer` bill. `kind: pack` → `{line, item_id}`; the checksum runs again
          *     (saved, another question, or flagged). `kind: confirm` → `{confirm: true}` saves the bill shown;
-         *     `false` flags it and puts its heard lines back for the next payment.
+         *     `false` flags it; the bill keeps its heard lines for the owner to fix.
          */
         post: operations["answer_sale"];
         delete?: never;

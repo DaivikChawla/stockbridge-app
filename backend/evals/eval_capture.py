@@ -17,7 +17,7 @@ Parsers:
 - "llm_first": the app before task 34a, the model's lines when it answers, the rules only when it does not. Kept as
   the comparison, on the same model answers.
 LLM answers are cached on disk (`evals/cache.py`), so only the first run calls the API. An answer that took longer
-than the production timeout (`LLM_TIMEOUT_S`, 2 s) counts as no answer, as in the app.
+than the production timeout (`LLM_TIMEOUT_S`, 4 s since task 36) counts as no answer, as in the app.
 
 Scope: the 18-item seed catalogue and `checksum.reconcile` (one utterance per sale), kept so the numbers stay
 comparable across prompts. `eval_speech.py` uses the full 44-item catalogue and the production `reconcile_pool`.
@@ -25,7 +25,13 @@ comparable across prompts. `eval_speech.py` uses the full 44-item catalogue and 
 Leakage, stated plainly: the sentences are built from the same aliases both parsers are given, so this measures
 parsing plus the checksum on in-vocabulary words, not speech recognition. `eval_speech.py` measures recognition.
 
-Usage: python -m evals.eval_capture [--n 300] [--seed 7] [--parser rules|combined|llm_first]
+English (task 36, the finale demo is in English): `--lang en` builds the conversations from English counter
+phrasing instead: articles ("a packet of Lays"), "a couple of", counts after the item ("Lays, five packets",
+"Maggi times three"), "packets of", spoken prices ("the 10 rupee Good Day", "Rs 20"), plural and joined names
+("Maggis", "parleg"), and the homophone traps "to", "too" and "for" in the chatter. Same leakage caveat: the forms are
+the ones the parser was written for, so this checks they hold together, not how people really talk.
+
+Usage: python -m evals.eval_capture [--n 300] [--seed 7] [--parser rules|combined|llm_first] [--lang mixed|en]
 """
 from __future__ import annotations
 
@@ -72,6 +78,58 @@ def make_sale(rng: random.Random) -> tuple[str, list[tuple[str, int]], int | Non
     return text, truth, paid
 
 
+# English names as people say them (and as speech engines write them), per item.
+EN_NAMES = {
+    "parle_g": ["Parle-G", "Parle G", "parleg", "Parle G biscuit"], "goodday": ["Good Day", "goodday", "Good Day biscuit"],
+    "surf": ["Surf Excel", "Surf"], "maggi": ["Maggi", "Maggi noodles", "Maggie"], "horlicks": ["Horlicks"],
+    "bournvita": ["Bournvita"], "tata_salt": ["Tata Salt", "salt"], "dettol": ["Dettol soap", "Dettol"],
+    "colgate": ["Colgate", "Colgate paste"], "lays": ["Lays", "Lay's", "Lays chips"], "kurkure": ["Kurkure"],
+    "dairymilk": ["Dairy Milk", "Dairy Milk chocolate"], "kissan": ["Kissan jam", "jam"],
+}
+EN_WORDS = {1: ["one", "1"], 2: ["two", "2"], 3: ["three", "3"], 4: ["four", "4"], 5: ["five", "5"]}
+EN_PREFIX = ["", "can I get ", "I want ", "give me ", "hi, ", "I'd like ", "I want to buy ", "please give me "]
+EN_JOIN = [" and ", ", ", " and also ", " plus "]
+EN_SUFFIX = ["", " please", " that's it", " that's all", " thanks", " for me"]
+EN_NOISE = ["how much is it", "one second", "that's too much", "is it fresh", "I want to check"]
+
+
+def _family(item_id: str) -> str:
+    return next(k for k in EN_NAMES if item_id.startswith(k))
+
+
+def _siblings(item_id: str) -> list:
+    return [it for it in SELLABLE if _family(it.id) == _family(item_id)]
+
+
+def make_sale_en(rng: random.Random) -> tuple[str, list[tuple[str, int]], int | None]:
+    """One English counter order with its true items (seeded)."""
+    items = rng.sample(SELLABLE, rng.choice([1, 1, 2, 2, 2, 3]))
+    truth, parts = [], []
+    for it in items:
+        q = rng.choice([1, 1, 1, 2, 2, 3, 4, 5])
+        name = rng.choice(EN_NAMES[_family(it.id)])
+        if rng.random() < 0.06 and len(name) > 4:  # mis-heard word: one letter dropped
+            k = rng.randrange(1, len(name) - 1)
+            name = name[:k] + name[k + 1:]
+        # A spoken price where the item has packs at other prices ("the 20 rupee Good Day").
+        if len(_siblings(it.id)) > 1 and rng.random() < 0.3:
+            name = rng.choice([f"{it.price} rupee {name}", f"Rs {it.price} {name}", f"₹{it.price} {name}"])
+        qw = rng.choice(EN_WORDS[q])
+        forms = [f"{qw} {name}", f"{qw} packets of {name}", f"{name}, {qw} packets", f"{name} {qw}",
+                 f"{name} times {qw}"]
+        if q == 1:
+            forms += [f"a {name}", f"a packet of {name}", name]
+        if q == 2:
+            forms += [f"a couple of {name}"]
+        parts.append(rng.choice(forms))
+        if rng.random() < 0.15:
+            parts.append(rng.choice(EN_NOISE))
+        truth.append((it.id, q))
+    text = rng.choice(EN_PREFIX) + rng.choice(EN_JOIN).join(parts) + rng.choice(EN_SUFFIX)
+    paid = None if rng.random() < 0.2 else sum(BY_ID[i].price * q for i, q in truth)
+    return text, truth, paid
+
+
 def bill_counter(bill: list[dict]) -> Counter:
     out: Counter = Counter()
     for b in bill:  # two rows can carry the same item: add them up
@@ -87,7 +145,7 @@ LAST: dict = {"ms": None, "late": False}
 def cached_llm(store: Store, timings: list[float]) -> Iterator[None]:
     """Route the parser's model calls through the disk cache and record each call's latency.
 
-    Production semantics: an answer that took longer than `LLM_TIMEOUT_S` (2 s) when it was first fetched counts
+    Production semantics: an answer that took longer than `LLM_TIMEOUT_S` (4 s since task 36) when it was first fetched counts
     as no answer, so the parser falls back to rules, as the app would. The eval itself waits up to 12 s for the
     answer so it can say how many were late.
     """
@@ -123,16 +181,16 @@ def cached_llm(store: Store, timings: list[float]) -> Iterator[None]:
 PARSERS = ("rules", "combined", "llm_first")
 
 
-def run(n: int, seed: int, parser: str = "rules", store: Store | None = None) -> dict:
+def run(n: int, seed: int, parser: str = "rules", store: Store | None = None, lang: str = "mixed") -> dict:
     """One parser over the seeded conversations. Pass the same `store` to compare parsers on the same answers."""
     assert parser in PARSERS, parser
     if parser == "rules":
-        return _run(n, seed, parser)
+        return _run(n, seed, parser, lang)
     timings: list[float] = []
     store = store or Store("nim_capture")
     misses = store.misses
     with cached_llm(store, timings):
-        out = _run(n, seed, parser)
+        out = _run(n, seed, parser, lang)
     limit_ms = get_settings().llm_timeout_s * 1000
     out["llm_model"] = get_settings().stockbridge_model
     out["llm_answers"] = len(timings)
@@ -155,14 +213,15 @@ def parse_as(parser: str, text: str) -> tuple[list[capture.Line], bool]:
     return (got or capture.rule_parse(text)), got is not None
 
 
-def _run(n: int, seed: int, parser: str) -> dict:
+def _run(n: int, seed: int, parser: str, lang: str = "mixed") -> dict:
     rng = random.Random(seed)
+    make = make_sale_en if lang == "en" else make_sale
     stats = Counter()
     tp = fp = fn = 0
     base_wrong = 0
     examples = []
     for _ in range(n):
-        text, truth, paid = make_sale(rng)
+        text, truth, paid = make(rng)
         t = Counter(dict(truth))
         lines, answered = parse_as(parser, text)
         stats["model_answered"] += answered
@@ -210,7 +269,7 @@ def _run(n: int, seed: int, parser: str) -> dict:
     prec = tp / (tp + fp) if tp + fp else 0
     rec = tp / (tp + fn) if tp + fn else 0
     out = {
-        "n": n, "seed": seed, "parser": parser, "upi_sales": upi, "cash_sales": stats["cash"],
+        "n": n, "seed": seed, "parser": parser, "lang": lang, "upi_sales": upi, "cash_sales": stats["cash"],
         "auto_saved_correct": stats["auto_correct"], "saved_after_one_tap": stats["one_tap_correct"],
         "saved_silently_wrong": stats["silent_wrong"],
         "saved_wrong_after_tap": stats["tap_wrong"],
@@ -233,8 +292,12 @@ if __name__ == "__main__":
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--parser", choices=PARSERS, default="rules",
                     help="combined and llm_first call the NVIDIA NIM model (needs NVIDIA_API_KEY)")
+    ap.add_argument("--lang", choices=("mixed", "en"), default="mixed",
+                    help="mixed: Hindi-English code-mix (the published numbers); en: English counter phrasing")
     a = ap.parse_args()
-    res = run(a.n, a.seed, a.parser)
+    res = run(a.n, a.seed, a.parser, lang=a.lang)
     Path("evals/results").mkdir(parents=True, exist_ok=True)
-    Path(f"evals/results/capture_{res['parser']}.json").write_text(json.dumps(res, indent=2, ensure_ascii=False))
+    suffix = "_en" if a.lang == "en" else ""
+    Path(f"evals/results/capture_{res['parser']}{suffix}.json").write_text(json.dumps(res, indent=2,
+                                                                                     ensure_ascii=False))
     print(json.dumps({k: v for k, v in res.items() if k != "examples"}, indent=2))

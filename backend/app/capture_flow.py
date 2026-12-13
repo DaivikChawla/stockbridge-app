@@ -9,7 +9,14 @@ How a payment finds its bill (docs/reviews/2026-11-27-p14-plan-decision.md):
 - `checksum.reconcile_pool`: the whole pool first; if it only fits after leaving lines out (a TV advert, the
   next customer), the bill waits for the owner's yes. Never saved on a guess.
 - A payment that arrives before its words waits `LATE_WINDOW`: the next heard line re-runs the match. A flagged
-  bill from such a payment is re-checked the same way.
+  bill from such a payment is re-checked the same way. Words that add up later than `QUICK_WINDOW` after the
+  payment are a confirm question, never a silent save: by then they may be the next customer's (task 36).
+- A payment's pool is bounded by the payments around it (task 36): words heard before the previous payment were
+  that customer's, words heard after the next payment are the next customer's.
+- A payment never ends with no bill (task 36). Late words that don't add up make a flagged bill at once, and a
+  payment that heard nothing at all gets an empty flagged bill when the next payment arrives (`close_expired`).
+  A flagged Auto bill holds the lines it was checked against, so they never join the next customer's bill; only
+  an exact match by the very next payment takes them back, and then the owner confirms (`reclaim`).
 
 No audio and no transcript is stored: a line keeps only the matched words (`heard`, ≤ 60 characters).
 """
@@ -55,7 +62,15 @@ log = logging.getLogger("stockbridge.capture")
 
 IDLE_SPLIT = timedelta(seconds=90)    # a quiet counter this long starts a new session
 POOL_BEFORE = timedelta(seconds=120)  # lines heard up to this long before a payment can be on its bill
-LATE_WINDOW = timedelta(seconds=30)   # a payment waits this long for words that arrive after it
+# A payment waits this long for words that arrive after it (task 36: 30 s was too short; a customer who paid, then
+# listed the items while the owner bagged them, was 46 s on the S24). Equal to IDLE_SPLIT, so a payment's late words
+# always fall in one counter session, and shorter than POOL_BEFORE.
+LATE_WINDOW = timedelta(seconds=90)
+# Words that add up within this long after the payment close the bill on their own; later ones are a confirm question.
+QUICK_WINDOW = timedelta(seconds=30)
+EXPIRE_HORIZON = timedelta(hours=24)  # older waiting payments are history: closing them is not this request's job
+# A payment row whose phone time is this far behind the server came from an outbox: not a live boundary.
+STALE_PAYMENT = timedelta(minutes=2)
 MAX_POOL = checksum.MAX_POOL
 
 
@@ -95,6 +110,61 @@ async def parse_text(text: str, cat: Catalogue, use_llm: bool = True) -> Parsed:
                                                       get_settings().llm_timeout_s)
     ms = int((time.perf_counter() - t0) * 1000)
     return Parsed(lines, parser, "rules" if want_llm and not answered else None, ms)
+
+
+# Parses still running, per shop: when each started (its words' heard_at) and an event set when its lines are
+# written. One process serves the API (backend/Dockerfile: --workers 1), so memory is enough.
+_parsing: dict[uuid.UUID, dict[int, tuple[datetime, asyncio.Event]]] = {}
+PARSE_WAIT_MAX = 15.0  # seconds; the wait is the model's timeout plus 2 s, never more than this
+
+
+class parsing:
+    """Marks a shop's words, heard at `started`, as being parsed (the model may take up to LLM_TIMEOUT_S), until
+    their lines are written or the parse fails."""
+
+    def __init__(self, shop_id: uuid.UUID, started: datetime) -> None:
+        self.shop_id, self.started, self.done = shop_id, started, asyncio.Event()
+
+    async def __aenter__(self) -> None:
+        _parsing.setdefault(self.shop_id, {})[id(self)] = (self.started, self.done)
+
+    async def __aexit__(self, *exc: object) -> None:
+        running = _parsing.get(self.shop_id, {})
+        running.pop(id(self), None)
+        if not running:
+            _parsing.pop(self.shop_id, None)
+        self.done.set()
+
+
+_payment_order: dict[uuid.UUID, asyncio.Lock] = {}
+
+
+def payment_order(shop_id: uuid.UUID) -> asyncio.Lock:
+    """Held by a payment from before its wait for a parse until it is billed, so two payments that wait on the same
+    parse bill in the order they arrived (the earlier one's words are not the later one's)."""
+    return _payment_order.setdefault(shop_id, asyncio.Lock())
+
+
+def parse_running(shop_id: uuid.UUID, before: datetime | None = None) -> bool:
+    """Words of this shop heard before `before` (any, when None) are still being parsed."""
+    return any(before is None or st <= before for st, _ in _parsing.get(shop_id, {}).values())
+
+
+async def wait_for_parses(shop_id: uuid.UUID, arrived: datetime) -> float:
+    """A payment that arrived while words said before it were still being parsed waits for their lines (at most the
+    model's timeout plus 2 s for the write), so it is checked against what was said, not only the rules' early
+    lines. Words that started after the payment are not waited for: they are the next customer's. Returns the
+    seconds waited."""
+    events = [ev for st, ev in _parsing.get(shop_id, {}).values() if st <= arrived]
+    if not events:
+        return 0.0
+    t = time.perf_counter()
+    try:
+        await asyncio.wait_for(asyncio.gather(*(ev.wait() for ev in events)),
+                               min(get_settings().llm_timeout_s + 2.0, PARSE_WAIT_MAX))
+    except TimeoutError:
+        log.warning("payment stopped waiting for a parse on shop %s", shop_id)
+    return time.perf_counter() - t
 
 
 def notification_hash(app: str, amount_paise: int, ref: str | None, posted_at: datetime) -> str:
@@ -142,13 +212,21 @@ def _sale_payload(sale: Sale, bill: list[dict]) -> dict:
             "question": sale.question if sale.status == "needs_answer" else None}
 
 
-def _sale_events(route: Route, sale: Sale, bill: list[dict], lot_ids: list[uuid.UUID], update: bool) -> list[EventDraft]:
+SETTLED = ("saved", "cash_confirmed")
+
+
+def _sale_events(route: Route, sale: Sale, bill: list[dict], lot_ids: list[uuid.UUID], update: bool,
+                 was: str | None = None) -> list[EventDraft]:
+    """`sale.saved` when a bill is first settled; a flagged bill (nothing sold yet) or a change is `sale.updated`, so
+    the dashboard's "last sale" line never shows a bill with no items (task 36)."""
     aud = [f"route:{route.id}", f"shop:{sale.shop_id}"]
     if sale.status == "needs_answer":
         types = ["sale.needs_answer"]
         aud = [f"shop:{sale.shop_id}"]
+    elif sale.status in SETTLED and not (update and was in SETTLED):
+        types = ["sale.saved"]
     else:
-        types = ["sale.updated" if update else "sale.saved"]
+        types = ["sale.updated"]
     out = [EventDraft(type=t, entity="sale", entity_id=str(sale.id), entity_version=sale.version, audiences=aud,
                       payload=_sale_payload(sale, bill)) for t in types]
     if lot_ids:
@@ -207,9 +285,10 @@ async def write_bill(session: AsyncSession, route: Route, sale: Sale, res: check
                      *, update: bool = False) -> list[EventDraft]:
     """Set the sale from a checksum result: status, question, bill lines, stock. Returns its events."""
     used = [lines[i] for i in res.used] if res.used is not None else lines
+    was = sale.status if update else None
     sale.status = STATUS[res.status]
     sale.checksum_result = res.status
-    if sale.status in ("saved", "cash_confirmed") and sale.settled_at is None:
+    if sale.status in SETTLED and sale.settled_at is None:
         sale.settled_at = utcnow()  # the 10-minute edit window starts when the bill is first settled
     sale.total_paise = res.heard_total or 0
     sale.question = None
@@ -236,7 +315,7 @@ async def write_bill(session: AsyncSession, route: Route, sale: Sale, res: check
     for sl in sale_lines:
         session.add(sl)
     await session.flush()
-    return _sale_events(route, sale, bill, lot_ids, update)
+    return _sale_events(route, sale, bill, lot_ids, update, was)
 
 
 def new_sale(p: Principal, shop: Shop, *, mode: str, parser: str, paid: int | None, source: str,
@@ -266,7 +345,8 @@ async def open_session(session: AsyncSession, shop: Shop, now: datetime) -> Coun
 
 async def pool(session: AsyncSession, shop_id: uuid.UUID, at: datetime, *, lock: bool = True) -> list[CounterLine]:
     """Lines not on a bill yet, heard in [at − POOL_BEFORE, at + LATE_WINDOW], the newest MAX_POOL, oldest first.
-    Writers lock them (they run under the route lock); reads don't."""
+    What the counter shows. A payment's own pool is `payment_pool`. Writers lock them (they run under the route
+    lock); reads don't."""
     q = (select(CounterLine).where(
         CounterLine.shop_id == shop_id, col(CounterLine.sale_id).is_(None),
         CounterLine.heard_at >= at - POOL_BEFORE, CounterLine.heard_at <= at + LATE_WINDOW)
@@ -281,15 +361,23 @@ def as_lines(rows: list[CounterLine]) -> list[Line]:
 
 def pool_parser(rows: list[CounterLine]) -> str:
     """The parser label for a bill made from heard lines: "rules" if the rule parser found any of them (the model may
-    have added some, each stored as "llm"), otherwise the model's."""
+    have added some, each stored as "llm"), otherwise the model's. A bill with no heard lines says "rules"."""
+    if not rows:
+        return "rules"
     return "rules" if any(r.parser == "rules" for r in rows) else rows[-1].parser
 
 
 async def consume(session: AsyncSession, rows: list[CounterLine], res: checksum.Result, sale: Sale) -> None:
-    """Put the lines this bill uses on it. A flagged bill takes none: they stay for the next payment."""
-    if sale.status == "flagged":
-        return
-    await put_on_bill(session, [rows[i] for i in res.used] if res.used is not None else rows, sale)
+    """Put the lines this bill uses on it. A flagged bill holds every line it was checked against (task 36): they are
+    that customer's words, for the owner to fix, and never join the next customer's bill. Lines the bill held before
+    and no longer uses go back to the counter."""
+    keep = rows if sale.status == "flagged" else ([rows[i] for i in res.used] if res.used is not None else rows)
+    ids = {r.id for r in keep}
+    for r in (await session.exec(select(CounterLine).where(CounterLine.sale_id == sale.id))).all():
+        if r.id not in ids:
+            r.sale_id = None
+            session.add(r)
+    await put_on_bill(session, keep, sale)
 
 
 async def put_on_bill(session: AsyncSession, used: list[CounterLine], sale: Sale) -> None:
@@ -308,13 +396,66 @@ async def put_on_bill(session: AsyncSession, used: list[CounterLine], sale: Sale
             session.add(cs)
 
 
-async def fit(session: AsyncSession, pay: PaymentEvent, cat: Catalogue
-              ) -> tuple[list[CounterLine], checksum.Result] | None:
-    """The checksum for a payment over the pool. None when nothing was heard."""
-    rows = await pool(session, pay.shop_id, pay.created_at)
+def _boundaries() -> Any:
+    """Payment rows that split one customer's words from the next: live ones only. A row whose phone time is well
+    behind the server came from an outbox (it would cut a live basket in two), and a stored Simulated alert counts
+    only in demo mode."""
+    q = select(PaymentEvent.created_at).where(PaymentEvent.created_at - PaymentEvent.posted_at <= STALE_PAYMENT)
+    return q if get_settings().demo_mode else q.where(PaymentEvent.upi_app != "simulated")
+
+
+async def neighbours(session: AsyncSession, pay: PaymentEvent) -> tuple[datetime | None, datetime | None]:
+    """When the payments just before and just after this one came in (None if there is none)."""
+    base = _boundaries().where(PaymentEvent.shop_id == pay.shop_id, PaymentEvent.id != pay.id)
+    prev = (await session.exec(base.where(PaymentEvent.created_at < pay.created_at)
+                               .order_by(col(PaymentEvent.created_at).desc()).limit(1))).first()
+    nxt = (await session.exec(base.where(PaymentEvent.created_at > pay.created_at)
+                              .order_by(col(PaymentEvent.created_at)).limit(1))).first()
+    return prev, nxt
+
+
+async def payment_pool(session: AsyncSession, pay: PaymentEvent, *, sale_id: uuid.UUID | None = None,
+                       upto: datetime | None = None) -> list[CounterLine]:
+    """The lines a payment's bill may use (task 36): heard from POOL_BEFORE before it, but after the previous payment
+    (those were that customer's words), to LATE_WINDOW after it, but before the next payment (those are the next
+    customer's). Not on another bill; the lines this payment's own flagged bill holds (`sale_id`) count. The newest
+    MAX_POOL, oldest first, locked (writers run under the route lock). `upto`: only lines heard by then (a new
+    payment's first check: words that began after it arrived are the next customer's until proven otherwise)."""
+    prev, nxt = await neighbours(session, pay)
+    free = col(CounterLine.sale_id).is_(None)
+    q = select(CounterLine).where(CounterLine.shop_id == pay.shop_id,
+                                  free if sale_id is None else (free | (CounterLine.sale_id == sale_id)),
+                                  CounterLine.heard_at >= pay.created_at - POOL_BEFORE,
+                                  CounterLine.heard_at <= pay.created_at + LATE_WINDOW)
+    if prev is not None:
+        q = q.where(CounterLine.heard_at > prev)
+    if nxt is not None:
+        q = q.where(CounterLine.heard_at < nxt)
+    if upto is not None:
+        q = q.where(CounterLine.heard_at <= upto)
+    q = q.order_by(col(CounterLine.heard_at).desc(), col(CounterLine.position).desc()).limit(MAX_POOL)
+    return list(reversed((await session.exec(q.with_for_update())).all()))
+
+
+async def fit(session: AsyncSession, pay: PaymentEvent, cat: Catalogue, *, sale_id: uuid.UUID | None = None,
+              upto: datetime | None = None) -> tuple[list[CounterLine], checksum.Result] | None:
+    """The checksum for a payment over its pool. None when nothing was heard."""
+    rows = await payment_pool(session, pay, sale_id=sale_id, upto=upto)
     if not rows:
         return None
     return rows, checksum.reconcile_pool(as_lines(rows), pay.amount_paise, catalogue=cat)
+
+
+def as_confirm(res: checksum.Result, note: str) -> checksum.Result:
+    """A bill that adds up, shown for the owner's yes instead of saved on its own."""
+    return checksum.Result("ask", bill=res.bill, heard_total=res.heard_total, paid=res.paid, used=res.used,
+                           question={"kind": "confirm", "line": None, "heard": "", "qty": None, "options": [],
+                                     "bill": res.bill, "left_out": []}, note=note)
+
+
+NOTHING_HEARD = "Nothing was heard for this payment. Add its items."
+LATE_NOTE = "These words came a while after the payment. Owner confirms."
+RECLAIM_NOTE = "These words were on the last customer's bill, and they add up to this payment. Owner confirms."
 
 
 async def bill_payment(session: AsyncSession, route: Route, sale: Sale, pay: PaymentEvent, rows: list[CounterLine],
@@ -344,37 +485,156 @@ def payment_sale(p: Principal, shop: Shop, pay: PaymentEvent) -> Sale:
                     key=uuid.uuid5(uuid.NAMESPACE_URL, f"payment:{pay.id}"))
 
 
-async def retry_waiting_payments(p: Principal, shop: Shop, route: Route, cat: Catalogue,
-                                 now: datetime) -> tuple[list[EventDraft], Sale | None]:
-    """A line just arrived: a payment of the last LATE_WINDOW with no bill, or with a flagged Auto bill, tries
-    again. Only a fit (match or one question) changes anything; otherwise it keeps waiting."""
+def open_flag(sale: Sale | None) -> bool:
+    """An Auto bill that didn't add up and nobody has touched: late words may still close it, and Manual may take its
+    payment over. Once the owner edited it or said no, it is theirs."""
+    q = (sale.question or {}) if sale is not None else {}
+    return (sale is not None and sale.status == "flagged" and sale.mode == "auto"
+            and not q.get("owner_rejected") and not q.get("owner_edited"))
+
+
+def manual_may_take(sale: Sale | None) -> bool:
+    """A payment's Auto bill that a Manual bill for the same payment may replace: an open flagged bill, or a question
+    nobody has answered yet (the phone hands the payment to Manual at 30 s; late words may have asked meanwhile)."""
+    return open_flag(sale) or (sale is not None and sale.mode == "auto" and sale.status == "needs_answer"
+                               and sale.taps == 0)
+
+
+class _Usable:
+    """Which stored payments may still be billed: the consent and Simulated rules of tasks 24b and 24c."""
+
+    def __init__(self, session: AsyncSession, shop_id: uuid.UUID) -> None:
+        self.session, self.shop_id, self.alerts = session, shop_id, None
+
+    async def __call__(self, pay: PaymentEvent) -> bool:
+        if simulated_off(upi_app=pay.upi_app):
+            return False  # a stored Simulated alert closes nothing once demo mode is off (task 24c)
+        if pay.upi_app != "simulated":  # a real alert is used only while the alerts consent is live (task 24b)
+            if self.alerts is None:
+                self.alerts = await consent_live(self.session, self.shop_id, "notification_access")
+            return self.alerts
+        return True
+
+
+async def retry_waiting_payments(p: Principal, shop: Shop, route: Route, cat: Catalogue, now: datetime,
+                                 new_ids: set[uuid.UUID] | None = None) -> tuple[list[EventDraft], Sale | None]:
+    """Lines just arrived (`new_ids`, heard at `now`): a payment of the last LATE_WINDOW whose pool they joined, with
+    no bill or an open flagged Auto bill, tries again, oldest first.
+    - The words add up: the bill closes (saved, or one question). Later than QUICK_WINDOW after the payment, a match
+      is a confirm question instead: by then the words may be the next customer's.
+    - They don't, and the payment had no bill: a flagged bill now, holding these lines, so the owner sees the payment
+      at once (task 36: a payment never ends with no bill). An existing flagged bill only changes when words add up.
+    """
     session = p.session
     pays = (await session.exec(select(PaymentEvent).where(PaymentEvent.shop_id == shop.id,
                                                           PaymentEvent.created_at >= now - LATE_WINDOW)
                                .order_by(PaymentEvent.created_at))).all()
-    alerts = None
+    # A payment that came in after the words (it was saved while they were being parsed) tries first: words before
+    # a payment are its customer's, as everywhere else. Then the waiting ones, oldest first.
+    pays = sorted(pays, key=lambda pay: (pay.created_at <= now, pay.created_at))
+    usable = _Usable(session, shop.id)
     for pay in pays:
-        if simulated_off(upi_app=pay.upi_app):
-            continue  # a stored Simulated alert closes nothing once demo mode is off (task 24c)
-        if pay.upi_app != "simulated":  # a real alert is used only while the alerts consent is live (task 24b)
-            if alerts is None:
-                alerts = await consent_live(session, shop.id, "notification_access")
-            if not alerts:
-                continue
-        sale = await session.get(Sale, pay.sale_id) if pay.sale_id else None
-        q = (sale.question or {}) if sale is not None else {}
-        if sale is not None and not (sale.status == "flagged" and sale.mode == "auto"
-                                     and not q.get("owner_rejected") and not q.get("owner_edited")):
+        if not await usable(pay):
             continue
-        got = await fit(session, pay, cat)
-        if got is None or got[1].status not in ("match", "ask"):
+        sale = await session.get(Sale, pay.sale_id) if pay.sale_id else None
+        if sale is not None and not open_flag(sale):
+            continue
+        got = await fit(session, pay, cat, sale_id=sale.id if sale is not None else None)
+        if got is None or (new_ids is not None and not any(r.id in new_ids for r in got[0])):
+            continue
+        rows, res = got
+        if res.status == "match" and now - pay.created_at > QUICK_WINDOW:
+            res = as_confirm(res, LATE_NOTE)
+        if res.status not in ("match", "ask") and sale is not None:
             continue
         update = sale is not None
         if sale is None:
             sale = payment_sale(p, shop, pay)
-        events = await bill_payment(session, route, sale, pay, *got, update=update)
+        events = await bill_payment(session, route, sale, pay, rows, res, update=update)
         return events, sale
     return [], None
+
+
+async def close_expired(p: Principal, shop: Shop, route: Route, cat: Catalogue, now: datetime) -> list[EventDraft]:
+    """Payments of this shop still with no bill after their late window get a flagged bill (task 36): the money came
+    in, so the owner sees it in Bills and fixes it with tiles. Runs when the next payment arrives, under the route
+    lock, before that payment's pool is read, and on every heard line. The owner's Manual save for such a payment
+    takes the flagged bill over, so the two never race."""
+    session = p.session
+    pays = (await session.exec(select(PaymentEvent).where(
+        PaymentEvent.shop_id == shop.id, col(PaymentEvent.sale_id).is_(None),
+        PaymentEvent.created_at < now - LATE_WINDOW, PaymentEvent.created_at >= now - EXPIRE_HORIZON)
+        .order_by(PaymentEvent.created_at))).all()
+    usable = _Usable(session, shop.id)
+    mic = None
+    events: list[EventDraft] = []
+    for pay in pays:
+        if not await usable(pay):
+            continue
+        if mic is None:
+            mic = await consent_live(session, shop.id, "microphone")
+        got = await fit(session, pay, cat) if mic else None
+        rows, res = got if got is not None else ([], checksum.Result("empty", paid=pay.amount_paise, note=NOTHING_HEARD))
+        if res.status == "match":
+            res = as_confirm(res, LATE_NOTE)
+        events += await bill_payment(session, route, payment_sale(p, shop, pay), pay, rows, res)
+    return events
+
+
+async def bill_new_payment(p: Principal, shop: Shop, route: Route, pay: PaymentEvent, cat: Catalogue
+                           ) -> tuple[Sale | None, list[EventDraft]]:
+    """A payment just came in: its bill from its pool, or None (nothing heard, it waits for late words).
+
+    Its own pool first. If that doesn't fit (or is empty), and the payment just before has an open flagged bill, the
+    lines that bill holds are tried with it: an exact match means they were this customer's (the earlier payment was
+    someone else's, or the words came after it), so they move here as a confirm question, never a silent save, and
+    the earlier bill is read again without them.
+    """
+    session = p.session
+    got = await fit(session, pay, cat, upto=pay.created_at)
+    if got is not None and got[1].status in ("match", "ask"):
+        sale = payment_sale(p, shop, pay)
+        return sale, await bill_payment(session, route, sale, pay, *got)
+    back = await reclaim(session, pay, cat, got[0] if got is not None else [])
+    if back is None:
+        if got is None:
+            return None, []
+        sale = payment_sale(p, shop, pay)
+        return sale, await bill_payment(session, route, sale, pay, *got)
+    rows, res, earlier, earlier_pay = back
+    sale = payment_sale(p, shop, pay)
+    events = await bill_payment(session, route, sale, pay, rows, res)
+    left = list((await session.exec(select(CounterLine).where(CounterLine.sale_id == earlier.id)
+                                    .order_by(CounterLine.heard_at, CounterLine.position))).all())
+    again = (checksum.reconcile_pool(as_lines(left), earlier_pay.amount_paise, catalogue=cat) if left
+             else checksum.Result("empty", paid=earlier_pay.amount_paise, note=NOTHING_HEARD))
+    if again.status == "match":
+        again = as_confirm(again, LATE_NOTE)
+    events += await bill_payment(session, route, earlier, earlier_pay, left, again, update=True)
+    return sale, events
+
+
+async def reclaim(session: AsyncSession, pay: PaymentEvent, cat: Catalogue, own: list[CounterLine]
+                  ) -> tuple[list[CounterLine], checksum.Result, Sale, PaymentEvent] | None:
+    """The previous payment's open flagged bill's lines (heard in this payment's POOL_BEFORE) plus this payment's own
+    lines, if together they add up exactly."""
+    prev = (await session.exec(select(PaymentEvent).where(
+        PaymentEvent.shop_id == pay.shop_id, PaymentEvent.id != pay.id, PaymentEvent.created_at < pay.created_at,
+        PaymentEvent.created_at - PaymentEvent.posted_at <= STALE_PAYMENT)
+        .order_by(col(PaymentEvent.created_at).desc()).limit(1))).first()
+    earlier = await session.get(Sale, prev.sale_id) if prev is not None and prev.sale_id else None
+    if prev is None or earlier is None or not open_flag(earlier) or simulated_off(upi_app=prev.upi_app):
+        return None
+    held = list((await session.exec(select(CounterLine).where(
+        CounterLine.sale_id == earlier.id, CounterLine.heard_at >= pay.created_at - POOL_BEFORE)
+        .with_for_update())).all())
+    if not held:
+        return None
+    rows = sorted([*held, *own], key=lambda r: (r.heard_at, r.position))[-MAX_POOL:]
+    res = checksum.reconcile_pool(as_lines(rows), pay.amount_paise, catalogue=cat)
+    if res.status != "match":
+        return None
+    return rows, as_confirm(res, RECLAIM_NOTE), earlier, prev
 
 
 def log_latency(kind: str, shop_id: uuid.UUID, timings: dict[str, int]) -> None:

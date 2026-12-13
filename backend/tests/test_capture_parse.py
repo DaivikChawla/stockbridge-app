@@ -178,10 +178,13 @@ def test_taking_back_the_only_item_leaves_nothing_even_if_the_model_kept_it(fake
     assert capture.parse_answered("ek lays, nahi rehne do", catalogue=CAT) == ([], "rules", True)
 
 
-def test_a_count_after_the_item_comes_from_the_model_when_the_rules_heard_none(fake_llm):
-    # The rules read numbers before an item only; here they took 1. The model heard four.
+def test_a_count_the_rules_did_not_tie_to_the_item_comes_from_the_model(fake_llm):
+    # Since task 36 the rules read "maggi, four packets" themselves.
     fake_llm({"lines": [{"op": "add", "qty": 4, "candidates": ["maggi_14"], "heard": "maggi four"}]})
     lines, parser = capture.parse("maggi, four packets", catalogue=CAT)
+    assert got(lines) == {("maggi_14", "maggi_56"): 4} and parser == "rules" and lines[0].source == "rules"
+    # Here the count is too far from the item for the rules: they took 1. The model heard four.
+    lines, parser = capture.parse("maggi, I said four", catalogue=CAT)
     assert got(lines) == {("maggi_14", "maggi_56"): 4} and parser == "llm" and lines[0].source == "llm"
     # A number the rules did hear is never replaced.
     fake_llm({"lines": [{"op": "add", "qty": 4, "candidates": ["maggi_14"], "heard": "maggi"}]})
@@ -342,3 +345,194 @@ async def test_an_order_the_model_missed_is_not_recorded_as_a_fallback(fake_llm,
     fake_llm(httpx.ReadTimeout("slow"))
     parsed = await cf.parse_text("ek namak", CAT)
     assert parsed.parser == "rules" and parsed.fallback == "rules"
+
+
+# ---------------------------------------------------------------- English at the counter (task 36, the finale is in English)
+
+MAGGI, PARLE, GOODDAY = ("maggi_14", "maggi_56"), ("parle_g_10", "parle_g_50"), ("goodday_10", "goodday_20")
+
+
+@pytest.mark.parametrize("words, want", [
+    # articles and amounts
+    ("a packet of Lays", {("lays_10",): 1}),
+    ("a Maggi", {MAGGI: 1}),
+    ("an Amul butter", {("amul_butter_100",): 1}),
+    ("a couple of Maggi", {MAGGI: 2}),
+    ("couple of Lays", {("lays_10",): 2}),
+    ("half a dozen Lays", {("lays_10",): 6}),
+    ("a dozen Kurkure", {("kurkure_10",): 12}),
+    ("a few Lays", {("lays_10",): 1}),
+    # the count after the item
+    ("Lays, five packets", {("lays_10",): 5}),
+    ("Maggi two", {MAGGI: 2}),
+    ("Parle-G times three", {PARLE: 3}),
+    ("Maggi x 3", {MAGGI: 3}),
+    ("Maggi two and Lays three", {MAGGI: 2, ("lays_10",): 3}),
+    ("Lays five please", {("lays_10",): 5}),
+    # several items
+    ("two Maggi and three Parle-G", {MAGGI: 2, PARLE: 3}),
+    ("two packets of Lays and one Tata salt", {("lays_10",): 2, ("tata_salt_1kg",): 1}),
+    ("2 Maggi 3 Parle G", {MAGGI: 2, PARLE: 3}),
+    ("can I get a Maggi and two Lays", {MAGGI: 1, ("lays_10",): 2}),
+    ("Maggi two Lays", {MAGGI: 1, ("lays_10",): 2}),
+    # homophones are not counts; only a digit is
+    ("I want to buy Maggi", {MAGGI: 1}),
+    ("that's for Parle-G", {PARLE: 1}),
+    ("one for me, and a Lays", {("lays_10",): 1}),
+    ("Lays too", {("lays_10",): 1}),
+    ("do you have Maggi", {MAGGI: 1}),
+    ("do you have Maggi? two please", {MAGGI: 2}),
+    ("a tin of Bournvita", {("bournvita_500",): 1}),
+    # a price is the pack, not a count
+    ("ten rupees Lays", {("lays_10",): 1}),
+    ("Rs 10 Lays", {("lays_10",): 1}),
+    ("Rs. 20 Good Day", {("goodday_20",): 1}),
+    ("₹20 Good Day", {("goodday_20",): 1}),
+    ("₹ 20 Good Day", {("goodday_20",): 1}),
+    ("10rs Good Day", {("goodday_10",): 1}),
+    ("Good Day, the 10 rupee pack", {("goodday_10",): 1}),
+    ("Good Day 20", {("goodday_20",): 1}),
+    ("two 10 rupee Good Day", {("goodday_10",): 2}),
+    ("Parle-G 20/-", {PARLE: 1}),
+    # names as speech engines write them
+    ("lay", {("lays_10",): 1}),
+    ("three Lay's", {("lays_10",): 3}),
+    ("two Maggis", {MAGGI: 2}),
+    ("parleg", {PARLE: 1}),
+    ("Parle G", {PARLE: 1}),
+    ("goodday", {GOODDAY: 1}),
+    ("Good day", {GOODDAY: 1}),
+    ("two Maggi noodles", {MAGGI: 2}),
+    ("kit kat", {("kitkat_10",): 1}),
+])
+def test_english_counter_orders(words, want):
+    assert got(capture.rule_parse(words, CAT)) == want
+
+
+@pytest.mark.parametrize("words, want", [
+    ("do maggi", {MAGGI: 2}),  # Hindi "do" before an item is two
+    ("maggi do", {MAGGI: 1}),  # after it, "give"
+    ("ek maggi de do", {MAGGI: 1}),
+    ("do packet maggi", {MAGGI: 2}),
+    ("teen parle g aur do lays dena", {PARLE: 3, ("lays_10",): 2}),
+    ("bhaiya ek horlicks aur do lays dena", {("horlicks_500",): 1, ("lays_10",): 2}),
+    ("das wala lays", {("lays_10",): 1}),
+    ("ek das wala good day", {("goodday_10",): 1}),
+])
+def test_hindi_orders_still_read_the_same(words, want):
+    assert got(capture.rule_parse(words, CAT)) == want
+
+
+def test_a_count_said_after_the_item_is_the_rules_own():
+    line = capture.rule_parse("Lays, five packets", CAT)[0]
+    assert line.qty == 5 and line.qty_said
+
+
+def test_english_take_back():
+    assert got(capture.rule_parse("two Maggi and a Lays, no leave it", CAT)) == {MAGGI: 2}
+
+
+def test_a_price_narrows_the_seed_catalogue_in_rupees_too():
+    assert got(capture.rule_parse("20 rupees good day")) == {("goodday_20",): 1}
+
+
+def test_the_model_cannot_turn_a_price_into_a_count(fake_llm):
+    fake_llm({"lines": [{"op": "add", "qty": 20, "candidates": ["goodday_20"], "heard": "20 good day"}]})
+    assert got(capture.parse("₹20 Good Day", catalogue=CAT)[0]) == {("goodday_20",): 1}
+
+
+@pytest.mark.parametrize("words, want", [
+    ("born vita", {("bournvita_500",): 1}),
+    ("two parley g", {PARLE: 2}),
+    ("Parlay G times two", {PARLE: 2}),
+])
+def test_names_as_english_speech_engines_write_them(words, want):
+    assert got(capture.rule_parse(words, CAT)) == want
+
+
+@pytest.mark.parametrize("words, want", [
+    ("Surf, Rs 20 Good Day", {("surf_10", "surf_20"): 1, ("goodday_20",): 1}),  # the price is Good Day's
+    ("Surf, teen packet Maggi", {("surf_10", "surf_20"): 1, MAGGI: 3}),
+    ("Maggi, two packets of Lay's", {MAGGI: 1, ("lays_10",): 2}),
+    ("one Lay's and 0 Maggi", {("lays_10",): 1, MAGGI: 1}),
+])
+def test_a_count_or_price_before_the_next_item_is_that_items(words, want):
+    lines = capture.rule_parse(words, CAT)
+    assert got(lines) == want and all(ln.qty >= 1 for ln in lines)
+
+
+@pytest.mark.parametrize("words, model_qty, item, want", [
+    ("I want to buy Maggi", 2, "maggi_14", 1),
+    ("Do you have Maggi", 2, "maggi_14", 1),
+    ("that's for Parle-G", 4, "parle_g_10", 1),
+    ("Lays too", 2, "lays_10", 1),
+    ("maggi, I said four", 4, "maggi_14", 4),  # a count was said: the model may tie it to the item
+])
+def test_the_model_cannot_read_a_homophone_as_a_count(fake_llm, words, model_qty, item, want):
+    fake_llm({"lines": [{"op": "add", "qty": model_qty, "candidates": [item], "heard": words}]})
+    lines, _ = capture.parse(words, catalogue=CAT)
+    assert [ln.qty for ln in lines] == [want]
+
+
+def _model(*lines: tuple[list[str], int]) -> dict:
+    return {"lines": [{"op": "add", "qty": q, "candidates": c, "heard": ""} for c, q in lines]}
+
+
+M_IDS, P_IDS = ["maggi_14", "maggi_56"], ["parle_g_10", "parle_g_50"]
+
+
+def test_maggi_two_parle_three_stays_two_and_three_whatever_the_model_says(fake_llm):
+    # The hand probe from the 14 Dec comparison: main billed two Parle-G.
+    for reply in (_model((M_IDS, 2), (P_IDS, 3)), _model((M_IDS, 2), (P_IDS, 2)), _model((M_IDS, 3), (P_IDS, 2))):
+        fake_llm(reply)
+        lines, _ = capture.parse("Maggi two, Parle-G three", catalogue=CAT)
+        assert got(lines) == {tuple(M_IDS): 2, tuple(P_IDS): 3}, reply
+
+
+@pytest.mark.parametrize("words, qty", [("Maggi three, sorry four", 4), ("Maggi three no four", 4)])
+def test_the_model_corrects_a_count_said_after_the_item(fake_llm, words, qty):
+    fake_llm(_model((M_IDS, qty)))
+    lines, _ = capture.parse(words, catalogue=CAT)
+    assert got(lines) == {tuple(M_IDS): qty} and lines[0].source == "llm"
+
+
+def test_a_count_said_before_the_item_is_never_the_models(fake_llm):
+    fake_llm(_model((M_IDS, 4)))
+    lines, _ = capture.parse("three Maggi, sorry four", catalogue=CAT)
+    assert got(lines)[tuple(M_IDS)] == 3
+
+
+def test_one_second_is_a_wait_and_rs_10_is_a_price_not_counts_for_the_model(fake_llm):
+    fake_llm(_model((M_IDS, 1)))
+    lines, _ = capture.parse("Maggi four please, one second", catalogue=CAT)
+    assert got(lines) == {tuple(M_IDS): 4}
+    fake_llm(_model((["lays_10"], 10)))
+    lines, _ = capture.parse("Rs 10 Lays", catalogue=CAT)
+    assert got(lines) == {("lays_10",): 1}
+
+
+def test_de_do_is_give_not_two(fake_llm):
+    fake_llm(_model((["parle_g_10"], 1), (["lays_10"], 2)))
+    lines, _ = capture.parse("ek parleji fir chips de do", catalogue=CAT)
+    assert got(lines).get(("lays_10",)) == 1
+
+
+def test_a_model_line_with_no_name_is_dropped(fake_llm):
+    fake_llm({"lines": [{"op": "add", "qty": 1, "candidates": ["lays_10"], "heard": "one packets"},
+                        {"op": "add", "qty": 1, "candidates": ["goodday_10"], "heard": "one second"}]})
+    lines, _ = capture.parse("give me Surf times 3, one packets, one second", catalogue=CAT)
+    assert set(got(lines)) == {("surf_10", "surf_20")}
+
+
+def test_a_changed_count_does_not_free_it_for_the_next_line(fake_llm):
+    # Rules: Maggi 3 (after), Parle-G 4 (after). The model moves Maggi to 4 is blocked (Parle-G's), and Parle-G to 3
+    # is blocked (Maggi's, as said), whatever order they are checked in.
+    fake_llm(_model((M_IDS, 4), (P_IDS, 3)))
+    lines, _ = capture.parse("Maggi three, Parle-G four", catalogue=CAT)
+    assert got(lines) == {tuple(M_IDS): 3, tuple(P_IDS): 4}
+
+
+@pytest.mark.parametrize("words, ids", [("surf 1 chhota", ("surf_10",)), ("ek chhota surf", ("surf_10",)),
+                                        ("do bada maggi", ("maggi_56",)), ("maggi 2 bada", ("maggi_56",))])
+def test_a_size_word_before_the_item_or_after_its_count_picks_the_pack(words, ids):
+    assert set(got(capture.rule_parse(words, CAT))) == {ids}
