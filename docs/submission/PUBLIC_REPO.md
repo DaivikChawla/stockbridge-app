@@ -122,9 +122,9 @@ if gitleaks dir . -c .gitleaks.toml --redact --no-banner; then echo "ok: gitleak
 patterns() {
   { grep -rInE "nvapi-[A-Za-z0-9]|sk-[A-Za-z0-9_-]{20}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{20}|-----BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|xox[bpas]-[0-9A-Za-z-]{10}|eyJhbGciOi[A-Za-z0-9_-]{30}|sb_secret_[A-Za-z0-9_-]{10}|postgres(ql)?(\+[a-z]+)?://[^:@ /]+:[^@ ]{3,}@" \
       --exclude-dir=node_modules --exclude=canvas-export.html --exclude=pnpm-lock.yaml --exclude=uv.lock .; [ $? -le 1 ]; } \
-    | grep -vE '^\./\.github/workflows/(backend|e2e)\.yml:[0-9]+: +(TEST_)?DATABASE_URL: postgresql://stockbridge:stockbridge@localhost:5432/stockbridge_[a-z_]+$' \
-    | grep -vE '^\./backend/README\.md:[0-9]+: +export TEST_DATABASE_URL=postgresql://postgres:postgres@127\.0\.0\.1:54322/postgres$' \
-    | grep -vE '^\./backend/\.env\.example:[0-9]+:# +postgresql://postgres\.<project-ref>:<password>@aws-<n>-<region>\.pooler\.supabase\.com:5432/postgres$'
+    | grep -vE '^\./\.github/workflows/(backend|e2e)\.yml:[0-9]+: +(TEST_)?DATABASE_URL: postgresql:\/\/stockbridge:stockbridge@localhost:5432\/stockbridge_[a-z0-9_]+$' \
+    | grep -vE '^\./backend/README\.md:[0-9]+: +export TEST_DATABASE_URL=postgresql:\/\/postgres:postgres@127\.0\.0\.1:54322\/postgres$' \
+    | grep -vE '^\./backend/\.env\.example:[0-9]+:# +postgresql:\/\/postgres\.<project-ref>:<password>@aws-<n>-<region>\.pooler\.supabase\.com:5432/postgres$'
   grep -oE "nvapi-[A-Za-z0-9]{8}|sk-[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*KEY|ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|xox[bp]-[0-9A-Za-z-]{10}|postgres(ql)?://[^ ]+@" design/v2/final/canvas-export.html
   true
 }
@@ -149,7 +149,7 @@ check "links to the Homingo repo" homingo
 
 # 7. One fresh local commit as Team Terra with a GitHub noreply address
 GH_ID=$(gh api user --jq '.id') && GH_LOGIN=$(gh api user --jq '.login') && [ -n "$GH_ID" ] && [ -n "$GH_LOGIN" ] || die "gh is not signed in"
-NOREPLY="$GH_ID+$GH_LOGIN@users.noreply.github.com"
+NOREPLY="${GH_ID}+${GH_LOGIN}@users.noreply.github.com"
 git init -q -b main || die "git init"
 git add -A || die "git add"
 git -c user.name="Team Terra" -c user.email="$NOREPLY" commit -q \
