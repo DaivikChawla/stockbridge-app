@@ -26,7 +26,8 @@ fun SbTopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable R
             Text(
                 title,
                 style = MaterialTheme.typography.titleLarge,
-                modifier = if (onBack == null) Modifier.padding(start = LedgerMargin.contentStart - StockbridgeTheme.spacing.l) else Modifier
+                // Without a back arrow the title lines up with the page's text, right of the margin rule.
+                modifier = if (onBack == null) Modifier.padding(start = titleInset()) else Modifier
             )
         },
         navigationIcon = {
@@ -40,3 +41,7 @@ fun SbTopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable R
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
     )
 }
+
+/** The top app bar already insets its title by the gutter; the rest reaches the ledger's content start. */
+@Composable
+private fun titleInset() = LedgerMargin.contentStart - StockbridgeTheme.spacing.gutter
