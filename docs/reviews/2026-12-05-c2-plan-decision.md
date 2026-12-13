@@ -1,7 +1,7 @@
 # c2 plan decision (Bengaluru demo, eval re-run)
 
 **Reviews:**
-- `2026-12-05-c2-plan-codex.md` (Codex, `CODEX_MODEL=gpt-6.2-sol`);
+- `2026-12-05-c2-plan-codex.md` (Codex);
 - `2026-12-05-c2-plan-r2-gemini.md` (Gemini via agy).
 
 The first Gemini run (`2026-12-05-c2-plan-gemini.md`) produced nothing: headless agy refused a shell tool. It was re-run with the plan and the seed excerpts inlined, and told not to run tools.

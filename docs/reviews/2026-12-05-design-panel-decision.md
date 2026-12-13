@@ -3,7 +3,7 @@
 > **Superseded for the base choice.** Daivik wanted a preference on look and feel only, but this brief scored mostly function: counter clarity, agent judgement and buildability. A second, look-only panel (`design/v2/panel/BRIEF-look.md`) replaces these ranks. The function notes below still help when the chosen look is built.
 
 ## How it was run
-- Codex (`gpt-6.2-sol`, high) and Gemini (Antigravity) each reviewed all 19 directions on their own.
+- Codex (high effort) and Gemini (Antigravity) each reviewed all 19 directions on their own.
 - **What they got:** the same folder, outside the repo. It held:
   - the brief (`design/v2/panel/BRIEF.md`);
   - a still image of every board;

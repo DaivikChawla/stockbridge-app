@@ -16,15 +16,15 @@ It runs the synthetic capture eval (rule parser, and the LLM parser when `NVIDIA
 the clip-script text, the speech eval on the team clips (when `SPEECH_CLIPS_DIR` is set), and the backtest
 (40 shops, 90 days, 5 seeds). About a minute without new model calls.
 
-## The calibrated distributor backtest (about 30 minutes)
+## The calibrated distributor backtest (about 75 minutes with 8 jobs)
 
 Not part of the one command. It runs a 200-shop distributor (six routes of 33-34 shops) for a year, in a world whose
 inputs were set so that, without the agent, expired stock is about 2% of sales (an industry estimate; see
 `backtest.py`'s docstring and REPORT.md):
 
 ```bash
-uv run python -m evals.backtest --world calibrated --shops 200 --days 365 --seeds 10 --jobs 8
-uv run python -m evals.backtest --world conservative --shops 200 --days 365 --seeds 2 --jobs 8   # low-expiry sensitivity
+uv run python -m evals.backtest --world calibrated --shops 200 --days 365 --seeds 6 --jobs 8   # the reported run (6 seeds)
+uv run python -m evals.backtest --world conservative --shops 200 --days 365 --seeds 3 --jobs 8   # low-expiry sensitivity
 uv run python -m evals.backtest --calibration-log --jobs 4   # the no-agent runs that chose the inputs
 uv run python -m evals.report --only backtest                 # rebuild REPORT.md from the saved results
 ```

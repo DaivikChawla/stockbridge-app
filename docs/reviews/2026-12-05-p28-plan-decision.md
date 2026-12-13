@@ -1,7 +1,7 @@
 # p28 plan decision (autopilot: second-opinion replaces human approval)
 
 Reviews:
-- Codex, `CODEX_MODEL=gpt-6.2-sol`: `2026-12-05-p28-plan-codex.md`.
+- Codex: `2026-12-05-p28-plan-codex.md`.
 - Gemini, via `agy`: `2026-12-05-p28-plan-gemini.md`. The first run was refused because headless mode denied a shell command. The re-run had no commands, with the plan and the backend diff piped in.
 - An internal advisor pass before both.
 

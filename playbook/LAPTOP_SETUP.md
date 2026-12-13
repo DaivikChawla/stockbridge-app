@@ -11,7 +11,7 @@ Checked on 5 Dec 2026 on Daivik's MacBook: what is already set up, what is missi
 | uv 0.13 (it installs Python 3.12 for the backend itself) | ok |
 | Claude Code | ok |
 | Codex CLI, signed in with ChatGPT Plus | ok |
-| Antigravity `agy`, signed in with daivikchawlawork@gmail.com | ok |
+| Antigravity `agy`, signed in with Daivik's work Google account | ok |
 | adb (platform-tools), JDK 25 | ok |
 | Project skills in `.claude/skills/`: impeccable, motion, design-taste-frontend, imagegen-frontend-mobile, imagegen-frontend-web, m3-expressive-compose, compose-expert, second-opinion | ok |
 | User-level skills and plugins: frontend-design, emil-design-eng, remotion, superpowers | ok |

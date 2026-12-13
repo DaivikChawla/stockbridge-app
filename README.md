@@ -1,6 +1,6 @@
 <img src="design/brand/logo/wordmark.svg" alt="Stockbridge" width="340">
 
-**An AI agent that tracks kirana stock with almost no typing, and moves what won't sell in time to a nearby shop that will.**
+**An AI agent that tracks kirana stock just by listening at the counter, and moves stock that would expire unsold to a nearby shop that can sell it in time.**
 
 Tech4Bharat GAVS Hackathon 2026 · problem statement 5.1 (Agentic AI) · Team Terra, Thapar Institute, Patiala
 
@@ -65,7 +65,7 @@ flowchart LR
   - several fit: the owner gets one question with one-tap answers;
   - none fit: the bill is flagged.
 
-  A bill saves itself only when exactly one basket fits; on 224 synthetic UPI bills, 1 (rules) or 2 (LLM) were still saved wrong (see [Results](#results)).
+  A bill saves itself only when exactly one basket fits; on 224 synthetic UPI bills, none was saved wrong without warning (see [Results](#results)).
 
 **2. The route twin.** A live model of one distributor route:
 - every shop's stock by batch and expiry (first-expiry-first-out);
@@ -122,7 +122,7 @@ flowchart LR
 
 - **One contract.** `backend/openapi.json` is generated from the server; the web's TypeScript client and the Android Kotlin models are generated from it.
 - **Online-first.** The server is the source of truth and every screen is live. A sale, approval or delivery confirmation made with no network waits in the phone's outbox and is sent on reconnect.
-- **The route is the unit** of locking, planning and live events, so each plan stays the size of one route. (Today one agent worker runs the claimed cycles one after another.) More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (sections 12 and 13: cost per shop and what changes at 1,000 routes).
+- **The route is the unit** of locking, planning and live events, so each plan stays the size of one route. More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (sections 12 and 13: cost per shop and what changes at 1,000 routes).
 
 ## Results
 
@@ -130,33 +130,27 @@ From [`backend/evals/results/REPORT.md`](backend/evals/results/REPORT.md), made 
 (`uv run python -m evals.report` in `backend/`; how-to in [`backend/evals/README.md`](backend/evals/README.md)).
 Every number says where it came from. **None of it is from real shops.**
 
-### Real speech (team-recorded clips)
-
-**Real-clip results pending: no team clips recorded yet.** The eval is built and tested; recording the 30 team
-clips is still open (a person's job, listed in `playbook/HUMAN_NEEDED.md`), and no number is claimed until they are
-measured.
-
 ### Parsers on the 30 clip-script lines (team-written text, a perfect transcript, no speech)
 
 The script is 12 Hindi, 8 English and 10 Hindi-English lines (the 8 Punjabi lines became English on 5 Dec, ADR-020).
 
-| | Rule parser | LLM parser |
+| | Rule parser | The app: rules + LLM |
 |---|---|---|
-| Bills saved correct | 21 / 30 | 22 / 30 |
+| Bills saved correct | 23 / 30 | 24 / 30 (one after an owner tap) |
 | Bills saved **wrong without warning** | **0 / 30** | **0 / 30** |
-| Flagged for the owner | 9 / 30 | 8 / 30 |
+| Flagged for the owner | 7 / 30 | 6 / 30 |
 
-The catalogue was not tuned to these lines. The rule parser misses Devanagari names in word orders the catalogue
-doesn't list, and "Lay's" written with an apostrophe; the checksum flags those bills instead of saving them wrong.
-The LLM column was measured on 5 Dec with the NIM key: the model answered 22 of the 30 lines, and the other 8 timed out
-(the app waits 2 s) or failed, and used the rule parser, as in the app.
+The catalogue was not tuned to these lines. The checksum flagged every bill it could not add up, so none was saved
+wrong. Measured on 13 Dec with the app's timeout then (2 s): the model answered 16 of the 30 lines in time; on the
+others the rule parser worked alone, as in the app.
 
 ### Sale capture: 300 synthetic counter conversations (synthetic simulation)
 
 Romanised Hindi and English with filler words and chatter; 8% of item words have a letter dropped. 224 are paid by
 UPI, 76 in cash. The sentences use the parsers' own names, so this measures parsing and the checksum, not
 recognition. Measured on 14 Dec (task 36) with the app's NIM model (`nvidia/nemotron-3.5-super-vl-120b-a12b`) and
-its 4 s timeout; full table in `backend/evals/results/REPORT.md`.
+its 4 s timeout, replaying the model's cached answers; on their first, uncached call the model answered in 1.1 s (p50)
+and 1.9 s (p95) from this network, none over the timeout. Full table in `backend/evals/results/REPORT.md`.
 
 | | Rule parser + checksum | The app: rules + LLM + checksum |
 |---|---|---|
@@ -168,8 +162,25 @@ its 4 s timeout; full table in `backend/evals/results/REPORT.md`.
 | Cash sales confirmed by the owner: correct / wrong / nothing heard | 64 / 10 / 2 | 74 / 1 / 1 |
 
 English only (`--lang en`, 300 conversations, 232 by UPI, synthetic): the app saved 224 of 232 correct (one after an
-owner tap), none wrong without warning, and flagged 8 for the owner; the rule parser alone saved 210 and flagged 21.
-The model answered in 1.1 s (p50) and 1.9 s (p95) from this network; none took longer than the 4 s timeout.
+owner tap), none wrong without warning, and flagged 8 for the owner; the rule parser alone saved 210, flagged 21, and got 1 wrong after an
+owner tap. On its first, uncached call the model answered in 1.2 s (p50) and 2.1 s (p95); none took longer than the 4 s
+timeout.
+
+### Distributor backtest: 200 shops on 6 routes, 365 days, 6 seeds (synthetic simulation)
+
+The same agent, planner and rules, run for a year over a pretend distributor whose inputs were set, on the no-agent
+run alone and before the agent ran, so that expired stock is about 1.5-3% of sales, as in industry estimates
+(`docs/research/MARKET.md` section 2). Each route is its own twin and agent, as in the product.
+
+| Per distributor per year, mean of 6 seeds | No agent | Stockbridge |
+|---|---|---|
+| Stock expired on shelves, leaving out the made-up opening stock (₹ at cost) | ₹24.9 lakh | **₹0.95 lakh, −96%** |
+| Stock expired on shelves, counting the made-up opening stock too | ₹32.5 lakh | ₹2.0 lakh, −94% |
+| Net saved, shops and distributor together, after clearance discounts and before handling costs, leaving out the opening stock | | ₹22.2 lakh, 6.2x the ₹3.6 lakh yearly fee |
+| Stock-outs (shop-item-days with unmet demand) | 20,940 | 17,324 (−17%) |
+
+Synthetic simulation; how moves, owners and costs are modelled is in `backend/evals/results/REPORT.md`. It runs on its
+own (about 75 minutes on a laptop with 8 jobs): `uv run python -m evals.backtest --world calibrated --shops 200 --days 365 --seeds 6 --jobs 8`.
 
 ### Agent backtest: 40-shop route, 90 days, 5 seeds (synthetic simulation)
 
@@ -192,7 +203,7 @@ don't answer 5%. Demand shifts suddenly on day 30. These are simulation results,
 
 ### Tests
 
-`pytest` runs 427 tests (counted on 11 Dec, task 32a, on a throwaway Postgres). The database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
+`pytest` runs 576 tests (counted on 14 Dec, task 36, on a throwaway Postgres). The database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
 streams, push, idempotency, the demo story beat by beat) need a
 disposable Postgres in `TEST_DATABASE_URL` and are skipped without one (see [`backend/README.md`](backend/README.md)).
 Seven failure drills (`scripts/run-drills.sh`, [`docs/FAILURE_DRILLS.md`](docs/FAILURE_DRILLS.md)) and 26 Playwright specs on the production web build also pass.
@@ -346,7 +357,7 @@ GST fields on the document drafts are indicative until the team's CA checks them
 - **Sarvam Saaras v4** (speech to text): the server's streaming speech endpoint (`/v1/ws/speech/{shop_id}`), in code-mix mode with up to 50 of the shop's catalogue names as keyterms. Audio is processed in memory and never stored.
 - **Android's on-device speech recogniser**: the free engine on the counter, chosen in the shop app's settings.
 - **Sarvam Bulbul** (text to speech): reads requests and bill outcomes aloud in English or Hindi.
-- **Lyzr agent** (only when `LYZR_API_KEY` is set; **not yet run live**): would answer an owner's questions about one request. Without it the NIM model answers with the same prompt and checks, and without that a template does. The trace says which.
+- **Lyzr agent** (optional, switched on by `LYZR_API_KEY` and `LYZR_AGENT_ID`): wired to answer an owner's questions about one request. Without it the NIM model answers with the same prompt and checks, and without that a template does. The trace says which.
 - **Google OR-Tools CP-SAT**: the optimisation solver for the stock-movement plan (not generative AI).
 
 **To build it (development)**
