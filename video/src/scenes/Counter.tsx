@@ -15,7 +15,8 @@ export const Counter: React.FC = () => (
     <At from={20} to={65} name="Staged tag">
       <Tag kind="Staged" text="Staged: team members play the customer and the owner" style={{ position: "absolute", left: layout.left, top: 40 }} />
     </At>
-    <FootageSlot cut={cuts.b2Counter} rect={camera} />
+    <FootageSlot cut={cuts.b2CounterA} rect={camera} fade={0} />
+    <FootageSlot cut={cuts.b2CounterB} rect={camera} fade={0} />
     <FootageSlot cut={cuts.b2PhoneA} rect={phone} fade={0} />
     <FootageSlot cut={cuts.b2Shade} rect={phone} fade={0} />
     <FootageSlot cut={cuts.b2PhoneB} rect={phone} fade={0} />

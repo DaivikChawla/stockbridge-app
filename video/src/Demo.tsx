@@ -22,9 +22,9 @@ const Voice: React.FC = () => {
     <>
       {voiceBeatStarts.map((start, i) => {
         const src = voiceSrc(`beat${i + 1}`);
-        const end = voiceBeatStarts[i + 1] ?? DURATION_FRAMES / fps;
+        // Runs to the end of the video, so a take that runs long is never cut off mid-word.
         return src ? (
-          <Sequence key={src} from={Math.round(start * fps)} durationInFrames={Math.round((end - start) * fps)} name={`Voice beat ${i + 1}`} premountFor={fps}>
+          <Sequence key={src} from={Math.round(start * fps)} durationInFrames={DURATION_FRAMES - Math.round(start * fps)} name={`Voice beat ${i + 1}`} premountFor={fps}>
             <Audio src={src} />
           </Sequence>
         ) : null;

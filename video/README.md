@@ -57,7 +57,9 @@ b2PhoneB: { clip: "F02", from: 41, to: 65, trim: 21, ... },
 - `trim`: the second of the raw clip that plays at `from`. Work it out from one moment you can see: `trim = (its time in the raw clip) - (its time in the video - from)`. Example: "Saved ₹50" is at 0:47 in your F02 recording and should show at 0:41 in the video, where this use starts (`from: 41`), so `trim: 47`.
 - Check it in Studio, then render.
 
-F01 and F02 are recorded at the same time, so once F02's trim is right for one moment, the other F02 uses differ by the same amount.
+**F01 and F02 stay in sync.** The counter camera (F01) and the S24 screen (F02) are recorded at the same time, so beat 2 cuts them together: set the two F01 trims (`counterA`, `counterB` in `timeline.ts`) and one offset, `F02_MINUS_F01` (the time of one visible moment, such as the "Saved ₹50" chit, in F02 minus its time in F01). Every F02 trim follows. If the customer's lines move, move `counterSoundFull` (when F01's sound is full) and the two subtitle rows with them.
+
+`pnpm sync` checks each clip: a video stream, sound on F01, and enough length for its latest trim plus its slot. `pnpm render:final` stops on any of these.
 
 ## Swap a clip
 - **Another take:** replace the file (same name) and check the `trim` of its uses.
@@ -67,7 +69,7 @@ F01 and F02 are recorded at the same time, so once F02's trim is right for one m
 ## Add the voice
 Record in a quiet room, phone or laptop mic 20 cm away, reading `VOICEOVER.md` (see `FOOTAGE.md`). Then either:
 - one file timed to the finished cut: `video/public/voice/voiceover.mp3` (or `.wav`), starting at 0:00; or
-- one file per beat: `voice/beat1.mp3` to `voice/beat6.mp3`, each placed at its beat start (0:02, 0:20, 1:05, 1:55, 2:25, 2:45).
+- one file per beat: `voice/beat1.mp3` to `voice/beat6.mp3`, each placed at its beat start (0:02, 0:20, 1:05, 1:55, 2:25, 2:45) and never cut off. Leave silence in the beat 2 take where the customer speaks (0:28 to 0:35 and 0:47 to 0:52), and keep each take inside its beat.
 
 `voiceover` wins if both exist. With no voice file the video plays with captions only. Voice files may be committed (the root `.gitignore` allows sound files under `video/`).
 
@@ -91,6 +93,7 @@ pnpm test           # TypeScript, plus the content rules: no em dashes, no "pend
 ```
 
 ## How it is built
+- `src/numbers.ts`: every number on screen and in the captions, with its label and source. Change a figure there; `pnpm check` warns while `VOICEOVER.md` still has the old one.
 - `src/tokens.ts` reads `design/tokens.json` (design v2, ADR-021). Paper page, ledger rules, red margin rule, Anek and Kalam, as in the deck.
 - `src/scenes/`: one file per beat (`Title`, `Problem`, `Counter`, `Agent`, `Van`, `Evals`, `Close`).
 - `src/components/`: the paper objects (tags, callout chits, the red hand, the Paid stamp, counting numbers, the red-pen ring), the footage slot and its frames, the caption band and the agent's step list.

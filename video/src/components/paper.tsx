@@ -141,8 +141,9 @@ export const Stamp: React.FC<{ x: number; y: number; text: string; tone?: "stamp
         fontWeight: font.weight.extrabold,
         fontStretch: "125%",
         lineHeight: 1,
-        rotate: "-8deg",
-        scale: interpolate(p, [0, 1], [1.6, 1]),
+        rotate: "-14deg",
+        // FINAL_DIRECTION.md: the landing is scale 1.8 to 0.94 to 1, rotated -14 degrees.
+        scale: interpolate(frame, [0, 6, 12], [1.8, 0.94, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
         opacity: interpolate(p, [0, 0.3], [0, 0.92], { extrapolateRight: "clamp" }),
       }}
     >

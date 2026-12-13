@@ -37,17 +37,25 @@ export type Cut = {
   volume?: "counter" | "quiet";
 };
 
+// F01 (camera) and F02 (S24 screen) are recorded at the same time but started separately.
+// Set this once: the time of one visible moment in F02 minus its time in F01 (for example the
+// "Saved ₹50" chit appearing). Every F02 trim is then its F01 trim plus this, so they stay in sync.
+export const F02_MINUS_F01 = 0;
+const counterA = { trim: 0 }; // the second of F01 that plays at 0:20
+const counterB = { trim: 21 }; // the second of F01 that plays at 0:41 (after the UPI shade)
+
 // Every use of every clip. When footage arrives, set `trim` so the right moment plays.
 export const cuts = {
   b1Counter: { clip: "F01", from: 3, to: 9.5, trim: 0, frame: "camera", volume: "quiet", label: "counter, wide", stills: [{ src: "packs", until: 9.5 }] },
-  b2Counter: { clip: "F01", from: 20, to: 65, trim: 0, frame: "camera", volume: "counter", label: "counter, staged sale", stills: [{ src: "packs", until: 65 }] },
+  b2CounterA: { clip: "F01", from: 20, to: 41, trim: counterA.trim, frame: "camera", volume: "counter", label: "counter, staged sale", stills: [{ src: "packs", until: 41 }] },
+  b2CounterB: { clip: "F01", from: 41, to: 65, trim: counterB.trim, frame: "camera", volume: "counter", label: "counter, staged sale", stills: [{ src: "packs", until: 65 }] },
   b2PhoneA: {
-    clip: "F02", from: 20, to: 36, trim: 0, frame: "phone", label: "S24 screen",
+    clip: "F02", from: 20, to: 36, trim: counterA.trim + F02_MINUS_F01, frame: "phone", label: "S24 screen",
     stills: [{ src: "shop-listening.png", until: 28 }, { src: "shop-heard.png", until: 36 }],
   },
   b2Shade: { clip: "F03", from: 36, to: 41, trim: 0, frame: "phone", label: "S24 UPI notification", stills: [{ src: "shop-shade.png", until: 41 }] },
   b2PhoneB: {
-    clip: "F02", from: 41, to: 65, trim: 21, frame: "phone", label: "S24 screen",
+    clip: "F02", from: 41, to: 65, trim: counterB.trim + F02_MINUS_F01, frame: "phone", label: "S24 screen",
     stills: [{ src: "shop-paid-first.png", until: 52 }, { src: "shop-two-baskets.png", until: 57 }, { src: "shop-basket-paid.png", until: 65 }],
   },
   b3Run: {

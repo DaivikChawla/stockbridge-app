@@ -16,7 +16,7 @@ const Bar: React.FC<{ from: number; to: number; colour: string; delay?: number; 
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const w = interpolate(frame - delay * fps, [0, seconds * fps], [from, to], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: (t) => 1 - Math.pow(1 - t, 3) });
-  return <div style={{ height: 40, width: Math.max(6, w), background: colour, borderRadius: radius.extraSmall }} />;
+  return <div style={{ height: 40, width: Math.max(0, w), background: colour, borderRadius: radius.extraSmall }} />;
 };
 
 const Checksum: React.FC = () => (

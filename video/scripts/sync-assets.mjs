@@ -32,7 +32,7 @@ for (const group of ["fonts", "brand", "stills"]) {
 }
 console.log(`sync: ${copied} file(s) copied into public/`);
 
-// Footage and voice: report what is there; with ffprobe, report each clip's length.
+// Footage and voice: report what is there; with ffprobe, check each clip's streams and length.
 const clips = ["F01", "F02", "F03", "F04", "F05", "F06", "F07", "F08", "F08-twin", "F09", "F10"];
 const footageDir = path.join(pub, "footage");
 const voiceDir = path.join(pub, "voice");
@@ -45,17 +45,37 @@ const probe = (file) => {
     const j = JSON.parse(out);
     const v = j.streams.find((st) => st.codec_type === "video");
     const a = j.streams.find((st) => st.codec_type === "audio");
-    return `${Number(j.format.duration).toFixed(1)} s, ${v ? `${v.codec_name} ${v.width}x${v.height}` : "no video"}${a ? `, ${a.codec_name} audio` : ", no audio"}`;
+    return { duration: Number(j.format.duration), video: v, audio: a };
   } catch {
-    return "present (ffprobe not available)";
+    return null;
   }
 };
 
+// How much of each raw clip the cut needs: the latest (trim + slot length) over its uses.
+const { cuts } = await import(path.join(videoDir, "src", "timeline.ts"));
+const needed = {};
+for (const cut of Object.values(cuts)) needed[cut.clip] = Math.max(needed[cut.clip] ?? 0, cut.trim + (cut.to - cut.from));
+
 const missing = [];
+const unusable = [];
 for (const id of clips) {
   const f = path.join(footageDir, `${id}.mp4`);
-  if (fs.existsSync(f)) console.log(`footage ${id}: ${probe(f)}`);
-  else missing.push(id);
+  if (!fs.existsSync(f)) {
+    missing.push(id);
+    continue;
+  }
+  const p = probe(f);
+  if (!p) {
+    console.log(`footage ${id}: present (ffprobe not available, not checked)`);
+    continue;
+  }
+  const desc = `${p.duration.toFixed(1)} s, ${p.video ? `${p.video.codec_name} ${p.video.width}x${p.video.height}` : "no video"}${p.audio ? `, ${p.audio.codec_name} audio` : ", no audio"}`;
+  const issues = [];
+  if (!p.video) issues.push("no video stream");
+  if (id === "F01" && !p.audio) issues.push("no sound (the counter sound is used)");
+  if (needed[id] && p.duration + 0.05 < needed[id]) issues.push(`too short: the cut needs ${needed[id].toFixed(1)} s (latest trim + slot), check the trims in src/timeline.ts`);
+  console.log(`footage ${id}: ${desc}${issues.length ? `  PROBLEM: ${issues.join("; ")}` : ""}`);
+  if (issues.length) unusable.push(id);
 }
 if (missing.length) console.log(`footage missing (placeholders used): ${missing.join(", ")}`);
 
@@ -67,7 +87,7 @@ console.log(voiceFiles.length ? `voice: ${voiceFiles.join(", ")}` : "voice: none
 if (process.env.REQUIRE_ALL_MEDIA === "1") {
   const fullVoice = voiceFiles.some((n) => n.startsWith("voiceover"));
   const allBeats = [1, 2, 3, 4, 5, 6].every((n) => voiceFiles.some((v) => v.startsWith(`beat${n}.`)));
-  if (missing.length || !(fullVoice || allBeats)) {
+  if (missing.length || unusable.length || !(fullVoice || allBeats)) {
     console.error("render:final stopped: drop in every clip and the voice track first (see video/README.md).");
     process.exit(1);
   }
