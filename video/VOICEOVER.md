@@ -56,8 +56,8 @@
 | | |
 |---|---|
 | **Footage** | F09, with the numbers animated over it. |
-| **Voice** | "We measured it. On 224 test UPI bills, reading the words alone saved 51 bills wrong without warning. Checking them against the UPI amount: zero. In a year-long simulation of a distributor with 200 shops, expired stock fell by 96 percent." |
-| **On screen** | "Bills saved wrong without warning: 51 to 0, of 224" with **Synthetic**. "Expired stock: −96%, 200 shops, 1 year" with **Synthetic**. |
+| **Voice** | "We measured it. On 224 test UPI bills, reading the words alone saved 46 bills wrong without warning. Checking them against the UPI amount: zero. In a year-long simulation of a distributor with 200 shops, expired stock fell by 96 percent." |
+| **On screen** | "Bills saved wrong without warning: 46 to 0, of 224" with **Synthetic**. "Expired stock: −96%, 200 shops, 1 year" with **Synthetic**. |
 
 ## Beat 6 · Business model and close · 2:45 to 3:00 (about 35 words)
 
@@ -89,6 +89,6 @@ At 130 words a minute, 395 words take about 3:02 with no pauses, so read beats 3
 | about ₹5 crore expired stock uncollected in Kerala, April 2026 | Source cited | MARKET.md, deck number 4 |
 | ₹50, ₹30, ₹10 or ₹20 | Real prices in the staged sale | `docs/DEMO_SCRIPT.md` act 1 |
 | ten shops; ₹5,018 at risk; 9 = 6 + 3 Horlicks; credit note ₹2,160; "only three" | Synthetic seed | `backend/tests/test_demo_story.py`, DEMO_SCRIPT act 2 |
-| 51 to 0 of 224; 207 of 224 saved right with no tap | Synthetic | `backend/evals/results/REPORT.md`, sale capture (after #91) |
+| 46 to 0 of 224; 216 of 224 saved right with no tap | Synthetic | `backend/evals/results/REPORT.md`, sale capture (after #96, 14 Dec) |
 | −96% expired stock (₹24.9 lakh to ₹0.95 lakh), 200 shops, 365 days, 6 runs | Synthetic | REPORT.md, calibrated distributor backtest (#92) |
 | ₹150 per active shop a month | Our estimate | MARKET.md sections 4 and 8 |
