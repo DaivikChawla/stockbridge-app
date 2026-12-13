@@ -649,3 +649,40 @@ async def test_one_alert_posted_twice_with_a_new_key_is_one_payment(client, logi
     assert a["payment_id"] == b["payment_id"] and b["sale"]["id"] == a["sale"]["id"]
     async with sessionmaker()() as s:
         assert len((await s.exec(select(PaymentEvent))).all()) == 1
+
+
+async def test_words_parsed_while_the_next_payment_came_in_are_that_payments(client, login, seeded, monkeypatch):
+    """A Rs 99 payment waits; B says "ek tata namak" and pays Rs 28 while the words are still being parsed."""
+    from app.api import counter as api
+
+    h = await login(SHARMA_OWNER)
+    a = (await pay(client, h, 9900)).json()
+    await age_payment(a["payment_id"], 40)
+    b = (await pay(client, h, 2800)).json()
+    assert b["status"] == "waiting"
+    async with sessionmaker()() as s:
+        b_at = (await s.get(PaymentEvent, uuid.UUID(b["payment_id"]))).created_at
+    monkeypatch.setattr(api, "utcnow", lambda: b_at - timedelta(seconds=1))  # heard just before B's payment
+    out = await heard(client, h, "ek tata namak")
+    assert out["sale"]["status"] == "saved" and out["sale"]["paid_paise"] == 2800
+    assert await sale_of(a["payment_id"]) is None
+
+
+async def test_the_last_payment_gets_its_flagged_bill_when_the_counter_next_hears_someone(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    a = (await pay(client, h, 3000)).json()
+    await age_payment(a["payment_id"], 100)
+    await heard(client, h, "ek lays")  # the next customer, long after
+    s = await sale_of(a["payment_id"])
+    assert s is not None and s.status == "flagged" and s.checksum_result == "empty"
+
+
+async def test_saying_no_emits_no_sale_saved(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "teen parle g")
+    await heard(client, h, "ek dettol")
+    await heard(client, h, "ek surf")
+    body = (await pay(client, h, 5000)).json()
+    start = await head()
+    await client.post(f"/v1/sales/{body['sale']['id']}/answer", headers=h, json={"confirm": False})
+    assert await event_types(start) == ["sale.updated"]

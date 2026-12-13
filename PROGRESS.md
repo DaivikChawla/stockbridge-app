@@ -27,10 +27,10 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
   - heard lines stamped on arrival; the same alert re-posted with a new key is one payment; flagged bills emit `sale.updated`.
   - Tests in `backend/tests/test_counter.py` reproduce all three live cases.
 - English rules (`capture/capture.py`, `catalogue.py`): a/an, a couple of, dozen; counts after the item; "Do you have Maggi" is 1; to/too/for never numbers; Rs/₹/10rs/20/-/ten rupees/"Good Day 20" are the pack, never the count; plurals, joined/split names, "Maggi noodles", clause breaks. LLM prompt has the English rules. Tests in `test_capture_parse.py`.
-- Eval: `python -m evals.eval_capture --lang en` (300 English conversations, rules only, `results/capture_rules_en.json`): UPI bills saved correct 69 -> 209 of 232, silently wrong 10 -> 0, item F1 0.46 -> 0.95. Mixed slice: 203 -> 206 of 224, silently wrong 1 -> 1.
+- Eval: `python -m evals.eval_capture --lang en` (300 English conversations, rules only, `results/capture_rules_en.json`): UPI bills saved correct 69 -> 209 of 232, silently wrong 10 -> 0, item F1 0.46 -> 0.95. Mixed slice: 203 -> 206 of 224, silently wrong 1 -> 1. Codex diff review: 5 of 7 findings fixed (`docs/reviews/2026-12-14-p36-pr-decision.md`).
 **Not done / next step:** combined (rules + NIM) eval not re-run: no NVIDIA key on this Mac, and the new prompt changes the cache key, so REPORT.md, evals.json and the README still show the 34a numbers. Android (task 35): `CounterRules.WORDS_AFTER_PAYMENT_MS` and the "next 30 seconds" strings should become 90 s. Re-test the three cases on the S24 after deploy.
 **Decisions:** ADR-043.
-**Gates:** backend ruff ✓, pytest 541 passed (local throwaway Postgres) · web schema.d.ts regenerated (doc comments only), web gates not run (no node_modules) · android not touched · reviewed by codex ✓ (plan + diff), gemini ✗ (headless permission refusal)
+**Gates:** backend ruff ✓, pytest 547 passed (local throwaway Postgres) · web schema.d.ts regenerated (doc comments only), web gates not run (no node_modules) · android not touched · reviewed by codex ✓ (plan + diff), gemini ✗ (headless permission refusal)
 **Blockers / questions for Daivik:** none.
 
 ---

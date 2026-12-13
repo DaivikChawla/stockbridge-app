@@ -186,7 +186,7 @@ def _number_at(toks: list[str], i: int) -> _Num | None:
     after = toks[i + 2] if i + 2 < len(toks) else None
     if nxt in PRICE_MARKERS and not (nxt in PRICE_BEFORE and _value(after) is not None):
         return _Num(v, 2, True)  # "ten rupees", "das wala"; but in "5 Rs 10 Surf" the 5 is a count
-    if t.isdigit() and v > MAX_QTY:
+    if v < 1 or (t.isdigit() and v > MAX_QTY):
         return None  # a long number said alone is not a count (a price or a phone number)
     return _Num(v, 1, False)
 
@@ -239,8 +239,10 @@ class _Reader:
             return None
         end = j + num.size
         nxt = toks[end] if end < len(toks) else None
-        if num.price or explicit or nxt is None or nxt in UNITS or nxt in JOINERS:
+        if explicit or nxt is None or (nxt in JOINERS and nxt not in UNITS):
             return num, end
+        # Past any unit and "of": another item there owns the number or price ("Surf, teen packet Maggi", "Surf, Rs 20
+        # Good Day"); a joiner or a clause break there means it was this item's ("Surf, two packets and Good Day").
         after = self.skip(end, FILLERS - {SEP})
         hit = self.item_at(after) if after < len(toks) else None
         if hit is None:

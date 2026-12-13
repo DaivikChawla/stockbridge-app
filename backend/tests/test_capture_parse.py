@@ -448,3 +448,14 @@ def test_the_model_cannot_turn_a_price_into_a_count(fake_llm):
 ])
 def test_names_as_english_speech_engines_write_them(words, want):
     assert got(capture.rule_parse(words, CAT)) == want
+
+
+@pytest.mark.parametrize("words, want", [
+    ("Surf, Rs 20 Good Day", {("surf_10", "surf_20"): 1, ("goodday_20",): 1}),  # the price is Good Day's
+    ("Surf, teen packet Maggi", {("surf_10", "surf_20"): 1, MAGGI: 3}),
+    ("Maggi, two packets of Lay's", {MAGGI: 1, ("lays_10",): 2}),
+    ("one Lay's and 0 Maggi", {("lays_10",): 1, MAGGI: 1}),
+])
+def test_a_count_or_price_before_the_next_item_is_that_items(words, want):
+    lines = capture.rule_parse(words, CAT)
+    assert got(lines) == want and all(ln.qty >= 1 for ln in lines)

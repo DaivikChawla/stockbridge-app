@@ -130,6 +130,9 @@ async def add_heard(conn: HTTPConnection, p: Principal, shop: Shop, text: str, u
             cs.last_heard_at = cs.updated_at = max(cs.last_heard_at, now)
             s.add(cs)
             await s.flush()
+            # A payment whose late window passed with nothing heard gets its flagged bill now: the counter hears
+            # someone soon after, so the last payment of a busy spell is not left waiting until the next payment.
+            events += await cf.close_expired(p, shop, route, cat, now)
             more, sale = await cf.retry_waiting_payments(p, shop, route, cat, now, {r.id for r in new})
             events += more
         timings = {"parse_ms": parsed.parse_ms, "save_ms": _ms(t0) - parsed.parse_ms}
@@ -512,10 +515,8 @@ async def answer_sale(request: Request, sale_id: uuid.UUID, body: SaleAnswer, id
             if q.get("kind") == "confirm" and body.confirm is False:
                 fresh.question = {"owner_rejected": True}
                 s.add(fresh)
-        # The bill was only "waiting" until now: listeners get its first sale.saved (journey c).
-        for e in events:
-            if e.type == "sale.updated":
-                e.type = "sale.saved"
+        # A bill first settled by this tap is `sale.saved` (journey c); a "no" that flags it is `sale.updated`
+        # (`capture_flow._sale_events`), so the dashboard never shows a flagged bill as the last sale.
         return await sale_out(p, fresh), events
 
     return await route_write(request, p, shop.route_id, mutate, idem)

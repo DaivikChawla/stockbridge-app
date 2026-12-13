@@ -464,6 +464,9 @@ async def retry_waiting_payments(p: Principal, shop: Shop, route: Route, cat: Ca
     pays = (await session.exec(select(PaymentEvent).where(PaymentEvent.shop_id == shop.id,
                                                           PaymentEvent.created_at >= now - LATE_WINDOW)
                                .order_by(PaymentEvent.created_at))).all()
+    # A payment that came in after the words (it was saved while they were being parsed) tries first: words before
+    # a payment are its customer's, as everywhere else. Then the waiting ones, oldest first.
+    pays = sorted(pays, key=lambda pay: (pay.created_at <= now, pay.created_at))
     usable = _Usable(session, shop.id)
     for pay in pays:
         if not await usable(pay):
@@ -490,7 +493,8 @@ async def retry_waiting_payments(p: Principal, shop: Shop, route: Route, cat: Ca
 async def close_expired(p: Principal, shop: Shop, route: Route, cat: Catalogue, now: datetime) -> list[EventDraft]:
     """Payments of this shop still with no bill after their late window get a flagged bill (task 36): the money came
     in, so the owner sees it in Bills and fixes it with tiles. Runs when the next payment arrives, under the route
-    lock, before that payment's pool is read. Never on a heard line, which would race the owner's Manual save."""
+    lock, before that payment's pool is read, and on every heard line. The owner's Manual save for such a payment
+    takes the flagged bill over, so the two never race."""
     session = p.session
     pays = (await session.exec(select(PaymentEvent).where(
         PaymentEvent.shop_id == shop.id, col(PaymentEvent.sale_id).is_(None),
