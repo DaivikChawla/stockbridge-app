@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-14 01:10 · p33b Remotion demo video (placeholders) · Daivik's Mac (Claude Code, runner)
-**Branch / PR:** p33b-remotion-video · see PR
+**Branch / PR:** p33b-remotion-video · #100
 **Done:**
 - `video/` is a Remotion project (pnpm, TypeScript, Remotion 4.0.549): composition `StockbridgeDemo`, 1920 x 1080, 30 fps, 3:00, following `VOICEOVER.md` beat by beat. Design v2 paper look from `design/tokens.json` (ledger page, red margin rule, Anek and Kalam, label tags as in the deck). One file for the whole cut: `video/src/timeline.ts` (beats, every use of every clip with its trim, the voice lines).
 - Footage slots F01 to F10 (plus `F08-twin` for the dashboard insert in beat 4): each plays `video/public/footage/<id>.mp4` when present, otherwise a placeholder from existing stills with a dashed red border and "Placeholder Fxx". Footage is git-ignored. Tested with H.264 and AAC test clips (portrait phone, landscape camera with sound) through the CLI render: decoded by the Playwright headless shell, found by `getStaticFiles()`, sound mixed.
