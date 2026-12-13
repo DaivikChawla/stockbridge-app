@@ -61,12 +61,15 @@ def test_indexed_twin_answers_like_the_product_twin():
         return cls("r", (0, 0), shops, lots, {("a", "maggi_14"): 0.1, ("b", "maggi_14"): 2.0})
 
     plain, fast = make(RouteTwin), make(bt.IndexedTwin)
-    for t in (plain, fast):
-        t.record_sale("a", "maggi_14", 4)  # FEFO: takes L2 first
-        t.move_units("L1", "b", 2)
-        t.lots.append(Lot("R1", "b", "surf_10", "N1", 6, 40))
-        t.lots = [lot for lot in t.lots if lot.qty > 0]
-    for key in (("a", "maggi_14"), ("b", "maggi_14"), ("b", "surf_10"), ("a", "surf_10")):
-        assert fast.stock(*key) == plain.stock(*key)
-        assert [lot.id for lot in fast.shop_lots(*key)] == [lot.id for lot in plain.shop_lots(*key)]
-    assert fast.at_risk() == plain.at_risk()
+    steps = [lambda t: t.record_sale("a", "maggi_14", 4),  # FEFO: takes L2 first
+             lambda t: t.move_units("L1", "b", 2),
+             lambda t: t.lots.append(Lot("R1", "b", "surf_10", "N1", 6, 40)),
+             lambda t: t.lots.append(Lot("R2", "b", "maggi_14", "N2", 1, 20)),  # same expiry as L3: keeps list order
+             lambda t: setattr(t, "lots", [lot for lot in t.lots if lot.qty > 0])]
+    for step in steps:  # compare after every mutation the backtest makes
+        step(plain)
+        step(fast)
+        for key in (("a", "maggi_14"), ("b", "maggi_14"), ("b", "surf_10"), ("a", "surf_10")):
+            assert fast.stock(*key) == plain.stock(*key)
+            assert [lot.id for lot in fast.shop_lots(*key)] == [lot.id for lot in plain.shop_lots(*key)]
+        assert fast.at_risk() == plain.at_risk()

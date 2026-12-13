@@ -310,7 +310,7 @@ def _det_solver():
             self.parameters.max_deterministic_time = DET_LIMIT
             status = super().Solve(*args, **kwargs)
             DetSolver.solves += 1
-            DetSolver.stopped_early += int(status == cp_model.FEASIBLE)
+            DetSolver.stopped_early += int(status != cp_model.OPTIMAL)  # FEASIBLE, or UNKNOWN (greedy fallback)
             return status
 
     return DetSolver
@@ -649,7 +649,8 @@ def distributor_year(rows: list[dict], shops: int, days: int) -> dict:
         "sell_through_value": round(m("baseline", "sold_value")),
         "expired_value_baseline": round(b_exp), "expired_value_agent": round(a_exp),
         "expired_pct_of_sales_baseline": round(100 * b_exp / max(1, sales_b), 2),
-        "expired_pct_of_sales_agent": round(100 * a_exp / max(1, m("stockbridge", "delivered_value")), 2),
+        # Both arms on the no-agent sales, so the paired change is on one base.
+        "expired_pct_of_sales_agent": round(100 * a_exp / max(1, sales_b), 2),
         "expired_pct_of_sales_baseline_per_seed": pct_of_sales("baseline", "expired_value"),
         "expired_cut_pct": _pct(a_exp, b_exp),
         "markdown_value": round(markdown), "net_saved": round(net),
@@ -700,6 +701,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     a = ap.parse_args(argv)
     if a.shops < 1 or a.days < 1 or a.seeds < 1 or a.jobs < 1:
         ap.error("--shops, --days, --seeds and --jobs must be at least 1")
+    if a.route_shops is not None and a.route_shops < 1:
+        ap.error("--route-shops must be at least 1")
     if a.set and not a.baseline_only:
         ap.error("--set changes the world; use it only with --baseline-only (the committed worlds stay fixed)")
     return a
@@ -724,7 +727,13 @@ if __name__ == "__main__":
                                        a.route_shops, a.jobs), ensure_ascii=False))
         raise SystemExit(0)
     res = main(a.seeds, a.shops, a.days, WORLDS[a.world], a.route_shops, a.jobs)
-    default = "backtest.json" if a.world == "legacy" and (a.shops, a.days) == (N_SHOPS, DAYS) else f"backtest_{a.world}.json"
+    # Only the documented runs get the names the report reads; any other size gets its own file.
+    if a.world == "legacy" and (a.shops, a.days) == (N_SHOPS, DAYS):
+        default = "backtest.json"
+    elif a.world != "legacy" and (a.shops, a.days) == (200, 365) and a.route_shops in (None, WORLDS[a.world].route_shops):
+        default = f"backtest_{a.world}.json"
+    else:
+        default = f"backtest_{a.world}_{a.shops}x{a.days}.json"
     out = a.out or Path("evals/results") / default
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res, indent=2, ensure_ascii=False) + "\n")

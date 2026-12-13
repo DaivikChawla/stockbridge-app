@@ -337,7 +337,8 @@ def calibrated_section(bt: dict) -> list[str]:
         f"| Stock expired on shelves (₹ at cost) | {_lakh(y['expired_value_baseline'])} "
         f"({pr(s['baseline']['range']['expired_value'])}) | **{_lakh(y['expired_value_agent'])}** "
         f"({pr(s['stockbridge']['range']['expired_value'])}), {y['expired_cut_pct']:+.1f}% |",
-        f"| Expired as % of sales | {y['expired_pct_of_sales_baseline']}% (seeds {min(per_seed)}% to {max(per_seed)}%) "
+        f"| Expired as % of sales (both on the no-agent sales) | {y['expired_pct_of_sales_baseline']}% "
+        f"(seeds {min(per_seed)}% to {max(per_seed)}%) "
         f"| {y['expired_pct_of_sales_agent']}% |",
         f"| Clearance markdown (moved on clearance x (cost - clearance price)) | 0 | {_lakh(y['markdown_value'])} |",
         f"| **Net saved** (expiry avoided - markdown) | | **{_lakh(y['net_saved'])}** "
@@ -355,7 +356,8 @@ def calibrated_section(bt: dict) -> list[str]:
         f"{_lakh(y['lost_sales_agent'])} ({s['change']['lost_sales_value_pct']:+.1f}%) |",
         f"| Units moved between shops (take-back / clearance) | 0 | {a['moved_units']:,} "
         f"({a['takeback_units']:,} / {a['clearance_units']:,}) |",
-        f"| Owner requests | 0 | {a['owner_requests']:,} ({y['owner_requests_per_shop_per_week']} per shop per week; "
+        f"| Owner requests answered or timed out (asks cancelled after a holder's no are not counted) | 0 | "
+        f"{a['owner_requests']:,} ({y['owner_requests_per_shop_per_week']} per shop per week; "
         f"{a['unanswered']:,} unanswered) |",
         f"| Stock left at the end that the twin expects to expire later (₹ at cost) | "
         f"{_lakh(b['year_end_at_risk_value'])} | {_lakh(a['year_end_at_risk_value'])} |",
