@@ -133,7 +133,7 @@ def capture_section(rules: dict, combined: dict | None, llm_first: dict | None =
     if combined:
         cols.append(("**Rules + LLM additions (the app)**", combined))
     if llm_first:
-        cols.append(("LLM first (the app before 13 Dec)", llm_first))
+        cols.append(("LLM first (the order before 13 Dec), new prompt", llm_first))
     if before and combined:  # the old column means something only beside a measured one
         cols.append((f"LLM first, older prompt ({before.get('measured_at', 'date unknown')[:10]})", before))
     rows = [
