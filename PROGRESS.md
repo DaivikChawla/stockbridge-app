@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-14 01:00 · p36 Unmatched UPI payments + English at the counter · Daivik's Mac (Claude Code, runner)
-**Branch / PR:** p36-counter-unmatched · see PR
+**Branch / PR:** p36-counter-unmatched · #96
 **Done:**
 - Counter (ADR-043), from Daivik's live test on 13 Dec:
   - a payment never ends with no bill: late words that don't add up flag it at once (the phone gets the bill in `HeardOut.sale` and shows "Heard X, paid Y" with Fix the bill); a payment still waiting when the next one arrives gets an empty flagged bill;
