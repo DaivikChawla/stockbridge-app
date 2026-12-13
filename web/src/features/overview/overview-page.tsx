@@ -66,7 +66,7 @@ export function OverviewPage() {
 
   return (
     <div className="mx-auto flex max-w-screen-2xl flex-col gap-6 pt-6">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-outline-variant pb-5">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-outline-variant bg-background pt-2 pb-5">
         <div>
           <h1 className="text-headline-medium text-on-surface">{t("title")}</h1>
           {route.data ? (
@@ -169,19 +169,19 @@ function KpiStrip({ twin, moves, cycle, locale }: { twin?: RouteTwinOut; moves?:
       label: t("kpiStockOuts"),
       value: k.stockOuts,
       fmt: count,
-      sub: t("kpiStockOutsSub", { count: k.stockOuts, shops: k.stockOutShops.slice(0, 2).join(", ") }),
+      sub: t("kpiStockOutsSub", { count: k.stockOuts, shopCount: k.stockOutShops.length }),
       hidden,
     },
   ];
   return (
     <div className="flex flex-col gap-2">
-      <dl className="grid grid-cols-2 overflow-hidden rounded-card border border-outline-variant bg-surface-container-lowest md:grid-cols-3 xl:grid-cols-5">
+      <dl className="grid grid-cols-2 overflow-hidden rounded-card border border-outline-variant bg-card md:grid-cols-3 xl:grid-cols-5">
         {cells.map((c, i) => (
           <div
             key={c.label}
-            className={`flex flex-col gap-1 border-outline-variant p-4 md:p-5 ${i === 0 ? "col-span-2 md:col-span-1" : ""} border-b md:border-r xl:border-b-0`}
+            className={`flex flex-col gap-1 border-outline-variant p-4 md:p-5 ${i === 0 ? "col-span-2 md:col-span-1" : ""} border-b md:border-r xl:border-b-0 xl:last:border-r-0`}
           >
-            <dt className="text-title-small text-on-surface-variant">{c.label}</dt>
+            <dt className="min-h-10 text-title-small text-on-surface-variant">{c.label}</dt>
             {"hidden" in c && c.hidden ? (
               <dd className="text-body-medium text-on-surface-variant">{t("kpiHidden")}</dd>
             ) : (
@@ -234,7 +234,7 @@ function RefusalCard({ twin, locale }: { twin: RouteTwinOut; locale: Locale }) {
       exit={{ opacity: 0 }}
       transition={dashboardSprings.effectsDefault}
       // The refusal as the carbon claim slip it becomes (design v2): a dashed carbon edge on white, not a tinted banner.
-      className="flex items-start gap-4 rounded-card border-2 border-dashed border-carbon bg-surface-container-lowest p-5 text-on-surface"
+      className="flex items-start gap-4 rounded-card border-2 border-dashed border-carbon bg-card p-5 text-on-surface"
     >
       <Ban aria-hidden className="mt-0.5 size-6 shrink-0 text-carbon" />
       <div className="min-w-0">

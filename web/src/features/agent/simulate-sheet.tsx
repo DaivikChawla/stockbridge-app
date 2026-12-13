@@ -27,11 +27,13 @@ export function SimulateSheet({
 }) {
   const t = useTranslations("book");
   const tc = useTranslations("common");
+  const [open, setOpen] = useState(false);
+  const [batchBusy, setBatchBusy] = useState(false);
   const pending = (cycle?.requests ?? []).filter((r) => r.status === "pending");
   return (
-    <Sheet>
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant={primary ? "default" : "outline"}>
+        <Button variant={primary ? "default" : "outline"} disabled={pending.length === 0}>
           <UserRoundPen aria-hidden />
           {t("simulate")}
           <Tag className={primary ? "border-dashed border-on-primary/60 bg-transparent text-on-primary" : "border-dashed"}>
@@ -39,7 +41,7 @@ export function SimulateSheet({
           </Tag>
         </Button>
       </SheetTrigger>
-      <SheetContent side="right" className="w-full overflow-y-auto bg-surface-container-low sm:max-w-md">
+      <SheetContent side="right" className="w-full overflow-y-auto bg-card sm:max-w-md">
         <SheetHeader className="border-b border-outline-variant px-6 py-5">
           <SheetTitle className="flex flex-wrap items-center gap-2 text-headline-small text-on-surface">
             {t("simulateTitle")}
@@ -52,10 +54,23 @@ export function SimulateSheet({
         ) : (
           <>
             {/* Stays mounted while any question waits, so a failed last answer still shows its alert. */}
-            <YesToAll pending={pending} />
+            <YesToAll
+              pending={pending}
+              shopName={shopName}
+              busy={batchBusy}
+              setBusy={setBatchBusy}
+              onDone={() => setOpen(false)}
+            />
             <ul className="flex flex-col">
               {pending.map((r) => (
-                <AnswerRow key={r.id} r={r} shop={shopName(r.shop_id)} />
+                <AnswerRow
+                  key={r.id}
+                  r={r}
+                  shop={shopName(r.shop_id)}
+                  batchBusy={batchBusy}
+                  remaining={pending.length}
+                  onLastDone={() => setOpen(false)}
+                />
               ))}
             </ul>
           </>
@@ -66,38 +81,89 @@ export function SimulateSheet({
 }
 
 /**
- * "Say yes to all" (task 33c, D7): the same demo answer as each row's Yes, sent one at a time through the same
- * approval path (each recorded as the admin's Simulated answer, never as an owner's), so the plan settles in one tap.
- * One at a time, not all at once: each answer may change the plan the next one lands on. Stops at the first failure.
+ * "Say yes to all" (task 33c, D7) and 1-click re-plan demo: answers go sequentially through the same
+ * approval path (each recorded as the admin's Simulated answer, never as an owner's).
  */
-function YesToAll({ pending }: { pending: RequestOut[] }) {
+function YesToAll({
+  pending,
+  shopName,
+  busy,
+  setBusy,
+  onDone,
+}: {
+  pending: RequestOut[];
+  shopName: (id: string) => string;
+  busy: boolean;
+  setBusy: (b: boolean) => void;
+  onDone: () => void;
+}) {
   const t = useTranslations("book");
   const answer = useSimulateAnswer();
-  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [failed, setFailed] = useState(false);
   const keys = useRef(new Map<string, string>());
+  const first = pending[0];
+
   const sendAll = async () => {
     setBusy(true);
     setFailed(false);
+    setProgress({ done: 0, total: pending.length });
     try {
+      let done = 0;
       for (const r of pending) {
         const key = keys.current.get(r.id) ?? idempotencyKey();
         keys.current.set(r.id, key);
         await answer.mutateAsync({ requestId: r.id, acceptedQty: r.qty, key });
+        done += 1;
+        setProgress({ done, total: pending.length });
       }
+      onDone();
     } catch {
       setFailed(true);
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   };
+
+  const sendOneNo = async () => {
+    if (!first) return;
+    setBusy(true);
+    setFailed(false);
+    setProgress({ done: 0, total: 1 });
+    try {
+      const key = keys.current.get(`no:${first.id}`) ?? idempotencyKey();
+      keys.current.set(`no:${first.id}`, key);
+      await answer.mutateAsync({ requestId: first.id, acceptedQty: 0, key });
+      if (pending.length <= 1) onDone();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+      setProgress(null);
+    }
+  };
+
   return (
-    <div className="flex flex-col gap-2 border-b border-outline-variant px-6 py-4">
-      <Button onClick={() => void sendAll()} disabled={busy} className="self-start" aria-live="polite">
-        {busy ? <LoaderCircle aria-hidden className="motion-safe:animate-spin" /> : <CheckCheck aria-hidden />}
-        {t("simulateYesAll", { count: pending.length })}
-      </Button>
-      <p className="text-body-small text-on-surface-variant">{t("simulateYesAllSub")}</p>
+    <div className="flex flex-col gap-3 border-b border-outline-variant px-6 py-4">
+      <div className="flex flex-col gap-1.5">
+        <Button onClick={() => void sendAll()} disabled={busy} className="self-start" aria-live="polite">
+          {busy ? <LoaderCircle aria-hidden className="motion-safe:animate-spin" /> : <CheckCheck aria-hidden />}
+          {progress && progress.total > 1
+            ? t("simulateProgress", { done: progress.done, total: progress.total })
+            : t("simulateYesAll", { count: pending.length })}
+        </Button>
+        <p className="text-body-small text-on-surface-variant">{t("simulateYesAllSub")}</p>
+      </div>
+      {first ? (
+        <div className="flex flex-col gap-1 border-t border-rule pt-3">
+          <Button variant="outline" onClick={() => void sendOneNo()} disabled={busy} className="self-start">
+            <X aria-hidden />
+            {t("simulateOneNo")}
+          </Button>
+          <p className="text-body-small text-on-surface-variant">{t("simulateOneNoSub", { shop: shopName(first.shop_id) })}</p>
+        </div>
+      ) : null}
       {failed ? (
         <p role="alert" className="text-body-small text-error">
           {t("simulateFailed")}
@@ -107,24 +173,42 @@ function YesToAll({ pending }: { pending: RequestOut[] }) {
   );
 }
 
-function AnswerRow({ r, shop }: { r: RequestOut; shop: string }) {
+function AnswerRow({
+  r,
+  shop,
+  batchBusy,
+  remaining,
+  onLastDone,
+}: {
+  r: RequestOut;
+  shop: string;
+  batchBusy: boolean;
+  remaining: number;
+  onLastDone: () => void;
+}) {
   const t = useTranslations("book");
   const answer = useSimulateAnswer();
   const [only, setOnly] = useState(Math.max(1, r.qty - 1));
   const item = String((r.message_params as { item?: unknown }).item ?? "");
   // One idempotency key per answer: pressing the same answer again after a lost response replays it.
   const keys = useRef(new Map<number, string>());
-  const send = (acceptedQty: number) => {
+  const disabled = answer.isPending || batchBusy;
+  const send = async (acceptedQty: number) => {
     const key = keys.current.get(acceptedQty) ?? idempotencyKey();
     keys.current.set(acceptedQty, key);
-    answer.mutate({ requestId: r.id, acceptedQty, key });
+    try {
+      await answer.mutateAsync({ requestId: r.id, acceptedQty, key });
+      if (remaining <= 1) onLastDone();
+    } catch {
+      // answer.isError renders inline alert
+    }
   };
   const question = t(r.kind === "give" ? "simulateAskGive" : "simulateAskTake", { shop, qty: r.qty, item });
   return (
     <li className="flex flex-col gap-3 border-b border-outline-variant px-6 py-4" aria-label={question}>
       <p className="text-title-medium text-on-surface">{question}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => send(r.qty)} disabled={answer.isPending}>
+        <Button onClick={() => void send(r.qty)} disabled={disabled}>
           <Check aria-hidden />
           {t("simulateYes")}
         </Button>
@@ -133,27 +217,27 @@ function AnswerRow({ r, shop }: { r: RequestOut; shop: string }) {
             <Button
               size="icon"
               variant="ghost"
-              aria-label={`${t("simulateOnly", { qty: only - 1 })}`}
+              aria-label={t("simulateFewer")}
               onClick={() => setOnly((n) => Math.max(1, n - 1))}
-              disabled={only <= 1}
+              disabled={only <= 1 || disabled}
             >
               <Minus aria-hidden />
             </Button>
-            <Button variant="ghost" onClick={() => send(only)} disabled={answer.isPending}>
+            <Button variant="ghost" onClick={() => void send(only)} disabled={disabled}>
               <span className="tabular-figures">{t("simulateOnly", { qty: only })}</span>
             </Button>
             <Button
               size="icon"
               variant="ghost"
-              aria-label={`${t("simulateOnly", { qty: only + 1 })}`}
+              aria-label={t("simulateMore")}
               onClick={() => setOnly((n) => Math.min(r.qty - 1, n + 1))}
-              disabled={only >= r.qty - 1}
+              disabled={only >= r.qty - 1 || disabled}
             >
               <Plus aria-hidden />
             </Button>
           </span>
         ) : null}
-        <Button variant="outline" onClick={() => send(0)} disabled={answer.isPending}>
+        <Button variant="outline" onClick={() => void send(0)} disabled={disabled}>
           <X aria-hidden />
           {t("simulateNo")}
         </Button>

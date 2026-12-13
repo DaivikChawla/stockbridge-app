@@ -22,7 +22,8 @@ fun DeliverySignIn(vm: DeliverySignInViewModel = hiltViewModel()) {
         onSend = vm::requestCode,
         onVerify = vm::verifyCode,
         onChangeNumber = vm::changeNumber,
-        body = stringResource(R.string.rt_signin_body)
+        body = stringResource(R.string.rt_signin_body),
+        demoPhone = "90000 00003"
     )
 }
 

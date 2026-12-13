@@ -16,41 +16,44 @@
  */
 @utility paper-ruled {
   background-color: var(--background);
+  --rule-alpha: 28%;
+  &:where(.dark, .dark *) {
+    --rule-alpha: 20%;
+  }
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0,
     transparent calc(var(--spacing) * 8 - 1px),
-    color-mix(in srgb, var(--sb-rule) 55%, transparent) calc(var(--spacing) * 8 - 1px),
-    color-mix(in srgb, var(--sb-rule) 55%, transparent) calc(var(--spacing) * 8)
+    color-mix(in srgb, var(--sb-rule) var(--rule-alpha), transparent) calc(var(--spacing) * 8 - 1px),
+    color-mix(in srgb, var(--sb-rule) var(--rule-alpha), transparent) calc(var(--spacing) * 8)
   );
 }
 
 @utility paper-margin {
   --paper-margin: calc(var(--spacing) * 20);
+  --rule-alpha: 28%;
+  --margin-alpha: 40%;
+  &:where(.dark, .dark *) {
+    --rule-alpha: 20%;
+    --margin-alpha: 35%;
+  }
   background-image:
     linear-gradient(
       to right,
       transparent calc(var(--paper-margin) - 2px),
-      color-mix(in srgb, var(--sb-munim) 50%, transparent) calc(var(--paper-margin) - 2px),
-      color-mix(in srgb, var(--sb-munim) 50%, transparent) var(--paper-margin),
+      color-mix(in srgb, var(--sb-munim) var(--margin-alpha), transparent) calc(var(--paper-margin) - 2px),
+      color-mix(in srgb, var(--sb-munim) var(--margin-alpha), transparent) var(--paper-margin),
       transparent var(--paper-margin)
     ),
     repeating-linear-gradient(
       to bottom,
       transparent 0,
       transparent calc(var(--spacing) * 8 - 1px),
-      color-mix(in srgb, var(--sb-rule) 55%, transparent) calc(var(--spacing) * 8 - 1px),
-      color-mix(in srgb, var(--sb-rule) 55%, transparent) calc(var(--spacing) * 8)
+      color-mix(in srgb, var(--sb-rule) var(--rule-alpha), transparent) calc(var(--spacing) * 8 - 1px),
+      color-mix(in srgb, var(--sb-rule) var(--rule-alpha), transparent) calc(var(--spacing) * 8)
     );
   @variant max-md {
-    --paper-margin: 0px;
-    background-image: repeating-linear-gradient(
-      to bottom,
-      transparent 0,
-      transparent calc(var(--spacing) * 8 - 1px),
-      color-mix(in srgb, var(--sb-rule) 55%, transparent) calc(var(--spacing) * 8 - 1px),
-      color-mix(in srgb, var(--sb-rule) 55%, transparent) calc(var(--spacing) * 8)
-    );
+    --paper-margin: 12px;
   }
   @variant xl {
     --paper-margin: calc(var(--spacing) * 64);

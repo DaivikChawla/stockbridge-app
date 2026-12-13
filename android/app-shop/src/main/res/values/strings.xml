@@ -4,7 +4,7 @@
 
     <string name="dest_home">Home</string>
     <string name="dest_counter">Counter</string>
-    <string name="dest_requests">Requests</string>
+    <string name="dest_requests">Offers</string>
     <string name="dest_stock">Stock</string>
     <string name="dest_bills">Bills</string>
     <string name="dest_manual">Manual mode</string>
@@ -23,9 +23,13 @@
     <string name="purpose_report">What sold, what was saved from expiry, and what was claimed this week.</string>
 
     <!-- Home (review S1, 12 Dec). -->
-    <string name="home_offers_title">Stock offers</string>
-    <string name="home_offers_open">Open stock offers</string>
+    <string name="home_offers_title">Offers</string>
+    <string name="home_offers_open">Open offers</string>
     <string name="home_offers_none">None waiting. The agent sends one when stock can move.</string>
+    <plurals name="home_offers_answered">
+        <item quantity="one">%1$d answered today</item>
+        <item quantity="other">%1$d answered today</item>
+    </plurals>
     <plurals name="home_offers_waiting">
         <item quantity="one">%1$d offer waits for your answer</item>
         <item quantity="other">%1$d offers wait for your answer</item>

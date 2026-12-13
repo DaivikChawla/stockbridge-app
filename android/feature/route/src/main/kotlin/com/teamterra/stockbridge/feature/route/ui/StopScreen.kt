@@ -127,13 +127,27 @@ fun StopContent(
                     ).fillMaxWidth().heightIn(min = MAIN_BUTTON)
                 when (phase) {
                     StopPhase.Count ->
-                        StockbridgeButton(
-                            stringResource(R.string.rt_send_count),
-                            { onSend(visit) },
-                            mod,
-                            enabled = enabled && hand.batchChecked,
-                            confirms = true
-                        )
+                        Column(
+                            Modifier
+                                .navigationBarsPadding()
+                                .padding(start = LedgerMargin.contentStart, end = spacing.gutter, bottom = spacing.l),
+                            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                        ) {
+                            if (!hand.batchChecked) {
+                                Text(
+                                    stringResource(R.string.rt_send_count_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = StockbridgeTheme.colors.inkSoft
+                                )
+                            }
+                            StockbridgeButton(
+                                stringResource(R.string.rt_send_count),
+                                { onSend(visit) },
+                                Modifier.fillMaxWidth().heightIn(min = MAIN_BUTTON),
+                                enabled = enabled && hand.batchChecked,
+                                confirms = true
+                            )
+                        }
 
                     StopPhase.Waiting ->
                         StockbridgeButton(
@@ -157,7 +171,7 @@ fun StopContent(
                 .ledgerPaper(scroll)
                 .padding(padding)
                 .verticalScroll(scroll)
-                .padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.s, bottom = spacing.xl),
+                .padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.s, bottom = spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(spacing.m)
         ) {
             when {
@@ -265,7 +279,7 @@ private fun StopBody(visit: Visit) {
                     Text((item.counted ?: item.qty).toString(), style = MaterialTheme.typography.displaySmall.tabularFigures())
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                    Text(item.name, style = MaterialTheme.typography.titleMedium)
+                    Text(formatUnits(item.name), style = MaterialTheme.typography.titleMedium)
                     item.batchCode?.let { LotCode(stringResource(R.string.rt_batch, it)) }
                     item.expiryOn?.let {
                         Text(

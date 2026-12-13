@@ -13,8 +13,8 @@
 @font-face { font-family: "Kalam"; src: url("../../../android/core/designsystem/src/main/res/font/kalam_bold.ttf"); font-weight: 700; }
 :root {
   --paper: #F7F3EA; --white: #FFFFFF; --kraft: #E6D3B3; --ink: #1E2230; --ink-2: #545A6E;
-  --rule: #C9D3E3; --red: #D2401E; --green: #1E7A4C; --haldi: #D99A1E; --carbon: #3B3F8F;
-  --raised: #2A2F42;
+  --rule: #C9D3E3; --red: #D2401E; --green: #1E7A4C; --haldi: #D99A1E; --warning: #8A5A00; --carbon: #3B3F8F;
+  --raised: #2A2F42; --ink-2-dark: #C0C5D4; --red-dark: #F08A6C; --carbon-dark: #9EA3F0;
 }
 @page { size: 1920px 1080px; margin: 0; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -23,30 +23,30 @@ body { font-family: "Anek", sans-serif; color: var(--ink); font-variant-numeric:
 .slide {
   position: relative; width: 1920px; height: 1080px; overflow: hidden; page-break-after: always; break-after: page;
   background-color: var(--paper);
-  background-image: repeating-linear-gradient(to bottom, transparent 0 59px, rgba(201,211,227,.55) 59px 60px);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 59px, rgba(201,211,227,.28) 59px 60px);
   padding: 72px 120px 96px 168px;
 }
-.slide::before { content: ""; position: absolute; left: 120px; top: 0; bottom: 0; width: 2px; background: var(--red); opacity: .7; }
-.slide.dark { background-color: var(--ink); color: var(--paper); background-image: repeating-linear-gradient(to bottom, transparent 0 59px, rgba(58,65,87,.7) 59px 60px); }
+.slide::before { content: ""; position: absolute; left: 120px; top: 0; bottom: 0; width: 2px; background: var(--red); opacity: .55; }
+.slide.dark { background-color: var(--ink); color: var(--paper); background-image: repeating-linear-gradient(to bottom, transparent 0 59px, rgba(58,65,87,.28) 59px 60px); }
 h1 { font-weight: 800; font-stretch: 125%; font-size: 64px; line-height: 1.05; letter-spacing: -0.5px; max-width: 1560px; }
-h2 { font-weight: 700; font-stretch: 112%; font-size: 32px; line-height: 1.15; }
+h2 { font-weight: 700; font-stretch: 100%; font-size: 32px; line-height: 1.15; }
 p, li, td, th { font-size: 26px; line-height: 1.35; }
 .muted { color: var(--ink-2); }
-.dark .muted { color: #B4B8C6; }
+.dark .muted { color: var(--ink-2-dark); }
 .hand { font-family: "Kalam", cursive; color: var(--red); font-weight: 700; font-size: 40px; line-height: 1.2; }
-.dark .hand { color: #F08A6C; }
+.dark .hand { color: var(--red-dark); }
 .big { font-weight: 800; font-stretch: 125%; font-size: 84px; white-space: nowrap; line-height: 1; letter-spacing: -1px; }
 .mid { font-weight: 800; font-stretch: 125%; font-size: 60px; line-height: 1; }
-.src { position: absolute; left: 168px; right: 120px; bottom: 30px; font-size: 17px; line-height: 1.35; color: var(--ink-2); }
-.dark .src { color: #B4B8C6; }
+.src { position: absolute; left: 168px; right: 120px; bottom: 26px; font-size: 20px; line-height: 1.35; color: var(--ink-2); }
+.dark .src { color: var(--ink-2-dark); }
 .pg { position: absolute; right: 120px; top: 34px; font-size: 18px; color: var(--ink-2); }
-.dark .pg { color: #B4B8C6; }
+.dark .pg { color: var(--ink-2-dark); }
 .tag { display: inline-block; font-size: 18px; font-weight: 600; padding: 3px 10px; border-radius: 6px; border: 1.5px solid currentColor; vertical-align: middle; white-space: nowrap; }
-.t-ver { color: var(--green); } .t-est { color: #8F5C08; } .t-syn { color: var(--carbon); } .t-ind { color: #6E5A3A; } .t-pend { color: var(--red); }
-.dark .t-syn { color: #9EA3F0; } .dark .t-est { color: #E8B54E; }
+.t-ver { color: var(--green); } .t-est { color: var(--warning); } .t-syn { color: var(--carbon); } .t-ind { color: var(--ink-2); } .t-pend { color: var(--red); }
+.dark .t-syn { color: var(--carbon-dark); } .dark .t-est { color: var(--haldi); }
 .row { display: flex; gap: 48px; }
 .col { flex: 1; }
-table.ledger { width: 100%; border-collapse: collapse; }
+table.ledger { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--white); border: 1.5px solid var(--rule); border-radius: 14px; padding: 10px 24px; }
 table.ledger th { text-align: left; font-weight: 600; font-size: 21px; color: var(--ink-2); padding: 8px 18px 8px 0; border-bottom: 3px double var(--ink); }
 table.ledger td { padding: 13px 18px 13px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
 table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; }

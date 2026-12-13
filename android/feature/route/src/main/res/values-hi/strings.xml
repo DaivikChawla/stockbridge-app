@@ -93,7 +93,9 @@
     <string name="rt_stale_failed_title">यह रूट पुराना है</string>
     <string name="rt_stale_failed_body">नया रूट नहीं आया। जब तक वह न आए, नीचे के स्टॉप के हिसाब से न चलें।</string>
     <!-- Hand-over (task 26) -->
+    <string name="rt_count_pickup_title">जो उठा रहे हैं उसे गिनें</string>
     <string name="rt_count_title">जो सौंप रहे हैं उसे गिनें</string>
+    <string name="rt_count_split">भाग %1$d / %2$d · %3$d पैक</string>
     <string name="rt_count_body">मालिक के साथ गिनें। पैक कम हों तो गिनती घटा सकते हैं; तय से ज़्यादा कभी नहीं।</string>
     <string name="rt_count_of">तय %1$d में से</string>
     <string name="rt_count_less">एक कम</string>
@@ -104,6 +106,7 @@
     <string name="rt_paper_owner_sees">सौंप दिया। मालिक इसे अपने फ़ोन पर देखते हैं।</string>
     <string name="rt_paper_handed">सौंप दिया</string>
     <string name="rt_send_count">गिनती भेजें</string>
+    <string name="rt_send_count_hint">गिनती भेजने के लिए ऊपर बैच जाँच पर टिक करें।</string>
     <string name="rt_stamp_waiting">इंतज़ार</string>
     <string name="rt_stamp_done">हो गया</string>
     <string name="rt_stamp_not_done">नहीं हुआ</string>

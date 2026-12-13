@@ -4,7 +4,7 @@
 
     <string name="dest_home">होम</string>
     <string name="dest_counter">काउंटर</string>
-    <string name="dest_requests">अनुरोध</string>
+    <string name="dest_requests">ऑफ़र</string>
     <string name="dest_stock">स्टॉक</string>
     <string name="dest_bills">बिल</string>
     <string name="dest_manual">मैनुअल मोड</string>
@@ -23,9 +23,13 @@
     <string name="purpose_report">इस हफ़्ते क्या बिका, क्या एक्सपायरी से बचा, और क्या क्लेम हुआ।</string>
 
     <!-- Home (review S1, 12 Dec). -->
-    <string name="home_offers_title">स्टॉक के प्रस्ताव</string>
-    <string name="home_offers_open">स्टॉक के प्रस्ताव खोलें</string>
-    <string name="home_offers_none">कोई प्रस्ताव बाकी नहीं। स्टॉक आगे जा सके तो एजेंट भेजेगा।</string>
+    <string name="home_offers_title">ऑफ़र</string>
+    <string name="home_offers_open">ऑफ़र खोलें</string>
+    <string name="home_offers_none">कोई ऑफ़र बाकी नहीं। स्टॉक आगे जा सके तो एजेंट भेजेगा।</string>
+    <plurals name="home_offers_answered">
+        <item quantity="one">आज %1$d जवाब दिया</item>
+        <item quantity="other">आज %1$d जवाब दिए</item>
+    </plurals>
     <plurals name="home_offers_waiting">
         <item quantity="one">%1$d प्रस्ताव आपके जवाब का इंतज़ार कर रहा है</item>
         <item quantity="other">%1$d प्रस्ताव आपके जवाब का इंतज़ार कर रहे हैं</item>

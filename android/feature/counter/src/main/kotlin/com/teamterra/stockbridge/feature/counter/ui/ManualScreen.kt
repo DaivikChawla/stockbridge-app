@@ -8,8 +8,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -67,6 +70,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -224,11 +228,13 @@ private fun ItemTile(ui: ManualUi, itemId: String, actions: ManualActions, modif
     val item = ui.catalogue[itemId]
     val name = item?.name ?: itemId
     val desc = stringResource(R.string.manual_tile_desc, name, item?.pack.orEmpty(), count)
+    val shape = animatedSelectionShape(selected, tileMin())
     Column(
         modifier
-            .heightIn(min = tileMin())
-            .clip(animatedSelectionShape(selected, tileMin()))
-            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
+            .height(tileMin())
+            .clip(shape)
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else StockbridgeTheme.colors.card)
+            .border(BorderStroke(LedgerMargin.hairline, StockbridgeTheme.colors.rule), shape)
             .combinedClickable(
                 onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -272,7 +278,7 @@ private fun SayTile(ui: ManualUi, actions: ManualActions, modifier: Modifier) {
     val granted = { context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED }
     Column(
         modifier
-            .heightIn(min = tileMin())
+            .height(tileMin())
             .clip(animatedSelectionShape(listening, tileMin()))
             .background(if (listening) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer)
             .pointerInput(enabled) {
@@ -320,11 +326,13 @@ private fun SayTile(ui: ManualUi, actions: ManualActions, modifier: Modifier) {
 @Composable
 private fun MoreTile(modifier: Modifier, onClick: () -> Unit) {
     val spacing = StockbridgeTheme.spacing
+    val moreShape = animatedSelectionShape(false, tileMin())
     Column(
         modifier
-            .heightIn(min = tileMin())
-            .clip(animatedSelectionShape(false, tileMin()))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .height(tileMin())
+            .clip(moreShape)
+            .background(StockbridgeTheme.colors.card)
+            .border(BorderStroke(LedgerMargin.hairline, StockbridgeTheme.colors.rule), moreShape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(spacing.s)
             .testTag("all-items"),
@@ -496,7 +504,11 @@ fun QtyLine(name: String, qty: Int, unitPaise: Long?, itemId: String, onQty: (In
         }
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.bodyLarge)
-            unitPaise?.let { Text(formatRupees(it), style = MaterialTheme.typography.bodySmall, color = StockbridgeTheme.colors.inkSoft) }
+            if (qty > 1) {
+                unitPaise?.let {
+                    Text(formatRupees(it), style = MaterialTheme.typography.bodySmall, color = StockbridgeTheme.colors.inkSoft)
+                }
+            }
         }
         IconButton(onClick = { onQty(qty - 1) }, modifier = Modifier.testTag("minus-$itemId")) {
             Icon(painterResource(DsR.drawable.sb_ic_remove), contentDescription = stringResource(R.string.manual_less, name))
@@ -860,6 +872,7 @@ private const val BACK = "back"
 private val KEYS = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", BACK)
 private const val SHEET_FRACTION = 0.6f
 
-/** A tile is tall enough for two lines of name, the pack and the price at 1x font. */
-@Composable
-private fun tileMin() = with(StockbridgeTheme.spacing) { xxxl + xxl + s }
+/** Fixed uniform height tall enough for two lines of name, the pack and the price. */
+private fun tileMin() = TILE_HEIGHT
+
+private val TILE_HEIGHT = 112.dp

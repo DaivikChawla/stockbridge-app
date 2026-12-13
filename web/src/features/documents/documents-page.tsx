@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, FileText, Inbox, Stamp as StampIcon } from "lucide-react";
+import { ChevronRight, Download, FileText, Inbox, Stamp as StampIcon } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -97,7 +97,9 @@ export function DocumentsPage() {
           <EmptyState icon={Inbox} title={t("empty")} body={t("emptyBody")} />
         </Panel>
       ) : !docs.data || !names.ready || !shops.data ? (
-        <Skeleton className="h-96 w-full rounded-card" />
+        <Panel className="p-5">
+          <Skeleton className="h-96 w-full" />
+        </Panel>
       ) : all.length === 0 ? (
         <Panel>
           <EmptyState icon={Inbox} title={t("empty")} body={t("emptyBody")} />
@@ -117,7 +119,7 @@ export function DocumentsPage() {
             </div>
           </div>
           <Sheet open={!wide && !!params.get("doc") && !!selected} onOpenChange={(o) => !o && setQuery({ doc: null })}>
-            <SheetContent side="right" className="w-full overflow-y-auto bg-surface-container-low sm:max-w-lg lg:hidden">
+            <SheetContent side="right" className="w-full overflow-y-auto bg-card sm:max-w-lg lg:hidden">
               {selected ? (
                 <>
                   <SheetHeader className="px-6 pt-5">
@@ -182,8 +184,12 @@ function DocList({
                     <span className="text-label-large text-on-surface">{t(`stage_${docStage(d)}`)}</span>
                   </span>
                 </span>
-                <span className={cn("shrink-0 text-title-large tabular-figures", d.status === "void" ? "text-on-surface-variant line-through" : "text-on-surface")}>
-                  {rupees(d.amount_paise, locale)}
+                <span className={cn("flex shrink-0 flex-col items-end text-title-large tabular-figures", d.status === "void" ? "text-on-surface-variant line-through" : "text-on-surface")}>
+                  <span>{rupees(d.amount_paise, locale)}</span>
+                  <span className="mt-1 inline-flex items-center gap-0.5 text-label-medium text-primary lg:hidden">
+                    {t("tapToView")}
+                    <ChevronRight aria-hidden className="size-4" />
+                  </span>
                 </span>
               </button>
             </li>
@@ -238,7 +244,7 @@ function DocSlip({ doc, names }: { doc: DocumentOut; names: Names }) {
       aria-label={t("slipLabel", { number: doc.number })}
       className={cn(
         "flex flex-col gap-4 rounded-card p-5",
-        claim ? "border-2 border-dashed border-carbon bg-surface-container-lowest text-carbon" : "border border-outline-variant bg-surface-container-lowest text-on-surface",
+        claim ? "border-2 border-dashed border-carbon bg-card text-carbon" : "border border-outline-variant bg-card text-on-surface",
       )}
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -315,7 +321,20 @@ function DocSlip({ doc, names }: { doc: DocumentOut; names: Names }) {
         </span>
       </p>
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-rule pt-4">
+      {stage === "waiting" && !a.isAccountant ? <p className="text-body-medium text-on-surface-variant">{t("waitingAccountant")}</p> : null}
+      {stage === "void" ? <p className="text-body-medium text-on-surface-variant">{t("voidBody")}</p> : null}
+      {stage === "reversal" ? <p className="text-body-medium text-on-surface">{t("reversalBody")}</p> : null}
+      {approve.isError ? (
+        <p role="alert" className="text-body-medium text-error">
+          {conflict ? t("approveConflict") : t("approveError")}
+        </p>
+      ) : null}
+      {fileError ? (
+        <p role="alert" className="text-body-medium text-error">
+          {fileError}
+        </p>
+      ) : null}
+      <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap items-center gap-3 rounded-b-card border-t border-rule bg-card/95 px-5 py-4 backdrop-blur-sm">
         <Button variant="outline" onClick={() => void open("pdf")} disabled={busy === "pdf"}>
           <FileText aria-hidden />
           {t("openPdf")}
@@ -334,19 +353,6 @@ function DocSlip({ doc, names }: { doc: DocumentOut; names: Names }) {
         ) : null}
         {stage === "waiting" || stage === "exported" ? <Tag className="border-dashed">{t("tallySimulated")}</Tag> : null}
       </div>
-      {stage === "waiting" && !a.isAccountant ? <p className="text-body-medium text-on-surface-variant">{t("waitingAccountant")}</p> : null}
-      {stage === "void" ? <p className="text-body-medium text-on-surface-variant">{t("voidBody")}</p> : null}
-      {stage === "reversal" ? <p className="text-body-medium text-on-surface">{t("reversalBody")}</p> : null}
-      {approve.isError ? (
-        <p role="alert" className="text-body-medium text-error">
-          {conflict ? t("approveConflict") : t("approveError")}
-        </p>
-      ) : null}
-      {fileError ? (
-        <p role="alert" className="text-body-medium text-error">
-          {fileError}
-        </p>
-      ) : null}
     </article>
   );
 }

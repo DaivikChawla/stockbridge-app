@@ -192,15 +192,26 @@ export function buildBook(cycle: AgentCycleDetail): BookLot[] {
   });
 }
 
-/** The book's two ledger totals: value on approved moves (at our price) and value going to brand claims. */
-export function bookTotals(cycle: AgentCycleDetail): { approvedPaise: number; claimPaise: number } {
+/** The book's ledger totals: approved moves (at our price), pending offers, at-risk move cost, and brand claims. */
+export function bookTotals(cycle: AgentCycleDetail): {
+  approvedPaise: number;
+  plannedPaise: number;
+  moveCostPaise: number;
+  claimPaise: number;
+} {
   const approvedPaise = cycle.moves
     .filter((m: MoveOut) => LIVE_MOVES.has(m.status))
     .reduce((n, m) => n + m.approved_qty * m.unit_price_paise, 0);
+  const plannedPaise = cycle.moves
+    .filter((m: MoveOut) => !LIVE_MOVES.has(m.status) && m.status !== "cancelled")
+    .reduce((n, m) => n + m.planned_qty * m.unit_price_paise, 0);
+  const moveCostPaise = riskRows(cycle)
+    .filter((r) => r.mode === "take_back" || r.mode === "clearance")
+    .reduce((n, r) => n + r.value_at_risk * 100, 0);
   const claimPaise = riskRows(cycle)
     .filter((r) => r.mode === "claim" || r.mode === "expired")
     .reduce((n, r) => n + r.value_at_risk * 100, 0);
-  return { approvedPaise, claimPaise };
+  return { approvedPaise, plannedPaise, moveCostPaise, claimPaise };
 }
 
 export type RoundRow = {

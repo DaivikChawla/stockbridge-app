@@ -33,6 +33,8 @@ data class StockUi(val state: StockState = StockState(), val filter: StockFilter
 
     val needsYou: StockItemOut? get() = state.stock?.items?.let(StockRules::needsYou)
 
+    val waitingOfferCount: Int get() = state.stock?.items?.count { it.waitingRequestId != null } ?: 0
+
     val synthetic: Boolean get() = state.stock?.synthetic == true
 }
 

@@ -4,13 +4,14 @@ import com.teamterra.stockbridge.feature.bills.BillStatus
 import com.teamterra.stockbridge.feature.bills.BillsUi
 import com.teamterra.stockbridge.feature.bills.Load
 import com.teamterra.stockbridge.feature.requests.data.InboxLoad
+import com.teamterra.stockbridge.feature.requests.data.OfferStatus
 import com.teamterra.stockbridge.feature.requests.ui.InboxUi
 
 /** How one Home card's data is doing. Data already held (from the cache or a last good read) counts as Ready. */
 enum class CardLoad { Loading, Ready, Failed }
 
 /** The offers card: how many stock offers wait for the owner's answer. */
-data class HomeOffers(val load: CardLoad = CardLoad.Loading, val waiting: Int = 0)
+data class HomeOffers(val load: CardLoad = CardLoad.Loading, val waiting: Int = 0, val answered: Int = 0)
 
 /**
  * The bills card: today's settled bills and their total (the same numbers as the Bills tab), how many need the
@@ -36,7 +37,10 @@ object HomeCards {
                 inbox.load == InboxLoad.Failed && inbox.offers.isEmpty() -> CardLoad.Failed
                 else -> CardLoad.Ready
             }
-        return HomeOffers(load, inbox.waiting.size)
+        val answered = inbox.offers.values.count {
+            it.status == OfferStatus.Accepted || it.status == OfferStatus.Partial || it.status == OfferStatus.Declined
+        }
+        return HomeOffers(load, inbox.waiting.size, answered)
     }
 
     fun bills(ui: BillsUi): HomeBills {

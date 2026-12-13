@@ -33,15 +33,15 @@ export const STATE_STYLE: Record<LotState, { icon: LucideIcon; container: string
   },
   ok: {
     icon: CircleCheck,
-    container: "bg-surface-container-lowest text-on-surface",
+    container: "bg-card text-on-surface",
     ink: "text-success",
-    pin: "bg-surface-container-lowest text-success border-2 border-success",
+    pin: "bg-card text-success border-2 border-success",
   },
   stock: {
     icon: Package,
-    container: "bg-surface-container-lowest text-on-surface",
+    container: "bg-card text-on-surface",
     ink: "text-on-surface-variant",
-    pin: "bg-surface-container-lowest text-on-surface-variant border-2 border-outline",
+    pin: "bg-card text-on-surface-variant border-2 border-outline",
   },
 };
 

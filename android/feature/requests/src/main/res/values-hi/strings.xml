@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Requests (task 22). Hindi is optional (ADR-020) and needs native review. -->
 <resources>
-    <string name="requests_title">अनुरोध</string>
+    <string name="requests_title">ऑफ़र</string>
     <string name="requests_recent">हाल के ऑफ़र</string>
+    <string name="requests_view_recent">हाल के ऑफ़र देखें</string>
+    <plurals name="requests_answered_count">
+        <item quantity="one">आज %1$d जवाब दिया गया</item>
+        <item quantity="other">आज %1$d जवाब दिए गए</item>
+    </plurals>
     <string name="requests_empty_title">कोई ऑफ़र बाकी नहीं</string>
     <string name="requests_empty_body">जब वितरक के एजेंट के पास आपके लिए माल हो, या वह कुछ वापस चाहे, तो यहाँ दिखेगा।</string>
     <string name="requests_error_title">आपके ऑफ़र नहीं खुल सके</string>
@@ -12,7 +17,7 @@
     <string name="requests_offline">आप ऑफ़लाइन हैं। जवाब इस फ़ोन पर सहेजे जाएँगे और नेट आने पर जाएँगे।</string>
     <string name="requests_answered_title">अभी जवाब दिया</string>
 
-    <string name="offer_verb_return">%1$d वापस करें</string>
+    <string name="offer_verb_return">%1$d दें</string>
     <string name="offer_verb_sell">%1$d पास की दुकान को बेचें</string>
     <string name="offer_verb_take">%1$d लें</string>
     <string name="offer_verb_take_clearance">%1$d क्लीयरेंस दाम पर लें</string>
@@ -64,15 +69,15 @@
     <string name="hand_sell">वापसी का समय निकल गया। पास की दुकान इसे जल्दी बेचती है।</string>
     <string name="offer_your_rate">आप हफ़्ते में लगभग %1$d बेचते हैं।</string>
     <string name="offer_q_take">आप कितने लेंगे?</string>
-    <string name="offer_q_return">आप कितने वापस करेंगे?</string>
+    <string name="offer_q_return">आप कितने देंगे?</string>
     <string name="offer_q_sell">आप कितने बेचेंगे?</string>
     <string name="offer_less">एक कम</string>
     <string name="offer_more">एक ज़्यादा</string>
     <string name="offer_count">%1$d पैक</string>
     <string name="offer_take_all">सारे %1$d लें</string>
     <string name="offer_take_only">केवल %1$d लें</string>
-    <string name="offer_return_all">सारे %1$d वापस करें</string>
-    <string name="offer_return_only">केवल %1$d वापस करें</string>
+    <string name="offer_return_all">सारे %1$d दें</string>
+    <string name="offer_return_only">केवल %1$d दें</string>
     <string name="offer_sell_all">सारे %1$d बेचें</string>
     <string name="offer_sell_only">केवल %1$d बेचें</string>
     <string name="offer_decline">मना करें</string>

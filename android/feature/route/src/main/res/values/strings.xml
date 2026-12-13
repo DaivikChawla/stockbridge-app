@@ -66,7 +66,8 @@
     <string name="rt_pick_up">Pick up</string>
     <string name="rt_drop">Drop</string>
     <string name="rt_line" translatable="false">%1$s %2$s</string>
-    <string name="rt_item" translatable="false">%1$d %2$s</string>
+    <string name="rt_item" translatable="false">%1$d × %2$s</string>
+    <string name="rt_grouped_item" translatable="false">%1$d × %2$s (%3$s)</string>
     <string name="rt_join" translatable="false">%1$s, %2$s</string>
     <string name="rt_row_a11y">Stop %1$d, %2$s. %3$s. %4$s</string>
 
@@ -106,7 +107,9 @@
     <string name="rt_stale_failed_title">This route is out of date</string>
     <string name="rt_stale_failed_body">The new route did not load. Do not go by the stops below until it does.</string>
     <!-- Hand-over (task 26) -->
+    <string name="rt_count_pickup_title">Count what you pick up</string>
     <string name="rt_count_title">Count what you hand over</string>
+    <string name="rt_count_split">Split %1$d of %2$d · %3$d packs</string>
     <string name="rt_count_body">Count with the owner. You can lower a count if there are fewer packs; never more than agreed.</string>
     <string name="rt_count_of">of %1$d agreed</string>
     <string name="rt_count_less">One less</string>
@@ -117,6 +120,7 @@
     <string name="rt_paper_owner_sees">Handed over. The owner sees it on their phone.</string>
     <string name="rt_paper_handed">Handed over</string>
     <string name="rt_send_count">Send count</string>
+    <string name="rt_send_count_hint">Tick the batch check above to send the count.</string>
     <string name="rt_stamp_waiting">Waiting</string>
     <string name="rt_stamp_done">Done</string>
     <string name="rt_stamp_not_done">Not done</string>
