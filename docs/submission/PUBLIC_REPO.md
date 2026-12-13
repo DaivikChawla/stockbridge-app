@@ -194,7 +194,7 @@ Block A's step 6 runs **after** the placeholders are filled in the private repo 
 Block A with `DRY_RUN=1`, from the `p33p-public-prep` branch head, into a scratch folder outside the repo, pasted into an interactive zsh:
 - every check ok: env, key, local and credential files; media and tool folders; gitleaks 8.30 ("no leaks found"); the key patterns; email addresses; AI model version names; Homingo links; `uv sync --locked` and ruff on a copy of `backend/`;
 - the commit holds exactly the staged files, byte for byte: one commit, author and committer "Team Terra" with the GitHub noreply address, no remote;
-- 1,828 files, about 155 MB of tracked content (the deck, the design canvas export and screenshots are most of it), `.git` 134 MB;
+- 1,829 files, about 155 MB of tracked content (the deck, the design canvas export and screenshots are most of it), `.git` 134 MB;
 - 7 placeholders left, as expected before the final day: 4 in `README.md` and 3 in `docs/submission/deck/deck.html` (video, apps, code); fill both before the real run;
 - 41 review transcripts hold personal machine paths (`/Users/<name>/...`); the optional line in step 1 shortens them;
 - block B on the rehearsal stage refused ("not the commit block A approved") before calling `gh`;
