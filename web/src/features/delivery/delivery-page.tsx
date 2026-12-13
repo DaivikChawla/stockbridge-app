@@ -30,7 +30,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PageHead } from "@/features/agent/page-head";
 import { useLatestCycle, useNames } from "@/features/agent/use-agent";
 import { idempotencyKey } from "@/lib/api/client";
-import type { RouteChangeOut, StopOut } from "@/lib/api/types";
+import type { MoveOut, RouteChangeOut, StopOut } from "@/lib/api/types";
 import type { DocumentOut } from "@/lib/insights";
 import { askedMoves, failureLine, unitsInVan } from "@/lib/delivery";
 import { clock, longDate, shortDate, type Locale } from "@/lib/format";
@@ -74,6 +74,10 @@ const CHANGE_ICON: Record<ChangeState, LucideIcon> = {
 type AnswerStatus = "pending" | "accepted" | "declined" | "expired" | "cancelled";
 const ANSWERS = new Set<AnswerStatus>(["pending", "accepted", "declined", "expired", "cancelled"]);
 
+function formatItemLabel(s: string): string {
+  return s.replace(/(\d+)\s+(g|kg|ml|l|pcs)\b/gi, "$1\u00A0$2");
+}
+
 function answerKey(status: string): AnswerStatus {
   return ANSWERS.has(status as AnswerStatus) ? (status as AnswerStatus) : "pending";
 }
@@ -114,6 +118,7 @@ export function DeliveryPage() {
     [moves.data],
   );
   const driver = users.data?.find((u) => u.id === plan.data?.driver_user_id)?.name;
+  const movesById = useMemo(() => new Map((moves.data ?? []).map((m) => [m.id, m])), [moves.data]);
 
   // Drafts by move: a stop lists the documents of the moves it carries. Void drafts are not handed over.
   const docsByMove = useMemo(() => {
@@ -175,13 +180,15 @@ export function DeliveryPage() {
           <ErrorState onRetry={() => void Promise.all([plan.refetch(), names.retry()])} />
         </Panel>
       ) : plan.isPending || !names.ready ? (
-        <Skeleton className="h-96 w-full rounded-card" />
+        <Panel className="p-5">
+          <Skeleton className="h-96 w-full" />
+        </Panel>
       ) : !p ? (
         <Panel>
           <EmptyState icon={Truck} title={t("noPlan")} body={t("noPlanBody")} />
         </Panel>
       ) : (
-        <div className="flex max-w-5xl flex-col gap-6">
+        <div className="flex max-w-screen-2xl flex-col gap-6">
           {secondaryNote}
           {exceptionsPanel}
           {stops.length === 0 ? (
@@ -199,12 +206,14 @@ export function DeliveryPage() {
                     : t("stopsSub", { pickups, drops: stops.length - pickups })
                 }
               />
-              <ol className="flex flex-col">
+              <ol className="grid grid-cols-1 border-t border-outline-variant lg:grid-cols-2">
                 {stops.map((s) => (
                   <StopRow
                     key={s.id}
                     stop={s}
                     shop={names.shop(s.shop_id)}
+                    shopName={names.shop}
+                    movesById={movesById}
                     docsByMove={docsByMove}
                     short={short}
                     locale={locale}
@@ -425,17 +434,22 @@ function SimulateChangeAnswer({ requestId, qty, shop }: { requestId: string; qty
 function StopRow({
   stop,
   shop,
+  shopName,
+  movesById,
   docsByMove,
   short,
   locale,
 }: {
   stop: StopOut;
   shop: string;
+  shopName: (id: string) => string;
+  movesById: Map<string, MoveOut>;
   docsByMove: Map<string, DocumentOut[]>;
   short: Map<string, { got: number; sent: number }>;
   locale: Locale;
 }) {
   const t = useTranslations("delivery");
+  const td = useTranslations("documents");
   const items = stop.items as StopItem[];
   const key = (stop.status in STATUS ? stop.status : "pending") as StatusKey;
   const change = stop.change ?? null;
@@ -448,7 +462,7 @@ function StopRow({
   const reason =
     stop.fail_reason && REASONS.has(stop.fail_reason) ? stop.fail_reason : stop.fail_reason ? "other" : null;
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 border-t border-outline-variant px-5 py-4">
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 border-b border-outline-variant px-5 py-4 lg:odd:border-r">
       <span
         aria-hidden
         className="min-w-8 font-wide text-headline-small font-extrabold text-on-surface tabular-figures"
@@ -471,11 +485,18 @@ function StopRow({
           {pickup ? t("pickUp") : t("drop")}
         </p>
         <ul className="flex flex-col text-body-medium text-on-surface">
-          {items.map((i, n) => (
-            <li key={`${i.move_id ?? n}`} className="tabular-figures">
-              {t("itemLine", { qty: i.qty ?? 0, name: i.name ?? i.item_id ?? "" })}
-            </li>
-          ))}
+          {items.map((i, n) => {
+            const move = i.move_id ? movesById.get(i.move_id) : undefined;
+            const counterparty = move ? shopName(pickup ? move.to_shop_id : move.from_shop_id) : null;
+            const label = formatItemLabel(i.name ?? i.item_id ?? "");
+            return (
+              <li key={`${i.move_id ?? n}`} className="tabular-figures">
+                {counterparty
+                  ? t(pickup ? "itemTo" : "itemFrom", { qty: i.qty ?? 0, name: label, shop: counterparty })
+                  : t("itemLine", { qty: i.qty ?? 0, name: label })}
+              </li>
+            );
+          })}
         </ul>
         {stop.action === "drop"
           ? items.map((i) => {
@@ -509,7 +530,7 @@ function StopRow({
         {drafts.length ? (
           <div className="flex flex-col gap-0.5 text-body-small text-on-surface-variant md:flex-row md:flex-wrap md:items-center md:gap-x-3">
             <span>{t("drafts")}</span>
-            <span className="flex flex-wrap items-center gap-x-4 md:gap-x-3">
+            <span className="flex flex-wrap items-center gap-2">
               {drafts.map((d) => (
                 <Link
                   key={d.id}
@@ -517,7 +538,7 @@ function StopRow({
                   className="inline-flex min-h-touch-target items-center gap-1 rounded-small font-code text-label-large text-on-surface underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <FileText aria-hidden className="size-3.5" />
-                  {d.number}
+                  {t("draftLabel", { type: td(`type_${d.type}` as "type_credit_note"), number: d.number })}
                 </Link>
               ))}
             </span>

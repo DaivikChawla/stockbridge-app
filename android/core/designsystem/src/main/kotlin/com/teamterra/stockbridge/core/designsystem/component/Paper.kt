@@ -132,8 +132,8 @@ fun PaperChit(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
     }
 }
 
-private const val RULE_ALPHA = 0.55f
-private const val MARGIN_ALPHA = 0.7f
+private const val RULE_ALPHA = 0.28f
+private const val MARGIN_ALPHA = 0.55f
 
 @StockbridgePreviews
 @Composable

@@ -68,9 +68,9 @@ test("a failed stop waits for both owners; one No keeps the old day", async ({ p
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/delivery");
   await expect(page.getByRole("heading", { name: "Stops in order" })).toBeVisible({ timeout: 15_000 });
-  const version = (await page.getByText(/plan version \d+/).textContent())?.match(/plan version (\d+)/)?.[1];
+  const version = (await page.getByText(/van schedule #\d+/).textContent())?.match(/van schedule #(\d+)/)?.[1];
   expect(version).toBeTruthy();
-  const sameVersion = new RegExp(`plan version ${version}\\b`);
+  const sameVersion = new RegExp(`van schedule #${version}\\b`);
 
   // The first pick-up's shop is closed. The driver (here the admin, through the API) reports it.
   const stop = [...plan.stops].sort((a: { seq: number }, b: { seq: number }) => a.seq - b.seq)[0];
@@ -88,7 +88,7 @@ test("a failed stop waits for both owners; one No keeps the old day", async ({ p
   await expect(page.getByText(/: Shop was closed, /)).toBeVisible();
   await expect(page.getByText(/^Waiting for owners: /)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Waiting for owners", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(/plan version \d+/)).toHaveText(sameVersion);
+  await expect(page.getByText(/van schedule #\d+/)).toHaveText(sameVersion);
   await shots(page, "delivery-waiting", async () => {
     await expect(page.getByText(/^Waiting for owners: /)).toBeVisible({ timeout: 15_000 });
   });
@@ -132,7 +132,7 @@ test("a failed stop waits for both owners; one No keeps the old day", async ({ p
   // After both yeses the old day is rebuilt too (task c4), so the moved move is listed on one day only.
   await shots(page, "delivery-decided", async () => {
     await expect(page.getByText(/ said no\. It stays on the /).first()).toBeVisible({ timeout: 15_000 });
-    if (open.length) await expect(page.getByText(/plan version \d+/)).not.toHaveText(sameVersion);
-    else await expect(page.getByText(/plan version \d+/)).toHaveText(sameVersion);
+    if (open.length) await expect(page.getByText(/van schedule #\d+/)).not.toHaveText(sameVersion);
+    else await expect(page.getByText(/van schedule #\d+/)).toHaveText(sameVersion);
   });
 });

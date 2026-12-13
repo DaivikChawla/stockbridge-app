@@ -85,7 +85,9 @@ export function LotsPage() {
           <ErrorState onRetry={() => void Promise.all([twin.refetch(), names.retry()])} />
         </Panel>
       ) : !twin.data || !names.ready ? (
-        <Skeleton className="h-96 w-full rounded-card" />
+        <Panel className="p-5">
+          <Skeleton className="h-96 w-full" />
+        </Panel>
       ) : !twin.data.rates_shown ? (
         <Panel>
           <EmptyState icon={PackageX} title={t("hiddenRole")} />
@@ -201,7 +203,11 @@ export function LotsPage() {
             </table>
             {shown.length === 0 ? <p className="px-5 py-6 text-body-large text-on-surface-variant">{t("emptyFilter")}</p> : null}
           </Panel>
-          {farOut > 0 ? <p className="text-body-medium text-on-surface-variant">{t("farOut", { count: farOut, days: horizon })}</p> : null}
+          {farOut > 0 ? (
+            <p className="rounded-card border border-outline-variant bg-card px-5 py-3 text-body-medium text-on-surface-variant">
+              {t("farOut", { count: farOut, days: horizon })}
+            </p>
+          ) : null}
         </>
       )}
       <LotDrawer
@@ -243,7 +249,7 @@ function LotDrawer({
     : [];
   return (
     <Sheet open={!!lot && !!twin} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="w-full overflow-y-auto bg-surface-container-low sm:max-w-md">
+      <SheetContent side="right" className="w-full overflow-y-auto bg-card sm:max-w-md">
         {lot ? (
           <>
             <SheetHeader className="border-b border-outline-variant px-6 py-5">

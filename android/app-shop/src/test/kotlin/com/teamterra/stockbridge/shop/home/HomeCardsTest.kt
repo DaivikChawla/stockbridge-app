@@ -39,7 +39,7 @@ class HomeCardsTest {
     @Test
     fun offersCountOnlyThoseWaitingForAnAnswer() {
         val ui = inbox(InboxLoad.Ready, offer("r1"), offer("r2"), offer("r3", OfferStatus.Accepted))
-        assertEquals(HomeOffers(CardLoad.Ready, waiting = 2), HomeCards.offers(ui))
+        assertEquals(HomeOffers(CardLoad.Ready, waiting = 2, answered = 1), HomeCards.offers(ui))
     }
 
     @Test

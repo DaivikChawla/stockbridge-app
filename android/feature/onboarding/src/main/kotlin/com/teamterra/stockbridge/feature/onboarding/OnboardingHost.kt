@@ -110,6 +110,7 @@ private fun StepContent(
                 vm::verifyCode,
                 vm::changeNumber,
                 topLine = { LanguageLine(ui.chosenLanguage ?: tag, scopes) },
+                demoPhone = "90000 00101",
                 onBack = vm::backToLanguage
             )
 

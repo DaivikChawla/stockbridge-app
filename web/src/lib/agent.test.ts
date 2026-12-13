@@ -8,6 +8,7 @@ import waiting from "./__fixtures__/cycle-waiting.json";
 import {
   approvalRows,
   bookTotals,
+  riskRows,
   buildBook,
   familyOf,
   FAMILIES,
@@ -83,6 +84,23 @@ describe("totals and rounds", () => {
     expect(t.approvedPaise).toBe(expected);
     expect(t.claimPaise).toBe(27_200); // bread: 8 × ₹34, in paise
     expect(bookTotals(ASKING).approvedPaise).toBe(0);
+  });
+
+  it("values the same moved units at cost, per lot, for approved and still-waiting moves (D4)", () => {
+    const perUnit = (c: AgentCycleDetail) =>
+      new Map(riskRows(c).filter((r) => r.unsold > 0).map((r) => [r.lot_id, (r.value_at_risk * 100) / r.unsold]));
+    const done = perUnit(DONE);
+    const approvedCost = DONE.moves
+      .filter((m) => m.status === "approved")
+      .reduce((n, m) => n + Math.round(m.approved_qty * (done.get(m.lot_id) ?? 0)), 0);
+    expect(bookTotals(DONE).approvedCostPaise).toBe(approvedCost);
+    expect(approvedCost).toBeGreaterThan(0);
+    // While owners are asked nothing is approved yet; the waiting value counts proposed moves only.
+    const asking = bookTotals(ASKING);
+    const proposed = ASKING.moves.filter((m) => m.status === "proposed");
+    expect(asking.plannedPaise).toBe(proposed.reduce((n, m) => n + m.planned_qty * m.unit_price_paise, 0));
+    expect(asking.plannedPaise).toBeGreaterThan(0);
+    expect(asking.approvedCostPaise).toBe(0);
   });
 
   it("has one row per round with measured solve time and what changed", () => {

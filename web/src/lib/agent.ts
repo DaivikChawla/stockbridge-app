@@ -192,15 +192,34 @@ export function buildBook(cycle: AgentCycleDetail): BookLot[] {
   });
 }
 
-/** The book's two ledger totals: value on approved moves (at our price) and value going to brand claims. */
-export function bookTotals(cycle: AgentCycleDetail): { approvedPaise: number; claimPaise: number } {
-  const approvedPaise = cycle.moves
-    .filter((m: MoveOut) => LIVE_MOVES.has(m.status))
-    .reduce((n, m) => n + m.approved_qty * m.unit_price_paise, 0);
-  const claimPaise = riskRows(cycle)
+/**
+ * The book's ledger totals, all in paise:
+ * - approved: moves both owners said yes to, at our transfer price;
+ * - planned: moves still waiting for an answer, at our transfer price;
+ * - approvedCost / plannedCost: the same units at their cost (the what-if page values stock at cost, so the two
+ *   pages agree once every yes is in). Cost per unit is the lot's value at risk over its unsold units;
+ * - claim: stock going to brand claims, at cost.
+ */
+export function bookTotals(cycle: AgentCycleDetail): {
+  approvedPaise: number;
+  approvedCostPaise: number;
+  plannedPaise: number;
+  plannedCostPaise: number;
+  claimPaise: number;
+} {
+  const rows = riskRows(cycle);
+  const unitCost = new Map(rows.filter((r) => r.unsold > 0).map((r) => [r.lot_id, (r.value_at_risk * 100) / r.unsold]));
+  const cost = (m: MoveOut, qty: number) => Math.round(qty * (unitCost.get(m.lot_id) ?? 0));
+  const live = cycle.moves.filter((m: MoveOut) => LIVE_MOVES.has(m.status));
+  const proposed = cycle.moves.filter((m: MoveOut) => m.status === "proposed");
+  const approvedPaise = live.reduce((n, m) => n + m.approved_qty * m.unit_price_paise, 0);
+  const approvedCostPaise = live.reduce((n, m) => n + cost(m, m.approved_qty), 0);
+  const plannedPaise = proposed.reduce((n, m) => n + m.planned_qty * m.unit_price_paise, 0);
+  const plannedCostPaise = proposed.reduce((n, m) => n + cost(m, m.planned_qty), 0);
+  const claimPaise = rows
     .filter((r) => r.mode === "claim" || r.mode === "expired")
     .reduce((n, r) => n + r.value_at_risk * 100, 0);
-  return { approvedPaise, claimPaise };
+  return { approvedPaise, approvedCostPaise, plannedPaise, plannedCostPaise, claimPaise };
 }
 
 export type RoundRow = {

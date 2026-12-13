@@ -16,6 +16,21 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-13 23:50 · p35 Judge round 2 fixes (Amogh's import, reviewed) · Daivik's Mac (Claude Code, runner)
+**Branch / PR:** p35-judge-round2-fixes · #95
+**Done:**
+- Cherry-picked Amogh's 493ab18 onto main (author kept) without its deck changes (the deck on main is final). Reviewed every hunk; decisions in `docs/reviews/2026-12-13-p35-judge-round2-fixes-pr-decision.md`.
+- S1 dark text: the theme gives the ground's ink as the content colour (tabs drew on a bare ledger, so Text fell back to black). Robolectric test `core/ui/.../LedgerContentColorTest.kt`; Stock and Bills rows set their own ink.
+- Fixed in the import: JanAI Café helper restored (booklet rule), no per-row Simulated chip on /approvals ("App (demo)"), no em dash or raw colour in Stock by shop, Manual tiles grow with 200% fonts, unit price back, ledger rule under the app bar back, route-book cost now the moved units at cost (₹4,655 transfer · ₹4,746 cost, same as What-if), the one-tap No answers a take (shows the re-plan), honest "answered" counts, give-only Stock banner, magic numbers to tokens.
+- Codex review: answer sheet has one lock and closes only once the plan has settled (driven locally: No, Say yes to all 8, round 2 asked 2, Say yes to all 2, closed, Plan complete); delivery asks for notifications once Today loads; mobile Stock by shop names items and hides empty shops; Needs action hides shops with nothing to act on; claim link opens that draft; More collapses with 48 px targets; e2e specs follow the new labels.
+- Screens at 1440 and 390, light and dark: `docs/screens/p35/` (local disposable Postgres via pgserver, local API and web; nothing on Azure).
+**Not done / next step:** after merge, check S1 on the S24 in dark mode (Stock, Counter, Bills), then deploy web and APKs. Open items: D5 versions are relabelled not reconciled; R1 destination shop on the delivery app's split lines (VisitItem has no destination); S2 shop name (Offer whitelist has none, by design); S5 "Continue in English"; S6; R2 map; D9 map overlap partly; Home answered count after a fresh sign-in; exact paise cost on the cycle; nullable plan endpoint (D3 proper).
+**Decisions:** none new (font width token 125 to 112 kept from the import; flagged in the PR).
+**Gates:** backend not touched · web lint, typecheck, test (61), build ✓ · android ktlint 1.8.0 on changed files ✓ locally; CI android.yml (spotlessCheck lint testDebugUnitTest assembleDebug) ✓ · e2e (CI) ✓ · reviewed by codex ✓
+**Blockers / questions for Daivik:** HUMAN: S1 needs a look on the S24 in dark mode. Keep or revert the 112 headline width.
+
+---
+
 ## 2026-12-13 15:30 · p34b Calibrated distributor backtest · Daivik's Mac (Claude Code, runner)
 **Branch / PR:** p34b-backtest-scale · #92
 **Done:**

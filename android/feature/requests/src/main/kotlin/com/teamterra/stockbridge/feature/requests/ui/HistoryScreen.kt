@@ -78,6 +78,9 @@ fun HistoryScreen(ui: HistoryUi, onBack: () -> Unit, openDocument: (String) -> U
                     }
 
                 is HistoryUi.Ready -> {
+                    if (ui.offers.any { it.simulated } || ui.documents.values.any { it.simulated }) {
+                        item("simulated-note") { SimulatedTag() }
+                    }
                     if (ui.offers.isEmpty()) {
                         item { EmptyState(stringResource(R.string.history_empty_title), stringResource(R.string.history_empty_body)) }
                     }
@@ -96,17 +99,12 @@ private fun HistoryRow(o: Offer, docs: List<DocumentOut>, openDocument: (String)
     PaperChit(modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
             Text(o.item, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(verbLine(o), style = MaterialTheme.typography.bodyLarge)
+            val date = o.createdAt?.let { dayLabel(it.atZone(ZoneId.systemDefault()).toLocalDate()) }
+            Text(
+                if (date != null) "${verbLine(o)} · $date" else verbLine(o),
+                style = MaterialTheme.typography.bodyLarge
+            )
             AnswerTag(o)
-            o.createdAt?.let {
-                Text(
-                    dayLabel(it.atZone(ZoneId.systemDefault()).toLocalDate()),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = StockbridgeTheme.colors.inkSoft
-                )
-            }
-            // An answer or a draft that came from the dashboard's demo panel, not from an owner.
-            if (o.simulated || docs.any { it.simulated }) SimulatedTag()
             if (o.kind.isOffer && (o.status == OfferStatus.Accepted || o.status == OfferStatus.Partial)) {
                 if (docs.isEmpty()) {
                     Text(
@@ -130,7 +128,7 @@ private fun HistoryRow(o: Offer, docs: List<DocumentOut>, openDocument: (String)
 
 @Composable
 private fun AnswerTag(o: Offer) {
-    val accepted = o.acceptedQty ?: 0
+    val accepted = o.acceptedQty ?: if (o.status == OfferStatus.Accepted) o.qty else 0
     when (o.status) {
         OfferStatus.Waiting -> StatusTag(stringResource(R.string.history_waiting), TagTone.Warning, DsR.drawable.sb_ic_schedule)
 

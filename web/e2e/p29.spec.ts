@@ -114,7 +114,7 @@ test("without and with: toggle, day stepper and a what-if", async ({ page }) => 
   await expect(page.getByRole("heading", { name: "If nothing moves" })).toBeVisible({ timeout: 30_000 });
   await page.getByRole("radio", { name: "With Stockbridge" }).click();
   await expect(page.getByRole("heading", { name: "With the agent" })).toBeVisible();
-  await expect(page.getByText("Kept from expiry")).toBeVisible();
+  await expect(page.getByText("Saved from expiry")).toBeVisible();
   // Every yes in this run came from the demo panel: the savings already approved say Simulated (issue #60).
   await expect(page.getByText(/rests on Simulated yeses, not owners'$/)).toBeVisible();
   await expect(page.getByText(/approved to move on a Simulated yes/).first()).toBeVisible();

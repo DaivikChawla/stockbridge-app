@@ -1,6 +1,7 @@
 package com.teamterra.stockbridge.feature.bills
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -60,6 +62,7 @@ import com.teamterra.stockbridge.core.designsystem.component.formatRupees
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
 import com.teamterra.stockbridge.core.designsystem.component.paperSegmentColors
 import com.teamterra.stockbridge.core.designsystem.component.tabContent
+import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeShapeTokens
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.model.api.SaleOut
@@ -221,41 +224,51 @@ private fun BillList(ui: BillsUi, openBill: (String) -> Unit, onDismiss: (Refuse
 @Composable
 private fun BillRowItem(ui: BillsUi, row: BillRow, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     val spacing = StockbridgeTheme.spacing
-    Row(
-        modifier
+    Surface(
+        color = StockbridgeTheme.colors.card,
+        contentColor = StockbridgeTheme.colors.ink,
+        shape = StockbridgeShapeTokens.chip,
+        border = BorderStroke(LedgerMargin.hairline, StockbridgeTheme.colors.rule),
+        modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = spacing.touchTarget)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(vertical = spacing.s)
-            .testTag("bill-${row.id}"),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(vertical = spacing.xxs)
+            .testTag("bill-${row.id}")
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-            Text(
-                row.itemIds.joinToString(", ") { (id, n) -> if (n > 1) "$n ${ui.label(id)}" else ui.label(id) }
-                    .ifEmpty {
-                        stringResource(if (row.refused != null) R.string.bills_items_not_kept else R.string.bills_no_items)
-                    },
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            // No chip per row (ADR-042): a demo payment reads "Simulated UPI" here, and the bill detail keeps its tag.
-            Text(
-                stringResource(R.string.bills_time_source, clock(row.at), sourceName(row.source, row.simulated)),
-                style = MaterialTheme.typography.bodySmall,
-                color = StockbridgeTheme.colors.inkSoft
-            )
-        }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-            row.amountPaise?.let {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = spacing.touchTarget)
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .padding(horizontal = spacing.m, vertical = spacing.s),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                 Text(
-                    formatRupees(it),
-                    style = MaterialTheme.typography.titleMedium.tabularFigures(),
-                    fontWeight = FontWeight.Bold
+                    row.itemIds.joinToString(", ") { (id, n) -> if (n > 1) "$n ${ui.label(id)}" else ui.label(id) }
+                        .ifEmpty {
+                            stringResource(if (row.refused != null) R.string.bills_items_not_kept else R.string.bills_no_items)
+                        },
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                // No chip per row (ADR-042): a demo payment reads "Simulated UPI" here, and the bill detail keeps its tag.
+                Text(
+                    stringResource(R.string.bills_time_source, clock(row.at), sourceName(row.source, row.simulated)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = StockbridgeTheme.colors.inkSoft
                 )
             }
-            StatusTagFor(row.status)
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                row.amountPaise?.let {
+                    Text(
+                        formatRupees(it),
+                        style = MaterialTheme.typography.titleMedium.tabularFigures(),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                StatusTagFor(row.status)
+            }
         }
     }
 }

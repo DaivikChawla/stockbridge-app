@@ -41,7 +41,17 @@ fun StockbridgeButton(
     val shapes = ButtonShapes(shape = StockbridgeShapeTokens.button, pressedShape = StockbridgeShapeTokens.buttonPressed)
     val sized = modifier.heightIn(min = StockbridgeTheme.spacing.touchTarget)
     when (kind) {
-        ButtonKind.Filled -> Button(onClick = click, shapes = shapes, modifier = sized, enabled = enabled) { Text(text) }
+        ButtonKind.Filled ->
+            Button(
+                onClick = click,
+                shapes = shapes,
+                modifier = sized,
+                enabled = enabled,
+                colors = ButtonDefaults.buttonColors(
+                    disabledContainerColor = StockbridgeTheme.colors.card,
+                    disabledContentColor = StockbridgeTheme.colors.inkSoft
+                )
+            ) { Text(text) }
 
         ButtonKind.Tonal -> FilledTonalButton(onClick = click, shapes = shapes, modifier = sized, enabled = enabled) { Text(text) }
 

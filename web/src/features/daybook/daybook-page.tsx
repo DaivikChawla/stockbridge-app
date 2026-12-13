@@ -22,7 +22,6 @@ import { useId, useMemo, useState } from "react";
 
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel, PanelHeader } from "@/components/common/panel";
-import { Hand } from "@/components/paper/hand";
 import { Segmented } from "@/components/paper/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { collapseRuns, FAMILIES, familyOf, traceGroups, traceHasSimulated, type Family, type TraceLineIn } from "@/lib/agent";
@@ -110,7 +109,9 @@ export function DaybookPage() {
           <ErrorState onRetry={() => void Promise.all([a.retry(), names.retry()])} />
         </Panel>
       ) : a.cycles.isPending || (!!a.latest && !cycle) || !names.ready ? (
-        <Skeleton className="h-96 w-full rounded-card" />
+        <Panel className="p-5">
+          <Skeleton className="h-96 w-full" />
+        </Panel>
       ) : trace.length === 0 ? (
         <Panel>
           <EmptyState icon={NotebookPen} title={t("empty")} />
@@ -139,10 +140,14 @@ export function DaybookPage() {
           />
           {traceHasSimulated(trace) ? (
             // Said once for the whole feed, not on every line (ADR-042).
-            <p className="text-body-medium text-on-surface-variant">{t("simulatedNote")}</p>
+            <Panel className="px-5 py-3">
+              <p className="text-body-medium text-on-surface-variant">{t("simulatedNote")}</p>
+            </Panel>
           ) : null}
           {groups.length === 0 ? (
-            <p className="text-body-large text-on-surface-variant">{t("emptyFilter")}</p>
+            <Panel className="px-5 py-4">
+              <p className="text-body-large text-on-surface-variant">{t("emptyFilter")}</p>
+            </Panel>
           ) : (
             groups.map((g) => (
               <Panel key={`${g.round}-${g.lines[0].index}`} aria-label={g.round ? t("round", { round: g.round }) : t("noRound")}>
@@ -239,7 +244,7 @@ function Line({ line, locale, names }: { line: TraceLine; locale: Locale; names:
       </span>
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <Hand as="span">{family ? t(`family.${family}`) : line.step}</Hand>
+          <span className="text-title-medium text-on-surface">{family ? t(`family.${family}`) : line.step}</span>
           <time dateTime={line.at} className="font-code text-label-large text-on-surface-variant">
             {Number.isNaN(Date.parse(line.at)) ? line.at : clock(line.at, locale)}
           </time>
@@ -307,7 +312,7 @@ function Run({ family, lines, locale, names }: { family: Family; lines: TraceLin
         </span>
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-            <Hand as="span">{t(`family.${family}`)}</Hand>
+            <span className="text-title-medium text-on-surface">{t(`family.${family}`)}</span>
             <time dateTime={first} className="font-code text-label-large text-on-surface-variant">
               {time(first) === time(last) ? time(first) : t("groupTimes", { from: time(first), to: time(last) })}
             </time>

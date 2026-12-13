@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 export function Panel({ className, children, ...rest }: { className?: string; children: ReactNode } & React.HTMLAttributes<HTMLElement>) {
   return (
     <section
-      className={cn("rounded-card border border-outline-variant bg-surface-container-lowest", className)}
+      className={cn("rounded-card border border-outline-variant bg-card", className)}
       {...rest}
     >
       {children}

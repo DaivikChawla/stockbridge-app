@@ -110,9 +110,21 @@ fun actionIcon(action: StopAction): Int = if (action ==
     DsR.drawable.sb_ic_arrow_downward
 }
 
+private val UNIT_REGEX = Regex("(\\d+)\\s+(g|kg|ml|l|pcs)\\b", RegexOption.IGNORE_CASE)
+
+/** Non-breaking space between number and unit (e.g. "500\u00A0g") so weights never orphan across lines. */
+fun formatUnits(s: String): String = s.replace(UNIT_REGEX, "$1\u00A0$2")
+
 @Composable
 private fun itemsText(visit: Visit): String {
-    val parts = visit.items.map { stringResource(R.string.rt_item, it.qty, it.name) }
+    val parts =
+        visit.items.groupBy { formatUnits(it.name) }.map { (name, group) ->
+            if (group.size == 1) {
+                stringResource(R.string.rt_item, group[0].qty, name)
+            } else {
+                stringResource(R.string.rt_grouped_item, group.sumOf { it.qty }, name, group.joinToString(" + ") { it.qty.toString() })
+            }
+        }
     return joinWords(parts)
 }
 

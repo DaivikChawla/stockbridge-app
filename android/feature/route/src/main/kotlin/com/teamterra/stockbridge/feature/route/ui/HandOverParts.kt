@@ -51,11 +51,15 @@ import com.teamterra.stockbridge.feature.route.data.VisitItem
 
 /** One line to count: the planned number, a stepper that cannot go above it, and the batch to check on the pack. */
 @Composable
-fun CountLine(item: VisitItem, n: Int, onCount: (Int) -> Unit, enabled: Boolean) {
+fun CountLine(item: VisitItem, n: Int, onCount: (Int) -> Unit, enabled: Boolean, splitLabel: String? = null) {
     val spacing = StockbridgeTheme.spacing
-    val said = stringResource(R.string.rt_count_a11y, n, item.qty, item.name)
+    val displayName = formatUnits(item.name)
+    val said = stringResource(R.string.rt_count_a11y, n, item.qty, displayName)
     Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
-        Text(item.name, style = MaterialTheme.typography.titleMedium)
+        Text(displayName, style = MaterialTheme.typography.titleMedium)
+        splitLabel?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = StockbridgeTheme.colors.inkSoft)
+        }
         item.batchCode?.let { LotCode(stringResource(R.string.rt_batch, it)) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             OutlinedIconButton(shapes = StepperShapes, colors = paperStepperColors(), onClick = {
@@ -113,12 +117,29 @@ fun TickRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit, enabled
 @Composable
 fun CountForm(visit: Visit, ui: HandOverUi, enabled: Boolean, vm: HandOverActions) {
     val spacing = StockbridgeTheme.spacing
-    Text(stringResource(R.string.rt_count_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+    val isPickUp = visit.action == com.teamterra.stockbridge.feature.route.data.StopAction.PickUp
+    Text(
+        stringResource(if (isPickUp) R.string.rt_count_pickup_title else R.string.rt_count_title),
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.semantics { heading() }
+    )
     Text(stringResource(R.string.rt_count_body), style = MaterialTheme.typography.bodyMedium, color = StockbridgeTheme.colors.inkSoft)
+    val byName = visit.items.groupBy { formatUnits(it.name) }
+    val splitIndex = mutableMapOf<String, Int>()
     PaperChit {
         visit.items.forEachIndexed { i, item ->
             if (i > 0) HorizontalDivider(color = StockbridgeTheme.colors.rule, modifier = Modifier.padding(vertical = spacing.m))
-            CountLine(item, ui.count(item.moveId, item.qty), { vm.setCount(item.moveId, it, item.qty) }, enabled)
+            val key = formatUnits(item.name)
+            val group = byName.getValue(key)
+            val splitLabel =
+                if (group.size > 1) {
+                    val idx = (splitIndex[key] ?: 0) + 1
+                    splitIndex[key] = idx
+                    stringResource(R.string.rt_count_split, idx, group.size, item.qty)
+                } else {
+                    null
+                }
+            CountLine(item, ui.count(item.moveId, item.qty), { vm.setCount(item.moveId, it, item.qty) }, enabled, splitLabel)
         }
     }
     TickRow(stringResource(R.string.rt_batch_check), ui.batchChecked, vm::checkBatch, enabled, stringResource(R.string.rt_batch_check_note))
