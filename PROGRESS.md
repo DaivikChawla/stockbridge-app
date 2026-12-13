@@ -26,7 +26,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - Screens at 1440 and 390, light and dark: `docs/screens/p35/` (local disposable Postgres via pgserver, local API and web; nothing on Azure).
 **Not done / next step:** after merge, check S1 on the S24 in dark mode (Stock, Counter, Bills), then deploy web and APKs. Open items: D5 versions are relabelled not reconciled; R1 destination shop on the delivery app's split lines (VisitItem has no destination); S2 shop name (Offer whitelist has none, by design); S5 "Continue in English"; S6; R2 map; D9 map overlap partly; Home answered count after a fresh sign-in; exact paise cost on the cycle; nullable plan endpoint (D3 proper).
 **Decisions:** none new (font width token 125 to 112 kept from the import; flagged in the PR).
-**Gates:** backend not touched · web lint, typecheck, test (61), build ✓ · android ktlint 1.8.0 on changed files ✓ locally, CI android.yml: see PR · e2e (CI): see PR · reviewed by codex ✓
+**Gates:** backend not touched · web lint, typecheck, test (61), build ✓ · android ktlint 1.8.0 on changed files ✓ locally; CI android.yml (spotlessCheck lint testDebugUnitTest assembleDebug) ✓ · e2e (CI) ✓ · reviewed by codex ✓
 **Blockers / questions for Daivik:** HUMAN: S1 needs a look on the S24 in dark mode. Keep or revert the 112 headline width.
 
 ---
