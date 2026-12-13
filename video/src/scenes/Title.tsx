@@ -24,7 +24,7 @@ const Card: React.FC = () => {
 };
 
 export const Title: React.FC = () => (
-  <At from={beats.title.start} to={beats.title.end + 0.3} name="Title card" fade={0}>
+  <At from={beats.title.start} to={beats.title.end} name="Title card" fade={6}>
     <Card />
   </At>
 );

@@ -66,7 +66,7 @@ export const Agent: React.FC = () => (
       </Callout>
     </At>
 
-    <FootageSlot cut={cuts.b3Answers} rect={browser} />
+    <FootageSlot cut={cuts.b3Answers} rect={browser} fade={0} />
     <At from={104.5} to={115} name="Simulated answers">
       <Tag kind="Simulated" text="Answers for the other owners: Simulated" style={{ position: "absolute", left: 200, top: 170 }} />
     </At>

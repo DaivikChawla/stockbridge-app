@@ -34,9 +34,9 @@
 | **F05** | S24 screen, scrcpy | Open the inbox: "9 × Horlicks 500 g won't sell here before expiry… Credit note ₹2,160." Hold 3 s. Tap **Approve**; let the stamp land. | 15 s | Beat 3 |
 | **F06** | Phone 2 screen, scrcpy | Open the Horlicks offer ("6 × Horlicks 500 g… You sell about 3 a week"). Tap **Only N**, enter 3, confirm. Hold on "Accepted 3". | 20 s | Beat 3 |
 | **F07** | Dashboard, screen recording | Open **Answer for owners** (Simulated): Mahaveer **No** to Bournvita, every other round-1 offer Yes. Show the Day book's round 2: "Re-planning round 2 around the answers" and "Sri Sai Super Mart already agreed… not asking again". Answer round 2: New Hira Yes to 3 more Horlicks, Raghavendra Yes to 4 Bournvita. Open **Documents**: the credit note and invoices, "Draft for the accountant". | 50 s | Beats 3 and 4 |
-| **F08** | Phone 3 (delivery app) screen, scrcpy; then the S24 | The route list re-orders, with the New Hira drop marked. Go to stop 1, Sri Sai Super Mart: tick the batch, count each Horlicks line 3, 3 and 3. On the S24, Daivik taps **Confirm**. Then 5 s of the dashboard's Route twin showing Sri Sai's Horlicks lot drop. | 45 s | Beat 4 |
+| **F08** | Phone 3 (delivery app) screen, scrcpy; then the S24 | The route list re-orders, with the New Hira drop marked. Go to stop 1, Sri Sai Super Mart: tick the batch, count each Horlicks line 3, 3 and 3. On the S24, Daivik taps **Confirm**. Then about 7 s of the dashboard's Route twin showing Sri Sai's Horlicks lot drop, as a separate recording (F08-twin). | 45 s | Beat 4 |
 | **F09** | Dashboard, screen recording | Open **Impact and evals**. Scroll slowly over the checksum result so each label is readable. The video uses F09 only under the checksum numbers (the year-long backtest has its own card), so stop before the backtest and the speech-on-clips rows. | 20 s | Beat 5 |
-| **F10** | Phone camera, landscape | The three of us at the counter table, looking at the camera, 5 s. No talking needed. | 5 s | Beat 6 |
+| **F10** | Phone camera, landscape | The three of us at the counter table, looking at the camera, 8 s. No talking needed. | 8 s | Beat 6 |
 
 **Into the video:** export each chosen take as `Fxx.mp4` into `video/public/footage/` (F08's dashboard insert as `F08-twin.mp4`); see `video/README.md` for trims, the voice files and `pnpm render:final`.
 

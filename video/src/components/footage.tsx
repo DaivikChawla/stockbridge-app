@@ -39,7 +39,11 @@ const FrameShell: React.FC<{ kind: FrameKind; rect: Rect; children: React.ReactN
 
 const fill: React.CSSProperties = { position: "absolute", inset: 0, width: "100%", height: "100%" };
 
-const counterVolume = (seconds: number) => (counterSoundFull.some(([a, b]) => seconds >= a && seconds < b) ? 1 : 0.15);
+const LOW = 0.15;
+const RAMP = 0.25;
+// Full while the customer speaks, low under the narration, with a short ramp so the level never jumps.
+const counterVolume = (seconds: number) =>
+  Math.max(LOW, ...counterSoundFull.map(([a, b]) => interpolate(seconds, [a - RAMP, a, b, b + RAMP], [LOW, 1, 1, LOW], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })));
 
 const RealClip: React.FC<{ cut: Cut; src: string }> = ({ cut, src }) => {
   const { fps } = useVideoConfig();
@@ -49,7 +53,7 @@ const RealClip: React.FC<{ cut: Cut; src: string }> = ({ cut, src }) => {
       src={src}
       trimBefore={Math.round(cut.trim * fps)}
       muted={silent}
-      volume={(f: number) => (cut.volume === "counter" ? counterVolume(cut.from + f / fps) : 0.15)}
+      volume={silent ? undefined : (f: number) => (cut.volume === "counter" ? counterVolume(cut.from + f / fps) : LOW)}
       objectFit={cut.frame === "camera" ? "cover" : "contain"}
       style={{ ...fill, background: paper.ink }}
     />
@@ -76,7 +80,7 @@ const StillImage: React.FC<{ src: string; pan?: boolean; kind: FrameKind; second
   if (src === "packs") return <PacksStill />;
   if (src === "team") return <TeamStill />;
   // Dashboards are top-aligned like a page; a slow pan reads as scrolling.
-  const position = kind === "browser" ? `50% ${pan ? Math.min(100, seconds * 4) : 0}%` : "50% 0%";
+  const position = kind === "browser" ? `50% ${pan ? Math.min(100, Math.max(0, seconds * 4)) : 0}%` : "50% 0%";
   return <Img src={staticFile(`stills/${src}`)} style={{ ...fill, objectFit: "cover", objectPosition: position }} />;
 };
 
@@ -85,7 +89,7 @@ const Placeholder: React.FC<{ cut: Cut; blur?: boolean }> = ({ cut, blur }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const current = cut.stills.find((s) => seconds < s.until) ?? cut.stills[cut.stills.length - 1];
-  const zoom = interpolate(frame, [0, (cut.to - cut.from) * fps], [1, 1.04]);
+  const zoom = interpolate(frame, [0, (cut.to - cut.from) * fps], [1, 1.04], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   return (
     <>
       <div style={{ ...fill, scale: String(zoom), filter: blur ? "blur(8px)" : undefined, opacity: blur ? 0.55 : 1 }}>
@@ -123,10 +127,11 @@ export const StillFrame: React.FC<{ kind: FrameKind; rect: Rect; src: string }> 
   </FrameShell>
 );
 
-export const FootageSlot: React.FC<{ cut: Cut; rect: Rect; blurPlaceholder?: boolean }> = ({ cut, rect, blurPlaceholder }) => {
+/** `fade={0}` for back-to-back clips in the same phone or browser frame, so the frame doesn't blink. */
+export const FootageSlot: React.FC<{ cut: Cut; rect: Rect; blurPlaceholder?: boolean; fade?: number }> = ({ cut, rect, blurPlaceholder, fade = 6 }) => {
   const src = footageSrc(cut.clip);
   return (
-    <At from={cut.from} to={cut.to} name={`${cut.clip} ${cut.label}`} fade={6}>
+    <At from={cut.from} to={cut.to} name={`${cut.clip} ${cut.label}`} fade={fade}>
       <FrameShell kind={cut.frame} rect={rect}>
         {src ? <RealClip cut={cut} src={src} /> : <Placeholder cut={cut} blur={blurPlaceholder} />}
       </FrameShell>

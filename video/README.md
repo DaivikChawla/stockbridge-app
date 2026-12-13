@@ -40,9 +40,9 @@ After dropping in a file, refresh the Studio page.
    | `F06.mp4` | phone 2: Only 3 |
    | `F07.mp4` | dashboard: Answer for owners (Simulated), round 2, Documents |
    | `F08.mp4` | delivery app: route re-ordered, stop 1 counts, then the S24 confirm |
-   | `F08-twin.mp4` | dashboard: 5 s of the Route twin as the lot drops |
+   | `F08-twin.mp4` | dashboard: about 7 s of the Route twin as the lot drops |
    | `F09.mp4` | dashboard: Impact and evals, the checksum part |
-   | `F10.mp4` | the team, 5 s |
+   | `F10.mp4` | the team, 8 s |
 3. Run `pnpm sync`. It prints each clip's length, codec and size, and the ones still missing.
 
 The footage folder is git-ignored: clips stay on the shared drive (`stockbridge-video/raw/`), never in git.

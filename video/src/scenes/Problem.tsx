@@ -27,6 +27,9 @@ export const Problem: React.FC = () => (
         <Source style={{ marginTop: 18 }}>Source: AICPDF; DPIIT/ONDC</Source>
       </div>
     </At>
+    <At from={9.5} to={20} name="Synthetic demo route tag">
+      <Tag kind="Synthetic" text="Synthetic demo route" style={{ position: "absolute", left: layout.left, top: 40 }} />
+    </At>
     <At from={9.5} to={20} name="Route still">
       <StillFrame kind="browser" rect={{ x: layout.left, y: 110, w: 920, h: 640 }} src="dash-twin.png" />
     </At>

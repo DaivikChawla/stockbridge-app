@@ -12,19 +12,19 @@ const side = { x: 980, w: 760 };
 
 export const Van: React.FC = () => (
   <>
-    <FootageSlot cut={cuts.b4Docs} rect={browser} />
+    <FootageSlot cut={cuts.b4Docs} rect={browser} fade={0} />
     <At from={115.6} to={123} name="Drafts">
       <Callout x={1380} y={140} w={420}>
         Drafts for the accountant
       </Callout>
     </At>
-    <FootageSlot cut={cuts.b4Route} rect={phone} />
+    <FootageSlot cut={cuts.b4Route} rect={phone} fade={0} />
     <At from={123.6} to={132} name="Route changed">
       <Callout x={side.x} y={200} w={side.w}>
         Route changed: what changed is spelled out
       </Callout>
     </At>
-    <FootageSlot cut={cuts.b4Count} rect={phone} />
+    <FootageSlot cut={cuts.b4Count} rect={phone} fade={0} />
     <At from={132.5} to={140} name="Driver counts">
       <Callout x={side.x} y={200} w={side.w}>
         Driver counts 3, 3, 3

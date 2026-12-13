@@ -40,7 +40,7 @@ const Checked: React.FC = () => (
     <div style={{ display: "flex", alignItems: "center", gap: 24, marginTop: 8 }}>
       <Bar from={BAR_MAX} to={6} colour={paper.stamp} delay={0.4} seconds={1.4} />
       <span style={{ ...num, color: paper.stamp }}>
-        <CountUp from={51} to={0} seconds={1.4} delay={12} />
+        <CountUp from={51} to={0} seconds={1.4} delay={0.4} />
       </span>
     </div>
     <div style={{ fontSize: size.body, marginTop: 24, fontWeight: font.weight.semibold }}>51 to 0, of 224 test UPI bills</div>
@@ -72,7 +72,7 @@ const Backtest: React.FC = () => (
 
 export const Evals: React.FC = () => (
   <>
-    <FootageSlot cut={cuts.b5Evals} rect={{ x: 1060, y: 110, w: 740, h: 700 }} blurPlaceholder />
+    <FootageSlot cut={cuts.b5Evals} rect={{ x: 1060, y: 110, w: 740, h: 510 }} blurPlaceholder />
     <At from={145.3} to={156.8} name="Checksum numbers">
       <Checksum />
     </At>

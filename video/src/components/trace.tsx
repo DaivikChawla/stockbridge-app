@@ -6,14 +6,14 @@ import { useSeconds } from "./time";
 
 export type TraceStep = { verb: string; text: string; at: number };
 
-const ROW = 112;
+const ROW = 108;
 
 export const Trace: React.FC<{ x: number; y: number; w: number; steps: TraceStep[]; circle?: { verb: string; at: number } }> = ({ x, y, w, steps, circle }) => {
   const seconds = useSeconds();
   const shown = steps.filter((s) => seconds >= s.at);
   const circled = circle ? shown.findIndex((s) => s.verb === circle.verb) : -1;
   return (
-    <div style={{ position: "absolute", left: x, top: y, width: w, background: paper.card, border: `1.5px solid ${paper.rule}`, borderRadius: radius.large, padding: `${space.s}px ${space.xl}px` }}>
+    <div style={{ position: "absolute", left: x, top: y, width: w, boxSizing: "border-box", background: paper.card, border: `1.5px solid ${paper.rule}`, borderRadius: radius.large, padding: `${space.s}px ${space.xl}px` }}>
       <div style={{ fontSize: size.tag, fontWeight: font.weight.bold, color: paper.inkSoft, padding: `${space.s}px 0` }}>What the agent did</div>
       {shown.map((s, i) => {
         const age = seconds - s.at;

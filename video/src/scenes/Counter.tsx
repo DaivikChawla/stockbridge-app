@@ -16,9 +16,9 @@ export const Counter: React.FC = () => (
       <Tag kind="Staged" text="Staged: team members play the customer and the owner" style={{ position: "absolute", left: layout.left, top: 40 }} />
     </At>
     <FootageSlot cut={cuts.b2Counter} rect={camera} />
-    <FootageSlot cut={cuts.b2PhoneA} rect={phone} />
-    <FootageSlot cut={cuts.b2Shade} rect={phone} />
-    <FootageSlot cut={cuts.b2PhoneB} rect={phone} />
+    <FootageSlot cut={cuts.b2PhoneA} rect={phone} fade={0} />
+    <FootageSlot cut={cuts.b2Shade} rect={phone} fade={0} />
+    <FootageSlot cut={cuts.b2PhoneB} rect={phone} fade={0} />
 
     <At from={21} to={27.6} name="Consent">
       <Callout {...below}>Listening only after the customer says yes</Callout>
@@ -46,7 +46,7 @@ export const Counter: React.FC = () => (
       </Callout>
     </At>
     <At from={58} to={62} name="It asks">
-      <Hand x={540} y={700} w={600} fontSize={60}>
+      <Hand x={560} y={700} w={600} fontSize={60}>
         It asks; it never guesses.
       </Hand>
     </At>

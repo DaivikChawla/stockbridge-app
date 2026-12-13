@@ -73,6 +73,7 @@ export const Callout: React.FC<Box & { children: React.ReactNode; tag?: TagKind;
         left: x,
         top: y,
         width: w,
+        boxSizing: "border-box",
         padding: `${space.l}px ${space.xl}px`,
         background: paper.card,
         border: `2px solid ${paper.ink}`,
@@ -164,7 +165,7 @@ export const CountUp: React.FC<{ from?: number; to: number; seconds?: number; de
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const v = interpolate(frame - delay, [0, seconds * fps], [from, to], {
+  const v = interpolate(frame - delay * fps, [0, seconds * fps], [from, to], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
     easing: (t) => 1 - Math.pow(1 - t, 3),

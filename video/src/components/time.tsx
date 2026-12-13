@@ -47,8 +47,8 @@ export const At: React.FC<AtProps> = ({ from, to, name, fade = 8, children }) =>
 
 const FadeBox: React.FC<{ length: number; fade: number; children: React.ReactNode }> = ({ length, fade, children }) => {
   const frame = useCurrentFrame();
-  if (fade <= 0) return <>{children}</>;
-  const f = Math.min(fade, Math.floor(length / 2));
+  if (fade <= 0 || length <= 2) return <>{children}</>;
+  const f = Math.max(1, Math.min(fade, Math.floor((length - 1) / 2)));
   const opacity = interpolate(frame, [0, f, length - f, length], [0, 1, 1, 0], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",

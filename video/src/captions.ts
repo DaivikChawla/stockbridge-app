@@ -18,8 +18,10 @@ const splitLong = (sentence: string): string[] => {
     if ((sentence[i] === "," || sentence[i] === ":") && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
   }
   if (best < 0) {
-    let space = sentence.indexOf(" ", Math.floor(mid));
-    if (space < 0) space = sentence.lastIndexOf(" ");
+    const after = sentence.indexOf(" ", Math.floor(mid));
+    const before = sentence.lastIndexOf(" ", Math.floor(mid));
+    const space = after < 0 ? before : before < 0 ? after : mid - before <= after - mid ? before : after;
+    if (space <= 0) return [sentence];
     return [...splitLong(sentence.slice(0, space).trim()), ...splitLong(sentence.slice(space + 1).trim())];
   }
   return [...splitLong(sentence.slice(0, best + 1).trim()), ...splitLong(sentence.slice(best + 1).trim())];
@@ -27,7 +29,7 @@ const splitLong = (sentence: string): string[] => {
 
 export const chunkText = (text: string): string[] => {
   // A sentence ends at . ! or ? followed by a space and a capital (so "1.3" stays whole).
-  const sentences = text.split(/(?<=[.!?])\s+(?=[A-Z])/).map((s) => s.trim());
+  const sentences = text.split(/(?<=[.!?])\s+(?=[A-Z0-9₹])/).map((s) => s.trim());
   const pieces = sentences.flatMap(splitLong);
   const chunks: string[] = [];
   for (const piece of pieces) {
