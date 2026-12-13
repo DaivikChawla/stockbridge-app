@@ -33,4 +33,4 @@ Reviews of `git diff main...HEAD`: `2026-12-14-p33b-pr-codex-codex.md` (Codex) a
 - **VOICEOVER.md's beat 4 row lists F04 for the twin shot (Gemini):** VOICEOVER.md is being updated by the coordinator for the #96 numbers; left to that edit to avoid a conflict.
 
 ## Number update during review
-The coordinator sent the #96 eval result: "Bills saved wrong without warning: 46 to 0, of 224" and "216 of 224 UPI bills saved correctly", Synthetic. Every figure now comes from `video/src/numbers.ts`; overlays and captions read it. Until VOICEOVER.md says 46, `pnpm check` prints a warning for that line (it fails on any other difference).
+The coordinator sent the #96 eval result: "Bills saved wrong without warning: 46 to 0, of 224" and "216 of 224 UPI bills saved correctly", Synthetic. Every figure now comes from `video/src/numbers.ts`; overlays and captions read it. VOICEOVER.md on main says 46 since #99, so `pnpm check` passes with no warning; if a number changes again before the script, `pnpm check` warns for that line (it fails on any other difference).
