@@ -42,6 +42,8 @@ export function TwinGrid({ grid, ratesShown, onOpen }: { grid: Grid; ratesShown:
           const cells = grid.items
             .map((it) => ({ item: it, cell: grid.at(shop.shop_id, it.id) }))
             .filter((x) => !!x.cell);
+          // With "Needs action" on, a shop with nothing to act on has no card on a phone (the table keeps its row).
+          if (cells.length === 0) return null;
           return (
             <li key={shop.shop_id}>
               <Panel className="overflow-hidden">
