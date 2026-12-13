@@ -55,7 +55,7 @@ Daivik asked to include everything that helps selection. How we worked is part o
 2. **Pattern grep** as a second net (gitleaks has no rule for NIM keys): NIM (`nvapi-`), OpenAI-style (`sk-`), AWS (`AKIA`), Google (`AIza`), private-key blocks, GitHub tokens (`ghp_`, `github_pat_`), Slack (`xox`), JWT-looking strings, Supabase secret keys (service-role keys are JWTs, caught by the JWT pattern), and Postgres URLs with a password that is not a local test one. `design/v2/final/canvas-export.html` is grepped on its own: it is one line of base64 images, where `AIza` turns up by chance.
 3. **File check:** no env file except examples, no `google-services.json`, no key or signing files, no local property or credential files, no media from the root.
 4. **Privacy and model-name check** (text files and the deck's .pptx notes): no personal email (only `noreply@anthropic.com` in the scrubbed trailer and the font foundry's `info@` in a licence), no AI model version names.
-5. **README and deck check:** `README.md` and `docs/submission/deck/deck.html` have no placeholder left (`<YOUTUBE_URL>`, `<SHOP_APK_URL>`, `<DELIVERY_APK_URL>`, `<PUBLIC_REPO_LINK>` all filled, or the row removed); every relative link resolves; the "Code" row points to this public repo; nothing links to `DaivikChawla/stockbridge` (the Homingo repo).
+5. **README and deck check:** the deck PDF and PPTX were committed no earlier than `deck.html`; `README.md` and `docs/submission/deck/deck.html` have no placeholder left (`<YOUTUBE_URL>`, `<SHOP_APK_URL>`, `<DELIVERY_APK_URL>`, `<PUBLIC_REPO_LINK>` all filled, or the row removed); every relative link resolves; the "Code" row points to this public repo; nothing links to `DaivikChawla/stockbridge` (the Homingo repo).
 6. **It builds from the copy:** `uv sync --locked && uv run ruff check .` runs on a throwaway copy of the staged `backend/` (proves nothing needed was left behind, and changes nothing in the stage).
 7. **One clean commit:** one commit, no remote, author and committer "Team Terra" with a GitHub noreply address, and the commit holds exactly the files and bytes the checks saw. Block B checks the same before it creates anything.
 
@@ -91,6 +91,12 @@ check() {  # check <label> <command...>: the command must print nothing and must
   out=$("$@" 2>&1); rc=$?
   if [ -n "$out" ] || [ "$rc" -gt 1 ]; then echo "STOP ($label, exit $rc):"; echo "$out" | head -20; fail=1; else echo "ok: $label"; fi
 }
+
+# 0. The deck PDF and PPTX were rebuilt after the last change to deck.html (so the filled links are in them)
+for f in docs/submission/stockbridge-deck.pdf docs/submission/stockbridge-deck.pptx; do
+  if [ "$(git log -1 --format=%ct -- "$f")" -ge "$(git log -1 --format=%ct -- docs/submission/deck/deck.html)" ]; then echo "ok: $f is current"
+  else echo "STOP ($f is older than deck.html: rebuild the deck)"; fail=1; fi
+done
 
 # 1. Export tracked files only, into a fresh folder, and drop or scrub what the tables above say
 rm -rf "$OUT" && mkdir -p "$OUT" || die "cannot make $OUT"
@@ -192,12 +198,12 @@ Block A's step 6 runs **after** the placeholders are filled in the private repo 
 
 ## Dry run (14 Dec, task 33p; nothing created or pushed)
 Block A with `DRY_RUN=1`, from the `p33p-public-prep` branch head, into a scratch folder outside the repo, pasted into an interactive zsh:
-- every check ok: env, key, local and credential files; media and tool folders; gitleaks 8.30 ("no leaks found"); the key patterns; email addresses; AI model version names; Homingo links; `uv sync --locked` and ruff on a copy of `backend/`;
+- every check ok: the deck PDF and PPTX current with deck.html; env, key, local and credential files; media and tool folders; gitleaks 8.30 ("no leaks found"); the key patterns; email addresses; AI model version names; Homingo links; `uv sync --locked` and ruff on a copy of `backend/`;
 - the commit holds exactly the staged files, byte for byte: one commit, author and committer "Team Terra" with the GitHub noreply address, no remote;
 - 1,829 files, about 155 MB of tracked content (the deck, the design canvas export and screenshots are most of it), `.git` 134 MB;
 - 7 placeholders left, as expected before the final day: 4 in `README.md` and 3 in `docs/submission/deck/deck.html` (video, apps, code); fill both before the real run;
 - 41 review transcripts hold personal machine paths (`/Users/<name>/...`); the optional line in step 1 shortens them;
-- block B on the rehearsal stage refused ("not the commit block A approved") before calling `gh`;
+- block B on the rehearsal stage refused ("not the commit block A approved") before calling `gh`; with an approval written by hand and `gh` replaced by a stub, it called `gh repo create` and `gh repo edit` with the description, homepage, source, push and topics above;
 - negative tests: a planted NIM key, a Postgres URL with a password (also inside a CI file next to the allowed test URL), a Supabase secret key, a Gmail address, a model version name, `backend/.env` and `google-services.json` each stopped block A.
 
 ## After the push

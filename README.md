@@ -357,7 +357,7 @@ GST fields on the document drafts are indicative until the team's CA checks them
 - **Sarvam Saaras v4** (speech to text): the server's streaming speech endpoint (`/v1/ws/speech/{shop_id}`), in code-mix mode with up to 50 of the shop's catalogue names as keyterms. Audio is processed in memory and never stored.
 - **Android's on-device speech recogniser**: the free engine on the counter, chosen in the shop app's settings.
 - **Sarvam Bulbul** (text to speech): reads requests and bill outcomes aloud in English or Hindi.
-- **Lyzr agent** (optional, switched on by `LYZR_API_KEY` and `LYZR_AGENT_ID`): answers an owner's questions about one request. Without it the NIM model answers with the same prompt and checks, and without that a template does. The trace says which.
+- **Lyzr agent** (optional, switched on by `LYZR_API_KEY` and `LYZR_AGENT_ID`): wired to answer an owner's questions about one request. Without it the NIM model answers with the same prompt and checks, and without that a template does. The trace says which.
 - **Google OR-Tools CP-SAT**: the optimisation solver for the stock-movement plan (not generative AI).
 
 **To build it (development)**
