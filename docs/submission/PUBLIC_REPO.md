@@ -69,9 +69,9 @@ git checkout main && git pull --ff-only
 test -z "$(git status --porcelain)" || { echo "working tree not clean"; exit 1; }
 ```
 
-**Block A: stage, check, commit locally.** Paste it whole from the repo root. It runs in a subshell, prints `ok:` or `STOP` for each check, and makes the local commit only when every check passed. `OUT` defaults to `~/stockbridge-public`. `DRY_RUN=1` lets the placeholder check pass, for a rehearsal before the links exist.
+**Block A: stage, check, commit locally.** Paste it whole from the repo root. It runs in bash whatever your shell is (zsh does not take pasted `#` comments), prints `ok:` or `STOP` for each check, and makes the local commit only when every check passed. `OUT` defaults to `~/stockbridge-public` (set it with `export OUT=...` first). `DRY_RUN=1` (exported the same way) lets the placeholder check pass, for a rehearsal before the links exist.
 ```bash
-(
+bash <<'BLOCK_A'
 set -uo pipefail
 SHA=$(git rev-parse --short HEAD)
 OUT=${OUT:-$HOME/stockbridge-public}
@@ -139,7 +139,7 @@ on_disk() { find . -type f ! -path './.git/*' ! -path './backend/.venv/*' ! -pat
 check "commit holds exactly the staged files" diff <(on_disk) <(git ls-files | sort)
 echo "files: $(git ls-files | wc -l | tr -d ' '); folder $(du -sh . | cut -f1) with .git and backend/.venv; .git $(du -sh .git | cut -f1)"
 [ "$fail" = 0 ] && echo "READY: look through $OUT, then run block B." || echo "STOP: do not run block B."
-)
+BLOCK_A
 ```
 
 **Block B: create the public repo and push.** Only after block A is clean and Daivik has looked at the folder.
