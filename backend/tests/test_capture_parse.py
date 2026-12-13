@@ -472,3 +472,31 @@ def test_the_model_cannot_read_a_homophone_as_a_count(fake_llm, words, model_qty
     fake_llm({"lines": [{"op": "add", "qty": model_qty, "candidates": [item], "heard": words}]})
     lines, _ = capture.parse(words, catalogue=CAT)
     assert [ln.qty for ln in lines] == [want]
+
+
+def _model(*lines: tuple[list[str], int]) -> dict:
+    return {"lines": [{"op": "add", "qty": q, "candidates": c, "heard": ""} for c, q in lines]}
+
+
+M_IDS, P_IDS = ["maggi_14", "maggi_56"], ["parle_g_10", "parle_g_50"]
+
+
+def test_maggi_two_parle_three_stays_two_and_three_whatever_the_model_says(fake_llm):
+    # The hand probe from the 14 Dec comparison: main billed two Parle-G.
+    for reply in (_model((M_IDS, 2), (P_IDS, 3)), _model((M_IDS, 2), (P_IDS, 2)), _model((M_IDS, 3), (P_IDS, 2))):
+        fake_llm(reply)
+        lines, _ = capture.parse("Maggi two, Parle-G three", catalogue=CAT)
+        assert got(lines) == {tuple(M_IDS): 2, tuple(P_IDS): 3}, reply
+
+
+@pytest.mark.parametrize("words, qty", [("Maggi three, sorry four", 4), ("Maggi three no four", 4)])
+def test_the_model_corrects_a_count_said_after_the_item(fake_llm, words, qty):
+    fake_llm(_model((M_IDS, qty)))
+    lines, _ = capture.parse(words, catalogue=CAT)
+    assert got(lines) == {tuple(M_IDS): qty} and lines[0].source == "llm"
+
+
+def test_a_count_said_before_the_item_is_never_the_models(fake_llm):
+    fake_llm(_model((M_IDS, 4)))
+    lines, _ = capture.parse("three Maggi, sorry four", catalogue=CAT)
+    assert got(lines)[tuple(M_IDS)] == 3

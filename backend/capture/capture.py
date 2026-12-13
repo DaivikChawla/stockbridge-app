@@ -116,6 +116,7 @@ class Line:
     qty_said: bool = True  # False when the rule parser heard no number and took 1
     price_said: int | None = None  # a price said with the item ("₹20 Good Day"), in rupees: never its count
     named: list[str] | None = field(default=None, compare=False, repr=False)  # the ids its name meant, before a price
+    qty_after: bool = field(default=False, compare=False, repr=False)  # the count came after the item ("Maggi two")
 
     def to_dict(self) -> dict:
         return {"qty": self.qty, "candidates": self.candidates, "heard": self.heard}
@@ -316,7 +317,7 @@ def _rule_parse(transcript: str, catalogue: Catalogue) -> tuple[list[Line], set[
                                      and any(catalogue.rupees(c) == num.value for c in line.candidates)):
                         _narrow(line, num.value, catalogue)  # "Good Day 20": the ₹20 pack, not twenty packs
                     else:
-                        line.qty, line.qty_said = min(num.value, MAX_QTY), True
+                        line.qty, line.qty_said, line.qty_after = min(num.value, MAX_QTY), True, True
                     i = last_end = end + 1 if unit else end
             continue
         num = _number_at(toks, i)
@@ -348,6 +349,7 @@ def _merge(lines: list[Line]) -> list[Line]:
             if o.candidates == ln.candidates:
                 o.qty = min(o.qty + ln.qty, MAX_QTY)
                 o.qty_said = o.qty_said or ln.qty_said
+                o.qty_after = False  # a sum of two mentions: no single count to replace
                 break
         else:
             out.append(ln)
@@ -441,7 +443,9 @@ def parse_answered(transcript: str, use_llm: bool = True, catalogue: Catalogue =
       customer took back ("ek lays, nahi rehne do"; this holds when the rules found nothing too);
     - gives the quantity of a rule line whose count the rules did not hear right before the item ("maggi, four
       packets" when the rules could not tie the count to the item), when exactly one model line overlaps it; never a
-      price said with the item ("₹20 Good Day").
+      price said with the item ("₹20 Good Day"), and only a count that was said;
+    - corrects a count the rules tied after the item ("Maggi two, Parle-G three"), unless that count is another
+      line's.
     If the rules find nothing, the model's lines are used, or its "no items" answer.
 
     The label is "rules" when the rules decided any line, and "llm" when the model decided every line; each line keeps
@@ -461,8 +465,13 @@ def parse_answered(transcript: str, use_llm: bool = True, catalogue: Catalogue =
     counts = {n.value for j in range(len(toks)) if (n := _number_at(toks, j)) is not None and not n.price}
     for ln in lines:
         overlap = [m for m in model if not set(m.candidates).isdisjoint(ln.candidates)]
-        if not ln.qty_said and len(overlap) == 1 and overlap[0].qty not in (ln.qty, ln.price_said) \
-                and overlap[0].qty in counts:
+        if len(overlap) != 1 or overlap[0].qty in (ln.qty, ln.price_said) or overlap[0].qty not in counts:
+            continue
+        # A count the rules tied after the item ("Maggi two, Parle-G three", "five of them") is the one place the
+        # rules may pick the wrong neighbour, so the model may correct it, but never to a count the rules gave another
+        # item (main billed "Maggi two, Parle-G three" as two Parle-G; task 36).
+        others = {o.qty for o in lines if o is not ln and o.qty_said}
+        if not ln.qty_said or (ln.qty_after and overlap[0].qty not in others):
             ln.qty, ln.source = overlap[0].qty, "llm"
     ruled = set().union(*(ln.candidates for ln in lines))
     lines += [m for m in model if ruled.isdisjoint(m.candidates)]  # model lines that differ stay apart, as before

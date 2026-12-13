@@ -1,7 +1,7 @@
 """Minimal client for NVIDIA NIM's OpenAI-compatible chat API.
 
 Key, model and base URL come from settings (`NVIDIA_API_KEY`, `STOCKBRIDGE_MODEL`, `NIM_BASE_URL`; the default
-model is set in app/config.py, chosen by measured parse latency, see the p14 PR). With no key, or on
+model is set in app/config.py, chosen in task 36 by bills saved correct at the app's deadline). With no key, or on
 any error or timeout, callers get None and fall back to the rule-based path, so the demo never breaks because a
 free API is slow or down.
 
@@ -17,6 +17,25 @@ import httpx
 
 # Tests swap this for an httpx.MockTransport, so no test ever calls the live API.
 transport: httpx.BaseTransport | None = None
+
+
+def _thinking_off() -> bool:
+    from app.config import get_settings
+
+    return get_settings().llm_thinking_off
+
+
+def _post(url: str, key: str, body: dict, timeout: float) -> httpx.Response:
+    """POST the chat request. With thinking off (`LLM_THINKING_OFF`, the default) the request asks the model not to
+    reason first: a reasoning model otherwise spends its token budget thinking and returns empty content. A model
+    that refuses the field (HTTP 400 naming it) is asked once more without it; any other error goes to the caller,
+    which falls back to the rules."""
+    send = {**body, "chat_template_kwargs": {"enable_thinking": False}} if _thinking_off() else body
+    with httpx.Client(transport=transport, timeout=timeout) as client:
+        r = client.post(url, json=send, headers={"Authorization": f"Bearer {key}"})
+        if r.status_code == 400 and send is not body and ("chat_template" in r.text or "thinking" in r.text):
+            r = client.post(url, json=body, headers={"Authorization": f"Bearer {key}"})
+    return r
 
 
 def _cfg() -> tuple[str, str, str]:
@@ -46,8 +65,7 @@ def chat_json(system: str, user: str, *, timeout: float = 12.0, model: str | Non
     if schema is not None:
         body["response_format"] = {"type": "json_schema", "json_schema": {"name": "bill", "schema": schema}}
     try:
-        with httpx.Client(transport=transport, timeout=timeout) as client:
-            r = client.post(url, json=body, headers={"Authorization": f"Bearer {key}"})
+        r = _post(url, key, body, timeout)
         r.raise_for_status()
         text = r.json()["choices"][0]["message"]["content"] or ""
     except Exception:
@@ -70,8 +88,7 @@ def chat_text(system: str, user: str, *, timeout: float = 8.0, max_tokens: int =
     body = {"model": model, "temperature": 0.2, "max_tokens": max_tokens,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
     try:
-        with httpx.Client(transport=transport, timeout=timeout) as client:
-            r = client.post(url, json=body, headers={"Authorization": f"Bearer {key}"})
+        r = _post(url, key, body, timeout)
         r.raise_for_status()
         text = r.json()["choices"][0]["message"]["content"] or ""
     except Exception:

@@ -100,6 +100,12 @@ async def add_heard(conn: HTTPConnection, p: Principal, shop: Shop, text: str, u
     """One final transcript, from the phone (device path) or from Sarvam (the speech socket). The line is heard at
     the server's clock on arrival, before the parse: a payment that came in while the words were being parsed is
     still after them (task 36)."""
+    async with cf.parsing(shop.id):  # a payment arriving meanwhile waits for these lines (task 36)
+        return await _add_heard(conn, p, shop, text, utterance_id, stt_ms, idem)
+
+
+async def _add_heard(conn: HTTPConnection, p: Principal, shop: Shop, text: str, utterance_id: str,
+                     stt_ms: int | None, idem) -> HeardOut:
     t0 = time.perf_counter()
     received = utcnow()
     await cf.require_consent(p.session, shop.id, "microphone")
@@ -227,6 +233,9 @@ async def payment_notification(request: Request, body: PaymentIn, idempotency_ke
     digest = body.notification_hash or cf.notification_hash(app_name, amount, ref, body.posted_at)
     # A replay is returned only after the alerts consent is checked again under the route lock (task 24b).
     idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()), early=False)
+    if cf.parse_running(shop.id):
+        await p.session.commit()  # hold no pooled connection while waiting
+        await cf.wait_for_parses(shop.id)  # words said just before paying are still being parsed: bill with them
     cat = await cf.load_catalogue(p.session, p.distributor_id)
 
     async def mutate(route: Route) -> tuple[PaymentOut, list[EventDraft]]:

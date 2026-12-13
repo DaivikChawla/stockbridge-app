@@ -699,3 +699,41 @@ async def test_manual_takes_over_a_late_question_nobody_answered(client, login, 
         "shop_id": str(SHARMA), "items": [{"item_id": "tata_salt_1kg", "qty": 1}], "paid_paise": 2800,
         "payment_source": "upi", "payment_id": p["payment_id"]})
     assert r.status_code == 201 and r.json()["id"] == asked["id"] and r.json()["status"] == "saved"
+
+
+async def test_a_payment_during_a_slow_parse_waits_for_its_words(client, login, seeded, monkeypatch):
+    """The model may take up to LLM_TIMEOUT_S. A payment that arrives meanwhile is billed with those words, not on the
+    rules' lines alone and not left waiting (Daivik, 14 Dec: accuracy over speed)."""
+    from app import capture_flow as cf
+
+    real = cf.parse_text
+    started = asyncio.Event()
+
+    async def slow(text, cat, use_llm=True):
+        started.set()
+        await asyncio.sleep(0.6)
+        return await real(text, cat, use_llm)
+
+    monkeypatch.setattr(cf, "parse_text", slow)
+    h = await login(SHARMA_OWNER)
+    words = asyncio.create_task(heard(client, h, "ek tata namak"))
+    await started.wait()
+    assert cf.parse_running(uuid.UUID(str(SHARMA)))
+    body = (await pay(client, h, 2800)).json()
+    await words
+    assert body["status"] == "saved" and body["sale"]["paid_paise"] == 2800
+    assert not cf.parse_running(uuid.UUID(str(SHARMA)))
+
+
+async def test_a_failed_parse_does_not_hold_the_next_payment(client, login, seeded, monkeypatch):
+    from app import capture_flow as cf
+
+    async def broken(text, cat, use_llm=True):
+        raise RuntimeError("parser crashed")
+
+    monkeypatch.setattr(cf, "parse_text", broken)
+    h = await login(SHARMA_OWNER)
+    with pytest.raises(RuntimeError):
+        await client.post(f"/v1/counter/{SHARMA}/heard", headers=h, json={"text": "ek lays", "utterance_id": "x1"})
+    assert not cf.parse_running(uuid.UUID(str(SHARMA)))
+    assert (await pay(client, h, 1000)).json()["status"] == "waiting"

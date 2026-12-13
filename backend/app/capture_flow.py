@@ -112,6 +112,51 @@ async def parse_text(text: str, cat: Catalogue, use_llm: bool = True) -> Parsed:
     return Parsed(lines, parser, "rules" if want_llm and not answered else None, ms)
 
 
+# Parses still running, per shop. One process serves the API (backend/Dockerfile: --workers 1), so memory is enough.
+_parsing: dict[uuid.UUID, int] = {}
+_idle: dict[uuid.UUID, asyncio.Event] = {}
+
+
+class parsing:
+    """Marks a shop's words as being parsed (the model may take up to LLM_TIMEOUT_S), until their lines are written."""
+
+    def __init__(self, shop_id: uuid.UUID) -> None:
+        self.shop_id = shop_id
+
+    async def __aenter__(self) -> None:
+        _parsing[self.shop_id] = _parsing.get(self.shop_id, 0) + 1
+        _idle.setdefault(self.shop_id, asyncio.Event()).clear()
+
+    async def __aexit__(self, *exc: object) -> None:
+        left = _parsing.get(self.shop_id, 1) - 1
+        if left > 0:
+            _parsing[self.shop_id] = left
+            return
+        _parsing.pop(self.shop_id, None)
+        ev = _idle.pop(self.shop_id, None)
+        if ev is not None:
+            ev.set()
+
+
+def parse_running(shop_id: uuid.UUID) -> bool:
+    return shop_id in _parsing
+
+
+async def wait_for_parses(shop_id: uuid.UUID) -> float:
+    """A payment that arrives while the shop's words are still being parsed waits for their lines (at most the model's
+    timeout plus a little for the write), so it is checked against what was said, not only the rules' early lines.
+    Returns the seconds waited."""
+    ev = _idle.get(shop_id)
+    if ev is None:
+        return 0.0
+    t = time.perf_counter()
+    try:
+        await asyncio.wait_for(ev.wait(), get_settings().llm_timeout_s + 2.0)
+    except TimeoutError:
+        log.warning("payment stopped waiting for a parse on shop %s", shop_id)
+    return time.perf_counter() - t
+
+
 def notification_hash(app: str, amount_paise: int, ref: str | None, posted_at: datetime) -> str:
     """When the phone sends none: app, amount, the phone's time and the UPI reference if there is one. Never the
     text, so the hash can't be traced back to a payer, and two equal payments a moment apart stay two."""
