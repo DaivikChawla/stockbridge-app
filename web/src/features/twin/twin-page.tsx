@@ -41,21 +41,32 @@ export function TwinPage() {
   );
   const grid = useMemo(() => (twin.data ? buildGrid(twin.data, names) : null), [twin.data, names]);
   const [itemsView, setItemsView] = useState<"action" | "all">("action");
-  const actionItemIds = useMemo(() => {
-    if (!grid) return new Set<string>();
-    const ids = new Set<string>();
+  // "Needs action" (judge review D9): only the items and shops with a lot that won't sell, is refused, expired or
+  // running out. "All items" is one tap away and shows the full matrix.
+  const action = useMemo(() => {
+    const items = new Set<string>();
+    const shops = new Set<string>();
+    if (!grid) return { items, shops };
     for (const s of grid.shops) {
       for (const it of grid.items) {
         const st = grid.at(s.shop_id, it.id)?.state;
-        if (st === "wont_sell" || st === "claim" || st === "expired" || st === "running_out") ids.add(it.id);
+        if (st === "wont_sell" || st === "claim" || st === "expired" || st === "running_out") {
+          items.add(it.id);
+          shops.add(s.shop_id);
+        }
       }
     }
-    return ids;
+    return { items, shops };
   }, [grid]);
+  const actionItemIds = action.items;
   const shownGrid = useMemo(() => {
-    if (!grid || itemsView === "all" || actionItemIds.size === 0) return grid;
-    return { ...grid, items: grid.items.filter((it) => actionItemIds.has(it.id)) };
-  }, [grid, itemsView, actionItemIds]);
+    if (!grid || itemsView === "all" || action.items.size === 0) return grid;
+    return {
+      ...grid,
+      items: grid.items.filter((it) => action.items.has(it.id)),
+      shops: grid.shops.filter((s) => action.shops.has(s.shop_id)),
+    };
+  }, [grid, itemsView, action]);
 
   const setQuery = useCallback(
     (next: { shop?: string | null; item?: string | null }) => {
