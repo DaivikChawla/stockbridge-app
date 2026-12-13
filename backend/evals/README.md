@@ -24,7 +24,7 @@ inputs were set so that, without the agent, expired stock is about 2% of sales (
 
 ```bash
 uv run python -m evals.backtest --world calibrated --shops 200 --days 365 --seeds 6 --jobs 8   # the reported run (6 seeds)
-uv run python -m evals.backtest --world conservative --shops 200 --days 365 --seeds 2 --jobs 8   # low-expiry sensitivity
+uv run python -m evals.backtest --world conservative --shops 200 --days 365 --seeds 3 --jobs 8   # low-expiry sensitivity
 uv run python -m evals.backtest --calibration-log --jobs 4   # the no-agent runs that chose the inputs
 uv run python -m evals.report --only backtest                 # rebuild REPORT.md from the saved results
 ```

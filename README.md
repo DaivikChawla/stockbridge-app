@@ -149,8 +149,8 @@ others the rule parser worked alone, as in the app.
 Romanised Hindi and English with filler words and chatter; 8% of item words have a letter dropped. 224 are paid by
 UPI, 76 in cash. The sentences use the parsers' own names, so this measures parsing and the checksum, not
 recognition. Measured on 14 Dec (task 36) with the app's NIM model (`nvidia/nemotron-3.5-super-vl-120b-a12b`) and
-its 4 s timeout; the model answered in 1.1 s (p50) and 1.9 s (p95) from this network, none over the timeout. Full table
-in `backend/evals/results/REPORT.md`.
+its 4 s timeout, replaying the model's cached answers; on their first, uncached call the model answered in 1.1 s (p50)
+and 1.9 s (p95) from this network, none over the timeout. Full table in `backend/evals/results/REPORT.md`.
 
 | | Rule parser + checksum | The app: rules + LLM + checksum |
 |---|---|---|
@@ -162,8 +162,9 @@ in `backend/evals/results/REPORT.md`.
 | Cash sales confirmed by the owner: correct / wrong / nothing heard | 64 / 10 / 2 | 74 / 1 / 1 |
 
 English only (`--lang en`, 300 conversations, 232 by UPI, synthetic): the app saved 224 of 232 correct (one after an
-owner tap), none wrong without warning, and flagged 8 for the owner; the rule parser alone saved 210 and flagged 21.
-On this run the model answered in 1.2 s (p50) and 2.1 s (p95); none took longer than the 4 s timeout.
+owner tap), none wrong without warning, and flagged 8 for the owner; the rule parser alone saved 210, flagged 21, and got 1 wrong after an
+owner tap. On its first, uncached call the model answered in 1.2 s (p50) and 2.1 s (p95); none took longer than the 4 s
+timeout.
 
 ### Distributor backtest: 200 shops on 6 routes, 365 days, 6 seeds (synthetic simulation)
 
@@ -175,7 +176,7 @@ run alone and before the agent ran, so that expired stock is about 1.5-3% of sal
 |---|---|---|
 | Stock expired on shelves, leaving out the made-up opening stock (₹ at cost) | ₹24.9 lakh | **₹0.95 lakh, −96%** |
 | Stock expired on shelves, counting the made-up opening stock too | ₹32.5 lakh | ₹2.0 lakh, −94% |
-| Net saved after clearance discounts, leaving out the opening stock | | ₹22.2 lakh, 6.2x the ₹3.6 lakh yearly fee |
+| Net saved, shops and distributor together, after clearance discounts and before handling costs, leaving out the opening stock | | ₹22.2 lakh, 6.2x the ₹3.6 lakh yearly fee |
 | Stock-outs (shop-item-days with unmet demand) | 20,940 | 17,324 (−17%) |
 
 Synthetic simulation; how moves, owners and costs are modelled is in `backend/evals/results/REPORT.md`. It runs on its

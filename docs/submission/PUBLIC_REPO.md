@@ -190,6 +190,16 @@ BLOCK_B
 
 Block A's step 6 runs **after** the placeholders are filled in the private repo and merged, so the copy carries the real links. The public repo's own link is the one placeholder that can only be filled once it exists: fill `<PUBLIC_REPO_LINK>` in the private README and deck first with the planned URL (`https://github.com/DaivikChawla/stockbridge-tech4bharat`), since the name is fixed above.
 
+## Dry run (14 Dec, task 33p; nothing created or pushed)
+Block A with `DRY_RUN=1`, from the `p33p-public-prep` branch head, into a scratch folder outside the repo, pasted into an interactive zsh:
+- every check ok: env, key, local and credential files; media and tool folders; gitleaks 8.30 ("no leaks found"); the key patterns; email addresses; AI model version names; Homingo links; `uv sync --locked` and ruff on a copy of `backend/`;
+- the commit holds exactly the staged files, byte for byte: one commit, author and committer "Team Terra" with the GitHub noreply address, no remote;
+- 1,828 files, about 155 MB of tracked content (the deck, the design canvas export and screenshots are most of it), `.git` 134 MB;
+- 7 placeholders left, as expected before the final day: 4 in `README.md` and 3 in `docs/submission/deck/deck.html` (video, apps, code); fill both before the real run;
+- 41 review transcripts hold personal machine paths (`/Users/<name>/...`); the optional line in step 1 shortens them;
+- block B on the rehearsal stage refused ("not the commit block A approved") before calling `gh`;
+- negative tests: a planted NIM key, a Postgres URL with a password (also inside a CI file next to the allowed test URL), a Supabase secret key, a Gmail address, a model version name, `backend/.env` and `google-services.json` each stopped block A.
+
 ## After the push
 - Open the public repo signed out (a private window): the README renders, the deck PDF opens, the links work.
 - Paste its URL in field 9 of the form.
