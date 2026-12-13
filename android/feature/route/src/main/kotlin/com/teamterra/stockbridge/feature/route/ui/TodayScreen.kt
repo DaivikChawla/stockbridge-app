@@ -99,7 +99,7 @@ fun TodayContent(
                 .ledgerPaper(scroll)
                 .padding(padding)
                 .verticalScroll(scroll)
-                .padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.l, bottom = spacing.l),
+                .padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.l, bottom = spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(spacing.m)
         ) {
             Header(day, menu)

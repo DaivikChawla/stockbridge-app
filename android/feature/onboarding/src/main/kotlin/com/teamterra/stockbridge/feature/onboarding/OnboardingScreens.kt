@@ -27,10 +27,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -172,11 +175,13 @@ fun SignInScreen(
     onChangeNumber: () -> Unit,
     topLine: @Composable () -> Unit = {},
     body: String? = null,
+    demoPhone: String? = null,
     /** Back from the phone number page (the shop app's language step); null where there is nothing before it. */
     onBack: (() -> Unit)? = null
 ) {
     var phone by rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
     var code by rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    val codeFocus = remember { FocusRequester() }
     // Errors show only after a submit, and hide again while the person edits (S24 run: the owner saw "Check the
     // number" before typing anything). A full-length number that can't be Indian mobile shows at once.
     var submitted by rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
@@ -186,6 +191,9 @@ fun SignInScreen(
     val phase = ui.phase
     val codePhase = phase as? SignInPhase.EnterCode ?: (phase as? SignInPhase.Verifying)?.request
     val busy = phase is SignInPhase.Sending || phase is SignInPhase.Verifying
+    LaunchedEffect(codePhase?.phone) {
+        if (codePhase != null) runCatching { codeFocus.requestFocus() }
+    }
     // Back from the code goes to the number (nothing is saved yet); never while a code is being sent or checked.
     val back = if (codePhase != null) onChangeNumber else onBack
     BackHandler(enabled = back != null) { if (!busy) back?.invoke() }
@@ -198,6 +206,13 @@ fun SignInScreen(
                     submitted = true
                     onSend(phone)
                 }, enabled = !busy)
+                if (demoPhone != null) {
+                    QuietButton(stringResource(R.string.ob_signin_use_demo, demoPhone), {
+                        phone = demoPhone
+                        submitted = true
+                        onSend(demoPhone)
+                    }, enabled = !busy)
+                }
             } else {
                 MainButton(stringResource(R.string.ob_signin_verify), {
                     submitted = true
@@ -229,7 +244,7 @@ fun SignInScreen(
             )
         } else {
             PageTitle(stringResource(R.string.ob_signin_code_title))
-            PageBody(stringResource(R.string.ob_signin_code_sent, codePhase.phone))
+            PageBody(stringResource(R.string.ob_signin_code_sent, formatIndianPhone(codePhase.phone)))
             if (codePhase.simulated) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -255,11 +270,22 @@ fun SignInScreen(
                 isError = shownError == SignInError.Code,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
                 textStyle = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.fillMaxWidth().testTag("code")
+                modifier = Modifier.fillMaxWidth().focusRequester(codeFocus).testTag("code")
             )
         }
         if (busy) LoadingState()
         (shownError ?: SignInError.Phone.takeIf { phoneLooksWrong && codePhase == null })?.let { ErrorLine(stringResource(it.message())) }
+    }
+}
+
+private fun formatIndianPhone(phone: String): String {
+    val digits = phone.filter { it.isDigit() }
+    return if (digits.length == 12 && digits.startsWith("91")) {
+        "+91 ${digits.substring(2, 7)} ${digits.substring(7)}"
+    } else if (digits.length == 10) {
+        "+91 ${digits.substring(0, 5)} ${digits.substring(5)}"
+    } else {
+        phone
     }
 }
 

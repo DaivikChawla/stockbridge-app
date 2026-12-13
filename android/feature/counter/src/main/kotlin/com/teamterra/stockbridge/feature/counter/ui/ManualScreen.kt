@@ -8,8 +8,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -224,11 +226,13 @@ private fun ItemTile(ui: ManualUi, itemId: String, actions: ManualActions, modif
     val item = ui.catalogue[itemId]
     val name = item?.name ?: itemId
     val desc = stringResource(R.string.manual_tile_desc, name, item?.pack.orEmpty(), count)
+    val shape = animatedSelectionShape(selected, tileMin())
     Column(
         modifier
             .heightIn(min = tileMin())
-            .clip(animatedSelectionShape(selected, tileMin()))
-            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clip(shape)
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else StockbridgeTheme.colors.card)
+            .border(BorderStroke(LedgerMargin.hairline, StockbridgeTheme.colors.rule), shape)
             .combinedClickable(
                 onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -320,11 +324,13 @@ private fun SayTile(ui: ManualUi, actions: ManualActions, modifier: Modifier) {
 @Composable
 private fun MoreTile(modifier: Modifier, onClick: () -> Unit) {
     val spacing = StockbridgeTheme.spacing
+    val moreShape = animatedSelectionShape(false, tileMin())
     Column(
         modifier
             .heightIn(min = tileMin())
-            .clip(animatedSelectionShape(false, tileMin()))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .clip(moreShape)
+            .background(StockbridgeTheme.colors.card)
+            .border(BorderStroke(LedgerMargin.hairline, StockbridgeTheme.colors.rule), moreShape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(spacing.s)
             .testTag("all-items"),
@@ -860,6 +866,6 @@ private const val BACK = "back"
 private val KEYS = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", BACK)
 private const val SHEET_FRACTION = 0.6f
 
-/** A tile is tall enough for two lines of name, the pack and the price at 1x font. */
+/** A tile is tall enough for two lines of name, the pack and the price at 1x font; larger fonts grow it. */
 @Composable
 private fun tileMin() = with(StockbridgeTheme.spacing) { xxxl + xxl + s }

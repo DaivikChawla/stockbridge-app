@@ -1,5 +1,6 @@
 package com.teamterra.stockbridge.feature.stock.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -57,6 +60,7 @@ import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
 import com.teamterra.stockbridge.core.designsystem.component.paperSegmentColors
 import com.teamterra.stockbridge.core.designsystem.component.tabContent
+import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeShapeTokens
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.model.api.StockItemOut
@@ -114,7 +118,7 @@ fun StockContent(
                 val list = rememberLazyListState()
                 LazyColumn(Modifier.fillMaxSize().ledgerPaper(list).tabContent(), state = list) {
                     if (ui.state.stale) item { SavedCopy(ui.state.savedAt, onRetry) }
-                    ui.needsYou?.let { n -> item { NeedsYou(n, openOffer) } }
+                    ui.needsYou?.let { n -> item { NeedsYou(n, ui.waitingGiveCount, openOffer) } }
                     item { Filters(ui.filter, onFilter) }
                     item { ListHeader() }
                     val rows = ui.items
@@ -186,13 +190,16 @@ private fun SavedCopy(savedAt: Long?, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun NeedsYou(item: StockItemOut, openOffer: (String) -> Unit) {
+private fun NeedsYou(item: StockItemOut, giveCount: Int, openOffer: (String) -> Unit) {
     val spacing = StockbridgeTheme.spacing
     val title =
-        if (item.onShelf == 0) {
-            stringResource(R.string.stock_needs_sold_out, item.name)
-        } else {
-            stringResource(R.string.stock_needs_at_risk, item.name)
+        when {
+            giveCount > 1 && item.waitingRequestKind == "give" ->
+                pluralStringResource(R.plurals.stock_needs_multi_offers, giveCount, giveCount)
+
+            item.onShelf == 0 -> stringResource(R.string.stock_needs_sold_out, item.name)
+
+            else -> stringResource(R.string.stock_needs_at_risk, item.name)
         }
     val body =
         if (item.waitingRequestKind == "take") {
@@ -261,54 +268,74 @@ fun StockRow(item: StockItemOut, openItem: (String) -> Unit, modifier: Modifier 
     val status = statusLine(item)
     val open = stringResource(R.string.stock_open_item, item.name)
     val label = stringResource(R.string.stock_row_label, "${item.name} ${item.pack}", item.onShelf, status)
-    Column(
-        modifier
+    Surface(
+        color = StockbridgeTheme.colors.card,
+        contentColor = StockbridgeTheme.colors.ink,
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = spacing.touchTarget)
             .clickable(onClickLabel = open, role = Role.Button) { openItem(item.itemId) }
             .clearAndSetSemantics { contentDescription = label }
-            .padding(start = spacing.s, end = spacing.gutter, top = spacing.m)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(spacing.xxxl), contentAlignment = Alignment.Center) {
-                packPhoto(item.itemId)?.let {
-                    Image(
-                        painterResource(it),
-                        contentDescription = null,
-                        modifier = Modifier.size(spacing.xxxl)
-                    )
-                }
-            }
-            Spacer(Modifier.width(spacing.m))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                Text(
-                    stringResource(R.string.stock_item_name_pack, item.name, item.pack).trim(),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (fate != null && key != null && item.onShelf > 0) {
-                        FateTag(fate)
-                        Spacer(Modifier.width(spacing.s))
-                        Text(stringResource(R.string.stock_by_date, shortDate(key.expiryOn)), style = MaterialTheme.typography.bodyMedium)
+        Column(Modifier.padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.m)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(spacing.xxxl)
+                        .clip(StockbridgeShapeTokens.chip)
+                        .background(StockbridgeTheme.colors.paper),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val photo = packPhoto(item.itemId)
+                    if (photo != null) {
+                        Image(
+                            painterResource(photo),
+                            contentDescription = null,
+                            modifier = Modifier.size(spacing.xxxl)
+                        )
                     } else {
-                        Text(status, style = MaterialTheme.typography.bodyMedium)
+                        Icon(
+                            painterResource(DsR.drawable.sb_ic_inventory_2),
+                            contentDescription = null,
+                            tint = StockbridgeTheme.colors.inkSoft,
+                            modifier = Modifier.size(spacing.l)
+                        )
                     }
                 }
-                CoverBar(item, fate)
+                Spacer(Modifier.width(spacing.m))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    Text(
+                        stringResource(R.string.stock_item_name_pack, item.name, item.pack).trim(),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (fate != null && key != null && item.onShelf > 0) {
+                            FateTag(fate)
+                            Spacer(Modifier.width(spacing.s))
+                            Text(
+                                stringResource(R.string.stock_by_date, shortDate(key.expiryOn)),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        } else {
+                            Text(status, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    CoverBar(item, fate)
+                }
+                Spacer(Modifier.width(spacing.m))
+                Text(
+                    item.onShelf.toString(),
+                    style = MaterialTheme.typography.headlineMediumEmphasized.tabularFigures(),
+                    textAlign = TextAlign.End
+                )
             }
-            Spacer(Modifier.width(spacing.m))
-            Text(
-                item.onShelf.toString(),
-                style = MaterialTheme.typography.headlineMediumEmphasized.tabularFigures(),
-                textAlign = TextAlign.End
-            )
+            HorizontalDivider(color = StockbridgeTheme.colors.rule, modifier = Modifier.padding(top = spacing.m))
         }
-        HorizontalDivider(color = StockbridgeTheme.colors.rule, modifier = Modifier.padding(top = spacing.m))
     }
 }
 
-/** Days of cover: a thin ruled bar and the same thing in words, never colour alone. */
+/** Days of cover: a fixed-width ruled bar and the same thing in words, never colour alone. */
 @Composable
 private fun CoverBar(item: StockItemOut, fate: Fate?) {
     val days = StockRules.coverDays(item) ?: return
@@ -324,7 +351,7 @@ private fun CoverBar(item: StockItemOut, fate: Fate?) {
             null -> colors.ink
         }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f).height(spacing.xs).clip(MaterialTheme.shapes.extraSmall).background(colors.rule)) {
+        Box(Modifier.width(spacing.xxxl * 2).height(spacing.xs).clip(MaterialTheme.shapes.extraSmall).background(colors.rule)) {
             Box(Modifier.fillMaxWidth(StockRules.coverFraction(item)).height(spacing.xs).background(fill))
         }
         Spacer(Modifier.width(spacing.s))

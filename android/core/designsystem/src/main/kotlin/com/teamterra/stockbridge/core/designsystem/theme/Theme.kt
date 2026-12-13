@@ -2,6 +2,7 @@
 package com.teamterra.stockbridge.core.designsystem.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -21,12 +22,14 @@ fun StockbridgeTheme(
     val language = LocalConfiguration.current.locales[0].language
     val typography =
         if (language in IndicLanguages) stockbridgeIndicTypography() else stockbridgeTypography()
+    val scheme = if (darkTheme) StockbridgeDarkColorScheme else StockbridgeLightColorScheme
     CompositionLocalProvider(
         LocalStockbridgeColors provides if (darkTheme) StockbridgeDarkColors else StockbridgeLightColors,
         LocalStockbridgeSpacing provides StockbridgeSpacing(),
+        LocalContentColor provides scheme.onBackground,
     ) {
         MaterialExpressiveTheme(
-            colorScheme = if (darkTheme) StockbridgeDarkColorScheme else StockbridgeLightColorScheme,
+            colorScheme = scheme,
             motionScheme = StockbridgeMotionScheme,
             shapes = StockbridgeShapes,
             typography = typography,

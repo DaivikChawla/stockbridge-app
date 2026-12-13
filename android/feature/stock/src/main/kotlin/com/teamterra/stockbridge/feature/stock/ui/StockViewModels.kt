@@ -33,6 +33,9 @@ data class StockUi(val state: StockState = StockState(), val filter: StockFilter
 
     val needsYou: StockItemOut? get() = state.stock?.items?.let(StockRules::needsYou)
 
+    /** Items with a waiting offer to give stock away: the banner's "N items won't sell in time" (only gives; a take or a van-day question is not one). */
+    val waitingGiveCount: Int get() = state.stock?.items?.count { it.waitingRequestId != null && it.waitingRequestKind == "give" } ?: 0
+
     val synthetic: Boolean get() = state.stock?.synthetic == true
 }
 

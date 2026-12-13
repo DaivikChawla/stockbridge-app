@@ -34,7 +34,17 @@ export function useStampWord() {
  * it in place. No tag under it: a demo answer is labelled on the "Approved to move" total, the log and the drafts
  * (ADR-042).
  */
-export function RubberStamp({ stamp, size = "md", className }: { stamp: Stamp; size?: "sm" | "md"; className?: string }) {
+export function RubberStamp({
+  stamp,
+  size = "md",
+  flat = false,
+  className,
+}: {
+  stamp: Stamp;
+  size?: "sm" | "md";
+  flat?: boolean;
+  className?: string;
+}) {
   const word = useStampWord()(stamp);
   const reduce = useReducedMotion();
   const [scope, animate] = useAnimate<HTMLSpanElement>();
@@ -58,7 +68,7 @@ export function RubberStamp({ stamp, size = "md", className }: { stamp: Stamp; s
         ref={scope}
         role="img"
         aria-label={word}
-        style={{ rotate: `${paper.stamp.rotateDeg}deg` }}
+        style={flat ? undefined : { rotate: `${paper.stamp.rotateDeg}deg` }}
         className={cn(
           "inline-flex items-center rounded-badge border-2 font-wide leading-none font-extrabold whitespace-nowrap uppercase",
           size === "sm" ? "px-2 py-1 text-title-small" : "px-3 py-1.5 text-title-large",

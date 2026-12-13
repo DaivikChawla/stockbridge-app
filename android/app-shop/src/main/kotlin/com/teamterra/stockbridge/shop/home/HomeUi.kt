@@ -10,7 +10,7 @@ import com.teamterra.stockbridge.feature.requests.ui.InboxUi
 enum class CardLoad { Loading, Ready, Failed }
 
 /** The offers card: how many stock offers wait for the owner's answer. */
-data class HomeOffers(val load: CardLoad = CardLoad.Loading, val waiting: Int = 0)
+data class HomeOffers(val load: CardLoad = CardLoad.Loading, val waiting: Int = 0, val answered: Int = 0)
 
 /**
  * The bills card: today's settled bills and their total (the same numbers as the Bills tab), how many need the
@@ -36,7 +36,7 @@ object HomeCards {
                 inbox.load == InboxLoad.Failed && inbox.offers.isEmpty() -> CardLoad.Failed
                 else -> CardLoad.Ready
             }
-        return HomeOffers(load, inbox.waiting.size)
+        return HomeOffers(load, inbox.waiting.size, inbox.answered)
     }
 
     fun bills(ui: BillsUi): HomeBills {

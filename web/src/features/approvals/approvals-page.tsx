@@ -57,17 +57,21 @@ export function ApprovalsPage() {
           <ErrorState onRetry={() => void Promise.all([a.retry(), names.retry()])} />
         </Panel>
       ) : a.cycles.isPending || (!!a.latest && !cycle) || !names.ready ? (
-        <Skeleton className="h-96 w-full rounded-card" />
+        <Panel className="p-5">
+          <Skeleton className="h-96 w-full" />
+        </Panel>
       ) : rows.length === 0 ? (
         <Panel>
           <EmptyState icon={ClipboardCheck} title={t("empty")} />
         </Panel>
       ) : (
         <>
-          <p role="status" className="text-title-medium text-on-surface">
-            {t("summary", { asked: asked.length, answered, waiting })}
-          </p>
-          {anyWhatsapp ? <p className="text-body-medium text-on-surface-variant md:hidden">{t("whatsappNote")}</p> : null}
+          <Panel className="px-5 py-3">
+            <p role="status" className="text-title-medium text-on-surface">
+              {t("summary", { asked: asked.length, answered, waiting })}
+            </p>
+            {anyWhatsapp ? <p className="mt-1 text-body-medium text-on-surface-variant md:hidden">{t("whatsappNote")}</p> : null}
+          </Panel>
           <PhoneList
             rounds={rounds}
             rows={rows}
@@ -139,7 +143,7 @@ function Row({
         {r.asked ? (
           <span className="flex flex-wrap items-center gap-2 text-body-large text-on-surface">
             <Smartphone aria-hidden className="size-4" />
-            {t("channelApp")}
+            {r.stamp.simulated ? t("channelAppDemo") : t("channelApp")}
             {r.whatsapp ? (
               <span className="inline-flex items-center gap-1">
                 <MessageCircle aria-hidden className="size-4" />
@@ -162,7 +166,7 @@ function Row({
         )}
       </td>
       <td className="px-3 py-3 text-center">
-        <RubberStamp stamp={r.stamp} size="sm" />
+        <RubberStamp stamp={r.stamp} size="sm" flat />
       </td>
       <td className="px-5 py-4 text-body-medium text-on-surface-variant tabular-figures">
         <time dateTime={r.askedAt}>{clock(r.askedAt, locale)}</time>
@@ -210,7 +214,11 @@ function PhoneList({
                       {r.kind === "give" ? t("give", { qty: r.qty, item: itemOf(r) }) : t("take", { qty: r.qty, item: itemOf(r) })}
                     </p>
                     <p className="flex flex-wrap items-center gap-x-1 text-body-small text-on-surface-variant tabular-figures">
-                      {r.asked ? (r.whatsapp ? `${t("channelApp")}, ${t("channelWhatsapp")}` : t("channelApp")) : t("notAsked")}
+                      {r.asked
+                        ? r.whatsapp
+                          ? `${t(r.stamp.simulated ? "channelAppDemo" : "channelApp")}, ${t("channelWhatsapp")}`
+                          : t(r.stamp.simulated ? "channelAppDemo" : "channelApp")
+                        : t("notAsked")}
                       {r.reminders > 0 ? (
                         <span className="inline-flex items-center gap-1">
                           {" · "}
@@ -223,7 +231,7 @@ function PhoneList({
                       {r.answeredAt ? `, ${clock(r.answeredAt, locale)}` : ""}
                     </p>
                   </div>
-                  <RubberStamp stamp={r.stamp} size="sm" />
+                  <RubberStamp stamp={r.stamp} size="sm" flat />
                 </li>
               ))}
           </ul>

@@ -136,7 +136,7 @@
   --sb-surface: #1E2230;
   --sb-on-surface: #F7F3EA;
   --sb-surface-variant: #3A4157;
-  --sb-on-surface-variant: #B4B8C6;
+  --sb-on-surface-variant: #C0C5D4;
   --sb-surface-tint: #F7F3EA;
   --sb-surface-dim: #1E2230;
   --sb-surface-bright: #3A4157;
@@ -182,7 +182,7 @@
   --sb-kraft: #E6D3B3;
   --sb-kraft-score: #B99B6B;
   --sb-ink: #F7F3EA;
-  --sb-ink-soft: #B4B8C6;
+  --sb-ink-soft: #C0C5D4;
   --sb-rule: #3A4157;
   --sb-munim: #F08A6C;
   --sb-stamp: #6CC69A;
@@ -229,7 +229,7 @@
     --sb-surface: #1E2230;
     --sb-on-surface: #F7F3EA;
     --sb-surface-variant: #3A4157;
-    --sb-on-surface-variant: #B4B8C6;
+    --sb-on-surface-variant: #C0C5D4;
     --sb-surface-tint: #F7F3EA;
     --sb-surface-dim: #1E2230;
     --sb-surface-bright: #3A4157;
@@ -275,7 +275,7 @@
     --sb-kraft: #E6D3B3;
     --sb-kraft-score: #B99B6B;
     --sb-ink: #F7F3EA;
-    --sb-ink-soft: #B4B8C6;
+    --sb-ink-soft: #C0C5D4;
     --sb-rule: #3A4157;
     --sb-munim: #F08A6C;
     --sb-stamp: #6CC69A;
@@ -595,7 +595,7 @@
 .text-headline-large,
 .text-headline-medium,
 .text-headline-small {
-  font-stretch: 125%;
+  font-stretch: 112%;
 }
 
 /* Money and counts. */
@@ -605,7 +605,7 @@
 
 /* Anek widths: wide for headlines and big numbers, condensed for lot codes. */
 @utility font-wide {
-  font-stretch: 125%;
+  font-stretch: 112%;
 }
 @utility font-condensed {
   font-stretch: 75%;

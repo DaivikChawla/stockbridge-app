@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -146,7 +147,24 @@ fun InboxScreen(
 
                 inbox.waiting.isEmpty() && inbox.answeredHere.isEmpty() ->
                     item("empty") {
-                        EmptyState(stringResource(R.string.requests_empty_title), stringResource(R.string.requests_empty_body))
+                        val answeredCount = inbox.answered
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+                            EmptyState(
+                                stringResource(R.string.requests_empty_title),
+                                if (answeredCount > 0) {
+                                    pluralStringResource(R.plurals.requests_answered_count, answeredCount, answeredCount)
+                                } else {
+                                    stringResource(R.string.requests_empty_body)
+                                }
+                            )
+                            if (answeredCount > 0) {
+                                StockbridgeButton(
+                                    stringResource(R.string.requests_view_recent),
+                                    openHistory,
+                                    kind = ButtonKind.Outlined
+                                )
+                            }
+                        }
                     }
             }
             if (inbox.load == InboxLoad.Failed && inbox.offers.isNotEmpty()) {

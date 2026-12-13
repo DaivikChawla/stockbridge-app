@@ -82,7 +82,12 @@ function PolicyView() {
         <ErrorState onRetry={() => void d.refetch()} />
       </Panel>
     );
-  if (d.isPending) return <Skeleton className="h-96 w-full rounded-card" />;
+  if (d.isPending)
+    return (
+      <Panel className="p-5">
+        <Skeleton className="h-96 w-full" />
+      </Panel>
+    );
   const policy = d.data.policy;
   return (
     <Panel aria-labelledby="policy-title">
@@ -136,7 +141,11 @@ function ConsentView({ routeId }: { routeId: string | null }) {
       </Panel>
     );
   if (shops.isPending || (ids.length > 0 && consents.isPending))
-    return <Skeleton className="h-96 w-full rounded-card" />;
+    return (
+      <Panel className="p-5">
+        <Skeleton className="h-96 w-full" />
+      </Panel>
+    );
   if (ids.length === 0)
     return (
       <Panel>
@@ -216,7 +225,12 @@ function PeopleView() {
         <ErrorState onRetry={() => void users.refetch()} />
       </Panel>
     );
-  if (users.isPending) return <Skeleton className="h-96 w-full rounded-card" />;
+  if (users.isPending)
+    return (
+      <Panel className="p-5">
+        <Skeleton className="h-96 w-full" />
+      </Panel>
+    );
   const list = [...users.data].sort(
     (x, y) => ROLES.indexOf(x.role) - ROLES.indexOf(y.role) || x.name.localeCompare(y.name),
   );
