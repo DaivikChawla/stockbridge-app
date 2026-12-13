@@ -197,32 +197,29 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
     <div style="flex:1.05">
       <h2>Test 1: reading the bill</h2>
       <p style="font-size:22px; margin-top:6px">We wrote 300 pretend counter conversations (224 paid by UPI) and ran them through the app. Below: bills saved with the wrong items and no warning to the owner. <span class="tag t-syn">Synthetic</span></p>
-      <div style="margin-top:20px">
-        <p style="font-size:22px">Simple rules, first guess</p>
-        <div style="display:flex; align-items:center; gap:16px"><div class="bar" style="width:318px; background:var(--red)"></div><span class="mid" style="font-size:44px">53</span></div>
-        <p style="font-size:22px; margin-top:8px">Simple rules, checked against the UPI amount</p>
-        <div style="display:flex; align-items:center; gap:16px"><div class="bar" style="width:8px; background:var(--green)"></div><span class="mid" style="font-size:44px">1</span></div>
-        <p style="font-size:22px; margin-top:20px">AI language model, first guess</p>
-        <div style="display:flex; align-items:center; gap:16px"><div class="bar" style="width:606px; background:var(--red)"></div><span class="mid" style="font-size:44px">101</span></div>
-        <p style="font-size:22px; margin-top:8px">AI language model, checked against the UPI amount</p>
-        <div style="display:flex; align-items:center; gap:16px"><div class="bar" style="width:12px; background:var(--green)"></div><span class="mid" style="font-size:44px">2</span></div>
+      <div style="margin-top:24px">
+        <p style="font-size:24px">Reading the words only</p>
+        <div style="display:flex; align-items:center; gap:16px"><div class="bar" style="width:306px; background:var(--red)"></div><span class="mid" style="font-size:48px">51</span></div>
+        <p style="font-size:24px; margin-top:14px">Words checked against the UPI amount</p>
+        <div style="display:flex; align-items:center; gap:16px"><div class="bar" style="width:6px; background:var(--green)"></div><span class="mid" style="font-size:48px">0</span></div>
       </div>
-      <p class="hand" style="margin-top:22px; font-size:36px">Checking the UPI amount catches almost every wrong bill.</p>
+      <div class="big" style="margin-top:36px; font-size:64px; color:var(--green)">207 of 224</div>
+      <p style="margin-top:6px">UPI bills saved correctly on their own, with no tap.</p>
+      <p class="hand" style="margin-top:22px; font-size:36px">The UPI check stopped every wrong bill.</p>
     </div>
     <div style="flex:1">
       <div class="card">
       <table class="ledger">
         <tr><th>Other tests</th><th style="text-align:right">Result</th></tr>
-        <tr><td><b>Does the agent cut waste?</b> Stock that expired in 90 days on a pretend 40-shop route, without and with the agent (5 runs) <span class="tag t-syn">Synthetic</span></td><td class="num">&#8377;3,247 to &#8377;116<br><span style="color:var(--green)">&minus;96%</span></td></tr>
+        <tr><td><b>Does the agent cut waste?</b> A pretend distributor with 200 shops, over a full year (6 runs): stock expired a year, without and with the agent <span class="tag t-syn">Synthetic</span></td><td class="num">&#8377;24.9 lakh to<br>&#8377;0.95 lakh<br><span style="color:var(--green)">&minus;96%</span></td></tr>
         <tr><td><b>Orders typed as text:</b> 30 the team wrote, bills saved wrong without warning</td><td class="num">0 of 30</td></tr>
-        <tr><td><b>No tap needed:</b> correct bills saved on their own, simple rules <span class="tag t-syn">Synthetic</span></td><td class="num">203 of 224</td></tr>
-        <tr><td><b>No tap needed:</b> the same, AI language model <span class="tag t-syn">Synthetic</span></td><td class="num">141 of 224</td></tr>
+        <tr><td><b>Fewer empty shelves:</b> days a shop ran out of an item, same pretend distributor <span class="tag t-syn">Synthetic</span></td><td class="num">&minus;17%</td></tr>
         <tr><td><b>Speed:</b> time to plan a route, 40 runs: 95% within / slowest <span class="tag t-ind">Local laptop</span></td><td class="num">4 ms / 46 ms</td></tr>
       </table>
       </div>
     </div>
   </div>
-  <p class="src">backend/evals/results/REPORT.md, made by one command (uv run python -m evals.report): 224 UPI and 76 cash conversations, seed 7; the 90-day test uses 5 random seeds with simulated owners. docs/PERF.md: Apple M2 laptop, database on the same machine, demo data, no network. All tests run on synthetic data.</p>
+  <p class="src">backend/evals/results/REPORT.md, made by one command (uv run python -m evals.report): 224 UPI and 76 cash conversations, seed 7; the distributor test runs 200 shops on 6 routes for 365 days, 6 random seeds, simulated owners, with expiry set to about 1.5&ndash;3% of sales as in industry estimates. docs/PERF.md: Apple M2 laptop, database on the same machine, demo data, no network. All tests run on synthetic data.</p>
 </section>
 
 <!-- 7 · Architecture -->
@@ -257,7 +254,7 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
   <div class="row" style="margin-top:40px; gap:72px">
     <div style="flex:1">
       <div class="card" style="padding:18px 26px"><h2>The UPI payment checks the bill <span class="muted" style="font-size:20px; font-weight:400">(slide 3)</span></h2>
-      <p style="margin-top:6px">The items heard must add up to the amount paid. One match: saved. Two: one tap. None: the owner checks. Saved wrong without warning: 1 or 2 of 224 test bills.</p></div>
+      <p style="margin-top:6px">The items heard must add up to the amount paid. One match: saved. Two: one tap. None: the owner checks. Saved wrong without warning: 0 of 224 test bills.</p></div>
       <div class="card" style="padding:18px 26px; margin-top:18px"><h2>Expiry dates and sales, together</h2>
       <p style="margin-top:6px">The distributor&rsquo;s expiry dates joined to what each shop really sells, so the agent sees weeks ahead which stock will be left over.</p></div>
       <div class="card" style="padding:18px 26px; margin-top:18px"><h2>It says no when it should <span class="muted" style="font-size:20px; font-weight:400">(slide 4)</span></h2>
@@ -330,7 +327,7 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
       <table class="ledger">
         <tr><th>Distributor</th><th style="text-align:right">Our fee a year</th><th style="text-align:right">Lost to expiry today, a year</th></tr>
         <tr><td>&#8377;15 Cr sales a year, 200 shops</td><td class="num">&#8377;3.6 lakh</td><td class="num">&#8377;22&ndash;45 lakh</td></tr>
-        <tr><td colspan="3" style="color:var(--green)">Worth it: saving just 8&ndash;16% of that loss pays the whole fee.</td></tr>
+        <tr><td colspan="3" style="color:var(--green)">Worth it: saving just 8&ndash;16% of that loss pays the whole fee. In our simulation of this distributor, Stockbridge saved about &#8377;22 lakh a year, 6 times the fee. <span class="tag t-syn">Synthetic</span></td></tr>
       </table>
       </div>
       <p style="margin-top:20px">We start with distributors selling over &#8377;10 Cr a year, where the saving is largest. Smaller distributors can pay a share of the stock actually moved instead of a flat fee.</p>
