@@ -1,0 +1,87 @@
+{
+  "n": 300,
+  "seed": 7,
+  "parser": "combined",
+  "lang": "en",
+  "upi_sales": 232,
+  "cash_sales": 68,
+  "auto_saved_correct": 223,
+  "saved_after_one_tap": 1,
+  "saved_silently_wrong": 0,
+  "saved_wrong_after_tap": 0,
+  "flagged_for_owner": 8,
+  "cash_nothing_heard": 0,
+  "cash_confirmed_correct": 68,
+  "cash_confirmed_wrong": 0,
+  "item_precision": 1.0,
+  "item_recall": 0.969,
+  "item_f1": 0.984,
+  "baseline_no_checksum_wrong_bills_upi": 60,
+  "model_did_not_answer": 0,
+  "lines_decided_by_model": 18,
+  "examples": [
+    {
+      "heard": "can I get ₹10 Surf Excel one, is it fresh, 4 Colgate for me",
+      "paid": 230,
+      "status": "match",
+      "taps": 0,
+      "correct": true
+    },
+    {
+      "heard": "hi, a packet of Cogate, how much is it",
+      "paid": 55,
+      "status": "match",
+      "taps": 0,
+      "correct": true
+    },
+    {
+      "heard": "I'd like a Magie, five packets of Dettol, that's too much, 50 rupee parleg times five that's all",
+      "paid": 489,
+      "status": "match",
+      "taps": 0,
+      "correct": true
+    },
+    {
+      "heard": "I'd like three Good Day biscuit, Tata Salt times 5, 5 Surf thanks",
+      "paid": null,
+      "status": "cash_confirm",
+      "taps": 2,
+      "correct": true
+    },
+    {
+      "heard": "I want to buy 2 Maggi please",
+      "paid": 28,
+      "status": "match",
+      "taps": 0,
+      "correct": true
+    },
+    {
+      "heard": "hi, three Horlicks and Lays chips times 2 please",
+      "paid": 770,
+      "status": "match",
+      "taps": 0,
+      "correct": true
+    },
+    {
+      "heard": "I'd like a packet of salt and 10 rupee Surf",
+      "paid": null,
+      "status": "cash_confirm",
+      "taps": 0,
+      "correct": true
+    },
+    {
+      "heard": "I'd like Rs 20 Good Day biscut, three packets",
+      "paid": null,
+      "status": "cash_confirm",
+      "taps": 0,
+      "correct": true
+    }
+  ],
+  "llm_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "llm_answers": 300,
+  "llm_latency_ms_p50": 1152.9,
+  "llm_latency_ms_p95": 2083.0,
+  "llm_over_production_timeout": 0,
+  "llm_live_calls_this_run": 0,
+  "measured_at": "2026-12-13T19:27:21+00:00"
+}

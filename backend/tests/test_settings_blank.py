@@ -8,7 +8,7 @@ def test_blank_typed_settings_take_their_defaults(monkeypatch) -> None:
     s = Settings(_env_file=None)
     assert s.demo_mode is False and s.demo_reset_enabled is False
     assert s.demo_otp == "123456"
-    assert s.llm_timeout_s == 2.0
+    assert s.llm_timeout_s == 4.0
     assert s.stockbridge_model and s.tts_cache_dir
 
 

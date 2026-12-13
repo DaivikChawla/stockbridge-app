@@ -15,9 +15,9 @@ the matched words (at most 60 characters, long digit runs removed), never the wh
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-from capture.catalogue import SEED, Catalogue, tokens
+from capture.catalogue import SEED, Catalogue, stem, tokens
 from speech import llm
 
 MAX_QTY = 50
@@ -58,6 +58,8 @@ for _n in range(1, MAX_QTY + 1):
 CANCEL_PHRASES = {
     "rehne do", "rahne do", "nahi chahiye", "nahin chahiye", "cancel", "hata do", "hatao", "mat do", "chhod do",
     "रहने दो", "नहीं चाहिए", "हटा दो", "मत दो", "छोड़ दो",
+    # English (task 36)
+    "leave it", "dont want", "don't want", "dont need", "don't need", "not needed", "remove it", "remove that",
 }
 _CANCEL = {" ".join(tokens(p)) for p in CANCEL_PHRASES}
 _CANCEL_MAX = max(len(p.split()) for p in _CANCEL)
@@ -65,10 +67,49 @@ _DIGITS = re.compile(r"\d{4,}")
 # A cancel phrase takes back the last item only when at most this many words came between them ("ek lays, nahi
 # rehne do"); further away it may be about an item the rules did not hear, so they take back nothing.
 _CANCEL_GAP = 3
-_QTY_GAP = 2  # a number binds to the item at most this many words after it for sure
-# Said right after a number, these make it a price ("bees rupaye ka", "das wala"), not a quantity.
+# Said right after a number, these make it a price ("bees rupaye ka", "das wala", "ten rupees"), not a quantity.
 PRICE_MARKERS = {"rupaye", "rupay", "rupee", "rupees", "rupiya", "rs", "ka", "ki", "wala", "waala", "wali", "waali",
                  "₹", "रुपये", "रुपए", "का", "की", "वाला", "वाली"}
+# Said right before a number, these make it a price ("Rs 10 Lays", "₹ 20 Good Day").
+PRICE_BEFORE = {"rs", "₹", "inr"}
+# One token that is a price: "₹20", "rs10", "10rs", "20rupees". "20/-" is read as "₹20" before the words are split.
+_PRICE_TOKEN = re.compile(r"^(?:₹|rs|inr)(\d{1,4})$|^(\d{1,4})(?:₹|rs|rupees?)$")
+_SLASH_DASH = re.compile(r"(\d{1,4})\s*/-")
+_RS_DOT = re.compile(r"\b(rs|inr)\.", re.IGNORECASE)  # "Rs. 20": the dot is not the end of a clause
+_CLAUSE = re.compile(r"[,;:?!।|]+|\.(?!\d)")  # where a speech engine's punctuation ends a clause
+SEP = "<,>"  # a clause break as a token: a count before it is the previous item's ("Bournvita 2, Lays")
+# Words that may stand between a count and its item ("two packets of Lays", "do bade packet maggi"), or follow a
+# count said after the item ("Lays, five packets").
+UNITS = {"packet", "packets", "pack", "packs", "pkt", "pkts", "paket", "piece", "pieces", "pc", "pcs", "bottle",
+         "bottles", "bar", "bars", "box", "boxes", "sachet", "sachets", "pouch", "pouches", "tube", "tubes", "tin",
+         "tins", "can", "cans", "jar", "jars", "kilo", "kilos", "kg", "kgs", "litre", "litres", "liter", "liters",
+         "ltr", "dabba", "dabbe", "पैकेट", "डिब्बा"}
+FILLERS = UNITS | {"of", "the", "small", "big", "large", "bade", "bada", "badi", "chhota", "chhote", "chhoti", "more",
+                   "extra", "wala", "wale", "wali", "waale", "ke", "ka", "ki", "के", "का", "की", "वाला", "वाले", SEP}
+# What a product is, said after its name ("Good Day biscuit 4", "Dettol soap, two"): passed over before a count.
+GENERIC = {"biscuit", "biscuits", "noodle", "noodles", "chip", "chips", "soap", "soaps", "paste", "chocolate",
+           "chocolates", "powder", "drink", "drinks", "water", "packet", "packets", "pack"}
+# After a count said after the item: these end it ("Maggi two and Lays three", "Lays five please").
+JOINERS = {"and", "aur", "plus", "also", "then", "fir", "phir", "please", "pls", "only", "bas", "ji", "with", "और", SEP}
+# Said between an item and its count: "Parle-G times three", "Maggi x 3".
+TIMES = {"times", "x", "into", "multiplied", "by"}
+# Counts said as phrases. "a"/"an" are 1 too, except before these ("a few", "a lot").
+_COUNT_PHRASES = sorted([(("half", "a", "dozen"), 6), (("half", "dozen"), 6), (("a", "couple", "of"), 2),
+                         (("couple", "of"), 2), (("a", "couple"), 2), (("a", "pair", "of"), 2), (("pair", "of"), 2),
+                         (("a", "dozen"), 12), (("one", "dozen"), 12), (("dozen",), 12)], key=lambda p: -len(p[0]))
+_NOT_ARTICLE = {"few", "lot", "little", "bit", "while", "minute", "second", "moment"}
+# How English speech engines write some brand names (heard on the S24): matched as the brand.
+SOUNDS_LIKE = {"parley": "parle", "parlay": "parle", "parly": "parle", "magi": "maggi", "maggy": "maggi",
+               "kurkurey": "kurkure", "horlick": "horlicks"}
+# Hindi "do" is also "give", and English "do" a verb: never a count before these ("do you have", "do I"), nor after
+# an item ("maggi do" = give a Maggi).
+_DO = {"do", "dou", "दो"}
+_NOT_A_NAME = {"second", "seconds", "sec", "minute", "one", "it", "that", "this", "them", "item", "items", "thing",
+               "things", "saman", "cheez", "wo", "woh", "ye", "yeh", "packet", "packets", "pack", "packs", "of", "the"}
+SIZES = {"chhota", "chhote", "chhoti", "bada", "bade", "badi", "small", "big", "large", "family"}
+_A_MOMENT = {"second", "seconds", "sec", "secs", "minute", "minutes", "min", "moment", "mint"}
+_GIVE = {"de", "dila", "dilwa", "rakh", "bata", "kar", "nikal", "dikha", "pakda", "bhej"}
+_NOT_AFTER_DO = {"you", "u", "we", "i", "they", "it", "not", "have", "get", "this", "that", "me", "us", "one"}
 
 
 @dataclass
@@ -78,6 +119,9 @@ class Line:
     heard: str = ""
     source: str = "rules"  # which parser decided the line: "rules" or "llm" (stored per counter line)
     qty_said: bool = True  # False when the rule parser heard no number and took 1
+    price_said: int | None = None  # a price said with the item ("₹20 Good Day"), in rupees: never its count
+    named: list[str] | None = field(default=None, compare=False, repr=False)  # the ids its name meant, before a price
+    qty_after: bool = field(default=False, compare=False, repr=False)  # the count came after the item ("Maggi two")
 
     def to_dict(self) -> dict:
         return {"qty": self.qty, "candidates": self.candidates, "heard": self.heard}
@@ -89,7 +133,7 @@ def clean_heard(text: str) -> str:
 
 
 def rule_parse(transcript: str, catalogue: Catalogue = SEED) -> list[Line]:
-    """Greedy longest-alias match over the transcript, with a pending quantity.
+    """Greedy longest-name match over the transcript, with counts said before or after an item, and prices.
 
     "do" is both the number 2 and "give"; it only counts as a number when an item follows it.
     A cancel phrase right after an item removes that item.
@@ -97,57 +141,223 @@ def rule_parse(transcript: str, catalogue: Catalogue = SEED) -> list[Line]:
     return _rule_parse(transcript, catalogue)[0]
 
 
+def words(transcript: str) -> list[str]:
+    """The transcript's tokens, with a clause break (`SEP`) where the speech engine put punctuation."""
+    text = _RS_DOT.sub(r"\1 ", _SLASH_DASH.sub(r"₹\1", transcript))
+    out: list[str] = []
+    for clause in _CLAUSE.split(text):
+        got = tokens(clause)
+        if got:
+            out += [*got, SEP]
+    return out[:-1]
+
+
+@dataclass
+class _Num:
+    value: int
+    size: int  # tokens it takes
+    price: bool  # a price ("₹20", "ten rupees"), not a count
+
+
+def _value(t: str | None) -> int | None:
+    """A number word or digits (any size: a price may be ₹56; a count is capped later)."""
+    if t is None:
+        return None
+    if t in NUMBER_WORDS:
+        return NUMBER_WORDS[t]
+    return int(t) if t.isdigit() and len(t) <= 4 else None
+
+
+def _number_at(toks: list[str], i: int) -> _Num | None:
+    """A count or a price starting at token i, if there is one."""
+    t = toks[i]
+    nxt = toks[i + 1] if i + 1 < len(toks) else None
+    m = _PRICE_TOKEN.match(t)
+    if m:
+        return _Num(int(m.group(1) or m.group(2)), 1, True)
+    if t in PRICE_BEFORE and _value(nxt) is not None:
+        return _Num(_value(nxt) or 0, 2, True)
+    for phrase, v in _COUNT_PHRASES:
+        if tuple(toks[i:i + len(phrase)]) == phrase:
+            return _Num(v, len(phrase), False)
+    if t in ("a", "an"):
+        return None if nxt in _NOT_ARTICLE else _Num(1, 1, False)
+    v = _value(t)
+    if v is None:
+        return None
+    if t in _DO and (nxt in _NOT_AFTER_DO or (i > 0 and toks[i - 1] in _GIVE)):
+        return None  # "do you have", and Hindi "de do" / "dila do" ("give"), not two
+    if nxt in _A_MOMENT:
+        return None  # "one second", "ek minute": a wait, not a count
+    if t == "tin" and (nxt == "of" or (i > 0 and toks[i - 1] in ("a", "an"))):
+        return None  # "a tin of Bournvita": a tin, not three
+    after = toks[i + 2] if i + 2 < len(toks) else None
+    if nxt in PRICE_MARKERS and not (nxt in PRICE_BEFORE and _value(after) is not None):
+        return _Num(v, 2, True)  # "ten rupees", "das wala"; but in "5 Rs 10 Surf" the 5 is a count
+    if v < 1 or (t.isdigit() and v > MAX_QTY):
+        return None  # a long number said alone is not a count (a price or a phone number)
+    return _Num(v, 1, False)
+
+
+def _narrow(line: Line, rupees: int, catalogue: Catalogue) -> None:
+    """The packs at this price, if any is; otherwise all of them (the amount paid decides)."""
+    line.candidates = [c for c in line.candidates if catalogue.rupees(c) == rupees] or line.candidates
+    line.price_said = rupees
+
+
+class _Reader:
+    """One transcript, read left to right."""
+
+    def __init__(self, transcript: str, catalogue: Catalogue) -> None:
+        self.cat = catalogue
+        self.toks = words(transcript)
+        self.stems = [stem(SOUNDS_LIKE.get(t, t)) for t in self.toks]
+
+    def item_at(self, j: int) -> tuple[list[str], int] | None:
+        """The longest catalogue name starting at token j: its ids and length. Two words written apart that a name
+        writes as one count too ("born vita" is "bornvita")."""
+        for n in range(min(self.cat.max_len, len(self.toks) - j), 0, -1):
+            if SEP in self.toks[j:j + n]:
+                continue
+            cands = self.cat.lookup.get(" ".join(self.stems[j:j + n]))
+            if cands:
+                return sorted(cands), n
+        if j + 1 < len(self.toks) and SEP not in self.toks[j:j + 2]:
+            cands = self.cat.lookup.get(stem(self.toks[j] + self.toks[j + 1]))
+            if cands:
+                return sorted(cands), 2
+        return None
+
+    def sized(self, j: int, n: int, size: str, cands: list[str], name: str | None = None) -> list[str]:
+        """The candidates the catalogue gives the name with this size word ("surf chhota"), if they are a narrower
+        subset; else the same candidates."""
+        base = name if name is not None else " ".join(self.stems[j:j + n])
+        key = " ".join(stem(t) for t in base.split()) + " " + stem(size)
+        got = self.cat.lookup.get(key)
+        return sorted(got) if got and set(got) < set(cands) else cands
+
+    def skip(self, j: int, over: set[str]) -> int:
+        while j < len(self.toks) and self.toks[j] in over:
+            j += 1
+        return j
+
+    def count_after(self, j: int, explicit: bool = False) -> tuple[_Num, int] | None:
+        """A count said after an item, starting at token j (after its name and any generic noun): the number and
+        where it ends. None if the number there is the next item's, or there is none."""
+        toks = self.toks
+        while j < len(toks) and toks[j] in TIMES:
+            j, explicit = j + 1, True
+        if j >= len(toks):
+            return None
+        m = re.fullmatch(r"x(\d{1,2})", toks[j])
+        num = _Num(int(m.group(1)), 1, False) if m else _number_at(toks, j)
+        if num is None or toks[j] in ("a", "an") or (toks[j] in _DO and not explicit):
+            return None
+        end = j + num.size
+        nxt = toks[end] if end < len(toks) else None
+        if explicit or nxt is None or (nxt in JOINERS and nxt not in UNITS):
+            return num, end
+        # Past any unit and "of": another item there owns the number or price ("Surf, teen packet Maggi", "Surf, Rs 20
+        # Good Day"); a joiner or a clause break there means it was this item's ("Surf, two packets and Good Day").
+        after = self.skip(end, FILLERS - {SEP})
+        hit = self.item_at(after) if after < len(toks) else None
+        if hit is None:
+            return num, end
+        # Another item follows: the number is its count ("Maggi two Lays"), unless that item has a count after it
+        # too, which says this customer counts after the name ("Maggi three Surf five").
+        if self.count_after(self.skip(after + hit[1], GENERIC)) is not None:
+            return num, end
+        return None
+
+
 def _rule_parse(transcript: str, catalogue: Catalogue) -> tuple[list[Line], set[str]]:
     """The rule parser's lines, and the item ids a cancel phrase took back, each with the words it was heard as (so
     the model can't bring back that mention, but can still add a later order of the item said in other words)."""
-    idx = catalogue.index
+    rd = _Reader(transcript, catalogue)
+    toks = rd.toks
     cancelled: dict[str, set[str]] = {}
-    toks = tokens(transcript)
     lines: list[Line] = []
-    pending_qty: int | None = None
-    num_at = -1  # token index of the pending number
-    last_end = -1  # token index just after the previous match
+    pending: _Num | None = None  # a count said before the next item
+    loose = 0  # words since it that are neither fillers nor a price
+    price: int | None = None  # a price said before the next item
+    last_end = -1  # token index just after the previous item (and its count, if said after it)
     i = 0
     while i < len(toks):
         cancel = next((n for n in range(min(_CANCEL_MAX, len(toks) - i), 0, -1)
                        if " ".join(toks[i:i + n]) in _CANCEL), 0)
-        if cancel and lines and i - last_end <= _CANCEL_GAP:
-            gone = lines.pop()
-            for c in gone.candidates:
-                cancelled.setdefault(c, set()).update(tokens(gone.heard))
-            pending_qty = None
+        if cancel:
+            gap = sum(1 for t in toks[max(last_end, 0):i] if t != SEP)
+            if lines and gap <= _CANCEL_GAP:
+                gone = lines.pop()
+                for c in gone.candidates:
+                    cancelled.setdefault(c, set()).update(tokens(gone.heard))
+            # Too far from the last item the rules heard: it may take back one they missed, so nothing goes.
+            pending, price = None, None
             i += cancel
             continue
-        if cancel:  # too far from the last item the rules heard: it may take back one they missed
-            pending_qty = None
-            i += cancel
-            continue
-        matched = False
-        for n in range(min(catalogue.max_len, len(toks) - i), 0, -1):
+        hit = rd.item_at(i)
+        if hit is not None:
+            cands, n = hit
+            if i > 0 and toks[i - 1] in SIZES:
+                cands = rd.sized(i, n, toks[i - 1], cands)  # "ek chhota surf": the small pack
             phrase = " ".join(toks[i:i + n])
-            if phrase in idx:
-                cands = sorted(idx[phrase])
-                if lines and i == last_end and pending_qty is None and lines[-1].candidates == cands:
-                    # "dairy milk chocolate": two names for the same thing, said back to back.
-                    lines[-1].heard = clean_heard(lines[-1].heard + " " + phrase)
-                else:
-                    # The count is the item's own only when said right before it (one word may come between:
-                    # "do packet maggi"). "Surf, two packets and Good Day": the "two" may be Surf's.
-                    said = pending_qty is not None and i - num_at <= _QTY_GAP
-                    lines.append(Line(qty=min(pending_qty or 1, MAX_QTY), candidates=cands, heard=clean_heard(phrase),
-                                      qty_said=said))
-                pending_qty = None
-                last_end = i + n
-                i += n
-                matched = True
-                break
-        if matched:
+            # A count binds to the item when at most one other word stands between them (fillers and a price don't
+            # count: "two packets of Lays", "ek das wala lays"). Further away it is dropped: "do you have Maggi" is
+            # one Maggi, not two.
+            said = pending is not None and loose <= 1
+            prev = lines[-1] if lines else None
+            named = prev.named or prev.candidates if prev is not None else []
+            if prev is not None and i == last_end and pending is None and price is None \
+                    and (set(cands) <= set(named) or set(named) <= set(cands)):
+                # "Maggi noodles", "dairy milk chocolate": two names for the same thing, said back to back. The
+                # wider set stays (narrowed by a price said with it), so the amount paid still picks the pack.
+                wide = sorted(set(named) | set(cands))
+                prev.named = wide
+                prev.candidates = prev.candidates if prev.price_said is not None else wide
+                prev.heard = clean_heard(prev.heard + " " + phrase)
+                line = prev
+            else:
+                line = Line(qty=min(pending.value if said and pending is not None else 1, MAX_QTY),
+                            candidates=cands, heard=clean_heard(phrase), qty_said=said, named=cands)
+                if price is not None:
+                    _narrow(line, price, catalogue)
+                lines.append(line)
+            pending, price, loose = None, None, 0
+            i = last_end = i + n
+            if not line.qty_said:
+                got = rd.count_after(rd.skip(i, GENERIC | {SEP}))
+                if got is not None:
+                    num, end = got
+                    unit = end < len(toks) and toks[end] in UNITS
+                    explicit = any(t in TIMES for t in toks[i:end])
+                    if num.price or (not (unit or explicit) and num.value >= 5
+                                     and any(catalogue.rupees(c) == num.value for c in line.candidates)):
+                        _narrow(line, num.value, catalogue)  # "Good Day 20": the ₹20 pack, not twenty packs
+                    else:
+                        line.qty, line.qty_said, line.qty_after = min(num.value, MAX_QTY), True, True
+                    i = last_end = end + 1 if unit else end
+                    if i < len(toks) and toks[i] in SIZES and len(line.candidates) > 1:
+                        # "surf 1 chhota": the size said after the count is the item's
+                        line.candidates = rd.sized(0, 0, toks[i], line.candidates, name=line.heard)
+                        i = last_end = i + 1
             continue
-        tok = toks[i]
-        if tok in NUMBER_WORDS:
-            # "bees rupaye ka parle", "das wala lays": a price, not a count.
-            price = i + 1 < len(toks) and toks[i + 1] in PRICE_MARKERS
-            pending_qty, num_at = (None if price else NUMBER_WORDS[tok]), i
+        num = _number_at(toks, i)
+        if num is not None and num.price:
+            # Said right after an item with no other item to come ("Lays, the 10 rupee pack"): that item's pack.
+            ahead = rd.skip(i + num.size, FILLERS)
+            next_item = ahead < len(toks) and rd.item_at(ahead) is not None
+            if lines and rd.skip(last_end, FILLERS) >= i and not next_item:
+                _narrow(lines[-1], num.value, catalogue)
+            else:
+                price = num.value
+            i += num.size
+            continue
+        if num is not None:
+            pending, loose = num, 0
+            i += num.size
+            continue
+        if toks[i] not in FILLERS:
+            loose += 1
         i += 1
     return _merge(lines), cancelled
 
@@ -160,6 +370,7 @@ def _merge(lines: list[Line]) -> list[Line]:
             if o.candidates == ln.candidates:
                 o.qty = min(o.qty + ln.qty, MAX_QTY)
                 o.qty_said = o.qty_said or ln.qty_said
+                o.qty_after = False  # a sum of two mentions: no single count to replace
                 break
         else:
             out.append(ln)
@@ -172,10 +383,14 @@ SYSTEM_PROMPT = (
     '{"lines": [{"op": "add", "qty": <int>, "candidates": [<item ids>], "heard": "<words>"}]}. '
     "Use ONLY item ids from the catalogue given. "
     "A digit or a number word said with an item is its quantity; never drop it. Number words: "
-    "ek/one/एक 1, do/two/दो 2 (\"do\" is 2 when an item follows it, otherwise it means \"give\"), teen/तीन 3, "
+    "ek/one/एक 1, do/two/दो 2 (\"do\" is 2 when an item follows it, otherwise it means \"give\"; English \"do you\" / \"do I\" is no number), teen/तीन 3, "
     "char/चार 4, paanch/पांच 5, chhe/छह 6, saat/सात 7, aath/आठ 8, nau/नौ 9, das/दस 10. "
     "Use qty 1 only when no number is said for that item. "
     'Example: "5 lays ke packet aur do maggi" gives Lay\'s with qty 5 and Maggi with qty 2. '
+    'English: "a"/"an" is 1, "a couple of" 2, "a dozen" 12, "half a dozen" 6. A count may come after the item '
+    '("Lays, five packets", "Maggi two", "Parle-G times three"). "to", "too" and "for" are never numbers '
+    '("I want to buy Maggi" is 1 Maggi). A price names the pack, never the count: "₹20 Good Day", '
+    '"the 10 rupee pack", "Rs 10 Lays", "das wala" (the pack at that price, qty 1 unless a count is said). '
     "If the words could mean more than one "
     "pack size, list every possible id in candidates; never guess a single pack. "
     'If the customer takes an item back ("nahi, rehne do", "cancel"), add a line with "op": "remove" for it. '
@@ -248,7 +463,10 @@ def parse_answered(transcript: str, use_llm: bool = True, catalogue: Catalogue =
     - adds a line the rules missed: one whose candidates share no id with a rule line, and that is not a mention the
       customer took back ("ek lays, nahi rehne do"; this holds when the rules found nothing too);
     - gives the quantity of a rule line whose count the rules did not hear right before the item ("maggi, four
-      packets": the rules read numbers before an item only), when exactly one model line overlaps it.
+      packets" when the rules could not tie the count to the item), when exactly one model line overlaps it; never a
+      price said with the item ("₹20 Good Day"), and only a count that was said;
+    - corrects a count the rules tied after the item ("Maggi two, Parle-G three"), unless that count is another
+      line's.
     If the rules find nothing, the model's lines are used, or its "no items" answer.
 
     The label is "rules" when the rules decided any line, and "llm" when the model decided every line; each line keeps
@@ -262,12 +480,39 @@ def parse_answered(transcript: str, use_llm: bool = True, catalogue: Catalogue =
         return any(c in cancelled and (not said or said & cancelled[c]) for c in m.candidates)
 
     model = [m for m in got or [] if not taken_back(m)]
-    for ln in lines:
+    # The model may give a count only if one was said ("maggi, I said four"): never from "to", "for" or "do you"
+    # (task 36), which the rules read as no number at all.
+    toks = words(transcript)
+    counts: set[int] = set()
+    j = 0
+    while j < len(toks):  # whole spans: the 10 in "Rs 10" is part of a price, not a count
+        n = _number_at(toks, j)
+        if n is not None and not n.price:
+            counts.add(n.value)
+        j += n.size if n is not None else 1
+    said_for = [(o.qty if o.qty_said else None) for o in lines]  # before any change below
+    for k, ln in enumerate(lines):
         overlap = [m for m in model if not set(m.candidates).isdisjoint(ln.candidates)]
-        if not ln.qty_said and len(overlap) == 1 and overlap[0].qty != ln.qty:
+        if len(overlap) != 1 or overlap[0].qty in (ln.qty, ln.price_said) or overlap[0].qty not in counts:
+            continue
+        # A count the rules tied after the item ("Maggi two, Parle-G three", "five of them") is the one place the
+        # rules may pick the wrong neighbour, so the model may correct it, but never to a count the rules gave another
+        # item (main billed "Maggi two, Parle-G three" as two Parle-G; task 36).
+        others = {q for i, q in enumerate(said_for) if i != k and q is not None}
+        if overlap[0].qty not in others and (not ln.qty_said or ln.qty_after):
             ln.qty, ln.source = overlap[0].qty, "llm"
     ruled = set().union(*(ln.candidates for ln in lines))
-    lines += [m for m in model if ruled.isdisjoint(m.candidates)]  # model lines that differ stay apart, as before
+    for m in model:
+        if not ruled.isdisjoint(m.candidates):
+            continue
+        # A line of its own needs a word that could name something: never "one packets" or "one second" alone
+        # (task 36, the 14 Dec eval). Its count, too, must have been said.
+        heard = tokens(m.heard)
+        if heard and all(t in _NOT_A_NAME or _value(t) is not None for t in heard):
+            continue
+        if m.qty != 1 and m.qty not in counts:
+            m.qty = 1
+        lines.append(m)
     answered = got is not None
     if not lines:
         return [], "llm" if got == [] else "rules", answered

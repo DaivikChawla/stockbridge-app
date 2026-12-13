@@ -155,22 +155,21 @@ The LLM column was measured on 5 Dec with the NIM key: the model answered 22 of 
 
 Romanised Hindi and English with filler words and chatter; 8% of item words have a letter dropped. 224 are paid by
 UPI, 76 in cash. The sentences use the parsers' own names, so this measures parsing and the checksum, not
-recognition. Both columns were measured on 5 Dec, after Punjabi was taken out of the parser and the generator.
+recognition. Measured on 14 Dec (task 36) with the app's NIM model (`nvidia/nemotron-3.5-super-vl-120b-a12b`) and
+its 4 s timeout; full table in `backend/evals/results/REPORT.md`.
 
-| | Rule parser + checksum | LLM parser + checksum |
+| | Rule parser + checksum | The app: rules + LLM + checksum |
 |---|---|---|
-| UPI bills saved automatically, correct | **203 / 224** | 141 / 224 |
-| UPI bills saved correct after one owner tap | 0 / 224 | 3 / 224 |
-| UPI bills flagged for the owner | 20 / 224 | 78 / 224 |
-| UPI bills saved **wrong without warning** | **1 / 224** | **2 / 224** |
-| Same UPI bills **without** the checksum (first guess): wrong | 53 / 224 | 101 / 224 |
-| Item precision / recall / F1 | 0.996 / 0.891 / 0.941 | 0.988 / 0.658 / 0.79 |
-| Cash sales confirmed by the owner: correct / wrong / nothing heard | 64 / 10 / 2 | 49 / 27 / 0 |
+| UPI bills saved automatically, correct | 206 / 224 | **216 / 224** |
+| UPI bills flagged for the owner | 18 / 224 | 8 / 224 |
+| UPI bills saved **wrong without warning** | **0 / 224** | **0 / 224** |
+| Same UPI bills **without** the checksum (first guess): wrong | 50 / 224 | 46 / 224 |
+| Item F1 | 0.949 | 0.982 |
+| Cash sales confirmed by the owner: correct / wrong / nothing heard | 64 / 10 / 2 | 74 / 1 / 1 |
 
-The checksum cuts silently wrong UPI bills from 53 to 1 (rules) and 101 to 2 (LLM). The LLM parser often drops the
-quantity, so more sales are flagged (and more cash bills reach the owner's confirm screen wrong). Its parse takes
-about 1.6 s (p50) and 2.5 s (p95) from this network; 45 of the 300 answers came after the app's 2 s timeout and,
-as in the app, those sales fell back to the rule parser (47 fallbacks in all).
+English only (`--lang en`, 300 conversations, 232 by UPI, synthetic): the app saved 224 of 232 correct (one after an
+owner tap), none wrong without warning, and flagged 8 for the owner; the rule parser alone saved 210 and flagged 21.
+The model answered in 1.1 s (p50) and 1.9 s (p95) from this network; none took longer than the 4 s timeout.
 
 ### Agent backtest: 40-shop route, 90 days, 5 seeds (synthetic simulation)
 
@@ -343,7 +342,7 @@ GST fields on the document drafts are indicative until the team's CA checks them
 ## AI tools used
 
 **Inside the product (runtime)**
-- **An LLM on NVIDIA NIM** (free developer API): turns counter speech into catalogue items and words the owners' messages. The model is set with `STOCKBRIDGE_MODEL` in `.env` (default in `backend/.env.example`); the eval results above were measured with that default. Its output is checked against the catalogue, and a rule parser takes over when it is slow (2 s) or down.
+- **An LLM on NVIDIA NIM** (free developer API): turns counter speech into catalogue items and words the owners' messages. The model is set with `STOCKBRIDGE_MODEL` in `.env` (default in `backend/.env.example`); the eval results above were measured with that default. Its output is checked against the catalogue, and a rule parser takes over when it is slow (4 s) or down.
 - **Sarvam Saaras v4** (speech to text): the server's streaming speech endpoint (`/v1/ws/speech/{shop_id}`), in code-mix mode with up to 50 of the shop's catalogue names as keyterms. Audio is processed in memory and never stored.
 - **Android's on-device speech recogniser**: the free engine on the counter, chosen in the shop app's settings.
 - **Sarvam Bulbul** (text to speech): reads requests and bill outcomes aloud in English or Hindi.

@@ -129,7 +129,10 @@ def test_speech_eval_on_a_tiny_fixture(tmp_path):
     # A second run is free: everything comes from the cache.
     again = eval_speech.run(clips, None, store=Store("t", directory=tmp_path / "cache"), decoder=raw)
     assert again["sarvam_live_calls_this_run"] == 0
-    assert again["systems"]["sarvam_keyterms+rules"]["all"] == kt
+    # The same results from the cache. The parse time is measured again on this machine, so it may differ by 0.1 ms.
+    timed = {"parse_latency_ms_p50", "parse_latency_ms_p95", "total_latency_ms_p50", "total_latency_ms_p95"}
+    same = {k: v for k, v in again["systems"]["sarvam_keyterms+rules"]["all"].items() if k not in timed}
+    assert same == {k: v for k, v in kt.items() if k not in timed}
 
 
 def test_settle_never_saves_a_wrong_bill_silently():

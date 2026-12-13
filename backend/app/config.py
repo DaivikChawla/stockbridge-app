@@ -40,9 +40,16 @@ class Settings(BaseSettings):
     # Capture (prompt 14). No key → the rule parser and the on-device speech path only.
     nvidia_api_key: str = ""
     nim_base_url: str = "https://integrate.api.nvidia.com/v1"
-    # Chosen for the 3 s sale-to-bill budget: the fastest listed model that kept constrained JSON correct.
-    stockbridge_model: str = "nvidia/nemotron-3.5-bolt-e4b"
-    llm_timeout_s: float = 2.0
+    # Task 36: the 14 Dec comparison on our key (bolt-e4b, the old default, answers HTTP 400 "DEGRADED" since 13 Dec).
+    # This one, rules first, saved the most bills correct at the deadline; it needs thinking off (see speech/llm.py).
+    stockbridge_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    # Accuracy over speed (Daivik, 14 Dec): the model's p50 was 1.86 s and p90 about 3.8 s, so 4 s keeps nearly every
+    # answer. A payment that arrives meanwhile waits for the parse (capture_flow.wait_for_parses). Late or failed:
+    # the rule parser's lines.
+    llm_timeout_s: float = 4.0
+    # Send `chat_template_kwargs: {enable_thinking: false}` (reasoning models otherwise spend the token budget
+    # thinking and return no answer). A model that refuses the field gets the call again without it.
+    llm_thinking_off: bool = True
     sarvam_api_key: str = ""
     sarvam_ws_url: str = "wss://api.sarvam.ai/speech-to-text-realtime/ws"
     # Owner messaging (prompt 16). Lyzr answers owners' questions when both are set; else the NIM model.
