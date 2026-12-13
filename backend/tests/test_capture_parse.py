@@ -96,7 +96,8 @@ def fake_llm(monkeypatch):
 def test_llm_request_is_constrained_to_the_catalogue(fake_llm):
     calls = fake_llm({"lines": [{"op": "add", "qty": 2, "candidates": ["maggi_14", "maggi_56"], "heard": "maggi"}]})
     lines, parser = capture.parse("do maggi", catalogue=CAT)
-    assert parser == "llm" and got(lines) == {("maggi_14", "maggi_56"): 2}
+    # The rules found the same line, so it is theirs; the model is still asked, constrained to this catalogue.
+    assert parser == "rules" and got(lines) == {("maggi_14", "maggi_56"): 2} and len(calls) == 1
     schema = calls[0]["response_format"]["json_schema"]["schema"]
     enum = schema["properties"]["lines"]["items"]["properties"]["candidates"]["items"]["enum"]
     assert set(enum) == set(CAT.ids)
@@ -119,6 +120,78 @@ def test_llm_failure_falls_back_to_rules(fake_llm, reply):
     fake_llm(reply)
     lines, parser = capture.parse("ek namak", catalogue=CAT)
     assert parser == "rules" and got(lines) == {("tata_salt_1kg",): 1}
+
+
+# ---------------------------------------------------------------- spoken quantities (task 34a, found on the S24)
+
+
+@pytest.mark.parametrize("words, qty", [
+    ("5 lays ke packet", 5), ("paanch lays", 5), ("पाँच लेज़", 5), ("पांच लेज़ का पैकेट", 5), ("5 Lay's", 5),
+    ("छे lays", 6), ("छः lays", 6), ("gyarah lays", 11), ("barah lays", 12), ("pandrah lays", 15),
+    ("पन्द्रह lays", 15), ("bees lays", 20), ("बीस lays", 20), ("unnis lays", 19),
+])
+def test_spoken_quantity_is_read(words, qty):
+    assert got(capture.rule_parse(words, CAT)) == {("lays_10",): qty}
+
+
+def test_do_before_an_item_is_two():
+    assert got(capture.rule_parse("do maggi", CAT)) == {("maggi_14", "maggi_56"): 2}
+
+
+def test_apostrophe_joins_the_word():
+    assert tokens("Lay's chips") == ["lays", "chips"] and tokens("Lay’s") == ["lays"]
+
+
+def test_words_that_are_not_numbers_stay_out():
+    for w in ("tera", "bara", "sola", "no"):
+        assert w not in capture.NUMBER_WORDS
+
+
+def test_rules_keep_the_quantity_the_model_dropped(fake_llm):
+    fake_llm({"lines": [{"op": "add", "qty": 1, "candidates": ["lays_10"], "heard": "lays"}]})
+    lines, parser, answered = capture.parse_answered("5 lays ke packet", catalogue=CAT)
+    assert got(lines) == {("lays_10",): 5} and parser == "rules" and answered
+    assert [ln.source for ln in lines] == ["rules"]
+
+
+def test_the_model_adds_an_item_the_rules_missed(fake_llm):
+    fake_llm({"lines": [{"op": "add", "qty": 1, "candidates": ["lays_10"], "heard": "lays"},
+                        {"op": "add", "qty": 2, "candidates": ["colgate_100"], "heard": "dant manjan"}]})
+    lines, parser = capture.parse("5 lays aur do dant manjan", catalogue=CAT)
+    assert got(lines) == {("lays_10",): 5, ("colgate_100",): 2} and parser == "rules"
+    assert {tuple(ln.candidates): ln.source for ln in lines} == {("lays_10",): "rules", ("colgate_100",): "llm"}
+
+
+def test_a_narrower_pack_from_the_model_is_not_counted_twice(fake_llm):
+    fake_llm({"lines": [{"op": "add", "qty": 1, "candidates": ["maggi_14"], "heard": "maggi"}]})
+    assert got(capture.parse("do maggi", catalogue=CAT)[0]) == {("maggi_14", "maggi_56"): 2}
+
+
+def test_the_model_cannot_bring_back_an_item_taken_back(fake_llm):
+    fake_llm({"lines": [{"op": "add", "qty": 2, "candidates": ["maggi_14", "maggi_56"], "heard": "maggi"},
+                        {"op": "add", "qty": 1, "candidates": ["lays_10"], "heard": "lays"}]})
+    assert got(capture.parse("do maggi ek lays, nahi rehne do", catalogue=CAT)[0]) == {("maggi_14", "maggi_56"): 2}
+
+
+def test_taking_back_the_only_item_leaves_nothing_even_if_the_model_kept_it(fake_llm):
+    fake_llm({"lines": [{"op": "add", "qty": 1, "candidates": ["lays_10"], "heard": "lays"}]})
+    assert capture.parse_answered("ek lays, nahi rehne do", catalogue=CAT) == ([], "rules", True)
+
+
+def test_a_count_after_the_item_comes_from_the_model_when_the_rules_heard_none(fake_llm):
+    # The rules read numbers before an item only; here they took 1. The model heard four.
+    fake_llm({"lines": [{"op": "add", "qty": 4, "candidates": ["maggi_14"], "heard": "maggi four"}]})
+    lines, parser = capture.parse("maggi, four packets", catalogue=CAT)
+    assert got(lines) == {("maggi_14", "maggi_56"): 4} and parser == "llm" and lines[0].source == "llm"
+    # A number the rules did hear is never replaced.
+    fake_llm({"lines": [{"op": "add", "qty": 4, "candidates": ["maggi_14"], "heard": "maggi"}]})
+    assert got(capture.parse("ek maggi", catalogue=CAT)[0]) == {("maggi_14", "maggi_56"): 1}
+
+
+def test_only_the_model_found_items_then_its_lines_are_used(fake_llm):
+    fake_llm({"lines": [{"op": "add", "qty": 2, "candidates": ["colgate_100"], "heard": "dant manjan"}]})
+    lines, parser = capture.parse("do dant manjan", catalogue=CAT)
+    assert got(lines) == {("colgate_100",): 2} and parser == "llm" and lines[0].source == "llm"
 
 
 # ---------------------------------------------------------------- optional lines (noisy counter)

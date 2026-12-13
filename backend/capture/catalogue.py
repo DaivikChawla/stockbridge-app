@@ -30,8 +30,9 @@ class CItem:
 
 
 # Danda and double danda end a sentence; nukta and chandrabindu vary between speech engines and typists.
+# An apostrophe joins its word ("Lay's" is "lays"), it does not split it.
 _PUNCT = re.compile(r"[^\w\s₹ऀ-ॣ०-ॿ]")
-_LENIENT = str.maketrans({"़": None, "ँ": "ं", "-": " "})
+_LENIENT = str.maketrans({"़": None, "ँ": "ं", "-": " ", "'": None, "’": None, "‘": None, "ʼ": None})
 
 
 def tokens(text: str) -> list[str]:

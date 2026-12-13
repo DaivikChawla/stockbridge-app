@@ -87,8 +87,8 @@ class Parsed:
 
 
 async def parse_text(text: str, cat: Catalogue, use_llm: bool = True) -> Parsed:
-    """LLM (constrained to this catalogue) with the rule parser behind it. Runs off the event loop. [use_llm] False
-    reads with the rules only (the server's own demo lines: fixed words, so the same bill every time)."""
+    """The rule parser's lines, plus any item the LLM (constrained to this catalogue) found that the rules missed
+    (`capture.parse_answered`). Runs off the event loop. [use_llm] False reads with the rules only (the server's own demo lines: fixed words, so the same bill every time)."""
     t0 = time.perf_counter()
     want_llm = use_llm and llm.available()
     lines, parser, answered = await asyncio.to_thread(capture.parse_answered, text, want_llm, cat,
@@ -276,7 +276,13 @@ async def pool(session: AsyncSession, shop_id: uuid.UUID, at: datetime, *, lock:
 
 
 def as_lines(rows: list[CounterLine]) -> list[Line]:
-    return [Line(r.qty, list(r.candidates), r.heard or "") for r in rows]
+    return [Line(r.qty, list(r.candidates), r.heard or "", source=r.parser) for r in rows]
+
+
+def pool_parser(rows: list[CounterLine]) -> str:
+    """The parser label for a bill made from heard lines: "rules" if the rule parser found any of them (the model may
+    have added some, each stored as "llm"), otherwise the model's."""
+    return "rules" if any(r.parser == "rules" for r in rows) else rows[-1].parser
 
 
 async def consume(session: AsyncSession, rows: list[CounterLine], res: checksum.Result, sale: Sale) -> None:
@@ -313,7 +319,7 @@ async def fit(session: AsyncSession, pay: PaymentEvent, cat: Catalogue
 
 async def bill_payment(session: AsyncSession, route: Route, sale: Sale, pay: PaymentEvent, rows: list[CounterLine],
                        res: checksum.Result, *, update: bool = False) -> list[EventDraft]:
-    sale.parser = rows[-1].parser
+    sale.parser = pool_parser([rows[i] for i in res.used] if res.used else rows)  # the lines on the bill
     events = await write_bill(session, route, sale, res, as_lines(rows), update=update)
     await consume(session, rows, res, sale)
     pay.sale_id = sale.id
