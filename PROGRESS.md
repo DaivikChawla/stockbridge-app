@@ -16,6 +16,25 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-14 01:00 · p36 Unmatched UPI payments + English at the counter · Daivik's Mac (Claude Code, runner)
+**Branch / PR:** p36-counter-unmatched · see PR
+**Done:**
+- Counter (ADR-043), from Daivik's live test on 13 Dec:
+  - a payment never ends with no bill: late words that don't add up flag it at once (the phone gets the bill in `HeardOut.sale` and shows "Heard X, paid Y" with Fix the bill); a payment still waiting when the next one arrives gets an empty flagged bill;
+  - late window 90 s (was 30 s); a match after 30 s is a confirm question;
+  - a payment's words are those after the previous payment and before the next; a flagged Auto bill holds its lines, so leftovers never join the next bill (only an exact match by the very next payment takes them back, as a confirm);
+  - Manual with `payment_id` takes over an untouched flagged Auto bill (no 409); a rejected confirm keeps its lines;
+  - heard lines stamped on arrival; the same alert re-posted with a new key is one payment; flagged bills emit `sale.updated`.
+  - Tests in `backend/tests/test_counter.py` reproduce all three live cases.
+- English rules (`capture/capture.py`, `catalogue.py`): a/an, a couple of, dozen; counts after the item; "Do you have Maggi" is 1; to/too/for never numbers; Rs/₹/10rs/20/-/ten rupees/"Good Day 20" are the pack, never the count; plurals, joined/split names, "Maggi noodles", clause breaks. LLM prompt has the English rules. Tests in `test_capture_parse.py`.
+- Eval: `python -m evals.eval_capture --lang en` (300 English conversations, rules only, `results/capture_rules_en.json`): UPI bills saved correct 69 -> 209 of 232, silently wrong 10 -> 0, item F1 0.46 -> 0.95. Mixed slice: 203 -> 206 of 224, silently wrong 1 -> 1.
+**Not done / next step:** combined (rules + NIM) eval not re-run: no NVIDIA key on this Mac, and the new prompt changes the cache key, so REPORT.md, evals.json and the README still show the 34a numbers. Android (task 35): `CounterRules.WORDS_AFTER_PAYMENT_MS` and the "next 30 seconds" strings should become 90 s. Re-test the three cases on the S24 after deploy.
+**Decisions:** ADR-043.
+**Gates:** backend ruff ✓, pytest 541 passed (local throwaway Postgres) · web schema.d.ts regenerated (doc comments only), web gates not run (no node_modules) · android not touched · reviewed by codex ✓ (plan + diff), gemini ✗ (headless permission refusal)
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-12-13 15:30 · p34b Calibrated distributor backtest · Daivik's Mac (Claude Code, runner)
 **Branch / PR:** p34b-backtest-scale · #92
 **Done:**
