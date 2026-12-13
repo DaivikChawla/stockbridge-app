@@ -51,13 +51,13 @@ Daivik asked to include everything that helps selection. How we worked is part o
 **Already cleaned in the private repo (task 33p, 14 Dec):** Daivik's two personal email addresses (PROGRESS.md, `playbook/LAPTOP_SETUP.md`) and the AI model version names in hand-written docs (PROGRESS.md, `design/v2/final/PROMPT.md`, six review decision files). The NIM model id (`nvidia/nemotron-...`) stays: it is the product's runtime setting (`STOCKBRIDGE_MODEL`), needed to reproduce the evals, not a tool that wrote the code.
 
 ## Checks before the push
-1. **Secret scan with gitleaks** on the copy (no history to scan): `brew install gitleaks` once, then `gitleaks dir . -c .gitleaks.toml --redact -v`. It must say "no leaks found". `.gitleaks.toml` keeps gitleaks' default rules and allows only the random idempotency-key UUIDs in `backend/tests/test_shop_setup.py`, its one false positive. The local test databases (`stockbridge:stockbridge@localhost`, `postgres:postgres@127.0.0.1`) are not flagged.
+1. **Secret scan with gitleaks** on the copy (no history to scan): `brew install gitleaks` once, then `gitleaks dir . -c .gitleaks.toml --redact -v`. It must say "no leaks found". `.gitleaks.toml` keeps gitleaks' default rules and allows only the random idempotency-key UUID lines in `backend/tests/test_shop_setup.py`, its one false positive (scoped to that file and line shape). The local test databases (`stockbridge:stockbridge@localhost`, `postgres:postgres@127.0.0.1`) are not flagged.
 2. **Pattern grep** as a second net (gitleaks has no rule for NIM keys): NIM (`nvapi-`), OpenAI-style (`sk-`), AWS (`AKIA`), Google (`AIza`), private-key blocks, GitHub tokens (`ghp_`, `github_pat_`), Slack (`xox`), JWT-looking strings, Supabase secret keys (service-role keys are JWTs, caught by the JWT pattern), and Postgres URLs with a password that is not a local test one. `design/v2/final/canvas-export.html` is grepped on its own: it is one line of base64 images, where `AIza` turns up by chance.
 3. **File check:** no env file except examples, no `google-services.json`, no key or signing files, no local property or credential files, no media from the root.
-4. **Privacy and model-name check:** no personal email (only `noreply@anthropic.com` in the scrubbed trailer and the font foundry's `info@` in a licence), no AI model version names.
-5. **README check:** the top of `README.md` has no placeholder left (`<YOUTUBE_URL>`, `<SHOP_APK_URL>`, `<DELIVERY_APK_URL>`, `<PUBLIC_REPO_LINK>` all filled, or the row removed); every relative link resolves; the "Code" row points to this public repo; nothing links to `DaivikChawla/stockbridge` (the Homingo repo).
-6. **It builds from the copy:** `cd backend && uv sync && uv run ruff check .` runs in the copy (proves nothing needed was left behind).
-7. **One clean commit:** the author and committer are "Team Terra" with a GitHub noreply address, and the commit holds exactly the files the checks saw.
+4. **Privacy and model-name check** (text files and the deck's .pptx notes): no personal email (only `noreply@anthropic.com` in the scrubbed trailer and the font foundry's `info@` in a licence), no AI model version names.
+5. **README and deck check:** `README.md` and `docs/submission/deck/deck.html` have no placeholder left (`<YOUTUBE_URL>`, `<SHOP_APK_URL>`, `<DELIVERY_APK_URL>`, `<PUBLIC_REPO_LINK>` all filled, or the row removed); every relative link resolves; the "Code" row points to this public repo; nothing links to `DaivikChawla/stockbridge` (the Homingo repo).
+6. **It builds from the copy:** `uv sync --locked && uv run ruff check .` runs on a throwaway copy of the staged `backend/` (proves nothing needed was left behind, and changes nothing in the stage).
+7. **One clean commit:** one commit, no remote, author and committer "Team Terra" with a GitHub noreply address, and the commit holds exactly the files and bytes the checks saw. Block B checks the same before it creates anything.
 
 ## The exact commands (Daivik, on the final day)
 Three blocks. Block A only builds and checks a local folder; nothing leaves the machine until block B.
@@ -69,90 +69,126 @@ git checkout main && git pull --ff-only
 test -z "$(git status --porcelain)" || { echo "working tree not clean"; exit 1; }
 ```
 
-**Block A: stage, check, commit locally.** Paste it whole from the repo root. It runs in bash whatever your shell is (zsh does not take pasted `#` comments), prints `ok:` or `STOP` for each check, and makes the local commit only when every check passed. `OUT` defaults to `~/stockbridge-public` (set it with `export OUT=...` first). `DRY_RUN=1` (exported the same way) lets the placeholder check pass, for a rehearsal before the links exist.
+**Block A: stage, check, commit locally.** Paste it whole from the repo root. It runs in bash whatever your shell is (zsh does not take pasted `#` comments), prints `ok:` or `STOP` for each check, stops at the first failed step that is not a check, and makes the local commit only when every check passed. `OUT` defaults to `~/stockbridge-public` (set it with `export OUT=...` first; it must be an absolute path outside the repo). `DRY_RUN=1` (exported the same way) is a rehearsal: it runs from any branch, lets the placeholder check pass, and never prints READY.
 ```bash
 bash <<'BLOCK_A'
 set -uo pipefail
-SHA=$(git rev-parse --short HEAD)
+unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
+die() { echo "STOP: $*"; exit 1; }
+DRY=${DRY_RUN:-0}
 OUT=${OUT:-$HOME/stockbridge-public}
+case "$OUT" in /*) ;; *) die "OUT must be an absolute path";; esac
+ROOT=$(git rev-parse --show-toplevel) || die "run this from the private repo"
+case "$OUT/" in "$ROOT"/*) die "OUT must be outside the repo";; esac
+if [ "$DRY" != 1 ]; then
+  [ "$(git rev-parse --abbrev-ref HEAD)" = main ] || die "not on main (block 0 first)"
+  [ -z "$(git status --porcelain)" ] || die "working tree not clean"
+fi
+SHA=$(git rev-parse --short HEAD) || die "no HEAD"
 fail=0
-check() {  # check <label> <command...>: the command must print nothing
-  local label=$1; shift; local out; out=$("$@" 2>&1)
-  if [ -n "$out" ]; then echo "STOP ($label):"; echo "$out" | head -20; fail=1; else echo "ok: $label"; fi
+check() {  # check <label> <command...>: the command must print nothing and must not fail with an error
+  local label=$1; shift; local out rc
+  out=$("$@" 2>&1); rc=$?
+  if [ -n "$out" ] || [ "$rc" -gt 1 ]; then echo "STOP ($label, exit $rc):"; echo "$out" | head -20; fail=1; else echo "ok: $label"; fi
 }
 
 # 1. Export tracked files only, into a fresh folder, and drop or scrub what the tables above say
-rm -rf "$OUT" && mkdir -p "$OUT"
-git archive --format=tar HEAD | tar -x -C "$OUT"
-cd "$OUT" || exit 1
-rm -rf .impeccable
-rm -f docs/reviews/2026-12-04-design-prompt-codex.md docs/reviews/2026-12-04-design-prompt-gemini.md
-sed -i '' -E 's/ with `CODEX_MODEL=[^`]*`//; s/Claude Opus [0-9.]+ </Claude </' .claude/agents/prompt-runner.md
+rm -rf "$OUT" && mkdir -p "$OUT" || die "cannot make $OUT"
+git archive --format=tar HEAD | tar -x -C "$OUT" || die "export failed"
+cd "$OUT" || die "cannot enter $OUT"
+rm -rf .impeccable || die "drop .impeccable"
+rm -f docs/reviews/2026-12-04-design-prompt-codex.md docs/reviews/2026-12-04-design-prompt-gemini.md || die "drop transcripts"
+sed -i '' -E 's/ with `CODEX_MODEL=[^`]*`//; s/Claude Opus [0-9.]+ </Claude </' .claude/agents/prompt-runner.md || die "scrub prompt-runner.md"
 # Optional (Daivik decides): shorten personal machine paths in the review transcripts
 # grep -rlI "/Users/" docs/reviews | xargs sed -i '' -E 's#/Users/[A-Za-z0-9._-]+/stockbridge-app#<repo>#g; s#/Users/[A-Za-z0-9._-]+#~#g'
 
-# 2. Files that must not be there
+# 2. It still builds, in a throwaway copy of backend/ so nothing in $OUT changes (--locked: uv.lock is not rewritten)
+B=$(mktemp -d) || die "mktemp"
+cp -R backend "$B/" || die "copy backend"
+if (cd "$B/backend" && uv sync --locked -q && uv run ruff check . >/dev/null); then echo "ok: backend builds and lints"; else echo "STOP (backend build)"; fail=1; fi
+rm -rf "$B"
+
+# 3. Files that must not be there
 envs()  { find . \( -name '.env' -o -name '*.env' -o -name '.env.*' \) ! -name '*.example'; }
 keys()  { find . \( -name 'google-services.json' -o -name '*.jks' -o -name '*.keystore' -o -name '*.p12' -o -name '*.pem' -o -name '*.key' -o -name 'settings.local.json' -o -name 'id_rsa*' \); }
-local_files() { find . \( -name 'local.properties' -o -name 'keystore.properties' -o -iname '*credentials*.json' -o -iname '*service-account*' -o -name '.npmrc' -o -name '.netrc' -o -name '.vercel' \); }
+local_files() { find . \( -name 'local.properties' -o -name 'keystore.properties' -o -iname '*credentials*.json' -o -iname '*service-account*' -o -name '.npmrc' -o -name '.netrc' -o -name '.vercel' -o -name '.venv' \); }
 root_media()  { find . -maxdepth 1 \( -iname 'WhatsApp*' -o -iname '*.tiff' -o -iname '*.mp4' \); }
-tool_dirs()   { ls -d .claude/worktrees .agents .codex .playwright-mcp shots .impeccable 2>/dev/null; }
+tool_dirs()   { ls -d .claude/worktrees .agents .codex .playwright-mcp shots .impeccable 2>/dev/null; true; }
 check "env files" envs; check "keys and google-services.json" keys; check "local and credential files" local_files
 check "media in the root" root_media; check "worktrees and tool folders" tool_dirs
 
-# 3. Secret scan (gitleaks) and pattern grep (the local test URLs and the .env.example template are allowed)
+# 4. Secret scan (gitleaks) and pattern grep; only the three known local test URLs and the .env.example template may match
 if gitleaks dir . -c .gitleaks.toml --redact --no-banner; then echo "ok: gitleaks"; else echo "STOP (gitleaks)"; fail=1; fi
 patterns() {
-  grep -rInE "nvapi-[A-Za-z0-9]|sk-[A-Za-z0-9_-]{20}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{20}|-----BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|xox[bpas]-[0-9A-Za-z-]{10}|eyJhbGciOi[A-Za-z0-9_-]{30}|sb_secret_[A-Za-z0-9_-]{10}|postgres(ql)?(\+[a-z]+)?://[^:@ /]+:[^@ ]{3,}@" \
-    --exclude-dir=node_modules --exclude=canvas-export.html --exclude=pnpm-lock.yaml --exclude=uv.lock . \
-    | grep -vE "stockbridge:stockbridge@localhost|postgres:postgres@127\.0\.0\.1|<project-ref>:<password>@"
+  { grep -rInE "nvapi-[A-Za-z0-9]|sk-[A-Za-z0-9_-]{20}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{20}|-----BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|xox[bpas]-[0-9A-Za-z-]{10}|eyJhbGciOi[A-Za-z0-9_-]{30}|sb_secret_[A-Za-z0-9_-]{10}|postgres(ql)?(\+[a-z]+)?://[^:@ /]+:[^@ ]{3,}@" \
+      --exclude-dir=node_modules --exclude=canvas-export.html --exclude=pnpm-lock.yaml --exclude=uv.lock .; [ $? -le 1 ]; } \
+    | grep -vE '^\./\.github/workflows/(backend|e2e)\.yml:[0-9]+: +(TEST_)?DATABASE_URL: postgresql://stockbridge:stockbridge@localhost:5432/stockbridge_[a-z_]+$' \
+    | grep -vE '^\./backend/README\.md:[0-9]+: +export TEST_DATABASE_URL=postgresql://postgres:postgres@127\.0\.0\.1:54322/postgres$' \
+    | grep -vE '^\./backend/\.env\.example:[0-9]+:# +postgresql://postgres\.<project-ref>:<password>@aws-<n>-<region>\.pooler\.supabase\.com:5432/postgres$'
   grep -oE "nvapi-[A-Za-z0-9]{8}|sk-[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*KEY|ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|xox[bp]-[0-9A-Za-z-]{10}|postgres(ql)?://[^ ]+@" design/v2/final/canvas-export.html
+  true
 }
 check "key patterns" patterns
 
-# 4. Privacy and model names
-emails() { grep -rIohE "[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z.]{2,}" --exclude=canvas-export.html --exclude=pnpm-lock.yaml --exclude=uv.lock . \
-  | grep -vE "^this@" | grep -vxE "noreply@anthropic\.com|info@indiantypefoundry\.com" | sort -u; }
-models() { grep -rnIiE "gpt-[0-9]|claude-(opus|sonnet|haiku)|(opus|sonnet|haiku) [0-9]|gemini-[0-9]|gemini [0-9.]+ (pro|flash|ultra|neon)" --exclude=pnpm-lock.yaml --exclude=canvas-export.html .; }
+# 5. Privacy and model names (text files, plus the deck's speaker notes inside the .pptx)
+emails() {
+  { grep -rIohE "[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z.]{2,}" --exclude=canvas-export.html --exclude=pnpm-lock.yaml --exclude=uv.lock .
+    unzip -p docs/submission/stockbridge-deck.pptx 'ppt/*' 'docProps/*' | grep -aoE "[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}"; } \
+    | grep -vE "^this@" | grep -vxE "noreply@anthropic\.com|info@indiantypefoundry\.com" | sort -u; }
+models() { grep -rnIiE "gpt-[0-9]|claude-(opus|sonnet|haiku)|(opus|sonnet|haiku) [0-9]|gemini-[0-9]|gemini [0-9.]+ (pro|flash|ultra|neon)" --exclude=pnpm-lock.yaml --exclude=canvas-export.html .; true; }
 check "email addresses" emails; check "AI model version names" models
 echo "note: $(grep -rlI '/Users/' docs/reviews | wc -l | tr -d ' ') review files hold personal machine paths (not a blocker)"
 
-# 5. README: no placeholder left, no link to the Homingo repo
-placeholders() { grep -nE "<(YOUTUBE_URL|LIVE_DASHBOARD_URL|SHOP_APK_URL|DELIVERY_APK_URL|PUBLIC_REPO_LINK)>" README.md; }
-homingo() { grep -nE "github\.com/DaivikChawla/stockbridge([^-a-z]|$)" README.md docs/submission/*.md; }
-if [ "${DRY_RUN:-0}" = 1 ]; then echo "dry run: placeholders left: $(placeholders | wc -l | tr -d ' ')"; else check "README placeholders" placeholders; fi
+# 6. No placeholder left in the README or the deck source; no link to the Homingo repo
+placeholders() { grep -nE "<(YOUTUBE_URL|LIVE_DASHBOARD_URL|SHOP_APK_URL|DELIVERY_APK_URL|PUBLIC_REPO_LINK)>|&lt;(YOUTUBE_URL|SHOP_APK_URL|DELIVERY_APK_URL|PUBLIC_REPO_LINK)&gt;" README.md docs/submission/deck/deck.html; true; }
+homingo() { grep -nE "github\.com/DaivikChawla/stockbridge([^-a-z]|$)" README.md docs/submission/*.md docs/submission/deck/deck.html; true; }
+if [ "$DRY" = 1 ]; then echo "dry run: placeholders left: $(placeholders | wc -l | tr -d ' ')"; else check "placeholders" placeholders; fi
 check "links to the Homingo repo" homingo
 
-# 6. It still builds from the copy (uv makes backend/.venv, which is git-ignored)
-if (cd backend && uv sync -q && uv run ruff check . >/dev/null); then echo "ok: backend builds and lints"; else echo "STOP (backend build)"; fail=1; fi
+[ "$fail" = 0 ] || die "checks failed: fix them in the private repo, merge, and run block 0 and block A again"
 
-[ "$fail" = 0 ] || { echo "Checks failed: fix them in the private repo, merge, and run block 0 and block A again."; exit 1; }
-
-# 7. One fresh local commit as Team Terra with a GitHub noreply address, then the commit must hold exactly the staged files
-git init -q -b main
-git add -A
-NOREPLY="$(gh api user --jq '.id')+$(gh api user --jq '.login')@users.noreply.github.com"
+# 7. One fresh local commit as Team Terra with a GitHub noreply address
+GH_ID=$(gh api user --jq '.id') && GH_LOGIN=$(gh api user --jq '.login') && [ -n "$GH_ID" ] && [ -n "$GH_LOGIN" ] || die "gh is not signed in"
+NOREPLY="$GH_ID+$GH_LOGIN@users.noreply.github.com"
+git init -q -b main || die "git init"
+git add -A || die "git add"
 git -c user.name="Team Terra" -c user.email="$NOREPLY" commit -q \
-  -m "Stockbridge: prototype-round submission, Tech4Bharat GAVS Hackathon 2026 (from private main $SHA)"
-git log --format='author: %an <%ae>, committer: %cn <%ce>, %s'
-on_disk() { find . -type f ! -path './.git/*' ! -path './backend/.venv/*' ! -path '*/__pycache__/*' ! -path '*/.ruff_cache/*' | sed 's|^\./||' | sort; }
+  -m "Stockbridge: prototype-round submission, Tech4Bharat GAVS Hackathon 2026 (from private main $SHA)" || die "commit"
+
+# 8. The commit is exactly what was checked: one commit, the right identity, the same files and bytes as on disk
+[ "$(git rev-list --count HEAD)" = 1 ] || die "more than one commit"
+[ "$(git log -1 --format='%an <%ae>|%cn <%ce>')" = "Team Terra <$NOREPLY>|Team Terra <$NOREPLY>" ] || die "wrong commit identity"
+[ -z "$(git remote)" ] || die "the stage already has a remote"
+on_disk() { find . -type f ! -path './.git/*' | sed 's|^\./||' | sort; }
 check "commit holds exactly the staged files" diff <(on_disk) <(git ls-files | sort)
-echo "files: $(git ls-files | wc -l | tr -d ' '); folder $(du -sh . | cut -f1) with .git and backend/.venv; .git $(du -sh .git | cut -f1)"
-[ "$fail" = 0 ] && echo "READY: look through $OUT, then run block B." || echo "STOP: do not run block B."
+check "files match the commit byte for byte" git status --porcelain --ignored
+git log --format='author: %an <%ae>, committer: %cn <%ce>, %h %s'
+echo "files: $(git ls-files | wc -l | tr -d ' '); folder $(du -sh . | cut -f1) with .git; .git $(du -sh .git | cut -f1)"
+[ "$fail" = 0 ] || die "do not run block B"
+if [ "$DRY" = 1 ]; then echo "DRY RUN PASSED: a rehearsal; block B refuses this stage."; exit 0; fi
+git rev-parse HEAD > .git/APPROVED_STAGE
+echo "READY: look through $OUT, then run block B."
 BLOCK_A
 ```
 
-**Block B: create the public repo and push.** Only after block A is clean and Daivik has looked at the folder.
+**Block B: create the public repo and push.** Only after block A printed READY and Daivik has looked through the folder. It refuses to run anywhere but the stage that block A made.
 ```bash
-cd "${OUT:-$HOME/stockbridge-public}"
+bash <<'BLOCK_B'
+set -euo pipefail
+OUT=${OUT:-$HOME/stockbridge-public}
+cd "$OUT"
+[ "$(git rev-parse --show-toplevel)" = "$(cd "$OUT" && pwd -P)" ] || { echo "STOP: $OUT is not the stage"; exit 1; }
+[ -f .git/APPROVED_STAGE ] && [ "$(cat .git/APPROVED_STAGE)" = "$(git rev-parse HEAD)" ] || { echo "STOP: not the commit block A approved"; exit 1; }
+[ "$(git rev-list --count HEAD)" = 1 ] && [ -z "$(git remote)" ] || { echo "STOP: the stage has history or a remote"; exit 1; }
 gh repo create DaivikChawla/stockbridge-tech4bharat --public \
   --description "Stockbridge: an AI agent that tracks kirana stock just by listening at the counter, and moves stock that would expire unsold to a nearby shop that can sell it in time. Tech4Bharat GAVS Hackathon 2026, problem statement 5.1 (Agentic AI). Team Terra, Thapar Institute." \
   --homepage https://stockbridge-three.vercel.app \
   --source . --remote origin --push
 gh repo edit DaivikChawla/stockbridge-tech4bharat --add-topic agentic-ai,kirana,fmcg,or-tools,jetpack-compose,fastapi,nextjs,tech4bharat
+BLOCK_B
 ```
 
-Block A's step 5 runs **after** the placeholders are filled in the private repo and merged, so the copy carries the real links. The public repo's own link is the one placeholder that can only be filled once it exists: fill `<PUBLIC_REPO_LINK>` in the private README and deck first with the planned URL (`https://github.com/DaivikChawla/stockbridge-tech4bharat`), since the name is fixed above.
+Block A's step 6 runs **after** the placeholders are filled in the private repo and merged, so the copy carries the real links. The public repo's own link is the one placeholder that can only be filled once it exists: fill `<PUBLIC_REPO_LINK>` in the private README and deck first with the planned URL (`https://github.com/DaivikChawla/stockbridge-tech4bharat`), since the name is fixed above.
 
 ## After the push
 - Open the public repo signed out (a private window): the README renders, the deck PDF opens, the links work.
