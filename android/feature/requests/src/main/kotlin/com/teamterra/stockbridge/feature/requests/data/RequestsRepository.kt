@@ -87,10 +87,16 @@ data class InboxState(
     val waiting: List<Offer>
         get() = offers.values.filter { it.status == OfferStatus.Waiting && local[it.id] == null }.sortedByDescending { it.createdAt }
 
+    /** Offers with an answer on the server (yes, part or no), from this phone or another. Recent offers lists them. */
+    val answered: Int
+        get() = offers.values.count { it.status in ANSWERED }
+
     /** Offers answered on this phone in this session, as one-line notes. */
     val answeredHere: List<Offer>
         get() = offers.values.filter { local[it.id] != null }.sortedByDescending { it.createdAt }
 }
+
+private val ANSWERED = setOf(OfferStatus.Accepted, OfferStatus.Partial, OfferStatus.Declined)
 
 /** Why an answer was not saved. */
 sealed interface AnswerResult {

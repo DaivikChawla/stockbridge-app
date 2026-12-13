@@ -5,8 +5,8 @@
     <string name="requests_recent">Recent offers</string>
     <string name="requests_view_recent">View recent</string>
     <plurals name="requests_answered_count">
-        <item quantity="one">%1$d answered today</item>
-        <item quantity="other">%1$d answered today</item>
+        <item quantity="one">%1$d offer answered</item>
+        <item quantity="other">%1$d offers answered</item>
     </plurals>
     <string name="requests_empty_title">No offers waiting</string>
     <string name="requests_empty_body">When the distributor\'s agent has stock for you, or wants some back, it shows up here.</string>

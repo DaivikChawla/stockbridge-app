@@ -2,7 +2,6 @@ package com.teamterra.stockbridge.feature.bills
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -224,8 +224,9 @@ private fun BillList(ui: BillsUi, openBill: (String) -> Unit, onDismiss: (Refuse
 @Composable
 private fun BillRowItem(ui: BillsUi, row: BillRow, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     val spacing = StockbridgeTheme.spacing
-    androidx.compose.material3.Surface(
+    Surface(
         color = StockbridgeTheme.colors.card,
+        contentColor = StockbridgeTheme.colors.ink,
         shape = StockbridgeShapeTokens.chip,
         border = BorderStroke(LedgerMargin.hairline, StockbridgeTheme.colors.rule),
         modifier = modifier

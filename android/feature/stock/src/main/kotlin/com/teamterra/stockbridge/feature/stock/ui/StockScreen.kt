@@ -45,7 +45,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.teamterra.stockbridge.core.designsystem.R as DsR
@@ -119,7 +118,7 @@ fun StockContent(
                 val list = rememberLazyListState()
                 LazyColumn(Modifier.fillMaxSize().ledgerPaper(list).tabContent(), state = list) {
                     if (ui.state.stale) item { SavedCopy(ui.state.savedAt, onRetry) }
-                    ui.needsYou?.let { n -> item { NeedsYou(n, ui.waitingOfferCount, openOffer) } }
+                    ui.needsYou?.let { n -> item { NeedsYou(n, ui.waitingGiveCount, openOffer) } }
                     item { Filters(ui.filter, onFilter) }
                     item { ListHeader() }
                     val rows = ui.items
@@ -191,12 +190,15 @@ private fun SavedCopy(savedAt: Long?, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun NeedsYou(item: StockItemOut, offerCount: Int, openOffer: (String) -> Unit) {
+private fun NeedsYou(item: StockItemOut, giveCount: Int, openOffer: (String) -> Unit) {
     val spacing = StockbridgeTheme.spacing
     val title =
         when {
-            offerCount > 1 -> pluralStringResource(R.plurals.stock_needs_multi_offers, offerCount, offerCount)
+            giveCount > 1 && item.waitingRequestKind != "take" ->
+                pluralStringResource(R.plurals.stock_needs_multi_offers, giveCount, giveCount)
+
             item.onShelf == 0 -> stringResource(R.string.stock_needs_sold_out, item.name)
+
             else -> stringResource(R.string.stock_needs_at_risk, item.name)
         }
     val body =
@@ -268,6 +270,7 @@ fun StockRow(item: StockItemOut, openItem: (String) -> Unit, modifier: Modifier 
     val label = stringResource(R.string.stock_row_label, "${item.name} ${item.pack}", item.onShelf, status)
     Surface(
         color = StockbridgeTheme.colors.card,
+        contentColor = StockbridgeTheme.colors.ink,
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = spacing.touchTarget)
@@ -348,7 +351,7 @@ private fun CoverBar(item: StockItemOut, fate: Fate?) {
             null -> colors.ink
         }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(COVER_BAR_WIDTH).height(spacing.xs).clip(MaterialTheme.shapes.extraSmall).background(colors.rule)) {
+        Box(Modifier.width(spacing.xxxl * 2).height(spacing.xs).clip(MaterialTheme.shapes.extraSmall).background(colors.rule)) {
             Box(Modifier.fillMaxWidth(StockRules.coverFraction(item)).height(spacing.xs).background(fill))
         }
         Spacer(Modifier.width(spacing.s))
@@ -391,4 +394,3 @@ fun stamp(epochMs: Long): String = Instant
 
 private const val SHORT_DATE = "EEE d MMM"
 private const val STAMP = "EEEE d MMM, h:mm a"
-private val COVER_BAR_WIDTH = 96.dp

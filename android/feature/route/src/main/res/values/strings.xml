@@ -117,7 +117,7 @@
     <string name="rt_count_a11y">%1$d of %2$d %3$s</string>
     <string name="rt_batch_check">The batch on the packs matches</string>
     <string name="rt_batch_check_note">Check the batch printed on each pack against the one shown.</string>
-    <string name="rt_paper_owner_sees">Handed over. The owner sees it on their phone.</string>
+    <string name="rt_paper_owner_sees">Tick when handed over. The owner sees it on their phone.</string>
     <string name="rt_paper_handed">Handed over</string>
     <string name="rt_send_count">Send count</string>
     <string name="rt_send_count_hint">Tick the batch check above to send the count.</string>

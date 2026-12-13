@@ -23,10 +23,10 @@
 
     <!-- Sign in -->
     <string name="ob_signin_title">Sign in with your phone</string>
-    <string name="ob_signin_body">We send a code to this number. Shop owners and shop helpers sign in here.</string>
+    <string name="ob_signin_body">We send a code to this number. Shop owners and JanAI Café helpers sign in here.</string>
     <string name="ob_signin_phone">Phone number</string>
     <string name="ob_signin_phone_hint">10 digits, like 98450 12345</string>
-    <string name="ob_signin_use_demo">Fill demo (%1$s)</string>
+    <string name="ob_signin_use_demo">Use the demo number (%1$s)</string>
     <string name="ob_signin_prefix" translatable="false">+91 </string>
     <string name="ob_signin_send">Send code</string>
     <string name="ob_signin_code_title">Enter the code</string>

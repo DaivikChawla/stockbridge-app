@@ -4,7 +4,6 @@ import com.teamterra.stockbridge.feature.bills.BillStatus
 import com.teamterra.stockbridge.feature.bills.BillsUi
 import com.teamterra.stockbridge.feature.bills.Load
 import com.teamterra.stockbridge.feature.requests.data.InboxLoad
-import com.teamterra.stockbridge.feature.requests.data.OfferStatus
 import com.teamterra.stockbridge.feature.requests.ui.InboxUi
 
 /** How one Home card's data is doing. Data already held (from the cache or a last good read) counts as Ready. */
@@ -37,10 +36,7 @@ object HomeCards {
                 inbox.load == InboxLoad.Failed && inbox.offers.isEmpty() -> CardLoad.Failed
                 else -> CardLoad.Ready
             }
-        val answered = inbox.offers.values.count {
-            it.status == OfferStatus.Accepted || it.status == OfferStatus.Partial || it.status == OfferStatus.Declined
-        }
-        return HomeOffers(load, inbox.waiting.size, answered)
+        return HomeOffers(load, inbox.waiting.size, inbox.answered)
     }
 
     fun bills(ui: BillsUi): HomeBills {

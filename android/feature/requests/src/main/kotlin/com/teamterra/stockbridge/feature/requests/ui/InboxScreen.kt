@@ -147,9 +147,7 @@ fun InboxScreen(
 
                 inbox.waiting.isEmpty() && inbox.answeredHere.isEmpty() ->
                     item("empty") {
-                        val answeredCount = inbox.offers.values.count {
-                            it.status == OfferStatus.Accepted || it.status == OfferStatus.Partial || it.status == OfferStatus.Declined
-                        }
+                        val answeredCount = inbox.answered
                         Column(verticalArrangement = Arrangement.spacedBy(spacing.m)) {
                             EmptyState(
                                 stringResource(R.string.requests_empty_title),

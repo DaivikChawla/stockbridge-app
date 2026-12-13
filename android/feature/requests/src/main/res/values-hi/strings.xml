@@ -5,8 +5,8 @@
     <string name="requests_recent">हाल के ऑफ़र</string>
     <string name="requests_view_recent">हाल के ऑफ़र देखें</string>
     <plurals name="requests_answered_count">
-        <item quantity="one">आज %1$d जवाब दिया गया</item>
-        <item quantity="other">आज %1$d जवाब दिए गए</item>
+        <item quantity="one">%1$d ऑफ़र का जवाब दिया गया</item>
+        <item quantity="other">%1$d ऑफ़र के जवाब दिए गए</item>
     </plurals>
     <string name="requests_empty_title">कोई ऑफ़र बाकी नहीं</string>
     <string name="requests_empty_body">जब वितरक के एजेंट के पास आपके लिए माल हो, या वह कुछ वापस चाहे, तो यहाँ दिखेगा।</string>

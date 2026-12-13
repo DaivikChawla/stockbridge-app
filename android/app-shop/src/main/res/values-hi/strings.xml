@@ -27,8 +27,8 @@
     <string name="home_offers_open">ऑफ़र खोलें</string>
     <string name="home_offers_none">कोई ऑफ़र बाकी नहीं। स्टॉक आगे जा सके तो एजेंट भेजेगा।</string>
     <plurals name="home_offers_answered">
-        <item quantity="one">आज %1$d जवाब दिया</item>
-        <item quantity="other">आज %1$d जवाब दिए</item>
+        <item quantity="one">कोई बाकी नहीं। %1$d का जवाब दिया, हाल के ऑफ़र देखें।</item>
+        <item quantity="other">कोई बाकी नहीं। %1$d के जवाब दिए, हाल के ऑफ़र देखें।</item>
     </plurals>
     <plurals name="home_offers_waiting">
         <item quantity="one">%1$d प्रस्ताव आपके जवाब का इंतज़ार कर रहा है</item>

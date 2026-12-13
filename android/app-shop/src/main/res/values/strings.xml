@@ -27,8 +27,8 @@
     <string name="home_offers_open">Open offers</string>
     <string name="home_offers_none">None waiting. The agent sends one when stock can move.</string>
     <plurals name="home_offers_answered">
-        <item quantity="one">%1$d answered today</item>
-        <item quantity="other">%1$d answered today</item>
+        <item quantity="one">None waiting. %1$d answered, see Recent offers.</item>
+        <item quantity="other">None waiting. %1$d answered, see Recent offers.</item>
     </plurals>
     <plurals name="home_offers_waiting">
         <item quantity="one">%1$d offer waits for your answer</item>

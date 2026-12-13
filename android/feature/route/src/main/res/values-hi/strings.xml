@@ -103,7 +103,7 @@
     <string name="rt_count_a11y">%2$d में से %1$d %3$s</string>
     <string name="rt_batch_check">पैक पर बैच मेल खाता है</string>
     <string name="rt_batch_check_note">हर पैक पर छपा बैच दिखाए गए बैच से मिलाएँ।</string>
-    <string name="rt_paper_owner_sees">सौंप दिया। मालिक इसे अपने फ़ोन पर देखते हैं।</string>
+    <string name="rt_paper_owner_sees">सौंपने पर टिक करें। मालिक इसे अपने फ़ोन पर देखते हैं।</string>
     <string name="rt_paper_handed">सौंप दिया</string>
     <string name="rt_send_count">गिनती भेजें</string>
     <string name="rt_send_count_hint">गिनती भेजने के लिए ऊपर बैच जाँच पर टिक करें।</string>
