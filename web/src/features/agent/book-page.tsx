@@ -302,11 +302,12 @@ function Stage({ cycle }: { cycle: AgentCycleDetail }) {
 function Totals({ cycle, locale, simulated }: { cycle: AgentCycleDetail; locale: Locale; simulated: boolean }) {
   const tc = useTranslations("common");
   const t = useTranslations("book");
-  const { approvedPaise, plannedPaise, moveCostPaise, claimPaise } = bookTotals(cycle);
+  const { approvedPaise, approvedCostPaise, plannedPaise, plannedCostPaise, claimPaise } = bookTotals(cycle);
   const money = useCallback((n: number) => rupees(n, locale), [locale]);
+  // At our transfer price here; the what-if page counts the same units at cost, so both are named (D4).
   const costNote =
-    moveCostPaise > 0
-      ? ` · ${t("transferCost", { transfer: rupees(approvedPaise, locale), cost: rupees(moveCostPaise, locale) })}`
+    approvedCostPaise > 0
+      ? ` · ${t("transferCost", { transfer: rupees(approvedPaise, locale), cost: rupees(approvedCostPaise, locale) })}`
       : "";
   const cells = [
     ...(approvedPaise > 0
@@ -323,7 +324,7 @@ function Totals({ cycle, locale, simulated }: { cycle: AgentCycleDetail; locale:
         ? [
             {
               label: t("waitingValue"),
-              sub: t("plannedSub", { planned: rupees(plannedPaise, locale), cost: rupees(moveCostPaise, locale) }),
+              sub: t("plannedSub", { planned: rupees(plannedPaise, locale), cost: rupees(plannedCostPaise, locale) }),
               value: plannedPaise,
               tone: "text-on-surface",
               simulated: false,

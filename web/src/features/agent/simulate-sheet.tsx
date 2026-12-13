@@ -81,8 +81,9 @@ export function SimulateSheet({
 }
 
 /**
- * "Say yes to all" (task 33c, D7) and 1-click re-plan demo: answers go sequentially through the same
- * approval path (each recorded as the admin's Simulated answer, never as an owner's).
+ * "Say yes to all" (task 33c, D7) and the one-tap re-plan demo (judge round 2, D2): answers go one at a time through
+ * the same approval path, each recorded as the admin's Simulated answer, never as an owner's. One at a time: each
+ * answer may change the plan the next one lands on. Stops at the first failure.
  */
 function YesToAll({
   pending,
@@ -102,7 +103,9 @@ function YesToAll({
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [failed, setFailed] = useState(false);
   const keys = useRef(new Map<string, string>());
-  const first = pending[0];
+  // A No from a receiving shop is the one that shows the re-plan: the agent looks for another taker and keeps the
+  // givers' yes without asking again (agent service plan_input). A giver's No only withdraws that lot.
+  const first = pending.find((r) => r.kind === "take");
 
   const sendAll = async () => {
     setBusy(true);

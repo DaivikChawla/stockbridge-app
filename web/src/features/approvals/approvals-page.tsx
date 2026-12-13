@@ -6,7 +6,6 @@ import { Fragment, useMemo } from "react";
 
 import { EmptyState, ErrorState } from "@/components/common/feedback";
 import { Panel } from "@/components/common/panel";
-import { Tag } from "@/components/common/tag";
 import { RubberStamp } from "@/components/paper/stamp";
 import { Skeleton } from "@/components/ui/skeleton";
 import { approvalRows, type ApprovalRow } from "@/lib/agent";
@@ -134,7 +133,6 @@ function Row({
   locale: Locale;
 }) {
   const t = useTranslations("approvals");
-  const tc = useTranslations("common");
   return (
     <tr className="border-b border-rule align-middle last:border-b-0">
       <td className="px-5 py-4 text-title-medium text-on-surface">{shop}</td>
@@ -145,8 +143,7 @@ function Row({
         {r.asked ? (
           <span className="flex flex-wrap items-center gap-2 text-body-large text-on-surface">
             <Smartphone aria-hidden className="size-4" />
-            {t("channelApp")}
-            {r.stamp.simulated ? <Tag className="border-dashed">{tc("simulated")}</Tag> : null}
+            {r.stamp.simulated ? t("channelAppDemo") : t("channelApp")}
             {r.whatsapp ? (
               <span className="inline-flex items-center gap-1">
                 <MessageCircle aria-hidden className="size-4" />

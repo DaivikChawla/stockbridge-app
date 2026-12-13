@@ -92,7 +92,7 @@ export function TwinGrid({ grid, ratesShown, onOpen }: { grid: Grid; ratesShown:
           <div role="row" aria-rowindex={1} className="sticky top-0 z-20 grid gap-2 border-b border-outline-variant bg-card py-3 pr-3" style={template}>
             <div
               role="columnheader"
-              className="sticky left-0 z-10 bg-card pr-3 pl-5 text-title-small text-on-surface-variant shadow-[4px_0_8px_-4px_rgba(0,0,0,0.18)]"
+              className="sticky left-0 z-10 border-r border-outline-variant bg-card pr-3 pl-5 text-title-small text-on-surface-variant"
             >
               {t("twin.shop")}
             </div>
@@ -117,7 +117,7 @@ export function TwinGrid({ grid, ratesShown, onOpen }: { grid: Grid; ratesShown:
                 >
                   <div
                     role="rowheader"
-                    className="sticky left-0 z-10 bg-card pr-3 pl-3 shadow-[4px_0_8px_-4px_rgba(0,0,0,0.18)]"
+                    className="sticky left-0 z-10 border-r border-outline-variant bg-card pr-3 pl-3"
                   >
                     <button
                       type="button"
@@ -141,11 +141,8 @@ export function TwinGrid({ grid, ratesShown, onOpen }: { grid: Grid; ratesShown:
                         {g ? (
                           <TwinCell g={g} ratesShown={ratesShown} label={`${shop.name}, ${it.name}`} onOpen={() => onOpen(shop.shop_id, it.id)} />
                         ) : (
-                          <span
-                            className="flex h-full min-h-20 items-center justify-center rounded-small border border-outline-variant/40 text-body-medium text-on-surface-variant"
-                            aria-label={t("twin.noneInStock")}
-                          >
-                            —
+                          <span className="flex h-full min-h-20 rounded-small border border-dashed border-outline-variant">
+                            <span className="sr-only">{t("twin.noneInStock")}</span>
                           </span>
                         )}
                       </div>
