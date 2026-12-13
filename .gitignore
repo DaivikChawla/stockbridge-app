@@ -46,3 +46,10 @@ design/v2/directions/*/.render/
 # Firebase client config (task 22): copied from the team secrets folder, never committed (ADR-029).
 android/app-shop/google-services.json
 android/app-delivery/google-services.json
+
+# Remotion demo video (task 33b): renders, footage and synced copies stay out of git
+video/out/
+video/public/footage/
+video/public/stills/
+video/public/fonts/
+video/public/brand/
