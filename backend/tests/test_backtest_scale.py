@@ -49,3 +49,24 @@ def test_tiny_calibrated_distributor_reports_a_year(tmp_path):
     assert "Calibrated distributor backtest" in text and "synthetic simulation" in text
     base = bt.baseline_only(w, 2, 21, 1)
     assert base["expired_pct"] >= 0 and base["sales_per_shop"] > 0
+
+
+def test_indexed_twin_answers_like_the_product_twin():
+    from twin.twin import Lot, RouteTwin, Shop
+
+    def make(cls):
+        shops = {s: Shop(s, s, 0, 0, 5000) for s in ("a", "b")}
+        lots = [Lot("L1", "a", "maggi_14", "B1", 5, 30), Lot("L2", "a", "maggi_14", "B2", 3, 10),
+                Lot("L3", "b", "maggi_14", "B3", 4, 20), Lot("L4", "a", "surf_10", "B4", 2, 50)]
+        return cls("r", (0, 0), shops, lots, {("a", "maggi_14"): 0.1, ("b", "maggi_14"): 2.0})
+
+    plain, fast = make(RouteTwin), make(bt.IndexedTwin)
+    for t in (plain, fast):
+        t.record_sale("a", "maggi_14", 4)  # FEFO: takes L2 first
+        t.move_units("L1", "b", 2)
+        t.lots.append(Lot("R1", "b", "surf_10", "N1", 6, 40))
+        t.lots = [lot for lot in t.lots if lot.qty > 0]
+    for key in (("a", "maggi_14"), ("b", "maggi_14"), ("b", "surf_10"), ("a", "surf_10")):
+        assert fast.stock(*key) == plain.stock(*key)
+        assert [lot.id for lot in fast.shop_lots(*key)] == [lot.id for lot in plain.shop_lots(*key)]
+    assert fast.at_risk() == plain.at_risk()

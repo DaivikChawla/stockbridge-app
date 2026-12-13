@@ -68,6 +68,7 @@ import argparse
 import json
 import math
 import random
+import subprocess
 import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass, field, replace
@@ -118,7 +119,11 @@ CALIBRATED = World(
     other_rate=0.6, rate_sigma=1.2, shelf_spread=(0.6, 1.2), fresh=(0.45, 0.85),
     reorder_days=10, cover_days=21, shift_days=(30, 120, 210, 300), burn_in=91, route_shops=34,
 )
-WORLDS = {"legacy": LEGACY, "calibrated": CALIBRATED}
+# Sensitivity: the first guess (the real items' selling rates, 8 SKUs per item). Its no-agent expiry is about 0.5% of
+# sales, well under the industry estimate, so it shows what the agent saves where expiry is low.
+CONSERVATIVE = replace(CALIBRATED, name="conservative", variants=8, other_rate=1.2,
+                       base_rate={"health drinks": 0.15, "spreads": 0.12, "personal care": 0.3, "staples": 0.5})
+WORLDS = {"legacy": LEGACY, "calibrated": CALIBRATED, "conservative": CONSERVATIVE}
 
 # How CALIBRATED was chosen: no-agent runs only (one 34-shop route, 365 days, seeds 1-4), each a set of
 # `--set` overrides on top of CALIBRATED. `--calibration-log` re-runs them into results/backtest_calibration_log.json.
@@ -552,6 +557,14 @@ def with_overrides(world: World, sets: list[str]) -> World:
     return replace(world, name=f"{world.name}+set", **kw) if kw else world
 
 
+def _git_sha() -> str:
+    try:
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True,
+                              cwd=Path(__file__).parent).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
 def _pct(a: float, b: float) -> float:
     return round(100 * (a - b) / max(1, b), 1)
 
@@ -597,7 +610,8 @@ def main(seeds: int, shops: int = N_SHOPS, days: int = DAYS, world: World = LEGA
                            "Stock-out days = shop-item-days with demand the shelf could not meet.")
         if (shops, days) == (N_SHOPS, DAYS):
             return res  # the original output, field for field
-    res |= {"world": world.name, "params": asdict(world), "routes": route_sizes(shops, route_shops or world.route_shops),
+    res |= {"world": world.name, "params": asdict(world), "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "git_sha": _git_sha(), "routes": route_sizes(shops, route_shops or world.route_shops),
             "runtime_s": round(time.time() - t0, 1), "jobs": jobs}
     summary["distributor_year"] = distributor_year(rows, shops, days)
     summary["note"] = (f"SYNTHETIC data: {shops} simulated shops on {len(res['routes'])} routes, {days} simulated days, "

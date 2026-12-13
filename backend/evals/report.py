@@ -331,8 +331,9 @@ def calibrated_section(bt: dict) -> list[str]:
         f"{100 * a['expired_opening_value'] / max(1, a['expired_value']):.0f}% |",
         "", "Expired-stock change per seed: " + ", ".join(f"{x:+.1f}%" for x in s["change"]["expired_value_pct_per_seed"])
         + f". Runtime {bt['runtime_s'] / 60:.1f} min with {bt['jobs']} processes "
-        f"({b['shop_items']:,} shop-items per distributor; {a['slow_plan_rounds']} plan rounds per seed took longer "
-        "than the planner's 1.2 s solver limit, where the solver may have stopped early).", "",
+        f"({b['shop_items']:,} shop-items per distributor; per seed {a['solves']:,} planner solves, "
+        f"{a['solves_stopped_early']:,} of them stopped on the solver budget with a feasible, not proven best, plan).",
+        "",
         "**What changed from the backtest above, and why** (all synthetic inputs):", "",
         "| Input | Above | Here | Why |", "|---|---|---|---|",
         f"| Shops | 40, one route | {bt['shops']}, routes of at most {w['route_shops']} | a distributor with "
@@ -356,12 +357,24 @@ def calibrated_section(bt: dict) -> list[str]:
         "through a year |",
         "",
         "**Read with care.** This is a simulation. Moves are delivered on the next van day without failed drops "
-        "(ideal execution) and owners answer as simulated above; handling cost of a move is not counted. Expiry is "
+        "(ideal execution) and owners answer as simulated above; handling cost of a move is not counted. Each owner "
+        "request is one lot for one shop, so a busy shop gets many a week; grouping them into one list per van day "
+        "is not modelled. CP-SAT runs here with one worker and a fixed deterministic budget per solve (the product "
+        "uses 8 workers and 1.2 s), so a re-run gives the same numbers. Expiry is "
         "on kirana shelves only (not in the distributor's godown or van). Who bears the loss varies: in the "
         "industry reports, distributors take expired stock back from shops and often cannot claim it from the "
         "brand (MARKET.md section 2). The 1.5-3% target is a vendor claim, so read the result as \"if expiry "
         "is about this share of sales, the agent cuts it by this much in our simulation\".",
     ]
+    sens = bt.get("sensitivity")
+    if sens:
+        z = sens["summary"]["distributor_year"]
+        lines += ["", f"**Sensitivity: a low-expiry world** (`--world conservative`, {sens['seeds']} seeds, same "
+                  "shops, days and rules; the first guess in the log below, with the real items' selling rates). "
+                  f"Without the agent {z['expired_pct_of_sales_baseline']}% of sales expires "
+                  f"({_lakh(z['expired_value_baseline'])} a year on {_lakh(z['sales_value'])} of sales); with it "
+                  f"{_lakh(z['expired_value_agent'])} ({z['expired_cut_pct']:+.1f}%). Net saved "
+                  f"{_lakh(z['net_saved'])}, {z['net_saved_per_fee']}x the {_lakh(z['fee'])} fee."]
     log = bt.get("calibration_log") or []
     if log:
         lines += ["", "**Calibration log** (no-agent runs only, one 34-shop route, 365 days, seeds 1-4; re-run with "
@@ -517,6 +530,8 @@ def main() -> None:
     if res["backtest_calibrated"]:
         res["backtest_calibrated"]["calibration_log"] = (_load(a.out / "backtest_calibration_log.json")
                                                          or _load(RESULTS / "backtest_calibration_log.json"))
+        res["backtest_calibrated"]["sensitivity"] = (_load(a.out / "backtest_conservative.json")
+                                                     or _load(RESULTS / "backtest_conservative.json"))
     write_report(a.out, res)
     print(f"Wrote {a.out / 'REPORT.md'} and {a.out / 'evals.json'}")
 
