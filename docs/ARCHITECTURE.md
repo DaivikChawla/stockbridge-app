@@ -315,7 +315,7 @@ sequenceDiagram
   API-->>S: 201 sale (saved)
   API-->>D: ⇒ sale.saved, stock.changed [route:, shop:sharma]
 ```
-Failures: Sarvam error → socket sends `fallback`, the phone uses on-device text; NIM slow or down → rule parser; payment with nothing heard → `waiting` + Manual prompt (words in the next 30 s still close it). Each writes an `agent.step` fallback event. No network → Manual + outbox (journey i). As built in prompt 14: ADR-016.
+Failures: Sarvam error → socket sends `fallback`, the phone uses on-device text; NIM slow or down → rule parser; payment with nothing heard → `waiting` + Manual prompt (words in the next 90 s still close it, after 30 s as a confirm question; a payment still waiting at the next payment gets an empty flagged bill: ADR-043). Each writes an `agent.step` fallback event. No network → Manual + outbox (journey i). As built in prompt 14: ADR-016.
 
 ### b. Sale in Manual mode (MUST)
 | Step | Call | Event |

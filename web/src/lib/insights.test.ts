@@ -88,8 +88,8 @@ describe("evals", () => {
     expect(metricParts(metricByKey(e, "expired_value_baseline")!)?.value).toBe("₹3,247");
     expect(metricParts(metricByKey(e, "expired_value_agent")!)?.value).toBe("₹116");
     expect(metricParts(metricByKey(e, "expired_value_change")!)?.value).toBe("-96.4%");
-    expect(metricParts(metricByKey(e, "capture_item_f1_rules")!)?.value).toBe("0.94");
-    expect(metricParts(metricByKey(e, "capture_llm_latency_p95")!)?.value).toBe("3,363.8");
+    expect(metricParts(metricByKey(e, "capture_item_f1_rules")!)?.value).toBe("0.949");
+    expect(metricParts(metricByKey(e, "capture_llm_latency_p95")!)?.value).toBe("1,930.7");
   });
   it("never shows a number for a pending eval", () => {
     const speech = e.sections.find((s) => s.id === "speech")!;

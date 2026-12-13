@@ -41,6 +41,11 @@ def tokens(text: str) -> list[str]:
     return _PUNCT.sub(" ", text).split()
 
 
+def stem(token: str) -> str:
+    """A word as an item name is matched: a plural "s" dropped ("Maggis", "Lay's" and "lay" all match "lays")."""
+    return token[:-1] if len(token) > 3 and token.endswith("s") and not token.endswith("ss") else token
+
+
 @dataclass
 class Catalogue:
     items: list[CItem]
@@ -48,17 +53,31 @@ class Catalogue:
     by_id: dict[str, CItem] = field(init=False)
     index: dict[str, frozenset[str]] = field(init=False)  # spoken phrase (normalised) -> ids it can mean
     max_len: int = field(init=False)
+    # What the rule parser matches: each name with its words stemmed (`stem`), and a name of several words also
+    # written as one ("parle g" -> "parleg", "good day" -> "goodday"), as speech engines write them either way.
+    lookup: dict[str, frozenset[str]] = field(init=False)
 
     def __post_init__(self) -> None:
         self.by_id = {it.id: it for it in self.items}
         idx: dict[str, set[str]] = {}
+        look: dict[str, set[str]] = {}
         for it in self.items:
             for a in it.aliases:
-                key = " ".join(tokens(a))
-                if key:
-                    idx.setdefault(key, set()).add(it.id)
+                words = tokens(a)
+                if not words:
+                    continue
+                idx.setdefault(" ".join(words), set()).add(it.id)
+                look.setdefault(" ".join(stem(w) for w in words), set()).add(it.id)
+                if len(words) > 1:
+                    look.setdefault(stem("".join(words)), set()).add(it.id)
         self.index = {k: frozenset(v) for k, v in idx.items()}
-        self.max_len = max((len(k.split()) for k in self.index), default=1)
+        self.lookup = {k: frozenset(v) for k, v in look.items()}
+        self.max_len = max((len(k.split()) for k in self.lookup), default=1)
+
+    def rupees(self, item_id: str) -> float:
+        """The item's price in rupees, whatever unit the catalogue keeps."""
+        price = self.by_id[item_id].price
+        return price / 100 if self.in_paise else price
 
     def money(self, v: int) -> str:
         if not self.in_paise:

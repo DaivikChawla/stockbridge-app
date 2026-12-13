@@ -144,7 +144,7 @@ A variable left blank takes the code's default (`app/config.py`).
 | `DEMO_RESET_ENABLED` | `true` | the second switch for `scripts/demo-reset.sh` |
 | `NVIDIA_API_KEY` | optional | build.nvidia.com API key; blank = the rule parser |
 | `STOCKBRIDGE_MODEL` | blank | blank = the default in `backend/.env.example` |
-| `LLM_TIMEOUT_S` | blank | blank = 2.0 s |
+| `LLM_TIMEOUT_S` | blank | blank = 4.0 s |
 | `SARVAM_API_KEY` | optional | dashboard.sarvam.ai → API keys; blank = the phone's own recogniser |
 | `SARVAM_TTS_MODEL`, `SARVAM_TTS_SPEAKER`, `TTS_CACHE_DIR` | blank | defaults; the TTS cache is lost on each restart, which is fine |
 | `LYZR_API_KEY`, `LYZR_AGENT_ID` | optional | Lyzr Agent Studio (studio.lyzr.ai); blank = NIM, then a template |

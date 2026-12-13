@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import time
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.requests import HTTPConnection
@@ -97,7 +97,16 @@ async def get_counter(shop_id: uuid.UUID, p: Principal = Depends(principal)) -> 
 
 async def add_heard(conn: HTTPConnection, p: Principal, shop: Shop, text: str, utterance_id: str,
                     stt_ms: int | None = None, idem=None) -> HeardOut:
-    """One final transcript, from the phone (device path) or from Sarvam (the speech socket)."""
+    """One final transcript, from the phone (device path) or from Sarvam (the speech socket). The line is heard at
+    the server's clock on arrival, before the parse: a payment that came in while the words were being parsed is
+    still after them (task 36)."""
+    received = utcnow()
+    async with cf.parsing(shop.id, received):  # a payment arriving meanwhile waits for these lines (task 36)
+        return await _add_heard(conn, p, shop, text, utterance_id, stt_ms, idem, received)
+
+
+async def _add_heard(conn: HTTPConnection, p: Principal, shop: Shop, text: str, utterance_id: str,
+                     stt_ms: int | None, idem, received: datetime) -> HeardOut:
     t0 = time.perf_counter()
     await cf.require_consent(p.session, shop.id, "microphone")
     cat = await cf.load_catalogue(p.session, p.distributor_id)
@@ -109,7 +118,7 @@ async def add_heard(conn: HTTPConnection, p: Principal, shop: Shop, text: str, u
         await s.refresh(shop)
         if shop.route_id != route.id:
             raise ApiError(409, "route_changed", "The shop moved to another route; try again")
-        now = utcnow()
+        now = received
         events: list[EventDraft] = []
         if parsed.fallback:
             events.append(cf.step_event(route, shop.id, "parse", "llm", "rules", "llm_unavailable"))
@@ -118,14 +127,19 @@ async def add_heard(conn: HTTPConnection, p: Principal, shop: Shop, text: str, u
         sale = None
         if seen is None and parsed.lines:
             cs = await cf.open_session(s, shop, now)
-            for i, ln in enumerate(parsed.lines):
-                s.add(CounterLine(distributor_id=p.distributor_id, shop_id=shop.id, session_id=cs.id,
-                                  utterance_id=utterance_id, position=i, qty=ln.qty, candidates=ln.candidates,
-                                  heard=ln.heard or None, parser=ln.source, heard_at=now))
-            cs.last_heard_at = cs.updated_at = now
+            new = [CounterLine(distributor_id=p.distributor_id, shop_id=shop.id, session_id=cs.id,
+                               utterance_id=utterance_id, position=i, qty=ln.qty, candidates=ln.candidates,
+                               heard=ln.heard or None, parser=ln.source, heard_at=now)
+                   for i, ln in enumerate(parsed.lines)]
+            for row in new:
+                s.add(row)
+            cs.last_heard_at = cs.updated_at = max(cs.last_heard_at, now)
             s.add(cs)
             await s.flush()
-            more, sale = await cf.retry_waiting_payments(p, shop, route, cat, now)
+            # A payment whose late window passed with nothing heard gets its flagged bill now: the counter hears
+            # someone soon after, so the last payment of a busy spell is not left waiting until the next payment.
+            events += await cf.close_expired(p, shop, route, cat, now)
+            more, sale = await cf.retry_waiting_payments(p, shop, route, cat, now, {r.id for r in new})
             events += more
         timings = {"parse_ms": parsed.parse_ms, "save_ms": _ms(t0) - parsed.parse_ms}
         if stt_ms is not None:
@@ -192,10 +206,14 @@ async def close_cash(request: Request, shop_id: uuid.UUID, body: CounterClose, i
 async def payment_notification(request: Request, body: PaymentIn, idempotency_key: IdempotencyKey = None,
                                p: Principal = Depends(principal)) -> PaymentOut:
     """A UPI 'received' notification closes the bill (Auto mode). The amount is the checksum: match → saved;
-    two packs fit → needs_answer with one question; nothing fits → flagged. Nothing heard yet → `waiting` (words
-    that arrive in the next 30 s still close it) and `prompt_manual`. The same notification twice → the first
-    result. Debits, requests and offers → `ignored`. Raw `text` (demo mode only) is parsed here, never stored."""
+    two packs fit → needs_answer with one question; nothing fits → flagged (the bill holds the words it was checked
+    against). Nothing heard yet → `waiting` and `prompt_manual`: words in the next 90 s still close it (after 30 s
+    as a confirm question); words that don't add up make it a flagged bill at once, and a payment still waiting when
+    the next one arrives gets an empty flagged bill, so every payment ends on a bill. Only words heard after the
+    previous payment count. The same notification twice → the first result. Debits, requests and offers →
+    `ignored`. Raw `text` (demo mode only) is parsed here, never stored."""
     t0 = time.perf_counter()
+    arrived = utcnow()  # the payment's time: words heard after it are the next customer's
     shop = await counter_shop(p, body.shop_id)
     await cf.require_consent(p.session, shop.id, "notification_access")
     amount, app_name, ref = body.amount_paise, body.upi_app, None
@@ -216,33 +234,57 @@ async def payment_notification(request: Request, body: PaymentIn, idempotency_ke
     digest = body.notification_hash or cf.notification_hash(app_name, amount, ref, body.posted_at)
     # A replay is returned only after the alerts consent is checked again under the route lock (task 24b).
     idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()), early=False)
+    if cf.parse_running(shop.id, arrived):
+        await p.session.commit()  # hold no pooled connection while waiting
+        # Payments that wait bill in the order they arrived (a lock serves its waiters first come, first served).
+        order = cf.payment_order(shop.id)
+        await order.acquire()
+        try:
+            await cf.wait_for_parses(shop.id, arrived)  # words said before paying are still being parsed: bill with them
+            return await _record_payment(request, p, shop, body, amount, app_name, digest, idem, arrived, t0)
+        finally:
+            order.release()
+    return await _record_payment(request, p, shop, body, amount, app_name, digest, idem, arrived, t0)
+
+
+async def _record_payment(request: Request, p: Principal, shop: Shop, body: PaymentIn, amount: int, app_name: str,
+                          digest: str, idem, arrived: datetime, t0: float) -> PaymentOut:
     cat = await cf.load_catalogue(p.session, p.distributor_id)
 
     async def mutate(route: Route) -> tuple[PaymentOut, list[EventDraft]]:
         s = p.session
         t_lock = time.perf_counter()
         simulated = app_name == "simulated"
-        dup = (await s.exec(select(PaymentEvent).where(PaymentEvent.shop_id == shop.id,
-                                                       PaymentEvent.notification_hash == digest))).first()
+        # The same alert twice: the same hash, or (posted again by the UPI app with a new key) the same amount, app and
+        # phone time to the millisecond, which two real payments never share (task 36).
+        dup = (await s.exec(select(PaymentEvent).where(
+            PaymentEvent.shop_id == shop.id,
+            (PaymentEvent.notification_hash == digest)
+            | ((PaymentEvent.amount_paise == amount) & (PaymentEvent.upi_app == app_name)
+               & (PaymentEvent.posted_at == body.posted_at))))).first()
         if dup is not None:
             sale = await s.get(Sale, dup.sale_id) if dup.sale_id else None
             return PaymentOut(status=sale.status if sale else "waiting", payment_id=dup.id,  # type: ignore[arg-type]
                               amount_paise=dup.amount_paise, upi_app=dup.upi_app,
                               sale=await sale_out(p, sale) if sale else None, simulated=simulated), []
+        now = utcnow()
+        # Earlier payments still with no bill get theirs first (flagged), so this payment's pool starts clean.
+        events = await cf.close_expired(p, shop, route, cat, now)
         pay = PaymentEvent(distributor_id=p.distributor_id, shop_id=shop.id, amount_paise=amount, upi_app=app_name,
-                           posted_at=body.posted_at, notification_hash=digest, created_at=utcnow())
+                           posted_at=body.posted_at, notification_hash=digest, created_at=min(arrived, now))
         s.add(pay)
         await s.flush()
         # The heard words are the mic's: with its consent withdrawn they never make a bill; the payment waits for
         # Manual mode instead (task 24b).
-        got = await cf.fit(s, pay, cat) if await cf.consent_live(s, shop.id, "microphone") else None
+        sale = None
+        if await cf.consent_live(s, shop.id, "microphone"):
+            sale, billed = await cf.bill_new_payment(p, shop, route, pay, cat)
+            events += billed
         t_check = time.perf_counter()
-        if got is None:
-            step = cf.step_event(route, shop.id, "capture", "auto", "manual", "nothing_heard")
+        if sale is None:
+            events.append(cf.step_event(route, shop.id, "capture", "auto", "manual", "nothing_heard"))
             return PaymentOut(status="waiting", payment_id=pay.id, amount_paise=amount, upi_app=app_name, sale=None,
-                              prompt_manual=True, simulated=simulated), [step]
-        sale = cf.payment_sale(p, shop, pay)
-        events = await cf.bill_payment(s, route, sale, pay, *got)
+                              prompt_manual=True, simulated=simulated), events
         timings = {"lock_wait_ms": int((t_lock - t0) * 1000), "checksum_ms": int((t_check - t_lock) * 1000),
                    "save_ms": _ms(t_check)}
         return PaymentOut(status=sale.status, payment_id=pay.id, amount_paise=amount,  # type: ignore[arg-type]
@@ -265,7 +307,9 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
     """Manual mode: the owner says the items (`text`) or taps tiles (`items`), plus the amount. Same checksum:
     match → saved, ask → needs_answer, mismatch → flagged. Cash (`paid_paise` null) needs `owner_confirmed`.
     With `payment_id` (from a `waiting` payment) or `notification_hash`, that payment is tied to this bill, so it
-    never gets a second, Auto mode bill; the amounts must agree."""
+    never gets a second, Auto mode bill; the amounts must agree. A payment whose Auto bill was flagged, or asks a
+    question nobody answered, is taken over: this bill replaces it (same bill id). Any other bill on it → 409
+    `payment_used`."""
     shop = await counter_shop(p, body.shop_id)
     if [body.text, body.items, body.demo_line].count(None) != 2:
         raise ApiError(422, "items_or_text", "Send either text or items")
@@ -328,13 +372,25 @@ async def create_manual_sale(request: Request, body: ManualSaleIn, idempotency_k
                 raise not_found("payment")
             if pay is not None:
                 cf.refuse_simulated_off(upi_app=pay.upi_app)  # a stored Simulated alert, demo mode now off
-            if pay is not None and pay.sale_id is not None:
-                raise ApiError(409, "payment_used", "This payment is already on a bill")
             if pay is not None and pay.amount_paise != body.paid_paise:
                 raise ApiError(422, "payment_amount_differs", "paid_paise is not this payment's amount")
-        sale = cf.new_sale(p, shop, mode="manual", parser=parser, paid=body.paid_paise, source=body.payment_source,
-                           key=idempotency_key or uuid.uuid4(), created=body.client_created_at)
-        events = await cf.write_bill(s, route, sale, res, lines)
+        held = await s.get(Sale, pay.sale_id) if pay is not None and pay.sale_id is not None else None
+        if pay is not None and pay.sale_id is not None and not cf.manual_may_take(held):
+            raise ApiError(409, "payment_used", "This payment is already on a bill")
+        if held is not None:
+            # The payment's Auto bill didn't add up (or asks a question nobody answered) and nobody has touched it:
+            # this Manual bill takes it over (task 36),
+            # the same bill row, so the payment never has two bills. The heard lines stay on it: they were this
+            # customer's words and must not join the next bill.
+            sale = (await s.exec(select(Sale).where(Sale.id == held.id).with_for_update()
+                                 .execution_options(populate_existing=True))).one()
+            sale.mode, sale.parser, sale.created_by_user_id = "manual", parser, p.id
+            events = await cf.write_bill(s, route, sale, res, lines, update=True)
+        else:
+            sale = cf.new_sale(p, shop, mode="manual", parser=parser, paid=body.paid_paise,
+                               source=body.payment_source, key=idempotency_key or uuid.uuid4(),
+                               created=body.client_created_at)
+            events = await cf.write_bill(s, route, sale, res, lines)
         late = body.client_created_at is not None and utcnow() - body.client_created_at > OUTBOX_LATE
         if body.demo_line is not None and sale.status != "flagged" and not late:
             # The demo line stands in for the basket the phone just heard, so those words are done: left in the pool,
@@ -436,7 +492,7 @@ async def answer_sale(request: Request, sale_id: uuid.UUID, body: SaleAnswer, id
                       p: Principal = Depends(principal)) -> SaleOut:
     """The owner's one tap on a `needs_answer` bill. `kind: pack` → `{line, item_id}`; the checksum runs again
     (saved, another question, or flagged). `kind: confirm` → `{confirm: true}` saves the bill shown;
-    `false` flags it and puts its heard lines back for the next payment."""
+    `false` flags it; the bill keeps its heard lines for the owner to fix."""
     sale = await p.session.get(Sale, sale_id)
     if sale is None or sale.distributor_id != p.distributor_id:
         raise not_found("sale")
@@ -477,18 +533,14 @@ async def answer_sale(request: Request, sale_id: uuid.UUID, body: SaleAnswer, id
             # The bill didn't add up on its own; one tap settled it (drill c): a trace line.
             events.append(cf.step_event(route, shop.id, "checksum", "question", "owner_tap", q.get("kind") or "pack"))
         if fresh.status == "flagged":
-            # A flagged bill takes no lines: give them back for the next payment. A "no" is remembered, so the
+            # A flagged bill keeps the lines it was read from (task 36): they are this customer's words, for the
+            # owner to fix in Bills, and never join the next customer's bill. A "no" is remembered, so the
             # late-words retry never asks the same question again.
-            for r in (await s.exec(select(CounterLine).where(CounterLine.sale_id == fresh.id))).all():
-                r.sale_id = None
-                s.add(r)
             if q.get("kind") == "confirm" and body.confirm is False:
                 fresh.question = {"owner_rejected": True}
                 s.add(fresh)
-        # The bill was only "waiting" until now: listeners get its first sale.saved (journey c).
-        for e in events:
-            if e.type == "sale.updated":
-                e.type = "sale.saved"
+        # A bill first settled by this tap is `sale.saved` (journey c); a "no" that flags it is `sale.updated`
+        # (`capture_flow._sale_events`), so the dashboard never shows a flagged bill as the last sale.
         return await sale_out(p, fresh), events
 
     return await route_write(request, p, shop.route_id, mutate, idem)

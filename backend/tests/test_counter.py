@@ -115,9 +115,15 @@ async def test_nothing_fits_is_flagged_and_stock_is_untouched(client, login, see
     body = (await pay(client, h, 9900)).json()
     assert body["status"] == "flagged" and body["sale"]["checksum_result"] == "mismatch"
     assert await lot_qty(SHARMA_LOT) == before
-    # A flagged bill takes no lines: they wait for the right payment.
-    assert len((await client.get(f"/v1/counter/{SHARMA}", headers=h)).json()["lines"]) == 1
-    assert (await pay(client, h, 25000)).json()["status"] == "saved"
+    # A flagged bill holds its words (task 36): they are not on the counter for the next customer.
+    assert (await client.get(f"/v1/counter/{SHARMA}", headers=h)).json()["lines"] == []
+    # The very next payment adds up exactly with them: they move to it, and the owner confirms (never silent).
+    second = (await pay(client, h, 25000)).json()
+    assert second["status"] == "needs_answer" and second["sale"]["question"]["kind"] == "confirm"
+    r = await client.post(f"/v1/sales/{second['sale']['id']}/answer", headers=h, json={"confirm": True})
+    assert r.json()["status"] == "saved" and await lot_qty(SHARMA_LOT) == before - 1
+    first = (await client.get(f"/v1/sales/{body['sale']['id']}", headers=h)).json()
+    assert first["status"] == "flagged" and first["checksum_result"] == "empty" and first["lines"] == []
 
 
 async def test_tv_noise_line_is_left_out_only_after_the_owner_confirms(client, login, seeded):
@@ -136,7 +142,7 @@ async def test_tv_noise_line_is_left_out_only_after_the_owner_confirms(client, l
     assert {ln["item_id"] for ln in r.json()["lines"]} == {"parle_g_10", "surf_20"}
 
 
-async def test_saying_no_to_the_confirm_flags_and_releases_the_lines(client, login, seeded):
+async def test_saying_no_to_the_confirm_flags_and_keeps_the_lines_on_it(client, login, seeded):
     h = await login(SHARMA_OWNER)
     await heard(client, h, "teen parle g")
     await heard(client, h, "ek dettol")
@@ -144,7 +150,9 @@ async def test_saying_no_to_the_confirm_flags_and_releases_the_lines(client, log
     body = (await pay(client, h, 5000)).json()
     r = await client.post(f"/v1/sales/{body['sale']['id']}/answer", headers=h, json={"confirm": False})
     assert r.json()["status"] == "flagged"
-    assert len((await client.get(f"/v1/counter/{SHARMA}", headers=h)).json()["lines"]) == 3
+    # The bill keeps the two lines it was read from (task 36); only the line it left out is still on the counter.
+    left = (await client.get(f"/v1/counter/{SHARMA}", headers=h)).json()["lines"]
+    assert [ln["candidates"] for ln in left] == [["dettol_75"]]
     # The next words within 30 s don't bring the rejected question back.
     out = await heard(client, h, "ek kurkure")
     assert out["sale"] is None
@@ -484,3 +492,335 @@ async def test_a_demo_line_sent_late_from_the_outbox_takes_nobodys_words(client,
                                                         "payment_source": "simulated_upi", "client_created_at": old})
     assert r.status_code == 201 and r.json()["status"] == "saved", r.text
     assert len((await client.get(f"/v1/counter/{SHARMA}", headers=h)).json()["lines"]) == 2
+
+
+# ---------------------------------------------------------------- task 36: unmatched payments (S24, 13 Dec)
+
+
+async def age_payment(payment_id: str, seconds: float) -> None:
+    """Move a payment back in time (the server stamps payments on arrival)."""
+    async with sessionmaker()() as s:
+        pay = await s.get(PaymentEvent, uuid.UUID(payment_id))
+        pay.created_at -= timedelta(seconds=seconds)
+        pay.posted_at -= timedelta(seconds=seconds)
+        s.add(pay)
+        await s.commit()
+
+
+async def age_all(seconds: float) -> None:
+    """Move every payment and heard line back in time, as if `seconds` had passed."""
+    async with sessionmaker()() as s:
+        await s.exec(update(PaymentEvent).values(created_at=PaymentEvent.created_at - timedelta(seconds=seconds),
+                                                 posted_at=PaymentEvent.posted_at - timedelta(seconds=seconds)))
+        await s.exec(update(CounterLine).values(heard_at=CounterLine.heard_at - timedelta(seconds=seconds)))
+        await s.commit()
+
+
+async def sale_of(payment_id: str) -> Sale | None:
+    async with sessionmaker()() as s:
+        pay = await s.get(PaymentEvent, uuid.UUID(payment_id), populate_existing=True)
+        return await s.get(Sale, pay.sale_id, populate_existing=True) if pay.sale_id else None
+
+
+async def held_by(sale_id) -> list[CounterLine]:
+    async with sessionmaker()() as s:
+        return list((await s.exec(select(CounterLine).where(CounterLine.sale_id == sale_id))).all())
+
+
+async def test_live_case_1_words_that_do_not_add_up_flag_the_payment_and_manual_takes_it_over(client, login, seeded):
+    """17:40:04 Rs 50 paid; 17:40:06 heard "2 Parle-G, 10 Lays" (Rs 120). It used to keep no bill at all."""
+    h = await login(SHARMA_OWNER)
+    waiting = (await pay(client, h, 5000)).json()
+    assert waiting["status"] == "waiting"
+    out = await heard(client, h, "2 parle g, 10 lays")
+    sale = out["sale"]
+    assert sale is not None and sale["status"] == "flagged" and sale["checksum_result"] == "mismatch"
+    assert sale["paid_paise"] == 5000 and {ln["item_id"] for ln in sale["lines"]} >= {"lays_10"}
+    assert len(await held_by(uuid.UUID(sale["id"]))) == 2 and out["counter"]["lines"] == []
+    # Daivik's fix on the phone: Manual tiles tied to that payment. It takes over the flagged bill (no 409).
+    r = await client.post("/v1/sales", headers=h, json={
+        "shop_id": str(SHARMA), "items": [{"item_id": "parle_g_10", "qty": 2}, {"item_id": "lays_10", "qty": 3}],
+        "paid_paise": 5000, "payment_source": "upi", "payment_id": waiting["payment_id"]})
+    assert r.status_code == 201, r.text
+    assert r.json()["id"] == sale["id"] and r.json()["status"] == "saved" and r.json()["mode"] == "manual"
+    async with sessionmaker()() as s:
+        assert len((await s.exec(select(Sale).where(Sale.paid_paise == 5000))).all()) == 1
+    # A bill the owner settled is not taken over again.
+    again = await client.post("/v1/sales", headers=h, json={
+        "shop_id": str(SHARMA), "items": [{"item_id": "lays_10", "qty": 5}], "paid_paise": 5000,
+        "payment_source": "upi", "payment_id": waiting["payment_id"]})
+    assert again.status_code == 409 and again.json()["code"] == "payment_used"
+
+
+async def test_live_case_2_words_46_seconds_after_the_payment_still_reach_it(client, login, seeded):
+    """17:42:13 Rs 50 paid; 17:42:59 heard "6 Parle-G, 4 Lays" (Rs 100), 46 s later. It used to get nothing."""
+    h = await login(SHARMA_OWNER)
+    p2 = (await pay(client, h, 5000)).json()
+    await age_payment(p2["payment_id"], 46)
+    out = await heard(client, h, "6 parle g, 4 lays")
+    assert out["sale"]["status"] == "flagged" and out["sale"]["paid_paise"] == 5000
+    assert (await sale_of(p2["payment_id"])).id == uuid.UUID(out["sale"]["id"])
+    assert len(await held_by(uuid.UUID(out["sale"]["id"]))) == 2
+    # 17:44:05 Rs 30: the next payment. The 17:42:59 words are the last customer's: not on this bill.
+    await age_all(66)
+    p3 = (await pay(client, h, 3000)).json()
+    assert p3["status"] == "waiting" and p3["sale"] is None
+    assert len(await held_by(uuid.UUID(out["sale"]["id"]))) == 2
+    # Nothing was ever heard for it: when the next payment comes, it gets an empty flagged bill, never none.
+    await age_all(100)
+    await pay(client, h, 2800)
+    s3 = await sale_of(p3["payment_id"])
+    assert s3 is not None and s3.status == "flagged" and s3.checksum_result == "empty" and s3.paid_paise == 3000
+
+
+async def test_late_words_that_add_up_after_30_seconds_ask_the_owner(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    p = (await pay(client, h, 2800)).json()
+    await age_payment(p["payment_id"], 46)
+    out = await heard(client, h, "ek tata namak")
+    assert out["sale"]["status"] == "needs_answer" and out["sale"]["question"]["kind"] == "confirm"
+    r = await client.post(f"/v1/sales/{out['sale']['id']}/answer", headers=h, json={"confirm": True})
+    assert r.json()["status"] == "saved"
+
+
+async def test_an_order_said_in_two_goes_after_paying_is_one_bill(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    await pay(client, h, 3800)
+    first = await heard(client, h, "do maggi")
+    assert first["sale"]["status"] == "flagged"
+    second = await heard(client, h, "ek lays")
+    assert second["sale"]["id"] == first["sale"]["id"] and second["sale"]["status"] == "saved"
+    assert {ln["item_id"]: ln["qty"] for ln in second["sale"]["lines"]} == {"maggi_14": 2, "lays_10": 1}
+
+
+async def test_words_after_the_next_payment_are_not_the_earlier_ones(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    a = (await pay(client, h, 2800)).json()
+    await age_payment(a["payment_id"], 40)
+    b = (await pay(client, h, 2800)).json()
+    out = await heard(client, h, "ek tata namak")
+    assert out["sale"]["status"] == "saved"
+    assert (await sale_of(b["payment_id"])).id == uuid.UUID(out["sale"]["id"])
+    assert await sale_of(a["payment_id"]) is None  # still waiting; it gets its flagged bill at the next payment
+
+
+async def test_the_next_customer_who_spoke_inside_the_last_window_gets_their_words_back(client, login, seeded):
+    """A paid Rs 99 and said nothing; B said "ek tata namak" 40 s later (A's window flags it), then paid Rs 28."""
+    h = await login(SHARMA_OWNER)
+    a = (await pay(client, h, 9900)).json()
+    await age_payment(a["payment_id"], 40)
+    out = await heard(client, h, "ek tata namak")
+    assert out["sale"]["status"] == "flagged"
+    b = (await pay(client, h, 2800)).json()
+    assert b["status"] == "needs_answer" and b["sale"]["question"]["kind"] == "confirm"
+    first = await sale_of(a["payment_id"])
+    assert first.status == "flagged" and first.checksum_result == "empty"
+
+
+async def test_words_left_out_of_the_last_bill_stay_off_the_next_one(client, login, seeded):
+    """Rule 3: a line heard before an earlier payment never joins a later payment's bill."""
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "ek horlicks")
+    await heard(client, h, "ek dettol")
+    first = (await pay(client, h, 4500)).json()
+    assert first["status"] == "needs_answer"  # Dettol adds up; Horlicks left out
+    await client.post(f"/v1/sales/{first['sale']['id']}/answer", headers=h, json={"confirm": True})
+    await heard(client, h, "ek tata namak")
+    second = (await pay(client, h, 2800)).json()
+    assert second["status"] == "saved"  # no question about the Horlicks from the last customer
+
+
+async def test_a_flagged_bill_emits_no_sale_saved(client, login, seeded):
+    """The dashboard's last-sale line shows only settled bills."""
+    h = await login(SHARMA_OWNER)
+    start = await head()
+    await heard(client, h, "ek horlicks")
+    await pay(client, h, 9900)
+    types = await event_types(start)
+    assert "sale.saved" not in types and "sale.updated" in types
+
+
+async def test_one_alert_posted_twice_with_a_new_key_is_one_payment(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "ek tata namak")
+    at = now()
+    a = (await pay(client, h, 2800, hash_="first-key-000001", posted_at=at)).json()
+    b = (await pay(client, h, 2800, hash_="second-key-00002", posted_at=at)).json()
+    assert a["payment_id"] == b["payment_id"] and b["sale"]["id"] == a["sale"]["id"]
+    async with sessionmaker()() as s:
+        assert len((await s.exec(select(PaymentEvent))).all()) == 1
+
+
+async def test_words_parsed_while_the_next_payment_came_in_are_that_payments(client, login, seeded, monkeypatch):
+    """A Rs 99 payment waits; B says "ek tata namak" and pays Rs 28 while the words are still being parsed."""
+    from app.api import counter as api
+
+    h = await login(SHARMA_OWNER)
+    a = (await pay(client, h, 9900)).json()
+    await age_payment(a["payment_id"], 40)
+    b = (await pay(client, h, 2800)).json()
+    assert b["status"] == "waiting"
+    async with sessionmaker()() as s:
+        b_at = (await s.get(PaymentEvent, uuid.UUID(b["payment_id"]))).created_at
+    monkeypatch.setattr(api, "utcnow", lambda: b_at - timedelta(seconds=1))  # heard just before B's payment
+    out = await heard(client, h, "ek tata namak")
+    assert out["sale"]["status"] == "saved" and out["sale"]["paid_paise"] == 2800
+    assert await sale_of(a["payment_id"]) is None
+
+
+async def test_the_last_payment_gets_its_flagged_bill_when_the_counter_next_hears_someone(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    a = (await pay(client, h, 3000)).json()
+    await age_payment(a["payment_id"], 100)
+    await heard(client, h, "ek lays")  # the next customer, long after
+    s = await sale_of(a["payment_id"])
+    assert s is not None and s.status == "flagged" and s.checksum_result == "empty"
+
+
+async def test_saying_no_emits_no_sale_saved(client, login, seeded):
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "teen parle g")
+    await heard(client, h, "ek dettol")
+    await heard(client, h, "ek surf")
+    body = (await pay(client, h, 5000)).json()
+    start = await head()
+    await client.post(f"/v1/sales/{body['sale']['id']}/answer", headers=h, json={"confirm": False})
+    assert await event_types(start) == ["sale.updated"]
+
+
+async def test_manual_takes_over_a_late_question_nobody_answered(client, login, seeded):
+    """The phone handed the payment to Manual at 30 s; words at 46 s asked a confirm question meanwhile."""
+    h = await login(SHARMA_OWNER)
+    p = (await pay(client, h, 2800)).json()
+    await age_payment(p["payment_id"], 46)
+    asked = (await heard(client, h, "ek tata namak"))["sale"]
+    assert asked["status"] == "needs_answer"
+    r = await client.post("/v1/sales", headers=h, json={
+        "shop_id": str(SHARMA), "items": [{"item_id": "tata_salt_1kg", "qty": 1}], "paid_paise": 2800,
+        "payment_source": "upi", "payment_id": p["payment_id"]})
+    assert r.status_code == 201 and r.json()["id"] == asked["id"] and r.json()["status"] == "saved"
+
+
+def _gated_parse(monkeypatch, fail: bool = False):
+    """parse_text that holds until the test opens the gate; `entered` is set once the parse runs."""
+    from app import capture_flow as cf
+
+    real, gate, entered = cf.parse_text, asyncio.Event(), asyncio.Event()
+
+    async def held(text, cat, use_llm=True):
+        entered.set()
+        await gate.wait()
+        if fail:
+            raise RuntimeError("parser crashed")
+        return await real(text, cat, use_llm)
+
+    monkeypatch.setattr(cf, "parse_text", held)
+    return gate, entered
+
+
+def _payment_waiting(monkeypatch):
+    """Set once a payment is blocked waiting for a parse."""
+    from app import capture_flow as cf
+
+    real, waiting = cf.wait_for_parses, asyncio.Event()
+
+    async def spy(shop_id, arrived):
+        waiting.set()
+        return await real(shop_id, arrived)
+
+    monkeypatch.setattr(cf, "wait_for_parses", spy)
+    return waiting
+
+
+async def test_a_payment_during_a_slow_parse_waits_for_its_words(client, login, seeded, monkeypatch):
+    """The model may take up to LLM_TIMEOUT_S. A payment that arrives meanwhile is billed with those words, not on the
+    rules' lines alone and not left waiting (Daivik, 14 Dec: accuracy over speed)."""
+    from app import capture_flow as cf
+
+    gate, entered = _gated_parse(monkeypatch)
+    waiting = _payment_waiting(monkeypatch)
+    h = await login(SHARMA_OWNER)
+    words = asyncio.create_task(heard(client, h, "ek tata namak"))
+    await entered.wait()
+    payment = asyncio.create_task(pay(client, h, 2800))
+    await waiting.wait()  # the payment is blocked on the parse
+    assert not payment.done()
+    gate.set()
+    body = (await payment).json()
+    await words
+    assert body["status"] == "saved" and body["sale"]["paid_paise"] == 2800
+    assert not cf.parse_running(uuid.UUID(str(SHARMA)))
+
+
+async def test_a_failed_parse_releases_a_waiting_payment(client, login, seeded, monkeypatch):
+    from app import capture_flow as cf
+
+    gate, entered = _gated_parse(monkeypatch, fail=True)
+    waiting = _payment_waiting(monkeypatch)
+    h = await login(SHARMA_OWNER)
+
+    async def say() -> None:
+        with pytest.raises(RuntimeError):
+            await client.post(f"/v1/counter/{SHARMA}/heard", headers=h, json={"text": "ek lays", "utterance_id": "x1"})
+
+    words = asyncio.create_task(say())
+    await entered.wait()
+    payment = asyncio.create_task(pay(client, h, 1000))
+    await waiting.wait()
+    gate.set()
+    await words
+    assert (await asyncio.wait_for(payment, 5)).json()["status"] == "waiting"
+    assert not cf.parse_running(uuid.UUID(str(SHARMA)))
+
+
+async def test_a_payment_stops_waiting_at_the_deadline(client, login, seeded, monkeypatch):
+    from app import capture_flow as cf
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "llm_timeout_s", -1.8)  # a 0.2 s wait
+    gate, entered = _gated_parse(monkeypatch)
+    h = await login(SHARMA_OWNER)
+    words = asyncio.create_task(heard(client, h, "ek tata namak"))
+    await entered.wait()
+    body = (await asyncio.wait_for(pay(client, h, 2800), 5)).json()
+    assert body["status"] == "waiting"  # billed without the late words; they close it when they land
+    gate.set()
+    out = await words
+    assert out["sale"]["status"] == "saved" and out["sale"]["paid_paise"] == 2800
+    assert cf.PARSE_WAIT_MAX <= 15
+
+
+async def test_words_that_began_after_the_payment_are_not_waited_for_or_billed(client, login, seeded, monkeypatch):
+    """Codex's case: a Rs 20 Surf payment must not take a Rs 10 Lay's the next customer began after it arrived."""
+    from app import capture_flow as cf
+    from app.api import counter as api
+
+    shop = uuid.UUID(str(SHARMA))
+    async with cf.parsing(shop, datetime.now(UTC)):
+        assert await cf.wait_for_parses(shop, datetime.now(UTC) - timedelta(seconds=1)) == 0.0
+        assert not cf.parse_running(shop, datetime.now(UTC) - timedelta(seconds=1))
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "ek surf")
+    later = datetime.now(UTC) + timedelta(seconds=3)
+    monkeypatch.setattr(api, "utcnow", lambda: later)
+    await heard(client, h, "ek lays")  # began after the payment below arrived
+    monkeypatch.setattr(api, "utcnow", lambda: datetime.now(UTC))
+    body = (await pay(client, h, 2000)).json()
+    assert body["status"] == "saved" and [ln["item_id"] for ln in body["sale"]["lines"]] == ["surf_20"]
+
+
+async def test_two_payments_waiting_on_one_parse_bill_in_arrival_order(client, login, seeded, monkeypatch):
+    """A pays Rs 28 for "ek tata namak" (still being parsed); B pays Rs 28 a moment later. A gets the words, B waits."""
+    gate, entered = _gated_parse(monkeypatch)
+    waiting = _payment_waiting(monkeypatch)
+    h = await login(SHARMA_OWNER)
+    words = asyncio.create_task(heard(client, h, "ek tata namak"))
+    await entered.wait()
+    a = asyncio.create_task(pay(client, h, 2800))
+    await waiting.wait()
+    b = asyncio.create_task(pay(client, h, 2800))
+    await asyncio.sleep(0.05)
+    gate.set()
+    ra, rb = (await a).json(), (await b).json()
+    await words
+    assert ra["status"] == "saved" and rb["status"] == "waiting"

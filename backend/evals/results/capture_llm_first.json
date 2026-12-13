@@ -2,22 +2,23 @@
   "n": 300,
   "seed": 7,
   "parser": "llm_first",
+  "lang": "mixed",
   "upi_sales": 224,
   "cash_sales": 76,
-  "auto_saved_correct": 184,
-  "saved_after_one_tap": 3,
+  "auto_saved_correct": 196,
+  "saved_after_one_tap": 6,
   "saved_silently_wrong": 0,
   "saved_wrong_after_tap": 0,
-  "flagged_for_owner": 37,
+  "flagged_for_owner": 22,
   "cash_nothing_heard": 1,
-  "cash_confirmed_correct": 59,
-  "cash_confirmed_wrong": 16,
-  "item_precision": 0.996,
-  "item_recall": 0.839,
-  "item_f1": 0.911,
-  "baseline_no_checksum_wrong_bills_upi": 66,
-  "model_did_not_answer": 158,
-  "lines_decided_by_model": 203,
+  "cash_confirmed_correct": 70,
+  "cash_confirmed_wrong": 5,
+  "item_precision": 0.997,
+  "item_recall": 0.921,
+  "item_f1": 0.957,
+  "baseline_no_checksum_wrong_bills_upi": 61,
+  "model_did_not_answer": 1,
+  "lines_decided_by_model": 550,
   "examples": [
     {
       "heard": "ek surf aur ek colgate paste",
@@ -64,9 +65,9 @@
     {
       "heard": "bhaiya 3 dettol, kitne hue, 1 chhota parle, 5 maggi please",
       "paid": 425,
-      "status": "match",
+      "status": "mismatch",
       "taps": 0,
-      "correct": true
+      "correct": false
     },
     {
       "heard": "do dettol aur do colgate dedo ji",
@@ -76,11 +77,11 @@
       "correct": true
     }
   ],
-  "llm_model": "nvidia/nemotron-3.5-bolt-e4b",
+  "llm_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
   "llm_answers": 300,
-  "llm_latency_ms_p50": 2043.2,
-  "llm_latency_ms_p95": 3363.8,
-  "llm_over_production_timeout": 158,
+  "llm_latency_ms_p50": 1116.2,
+  "llm_latency_ms_p95": 1930.7,
+  "llm_over_production_timeout": 0,
   "llm_live_calls_this_run": 0,
-  "measured_at": "2026-12-13T00:16:22+00:00"
+  "measured_at": "2026-12-13T19:27:27+00:00"
 }
