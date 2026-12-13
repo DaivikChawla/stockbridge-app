@@ -28,12 +28,29 @@ export function SimulateSheet({
   const t = useTranslations("book");
   const tc = useTranslations("common");
   const [open, setOpen] = useState(false);
-  const [batchBusy, setBatchBusy] = useState(false);
+  // One lock for the whole sheet: a row's answer and "Say yes to all" never run at once.
+  const [busy, setBusy] = useState(false);
+  // Set once an answer goes in from this sheet; the sheet closes itself when the plan has settled (D1).
+  const [answered, setAnswered] = useState(false);
   const pending = (cycle?.requests ?? []).filter((r) => r.status === "pending");
+  // Between rounds the agent re-plans: no question waits for a moment, then the next round's arrive.
+  const replanning = !!cycle && (cycle.status === "pending" || cycle.status === "running");
+  const settled = answered && !busy && pending.length === 0 && !replanning;
+  if (settled && open) {
+    // The last answer is in and the plan has settled: close, the book behind shows the result (D1).
+    setOpen(false);
+    setAnswered(false);
+  }
+  const onOpenChange = (next: boolean) => {
+    if (!next && busy) return; // answers are still going in: keep their progress on screen
+    setOpen(next);
+    if (!next) setAnswered(false);
+  };
+  const lock = { busy, setBusy, onAnswered: () => setAnswered(true) };
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetTrigger asChild>
-        <Button variant={primary ? "default" : "outline"} disabled={pending.length === 0}>
+        <Button variant={primary ? "default" : "outline"} disabled={pending.length === 0 && !open}>
           <UserRoundPen aria-hidden />
           {t("simulate")}
           <Tag className={primary ? "border-dashed border-on-primary/60 bg-transparent text-on-primary" : "border-dashed"}>
@@ -50,27 +67,16 @@ export function SimulateSheet({
           <SheetDescription className="text-body-medium text-on-surface-variant">{t("simulateBody")}</SheetDescription>
         </SheetHeader>
         {pending.length === 0 ? (
-          <p className="px-6 py-5 text-body-large text-on-surface-variant">{t("simulateNone")}</p>
+          <p role="status" className="px-6 py-5 text-body-large text-on-surface-variant">
+            {replanning ? t("simulateReplanning") : t("simulateNone")}
+          </p>
         ) : (
           <>
             {/* Stays mounted while any question waits, so a failed last answer still shows its alert. */}
-            <YesToAll
-              pending={pending}
-              shopName={shopName}
-              busy={batchBusy}
-              setBusy={setBatchBusy}
-              onDone={() => setOpen(false)}
-            />
+            <YesToAll pending={pending} shopName={shopName} {...lock} />
             <ul className="flex flex-col">
               {pending.map((r) => (
-                <AnswerRow
-                  key={r.id}
-                  r={r}
-                  shop={shopName(r.shop_id)}
-                  batchBusy={batchBusy}
-                  remaining={pending.length}
-                  onLastDone={() => setOpen(false)}
-                />
+                <AnswerRow key={r.id} r={r} shop={shopName(r.shop_id)} {...lock} />
               ))}
             </ul>
           </>
@@ -79,6 +85,9 @@ export function SimulateSheet({
     </Sheet>
   );
 }
+
+/** The sheet-wide answer lock and the "an answer went in" signal, shared by every control in the sheet. */
+type Lock = { busy: boolean; setBusy: (b: boolean) => void; onAnswered: () => void };
 
 /**
  * "Say yes to all" (task 33c, D7) and the one-tap re-plan demo (judge round 2, D2): answers go one at a time through
@@ -90,14 +99,11 @@ function YesToAll({
   shopName,
   busy,
   setBusy,
-  onDone,
+  onAnswered,
 }: {
   pending: RequestOut[];
   shopName: (id: string) => string;
-  busy: boolean;
-  setBusy: (b: boolean) => void;
-  onDone: () => void;
-}) {
+} & Lock) {
   const t = useTranslations("book");
   const answer = useSimulateAnswer();
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -117,10 +123,10 @@ function YesToAll({
         const key = keys.current.get(r.id) ?? idempotencyKey();
         keys.current.set(r.id, key);
         await answer.mutateAsync({ requestId: r.id, acceptedQty: r.qty, key });
+        onAnswered();
         done += 1;
         setProgress({ done, total: pending.length });
       }
-      onDone();
     } catch {
       setFailed(true);
     } finally {
@@ -138,7 +144,7 @@ function YesToAll({
       const key = keys.current.get(`no:${first.id}`) ?? idempotencyKey();
       keys.current.set(`no:${first.id}`, key);
       await answer.mutateAsync({ requestId: first.id, acceptedQty: 0, key });
-      if (pending.length <= 1) onDone();
+      onAnswered();
     } catch {
       setFailed(true);
     } finally {
@@ -160,7 +166,12 @@ function YesToAll({
       </div>
       {first ? (
         <div className="flex flex-col gap-1 border-t border-rule pt-3">
-          <Button variant="outline" onClick={() => void sendOneNo()} disabled={busy} className="self-start">
+          <Button
+            variant="outline"
+            onClick={() => void sendOneNo()}
+            disabled={busy}
+            className="h-auto min-h-touch-target self-start py-2 text-left whitespace-normal"
+          >
             <X aria-hidden />
             {t("simulateOneNo")}
           </Button>
@@ -176,34 +187,25 @@ function YesToAll({
   );
 }
 
-function AnswerRow({
-  r,
-  shop,
-  batchBusy,
-  remaining,
-  onLastDone,
-}: {
-  r: RequestOut;
-  shop: string;
-  batchBusy: boolean;
-  remaining: number;
-  onLastDone: () => void;
-}) {
+function AnswerRow({ r, shop, busy, setBusy, onAnswered }: { r: RequestOut; shop: string } & Lock) {
   const t = useTranslations("book");
   const answer = useSimulateAnswer();
   const [only, setOnly] = useState(Math.max(1, r.qty - 1));
   const item = String((r.message_params as { item?: unknown }).item ?? "");
   // One idempotency key per answer: pressing the same answer again after a lost response replays it.
   const keys = useRef(new Map<number, string>());
-  const disabled = answer.isPending || batchBusy;
+  const disabled = busy;
   const send = async (acceptedQty: number) => {
     const key = keys.current.get(acceptedQty) ?? idempotencyKey();
     keys.current.set(acceptedQty, key);
+    setBusy(true);
     try {
       await answer.mutateAsync({ requestId: r.id, acceptedQty, key });
-      if (remaining <= 1) onLastDone();
+      onAnswered();
     } catch {
-      // answer.isError renders inline alert
+      // answer.isError shows the alert under the row
+    } finally {
+      setBusy(false);
     }
   };
   const question = t(r.kind === "give" ? "simulateAskGive" : "simulateAskTake", { shop, qty: r.qty, item });

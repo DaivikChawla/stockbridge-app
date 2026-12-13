@@ -24,7 +24,7 @@ export function Sidebar() {
   const route = session?.me.routes.find((r) => r.id === routeId);
   const onMore = MORE_NAV.some((m) => path.startsWith(m.href));
   const [moreOpen, setMoreOpen] = useState(onMore);
-  const showMore = moreOpen || onMore;
+  const showMore = moreOpen;
   return (
     // Opaque ledger-paper sidebar so horizontal page rules never collide with nav links; expanded rail stays at >=1280 px.
     <aside className="sticky top-0 hidden h-dvh shrink-0 flex-col bg-background md:flex md:w-20 xl:w-64">
@@ -43,7 +43,7 @@ export function Sidebar() {
             type="button"
             onClick={() => setMoreOpen((o) => !o)}
             aria-expanded={showMore}
-            className="flex h-10 w-full items-center gap-3 rounded-button px-4 text-label-large text-on-surface-variant outline-none transition-colors hover:bg-on-surface/8 focus-visible:ring-2 focus-visible:ring-ring md:justify-center md:px-0 xl:justify-between xl:px-4"
+            className="flex h-touch-target w-full items-center gap-3 rounded-button px-4 text-label-large text-on-surface-variant outline-none transition-colors hover:bg-on-surface/8 focus-visible:ring-2 focus-visible:ring-ring md:justify-center md:px-0 xl:justify-between xl:px-4"
           >
             <span className="md:sr-only xl:not-sr-only">{t("more")}</span>
             {showMore ? <ChevronDown aria-hidden className="size-4 shrink-0" /> : <ChevronRight aria-hidden className="size-4 shrink-0" />}

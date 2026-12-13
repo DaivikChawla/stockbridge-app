@@ -214,7 +214,11 @@ function PhoneList({
                       {r.kind === "give" ? t("give", { qty: r.qty, item: itemOf(r) }) : t("take", { qty: r.qty, item: itemOf(r) })}
                     </p>
                     <p className="flex flex-wrap items-center gap-x-1 text-body-small text-on-surface-variant tabular-figures">
-                      {r.asked ? (r.whatsapp ? `${t("channelApp")}, ${t("channelWhatsapp")}` : t("channelApp")) : t("notAsked")}
+                      {r.asked
+                        ? r.whatsapp
+                          ? `${t(r.stamp.simulated ? "channelAppDemo" : "channelApp")}, ${t("channelWhatsapp")}`
+                          : t(r.stamp.simulated ? "channelAppDemo" : "channelApp")
+                        : t("notAsked")}
                       {r.reminders > 0 ? (
                         <span className="inline-flex items-center gap-1">
                           {" · "}

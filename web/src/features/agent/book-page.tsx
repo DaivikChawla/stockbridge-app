@@ -310,6 +310,7 @@ function Totals({ cycle, locale, simulated }: { cycle: AgentCycleDetail; locale:
       ? ` · ${t("transferCost", { transfer: rupees(approvedPaise, locale), cost: rupees(approvedCostPaise, locale) })}`
       : "";
   const cells = [
+    // Approved moves, then what still waits for owners (both while some lots are answered and some are not), D4.
     ...(approvedPaise > 0
       ? [
           {
@@ -320,17 +321,18 @@ function Totals({ cycle, locale, simulated }: { cycle: AgentCycleDetail; locale:
             simulated,
           },
         ]
-      : plannedPaise > 0
-        ? [
-            {
-              label: t("waitingValue"),
-              sub: t("plannedSub", { planned: rupees(plannedPaise, locale), cost: rupees(plannedCostPaise, locale) }),
-              value: plannedPaise,
-              tone: "text-on-surface",
-              simulated: false,
-            },
-          ]
-        : []),
+      : []),
+    ...(plannedPaise > 0
+      ? [
+          {
+            label: t("waitingValue"),
+            sub: t("plannedSub", { planned: rupees(plannedPaise, locale), cost: rupees(plannedCostPaise, locale) }),
+            value: plannedPaise,
+            tone: "text-on-surface",
+            simulated: false,
+          },
+        ]
+      : []),
     { label: t("claims"), sub: t("claimsSub"), value: claimPaise, tone: "text-carbon", simulated: false },
   ];
   return (
@@ -569,7 +571,7 @@ function Refusal({ lot, twin }: { lot: BookLot; twin?: RouteTwinOut }) {
             </p>
             <p className="mt-1 text-body-medium">{t("claimAmount", { amount: rupees(doc.data.amount_paise, locale) })}</p>
             <Link
-              href="/documents"
+              href={`/documents?doc=${doc.data.id}`}
               className="mt-3 inline-flex items-center text-label-large text-primary underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t("openDraft")}

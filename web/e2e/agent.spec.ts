@@ -61,8 +61,8 @@ test("a full cycle on the route book with simulated answers", async ({ page }) =
     const row = rows.first();
     const q = (await row.getAttribute("aria-label")) ?? "";
     if (/take 6 × Horlicks/.test(q)) {
-      await row.getByRole("button", { name: "Only 4" }).first().click(); // the minus step: 5 → 4
-      await row.getByRole("button", { name: "Only 4" }).last().click();
+      await row.getByRole("button", { name: "Fewer" }).click(); // the minus step: 5 → 4
+      await row.getByRole("button", { name: "Only 4" }).click();
     } else if (!saidNo && /take \d+ × Bournvita/.test(q)) {
       saidNo = true;
       await row.getByRole("button", { name: "No" }).click();
@@ -71,8 +71,8 @@ test("a full cycle on the route book with simulated answers", async ({ page }) =
     }
     await expect(sheet.getByRole("listitem", { name: q })).toHaveCount(0, { timeout: 15_000 });
   }
-  await expect(sheet.getByText("No owner has a question waiting.")).toBeVisible();
-  await page.keyboard.press("Escape");
+  // The sheet closes by itself once the last answer is in and the plan has settled (judge review D1).
+  await expect(sheet).toBeHidden({ timeout: 30_000 });
 
   // The open book updated live (no reload): the plan is complete and the stamps landed.
   await expect(page.getByRole("status").filter({ hasText: "Plan complete" })).toBeVisible({ timeout: 30_000 });

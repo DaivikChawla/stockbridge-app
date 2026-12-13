@@ -41,6 +41,8 @@
   },
   "shell": {
     "route": "Route",
+    "shortcutMac": "⌘K",
+    "shortcutOther": "Ctrl K",
     "search": "Search shops, items, pages",
     "searchShort": "Search",
     "settings": "Settings",
@@ -267,6 +269,7 @@
     "simulateYes": "Yes",
     "simulateOnly": "Only {qty}",
     "simulateNo": "No",
+    "simulateReplanning": "Re-planning around the answers. New questions show here in a moment.",
     "simulateNone": "No owner has a question waiting.",
     "simulateFailed": "That answer didn't go through. The offer may have changed.",
     "hiddenRole": "The route book quotes shops' selling rates, so it isn't shown for your role.",

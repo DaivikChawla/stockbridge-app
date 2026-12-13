@@ -13,9 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
+import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 
 /** The small top app bar: title, back when there is somewhere to go back to, and actions. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -26,7 +26,7 @@ fun SbTopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable R
             Text(
                 title,
                 style = MaterialTheme.typography.titleLarge,
-                modifier = if (onBack == null) Modifier.padding(start = LedgerMargin.contentStart - TOP_BAR_INSET) else Modifier
+                modifier = if (onBack == null) Modifier.padding(start = LedgerMargin.contentStart - StockbridgeTheme.spacing.l) else Modifier
             )
         },
         navigationIcon = {
@@ -40,5 +40,3 @@ fun SbTopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable R
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
     )
 }
-
-private val TOP_BAR_INSET = 16.dp

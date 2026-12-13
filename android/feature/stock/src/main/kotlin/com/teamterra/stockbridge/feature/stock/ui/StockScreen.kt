@@ -194,7 +194,7 @@ private fun NeedsYou(item: StockItemOut, giveCount: Int, openOffer: (String) -> 
     val spacing = StockbridgeTheme.spacing
     val title =
         when {
-            giveCount > 1 && item.waitingRequestKind != "take" ->
+            giveCount > 1 && item.waitingRequestKind == "give" ->
                 pluralStringResource(R.plurals.stock_needs_multi_offers, giveCount, giveCount)
 
             item.onShelf == 0 -> stringResource(R.string.stock_needs_sold_out, item.name)

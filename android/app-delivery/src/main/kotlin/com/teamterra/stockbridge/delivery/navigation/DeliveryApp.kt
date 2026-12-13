@@ -44,6 +44,7 @@ import com.teamterra.stockbridge.core.ui.ShellViewModel
 import com.teamterra.stockbridge.delivery.DebugMenu
 import com.teamterra.stockbridge.delivery.R
 import com.teamterra.stockbridge.feature.route.data.RouteAccess
+import com.teamterra.stockbridge.feature.route.data.RouteLoad
 import com.teamterra.stockbridge.feature.route.ui.AccessProblem
 import com.teamterra.stockbridge.feature.route.ui.DeliverySignIn
 import com.teamterra.stockbridge.feature.route.ui.RouteScreen
@@ -66,7 +67,8 @@ fun DeliveryApp(shell: ShellViewModel, route: RouteViewModel = hiltViewModel()) 
         RouteAccess.WrongRole, RouteAccess.NoRoute -> AccessProblem(ui.route.access, route::signOut)
 
         RouteAccess.Ok -> {
-            if (ui.route.day != null) AskForNotifications()
+            // Asked once the Today page has loaded (with or without a plan), not over the sign-in (judge review R2).
+            if (ui.route.load != RouteLoad.Loading) AskForNotifications()
             DeliveryNav(shell, route)
         }
     }

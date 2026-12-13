@@ -42,6 +42,8 @@
   },
   "shell": {
     "route": "रूट",
+    "shortcutMac": "⌘K",
+    "shortcutOther": "Ctrl K",
     "search": "दुकान, सामान, पेज खोजें",
     "searchShort": "खोजें",
     "settings": "सेटिंग्स",
@@ -269,6 +271,7 @@
     "simulateYes": "हाँ",
     "simulateOnly": "सिर्फ़ {qty}",
     "simulateNo": "ना",
+    "simulateReplanning": "जवाबों के हिसाब से फिर योजना बन रही है। नए सवाल यहाँ जल्द दिखेंगे।",
     "simulateNone": "किसी मालिक से कोई सवाल बाकी नहीं।",
     "simulateFailed": "यह जवाब नहीं गया। ऑफ़र शायद बदल गया।",
     "hiddenRole": "रूट बही में दुकानों की बिक्री दर होती है, इसलिए यह आपकी भूमिका के लिए नहीं दिखती।",

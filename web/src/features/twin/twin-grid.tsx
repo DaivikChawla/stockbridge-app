@@ -67,13 +67,17 @@ export function TwinGrid({ grid, ratesShown, onOpen }: { grid: Grid; ratesShown:
                 </button>
                 <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2">
                   {cells.map(({ item, cell }) => (
-                    <TwinCell
-                      key={item.id}
-                      g={cell!}
-                      ratesShown={ratesShown}
-                      label={`${shop.name}, ${item.name}`}
-                      onOpen={() => onOpen(shop.shop_id, item.id)}
-                    />
+                    <div key={item.id} className="flex flex-col gap-1">
+                      <span aria-hidden className="text-title-small text-on-surface">
+                        {item.name}
+                      </span>
+                      <TwinCell
+                        g={cell!}
+                        ratesShown={ratesShown}
+                        label={`${shop.name}, ${item.name}`}
+                        onOpen={() => onOpen(shop.shop_id, item.id)}
+                      />
+                    </div>
                   ))}
                 </div>
               </Panel>

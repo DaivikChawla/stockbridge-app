@@ -122,8 +122,8 @@ test("delivery: the next van's stops, a failed stop, and the live re-plan", asyn
   await expect(page.getByRole("heading", { level: 1, name: "Delivery" })).toBeVisible();
   await expect(page.getByText(/^Next van: /)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Stops in order" })).toBeVisible();
-  const before = await page.getByText(/plan version \d+/).textContent();
-  await expect(page.getByRole("link", { name: /^(INV|CN|CLR)-/ }).first()).toBeVisible();
+  const before = await page.getByText(/van schedule #\d+/).textContent();
+  await expect(page.getByRole("link", { name: / · (INV|CN|CLR)-/ }).first()).toBeVisible();
 
   // The last drop's shop is closed: the driver (here the admin, through the API) reports it. The page shows it
   // without a reload, and the plan stays as it is until both owners say yes to the new van day (task c3).
@@ -137,8 +137,8 @@ test("delivery: the next van's stops, a failed stop, and the live re-plan", asyn
   expect(fail.ok()).toBeTruthy();
   await expect(page.getByRole("heading", { name: "Exceptions" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/^Waiting for owners: /)).toBeVisible({ timeout: 15_000 });
-  const was = before?.match(/plan version (\d+)/)?.[1];
-  await expect(page.getByText(/plan version \d+/)).toHaveText(new RegExp(`plan version ${was}\\b`));
+  const was = before?.match(/van schedule #(\d+)/)?.[1];
+  await expect(page.getByText(/van schedule #\d+/)).toHaveText(new RegExp(`van schedule #${was}\\b`));
   await expect(page.getByText(/: Shop was closed, /)).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/delivery-replanned-1440-light.png`, fullPage: true });
   await shots(page, "delivery", "/delivery", async () => {

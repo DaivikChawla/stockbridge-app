@@ -66,18 +66,19 @@ function SkipLabel() {
 
 const NOOP_SUB = () => () => {};
 
-function useCommandShortcut() {
+/** The palette's key, as this computer writes it: Command on a Mac, Ctrl elsewhere. */
+function useIsMac() {
   return useSyncExternalStore(
     NOOP_SUB,
-    () => (/Mac|iPhone|iPad/i.test(navigator.platform) ? "⌘K" : "Ctrl K"),
-    () => "Ctrl K",
+    () => /Mac|iPhone|iPad/i.test(navigator.platform),
+    () => false,
   );
 }
 
 function TopBar() {
   const t = useTranslations();
   const synthetic = !!sessionStore.use()?.me.distributor.synthetic;
-  const shortcut = useCommandShortcut();
+  const shortcut = t(useIsMac() ? "shell.shortcutMac" : "shell.shortcutOther");
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-outline-variant bg-background/95 px-2 backdrop-blur-sm md:px-6">
       <MobileMenu />
@@ -124,7 +125,7 @@ function MobileMenu() {
   const [open, setOpen] = useState(false);
   const onMore = MORE_NAV.some((m) => path.startsWith(m.href));
   const [moreOpen, setMoreOpen] = useState(onMore);
-  const showMore = moreOpen || onMore;
+  const showMore = moreOpen;
   return (
     // Closes when a page is chosen, so the page (not a modal over it) is what screen readers and taps reach.
     <Sheet open={open} onOpenChange={setOpen}>
@@ -157,7 +158,7 @@ function MobileMenu() {
             type="button"
             onClick={() => setMoreOpen((o) => !o)}
             aria-expanded={showMore}
-            className="mt-4 flex h-10 items-center justify-between rounded-button px-4 text-label-large text-on-surface-variant hover:bg-on-surface/8"
+            className="mt-4 flex h-touch-target items-center justify-between rounded-button px-4 text-label-large text-on-surface-variant hover:bg-on-surface/8"
           >
             <span>{t("more")}</span>
             {showMore ? <ChevronDown aria-hidden className="size-4" /> : <ChevronRight aria-hidden className="size-4" />}
