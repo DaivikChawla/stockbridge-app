@@ -1,0 +1,51 @@
+"""The backtest's size options and the calibrated world (evals/backtest.py). Small and fast: no Postgres."""
+from __future__ import annotations
+
+import pytest
+
+from evals import backtest as bt
+from evals import report
+
+
+def test_defaults_keep_the_legacy_run():
+    a = bt.parse_args([])
+    assert (a.world, a.shops, a.days, a.seeds, a.jobs, a.baseline_only) == ("legacy", 40, 90, 5, 1, False)
+    a = bt.parse_args(["--world", "calibrated", "--shops", "200", "--days", "365", "--seeds", "8", "--jobs", "6"])
+    assert (a.world, a.shops, a.days, a.seeds, a.jobs) == ("calibrated", 200, 365, 8, 6)
+    with pytest.raises(SystemExit):
+        bt.parse_args(["--shops", "0"])
+    with pytest.raises(SystemExit):
+        bt.parse_args(["--set", "rate_sigma=1.5"])  # only with --baseline-only
+
+
+def test_legacy_seed_1_baseline_is_unchanged():
+    out = bt.run(1, False)  # the numbers in results/backtest.json before the calibrated world was added
+    assert (out["expired_value"], out["sold_units"], out["lost_value"]) == (2168, 37090, 17354)
+
+
+def test_routes_are_near_equal_and_capped():
+    assert bt.route_sizes(200, 34) == [34, 34, 33, 33, 33, 33]
+    assert bt.route_sizes(40, 40) == [40]
+    assert sum(bt.route_sizes(7, 3)) == 7 and max(bt.route_sizes(7, 3)) <= 3
+
+
+def test_overrides_change_only_the_named_parameter():
+    w = bt.with_overrides(bt.CALIBRATED, ["rate_sigma=1.5", "fresh=[0.4,0.8]"])
+    assert (w.rate_sigma, w.fresh, w.variants) == (1.5, (0.4, 0.8), bt.CALIBRATED.variants)
+    with pytest.raises(SystemExit):
+        bt.with_overrides(bt.CALIBRATED, ["nope=1"])
+
+
+def test_tiny_calibrated_distributor_reports_a_year(tmp_path):
+    w = bt.with_overrides(bt.CALIBRATED, ["variants=2", "burn_in=14"])
+    res = bt.main(1, shops=4, days=21, world=w, route_shops=2)
+    y = res["summary"]["distributor_year"]
+    assert res["routes"] == [2, 2] and res["source"] == "synthetic"
+    assert y["fee"] == 4 * 150 * 12 and y["sales_value"] > 0
+    assert y["net_saved"] == round(y["expired_value_baseline"] - y["expired_value_agent"] - y["markdown_value"]) or \
+        abs(y["net_saved"] - (y["expired_value_baseline"] - y["expired_value_agent"] - y["markdown_value"])) <= 1
+    assert res["runs"][0]["stockbridge"]["left_pending"] == 0
+    text = "\n".join(report.calibrated_section(res))
+    assert "Calibrated distributor backtest" in text and "synthetic simulation" in text
+    base = bt.baseline_only(w, 2, 21, 1)
+    assert base["expired_pct"] >= 0 and base["sales_per_shop"] > 0
