@@ -17,7 +17,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 ---
 
 ## 2026-12-14 02:50 · p33p Public copy prep (dry run, nothing published) · Daivik's Mac (Claude Code, runner)
-**Branch / PR:** p33p-public-prep · #PR
+**Branch / PR:** p33p-public-prep · #101
 **Done:**
 - README headline is deck slide 1 ("tracks kirana stock just by listening at the counter ..."); so is the public repo description in `docs/submission/PUBLIC_REPO.md` (266 characters).
 - README numbers match `backend/evals/results/REPORT.md`: capture 216 of 224 saved right, 0 wrong without warning, 46 wrong without the checksum; clip-script table 23 / 24 of 30 (was 21 / 22); English-run latency on its own run; 576 tests (was 427). New section: the calibrated distributor backtest (200 shops, 6 routes, 365 days, 6 seeds, Synthetic): ₹24.9 lakh to ₹0.95 lakh, −96% leaving out the made-up opening stock (−94% with it), stock-outs −17%. Removed from pitch sections: the "real-clip results pending" block, Lyzr "not yet run live", "one agent worker ... one after another".
