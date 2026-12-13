@@ -1,0 +1,37 @@
+{
+  "_about": "Files copied into public/ by scripts/sync-assets.mjs before Studio, a still or a render. Paths are from the repo root. The copies are git-ignored, so the repo keeps one copy of each picture. Placeholder stills stand in for footage until video/public/footage/Fxx.mp4 exists.",
+  "fonts": {
+    "anek_latin.ttf": "android/core/designsystem/src/main/res/font/anek_latin.ttf",
+    "kalam_bold.ttf": "android/core/designsystem/src/main/res/font/kalam_bold.ttf"
+  },
+  "brand": {
+    "wordmark.svg": "design/brand/logo/wordmark.svg",
+    "wordmark-reversed.svg": "design/brand/logo/wordmark-reversed.svg"
+  },
+  "stills": {
+    "pack-parle-g.png": "design/v2/assets/packs/parle-g-small.png",
+    "pack-surf.png": "design/v2/assets/packs/surf-excel-pouch.png",
+    "pack-good-day.png": "design/v2/assets/packs/good-day-cashew-20.png",
+    "pack-horlicks.png": "design/v2/assets/packs/horlicks-500g.png",
+    "pack-bread.png": "design/v2/assets/packs/britannia-bread-400g.png",
+    "shop-listening.png": "docs/screens/android/shop/32-counter-listening-light.png",
+    "shop-heard.png": "docs/screens/android/shop/34-counter-items-heard-light.png",
+    "shop-paid-first.png": "docs/screens/android/shop/43-counter-payment-first-saved-light.png",
+    "shop-basket-paid.png": "docs/screens/android/shop/37-counter-basket-paid-light.png",
+    "shop-inbox.png": "docs/screens/android/shop/p22/inbox.png",
+    "shop-offer-stamp.png": "docs/screens/android/shop/p22/offer-stamp.png",
+    "shop-offer-only.png": "docs/screens/android/shop/p22/offer-only.png",
+    "dash-book.png": "docs/screens/p33c/after/book-cold-1440.png",
+    "dash-plan.png": "docs/submission/deck/img/s-plan.png",
+    "dash-approvals.png": "docs/screens/p33c/after/approvals-1440.png",
+    "dash-documents.png": "docs/screens/p33c/after/documents-1440.png",
+    "dash-twin.png": "docs/screens/p35/twin-1440-light.png",
+    "dash-evals.png": "docs/screens/p30/evals-1440-light.png",
+    "van-count.png": "docs/screens/android/delivery/p26/stop-count-dark.png",
+    "logo-board.png": "design/brand/logo/logo-board.png",
+    "shop-shade.png": "docs/screens/android/shop/p22/shade.png",
+    "shop-two-baskets.png": "docs/screens/android/shop/35-counter-two-baskets-light.png",
+    "shop-offer.png": "docs/screens/android/shop/p22/offer.png",
+    "van-route.png": "docs/screens/android/delivery/p25-today-light.png"
+  }
+}

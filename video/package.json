@@ -1,0 +1,33 @@
+{
+  "name": "stockbridge-video",
+  "private": true,
+  "version": "1.0.0",
+  "description": "The 3-minute Stockbridge demo video, made with Remotion (task 33b).",
+  "type": "module",
+  "scripts": {
+    "sync": "node scripts/sync-assets.mjs",
+    "prestudio": "node scripts/sync-assets.mjs",
+    "studio": "remotion studio",
+    "prestill": "node scripts/sync-assets.mjs",
+    "still": "remotion still",
+    "prerender": "node scripts/sync-assets.mjs",
+    "render": "remotion render StockbridgeDemo out/stockbridge-demo.mp4",
+    "render:final": "REQUIRE_ALL_MEDIA=1 node scripts/sync-assets.mjs && remotion render StockbridgeDemo out/stockbridge-demo.mp4",
+    "remotion": "remotion",
+    "typecheck": "tsc --noEmit",
+    "check": "node scripts/check-content.mjs",
+    "test": "pnpm typecheck && pnpm check"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.549",
+    "@remotion/fonts": "4.0.549",
+    "@remotion/media": "4.0.549",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.549"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "typescript": "5.9.3"
+  }
+}

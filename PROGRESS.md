@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-14 01:10 · p33b Remotion demo video (placeholders) · Daivik's Mac (Claude Code, runner)
+**Branch / PR:** p33b-remotion-video · #100
+**Done:**
+- `video/` is a Remotion project (pnpm, TypeScript, Remotion 4.0.549): composition `StockbridgeDemo`, 1920 x 1080, 30 fps, 3:00, following `VOICEOVER.md` beat by beat. Design v2 paper look from `design/tokens.json` (ledger page, red margin rule, Anek and Kalam, label tags as in the deck). One file for the whole cut: `video/src/timeline.ts` (beats, every use of every clip with its trim, the voice lines).
+- Footage slots F01 to F10 (plus `F08-twin` for the dashboard insert in beat 4): each plays `video/public/footage/<id>.mp4` when present, otherwise a placeholder from existing stills with a dashed red border and "Placeholder Fxx". Footage is git-ignored. Tested with H.264 and AAC test clips (portrait phone, landscape camera with sound) through the CLI render: decoded by the Playwright headless shell, found by `getStaticFiles()`, sound mixed.
+- Number overlays animated with the deck's labels: 1.3 to 1.4 crore and ~₹5 crore with sources, ₹5,018 at risk (Synthetic), 46 to 0 of 224 bars and 216 of 224 saved correctly (Synthetic, the #96 eval), −96% over 200 shops for a year with ₹24.9 lakh to ₹0.95 lakh (Synthetic), ₹150 (Our estimate). Every number lives in `video/src/numbers.ts`; overlays and captions read it. Title card and closing card (stockbridge-three.vercel.app; Team Terra, Thapar; Tech4Bharat GAVS 2026, PS 5.1). No limitations or "pending" anywhere.
+- Captions for every voice line, burned in at 50 px; customer lines as English subtitles. Optional voice: `voice/voiceover.mp3` from 0:00, or `voice/beat1..6.mp3` at each beat. F01's sound full under the customer's lines, 15% under the narration.
+- `pnpm render` rendered the placeholder cut: 180.0 s, 5,400 frames, 1920 x 1080 H.264, 32.4 MB (no audio track until the voice or F01 is in). `pnpm render:final` refuses to render while any clip or the voice is missing. Stills: `docs/screens/p33b/`.
+- `video/README.md` (drop in footage, trims, voice, render, swap a clip) and `video/FOOTAGE.md` (S24 recording with scrcpy or `adb shell screenrecord`; emulator only as a fallback; F09 scroll stops before the backtest rows).
+**Not done / next step:** record F01 to F10 and the voice (FOOTAGE.md), drop them into `video/public/footage/` and `video/public/voice/`, set each `trim` in `timeline.ts` in Studio (`pnpm studio`), then `pnpm render:final`, watch it end to end, upload, and put the link in the deck (`<YOUTUBE_URL>`).
+**Decisions:** none new (video tooling inside the fixed stack; plan review decision in `docs/reviews/2026-12-14-p33b-remotion-video-plan-decision.md`). Open for the coordinator: Codex suggests "excluding opening stock" next to −96%; the deck has no such qualifier, so the video follows the deck.
+**Gates:** backend, android, web not touched · video: `pnpm test` (typecheck + content check) ✓, full render ✓ · reviewed by codex ✓ / agy ✓ (plan and diff; decisions in docs/reviews/2026-12-14-p33b-remotion-video-pr-decision.md)
+**Blockers / questions for Daivik:** HUMAN: Amogh, Daivik, Parv record F01 to F10 on the S24 and the test phones (real UPI payment and mic needed; not possible on the emulator) and one voice take; the video can't be submitted with placeholders.
+
+---
+
 ## 2026-12-14 01:00 · p36 Unmatched UPI payments + English at the counter · Daivik's Mac (Claude Code, runner)
 **Branch / PR:** p36-counter-unmatched · #96
 **Done:**
