@@ -308,6 +308,8 @@ def backtest_section(bt: dict) -> list[str]:
 
 
 def _lakh(v: float) -> str:
+    if abs(v) >= 1e7:
+        return f"₹{v / 1e7:,.2f} Cr"
     return f"₹{v / 1e5:,.1f} lakh" if abs(v) >= 1e5 else f"₹{v:,.0f}"
 
 
@@ -317,6 +319,8 @@ def calibrated_section(bt: dict) -> list[str]:
     b, a = s["baseline"], s["stockbridge"]
     pr = lambda lo_hi: f"{lo_hi[0]:,} to {lo_hi[1]:,}"  # noqa: E731
     per_seed = y["expired_pct_of_sales_baseline_per_seed"]
+    dsales = y["sales_value"] - y["sales_value_agent"]
+    runtime = bt.get("runtime_note") or f"{bt['runtime_s'] / 60:.1f} min"
     lines = [
         f"### Calibrated distributor backtest: {bt['shops']} shops on {len(bt['routes'])} routes, {bt['days']} days, "
         f"{bt['seeds']} seeds ({SYN})", "",
@@ -339,6 +343,12 @@ def calibrated_section(bt: dict) -> list[str]:
         f"| **Net saved** (expiry avoided - markdown) | | **{_lakh(y['net_saved'])}** "
         f"({_lakh(y['net_saved_range'][0])} to {_lakh(y['net_saved_range'][1])}) |",
         f"| Fee ({bt['shops']} shops x ₹150 x 12) | | {_lakh(y['fee'])}: net saved is {y['net_saved_per_fee']}x the fee |",
+        f"| **Without the opening stock** (made up for day 0; the every-year figure): expired, % of sales | "
+        f"{_lakh(y['expired_value_baseline_ex_opening'])}, {y['expired_pct_of_sales_baseline_ex_opening']}% | "
+        f"{_lakh(y['expired_value_agent_ex_opening'])}, {y['expired_cut_pct_ex_opening']:+.1f}%; net saved "
+        f"{_lakh(y['net_saved_ex_opening'])}, {y['net_saved_per_fee_ex_opening']}x the fee |",
+        f"| Moves committed; net saved per move (break-even handling cost) | 0 | {y['moves_per_shop_per_week']} per "
+        f"shop per week; ₹{y['net_saved_per_move']:,.0f} a move |",
         f"| Stock-outs (shop-item-days with unmet demand) | {y['stockout_days_baseline']:,} | "
         f"{y['stockout_days_agent']:,} ({s['change']['stockout_days_pct']:+.1f}%) |",
         f"| Sales lost to stock-outs (₹ at retail) | {_lakh(y['lost_sales_baseline'])} | "
@@ -353,7 +363,7 @@ def calibrated_section(bt: dict) -> list[str]:
         f"{100 * b['expired_opening_value'] / max(1, b['expired_value']):.0f}% | "
         f"{100 * a['expired_opening_value'] / max(1, a['expired_value']):.0f}% |",
         "", "Expired-stock change per seed: " + ", ".join(f"{x:+.1f}%" for x in s["change"]["expired_value_pct_per_seed"])
-        + f". Runtime {bt['runtime_s'] / 60:.1f} min with {bt['jobs']} processes "
+        + f". Runtime: {runtime} with {bt['jobs']} processes "
         f"({b['shop_items']:,} shop-items per distributor; per seed {a['solves']:,} planner solves, "
         f"{a['solves_stopped_early']:,} of them stopped on the solver budget with a feasible, not proven best, plan).",
         "",
@@ -382,7 +392,9 @@ def calibrated_section(bt: dict) -> list[str]:
         "**Read with care.** This is a simulation. Moves are delivered on the next van day without failed drops "
         "(ideal execution) and owners answer as simulated above; handling cost of a move is not counted. Each owner "
         "request is one lot for one shop, so a busy shop gets many a week; grouping them into one list per van day "
-        "is not modelled. CP-SAT runs here with one worker and a fixed deterministic budget per solve (the product "
+        f"is not modelled. Moved stock replaces some restocks, so deliveries are {_lakh(dsales)} lower; at the "
+        f"distributor's 3.5-5% margin (MARKET.md) that is {_lakh(dsales * 0.035)} to {_lakh(dsales * 0.05)} of margin "
+        "a year, not netted above. CP-SAT runs here with one worker and a fixed deterministic budget per solve (the product "
         "uses 8 workers and 1.2 s), so a re-run gives the same numbers. Expiry is "
         "on kirana shelves only (not in the distributor's godown or van). Who bears the loss varies: in the "
         "industry reports, distributors take expired stock back from shops and often cannot claim it from the "

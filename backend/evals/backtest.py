@@ -68,6 +68,7 @@ import argparse
 import json
 import math
 import random
+import resource
 import subprocess
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -612,7 +613,9 @@ def main(seeds: int, shops: int = N_SHOPS, days: int = DAYS, world: World = LEGA
             return res  # the original output, field for field
     res |= {"world": world.name, "params": asdict(world), "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             "git_sha": _git_sha(), "routes": route_sizes(shops, route_shops or world.route_shops),
-            "runtime_s": round(time.time() - t0, 1), "jobs": jobs}
+            "runtime_s": round(time.time() - t0, 1), "jobs": jobs,
+            "cpu_min": round((resource.getrusage(resource.RUSAGE_CHILDREN).ru_utime
+                              + resource.getrusage(resource.RUSAGE_SELF).ru_utime) / 60, 1)}
     summary["distributor_year"] = distributor_year(rows, shops, days)
     summary["note"] = (f"SYNTHETIC data: {shops} simulated shops on {len(res['routes'])} routes, {days} simulated days, "
                        "simulated owner answers. Sales = units delivered to shops at the distributor's unit cost.")
@@ -635,6 +638,8 @@ def distributor_year(rows: list[dict], shops: int, days: int) -> dict:
     net = b_exp - a_exp - markdown
     fee = shops * FEE_PER_SHOP_MONTH * 12
     sales_b = m("baseline", "delivered_value")
+    b_ex = b_exp - m("baseline", "expired_opening_value")
+    a_ex = a_exp - m("stockbridge", "expired_opening_value")
     nets = [(r["baseline"]["expired_value"] - r["stockbridge"]["expired_value"] - r["stockbridge"]["markdown_value"]) * f
             for r in rows]
     return {
@@ -655,7 +660,24 @@ def distributor_year(rows: list[dict], shops: int, days: int) -> dict:
         "lost_sales_baseline": round(m("baseline", "lost_value")),
         "lost_sales_agent": round(m("stockbridge", "lost_value")),
         "owner_requests_per_shop_per_week": round(m("stockbridge", "owner_requests") / (shops * 52), 2),
+        "moves_per_shop_per_week": round(m("stockbridge", "moves") / (shops * 52), 2),
+        # Each committed move must cost less than this to handle, or the saving is gone.
+        "net_saved_per_move": round(net / max(1, m("stockbridge", "moves")), 1),
+        # Without the opening stock (made up for day 0, delivered before the year): the every-year figure.
+        "expired_value_baseline_ex_opening": round(b_ex), "expired_value_agent_ex_opening": round(a_ex),
+        "expired_pct_of_sales_baseline_ex_opening": round(100 * b_ex / max(1, sales_b), 2),
+        "expired_cut_pct_ex_opening": _pct(a_ex, b_ex),
+        "net_saved_ex_opening": round(b_ex - a_ex - markdown),
+        "net_saved_per_fee_ex_opening": round((b_ex - a_ex - markdown) / fee, 2),
     }
+
+
+def resummarise(path: Path) -> dict:
+    """Recompute the per-year summary of a saved run from its per-seed rows (no simulation)."""
+    res = json.loads(path.read_text(encoding="utf-8"))
+    res["summary"]["distributor_year"] = distributor_year(res["runs"], res["shops"], res["days"])
+    path.write_text(json.dumps(res, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return res
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -669,6 +691,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--out", type=Path, default=None, help="where to write the JSON (default: evals/results/...)")
     ap.add_argument("--baseline-only", action="store_true", help="run only the no-agent policy and print expiry as "
                     "% of sales (for calibrating a world); writes nothing")
+    ap.add_argument("--resummarise", type=Path, default=None, metavar="JSON",
+                    help="recompute the per-year summary of a saved run from its rows; runs nothing")
     ap.add_argument("--calibration-log", action="store_true", help="re-run CALIBRATION_STEPS (no-agent only) into "
                     "results/backtest_calibration_log.json")
     ap.add_argument("--set", action="append", default=[], metavar="KEY=JSON",
@@ -683,6 +707,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 if __name__ == "__main__":
     a = parse_args()
+    if a.resummarise:
+        print(json.dumps(resummarise(a.resummarise)["summary"]["distributor_year"], indent=2, ensure_ascii=False))
+        raise SystemExit(0)
     if a.calibration_log:
         log = []
         for label, sets in CALIBRATION_STEPS:
