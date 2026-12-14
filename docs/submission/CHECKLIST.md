@@ -52,7 +52,7 @@ Try it: https://stockbridge-three.vercel.app (demo sign-in shown on the login pa
 Android: Kotlin, Jetpack Compose (Material 3 Expressive), Hilt, Ktor, Room (start-up cache and offline outbox), NotificationListenerService for UPI alerts, Firebase push.
 Web: Next.js, TypeScript, Tailwind, shadcn/ui, TanStack Query, MapLibre.
 Backend: Python, FastAPI, SQLModel on Postgres, Alembic, WebSockets, OR-Tools CP-SAT for planning.
-AI: an LLM on NVIDIA NIM that understands the spoken order, with a rule parser that checks quantities and takes over if the model is slow. Speech: the phone's free built-in recogniser by default; Sarvam Saaras streaming speech to text, given the shop's own product names, as an option for busy, mixed Hindi-English counters. The phone's built-in text to speech reads offers and reports aloud. Built with Claude Code; plans and code reviewed with Codex and Gemini.
+AI: an LLM on NVIDIA NIM that understands the spoken order, with a rule parser that checks quantities and takes over if the model is slow. Speech: the phone's free built-in recogniser by default; Sarvam Saaras streaming speech to text, given the shop's own product names, as an option for busy, mixed Hindi-English counters. The phone's built-in text to speech reads offers and reports aloud.
 
 Data (all synthetic, labelled in the apps): a 10-shop demo route in Bengaluru (Jayanagar to JP Nagar); 300 generated counter conversations for the capture eval; a simulated distributor with 200 shops on 6 routes over a year for the waste test. The catalogue uses real Indian product names with indicative MRPs; pack pictures are AI-generated look-alikes. Market figures come from cited public sources (AICPDF, ONDC, CareEdge and others). No real shop's data is used.
 ```
