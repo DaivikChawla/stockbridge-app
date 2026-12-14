@@ -160,7 +160,8 @@ def test_a_lot_never_moves_more_than_its_holder_agreed():
         twin, agent = fresh()
         rng = random.Random(seed)
         agent.run_cycle()
-        agent.auto_answer(lambda r: r.qty if r.kind == "give" else rng.choice([0, 1, r.qty // 2, r.qty]))
+        agent.auto_answer(lambda r: rng.choice([max(1, r.qty // 2), r.qty]) if r.kind == "give"
+                          else rng.choice([0, 1, r.qty // 2, r.qty]))
         for lot_id in {c["lot_id"] for c in agent.committed}:
             said = sum(r.accepted_qty for r in agent.requests.values()
                        if r.kind == "give" and r.lot_id == lot_id and not getattr(r, "carried", False))
@@ -174,7 +175,7 @@ def test_a_new_cycle_asks_the_holder_afresh():
     for r in reqs:
         agent.respond(r.id, 1 if r.kind == "take" else r.qty)
     lots = {r.lot_id for r in reqs if r.kind == "give"}
-    again = agent.run_cycle()
-    for r in again:
-        if r.kind == "give" and r.lot_id in lots:
-            assert r.status == "pending" and not r.carried
+    agent.run_cycle()
+    gives = [r for r in agent.requests.values() if r.round == agent.round and r.kind == "give" and r.lot_id in lots]
+    assert gives, "the second cycle should plan some of the first cycle's lots again"
+    assert all(r.status == "pending" and not r.carried for r in gives)
