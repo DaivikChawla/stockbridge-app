@@ -4,7 +4,7 @@
 // exit (design.ts), so nothing pops in or out on a single frame.
 import React, { createContext, useContext } from "react";
 import { interpolate, Sequence, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { motion } from "../design";
+import { motion, signature } from "../design";
 
 const StartFrame = createContext(0);
 
@@ -96,6 +96,9 @@ const MotionBox: React.FC<{ length: number; exitFrames: number; enter: Enter; ex
   const travel = enter === "lift" ? motion.frameRise : enter === "rise" ? motion.rise : 0;
   // Opacity arrives a little ahead of position, so a card is readable before it settles.
   const opacityIn = enter === "rise" || enter === "lift" ? interpolate(e, [0, 0.6], [0, 1], { extrapolateRight: "clamp" }) : e;
+  // Devices and the browser are laid onto the desk: a gentle perspective tilt that settles flat with the spring.
+  // At rest there is no transform at all, so the picture is as sharp as the recording.
+  const tilt = enter === "lift" && 1 - e > 0.002 ? 1 - e : 0;
   return (
     <div
       style={{
@@ -103,7 +106,8 @@ const MotionBox: React.FC<{ length: number; exitFrames: number; enter: Enter; ex
         inset: 0,
         opacity: opacityIn * (1 - x),
         translate: `0px ${(1 - e) * travel - x * (travel * 0.35)}px`,
-        scale: enter === "lift" ? String(motion.frameScaleFrom + (1 - motion.frameScaleFrom) * e) : undefined,
+        scale: enter === "lift" && e < 0.999 ? String(motion.frameScaleFrom + (1 - motion.frameScaleFrom) * e) : undefined,
+        transform: tilt ? `perspective(${signature.tilt.perspective}px) rotateX(${(signature.tilt.rotateX * tilt).toFixed(3)}deg) rotateY(${(signature.tilt.rotateY * tilt).toFixed(3)}deg)` : undefined,
         ...style,
       }}
     >

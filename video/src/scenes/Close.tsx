@@ -1,7 +1,7 @@
 // 2:45 to 3:00. Beat 6: the business model, the team, then the final card.
 import React from "react";
-import { Img, staticFile } from "remotion";
-import { AfterLanding, Hand, LedgerPage, Source, Tag } from "../components/paper";
+import { AfterLanding, Source, Tag } from "../components/paper";
+import { ClosingSheet } from "../components/sheet";
 import { At } from "../components/time";
 import { colour, grid, leading, motion, tracking, type } from "../design";
 import { numbers as n } from "../numbers";
@@ -73,23 +73,6 @@ const TeamCard: React.FC = () => (
   </div>
 );
 
-/** The closing card: the carbon sheet again, so the film ends where it began. */
-const Final: React.FC = () => (
-  <LedgerPage sheet="carbon">
-    <Img src={staticFile("brand/wordmark-reversed.svg")} style={{ position: "absolute", left: grid.x(0), top: 200, width: 900 }} />
-    <Hand x={grid.x(0)} y={440} w={grid.span(12)} fontSize={type.hand + 24} sheet="carbon">
-      Less stock expires. People still decide.
-    </Hand>
-    <div style={{ position: "absolute", left: grid.x(0), top: 600, fontSize: type.label + 4, color: colour.dark.inkSoft }}>Try the live dashboard</div>
-    <div style={{ position: "absolute", left: grid.x(0), top: 636, fontSize: type.title + 12, fontWeight: font.weight.extrabold, fontStretch: "112%", letterSpacing: tracking.title, color: colour.dark.ink }}>
-      stockbridge-three.vercel.app
-    </div>
-    <div style={{ position: "absolute", left: grid.x(0), top: 790, fontSize: type.label + 4, color: colour.dark.inkSoft }}>
-      Team Terra · Thapar Institute, Patiala · Tech4Bharat GAVS Hackathon 2026, problem statement 5.1
-    </div>
-  </LedgerPage>
-);
-
 export const Close: React.FC = () => (
   <>
     <At from={165.2} to={174.0} name="Fee">
@@ -104,8 +87,9 @@ export const Close: React.FC = () => (
     <At from={174.0} to={FINAL_CARD_AT} name="Team card" delay={motion.exitFrames}>
       <TeamCard />
     </At>
-    <At from={FINAL_CARD_AT} to={180} name="Final card" exit="none" enter="fade">
-      <Final />
+    {/* The carbon sheet is laid back down over the desk, the logo settles and the URL writes on. */}
+    <At from={FINAL_CARD_AT} to={180} name="Final card" exit="none" enter="none">
+      <ClosingSheet />
     </At>
   </>
 );
