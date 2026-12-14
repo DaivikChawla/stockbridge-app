@@ -144,9 +144,12 @@ export const cuts = {
     clip: "F07", from: 102.4, to: 109.6, trim: 7.6, frame: "browser", label: "dashboard, answers",
     stills: [{ src: "dash-approvals.png", until: 109.6 }],
     view: [0.7, 0.005, 0.3],
+    // The panel's hint under "One shop says No" names the next shop it would refuse for; after the press at clip
+    // 11.5 s it already names Mahaveer Kirana, which would contradict "New Hira says no". Covered.
+    masks: [{ box: [0.778, 0.292, 0.99, 0.326], fill: "card" }],
     focus: [
       { from: 103.0, to: 106.4, box: [0.775, 0.012, 0.99, 0.08], scale: 1.08, what: "Answer for owners, Simulated" },
-      { from: 106.8, to: 109.4, box: [0.775, 0.242, 0.93, 0.29], scale: 1.05, what: "One shop says No" },
+      { from: 106.8, to: 109.4, box: [0.775, 0.242, 0.93, 0.29], scale: 1, view: [0.712, 0.088, 0.285], what: "One shop says No" },
     ],
   },
   // The finished plan (clip 28 s on): 3 + 1 + 4 = 8 of the 9 placed, "1 still to place" on screen.
