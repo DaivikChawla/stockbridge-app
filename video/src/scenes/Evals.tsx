@@ -45,7 +45,7 @@ const Checked: React.FC = () => (
       </span>
     </div>
     <div style={{ fontSize: size.body, marginTop: 24, fontWeight: font.weight.semibold }}>
-      {n.wrongWordsOnly} to {n.wrongWithChecksum}, of {n.upiBills} test UPI bills
+      {n.wrongWordsOnly} to {n.wrongWithChecksum}, of {n.upiBills} synthetic UPI sales
     </div>
     <div style={{ fontSize: size.body - 4, marginTop: 10, color: paper.stamp, fontWeight: font.weight.semibold }}>
       {n.savedRight} of {n.upiBills} UPI bills saved correctly
@@ -74,7 +74,7 @@ const Backtest: React.FC = () => (
       <span>With the agent</span>
       <Bar from={0} to={(n.expiredAfterLakh / n.expiredBeforeLakh) * 1200} colour={paper.stamp} delay={0.6} />
     </div>
-    <Source style={{ marginTop: 22 }}>A pretend distributor with {n.backtestShops} shops, over a full year, 6 runs</Source>
+    <Source style={{ marginTop: 22 }}>A simulated distributor with {n.backtestShops} shops, over a full year, 6 runs</Source>
   </div>
 );
 

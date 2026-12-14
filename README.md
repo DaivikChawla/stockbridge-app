@@ -8,7 +8,7 @@ Tech4Bharat GAVS Hackathon 2026 · problem statement 5.1 (Agentic AI) · Team Te
 
 ## For judges: the short version
 
-A kirana's phone hears the order at the counter, and the UPI payment checks it: the items must add up to the amount paid, or the owner answers one tap. That gives the distributor something no one has today: what each shop sells, next to every batch and its expiry. An agent reads this live stock view of the whole route (we call it the route twin), refuses to move stock that would expire on the next shelf (it drafts a brand claim instead), plans the rest with an optimiser, asks both owners on their phones, remembers every "no", re-plans, drafts the credit note and invoice for the accountant, and puts the move on the van that already visits. **A person approves every step that touches money.**
+A kirana's phone hears the order at the counter, and the UPI payment checks it: the items must add up to the amount paid, or the owner answers one tap. That gives the distributor something no one has today: what each shop sells, next to every batch and its expiry. An agent reads this live stock view of the route, refuses to move stock that would expire on the next shelf (it drafts a brand claim instead), plans the rest with an optimiser, asks both owners on their phones, remembers every "no", re-plans, drafts the credit note and invoice for the accountant, and puts the move on the van that already visits. **A person approves every step that touches money.**
 
 | | Link |
 |---|---|
@@ -53,7 +53,7 @@ and get written off. Shop owners don't keep sale-by-sale records, so the distrib
 
 ```mermaid
 flowchart LR
-  A[Shop app<br/>counter speech + UPI amount] -->|sale events| T[(Route twin<br/>stock by batch and expiry,<br/>selling rate per shop)]
+  A[Shop app<br/>counter speech + UPI amount] -->|sale events| T[(Live stock view of the route<br/>stock by batch and expiry,<br/>selling rate per shop)]
   B[Distributor books<br/>batches and expiry] --> T
   T --> D{Agent: detect}
   D -->|will expire on the next shelf too| R[Refuse to move<br/>draft brand claim]
@@ -65,7 +65,7 @@ flowchart LR
 ```
 
 **1. Capture (shop app).**
-- An old phone at the counter hears the order ("bhaiya teen Parle-G ek Surf dena"). The UPI amount arrives at the same moment.
+- A basic Android phone at the counter (Android 10 or newer) hears the order ("bhaiya teen Parle-G ek Surf dena") once the owner turns listening on, with consent; or the owner says or taps the items. The phone's own free speech recogniser does this by default; Sarvam streaming speech to text, given the shop's product names, is an option. The UPI amount arrives at the same moment.
 - An LLM on NVIDIA NIM (the model set by `STOCKBRIDGE_MODEL`) turns the speech into catalogue items. If no key is set, or the call fails, a rule parser takes over.
 - **The amount is a checksum.** The agent lists every pack-size combination that fits what it heard:
   - exactly one adds up to the amount paid: the bill is saved;
@@ -74,7 +74,7 @@ flowchart LR
 
   A bill saves itself only when exactly one basket fits; on 224 synthetic UPI bills, none was saved wrong without warning (see [Results](#results)).
 
-**2. The route twin.** A live model of one distributor route:
+**2. The live stock view of the route.** A live model of one distributor route (in the code, the route twin):
 - every shop's stock by batch and expiry (first-expiry-first-out);
 - each shop's selling rate over the last 14 full days. A captured sale updates the bill and the batch counts at once; it
   counts in the rate from the next day.
@@ -85,7 +85,7 @@ From these it computes, for each batch, how many units will still be on the shel
 
 | Days to expiry | What the agent does |
 |---|---|
-| 30 or more | Distributor takes it back (credit note) and re-invoices it to a shop that sells it |
+| 30 to 90 | Distributor takes it back (credit note) and re-invoices it to a shop that sells it |
 | Under 30 (past the return window) | Shop-to-shop clearance at a discount |
 | Too few to sell on the next shelf | Refuses to move it and drafts a brand claim |
 | More than 90 | Ignored for now: selling rates will change before then |
@@ -108,13 +108,13 @@ From these it computes, for each batch, how many units will still be on the shel
 - Draft documents for the accountant: a credit note and invoice, or a clearance bill.
 - The delivery app gets the route: pick-ups first, then drops, nearest stop next.
 
-Every step goes into a trace you can read in the dashboard (the Day book).
+Every step goes into a trace you can read in the dashboard (the Agent log).
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  SHOP["Shop app (Android)<br/>counter, offers, stock, khata, consent<br/>Room cache + outbox"] -- "REST + Idempotency-Key" --> API
+  SHOP["Shop app (Android)<br/>counter, offers, stock, khata, consent<br/>speech to text on the phone (free, default)<br/>Room cache + outbox"] -- "REST + Idempotency-Key" --> API
   DEL["Delivery app (Android)<br/>route, counts, owner tap<br/>Room cache + outbox"] -- "REST + Idempotency-Key" --> API
   WEB["Distributor dashboard<br/>Next.js"] -- "REST" --> API
   API["FastAPI, one process<br/>REST /v1 · WebSocket hub with SSE fallback<br/>speech proxy (audio in memory only)<br/>agent worker · twin · CP-SAT planner · checksum"]
@@ -122,7 +122,7 @@ flowchart LR
   API -. "events" .-> SHOP
   API -. "events" .-> DEL
   API -. "events" .-> WEB
-  API <--> SARVAM["Sarvam speech to text"]
+  API -. "option" .-> SARVAM["Sarvam speech to text<br/>(option, via the server)"]
   API <--> NIM["LLM on NVIDIA NIM<br/>(rule parser fallback)"]
   API -.-> FCM["Firebase push"]
 ```
@@ -176,8 +176,8 @@ timeout.
 ### Distributor backtest: 200 shops on 6 routes, 365 days, 6 seeds (synthetic simulation)
 
 The same agent, planner and rules, run for a year over a simulated distributor whose inputs were set, on the no-agent
-run alone and before the agent ran, so that expired stock is about 1.5-3% of sales, as in industry estimates
-(`docs/research/MARKET.md` section 2). Each route is its own twin and agent, as in the product.
+run alone and before the agent ran, so that expired stock is about 1.5-3% of sales, as in vendor estimates (ShelfLifePro, SpireStock;
+`docs/research/MARKET.md` section 2). Each route is its own live stock view and agent, as in the product.
 
 | Per distributor per year, mean of 6 seeds | No agent | Stockbridge |
 |---|---|---|
@@ -210,11 +210,11 @@ don't answer 5%. Demand shifts suddenly on day 30. These are simulation results,
 
 ### Tests
 
-`pytest` runs 576 tests (counted on 14 Dec, on a throwaway Postgres). The database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
+`pytest` runs 582 tests (counted on 14 Dec, on a throwaway Postgres). The database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
 streams, push, idempotency, the demo story beat by beat) need a
 disposable Postgres in `TEST_DATABASE_URL` and are skipped without one (see [`backend/README.md`](backend/README.md)).
-Seven failure drills (`scripts/run-drills.sh`, [`docs/FAILURE_DRILLS.md`](docs/FAILURE_DRILLS.md)) and 26 Playwright specs on the production web build also pass.
-Local timings: [`docs/PERF.md`](docs/PERF.md) (plan solve p95 4 ms, slowest 46 ms, on a laptop with the synthetic seed).
+Seven failure drills (`scripts/run-drills.sh`, [`docs/FAILURE_DRILLS.md`](docs/FAILURE_DRILLS.md); 8 Dec) and 26 Playwright specs on the production web build (11 Dec) also pass.
+Local timings: [`docs/PERF.md`](docs/PERF.md) (the optimiser alone: p95 4 ms, slowest 46 ms, on a laptop with the synthetic seed; the dashboard's Agent log shows each run's own optimiser time).
 The pure-core tests cover:
 - the checksum's match, ask, mismatch and cash cases;
 - multi-word items;
@@ -265,7 +265,7 @@ Without the keys everything still runs: the rule parser replaces the LLM, and th
 cd web && cp .env.example .env.local && pnpm install && pnpm dev   # http://localhost:3000
 ```
 
-Sign in as **Nanda Kumar (admin), 9000000001**, with the Simulated OTP `123456`. Press **Run agent** on the Route book, answer the owners with **Answer for owners** (Simulated), and follow it in the Day book, Documents and Delivery.
+Sign in as **Nanda Kumar (admin), 9000000001**, with the Simulated OTP `123456`. Press **Run agent** on the Route book, answer the owners with **Answer for owners** (Simulated), and follow it in the Agent log, Documents and Delivery.
 
 **3. Android apps:** open `android/` in Android Studio, or `cd android && ./gradlew :app-shop:assembleDebug :app-delivery:assembleDebug`. With no server address given, the apps start in Local mode (the emulator's host machine); a build for a deployed server is in [`docs/DEPLOY.md`](docs/DEPLOY.md) section 4. The full three-minute walk-through, phone by phone, is [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md).
 
@@ -350,7 +350,7 @@ Everything below is mocked for the prototype. Each one carries a **"Simulated"**
 | Demo reset | Dashboard and shop app settings | `scripts/demo-reset.sh` / `POST /v1/demo/reset`, demo mode only |
 | WhatsApp fallback to owners | Audit log ("Simulated WhatsApp") | No message leaves the server |
 | Tally export of document drafts ("Simulated Tally export") | Dashboard Documents | A CSV in the format of [`docs/TALLY_EXPORT.md`](docs/TALLY_EXPORT.md); a draft resting on a Simulated answer says so on the dashboard, its PDF and the CSV |
-| "Answer for owners" sheet | Dashboard (demo mode) | The demo admin answers for owners who have no phone in the demo; tagged Simulated on the route book, approvals, day book and commit lines, and never taught to the agent as an owner's habit |
+| "Answer for owners" sheet | Dashboard (demo mode) | The demo admin answers for owners who have no phone in the demo; tagged Simulated on the route book, approvals, Agent log and commit lines, and never taught to the agent as an owner's habit |
 | Counter demo tools ("Simulate payment", "Send as a Simulated bill") | Shop app, Auto counter (demo mode) | A payment no UPI app sent, and a server-owned demo line in place of the mic |
 | Khata reminder ("Reminder sent (Simulated)") | Shop app | WhatsApp is not connected |
 | Test notifications sent with adb | Debug builds only | Read as Simulated payments |

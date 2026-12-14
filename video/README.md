@@ -35,12 +35,12 @@ After dropping in a file, refresh the Studio page.
    | `F01.mp4` | the counter, phone camera, landscape, **with sound** (the customer's lines are used) |
    | `F02.mp4` | S24 screen during the sale |
    | `F03.mp4` | S24 notification shade with the real UPI alert |
-   | `F04.mp4` | dashboard: Run agent, Overview, Day book, the Horlicks carton |
+   | `F04.mp4` | dashboard: Run agent, Overview, Agent log, the Horlicks carton |
    | `F05.mp4` | S24: the Horlicks offer, Approve |
    | `F06.mp4` | phone 2: Only 3 |
    | `F07.mp4` | dashboard: Answer for owners (Simulated), round 2, Documents |
    | `F08.mp4` | delivery app: route re-ordered, stop 1 counts, then the S24 confirm |
-   | `F08-twin.mp4` | dashboard: about 7 s of the Route twin as the lot drops |
+   | `F08-twin.mp4` | dashboard: about 7 s of Stock by shop as the batch drops |
    | `F09.mp4` | dashboard: Impact and evals, the checksum part |
    | `F10.mp4` | the team, 8 s |
 3. Run `pnpm sync`. It prints each clip's length, codec and size, and the ones still missing.
