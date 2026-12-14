@@ -155,7 +155,7 @@
     <string name="manual_ask_pack">%1$d × %2$s: कौन सा पैक?</string>
     <string name="manual_ask_skip">छोड़ दें</string>
     <string name="manual_bill">यह बिल</string>
-    <string name="manual_clear">हटाएँ</string>
+    <string name="manual_clear">बिल हटाएँ</string>
     <string name="manual_bill_empty">सामान टैप करें या बोलें।</string>
     <string name="manual_total">कुल</string>
     <string name="manual_less">एक %1$s कम</string>
