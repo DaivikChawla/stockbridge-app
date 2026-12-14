@@ -16,6 +16,18 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-14 06:20 · p45 Judge round 4 fixes (deck, form, README, video script) · Daivik's Mac (Claude Code, runner)
+**Branch / PR:** p45-judge4-fixes · PR opened from this branch
+**Done:** from a blind judge review; text and deck layout only. Full list, with what was skipped and why: `docs/reviews/2026-12-14-p45-judge4-pr-decision.md`.
+- Deck: speech box (phone's free recogniser by default, Sarvam an option); slide 7 test counts with dates (582 server tests 14 Dec, 7/7 drills 8 Dec, 26/26 browser tests 11 Dec); speed rows say "optimiser alone, laptop" (the 99 ms on screens is the same solve_ms, on another run); slide 6 title "counter orders"; slide 8 "No product we found does both"; slide 5 adds the optimiser-and-rules line and a readable Agent log crop; slide 9 drops "soon", adds PayNearby 61%; "Vendor estimate" for Rs 22-45 lakh; Kerala "expired and damaged"; slogans only on 1, 2, 6, 12; footers name publications; slide 12 points to the repo; larger type where slides had room; slide 3 screenshots shown whole. PDF and PPTX rebuilt; overflow check clean on all 12.
+- Form: "a basic Android phone", owner's consent, manual path, vendor estimate, "224 synthetic counter conversations paid by UPI", "more servers added as routes join".
+- README: live stock view of the route, Agent log, speech default in the diagram, "30 to 90", 582 tests, vendor estimates.
+- Video: owner turns listening on (voice, caption, callout, FOOTAGE), synthetic conversations, batches, Agent log and Stock by shop labels, narration 366 + 13 customer words.
+**Not done / next step:** if the voice-over is recorded already, re-record 0:20, 1:12, 1:55 and 2:25. Swap in fresh S24 screenshots when they exist (slides 3 and 4).
+**Decisions:** none new.
+**Gates:** docs only; deck build ✓, overflow check ✓; `pnpm -C video test` ✓ (23 caption rows match) · reviewed by codex ✗ (rate-limited until 07:29 IST, skipped as instructed), agy ✗ (not run, lean task)
+**Blockers / questions for Daivik:** none.
+
 ## 2026-12-14 05:50 · p42 Judge round 3 text fixes (form, deck, README, video script) · Daivik's Mac (Claude Code, runner)
 **Branch / PR:** p42-judge3-text · PR opened from this branch
 **Done:** from `docs/reviews/2026-12-14-judge-round3-gemini.md`, text only:
