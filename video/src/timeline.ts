@@ -27,7 +27,7 @@ export const voiceBeatStarts = [1.9, 20, 65, 115, 145, 165] as const;
 // The chapter rail, top left. Beat 1 names the hackathon problem instead of a chapter.
 export type Chapter = { from: number; to: number; n?: number; label: string };
 export const chapters: Chapter[] = [
-  { from: 2.2, to: 20, label: "Problem statement 5.1 · Agentic AI" },
+  { from: 1.9, to: 20, label: "Problem statement 5.1 · Agentic AI" },
   { from: 20, to: 65, n: 1, label: "The counter" },
   { from: 65, to: 115, n: 2, label: "The agent" },
   { from: 115, to: 145, n: 3, label: "The van" },

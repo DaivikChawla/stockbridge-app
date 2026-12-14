@@ -23,7 +23,7 @@
 ### Beat 1 · The hook and the loop · 0:00 to 0:20 · 42 words, about 17 s of speech
 | Window | Say |
 |---|---|
-| 0:00 to 0:01.8 | **Silence:** the title card (logo and the one-line promise). |
+| 0:00 to 0:01.8 | **Silence:** the title card (logo and the one-line promise), then it lifts off. |
 | 0:01.9 to 0:06.4 | On one shelf, stock expires. A kilometre away, it runs out. |
 | 0:06.6 to 0:08.2 | Nobody sees both shelves. |
 | 0:08.4 to 0:09.2 | Stockbridge does. |

@@ -10,7 +10,7 @@ import { font, radius, space } from "../tokens";
 
 // ---------------------------------------------------------------- the two shelves
 /** The title card holds to here, then lifts off; both shelves land together just after. */
-const TITLE_END = 1.85;
+const TITLE_END = 1.5;
 const SHELF_W = grid.span(5);
 const SHELF_Y = 150;
 const SHELF_H = 500;
