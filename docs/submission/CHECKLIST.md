@@ -61,7 +61,7 @@ Data (all synthetic, labelled in the apps): a 10-shop demo route in Bengaluru (J
 ```
 Business model (our estimate): the distributor pays about Rs 150 per active shop a month; shops use it free. Brands already spend Rs 200 to 250 per kirana a month to get shops onto digital ordering and billing (ONDC). For a Rs 15 crore distributor with 200 shops, the fee is Rs 3.6 lakh a year against Rs 22 to 45 lakh lost to expiry (industry estimate), so cutting that loss by just 8 to 16% pays for it; in our simulation of this distributor the saving was about Rs 22 lakh a year net of clearance discounts, 6 times the fee (synthetic). We start with distributors selling over Rs 10 crore a year, where the saving is largest; smaller ones can pay a share of the stock actually moved. If 30% of India's kiranas join, that is about Rs 702 crore a year in fees (our estimate).
 
-Scale: it grows one delivery route at a time. Each plan covers one route, so 1,000 routes is about 30,000 shops on the same servers. Speech runs free on the phone by default; we budget up to about Rs 80 a shop a month as a ceiling for paid cloud speech (indicative). JanAI Cafe helpers can set up shops for a per-shop fee, which creates local part-time work.
+Scale: it grows one delivery route at a time. Each plan covers one route, so 1,000 routes is about 30,000 shops on the same servers. Speech costs us nothing: the phone's own free speech recogniser turns the counter talk into text, so the main running cost is servers (about Rs 1 a shop a month at 1,000 shops, indicative). JanAI Cafe helpers can set up shops for a per-shop fee, which creates local part-time work.
 ```
 
 ## 7. Did you talk to any MSME owners or users while building? What did you learn and how did it contribute? (NA if no)*
