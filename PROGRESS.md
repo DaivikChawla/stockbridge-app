@@ -16,6 +16,21 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-14 05:50 · p42 Judge round 3 text fixes (form, deck, README, video script) · Daivik's Mac (Claude Code, runner)
+**Branch / PR:** p42-judge3-text · PR opened from this branch
+**Done:** from `docs/reviews/2026-12-14-judge-round3-gemini.md`, text only:
+- Form (`docs/submission/CHECKLIST.md`): field 4 says the shop app listens only after the owner turns it on with consent, audio is never stored, English, Hindi or a mix, cash is one tap, a receiving shop never sees another shop's sales, and ends with the live link. Field 5: no model family name; speech explained (free phone recogniser by default, Sarvam streaming as an option with the shop's product names); Sarvam Bulbul replaced by the phone's built-in text to speech, which is what the apps use (no app calls the backend's Bulbul endpoint). Field 6: speech free by default with about Rs 80 as a paid ceiling (indicative); Rs 22 lakh is "net of clearance discounts" (REPORT.md: net saved Rs 22.2 lakh). Internal notes reworded (no "exams", no "leave the field empty").
+- Deck: slide 3 subtitle (consent, audio never stored, UPI checks, cash one tap); slide 6 title "turns spoken orders into bills", conversations "generated ... written as text", "simulated distributor"; slide 10 same speech story, Rs 283 shows its working (Rs 100 per shop set up + Rs 150 bonus, 3 in 4 stay active; MARKET.md section 9), "even at the speech ceiling" Rs 69; slide 11 "20 working days" and "no extra trucks or trips". PDF and PPTX rebuilt; slides 3, 6, 10, 11 checked as rendered PDF pages, nothing overhangs.
+- README: "Try the live dashboard in 90 seconds" (Route book, Run agent, Answer for owners, One shop says No (shows re-plan), See the van route, See the drafts, Agent log and Results under More); route twin defined at first use; "task 36", "ADR-020", "ADR-042" in judge sections and the model id removed; "pretend"/"made-up" now "simulated"/"generated". Backtest numbers unchanged (task 39 may update them).
+- Video: VOICEOVER beat 1 says what Stockbridge does (spoken Kerala and 1.3 crore lines are now on screen only, cards unchanged), beat 2 "Audio is never stored" and "Cash sales take one tap too." (new row in the 1:02 gap), beat 4 "live stock view", beat 6 "JanAI Café helpers" (also on the close card). `timeline.ts` rows match.
+- `playbook/CRITERIA.md` E1 evidence stated neutrally.
+**Not done / next step:** none for this task. If the voice-over is already recorded, re-record beats 1, 2, 4 and 6.
+**Decisions:** none new. Kept field 5's "Built with Claude Code; plans and code reviewed with Codex and Gemini" for Daivik to decide.
+**Gates:** docs only; deck build ✓; `pnpm -C video test` ✓ (23 caption rows match) · reviewed by codex ✗ (rate-limited until 7:29 AM IST, skipped as instructed), agy ✗ (not run, lean task)
+**Blockers / questions for Daivik:** keep or drop the build-tools sentence in field 5.
+
+---
+
 ## 2026-12-14 02:50 · p33p Public copy prep (dry run, nothing published) · Daivik's Mac (Claude Code, runner)
 **Branch / PR:** p33p-public-prep · #101
 **Done:**
