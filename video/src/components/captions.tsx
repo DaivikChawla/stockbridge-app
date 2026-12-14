@@ -27,7 +27,7 @@ export const CaptionBand: React.FC = () => {
           textAlign: "center",
         }}
       >
-        {c.kind === "customer" ? <span style={{ color: paper.inkSoft, fontWeight: font.weight.medium }}>Customer, in Hindi: </span> : null}
+        {c.kind === "customer" ? <span style={{ color: paper.inkSoft, fontWeight: font.weight.medium }}>Customer: </span> : null}
         {c.kind === "customer" ? `“${c.text}”` : c.text}
       </div>
     </div>

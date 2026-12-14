@@ -24,17 +24,14 @@ const FrameShell: React.FC<{ kind: FrameKind; rect: Rect; children: React.ReactN
       </div>
     );
   }
-  if (kind === "browser") {
-    return (
-      <div style={{ ...base, background: paper.card, border: `2px solid ${paper.outline}`, borderRadius: radius.large, boxSizing: "border-box" }}>
-        <div style={{ height: BAR, borderBottom: `1.5px solid ${paper.rule}`, display: "flex", alignItems: "center", paddingLeft: space.l, fontSize: 22, color: paper.inkSoft, background: paper.paper }}>
-          stockbridge-three.vercel.app
-        </div>
-        <div style={{ position: "relative", width: "100%", height: rect.h - BAR - 4, overflow: "hidden" }}>{children}</div>
+  return (
+    <div style={{ ...base, background: paper.card, border: `2px solid ${paper.outline}`, borderRadius: radius.large, boxSizing: "border-box" }}>
+      <div style={{ height: BAR, borderBottom: `1.5px solid ${paper.rule}`, display: "flex", alignItems: "center", paddingLeft: space.l, fontSize: 22, color: paper.inkSoft, background: paper.paper }}>
+        stockbridge-three.vercel.app
       </div>
-    );
-  }
-  return <div style={{ ...base, border: `2px solid ${paper.outline}`, borderRadius: radius.large, background: paper.kraft }}>{children}</div>;
+      <div style={{ position: "relative", width: "100%", height: rect.h - BAR - 4, overflow: "hidden" }}>{children}</div>
+    </div>
+  );
 };
 
 const fill: React.CSSProperties = { position: "absolute", inset: 0, width: "100%", height: "100%" };
@@ -54,31 +51,13 @@ const RealClip: React.FC<{ cut: Cut; src: string }> = ({ cut, src }) => {
       trimBefore={Math.round(cut.trim * fps)}
       muted={silent}
       volume={silent ? undefined : (f: number) => (cut.volume === "counter" ? counterVolume(cut.from + f / fps) : LOW)}
-      objectFit={cut.frame === "camera" ? "cover" : "contain"}
+      objectFit="contain"
       style={{ ...fill, background: paper.ink }}
     />
   );
 };
 
-/** The counter before F01 exists: the packs sold in the staged sale, on kraft. */
-const PacksStill: React.FC = () => (
-  <div style={{ ...fill, display: "flex", alignItems: "center", justifyContent: "center", gap: 48, background: paper.kraft }}>
-    {["pack-parle-g.png", "pack-surf.png", "pack-good-day.png"].map((p) => (
-      <Img key={p} src={staticFile(`stills/${p}`)} style={{ height: "52%", objectFit: "contain" }} />
-    ))}
-  </div>
-);
-
-/** The team shot before F10 exists: the wordmark on paper. */
-const TeamStill: React.FC = () => (
-  <div style={{ ...fill, display: "flex", alignItems: "center", justifyContent: "center", background: paper.paper }}>
-    <Img src={staticFile("brand/wordmark.svg")} style={{ width: "62%" }} />
-  </div>
-);
-
 const StillImage: React.FC<{ src: string; pan?: boolean; kind: FrameKind; seconds: number }> = ({ src, pan, kind, seconds }) => {
-  if (src === "packs") return <PacksStill />;
-  if (src === "team") return <TeamStill />;
   // Dashboards are top-aligned like a page; a slow pan reads as scrolling.
   const position = kind === "browser" ? `50% ${pan ? Math.min(100, Math.max(0, seconds * 4)) : 0}%` : "50% 0%";
   return <Img src={staticFile(`stills/${src}`)} style={{ ...fill, objectFit: "cover", objectPosition: position }} />;
