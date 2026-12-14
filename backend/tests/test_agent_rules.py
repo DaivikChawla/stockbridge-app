@@ -6,7 +6,7 @@ from datetime import date
 import pytest
 
 from agent import khata, reorder
-from agent.rules import Take, allocate, ask_text, next_visit
+from agent.rules import Take, allocate, ask_text, next_visit, plural, rate_words
 from app.seed import demo_data
 from docs_gen.gst import tax_line
 
@@ -33,6 +33,33 @@ def test_take_message_quotes_only_the_receivers_own_rate():
                             date(2026, 12, 15))
     assert "You sell about 3 a week" in text and "Sri Sai" not in text  # the giver (key sharma)
     assert params["weekly_sales"] == 3 and "credit_paise" not in params
+
+
+@pytest.mark.parametrize(("weekly", "words"), [
+    (3.0, "You sell about 3 a week."), (0.6, "You sell about 1 a week."), (0.25, "You sell about 1 every 4 weeks."),
+    (0.1, "You sell about 1 every 10 weeks."), (0.0, "You have not sold any lately."),
+])
+def test_a_slow_sellers_rate_never_reads_zero_a_week(weekly, words):
+    assert rate_words(weekly) == words
+    for mode in ("take_back", "clearance"):
+        text, params = ask_text("take", mode, 2, "Horlicks 500 g", "B2307", date(2027, 1, 22), 240, 120, weekly,
+                                date(2026, 12, 15))
+        assert words in text and "about 0 a week" not in text
+        assert params["weekly_sales"] == round(weekly)  # the apps' and WhatsApp's templates still get a number
+
+
+def test_a_receiver_that_already_agreed_is_asked_only_for_more():
+    text, params = ask_text("take", "take_back", 5, "Horlicks 500 g", "B2307", date(2027, 1, 22), 240, 240, 2.0,
+                            date(2026, 12, 15), already=3)
+    assert text.startswith("5 more × Horlicks 500 g (already agreed: 3)")
+    assert params["qty"] == 5 and params["already_agreed"] == 3
+    text, params = ask_text("take", "take_back", 5, "Horlicks 500 g", "B2307", date(2027, 1, 22), 240, 240, 2.0,
+                            date(2026, 12, 15))
+    assert "more" not in text and "already_agreed" not in params
+
+
+def test_counts_in_the_agent_log_are_plural_only_above_one():
+    assert [plural(n, "move") for n in (0, 1, 2)] == ["0 moves", "1 move", "2 moves"]
 
 
 @pytest.mark.parametrize(("said", "label", "rupees"), [

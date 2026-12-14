@@ -18,6 +18,7 @@ import math
 import time
 from dataclasses import dataclass, field
 
+from agent.rules import plural
 from planner.planner import Move, plan
 from twin.twin import RouteTwin
 
@@ -73,11 +74,11 @@ class RouteAgent:
     def run_cycle(self) -> list[Request]:
         risk = self.twin.at_risk()
         total = sum(r["value_at_risk"] for r in risk)
-        self.log("detect", f"{len(risk)} lots will not sell before expiry, ₹{total:,} at risk.")
+        self.log("detect", f"{plural(len(risk), 'lot')} will not sell before expiry, ₹{total:,} at risk.")
         for r in risk:
             if r["mode"] in ("claim", "expired") and not any(d["lot_id"] == r["lot_id"] for d in self.documents if d["type"] == "brand_claim"):
                 it = self.twin.items[r["item_id"]]
-                self.log("refuse", f"Won't move {it.label} at {self.shop(r['shop_id'])}: {r['days_to_expiry']} days left, "
+                self.log("refuse", f"Won't move {it.label} at {self.shop(r['shop_id'])}: {plural(r['days_to_expiry'], 'day')} left, "
                          f"it would expire on the next shelf too. Drafting a brand claim instead.", lot_id=r["lot_id"])
                 self._doc("brand_claim", r["shop_id"], r["item_id"], r["batch"], r["unsold"], it.unit_cost, lot_id=r["lot_id"])
         self.cycle_start = self.round + 1
@@ -104,7 +105,7 @@ class RouteAgent:
         if not moves:
             self.log("plan", f"Round {self.round}: nothing more can be moved safely ({ms} ms).")
             return []
-        self.log("plan", f"Round {self.round}: {len(moves)} moves planned in {ms} ms "
+        self.log("plan", f"Round {self.round}: {plural(len(moves), 'move')} planned in {ms} ms "
                  f"(OR-Tools, within each shop's budget and selling speed).",
                  moves=[m.to_dict() for m in moves])
         new: list[Request] = []

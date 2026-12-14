@@ -36,6 +36,7 @@ from agent.rules import (
     ask_text,
     day_label,
     next_visit,
+    plural,
     shown_params,
 )
 from app.models.enums import Role
@@ -132,10 +133,6 @@ class Ctx:
 
 def _uuid(s: str) -> uuid.UUID:
     return uuid.UUID(s)
-
-
-def plural(n: int, word: str) -> str:
-    return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
 
 def _is_virtual(lot_id: str) -> bool:
@@ -371,12 +368,18 @@ async def run_round(ctx: Ctx, cycle: AgentCycle, pre: tuple[PlanInput, list[Plan
     await s.flush()
     van = next_visit(ctx.route.visit_days, ctx.today, twin.policy.lead_days)
     expires = answer_by(van, ctx.now)
-    ctx.step(cycle, "plan", f"Round {rnd}: {len(moves)} moves planned in {ms} ms ({'OR-Tools CP-SAT' if solver == 'cp_sat' else 'greedy'}"
+    ctx.step(cycle, "plan", f"Round {rnd}: {plural(len(moves), 'move')} planned in {ms} ms ({'OR-Tools CP-SAT' if solver == 'cp_sat' else 'greedy'}"
                             "), inside each shop's weekly budget and selling speed, none expiring on the next shelf.",
              rnd, solve_ms=ms, solver=solver, moves=[m.to_dict() for m in moves])
 
     lot_rows = {lt.id: lt for lt in (await s.exec(select(Lot).where(
         col(Lot.id).in_([_uuid(m.lot_id) for m in moves])))).all()}
+    # A receiver that already said yes to this item earlier in the cycle keeps that yes (its approved move is stock on
+    # its way, so the plan is only for more); the question says "N more" and the trace says what was carried.
+    agreed_take: dict[tuple[uuid.UUID, str], int] = {}
+    for old in await cycle_moves(s, cycle.id):
+        if old.status in LIVE_MOVES and old.approved_qty > 0:
+            agreed_take[(old.to_shop_id, old.item_id)] = agreed_take.get((old.to_shop_id, old.item_id), 0) + old.approved_qty
     mem = await active_memory(s, list({_uuid(m.to_shop) for m in moves} | {_uuid(m.from_shop) for m in moves}), ctx.now)
     by_lot: dict[str, list[tuple[PlannedMove, Move]]] = {}
     for m in moves:
@@ -418,9 +421,14 @@ async def run_round(ctx: Ctx, cycle: AgentCycle, pre: tuple[PlanInput, list[Plan
             s.add(give)
             await ask(ctx, cycle, give, holder, text, mem, rnd)
         for m, row in group:
+            already = agreed_take.get((row.to_shop_id, m.item_id), 0)
             ttext, tparams = ask_text("take", m.mode, m.qty, it.label, m.batch, expiry, it.unit_cost, m.unit_price,
-                                      twin.rate(m.to_shop, m.item_id) * 7, van)
+                                      twin.rate(m.to_shop, m.item_id) * 7, van, already)
             tparams["item_id"] = m.item_id
+            if already:
+                ctx.step(cycle, "memory", f"{await ctx.shop_name(row.to_shop_id)} already agreed to take {already} × "
+                                          f"{it.label}; not asking about those again, only about {m.qty} more.", rnd,
+                         shop_id=str(row.to_shop_id), item_id=m.item_id, carried_take=already)
             take = Request(distributor_id=ctx.route.distributor_id, proposal_id=prop.id, move_id=row.id,
                            lot_id=lot.id, shop_id=row.to_shop_id, kind="take", qty=m.qty,
                            unit_price_paise=m.unit_price * 100, message_key=f"request.take.{m.mode}",
@@ -490,7 +498,7 @@ async def detect_and_refuse(ctx: Ctx, cycle: AgentCycle, twin: RouteTwin, risk: 
     cycle.at_risk = risk
     cycle.value_at_risk_paise = total * 100
     shops = len({r["shop_id"] for r in risk})
-    ctx.step(cycle, "detect", f"{len(risk)} lots in {shops} shops will not sell before expiry: ₹{total:,} at risk.", 1,
+    ctx.step(cycle, "detect", f"{plural(len(risk), 'lot')} in {plural(shops, 'shop')} will not sell before expiry: ₹{total:,} at risk.", 1,
              value_at_risk_paise=total * 100, lot_ids=[r["lot_id"] for r in risk])
     for r in risk:
         if r["mode"] not in ("claim", "expired"):
@@ -498,7 +506,7 @@ async def detect_and_refuse(ctx: Ctx, cycle: AgentCycle, twin: RouteTwin, risk: 
         it = twin.items[r["item_id"]]
         name = await ctx.shop_name(_uuid(r["shop_id"]))
         days = r["days_to_expiry"]
-        why = "it has expired" if days <= 0 else f"{days} days left, it would expire on the next shelf too"
+        why = "it has expired" if days <= 0 else f"{plural(days, 'day')} left, it would expire on the next shelf too"
         existing = (await ctx.session.exec(select(Document).where(
             Document.lot_id == _uuid(r["lot_id"]), Document.type == "brand_claim",
             col(Document.status).not_in(("void",))))).first()
@@ -525,7 +533,7 @@ async def finish(ctx: Ctx, cycle: AgentCycle, why: str | None = None) -> None:
     if sim is not None:
         msg = (f"{why} Some answers came from the dashboard's demo panel." if why
                else "Plan complete. Some answers came from the dashboard's demo panel.")
-    ctx.step(cycle, "done", f"{msg} {len(moves)} moves approved, ₹{saved:,} of stock moving to shops that will "
+    ctx.step(cycle, "done", f"{msg} {plural(len(moves), 'move')} approved, ₹{saved:,} of stock moving to shops that will "
                             "sell it.", None, approved_moves=len(moves), **({"simulated": True} if sim is not None else {}))
     cycle.status, cycle.finished_at, cycle.lease_until = "done", ctx.now, None
     ctx.session.add(cycle)
