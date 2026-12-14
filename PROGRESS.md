@@ -31,6 +31,17 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 **Decisions:** none new (no API shape change; `message_params` is a free dict; openapi.json unchanged).
 **Gates:** backend ruff ✓, pytest 591 passed (throwaway pgserver Postgres) · web lint ✓, typecheck ✓, test 64 ✓, build ✓, Playwright p49 6/6 ✓ (local API on pgserver) · android not touched · reviewed by codex ✗ (out of quota until 19 Dec), gemini ✗ (headless permission refusal), reviewer subagent ✗ (usage limit), self-review of the diff ✓
 **Blockers / questions for Daivik:** none.
+## 2026-12-14 20:30 · p48 Counter actions look like buttons · Daivik's Mac (Claude Code, runner)
+**Branch / PR:** p48-counter-buttons · #110
+**Done:** Android only, from Daivik's S24 test ("Clear doesn't look like a button, very small black text").
+- `core/designsystem/.../StockbridgeButton.kt`: the Text kind's label is underlined and set in `labelLargeEmphasized` (ink, M3's faded colour when disabled). One change, every remaining Text button (dialog Cancel, Retry, Later, Listen, hint dismiss, Allow, Type amount) now reads as tappable. The kind's doc says when to use which.
+- Counter: Clear bill, Change (cash step), Stop (listening and paused), Next customer (saved, waiting, queued), the handoff drop and Undo (`UndoLine`, shared) are now `ButtonKind.Outlined`.
+- Manual bill: "Clear" is now "Clear bill" ("बिल हटाएँ"), moved from beside the "Bill" heading to below the total, at the end side, so it is near the thumb and never squeezes the heading at 200% font. Behaviour unchanged (no undo existed; the counter has no snackbar pattern).
+- Clear bill is off while the bill is saving (Codex plan review: a failed save after Clear would lose the basket). Tests `ManualScreenTest.clearBillIsAButtonBelowTheBillThatEmptiesIt` and `clearBillIsOffWhileTheBillIsBeingSaved`. Previews: `ManualTilesPreview` (bill with items) and `ManualCashPreview` (Change) already run light, dark, Hindi and 200% via `@StockbridgePreviews`.
+**Not done / next step:** check on the S24 (steps in the PR body) and rebuild the demo APKs after merge.
+**Decisions:** none new (design-system tweak inside ADR-021).
+**Gates:** backend and web untouched · android build ✓ in CI only (no SDK on this Mac): `spotlessCheck lint testDebugUnitTest assembleDebug` BUILD SUCCESSFUL, run 49291423080 on `359c135`; no emulator or device run · reviewed by codex plan ✓, codex diff ✗ (usage limit until 19 Dec, self-reviewed instead), agy not run
+**Blockers / questions for Daivik:** HUMAN: S24 screenshots of Manual and Auto in light, dark and 200% font.
 
 ## 2026-12-14 18:30 · p46 Counter beat from one S24 screen recording (video) · Daivik's Mac (Claude Code, runner)
 **Branch / PR:** p46-counter-screenrec · PR opened from this branch

@@ -6,6 +6,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonShapes
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -13,10 +14,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.style.TextDecoration
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeShapeTokens
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 
-/** One filled button per screen; tonal for equal answers; outlined or text for the rest. */
+/**
+ * One filled button per screen; tonal for equal answers; outlined for anything that changes or discards the owner's work
+ * (Clear bill, Stop, Undo, Next customer); text only for small secondary actions (Cancel, Retry, Later).
+ */
 enum class ButtonKind { Filled, Tonal, Outlined, Text }
 
 /**
@@ -59,7 +64,12 @@ fun StockbridgeButton(
         ButtonKind.Outlined ->
             OutlinedButton(onClick = click, shapes = shapes, modifier = sized, enabled = enabled, colors = outlinedOnPaper()) { Text(text) }
 
-        ButtonKind.Text -> TextButton(onClick = click, shapes = shapes, modifier = sized, enabled = enabled) { Text(text) }
+        // Underlined, like a word marked in the ledger, so a bare label still reads as something to tap (S24 test, p48).
+        // No colour on the Text: TextButton's own content colour keeps the faded disabled state.
+        ButtonKind.Text ->
+            TextButton(onClick = click, shapes = shapes, modifier = sized, enabled = enabled) {
+                Text(text, style = MaterialTheme.typography.labelLargeEmphasized.copy(textDecoration = TextDecoration.Underline))
+            }
     }
 }
 

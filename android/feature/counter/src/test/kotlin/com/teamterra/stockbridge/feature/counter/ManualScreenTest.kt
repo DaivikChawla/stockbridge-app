@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -24,6 +25,7 @@ import com.teamterra.stockbridge.feature.counter.ui.OneTapOption
 import com.teamterra.stockbridge.feature.counter.ui.OneTapQuestion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -123,6 +125,38 @@ class ManualScreenTest {
         assertEquals(3, fake.taps)
         assertEquals(1, fake.savedUpi)
         assertEquals(listOf("maggi_14" to 1, "lays_10" to 1), fake.ui.draft.lines.map { it.itemId to it.qty })
+    }
+
+    @Test
+    fun clearBillIsAButtonBelowTheBillThatEmptiesIt() {
+        val fake =
+            Fake(
+                ManualUi(
+                    draft = ManualDraft(id = "d").add("maggi_14", 2).add("lays_10"),
+                    tiles = listOf("maggi_14", "lays_10"),
+                    catalogue = catalogue
+                )
+            )
+        show(fake)
+        compose.onNodeWithTag("clear-bill").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.manual_clear)).performScrollTo().performClick()
+        assertTrue(fake.ui.draft.lines.isEmpty())
+        compose.onNodeWithTag("clear-bill").assertDoesNotExist()
+    }
+
+    @Test
+    fun clearBillIsOffWhileTheBillIsBeingSaved() {
+        val fake =
+            Fake(
+                ManualUi(
+                    draft = ManualDraft(id = "d").add("maggi_14"),
+                    tiles = listOf("maggi_14"),
+                    catalogue = catalogue,
+                    step = ManualStep.Saving
+                )
+            )
+        show(fake)
+        compose.onNodeWithTag("clear-bill").performScrollTo().assertIsNotEnabled()
     }
 
     @Test
