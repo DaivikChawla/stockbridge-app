@@ -16,6 +16,20 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-14 23:30 · p47 Demo video polish: design system, comprehension layer, script v2 · Daivik's Mac (Claude Code, runner)
+**Branch / PR:** p47-video-polish · PR opened from this branch
+**Done:** `video/` only, to the coordinator's brief (footage dominant, one design system, a comprehension layer, script v2).
+- `src/design.ts`: one file for the grid (96 px margins, 12 columns, 24 px gutter), the type scale (nothing under 20 px; captions 42 px), colour roles (one red accent, only where the voice points) and motion (critically damped spring enters over 20 frames, eased 12-frame exits, 5-frame stagger, 54/42-frame camera moves, pushes at most 1.15x).
+- Comprehension: chapter rail (1 The counter … 5 Business); a carbon-sheet title card for the first 1.5 s that dissolves onto the hook; the hook (two Horlicks shelves a kilometre apart, the Kerala ₹5 crore with its source); the product loop drawn node by node with the accent on the current one; one highlight per narrated UI element (Run agent, Stock at risk, the Refused log row, the carton, credit note, "You sell about 3", Answer for owners, the new splits, the draft invoice, the delivery stop, Sri Sai's lots, the 46 and 0 rows); step cards beside the dashboard (Runs, Saw, Refused, Planned, Asked, Re-planned); counted-up numbers with labels after they land; a closing carbon-sheet card held 3.6 s with the URL.
+- Footage: the browser is 72.5% of the width; each cut is cropped to the part that matters (`view`) and the camera moves between crops; the evals beat shows the two checksum rows as a full-width strip, then 46 and 0 as two hero numbers. Phones are as tall as they can be while clearing a two-line caption; two side by side in beat 3. F08's route-to-stop slide is replaced by a dissolve. Recording defects trimmed (F04, F07, F08-twin, F09 open on skeletons; F09 now starts after its scroll).
+- Transitions: an 18-frame dip through the paper between beats; inside a beat a frame or card leaves before the next lands in its place (no double exposures). Captions sit on a 92% paper band (dark on the closing card), with a "Customer:" prefix.
+- Script v2 (`VOICEOVER.md`, `timeline.ts` rows): beat 1 rewritten as hook plus loop; beat 3 slowed from about 160 to 133 wpm and made true to the recorded dashboard (New Hira says no; two more shops take the stock); rows over 150 wpm trimmed. Customer lines and F02 timing unchanged. `scripts/check-content.mjs` now fails any row or beat over 150 wpm (`pnpm -C video check -- --pace` prints the table).
+- Stills `docs/screens/p47/before-*.png` / `after-*.png` (15 times), contact sheets `contact-sheet-8.jpg` and `contact-sheet-6.jpg`, motion strips `docs/screens/p47/motion/*.jpg`.
+**Not done / next step:** record the voice from `video/VOICEOVER.md` (HUMAN) and F02 (HUMAN); set `F02_TRIM.b2`, then `pnpm -C video render:final`.
+**Decisions:** none new (video layout only). Grid exceptions: 54 px vertical safe margin, the 5-node loop and the 1392 px browser do not snap to columns.
+**Gates:** `pnpm -C video test` ✓ (24 files clean, 29 caption rows match, pace ≤150 wpm); `pnpm -C video render` ✓ 180.0 s 1920x1080 · reviewed by fresh-eyes self-review (second opinion not required for this task)
+**Blockers / questions for Daivik:** none new.
+
 ## 2026-12-14 18:30 · p46 Counter beat from one S24 screen recording (video) · Daivik's Mac (Claude Code, runner)
 **Branch / PR:** p46-counter-screenrec · PR opened from this branch
 **Done:** video only, per Daivik's 14 Dec plan (issue #56): no counter camera, no shade clip, no team clip.
