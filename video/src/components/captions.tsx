@@ -1,9 +1,10 @@
 // Burned-in captions: a lower-third subtitle, ink on a paper band at 92%, centred in the safe
 // area. The band stays up across chunks that follow each other closely; only the words change.
 import React from "react";
-import { interpolate } from "remotion";
+import { interpolate, interpolateColors } from "remotion";
 import { captions, type Caption } from "../captions";
 import { colour, grid, leading, motion, type } from "../design";
+import { FINAL_CARD_AT } from "../timeline";
 import { font, radius, space, withAlpha } from "../tokens";
 import { useSeconds } from "./time";
 
@@ -32,6 +33,8 @@ const shownAt = (ms: number): { c: Caption; opacity: number } | null => {
 export const CaptionBand: React.FC = () => {
   const seconds = useSeconds();
   const shown = shownAt(seconds * 1000);
+  // On the closing carbon-sheet card the band turns dark with it.
+  const dark = interpolate(seconds, [FINAL_CARD_AT, FINAL_CARD_AT + 0.4], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   if (!shown) return null;
   const { c, opacity } = shown;
   return (
@@ -40,9 +43,9 @@ export const CaptionBand: React.FC = () => {
         style={{
           maxWidth: 980,
           padding: `${space.s}px ${space.xl}px`,
-          background: withAlpha(colour.ground, 0.92),
+          background: interpolateColors(dark, [0, 1], [withAlpha(colour.ground, 0.92), withAlpha(colour.dark.paper, 0.92)]),
           borderRadius: radius.small,
-          color: colour.ink,
+          color: interpolateColors(dark, [0, 1], [colour.ink, colour.dark.ink]),
           fontFamily: font.body,
           fontSize: type.caption,
           fontWeight: font.weight.semibold,

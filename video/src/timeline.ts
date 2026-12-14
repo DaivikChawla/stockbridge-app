@@ -16,6 +16,9 @@ export const beats: Record<BeatId, { start: number; end: number }> = {
   evals: { start: 145, end: 165 },
   close: { start: 165, end: 180 },
 };
+/** The closing card on the carbon sheet starts here (Close.tsx); captions turn dark with it. */
+export const FINAL_CARD_AT = 176.4;
+
 export const beatOrder: BeatId[] = ["hook", "counter", "agent", "van", "evals", "close"];
 
 // Per-beat voice files (voice/beat<n>.mp3) start here. voice/voiceover.mp3 starts at 0:00.
@@ -24,7 +27,7 @@ export const voiceBeatStarts = [1.9, 20, 65, 115, 145, 165] as const;
 // The chapter rail, top left. Beat 1 names the hackathon problem instead of a chapter.
 export type Chapter = { from: number; to: number; n?: number; label: string };
 export const chapters: Chapter[] = [
-  { from: 1.8, to: 20, label: "Problem statement 5.1 · Agentic AI" },
+  { from: 2.2, to: 20, label: "Problem statement 5.1 · Agentic AI" },
   { from: 20, to: 65, n: 1, label: "The counter" },
   { from: 65, to: 115, n: 2, label: "The agent" },
   { from: 115, to: 145, n: 3, label: "The van" },
@@ -159,12 +162,13 @@ export const cuts = {
     focus: [{ from: 140.9, to: 145, box: [0.163, 0.448, 0.736, 0.536], scale: 1.1, what: "Sri Sai Super Mart's lots" }],
   },
   b5Evals: {
-    clip: "F09", from: 145, to: 157.2, trim: 2.5, frame: "browser", label: "dashboard, results",
+    // From clip 13 s the Results page has stopped scrolling; the checksum rows hold still to the end.
+    clip: "F09", from: 145, to: 157.2, trim: 14, frame: "browser", label: "dashboard, results",
     stills: [{ src: "dash-evals.png", until: 157.2 }],
-    view: [0.228, 0.322, 0.68],
+    view: [0.2, 0.232, 0.74],
     focus: [
-      { from: 148.2, to: 152.6, box: [0.24, 0.386, 0.894, 0.432], scale: 1.08, what: "46 of 224 bills" },
-      { from: 152.9, to: 156.8, box: [0.24, 0.336, 0.894, 0.382], scale: 1.08, what: "0 of 224 bills" },
+      { from: 148.2, to: 152.6, box: [0.244, 0.295, 0.9, 0.342], scale: 1.08, what: "46 of 224 bills" },
+      { from: 152.9, to: 156.8, box: [0.244, 0.245, 0.9, 0.292], scale: 1.08, what: "0 of 224 bills" },
     ],
   },
 } satisfies Record<string, Cut>;

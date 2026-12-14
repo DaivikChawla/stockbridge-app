@@ -9,6 +9,8 @@ import { numbers as n } from "../numbers";
 import { font, radius, space } from "../tokens";
 
 // ---------------------------------------------------------------- the two shelves
+/** The title card holds to here, then lifts off; both shelves land together just after. */
+const TITLE_END = 1.85;
 const SHELF_W = grid.span(5);
 const SHELF_Y = 150;
 const SHELF_H = 500;
@@ -63,7 +65,7 @@ const Shelf: React.FC<{ x: number; place: string; status: string; on: [number, n
 };
 
 const Distance: React.FC = () => {
-  const since = useFramesSince(4.0);
+  const since = useFramesSince(TITLE_END + 0.6);
   const p = interpolate(since, [0, 18], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: motion.fadeEase });
   const x0 = grid.x(5) + space.m;
   const w = grid.span(2) - 2 * space.m;
@@ -103,8 +105,8 @@ const NODES = [
 const LOOP_AT = 19.2;
 const GAP = 2 * grid.gutter;
 const NODE_W = (grid.right - grid.marginX - 4 * GAP) / 5;
-const NODE_Y = 300;
-const NODE_H = 400;
+const NODE_Y = 400;
+const NODE_H = 300;
 const nodeX = (i: number) => grid.marginX + i * (NODE_W + GAP);
 
 const Node: React.FC<{ i: number }> = ({ i }) => {
@@ -129,7 +131,7 @@ const Node: React.FC<{ i: number }> = ({ i }) => {
         justifyContent: "space-between",
       }}
     >
-      <div style={{ fontSize: type.calloutTitle + 4, fontWeight: font.weight.bold, lineHeight: 1.12, letterSpacing: tracking.title }}>{node.title}</div>
+      <div style={{ fontSize: type.calloutTitle + 6, fontWeight: font.weight.bold, lineHeight: 1.12, letterSpacing: tracking.title }}>{node.title}</div>
       <div style={{ fontSize: type.calloutBody - 1, lineHeight: 1.3, color: colour.quiet }}>{node.sub}</div>
     </div>
   );
@@ -169,7 +171,6 @@ const LoopBack: React.FC = () => {
 };
 
 // ---------------------------------------------------------------- the title card
-const TITLE_END = 1.85;
 
 const TitleCard: React.FC = () => (
   <LedgerPage sheet="carbon">
@@ -186,13 +187,13 @@ const TitleCard: React.FC = () => (
 export const Hook: React.FC = () => (
   <>
     {/* The problem, in big type, behind the title card. */}
-    <At from={TITLE_END - 0.4} to={8.3} name="Shelf: expires" enter="none">
+    <At from={TITLE_END} to={8.3} name="Shelf: expires" delay={motion.exitFrames}>
       <Shelf x={grid.x(0)} place="One shop" status="Expires on the shelf" on={[1.9, 4.0]} />
     </At>
-    <At from={3.9} to={8.3} name="Shelf: sold out">
+    <At from={TITLE_END} to={8.3} name="Shelf: sold out" delay={motion.exitFrames + motion.stagger}>
       <Shelf x={grid.x(7)} place="A kilometre away" status="Sold out" on={[4.0, 6.4]} />
     </At>
-    <At from={3.9} to={8.3} name="1 km" enter="none">
+    <At from={TITLE_END} to={8.3} name="1 km" enter="none" delay={motion.exitFrames + 2 * motion.stagger}>
       <Distance />
     </At>
     <At from={4.6} to={8.3} name="Kerala, ₹5 crore">
@@ -201,7 +202,7 @@ export const Hook: React.FC = () => (
 
     {/* What Stockbridge does: the loop. */}
     <At from={8.3} to={20.5} name="Wordmark" delay={motion.exitFrames}>
-      <Img src={staticFile("brand/wordmark.svg")} style={{ position: "absolute", left: grid.x(0), top: 150, width: 520 }} />
+      <Img src={staticFile("brand/wordmark.svg")} style={{ position: "absolute", left: grid.x(0), top: 160, width: 760 }} />
     </At>
     {NODES.map((node, i) => (
       <At key={node.title} from={node.at} to={20.5} name={`Loop: ${node.title}`}>

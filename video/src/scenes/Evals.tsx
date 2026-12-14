@@ -14,9 +14,9 @@ const BAR_MAX = 300;
 const title: React.CSSProperties = { fontSize: type.title, fontWeight: font.weight.extrabold, fontStretch: "112%", letterSpacing: tracking.title, lineHeight: leading.title };
 const big: React.CSSProperties = { fontSize: type.displaySmall, fontWeight: font.weight.extrabold, fontStretch: "112%", letterSpacing: tracking.display, lineHeight: 1 };
 /** The two rows of the Results table that matter, cropped and scaled up across the page. */
-const STRIP_Y = 250;
-const STRIP: Rect = { x: grid.x(0), y: STRIP_Y, w: grid.span(12), h: BROWSER_BAR + 2 * BROWSER_BORDER + 180 };
-const NUM_Y = STRIP.y + STRIP.h + 72;
+const STRIP_Y = 272;
+const STRIP: Rect = { x: grid.x(0), y: STRIP_Y, w: grid.span(12), h: BROWSER_BAR + 2 * BROWSER_BORDER + 157 };
+const NUM_Y = STRIP.y + STRIP.h + 96;
 
 /** A bar that grows or shrinks over the count, eased like the number beside it. */
 const Bar: React.FC<{ at: number; from: number; to: number; colour: string; max: number }> = ({ at, from, to, colour: c, max }) => {
@@ -26,7 +26,7 @@ const Bar: React.FC<{ at: number; from: number; to: number; colour: string; max:
 };
 
 const Heading: React.FC = () => (
-  <div style={{ position: "absolute", left: grid.x(0), top: grid.stageTop + 16, width: grid.span(12), display: "flex", alignItems: "center", gap: space.xl }}>
+  <div style={{ position: "absolute", left: grid.x(0), top: grid.stageTop + 40, width: grid.span(12), display: "flex", alignItems: "center", gap: space.xl }}>
     <div style={title}>Bills saved wrong without warning</div>
     <Tag kind="Synthetic" text={`Synthetic: ${n.upiBills} UPI sales`} />
   </div>
