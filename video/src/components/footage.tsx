@@ -9,7 +9,8 @@ import React, { createContext, useContext } from "react";
 import { Img, interpolate, staticFile, useVideoConfig } from "remotion";
 import { BROWSER_BAR, BROWSER_BORDER, colour, highlight, motion, PHONE_BEZEL, type, type Rect } from "../design";
 import { footageSrc } from "../media";
-import { counterSoundFull, type Cut, type Focus, type FrameKind, type View } from "../timeline";
+import { counterSoundFull, type Cut, type Focus, type FrameKind, type Mask, type View } from "../timeline";
+import { Tag } from "./paper";
 import { font, radius, space } from "../tokens";
 import { At, useFramesSince, useSeconds } from "./time";
 
@@ -91,6 +92,7 @@ const RealClip: React.FC<{ cut: Cut; src: string }> = ({ cut, src }) => {
     <Video
       src={src}
       trimBefore={Math.round(cut.trim * fps)}
+      playbackRate={cut.rate ?? 1}
       muted={silent}
       volume={silent ? undefined : (f: number) => (cut.volume === "counter" ? counterVolume(cut.from + f / fps) : LOW)}
       objectFit="cover"
@@ -164,7 +166,12 @@ const target = (f: Focus, base: Cam, box: Box): Cam => {
   const h = heightOf(w, box);
   const ux = clamp((cx - v.x) / v.w, 0, 1);
   const uy = clamp((cy - v.y) / vh, 0, 1);
-  return { w, x: clamp(cx - ux * w, v.x, v.x + v.w - w), y: clamp(cy - uy * h, v.y, v.y + vh - h) };
+  // Keep the whole box (and a little air) inside the window, then keep the window inside the framing.
+  const ax = 0.03 * w;
+  const ay = 0.03 * h;
+  const x = clamp(cx - ux * w, x1 + ax - w, x0 - ax);
+  const y = clamp(cy - uy * h, y1 + ay - h, y0 - ay);
+  return { w, x: clamp(x, v.x, v.x + v.w - w), y: clamp(y, v.y, v.y + vh - h) };
 };
 
 /** The camera at a time: eases in at each focus, holds, eases back out (or straight on to the next focus). */
@@ -224,6 +231,27 @@ const Mark: React.FC<{ f: Focus }> = ({ f }) => {
   );
 };
 
+/** A patch over the recording: hides an internal label, or swaps the app's loud demo note for a quiet tag. */
+const Patch: React.FC<{ m: Mask }> = ({ m }) => {
+  const [x0, y0, x1, y1] = m.box;
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: `${x0 * 100}%`,
+        top: `${y0 * 100}%`,
+        width: `${(x1 - x0) * 100}%`,
+        height: `${(y1 - y0) * 100}%`,
+        background: m.fill === "kraft" ? colour.kraft : colour.card,
+        display: "flex",
+        alignItems: "center",
+      }}
+    >
+      {m.tag ? <Tag kind="Simulated" text={m.tag} /> : null}
+    </div>
+  );
+};
+
 /** A clip in a frame: fades in over the layer below, holds, and is covered by the next one. */
 export const ClipLayer: React.FC<{ cut: Cut; enter?: "fade" | "none" }> = ({ cut, enter = "fade" }) => (
   <At from={cut.from} to={cut.to} name={`${cut.clip} ${cut.label}`} enter={enter} exit="hold">
@@ -245,6 +273,9 @@ const ClipBody: React.FC<{ cut: Cut }> = ({ cut }) => {
     <div style={{ ...fill, overflow: "hidden", background: colour.ground }}>
       <div style={{ position: "absolute", left: -cam.x * pw, top: -cam.y * ph, width: pw, height: ph }}>
         {src ? <RealClip cut={cut} src={src} /> : <Placeholder cut={cut} />}
+        {(cut.masks ?? []).map((m) => (
+          <Patch key={m.box.join()} m={m} />
+        ))}
         {focus.map((f) => (
           <Mark key={f.what} f={f} />
         ))}

@@ -57,6 +57,11 @@ export const CaptionBand: React.FC = () => {
         {c.kind === "customer" ? <span style={{ color: colour.quiet, fontWeight: font.weight.medium }}>Customer: </span> : null}
         {c.kind === "customer" ? `“${c.text}”` : c.text}
       </div>
+      {c.gloss ? (
+        <div style={{ position: "absolute", top: "100%", marginTop: space.xs, fontFamily: font.body, fontSize: type.label, color: colour.quiet, background: withAlpha(colour.ground, 0.92), padding: `0 ${space.s}px`, borderRadius: radius.small }}>
+          {c.gloss}
+        </div>
+      ) : null}
     </div>
   );
 };

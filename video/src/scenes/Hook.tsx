@@ -88,21 +88,26 @@ const KeralaStat: React.FC = () => (
       ~₹<CountUp to={n.keralaCrore} at={4.6} /> crore
     </div>
     <div>
-      <div style={{ fontSize: type.body + 4, lineHeight: leading.body }}>of expired and damaged stock uncollected in Kerala, April 2026</div>
+      <div style={{ fontSize: type.body + 4, lineHeight: leading.body }}>of expired and damaged stock lying uncollected at distributors in Kerala, April 2026</div>
       <Source style={{ marginTop: space.xs }}>Source: AICPDF, via Madhyamam and South First</Source>
     </div>
   </div>
 );
 
 // ---------------------------------------------------------------- the loop
+// Each node lands on its words in the voice rows (timeline.ts): "A counter phone hears each sale" at 9.2,
+// "An AI agent" at 13.0, "sends expiring stock where it sells" from 14.6, "on the van" by 17.4. The van is lit
+// before the voice reaches it and stays lit while the loop runs back to the counter, which lights again.
 const NODES = [
-  { at: 9.5, title: "Counter sale", sub: "spoken order + UPI = bill" },
-  { at: 11.5, title: "Stock updates itself", sub: "every shelf, live" },
-  { at: 13.4, title: "Agent finds stock that will expire", sub: "before it sells" },
-  { at: 15.9, title: "Moves it to a shop that sells it", sub: "both owners say yes" },
-  { at: 18.0, title: "The van already on the route carries it", sub: "no extra trips" },
+  { at: 9.2, title: "The counter phone hears the sale", sub: "spoken order + UPI = bill" },
+  { at: 11.2, title: "Stock updates itself", sub: "every shelf, live" },
+  { at: 13.0, title: "Agent finds stock that will expire", sub: "before it sells" },
+  { at: 14.8, title: "Moves it to a shop that sells it", sub: "both owners say yes" },
+  { at: 16.6, title: "The van that already visits", sub: "carries it: no extra trips" },
 ] as const;
-const LOOP_AT = 19.2;
+const LOOP_AT = 18.2;
+/** The loop's arrow reaches the counter node (LoopBack draws over 28 frames). */
+const LOOP_HOME = LOOP_AT + 1.0;
 const GAP = 2 * grid.gutter;
 const NODE_W = (grid.right - grid.marginX - 4 * GAP) / 5;
 const NODE_Y = 400;
@@ -112,7 +117,9 @@ const nodeX = (i: number) => grid.marginX + i * (NODE_W + GAP);
 const Node: React.FC<{ i: number }> = ({ i }) => {
   const node = NODES[i];
   const next = NODES[i + 1];
-  const a = useAccentWindow(node.at, next ? next.at : LOOP_AT);
+  const own = useAccentWindow(node.at, next ? next.at : 20.5);
+  const home = useAccentWindow(LOOP_HOME, 20.5);
+  const a = i === 0 ? Math.max(own, home) : own;
   return (
     <div
       style={{

@@ -32,13 +32,15 @@ const Heading: React.FC = () => (
   </div>
 );
 
-/** One of the two hero numbers: what it is, then the count, as big as the page allows. */
-const Hero: React.FC<{ x: number; label: string; from?: number; to: number; at: number }> = ({ x, label, from, to, at }) => (
+/** One of the two hero numbers, as big as the page allows. Static: the same numbers are in the footage above. */
+const Hero: React.FC<{ x: number; label: string; value: number; after: string; note?: string }> = ({ x, label, value, after, note }) => (
   <div style={{ position: "absolute", left: x, top: NUM_Y, width: HALF }}>
     <div style={{ fontSize: type.calloutTitle + 4, fontWeight: font.weight.semibold, color: colour.ink }}>{label}</div>
-    <div style={{ ...big, fontSize: type.display + 70, marginTop: space.m }}>
-      <CountUp from={from} to={to} at={at} />
+    <div style={{ display: "flex", alignItems: "baseline", gap: space.l, marginTop: space.m }}>
+      <span style={{ ...big, fontSize: type.display + 70 }}>{value}</span>
+      <span style={{ fontSize: type.calloutTitle + 4, fontWeight: font.weight.bold }}>{after}</span>
     </div>
+    {note ? <div style={{ fontSize: type.calloutBody, color: colour.quiet, marginTop: space.s }}>{note}</div> : null}
   </div>
 );
 
@@ -55,6 +57,7 @@ const Backtest: React.FC = () => (
         {n.backtestShops} shops, {n.backtestYears} year
       </span>
     </div>
+    <div style={{ fontSize: type.calloutBody, color: colour.ink, marginTop: space.s }}>vs. no transfers between shops</div>
     <AfterLanding at={157.6} style={{ marginTop: space.l }}>
       <Tag kind="Synthetic" />
     </AfterLanding>
@@ -77,10 +80,10 @@ export const Evals: React.FC = () => (
       <ClipLayer cut={cuts.b5Evals} enter="none" />
     </Shell>
     <At from={145.4} to={157.0} name="Reading the words only" delay={2 * motion.stagger}>
-      <Hero x={grid.x(0)} label="Words only: bills saved wrong" to={n.wrongWordsOnly} at={145.8} />
+      <Hero x={grid.x(0)} label="Without the UPI check" value={n.wrongWordsOnly} after="wrong, no warning" />
     </At>
-    <At from={153.2} to={157.0} name="Checked against the UPI amount">
-      <Hero x={grid.x(6)} label="With the UPI check: wrong" from={n.wrongWordsOnly} to={n.wrongWithChecksum} at={153.4} />
+    <At from={153.6} to={157.0} name="Checked against the UPI amount">
+      <Hero x={grid.x(6)} label="With it" value={n.wrongWithChecksum} after="wrong" note={`${n.upiBills - n.savedRight} became one-tap questions for the owner`} />
     </At>
     <At from={157.0} to={165.5} name="Backtest numbers" delay={motion.exitFrames}>
       <Backtest />

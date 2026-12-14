@@ -1,7 +1,7 @@
 // 2:45 to 3:00. Beat 6: the business model, the team, then the final card.
 import React from "react";
 import { Img, staticFile } from "remotion";
-import { AfterLanding, CountUp, Hand, LedgerPage, Outline, Source, Tag } from "../components/paper";
+import { AfterLanding, Hand, LedgerPage, Source, Tag } from "../components/paper";
 import { At } from "../components/time";
 import { colour, grid, leading, motion, tracking, type } from "../design";
 import { numbers as n } from "../numbers";
@@ -12,11 +12,8 @@ const display: React.CSSProperties = { fontSize: type.display, fontWeight: font.
 
 const Fee: React.FC = () => (
   <div style={{ position: "absolute", left: grid.x(0), top: 170, width: grid.span(6) }}>
-    <Outline at={165.8} until={170.6}>
-      <span style={display}>
-        <CountUp to={n.feePerShop} at={165.4} prefix="₹" />
-      </span>
-    </Outline>
+    {/* A price is never animated: it lands as written. */}
+    <span style={display}>₹{n.feePerShop}</span>
     <div style={{ fontSize: type.calloutTitle, lineHeight: leading.body, marginTop: space.xl, fontWeight: font.weight.semibold }}>per active shop a month, paid by the distributor</div>
     <AfterLanding at={165.4} style={{ marginTop: space.m }}>
       <Tag kind="Our estimate" />
@@ -27,20 +24,19 @@ const Fee: React.FC = () => (
 
 const Helpers: React.FC = () => (
   <div style={{ position: "absolute", left: grid.x(0), top: 700, width: grid.span(12) }}>
-    <Outline at={170.9} until={173.8}>
-      <span style={{ fontSize: type.title - 8, fontWeight: font.weight.semibold, color: colour.ink }}>JanAI Café helpers earn by setting shops up.</span>
-    </Outline>
+    <span style={{ fontSize: type.title - 8, fontWeight: font.weight.semibold, color: colour.ink }}>Local JanAI Café helpers earn a fee setting shops up.</span>
   </div>
 );
 
 const Market: React.FC = () => (
   <div style={{ position: "absolute", left: grid.x(7), top: 170, width: grid.span(5) }}>
     <div style={{ ...display, fontSize: type.displaySmall - 24, lineHeight: 1.05 }}>
-      <CountUp to={n.kiranaCroreLow} decimals={1} at={166.2} /> to <CountUp to={n.kiranaCroreHigh} decimals={1} at={166.2} />
+      {n.kiranaCroreLow} to {n.kiranaCroreHigh}
       <br />
       crore
     </div>
     <div style={{ fontSize: type.calloutTitle, marginTop: space.l, fontWeight: font.weight.semibold }}>kirana stores in India</div>
+    <div style={{ fontSize: type.label, marginTop: space.xs, color: colour.quiet }}>kirana: a neighbourhood grocery</div>
     <AfterLanding at={166.2}>
       <Source style={{ marginTop: space.s }}>Source: AICPDF; DPIIT/ONDC</Source>
     </AfterLanding>
@@ -96,16 +92,16 @@ const Final: React.FC = () => (
 
 export const Close: React.FC = () => (
   <>
-    <At from={165.2} to={173.8} name="Fee">
+    <At from={165.2} to={174.0} name="Fee">
       <Fee />
     </At>
-    <At from={166.0} to={173.8} name="Market" delay={5}>
+    <At from={166.0} to={174.0} name="Market" delay={5}>
       <Market />
     </At>
-    <At from={170.8} to={173.8} name="Helpers">
+    <At from={170.2} to={174.0} name="Helpers">
       <Helpers />
     </At>
-    <At from={173.8} to={FINAL_CARD_AT} name="Team card" delay={motion.exitFrames}>
+    <At from={174.0} to={FINAL_CARD_AT} name="Team card" delay={motion.exitFrames}>
       <TeamCard />
     </At>
     <At from={FINAL_CARD_AT} to={180} name="Final card" exit="none" enter="fade">

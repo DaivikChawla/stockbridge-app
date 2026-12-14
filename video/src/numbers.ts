@@ -10,6 +10,18 @@ export const numbers = {
   /** Demo seed (Synthetic): stock at risk on the route, rupees; the Horlicks credit note, rupees. */
   atRisk: 5018,
   creditNote: 2160,
+  /** Demo run as recorded (F04 to F08): jars Sri Sai gives; the first plan; after the answers 3 + 1 + 4 are placed. */
+  jars: 9,
+  planFirst: 6,
+  planSecond: 3,
+  replanPlaced: 8,
+  /** Demo run as recorded (F07 Documents): credit note CN-105, Sri Sai, 4 jars to Raghavendra Stores, rupees. */
+  docJars: 4,
+  docNote: 960,
+  /** Demo prices (seed catalogue, F02 counter): Parle-G and Surf Excel packs, rupees; the UPI amount paid. */
+  parleG: 10,
+  surf: 20,
+  upiPaid: 50,
   /** Sale-capture eval (Synthetic, backend/evals/results/REPORT.md): UPI test bills. */
   upiBills: 224,
   wrongWordsOnly: 46,

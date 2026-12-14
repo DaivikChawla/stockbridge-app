@@ -62,10 +62,11 @@ export const phoneRect = (x: number, y: number, h: number): Rect => ({
   w: Math.round(((h - 2 * PHONE_BEZEL) * 9) / 19.5 + 2 * PHONE_BEZEL),
 });
 
-/** The dashboard: 1392 px, 72.5% of the frame width, top of the stage. It leaves the side column a
- * little wider than two grid columns so a card's text keeps to 4 or 5 lines (a stated grid exception). */
-const BROWSER_W = 1392;
-export const BROWSER = browserRect(grid.x(0), grid.stageTop, BROWSER_W);
+/** The dashboard: 1320 px, 69% of the frame width, top of the stage. It leaves the side column (384 px) wide
+ * enough for the agent's ledger card and a callout's text in 3 or 4 lines (a stated grid exception). */
+const BROWSER_W = 1320;
+/** Its picture area is cut to end above a two-line caption (every cut frames a crop, so the picture need not be 16:9). */
+export const BROWSER: Rect = { x: grid.x(0), y: grid.stageTop, w: BROWSER_W, h: grid.captionTop - 16 - grid.stageTop };
 /** The column beside it, for one card at a time. */
 export const SIDE = { x: grid.x(0) + BROWSER_W + grid.gutter, w: grid.right - (grid.x(0) + BROWSER_W + grid.gutter) } as const;
 /** One phone, as tall as it can be with its bottom clear of a two-line caption. */
@@ -106,6 +107,8 @@ export const colour = {
   ink: paper.ink,
   quiet: paper.inkSoft,
   rule: paper.rule,
+  /** Carton objects only: masks over the dashboard's carton. */
+  kraft: paper.kraft,
   /** The one accent: only on what the narration points at right now. */
   accent: paper.munim,
   good: paper.stamp,
