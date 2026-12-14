@@ -16,7 +16,7 @@ const big: React.CSSProperties = { fontSize: type.displaySmall, fontWeight: font
 /** The two rows of the Results table that matter, cropped and scaled up across the page. */
 const STRIP_Y = 272;
 const STRIP: Rect = { x: grid.x(0), y: STRIP_Y, w: grid.span(12), h: BROWSER_BAR + 2 * BROWSER_BORDER + 157 };
-const NUM_Y = STRIP.y + STRIP.h + 96;
+const NUM_Y = STRIP.y + STRIP.h + 72;
 
 /** A bar that grows or shrinks over the count, eased like the number beside it. */
 const Bar: React.FC<{ at: number; from: number; to: number; colour: string; max: number }> = ({ at, from, to, colour: c, max }) => {
@@ -32,30 +32,13 @@ const Heading: React.FC = () => (
   </div>
 );
 
-const WordsOnly: React.FC = () => (
-  <div style={{ position: "absolute", left: grid.x(0), top: NUM_Y, width: HALF }}>
-    <div style={{ fontSize: type.calloutTitle, fontWeight: font.weight.semibold, color: colour.ink }}>Reading the words only</div>
-    <div style={{ display: "flex", alignItems: "center", gap: space.xl, marginTop: space.m }}>
-      <Bar at={145.8} from={0} to={n.wrongWordsOnly} colour={colour.quiet} max={n.wrongWordsOnly} />
-      <span style={big}>
-        <CountUp to={n.wrongWordsOnly} at={145.8} />
-      </span>
+/** One of the two hero numbers: what it is, then the count, as big as the page allows. */
+const Hero: React.FC<{ x: number; label: string; from?: number; to: number; at: number }> = ({ x, label, from, to, at }) => (
+  <div style={{ position: "absolute", left: x, top: NUM_Y, width: HALF }}>
+    <div style={{ fontSize: type.calloutTitle + 4, fontWeight: font.weight.semibold, color: colour.ink }}>{label}</div>
+    <div style={{ ...big, fontSize: type.display + 70, marginTop: space.m }}>
+      <CountUp from={from} to={to} at={at} />
     </div>
-  </div>
-);
-
-const Checked: React.FC = () => (
-  <div style={{ position: "absolute", left: grid.x(6), top: NUM_Y, width: HALF }}>
-    <div style={{ fontSize: type.calloutTitle, fontWeight: font.weight.semibold, color: colour.ink }}>Checked against the UPI amount</div>
-    <div style={{ display: "flex", alignItems: "center", gap: space.xl, marginTop: space.m }}>
-      <Bar at={153.4} from={n.wrongWordsOnly} to={n.wrongWithChecksum} colour={colour.ink} max={n.wrongWordsOnly} />
-      <span style={big}>
-        <CountUp from={n.wrongWordsOnly} to={n.wrongWithChecksum} at={153.4} />
-      </span>
-    </div>
-    <AfterLanding at={153.4} style={{ fontSize: type.calloutBody, marginTop: space.l, fontWeight: font.weight.semibold, color: colour.ink }}>
-      {n.savedRight} of {n.upiBills} UPI bills saved correctly, with no tap
-    </AfterLanding>
   </div>
 );
 
@@ -94,10 +77,10 @@ export const Evals: React.FC = () => (
       <ClipLayer cut={cuts.b5Evals} enter="none" />
     </Shell>
     <At from={145.4} to={157.0} name="Reading the words only" delay={2 * motion.stagger}>
-      <WordsOnly />
+      <Hero x={grid.x(0)} label="Words only: bills saved wrong" to={n.wrongWordsOnly} at={145.8} />
     </At>
     <At from={153.2} to={157.0} name="Checked against the UPI amount">
-      <Checked />
+      <Hero x={grid.x(6)} label="With the UPI check: wrong" from={n.wrongWordsOnly} to={n.wrongWithChecksum} at={153.4} />
     </At>
     <At from={157.0} to={165.5} name="Backtest numbers" delay={motion.exitFrames}>
       <Backtest />

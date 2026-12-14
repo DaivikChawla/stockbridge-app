@@ -34,6 +34,8 @@ export const grid = {
   stageBottom: 958,
   /** The last caption line ends here. */
   captionBottom: H - MARGIN_Y,
+  /** The top of a two-line caption band (2 x 42 px x 1.25 plus padding): phones end above it. */
+  captionTop: 896,
   /** The ledger page's red margin rule: outside the safe area, so it never cuts through content. */
   marginRule: 64,
   ledgerStep: 60,
@@ -60,15 +62,14 @@ export const phoneRect = (x: number, y: number, h: number): Rect => ({
   w: Math.round(((h - 2 * PHONE_BEZEL) * 9) / 19.5 + 2 * PHONE_BEZEL),
 });
 
-const stageH = grid.stageBottom - grid.stageTop;
 /** The dashboard: 1392 px, 72.5% of the frame width, top of the stage. It leaves the side column a
  * little wider than two grid columns so a card's text keeps to 4 or 5 lines (a stated grid exception). */
 const BROWSER_W = 1392;
 export const BROWSER = browserRect(grid.x(0), grid.stageTop, BROWSER_W);
 /** The column beside it, for one card at a time. */
 export const SIDE = { x: grid.x(0) + BROWSER_W + grid.gutter, w: grid.right - (grid.x(0) + BROWSER_W + grid.gutter) } as const;
-/** One phone, as tall as the stage. */
-export const PHONE_H = stageH;
+/** One phone, as tall as it can be with its bottom clear of a two-line caption. */
+export const PHONE_H = grid.captionTop - grid.stageTop - grid.gutter;
 export const phoneAt = (col: number, cols = 3): Rect => {
   const r = phoneRect(0, grid.stageTop, PHONE_H);
   return { ...r, x: Math.round(grid.x(col) + (grid.span(cols) - r.w) / 2) };

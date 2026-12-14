@@ -145,10 +145,15 @@ export const cuts = {
     view: [0.14, 0.1, 0.86],
     focus: [{ from: 115.8, to: 122.8, box: [0.535, 0.262, 0.968, 0.78], scale: 1.08, what: "Draft invoice for the accountant" }],
   },
+  // F08 slides from the route to stop 1 at clip 4.5 to 5.0 s; we dissolve over that instead of showing the slide.
   b4Route: {
-    clip: "F08", from: 123.2, to: 132.2, trim: 0, frame: "phone", label: "delivery app, route",
+    clip: "F08", from: 123.2, to: 127.8, trim: 0, frame: "phone", label: "delivery app, route",
+    stills: [{ src: "van-route.png", until: 127.8 }],
+    focus: [{ from: 123.8, to: 127.2, box: [0.075, 0.402, 0.965, 0.545], scale: 1.08, what: "Stop 1: the pick-up" }],
+  },
+  b4Stop: {
+    clip: "F08", from: 127.4, to: 132.2, trim: 5.0, frame: "phone", label: "delivery app, stop 1",
     stills: [{ src: "van-route.png", until: 132.2 }],
-    focus: [{ from: 123.8, to: 127.4, box: [0.075, 0.402, 0.965, 0.545], scale: 1.08, what: "Stop 1: the pick-up" }],
   },
   b4Count: {
     clip: "F08", from: 132, to: 140.4, trim: 23, frame: "phone", label: "delivery app, count",

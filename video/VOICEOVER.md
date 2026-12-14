@@ -30,7 +30,7 @@
 | 0:09.4 to 0:13.1 | A phone at the counter turns sales into bills. |
 | 0:13.3 to 0:19.9 | An AI agent sends expiring stock to a shop that sells it, on the van's route. |
 
-**On screen:** the dark title card for the first 2 seconds, then two shelf cards, Horlicks expiring on one and sold out on the other, a kilometre apart; "~₹5 crore of expired and damaged stock uncollected in Kerala, April 2026" with its source. Then the loop, one node per phrase: counter sale, stock updates itself, the agent finds stock that will expire, it moves to a shop that sells it, the van that already visits carries it.
+**On screen:** the dark title card for the first 1.5 seconds, then two shelf cards, Horlicks expiring on one and sold out on the other, a kilometre apart; "~₹5 crore of expired and damaged stock uncollected in Kerala, April 2026" with its source. Then the loop, one node per phrase: counter sale, stock updates itself, the agent finds stock that will expire, it moves to a shop that sells it, the van already on the route carries it; then the loop closes back to the counter.
 
 ### Beat 2 · The sale at the counter · 0:20 to 1:05 · 65 words of narration, 13 of the customer
 | Window | Say |
@@ -74,7 +74,7 @@
 | 2:33.4 to 2:36.9 | Checking them against the UPI amount: zero. |
 | 2:37.1 to 2:44.7 | In a year-long simulation of a distributor with 200 shops, expired stock fell by 96 percent. |
 
-**On screen:** "Bills saved wrong without warning: 46 to 0, of 224 synthetic UPI sales" and "216 of 224 UPI bills saved correctly", with **Synthetic**, beside the Results page (F09). "Expired stock: −96%, 200 shops, 1 year", ₹24.9 lakh to ₹0.94 lakh, with **Synthetic**.
+**On screen:** "Bills saved wrong without warning", with **Synthetic: 224 UPI sales**, then two big numbers side by side: "Words only: 46" and "With the UPI check: 0", under the two checksum rows of the Results page (F09), cropped full width. "Expired stock: −96%, 200 shops, 1 year", ₹24.9 lakh to ₹0.94 lakh, with **Synthetic**.
 
 ### Beat 6 · Business model and close · 2:45 to 3:00 · 30 words
 | Window | Say |
@@ -84,7 +84,7 @@
 | 2:54.4 to 2:57.0 | We're Team Terra, from Thapar Institute. |
 | 2:57.2 to 2:59.4 | This is Stockbridge. |
 
-**On screen:** "₹150 per active shop a month, paid by the distributor" with **Our estimate**; "1.3 to 1.4 crore kirana stores in India" with its source. The Team Terra card (Daivik Chawla, Amogh Anand, Parv Dua; Thapar Institute of Engineering and Technology, Patiala). The final card: "Less stock expires. People still decide." and stockbridge-three.vercel.app.
+**On screen:** "₹150 per active shop a month, paid by the distributor" with **Our estimate**; "1.3 to 1.4 crore kirana stores in India" with its source. The Team Terra card (Daivik Chawla, Amogh Anand, Parv Dua; Thapar Institute of Engineering and Technology, Patiala). The final card, on the same dark sheet as the opening: "Less stock expires. People still decide." and stockbridge-three.vercel.app, held 3.6 s.
 
 ---
 

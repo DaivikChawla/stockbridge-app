@@ -9,7 +9,7 @@ import { numbers as n } from "../numbers";
 import { font, radius, space } from "../tokens";
 
 // ---------------------------------------------------------------- the two shelves
-/** The title card holds to here, then lifts off; both shelves land together just after. */
+/** The title card holds to here, then dissolves away over the two shelves. */
 const TITLE_END = 1.5;
 const SHELF_W = grid.span(5);
 const SHELF_Y = 150;
@@ -65,7 +65,7 @@ const Shelf: React.FC<{ x: number; place: string; status: string; on: [number, n
 };
 
 const Distance: React.FC = () => {
-  const since = useFramesSince(TITLE_END + 0.6);
+  const since = useFramesSince(TITLE_END + 0.3);
   const p = interpolate(since, [0, 18], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: motion.fadeEase });
   const x0 = grid.x(5) + space.m;
   const w = grid.span(2) - 2 * space.m;
@@ -186,14 +186,14 @@ const TitleCard: React.FC = () => (
 
 export const Hook: React.FC = () => (
   <>
-    {/* The problem, in big type, behind the title card. */}
-    <At from={TITLE_END} to={8.3} name="Shelf: expires" delay={motion.exitFrames}>
+    {/* The problem, in big type, already set under the title card: the card dissolves to reveal it. */}
+    <At from={TITLE_END - 0.3} to={8.3} name="Shelf: expires" enter="none">
       <Shelf x={grid.x(0)} place="One shop" status="Expires on the shelf" on={[1.9, 4.0]} />
     </At>
-    <At from={TITLE_END} to={8.3} name="Shelf: sold out" delay={motion.exitFrames + motion.stagger}>
+    <At from={TITLE_END - 0.3} to={8.3} name="Shelf: sold out" enter="none">
       <Shelf x={grid.x(7)} place="A kilometre away" status="Sold out" on={[4.0, 6.4]} />
     </At>
-    <At from={TITLE_END} to={8.3} name="1 km" enter="none" delay={motion.exitFrames + 2 * motion.stagger}>
+    <At from={TITLE_END - 0.3} to={8.3} name="1 km" enter="none">
       <Distance />
     </At>
     <At from={4.6} to={8.3} name="Kerala, ₹5 crore">

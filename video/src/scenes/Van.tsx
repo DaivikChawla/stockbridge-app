@@ -22,6 +22,7 @@ export const Van: React.FC = () => (
 
     <Shell kind="phone" rect={phone} from={123.2} to={140.2} name="Delivery app" delay={motion.exitFrames}>
       <ClipLayer cut={cuts.b4Route} enter="none" />
+      <ClipLayer cut={cuts.b4Stop} />
       <ClipLayer cut={cuts.b4Count} />
     </Shell>
     <At from={124.0} to={131.8} name="Route">
