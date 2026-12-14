@@ -34,39 +34,41 @@ India has 1.3 to 1.4 crore kiranas (AICPDF; DPIIT/ONDC). One mid-size distributo
 ## 4. Describe your proposed solution and what makes it innovative*
 ```
 One agent, three apps, and a person approves every step.
-- Shop app (Android): listens at the counter and turns the spoken order into a bill. The UPI payment amount checks it: a bill saves on its own only when the items add up exactly to what was paid. If two readings fit, the owner taps one.
+- Shop app (Android): listens at the counter only after the owner turns it on with consent, and turns the spoken order (English, Hindi or a mix) into a bill. Audio is never stored. The UPI payment amount checks the bill: it saves on its own only when the items add up exactly to what was paid. If two readings fit, the owner taps one; a cash sale is confirmed in one tap.
 - Distributor dashboard (web): every shop's stock on the route, by batch and expiry date, with how fast each shop sells it.
 - Delivery app (Android): the day's pick-ups and drops in order, updated live. The driver counts, the owner confirms.
 
-The agent finds batches that won't sell in time, refuses to move stock that would expire on the next shelf too (it drafts a refund claim to the brand instead), plans the moves with an optimiser (OR-Tools CP-SAT) within each shop's budget and selling speed, asks both owners, remembers every no, re-plans, drafts the credit note and invoice for the accountant, and hands the route to the driver.
+The agent finds batches that won't sell in time, refuses to move stock that would expire on the next shelf too (it drafts a refund claim to the brand instead), plans the moves with an optimiser (OR-Tools CP-SAT), asks both owners (a receiving shop never sees another shop's sales), remembers every no, re-plans, drafts the credit note and invoice for the accountant, and hands the route to the driver.
 
 What is new: the UPI payment as a check on voice billing, one view that joins each shop's sales to the distributor's batches, the refusal rule, and moving stock shop to shop on the van that already runs.
 
 Measured on synthetic data: of 224 test UPI bills, 216 were saved correctly with no tap and none was saved wrong without warning (46 would have been without the UPI check). In a one-year simulation of a distributor with 200 shops, expired stock fell 96% (Rs 24.9 lakh to Rs 0.95 lakh).
+
+Try it: https://stockbridge-three.vercel.app (demo sign-in shown on the login page)
 ```
 
 ## 5. What tech stacks, tools and dataset did you use?*
 ```
-Android: Kotlin, Jetpack Compose (Material 3 Expressive), Hilt, Ktor, Room (start-up cache and offline outbox), NotificationListenerService for UPI alerts, on-device speech recognition, Firebase push.
+Android: Kotlin, Jetpack Compose (Material 3 Expressive), Hilt, Ktor, Room (start-up cache and offline outbox), NotificationListenerService for UPI alerts, Firebase push.
 Web: Next.js, TypeScript, Tailwind, shadcn/ui, TanStack Query, MapLibre.
 Backend: Python, FastAPI, SQLModel on Postgres, Alembic, WebSockets, OR-Tools CP-SAT for planning.
-AI: an LLM on NVIDIA NIM (Nemotron) that understands the spoken order, with a rule parser that checks quantities and takes over if the model is slow; Sarvam Saaras speech to text with catalogue keyterms; Sarvam Bulbul text to speech. Built with Claude Code; plans and code reviewed with Codex and Gemini.
+AI: an LLM on NVIDIA NIM that understands the spoken order, with a rule parser that checks quantities and takes over if the model is slow. Speech: the phone's free built-in recogniser by default; Sarvam Saaras streaming speech to text, given the shop's own product names, as an option for busy, mixed Hindi-English counters. The phone's built-in text to speech reads offers and reports aloud. Built with Claude Code; plans and code reviewed with Codex and Gemini.
 
 Data (all synthetic, labelled in the apps): a 10-shop demo route in Bengaluru (Jayanagar to JP Nagar); 300 generated counter conversations for the capture eval; a simulated distributor with 200 shops on 6 routes over a year for the waste test. The catalogue uses real Indian product names with indicative MRPs; pack pictures are AI-generated look-alikes. Market figures come from cited public sources (AICPDF, ONDC, CareEdge and others). No real shop's data is used.
 ```
 
 ## 6. How would this scale or sustain itself beyond the hackathon (business model, scalability)?*
 ```
-Business model (our estimate): the distributor pays about Rs 150 per active shop a month; shops use it free. Brands already spend Rs 200 to 250 per kirana a month to get shops onto digital ordering and billing (ONDC). For a Rs 15 crore distributor with 200 shops, the fee is Rs 3.6 lakh a year against Rs 22 to 45 lakh lost to expiry (industry estimate), so cutting that loss by just 8 to 16% pays for it; in our simulation of this distributor the saving was about Rs 22 lakh a year, 6 times the fee (synthetic). We start with distributors selling over Rs 10 crore a year, where the saving is largest; smaller ones can pay a share of the stock actually moved. If 30% of India's kiranas join, that is about Rs 702 crore a year in fees (our estimate).
+Business model (our estimate): the distributor pays about Rs 150 per active shop a month; shops use it free. Brands already spend Rs 200 to 250 per kirana a month to get shops onto digital ordering and billing (ONDC). For a Rs 15 crore distributor with 200 shops, the fee is Rs 3.6 lakh a year against Rs 22 to 45 lakh lost to expiry (industry estimate), so cutting that loss by just 8 to 16% pays for it; in our simulation of this distributor the saving was about Rs 22 lakh a year net of clearance discounts, 6 times the fee (synthetic). We start with distributors selling over Rs 10 crore a year, where the saving is largest; smaller ones can pay a share of the stock actually moved. If 30% of India's kiranas join, that is about Rs 702 crore a year in fees (our estimate).
 
-Scale: it grows one delivery route at a time. Each plan covers one route, so 1,000 routes is about 30,000 shops on the same servers. Speech runs free on the phone, with a paid service only as an upgrade. JanAI Cafe helpers can set up shops for a per-shop fee, which creates local part-time work.
+Scale: it grows one delivery route at a time. Each plan covers one route, so 1,000 routes is about 30,000 shops on the same servers. Speech runs free on the phone by default; we budget up to about Rs 80 a shop a month as a ceiling for paid cloud speech (indicative). JanAI Cafe helpers can set up shops for a per-shop fee, which creates local part-time work.
 ```
 
 ## 7. Did you talk to any MSME owners or users while building? What did you learn and how did it contribute? (NA if no)*
 ```
 NA. We have not interviewed MSME owners yet; the problem framing comes from desk research: the official problem-statement booklet (5.1) and public statements by the All India Consumer Products Distributors Federation (AICPDF) as reported by KNN, Outlook Business, Madhyamam and South First, plus ONDC's FY25-26 newsletter. We plan to speak with kirana owners in Bengaluru before the finale.
 ```
-Honest on purpose: the team has not spoken to owners yet (exams). Never add interviews, quotes or counts here that did not happen. Sources: `docs/research/MARKET.md`.
+Honest on purpose: the team has not interviewed owners yet. Never add interviews, quotes or counts here that did not happen. Sources: `docs/research/MARKET.md`.
 
 ## 8. Presentation upload (PPT/PDF)
 Upload `docs/submission/stockbridge-deck.pdf` (12 slides, about 1.6 MB). Use the PDF, not the PPTX: the PPTX is pictures of the slides, so the PDF is sharper and its text can be searched.
@@ -81,7 +83,7 @@ Upload `docs/submission/stockbridge-deck.pdf` (12 slides, about 1.6 MB). Use the
 ```
 https://stockbridge-three.vercel.app
 ```
-Sign in as Nanda Kumar, 9000000001, code 123456 (Simulated; the sign-in page prints it). The API behind it is https://stockbridge-api-ur2b.azurewebsites.net (Azure App Service, Postgres on Supabase). Open the link signed out just before submitting; if it doesn't load then, leave the field empty rather than paste a dead link. Add the sign-in line to field 3 or 4 if there is room.
+Sign in as Nanda Kumar, 9000000001, code 123456 (Simulated; the sign-in page prints it). The API behind it is https://stockbridge-api-ur2b.azurewebsites.net (Azure App Service, Postgres on Supabase). Open the link signed out just before submitting and paste it only once it loads. Field 4 ends with the same link and points to the sign-in shown on the login page.
 
 ## 11. Demo Video Link (a publicly accessible YouTube URL)
 ```
