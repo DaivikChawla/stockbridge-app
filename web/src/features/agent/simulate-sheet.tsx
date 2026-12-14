@@ -208,7 +208,12 @@ function AnswerRow({ r, shop, busy, setBusy, onAnswered }: { r: RequestOut; shop
       setBusy(false);
     }
   };
-  const question = t(r.kind === "give" ? "simulateAskGive" : "simulateAskTake", { shop, qty: r.qty, item });
+  // A take for more on top of a yes from an earlier round says so (p49): the shop is not asked about those again.
+  const already = (r.message_params as { already_agreed?: unknown }).already_agreed;
+  const question =
+    r.kind === "take" && typeof already === "number" && already > 0
+      ? t("simulateAskTakeMore", { shop, qty: r.qty, item, already })
+      : t(r.kind === "give" ? "simulateAskGive" : "simulateAskTake", { shop, qty: r.qty, item });
   return (
     <li className="flex flex-col gap-3 border-b border-outline-variant px-6 py-4" aria-label={question}>
       <p className="text-title-medium text-on-surface">{question}</p>

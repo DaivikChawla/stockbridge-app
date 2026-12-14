@@ -7,10 +7,12 @@ import {
   dayStops,
   docStage,
   inGroup,
+  lakh,
   lotsBy,
   metricByKey,
   metricParts,
   whatIfTotals,
+  wholePercent,
   type DocumentOut,
   type EvalsOut,
   type WhatIfLot,
@@ -90,6 +92,19 @@ describe("evals", () => {
     expect(metricParts(metricByKey(e, "expired_value_change")!)?.value).toBe("-96.2%");
     expect(metricParts(metricByKey(e, "capture_item_f1_rules")!)?.value).toBe("0.949");
     expect(metricParts(metricByKey(e, "capture_llm_latency_p95")!)?.value).toBe("1,930.7");
+  });
+  it("rounds the headline the way the deck quotes it, from the same committed values", () => {
+    expect(lakh(metricByKey(e, "expired_value_baseline")!.value!)).toBe("₹24.9");
+    expect(lakh(metricByKey(e, "expired_value_agent")!.value!)).toBe("₹0.94");
+    expect(wholePercent(metricByKey(e, "expired_value_change")!.value!)).toBe("−96%");
+    expect(wholePercent(metricByKey(e, "stockout_days_change")!.value!)).toBe("−17%");
+  });
+  it("leads the counter section with the deck's numbers: 216 of 224 with no tap, 0 wrong, 46 without the check", () => {
+    const cap = e.sections.find((s) => s.id === "capture")!;
+    expect(cap.metrics[0].key).toBe("capture_saved_no_tap_combined");
+    expect([cap.metrics[0].value, cap.metrics[0].n]).toEqual([216, 224]);
+    expect(metricByKey(e, "capture_silent_wrong_combined")!.value).toBe(0);
+    expect(metricByKey(e, "capture_wrong_no_checksum_combined")!.value).toBe(46);
   });
   it("never shows a number for a pending eval", () => {
     const speech = e.sections.find((s) => s.id === "speech")!;

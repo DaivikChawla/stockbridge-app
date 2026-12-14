@@ -127,6 +127,14 @@ describe("approvalRows", () => {
     expect(rows.every((r) => !r.whatsapp && r.reminders === 0)).toBe(true);
   });
 
+  it("a take for more names what the shop already agreed to earlier in the run (p49)", () => {
+    const t0 = DONE.requests.find((r) => r.kind === "take")!;
+    const more = { ...t0, id: "00000000-0000-0000-0000-0000000049aa", message_params: { ...t0.message_params, already_agreed: 3 } };
+    const rows = approvalRows({ ...DONE, requests: [...DONE.requests, more] });
+    expect(rows.find((r) => r.id === more.id)!.alreadyAgreed).toBe(3);
+    expect(rows.filter((r) => r.id !== more.id).every((r) => r.alreadyAgreed === 0)).toBe(true);
+  });
+
   it("leaves a failed stop's new-van-day questions out: they are not offers (task c3)", () => {
     const r0 = DONE.requests[0];
     const ask = { ...r0, id: "00000000-0000-0000-0000-00000000c3c3", kind: "reschedule" as const, status: "pending" };

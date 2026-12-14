@@ -52,28 +52,12 @@
       "llm_measured_at": "2026-12-13T19:27:20+00:00",
       "metrics": [
         {
-          "key": "capture_silent_wrong_rules",
-          "label": "UPI bills saved wrong without warning, rule parser + checksum",
-          "value": 0,
+          "key": "capture_saved_no_tap_combined",
+          "label": "UPI bills saved correct with no tap, rules + LLM parser + checksum",
+          "value": 216,
           "unit": "bills",
           "source": "synthetic",
           "n": 224
-        },
-        {
-          "key": "capture_wrong_no_checksum_rules",
-          "label": "UPI bills wrong without the checksum, rule parser",
-          "value": 50,
-          "unit": "bills",
-          "source": "synthetic",
-          "n": 224
-        },
-        {
-          "key": "capture_item_f1_rules",
-          "label": "Item F1, rule parser",
-          "value": 0.949,
-          "unit": "ratio",
-          "source": "synthetic",
-          "n": 300
         },
         {
           "key": "capture_silent_wrong_combined",
@@ -112,6 +96,38 @@
           "label": "LLM parse latency, p95",
           "value": 1930.7,
           "unit": "ms",
+          "source": "synthetic",
+          "n": 300
+        },
+        {
+          "key": "capture_saved_no_tap_rules",
+          "label": "UPI bills saved correct with no tap, rule parser + checksum",
+          "value": 206,
+          "unit": "bills",
+          "source": "synthetic",
+          "n": 224
+        },
+        {
+          "key": "capture_silent_wrong_rules",
+          "label": "UPI bills saved wrong without warning, rule parser + checksum",
+          "value": 0,
+          "unit": "bills",
+          "source": "synthetic",
+          "n": 224
+        },
+        {
+          "key": "capture_wrong_no_checksum_rules",
+          "label": "UPI bills wrong without the checksum, rule parser",
+          "value": 50,
+          "unit": "bills",
+          "source": "synthetic",
+          "n": 224
+        },
+        {
+          "key": "capture_item_f1_rules",
+          "label": "Item F1, rule parser",
+          "value": 0.949,
+          "unit": "ratio",
           "source": "synthetic",
           "n": 300
         }

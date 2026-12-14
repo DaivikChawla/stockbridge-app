@@ -18,12 +18,13 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    // On a narrow screen the row scrolls sideways instead of wrapping into a box of uneven rows.
-    <div role="radiogroup" aria-label={label} className="flex min-w-0 items-center gap-3">
+    // On a narrow screen the label sits above and the row scrolls sideways (with a thin, visible scrollbar, so the
+    // cut-off last option reads as "more this way", p49) instead of wrapping into a box of uneven rows.
+    <div role="radiogroup" aria-label={label} className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
       <span aria-hidden className="shrink-0 text-title-small text-on-surface-variant">
         {label}
       </span>
-      <div className="-my-1 min-w-0 overflow-x-auto py-1 [scrollbar-width:none]">
+      <div className="-my-1 max-w-full min-w-0 overflow-x-auto py-1 [scrollbar-width:thin] sm:[scrollbar-width:none]">
         <div className="inline-flex overflow-hidden rounded-button border border-outline">
         {options.map((o, i) => {
           const on = o.value === value;

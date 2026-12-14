@@ -145,7 +145,12 @@ fun UndoLine(seconds: Int, onUndo: () -> Unit, key: Any) {
             modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }
         )
         if (left > 0) {
-            StockbridgeButton(stringResource(R.string.onetap_undo), onUndo, kind = ButtonKind.Text, modifier = Modifier.testTag("undo"))
+            StockbridgeButton(
+                stringResource(R.string.onetap_undo),
+                onUndo,
+                kind = ButtonKind.Outlined,
+                modifier = Modifier.testTag("undo")
+            )
         }
     }
 }

@@ -43,7 +43,7 @@
     "route": "Route",
     "shortcutMac": "⌘K",
     "shortcutOther": "Ctrl K",
-    "search": "Search shops, items, pages",
+    "search": "Search shops, routes, pages",
     "searchShort": "Search",
     "settings": "Settings",
     "language": "Language",
@@ -70,7 +70,7 @@
   },
   "palette": {
     "title": "Search",
-    "placeholder": "Type a shop, an item or a page",
+    "placeholder": "Type a shop, a route or a page",
     "empty": "Nothing matches.",
     "pages": "Pages",
     "shops": "Shops",
@@ -148,7 +148,8 @@
     "kpiAgreedSub": "Van days {from} to {to}, at what the receiving shops pay",
     "kpiAgreedSimulated": "{amount} of it rests on Simulated yeses",
     "kpiAgreedAllSimulated": "All of it rests on Simulated yeses",
-    "kpiMovingSubDemo": "{count, plural, one {# move agreed; some yeses were demo answers} other {# moves agreed; some yeses were demo answers}}"
+    "kpiMovingSubDemo": "{count, plural, one {# move agreed; some yeses were demo answers} other {# moves agreed; some yeses were demo answers}}",
+    "runAgentAgain": "Start a new run"
   },
   "state": {
     "wont_sell": "Won't sell in time",
@@ -276,6 +277,7 @@
     "cartonSub": "{count} won't sell at {holder}",
     "simulateAskGive": "{shop}: give {qty} × {item}",
     "simulateAskTake": "{shop}: take {qty} × {item}",
+    "simulateAskTakeMore": "{shop}: take {qty} more × {item} (already agreed: {already})",
     "claimSlipTitle": "Brand claim",
     "openDraft": "Open in Documents",
     "stageDoneExpired": "Plan complete. Some owners did not answer in time.",
@@ -305,7 +307,15 @@
     "seeRouteStops": "See the van route ({stops, plural, one {# stop} other {# stops}})",
     "seeDrafts": "See the drafts",
     "seeResults": "Results",
-    "stageDoneDemo": "Plan complete. Some answers came from the demo panel."
+    "stageDoneDemo": "Plan complete. Some answers came from the demo panel.",
+    "resetDemo": "Start the demo again",
+    "resetTitle": "Start the demo again?",
+    "resetBody": "Puts the demo route back to its start for everyone using the demo.",
+    "resetCancel": "Keep this run",
+    "resetConfirm": "Start again",
+    "resetBusy": "Starting again...",
+    "resetFailed": "The demo could not start again. Try once more.",
+    "resetOff": "Starting again is switched off on this server."
   },
   "lots": {
     "title": "At-risk lots",
@@ -351,6 +361,8 @@
     "colTimes": "Asked, answered",
     "give": "Give {qty} × {item}",
     "take": "Take {qty} × {item}",
+    "takeMore": "Take {qty} more × {item}",
+    "alreadyAgreed": "{qty} already agreed earlier, not asked again",
     "channelApp": "App",
     "channelAppDemo": "App (demo)",
     "channelWhatsapp": "WhatsApp",
@@ -535,12 +547,13 @@
     "title": "Results",
     "subtitle": "What we measured, each figure with where it came from. None of it is from real shops yet.",
     "empty": "No eval results committed yet",
-    "headline": "Stock that expired in a distributor's year",
+    "headline": "Stock that expired, without and with the agent",
+    "headlineLakh": "That is {from} lakh down to {to} lakh, {change}.",
     "headlineNote": "A simulation, not real shops: {scope}.",
     "section_speech": "Speech on team-recorded clips",
     "section_script_text": "Parser on the clip script",
     "section_capture": "Sale capture and the checksum",
-    "section_backtest": "Agent backtest: a distributor's year",
+    "section_backtest": "Agent backtest on a simulated distributor",
     "how": "How it was measured",
     "pending": "Not measured yet",
     "notMeasured": "Not measured",
@@ -705,5 +718,10 @@
       "reset_d": "Puts the synthetic route back to its start"
     },
     "noRoute": "No route is assigned to you yet"
+  },
+  "notFound": {
+    "title": "This page is not in the book",
+    "body": "The link may be old, or the address has a typo.",
+    "back": "Back to the Route book"
   }
 }

@@ -8,7 +8,16 @@ import { Panel, PanelHeader } from "@/components/common/panel";
 import { Tag } from "@/components/common/tag";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Locale } from "@/lib/format";
-import { EVAL_CODE, metricByKey, metricParts, REPO_URL, type EvalMetric, type EvalsOut } from "@/lib/insights";
+import {
+  EVAL_CODE,
+  lakh,
+  metricByKey,
+  metricParts,
+  REPO_URL,
+  wholePercent,
+  type EvalMetric,
+  type EvalsOut,
+} from "@/lib/insights";
 import { useEvals } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
@@ -87,6 +96,16 @@ function Headline({ evals }: { evals: EvalsOut }) {
       {change?.value != null ? (
         <p className="text-body-large text-on-surface">
           {change.label}: <span className="font-wide font-extrabold tabular-figures">{metricParts(change, locale)?.value}</span>
+        </p>
+      ) : null}
+      {/* The deck's rounded line (slide 6), computed from the same two figures, so page and deck read alike. */}
+      {change?.value != null ? (
+        <p className="text-body-large text-on-surface tabular-figures">
+          {t("headlineLakh", {
+            from: lakh(base.value, locale),
+            to: lakh(agent.value, locale),
+            change: wholePercent(change.value),
+          })}
         </p>
       ) : null}
       <p className="text-body-medium text-on-surface-variant">{t("headlineNote", { scope: evals.sections.find((s) => s.id === "backtest")?.label ?? "" })}</p>

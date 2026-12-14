@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlmodel import select
 
 from app.db import sessionmaker
-from app.models.tables import Document, Request, Shop
+from app.models.tables import Document, Move, Request, Shop
 from app.seed import demo_data
 from app.seed.load import DISTRIBUTOR_ID, sid
 from tests import agent_helpers as h
@@ -76,6 +76,29 @@ async def test_every_demo_beat_happens_on_cue(seeded, client, login):
     kinds = {(d.type, d.shop_id) for d in docs}
     assert ("credit_note", SRI_SAI) in kinds and ("brand_claim", SRI_SAI) in kinds
     assert any(t == "invoice" for t, _ in kinds) and any(t == "clearance_bill" for t, _ in kinds), kinds
+
+
+async def test_one_shop_says_no_asks_a_receiver_that_said_yes_only_for_more(seeded, client, login):
+    """The dashboard's "One shop says No" beat: Manjunatha says no to all 6 Horlicks, New Hira already said yes to 3.
+    Round 2 keeps New Hira's yes (an approved move, stock on its way) and asks only about the extra units."""
+    cid = await h.start(client, login)
+    first = await h.pending(cid)
+    for r in first:
+        await h.answer(client, login, r, 0 if (r.shop_id == MANJUNATHA and _item(r) == "horlicks_500") else r.qty)
+    async with sessionmaker()() as s:
+        moves = (await s.exec(select(Move).where(Move.to_shop_id == NEW_HIRA, Move.item_id == "horlicks_500"))).all()
+    assert [(m.status, m.approved_qty) for m in moves] == [("approved", 3)]  # round 1's yes is committed
+    await h.run()
+    again = [r for r in await h.pending(cid) if r.shop_id == NEW_HIRA and _item(r) == "horlicks_500"]
+    assert len(again) == 1 and again[0].kind == "take", again
+    more = again[0]
+    assert more.message_params["already_agreed"] == 3 and more.qty >= 1  # only the extra units
+    trace = await h.trace_text(cid)
+    assert f"{more.qty} more × Horlicks 500 g (already agreed: 3)" in trace
+    assert "New Hira Provisions already agreed to take 3 × Horlicks 500 g" in trace
+    assert f"only about {more.qty} more" in trace
+    assert "Sri Sai Super Mart already agreed" in trace  # the giver is not asked twice either
+    assert " 1 moves" not in trace and " 1 lots" not in trace and " 1 shops" not in trace
 
 
 # Columns set from the wall clock at reset time (not the pinned demo day): left out of the comparison.

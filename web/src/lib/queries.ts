@@ -172,6 +172,19 @@ export function useSimulateAnswer() {
   });
 }
 
+/**
+ * Demo mode only: put the demo route back to its start (**Simulated** demo data, `POST /v1/demo/reset`). Everyone on
+ * the demo gets a `demo.reset` event too; this tab refetches everything at once.
+ */
+export function useResetDemo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () =>
+      unwrap(await api.POST("/v1/demo/reset", { params: { header: { "Idempotency-Key": idempotencyKey() } } })),
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
 // ---------------------------------------------------------------- prompt 29: documents, what-if, evals
 
 /** Every draft the office can see, newest first (live: `document.drafted` makes it stale). */
