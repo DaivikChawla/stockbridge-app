@@ -1,4 +1,4 @@
-// The agent's day book as an overlay: each step it took, in the deck's words, with the verb in red hand.
+// The agent's Agent log as an overlay: each step it took, in the deck's words, with the verb in red hand.
 import React from "react";
 import { font, paper, radius, size, space } from "../tokens";
 import { PenCircle } from "./paper";

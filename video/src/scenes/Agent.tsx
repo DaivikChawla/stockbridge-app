@@ -13,7 +13,7 @@ const phone1 = phoneRect(layout.left, 140, 560);
 const phone2 = phoneRect(720, 140, 560);
 
 const steps: TraceStep[] = [
-  { verb: "Saw", text: "5 lots won't sell in time", at: 70.3 },
+  { verb: "Saw", text: "5 batches won't sell in time", at: 70.3 },
   { verb: "Refused", text: "Bread, 2 days left: brand claim", at: 76.3 },
   { verb: "Planned", text: "9 Horlicks: 6 and 3", at: 86 },
   { verb: "Asked", text: "Both owners, on their phones", at: 92 },

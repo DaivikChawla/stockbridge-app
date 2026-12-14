@@ -22,7 +22,7 @@ export const Counter: React.FC = () => (
     <FootageSlot cut={cuts.b2PhoneB} rect={phone} fade={0} />
 
     <At from={21} to={27.6} name="Consent">
-      <Callout {...below}>Listening only after the customer says yes</Callout>
+      <Callout {...below}>Turned on by the owner, with consent</Callout>
     </At>
     <At from={28.2} to={34.8} name="Heard">
       <Callout {...below}>Heard: Parle-G × 3, Surf Excel × 1</Callout>
