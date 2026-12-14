@@ -6,6 +6,7 @@ import { captions, type Caption } from "../captions";
 import { colour, grid, leading, motion, type } from "../design";
 import { FINAL_CARD_AT } from "../timeline";
 import { font, radius, space, withAlpha } from "../tokens";
+import { useCaptionDrift } from "./camera";
 import { useSeconds } from "./time";
 
 /** Gaps shorter than this keep the band (and the last words) on screen. */
@@ -33,12 +34,13 @@ const shownAt = (ms: number): { c: Caption; opacity: number } | null => {
 export const CaptionBand: React.FC = () => {
   const seconds = useSeconds();
   const shown = shownAt(seconds * 1000);
+  const [dx, dy] = useCaptionDrift();
   // On the closing carbon-sheet card the band turns dark with it.
   const dark = interpolate(seconds, [FINAL_CARD_AT, FINAL_CARD_AT + 0.4], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   if (!shown) return null;
   const { c, opacity } = shown;
   return (
-    <div style={{ position: "absolute", left: grid.marginX, right: grid.marginX, bottom: grid.height - grid.captionBottom, display: "flex", justifyContent: "center", opacity }}>
+    <div style={{ position: "absolute", left: grid.marginX, right: grid.marginX, bottom: grid.height - grid.captionBottom, display: "flex", justifyContent: "center", opacity, translate: dx || dy ? `${dx.toFixed(2)}px ${dy.toFixed(2)}px` : undefined }}>
       <div
         style={{
           maxWidth: 980,

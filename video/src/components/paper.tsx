@@ -1,25 +1,34 @@
 // The paper-world objects of design v2, sized for a 1080p video: the ledger page, labels,
 // callout cards, the agent's red hand, the rubber stamp, counting numbers and the highlight.
-import React from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
-import { colour, grid, highlight, leading, motion, tracking, type } from "../design";
+import { colour, grid, highlight, leading, motion, signature, tracking, type } from "../design";
+import { Desk } from "./camera";
+import { InkBox } from "./ink";
 import { font, radius, space } from "../tokens";
 import { useFramesSince } from "./time";
 
 type Sheet = "paper" | "carbon";
 
-/** The ledger page: paper ground, blue rules every 60 px, one red margin rule outside the safe area. */
-export const LedgerPage: React.FC<{ sheet?: Sheet; children?: React.ReactNode }> = ({ sheet = "paper", children }) => {
+/** The ledger page: paper ground, blue rules every 60 px, one red margin rule outside the safe area. With `desk`, the
+ * ruled paper is the far layer of the desk camera (parallax depth 0.92) and runs past the frame's edges. */
+export const LedgerPage: React.FC<{ sheet?: Sheet; desk?: boolean; children?: React.ReactNode }> = ({ sheet = "paper", desk = false, children }) => {
   const c = sheet === "paper" ? { ground: colour.ground, rule: colour.rule, accent: colour.accent, ink: colour.ink } : { ground: colour.dark.paper, rule: colour.dark.rule, accent: colour.dark.munim, ink: colour.dark.ink };
-  const lines = Math.ceil(grid.height / grid.ledgerStep);
+  const bleed = desk ? 600 : 0;
+  const first = -Math.ceil(bleed / grid.ledgerStep);
+  const lines = Math.ceil((grid.height + bleed) / grid.ledgerStep) - first;
+  const rules = (
+    <svg width={grid.width + 2 * bleed} height={grid.height + 2 * bleed} viewBox={`${-bleed} ${-bleed} ${grid.width + 2 * bleed} ${grid.height + 2 * bleed}`} style={{ position: "absolute", left: -bleed, top: -bleed }} aria-hidden>
+      {Array.from({ length: lines }, (_, i) => {
+        const y = (first + i + 1) * grid.ledgerStep - 0.5;
+        return <line key={i} x1={-bleed} x2={grid.width + bleed} y1={y} y2={y} stroke={c.rule} strokeOpacity={sheet === "paper" ? 0.4 : 0.8} strokeWidth={1} />;
+      })}
+      <line x1={grid.marginRule} x2={grid.marginRule} y1={-bleed} y2={grid.height + bleed} stroke={c.accent} strokeOpacity={0.55} strokeWidth={2} />
+    </svg>
+  );
   return (
-    <div style={{ position: "absolute", inset: 0, background: c.ground, color: c.ink, fontFamily: font.body, fontVariantNumeric: "tabular-nums" }}>
-      <svg width={grid.width} height={grid.height} style={{ position: "absolute", inset: 0 }} aria-hidden>
-        {Array.from({ length: lines }, (_, i) => (
-          <line key={i} x1={0} x2={grid.width} y1={(i + 1) * grid.ledgerStep - 0.5} y2={(i + 1) * grid.ledgerStep - 0.5} stroke={c.rule} strokeOpacity={sheet === "paper" ? 0.4 : 0.8} strokeWidth={1} />
-        ))}
-        <line x1={grid.marginRule} x2={grid.marginRule} y1={0} y2={grid.height} stroke={c.accent} strokeOpacity={0.55} strokeWidth={2} />
-      </svg>
+    <div style={{ position: "absolute", inset: 0, background: c.ground, color: c.ink, fontFamily: font.body, fontVariantNumeric: "tabular-nums", overflow: "hidden" }}>
+      {desk ? <Desk depth={signature.depth.paper}>{rules}</Desk> : rules}
       {children}
     </div>
   );
@@ -135,11 +144,16 @@ export const Hand: React.FC<{ x?: number; y?: number; w?: number; children: Reac
   );
 };
 
-/** The rubber stamp: lands from 1.5x with an eased settle (no bounce), rotated -12 degrees. Title case. */
+/** The rubber stamp: lands from 1.15x over 8 frames (eased, no bounce), rotated -12 degrees, then a 2-frame ink
+ * spread (the stroke swells and settles) with a 1 px shake as it meets the paper. Title case. */
 export const Stamp: React.FC<{ x: number; y: number; text: string; tone?: "stamp" | "munim" }> = ({ x, y, text, tone = "stamp" }) => {
   const frame = useCurrentFrame();
   const c = tone === "stamp" ? colour.good : colour.accent;
-  const p = interpolate(frame, [0, 10], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: motion.countEase });
+  const { from, land, spread } = signature.stamp;
+  const p = interpolate(frame, [0, land], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: motion.countEase });
+  const contact = frame - land; // 0 on the frame it meets the paper
+  const swell = contact >= 0 && contact < spread ? 1 - contact / spread : 0;
+  const shake = contact === 0 ? [1, -1] : contact === 1 ? [-1, 0.5] : [0, 0];
   return (
     <div
       style={{
@@ -147,16 +161,18 @@ export const Stamp: React.FC<{ x: number; y: number; text: string; tone?: "stamp
         left: x,
         top: y,
         padding: `${space.s}px ${space.xl}px`,
-        border: `6px solid ${c}`,
+        border: `${6 + 1.5 * swell}px solid ${c}`,
         borderRadius: radius.medium,
         color: c,
         fontSize: type.title + 12,
         fontWeight: font.weight.extrabold,
         fontStretch: "125%",
         lineHeight: 1,
+        WebkitTextStroke: swell > 0 ? `${1.2 * swell}px ${c}` : undefined,
         rotate: "-12deg",
-        scale: String(1.5 - 0.5 * p),
-        opacity: Math.min(1, p * 1.6) * 0.92,
+        translate: shake[0] || shake[1] ? `${shake[0]}px ${shake[1]}px` : undefined,
+        scale: p < 1 ? String(from - (from - 1) * p) : undefined,
+        opacity: Math.min(1, p * 2) * 0.92,
       }}
     >
       {text}
@@ -182,22 +198,25 @@ export const CountUp: React.FC<{ from?: number; to: number; at: number; decimals
   );
 };
 
-/** The one highlight: an accent outline drawn round its children from `at` until `until` (absolute seconds). */
+/** The one highlight: a red-pen ring drawn round its children from `at` until `until` (absolute seconds). */
 export const Outline: React.FC<{ at: number; until: number; children: React.ReactNode; pad?: number; style?: React.CSSProperties }> = ({ at, until, children, pad = highlight.pad + 4, style }) => {
   const since = useFramesSince(at);
   const { fps } = useVideoConfig();
+  const ref = useRef<HTMLSpanElement>(null);
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  // offsetWidth is layout size, untouched by the preview's scale.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && (!size || size.w !== el.offsetWidth || size.h !== el.offsetHeight)) setSize({ w: el.offsetWidth, h: el.offsetHeight });
+  });
   const draw = interpolate(since, [0, motion.markDraw], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: motion.fadeEase });
   const endF = Math.round((until - at) * fps);
   const out = interpolate(since, [endF, endF + motion.exitFrames], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: motion.exitEase });
-  const show = since >= 0 && out > 0;
+  const show = since >= 0 && out > 0 && size;
   return (
-    <span style={{ position: "relative", display: "inline-block", ...style }}>
+    <span ref={ref} style={{ position: "relative", display: "inline-block", ...style }}>
       {children}
-      {show ? (
-        <svg style={{ position: "absolute", left: -pad, top: -pad, width: `calc(100% + ${2 * pad}px)`, height: `calc(100% + ${2 * pad}px)`, overflow: "visible", opacity: out }} aria-hidden>
-          <rect x={0} y={0} width="100%" height="100%" rx={highlight.radius} fill="none" stroke={colour.accent} strokeWidth={highlight.stroke} pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />
-        </svg>
-      ) : null}
+      {show ? <InkBox w={size.w} h={size.h} pad={pad} seed={`outline-${at}`} draw={draw} opacity={out} style={{ left: -pad, top: -pad }} /> : null}
     </span>
   );
 };

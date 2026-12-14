@@ -68,7 +68,7 @@ const Beats: React.FC = () => {
 };
 
 export const Demo: React.FC = () => (
-  <LedgerPage>
+  <LedgerPage desk>
     <Beats />
     <ChapterRail />
     {labels.map((l) => (

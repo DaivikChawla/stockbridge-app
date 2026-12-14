@@ -10,6 +10,7 @@ import { Img, interpolate, staticFile, useVideoConfig } from "remotion";
 import { BROWSER_BAR, BROWSER_BORDER, colour, highlight, motion, PHONE_BEZEL, type, type Rect } from "../design";
 import { footageSrc } from "../media";
 import { counterSoundFull, type Cut, type Focus, type FrameKind, type Mask, type View } from "../timeline";
+import { InkBox } from "./ink";
 import { Tag } from "./paper";
 import { font, radius, space } from "../tokens";
 import { At, useFramesSince, useSeconds } from "./time";
@@ -191,8 +192,9 @@ const cameraAt = (focus: Focus[], base: Cam, box: Box, seconds: number, fps: num
   return cam;
 };
 
-/** The accent outline round a focus box, drawn in, then faded out when the narration moves on. */
-const Mark: React.FC<{ f: Focus }> = ({ f }) => {
+/** The accent outline round a focus box: a red-pen ring drawn in, then faded out when the narration moves on.
+ * Sized in px of the scaled recording (pw x ph), so the stroke stays 4 px whatever the camera does. */
+const Mark: React.FC<{ f: Focus; pw: number; ph: number }> = ({ f, pw, ph }) => {
   const since = useFramesSince(f.from);
   const { fps } = useVideoConfig();
   const draw = interpolate(since, [motion.markDelay, motion.markDelay + motion.markDraw], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: motion.fadeEase });
@@ -200,35 +202,7 @@ const Mark: React.FC<{ f: Focus }> = ({ f }) => {
   const out = interpolate(since, [endF, endF + motion.exitFrames], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: motion.exitEase });
   if (since < motion.markDelay || out <= 0) return null;
   const [x0, y0, x1, y1] = f.box;
-  const stroke = highlight.stroke;
-  return (
-    <svg
-      style={{
-        position: "absolute",
-        left: `calc(${x0 * 100}% - ${highlight.pad}px)`,
-        top: `calc(${y0 * 100}% - ${highlight.pad}px)`,
-        width: `calc(${(x1 - x0) * 100}% + ${2 * highlight.pad}px)`,
-        height: `calc(${(y1 - y0) * 100}% + ${2 * highlight.pad}px)`,
-        overflow: "visible",
-        opacity: out,
-      }}
-      aria-hidden
-    >
-      <rect
-        x={0}
-        y={0}
-        width="100%"
-        height="100%"
-        rx={highlight.radius}
-        fill="none"
-        stroke={colour.accent}
-        strokeWidth={stroke}
-        pathLength={1}
-        strokeDasharray={1}
-        strokeDashoffset={1 - draw}
-      />
-    </svg>
-  );
+  return <InkBox w={(x1 - x0) * pw} h={(y1 - y0) * ph} seed={f.what} draw={draw} opacity={out} style={{ left: x0 * pw - highlight.pad, top: y0 * ph - highlight.pad }} />;
 };
 
 /** A patch over the recording: hides an internal label, or swaps the app's loud demo note for a quiet tag. */
@@ -277,7 +251,7 @@ const ClipBody: React.FC<{ cut: Cut }> = ({ cut }) => {
           <Patch key={m.box.join()} m={m} />
         ))}
         {focus.map((f) => (
-          <Mark key={f.what} f={f} />
+          <Mark key={f.what} f={f} pw={pw} ph={ph} />
         ))}
       </div>
       {src ? null : <PlaceholderMark cut={cut} />}

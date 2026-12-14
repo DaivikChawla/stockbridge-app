@@ -17,6 +17,9 @@ importers:
       '@remotion/media':
         specifier: 4.0.549
         version: 4.0.549(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@remotion/motion-blur':
+        specifier: 4.0.549
+        version: 4.0.549(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@remotion/transitions':
         specifier: 4.0.549
         version: 4.0.549(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

@@ -143,3 +143,32 @@ export const motion = {
 
 /** Highlight: one style everywhere, an accent outline drawn round what the narration names. */
 export const highlight = { stroke: 4, pad: 8, radius: 10 } as const;
+
+// ---------------------------------------------------------------- signature motion (p50)
+// One camera over a paper desk, kinetic type, drawn ink and shared elements. The same restraint
+// everywhere: one hero motion per scene, text still while it is read, transforms exactly none at rest.
+export const signature = {
+  /** Durations, in frames. */
+  entrance: 20, // 18 to 24
+  flight: 30, // 24 to 36: a shared element travelling between two places
+  camera: 54, // 40 to 90: a desk camera move
+  exit: 12, // 10 to 14
+  /** Shared-element and desk-camera ease: slow out, slow in, no overshoot. */
+  flightEase: Easing.bezier(0.65, 0, 0.35, 1),
+  /** Devices and the browser are laid onto the desk: a gentle tilt that settles flat on the shared spring. */
+  tilt: { rotateX: 9, rotateY: -3, perspective: 1900 },
+  /** Kinetic words: each rises 16 px, sharpens from a 6 px blur, 3 frames after the last; 14 frames each. */
+  word: { rise: 16, blur: 6, stagger: 3, frames: 14 },
+  /** The rubber stamp: lands from 1.15x over 8 frames, a 2-frame ink spread, a 1 px shake. No bounce. */
+  stamp: { from: 1.15, land: 8, spread: 2 },
+  /** Parallax depths for a desk-camera move: the ruled paper, the cards, the caption band. */
+  depth: { paper: 0.92, card: 1, caption: 1.04 },
+  /** The caption band never scales; its parallax is a few px of travel at most. */
+  captionTravelMax: 6,
+  /** Ink strokes: the hand-drawn wobble of a highlight's corners, px. */
+  wobble: 1.6,
+  /** Motion blur on flights only (never round anything with a video or sound in it). */
+  blur: { shutterAngle: 180, samples: 8 },
+  /** A dimmed figure beside the one that replaced it (beat 5's 46 when the 0 lands). */
+  dimmed: 0.35,
+} as const;
