@@ -91,12 +91,14 @@ export type CaptionRow = { start: number; end: number; text: string; kind: Capti
 // Every voice line in VOICEOVER.md, and the English subtitles of the Hindi lines.
 // Long rows are split into short captions in captions.ts.
 export const voiceRows: CaptionRow[] = [
-  { start: 2, end: 19.6, kind: "voice", text: "India has 1.3 to 1.4 crore kirana shops. On one shelf, stock expires. One kilometre away, the same item runs out. Nobody sees both shelves. In April, distributors in Kerala had about five crore rupees of expired and damaged stock waiting to be collected." },
-  { start: 20.3, end: 27.6, kind: "voice", text: "Stockbridge starts at the counter. The owner asks the customer before the phone listens." },
+  { start: 2, end: 8.6, kind: "voice", text: "On one shelf, stock expires. A kilometre away, it runs out. Nobody sees both shelves." },
+  { start: 8.8, end: 19.6, kind: "voice", text: "Stockbridge is an AI agent that tracks kirana stock by listening at the counter, and moves stock that won't sell in time to a nearby shop that will." },
+  { start: 20.3, end: 27.6, kind: "voice", text: "At the counter, the phone listens only after the customer says yes. Audio is never stored." },
   { start: 28.2, end: 34.6, kind: "customer", text: "Three Parle-G and one Surf, please." },
   { start: 35, end: 46.6, kind: "voice", text: "He pays fifty rupees by UPI. Nobody types. The payment is the checksum: the items must add up to the amount paid." },
   { start: 47.2, end: 51.8, kind: "customer", text: "One Surf and one Good Day, please." },
   { start: 52, end: 61.6, kind: "voice", text: "Two baskets make thirty rupees. So it doesn't guess. It asks one question, and the owner answers with one tap." },
+  { start: 62, end: 64.8, kind: "voice", text: "Cash sales take one tap too." },
   { start: 65.2, end: 70.1, kind: "voice", text: "Now the distributor's view: ten shops from Jayanagar to JP Nagar. The agent runs." },
   { start: 70.3, end: 76.1, kind: "voice", text: "It finds five lots that won't sell before they expire: about five thousand rupees at risk." },
   { start: 76.3, end: 85.8, kind: "voice", text: "First, what it refuses. This bread has two days left. Moving it would only move the loss, so it drafts a claim to the brand instead." },
@@ -105,11 +107,11 @@ export const voiceRows: CaptionRow[] = [
   { start: 104.1, end: 114.8, kind: "voice", text: "Here we answer for the other owners from the dashboard, and the screen marks those answers Simulated. The agent re-plans at once, gives New Hira three more, and doesn't ask the first shop again." },
   { start: 115.2, end: 122.8, kind: "voice", text: "When both owners say yes, it drafts the credit note and invoices for the accountant. Nothing is posted by itself." },
   { start: 123.2, end: 131.6, kind: "voice", text: "The move rides the van that already visits. The driver's route changes live." },
-  { start: 132.2, end: 144.6, kind: "voice", text: "At the first shop the driver counts, the owner taps confirm, and the distributor's twin updates." },
+  { start: 132.2, end: 144.6, kind: "voice", text: "At the first shop the driver counts, the owner taps confirm, and the distributor's live stock view updates." },
   { start: 145.2, end: 152.6, kind: "voice", text: `We measured it. On ${n.upiBills} test UPI bills, reading the words alone saved ${n.wrongWordsOnly} bills wrong without warning.` },
   { start: 152.8, end: 156.6, kind: "voice", text: "Checking them against the UPI amount: zero." },
   { start: 156.9, end: 164.6, kind: "voice", text: `In a year-long simulation of a distributor with ${n.backtestShops} shops, expired stock fell by ${n.expiredDropPct} percent.` },
   { start: 165.2, end: 169.8, kind: "voice", text: "Our proposed model: the distributor pays per active shop, and shops use it free." },
-  { start: 170, end: 172.4, kind: "voice", text: "Local helpers earn by setting shops up." },
-  { start: 172.8, end: 179.4, kind: "voice", text: "We are Team Terra, from Thapar Institute. This is Stockbridge." },
+  { start: 169.9, end: 173, kind: "voice", text: "JanAI Café helpers earn by setting shops up." },
+  { start: 173.2, end: 179.4, kind: "voice", text: "We are Team Terra, from Thapar Institute. This is Stockbridge." },
 ];
