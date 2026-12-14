@@ -71,7 +71,7 @@ async def test_a2_plans_within_budget_and_sell_through(seeded, client, login):
     assert "OR-Tools CP-SAT" in await h.trace_text(cid)
 
 
-async def test_a3_acts_on_the_right_phones_and_systems(seeded, client, login):
+async def test_a3_acts_on_the_right_phones_and_systems(seeded, client, login, open_all_day):
     """Requests reach only the asked shop; receivers never see the giver's sales; route + drafts are made."""
     cid = await h.start(client, login)
     async with sessionmaker()() as s:

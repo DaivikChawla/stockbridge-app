@@ -158,7 +158,7 @@ async def test_listen_audio_is_cached_and_follows_bill_rules(seeded, client, log
     assert r.status_code == 200 and calls[-1]["language_code"] == "hi-IN"
 
 
-async def test_whatsapp_fallback_sends_the_owners_message_simulated(seeded, client, login):
+async def test_whatsapp_fallback_sends_the_owners_message_simulated(seeded, client, login, open_all_day):
     from messaging.whatsapp import sender
 
     cid = await h.start(client, login)
@@ -207,7 +207,7 @@ async def test_ask_is_rate_limited_per_user(seeded, client, login, no_models):
     messages._ask_log.clear()
 
 
-async def test_accountant_never_reads_message_text_in_the_audit_log(seeded, client, login):
+async def test_accountant_never_reads_message_text_in_the_audit_log(seeded, client, login, open_all_day):
     await h.start(client, login)
     now = utcnow()
     await h.run(now + timedelta(hours=5))
@@ -219,7 +219,7 @@ async def test_accountant_never_reads_message_text_in_the_audit_log(seeded, clie
     assert acct and all("text" not in a["detail"] and a["detail"]["key"] for a in acct)
 
 
-async def test_a_bad_row_never_stops_the_sweep(seeded, client, login):
+async def test_a_bad_row_never_stops_the_sweep(seeded, client, login, open_all_day):
     from app.models.tables import Request
 
     cid = await h.start(client, login)

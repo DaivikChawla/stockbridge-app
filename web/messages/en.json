@@ -277,6 +277,7 @@
     "cartonSub": "{count} won't sell at {holder}",
     "simulateAskGive": "{shop}: give {qty} × {item}",
     "simulateAskTake": "{shop}: take {qty} × {item}",
+    "simulateAskTakeMore": "{shop}: take {qty} more × {item} (already agreed: {already})",
     "claimSlipTitle": "Brand claim",
     "openDraft": "Open in Documents",
     "stageDoneExpired": "Plan complete. Some owners did not answer in time.",

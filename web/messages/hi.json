@@ -278,6 +278,7 @@
     "hiddenRole": "रूट बही में दुकानों की बिक्री दर होती है, इसलिए यह आपकी भूमिका के लिए नहीं दिखती।",
     "simulateAskGive": "{shop}: {qty} × {item} दें",
     "simulateAskTake": "{shop}: {qty} × {item} लें",
+    "simulateAskTakeMore": "{shop}: {qty} और × {item} लें (पहले ही मंज़ूर: {already})",
     "claimSlipTitle": "ब्रांड क्लेम",
     "openDraft": "दस्तावेज़ में खोलें",
     "stageDoneExpired": "योजना पूरी। कुछ मालिकों ने समय पर जवाब नहीं दिया।",
