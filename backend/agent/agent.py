@@ -43,6 +43,7 @@ class Request:
     status: str = "pending"  # pending | accepted | partial | declined | cancelled
     accepted_qty: int = 0
     move_index: int | None = None
+    carried: bool = False  # a give the agent re-used from an earlier yes this cycle, never asked: not a new yes
 
     def to_dict(self) -> dict:
         return self.__dict__.copy()
@@ -60,6 +61,7 @@ class RouteAgent:
     caps: dict[tuple[str, str], int] = field(default_factory=dict)  # memory: (shop, item) said "only n"
     locked_lots: set[str] = field(default_factory=set)  # holder said no to giving this lot
     round: int = 0
+    cycle_start: int = 1  # first round of the current cycle: a holder's yes counts within its own cycle only
     _seq: int = 0
     _t0: float = field(default_factory=time.time)
 
@@ -78,12 +80,24 @@ class RouteAgent:
                 self.log("refuse", f"Won't move {it.label} at {self.shop(r['shop_id'])}: {r['days_to_expiry']} days left, "
                          f"it would expire on the next shelf too. Drafting a brand claim instead.", lot_id=r["lot_id"])
                 self._doc("brand_claim", r["shop_id"], r["item_id"], r["batch"], r["unsold"], it.unit_cost, lot_id=r["lot_id"])
+        self.cycle_start = self.round + 1
         return self._plan_round()
 
     def _plan_round(self) -> list[Request]:
         self.round += 1
         t = time.time()
-        lots = [r for r in self.twin.at_risk() if r["lot_id"] not in self.locked_lots]
+        lots = []
+        for r in self.twin.at_risk():
+            if r["lot_id"] in self.locked_lots:
+                continue
+            if self._said_yes(r["lot_id"]):
+                # As the service's plan_input: once the holder said yes this cycle, plan at most what is left of
+                # that yes; a used-up yes takes the lot out (asking again would be a new ask, not this cycle's).
+                left = self._consent_left(r["lot_id"])
+                if left <= 0:
+                    continue
+                r = {**r, "unsold": min(r["unsold"], left)}
+            lots.append(r)
         moves, _ = plan(self.twin, excluded=self.declined, caps=self.caps, lots=lots)
         self.moves = moves
         ms = int((time.time() - t) * 1000)
@@ -103,7 +117,7 @@ class RouteAgent:
             give = self._request("give", m0.from_shop, m0, total, None)
             if self._consent_left(lot_id) >= total:
                 # The holder already agreed to give this lot earlier; don't ask twice.
-                give.status, give.accepted_qty = "accepted", total
+                give.status, give.accepted_qty, give.carried = "accepted", total, True
                 self.log("memory", f"{self.shop(m0.from_shop)} already agreed to give this stock; not asking again.")
             else:
                 new.append(give)
@@ -178,11 +192,19 @@ class RouteAgent:
             self.log("done", "All owners answered. Plan complete.")
         return []
 
+    def _said_yes(self, lot_id: str) -> bool:
+        return any(r.kind == "give" and r.lot_id == lot_id and not r.carried and r.round >= self.cycle_start
+                   and r.status in ("accepted", "partial") for r in self.requests.values())
+
     def _consent_left(self, lot_id: str) -> int:
-        """Units the holder agreed to give in earlier rounds that are not yet committed."""
+        """Units the holder agreed to give in earlier rounds that are not yet committed. Only the holder's own
+        answers count: a give carried from memory re-uses an earlier yes, so counting it too would spend that yes
+        twice (Codex review 4 of #92). Matches the service, whose carried gives have no answer row. Only this
+        cycle counts: a new cycle (the prototype's "Run agent" again) asks the holder afresh."""
         agreed = sum(r.accepted_qty for r in self.requests.values()
-                     if r.kind == "give" and r.lot_id == lot_id and r.round < self.round and r.status in ("accepted", "partial"))
-        used = sum(c["qty"] for c in self.committed if c["lot_id"] == lot_id)
+                     if r.kind == "give" and r.lot_id == lot_id and self.cycle_start <= r.round < self.round
+                     and not r.carried and r.status in ("accepted", "partial"))
+        used = sum(c["qty"] for c in self.committed if c["lot_id"] == lot_id and c["round"] >= self.cycle_start)
         return agreed - used
 
     def _round_requests(self) -> list[Request]:

@@ -135,10 +135,10 @@ test("impact and evals quote the committed results", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/evals");
   await expect(page.getByRole("heading", { level: 1, name: "Results" })).toBeVisible();
-  await expect(page.getByText("₹3,247").first()).toBeVisible();
-  await expect(page.getByText("₹116").first()).toBeVisible();
+  await expect(page.getByText("₹24,88,353").first()).toBeVisible();
+  await expect(page.getByText("₹93,709").first()).toBeVisible();
   await expect(page.getByText("Not measured yet")).toBeVisible(); // speech: pending, never a zero
   await shots(page, "evals", "/evals", async () => {
-    await expect(page.getByText("₹3,247").first()).toBeVisible();
+    await expect(page.getByText("₹24,88,353").first()).toBeVisible();
   });
 });

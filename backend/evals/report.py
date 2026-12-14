@@ -555,25 +555,54 @@ def dashboard_json(res: dict, meta: dict) -> dict:
     sections.append({"id": "capture", "status": "measured", "label": f"{cr['n']} synthetic counter conversations",
                      "llm_kept_from_last_run": bool(cl and cl.get("kept_from_last_run")),
                      "llm_measured_at": cl.get("measured_at") if cl else None, "metrics": cap})
-    bt = res["backtest"]["summary"]
-    sb, ag = bt["baseline"], bt["stockbridge"]
-    lab = "synthetic 40-shop route, 90 days, 5 seeds"
-    sections.append({"id": "backtest", "status": "measured", "label": lab, "metrics": [
-        _m("expired_value_baseline", "Expired stock, no agent", sb["expired_value"], "INR", "synthetic", 5),
-        _m("expired_value_agent", "Expired stock, Stockbridge", ag["expired_value"], "INR", "synthetic", 5),
-        _m("expired_value_change", "Change in expired stock", bt["change"]["expired_value_pct"], "percent",
-           "synthetic", 5),
-        _m("stockout_days_change", "Change in stock-out days", bt["change"]["stockout_days_pct"], "percent",
-           "synthetic", 5),
-        _m("lost_sales_change", "Change in sales lost to stock-outs", bt["change"]["lost_sales_value_pct"],
-           "percent", "synthetic", 5),
-        _m("units_moved", "Units moved between shops", ag["moved_units"], "units", "synthetic", 5),
-        _m("owner_requests_per_shop_week", "Owner requests per shop per calendar week",
-           ag["owner_requests_per_shop_per_week"], "requests", "synthetic", 5),
-    ]})
+    cal = res.get("backtest_calibrated")
+    if cal:
+        sections.append(distributor_section(cal))
+    else:  # no calibrated run saved: the 40-shop route
+        bt = res["backtest"]["summary"]
+        sb, ag = bt["baseline"], bt["stockbridge"]
+        lab = "synthetic 40-shop route, 90 days, 5 seeds"
+        sections.append({"id": "backtest", "status": "measured", "label": lab, "metrics": [
+            _m("expired_value_baseline", "Expired stock, no agent", sb["expired_value"], "INR", "synthetic", 5),
+            _m("expired_value_agent", "Expired stock, Stockbridge", ag["expired_value"], "INR", "synthetic", 5),
+            _m("expired_value_change", "Change in expired stock", bt["change"]["expired_value_pct"], "percent",
+               "synthetic", 5),
+            _m("stockout_days_change", "Change in stock-out days", bt["change"]["stockout_days_pct"], "percent",
+               "synthetic", 5),
+            _m("lost_sales_change", "Change in sales lost to stock-outs", bt["change"]["lost_sales_value_pct"],
+               "percent", "synthetic", 5),
+            _m("units_moved", "Units moved between shops", ag["moved_units"], "units", "synthetic", 5),
+            _m("owner_requests_per_shop_week", "Owner requests per shop per calendar week",
+               ag["owner_requests_per_shop_per_week"], "requests", "synthetic", 5),
+        ]})
     return {**meta, "sources": {"synthetic": SYN, "team_script_text": "team-written script text, no speech",
                                 "measured_team_clips": "measured on N team-recorded clips (not real shop counters)"},
             "sections": sections}
+
+
+def distributor_section(cal: dict) -> dict:
+    """The calibrated distributor year (200 shops, a year) for the dashboard. The headline keys carry the figure
+    without the made-up opening stock (what a distributor would see every year), as the deck quotes it."""
+    y, ch, n = cal["summary"]["distributor_year"], cal["summary"]["change"], cal["seeds"]
+    routes = len(cal["routes"])
+    lab = (f"synthetic distributor: {cal['shops']} shops on {routes} routes, {cal['days']} days, {n} seeds; "
+           "per year, at cost; expiry leaves out the made-up opening stock unless it says so")
+    return {"id": "backtest", "status": "measured", "label": lab, "metrics": [
+        _m("expired_value_baseline", "Expired stock a year, no agent", y["expired_value_baseline_ex_opening"], "INR",
+           "synthetic", n),
+        _m("expired_value_agent", "Expired stock a year, with Stockbridge", y["expired_value_agent_ex_opening"], "INR",
+           "synthetic", n),
+        _m("expired_value_change", "Change in expired stock", y["expired_cut_pct_ex_opening"], "percent",
+           "synthetic", n),
+        _m("expired_value_change_with_opening", "Change in expired stock, counting the made-up opening stock",
+           y["expired_cut_pct"], "percent", "synthetic", n),
+        _m("net_saved", "Saved a year by shops and distributor, after clearance discounts",
+           y["net_saved_ex_opening"], "INR", "synthetic", n),
+        _m("fee", f"Stockbridge fee a year ({cal['shops']} shops at ₹150 a month)", y["fee"], "INR", "synthetic", n),
+        _m("stockout_days_change", "Change in stock-out days", ch["stockout_days_pct"], "percent", "synthetic", n),
+        _m("owner_requests_per_shop_week", "Owner requests per shop per week", y["owner_requests_per_shop_per_week"],
+           "requests", "synthetic", n),
+    ]}
 
 
 def rebuild_json(out: Path) -> None:
@@ -582,7 +611,8 @@ def rebuild_json(out: Path) -> None:
     res = {k: _load(out / f) for k, f in (("capture_rules", "capture_rules.json"),
                                           ("capture_combined", "capture_combined.json"),
                                           ("script_text", "script_text.json"), ("speech", "speech_results.json"),
-                                          ("backtest", "backtest.json"))}
+                                          ("backtest", "backtest.json"),
+                                          ("backtest_calibrated", "backtest_calibrated.json"))}
     old = _load(out / "evals.json") or {}
     meta = {"generated_at": old.get("generated_at", "unknown"), "git_sha": old.get("git_sha", "unknown")}
     _save(out, "evals.json", dashboard_json(res, meta))

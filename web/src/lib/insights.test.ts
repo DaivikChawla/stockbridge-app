@@ -85,9 +85,9 @@ describe("documents", () => {
 describe("evals", () => {
   const e = evals as unknown as EvalsOut;
   it("shows the committed figures exactly", () => {
-    expect(metricParts(metricByKey(e, "expired_value_baseline")!)?.value).toBe("₹3,247");
-    expect(metricParts(metricByKey(e, "expired_value_agent")!)?.value).toBe("₹116");
-    expect(metricParts(metricByKey(e, "expired_value_change")!)?.value).toBe("-96.4%");
+    expect(metricParts(metricByKey(e, "expired_value_baseline")!)?.value).toBe("₹24,88,353");
+    expect(metricParts(metricByKey(e, "expired_value_agent")!)?.value).toBe("₹93,709");
+    expect(metricParts(metricByKey(e, "expired_value_change")!)?.value).toBe("-96.2%");
     expect(metricParts(metricByKey(e, "capture_item_f1_rules")!)?.value).toBe("0.949");
     expect(metricParts(metricByKey(e, "capture_llm_latency_p95")!)?.value).toBe("1,930.7");
   });
