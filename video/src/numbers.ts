@@ -20,7 +20,7 @@ export const numbers = {
   backtestYears: 1,
   expiredDropPct: 96,
   expiredBeforeLakh: 24.9,
-  expiredAfterLakh: 0.95,
+  expiredAfterLakh: 0.94,
   /** Our estimate: fee per active shop a month, rupees, paid by the distributor. */
   feePerShop: 150,
 } as const;

@@ -90,5 +90,5 @@ At 130 words a minute, 403 words take about 3:06 with no pauses, so read beats 3
 | ₹50, ₹30, ₹10 or ₹20 | Real prices in the staged sale | `docs/DEMO_SCRIPT.md` act 1 |
 | ten shops; ₹5,018 at risk; 9 = 6 + 3 Horlicks; credit note ₹2,160; "only three" | Synthetic seed | `backend/tests/test_demo_story.py`, DEMO_SCRIPT act 2 |
 | 46 to 0 of 224; 216 of 224 saved right with no tap | Synthetic | `backend/evals/results/REPORT.md`, sale capture (after #96, 14 Dec) |
-| −96% expired stock (₹24.9 lakh to ₹0.95 lakh), 200 shops, 365 days, 6 runs | Synthetic | REPORT.md, calibrated distributor backtest (#92) |
+| −96% expired stock (₹24.9 lakh to ₹0.94 lakh), 200 shops, 365 days, 6 runs | Synthetic | REPORT.md, calibrated distributor backtest (#92) |
 | ₹150 per active shop a month | Our estimate | MARKET.md sections 4 and 8 |

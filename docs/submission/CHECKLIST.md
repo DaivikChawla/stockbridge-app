@@ -42,7 +42,7 @@ The agent finds batches that won't sell in time, refuses to move stock that woul
 
 What is new: the UPI payment as a check on voice billing, one view that joins each shop's sales to the distributor's batches, the refusal rule, and moving stock shop to shop on the van that already runs.
 
-Measured on synthetic data: of 224 test UPI bills, 216 were saved correctly with no tap and none was saved wrong without warning (46 would have been without the UPI check). In a one-year simulation of a distributor with 200 shops, expired stock fell 96% (Rs 24.9 lakh to Rs 0.95 lakh).
+Measured on synthetic data: of 224 test UPI bills, 216 were saved correctly with no tap and none was saved wrong without warning (46 would have been without the UPI check). In a one-year simulation of a distributor with 200 shops, expired stock fell 96% (Rs 24.9 lakh to Rs 0.94 lakh).
 
 Try it: https://stockbridge-three.vercel.app (demo sign-in shown on the login page)
 ```
