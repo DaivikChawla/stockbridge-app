@@ -7,9 +7,10 @@ import { Sequence, useVideoConfig } from "remotion";
 import { CaptionBand } from "./components/captions";
 import { LedgerPage } from "./components/paper";
 import { ChapterRail, TopLabel } from "./components/rail";
-import { dip } from "./components/dip";
+import { dip, matchCut } from "./components/dip";
 import { AbsoluteStart } from "./components/time";
-import { motion } from "./design";
+import { BROWSER, motion, phoneAt } from "./design";
+import { radius } from "./tokens";
 import { voiceSrc } from "./media";
 import { Agent } from "./scenes/Agent";
 import { Close } from "./scenes/Close";
@@ -40,8 +41,14 @@ const Voice: React.FC = () => {
 
 const scenes: Record<BeatId, React.FC> = { hook: Hook, counter: Counter, agent: Agent, van: Van, evals: Evals, close: Close };
 const T = motion.beatTransition;
+/** The counter hands over to the agent with a match cut, 24 frames; every other beat dips through the paper. */
+const MATCH = 24;
+const transitionAfter = (id: BeatId) => (id === "counter" ? MATCH : T);
+const phone = phoneAt(3);
+const presentationAfter = (id: BeatId) =>
+  id === "counter" ? matchCut({ from: phone, to: BROWSER, fromRadius: radius.extraExtraLarge, toRadius: radius.large }) : dip();
 
-// Each beat but the last runs T frames past its end; the transition overlaps those frames with
+// Each beat but the last runs its transition's frames past its end; the transition overlaps those frames with
 // the next beat's first T, so every beat still starts exactly on its time and the total stays 3:00.
 const Beats: React.FC = () => {
   const { fps } = useVideoConfig();
@@ -50,7 +57,7 @@ const Beats: React.FC = () => {
       {beatOrder.flatMap((id, i) => {
         const { start, end } = beats[id];
         const last = i === beatOrder.length - 1;
-        const len = Math.round(end * FPS) - Math.round(start * FPS) + (last ? 0 : T);
+        const len = Math.round(end * FPS) - Math.round(start * FPS) + (last ? 0 : transitionAfter(id));
         const Scene = scenes[id];
         const seq = (
           <TransitionSeries.Sequence key={id} durationInFrames={len} premountFor={fps} name={`Beat ${i + 1}: ${id}`}>
@@ -61,7 +68,7 @@ const Beats: React.FC = () => {
         );
         return last
           ? [seq]
-          : [seq, <TransitionSeries.Transition key={`${id}-fade`} presentation={dip()} timing={linearTiming({ durationInFrames: T, easing: motion.fadeEase })} />];
+          : [seq, <TransitionSeries.Transition key={`${id}-cut`} presentation={presentationAfter(id) as ReturnType<typeof dip>} timing={linearTiming({ durationInFrames: transitionAfter(id), easing: id === "counter" ? undefined : motion.fadeEase })} />];
       })}
     </TransitionSeries>
   );

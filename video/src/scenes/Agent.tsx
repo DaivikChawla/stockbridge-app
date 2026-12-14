@@ -29,7 +29,7 @@ const AgentLedger: React.FC = () => <Ledger title="The agent's run" empty="One c
 
 export const Agent: React.FC = () => (
   <>
-    <Shell kind="browser" rect={BROWSER} from={65} to={93.6} name="Dashboard: run and plan">
+    <Shell kind="browser" rect={BROWSER} from={65} to={93.6} name="Dashboard: run and plan" enter="none">
       <ClipLayer cut={cuts.b3Run} enter="none" />
       <ClipLayer cut={cuts.b3Plan} />
       <ClipLayer cut={cuts.b3Carton} />

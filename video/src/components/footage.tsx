@@ -63,7 +63,7 @@ const Chrome: React.FC<{ kind: FrameKind; rect: Rect; label?: React.ReactNode; c
 };
 
 /** A frame that stays on screen from `from` to `to`; clip layers cross-dissolve inside it. */
-export const Shell: React.FC<{ kind: FrameKind; rect: Rect; from: number; to: number; name?: string; label?: React.ReactNode; delay?: number; children: React.ReactNode }> = ({
+export const Shell: React.FC<{ kind: FrameKind; rect: Rect; from: number; to: number; name?: string; label?: React.ReactNode; delay?: number; enter?: "lift" | "none"; children: React.ReactNode }> = ({
   kind,
   rect,
   from,
@@ -71,9 +71,10 @@ export const Shell: React.FC<{ kind: FrameKind; rect: Rect; from: number; to: nu
   name,
   label,
   delay,
+  enter = "lift",
   children,
 }) => (
-  <At from={from} to={to} name={name ?? `${kind} frame`} enter="lift" delay={delay} style={{ transformOrigin: `${rect.x + rect.w / 2}px ${rect.y + rect.h / 2}px` }}>
+  <At from={from} to={to} name={name ?? `${kind} frame`} enter={enter} delay={delay} style={{ transformOrigin: `${rect.x + rect.w / 2}px ${rect.y + rect.h / 2}px` }}>
     <Chrome kind={kind} rect={rect} label={label}>
       {children}
     </Chrome>
