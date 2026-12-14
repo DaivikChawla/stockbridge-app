@@ -179,7 +179,7 @@
     <string name="manual_ask_pack">%1$d × %2$s: which pack?</string>
     <string name="manual_ask_skip">Leave it out</string>
     <string name="manual_bill">This bill</string>
-    <string name="manual_clear">Clear</string>
+    <string name="manual_clear">Clear bill</string>
     <string name="manual_bill_empty">Tap or say the items.</string>
     <string name="manual_total">Total</string>
     <string name="manual_less">One less %1$s</string>

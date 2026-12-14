@@ -388,12 +388,12 @@ private fun ListenLine(listen: ListenStatus, controls: ListenControls) {
         when (listen) {
             is ListenStatus.Listening, ListenStatus.Starting -> {
                 StockbridgeButton(stringResource(R.string.counter_pause), controls.pause, kind = ButtonKind.Outlined)
-                StockbridgeButton(stringResource(R.string.counter_stop), controls.stop, kind = ButtonKind.Text)
+                StockbridgeButton(stringResource(R.string.counter_stop), controls.stop, kind = ButtonKind.Outlined)
             }
 
             ListenStatus.Paused -> {
                 StockbridgeButton(stringResource(R.string.counter_resume), controls.resume, kind = ButtonKind.Tonal)
-                StockbridgeButton(stringResource(R.string.counter_stop), controls.stop, kind = ButtonKind.Text)
+                StockbridgeButton(stringResource(R.string.counter_stop), controls.stop, kind = ButtonKind.Outlined)
             }
 
             ListenStatus.Off, is ListenStatus.Stopped -> StockbridgeButton(
@@ -813,7 +813,7 @@ private fun HandOffCard(waiting: List<ManualPayment.Late>, nav: CounterNav, acti
                 actions.pickForManual(p.hash)
                 nav.openManual()
             })
-            StockbridgeButton(stringResource(R.string.counter_handoff_drop), { actions.dropHandoff(p.hash) }, kind = ButtonKind.Text)
+            StockbridgeButton(stringResource(R.string.counter_handoff_drop), { actions.dropHandoff(p.hash) }, kind = ButtonKind.Outlined)
         }
     }
 }
@@ -836,7 +836,7 @@ private fun Saved(ui: CounterUi, sale: SaleOut, asked: List<Basket>?, actions: C
         if (cash) RubberStamp(stringResource(R.string.counter_stamp_cash), StampTone.Yes, land = true)
     }
     Text(stringResource(R.string.counter_saved_note), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("saved"))
-    StockbridgeButton(stringResource(R.string.counter_next), actions::nextCustomer, kind = ButtonKind.Text)
+    StockbridgeButton(stringResource(R.string.counter_next), actions::nextCustomer, kind = ButtonKind.Outlined)
 }
 
 @Composable
@@ -880,7 +880,7 @@ private fun Waiting(p: PaymentView, expired: Boolean, actions: CounterActions, n
                 nav.openManual()
             })
         }
-        StockbridgeButton(stringResource(R.string.counter_next), actions::nextCustomer, kind = ButtonKind.Text)
+        StockbridgeButton(stringResource(R.string.counter_next), actions::nextCustomer, kind = ButtonKind.Outlined)
     }
 }
 
@@ -913,7 +913,7 @@ private fun Queued(amount: Long?, cash: Boolean, actions: CounterActions) {
     }
     Text(stringResource(R.string.counter_queued), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
     Text(stringResource(R.string.counter_queued_body), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("queued"))
-    StockbridgeButton(stringResource(R.string.counter_next), actions::nextCustomer, kind = ButtonKind.Text)
+    StockbridgeButton(stringResource(R.string.counter_next), actions::nextCustomer, kind = ButtonKind.Outlined)
 }
 
 // ---------------------------------------------------------------- the shelf

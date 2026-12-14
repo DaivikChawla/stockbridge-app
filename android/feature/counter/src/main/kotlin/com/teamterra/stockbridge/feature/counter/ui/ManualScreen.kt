@@ -458,15 +458,12 @@ private fun Asking(ui: ManualUi, actions: ManualActions) {
 private fun BillLines(ui: ManualUi, actions: ManualActions) {
     val spacing = StockbridgeTheme.spacing
     Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.manual_bill),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f).semantics { heading() }
-            )
-            if (!ui.draft.isEmpty) StockbridgeButton(stringResource(R.string.manual_clear), actions::clear, kind = ButtonKind.Text)
-        }
+        Text(
+            stringResource(R.string.manual_bill),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics { heading() }
+        )
         HorizontalDivider(thickness = LedgerMargin.hairline, color = StockbridgeTheme.colors.ink)
         if (ui.draft.lines.isEmpty()) {
             Text(
@@ -484,6 +481,15 @@ private fun BillLines(ui: ManualUi, actions: ManualActions) {
                 Text(stringResource(R.string.manual_total), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 Text(formatRupees(total), style = MaterialTheme.typography.titleLarge.tabularFigures(), fontWeight = FontWeight.ExtraBold)
             }
+        }
+        // Below the bill, at the thumb's side: a real button, never squeezed beside the heading at 200% font (p48).
+        if (!ui.draft.isEmpty) {
+            StockbridgeButton(
+                stringResource(R.string.manual_clear),
+                actions::clear,
+                kind = ButtonKind.Outlined,
+                modifier = Modifier.align(Alignment.End).testTag("clear-bill")
+            )
         }
     }
 }
@@ -744,7 +750,7 @@ private fun CashConfirm(ui: ManualUi, actions: ManualActions) {
                 modifier = Modifier.fillMaxWidth().testTag("khata-save")
             )
         }
-        StockbridgeButton(stringResource(R.string.cash_change), actions::backToItems, kind = ButtonKind.Text)
+        StockbridgeButton(stringResource(R.string.cash_change), actions::backToItems, kind = ButtonKind.Outlined)
         Text(stringResource(R.string.cash_note), style = MaterialTheme.typography.bodySmall, color = StockbridgeTheme.colors.inkSoft)
     }
 }
