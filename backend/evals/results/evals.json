@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-13T19:32:14+00:00",
-  "git_sha": "5118af1",
+  "generated_at": "2026-12-14T00:05:28+00:00",
+  "git_sha": "3ca4c73",
   "sources": {
     "synthetic": "synthetic simulation",
     "team_script_text": "team-written script text, no speech",
@@ -120,63 +120,71 @@
     {
       "id": "backtest",
       "status": "measured",
-      "label": "synthetic 40-shop route, 90 days, 5 seeds",
+      "label": "synthetic distributor: 200 shops on 6 routes, 365 days, 6 seeds; per year, at cost; expiry leaves out the made-up opening stock unless it says so",
       "metrics": [
         {
           "key": "expired_value_baseline",
-          "label": "Expired stock, no agent",
-          "value": 3247,
+          "label": "Expired stock a year, no agent",
+          "value": 2488353,
           "unit": "INR",
           "source": "synthetic",
-          "n": 5
+          "n": 6
         },
         {
           "key": "expired_value_agent",
-          "label": "Expired stock, Stockbridge",
-          "value": 116,
+          "label": "Expired stock a year, with Stockbridge",
+          "value": 93709,
           "unit": "INR",
           "source": "synthetic",
-          "n": 5
+          "n": 6
         },
         {
           "key": "expired_value_change",
           "label": "Change in expired stock",
-          "value": -96.4,
+          "value": -96.2,
           "unit": "percent",
           "source": "synthetic",
-          "n": 5
+          "n": 6
+        },
+        {
+          "key": "expired_value_change_with_opening",
+          "label": "Change in expired stock, counting the made-up opening stock",
+          "value": -93.9,
+          "unit": "percent",
+          "source": "synthetic",
+          "n": 6
+        },
+        {
+          "key": "net_saved",
+          "label": "Saved a year by shops and distributor, after clearance discounts",
+          "value": 2223852,
+          "unit": "INR",
+          "source": "synthetic",
+          "n": 6
+        },
+        {
+          "key": "fee",
+          "label": "Stockbridge fee a year (200 shops at ₹150 a month)",
+          "value": 360000,
+          "unit": "INR",
+          "source": "synthetic",
+          "n": 6
         },
         {
           "key": "stockout_days_change",
           "label": "Change in stock-out days",
-          "value": -7.8,
+          "value": -17.1,
           "unit": "percent",
           "source": "synthetic",
-          "n": 5
-        },
-        {
-          "key": "lost_sales_change",
-          "label": "Change in sales lost to stock-outs",
-          "value": -4.6,
-          "unit": "percent",
-          "source": "synthetic",
-          "n": 5
-        },
-        {
-          "key": "units_moved",
-          "label": "Units moved between shops",
-          "value": 503,
-          "unit": "units",
-          "source": "synthetic",
-          "n": 5
+          "n": 6
         },
         {
           "key": "owner_requests_per_shop_week",
-          "label": "Owner requests per shop per calendar week",
-          "value": 0.48,
+          "label": "Owner requests per shop per week",
+          "value": 19.68,
           "unit": "requests",
           "source": "synthetic",
-          "n": 5
+          "n": 6
         }
       ]
     }

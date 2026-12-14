@@ -16,7 +16,7 @@ It runs the synthetic capture eval (rule parser, and the LLM parser when `NVIDIA
 the clip-script text, the speech eval on the team clips (when `SPEECH_CLIPS_DIR` is set), and the backtest
 (40 shops, 90 days, 5 seeds). About a minute without new model calls.
 
-## The calibrated distributor backtest (about 75 minutes with 8 jobs)
+## The calibrated distributor backtest (about 65 minutes with 8 jobs)
 
 Not part of the one command. It runs a 200-shop distributor (six routes of 33-34 shops) for a year, in a world whose
 inputs were set so that, without the agent, expired stock is about 2% of sales (an industry estimate; see

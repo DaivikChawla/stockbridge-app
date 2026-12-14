@@ -215,3 +215,18 @@ def test_percentile_nearest_rank():
     assert percentile([], 50) is None
     assert percentile([1, 2, 3, 4], 50) == 2
     assert percentile([1, 2, 3, 4], 95) == 4
+
+
+def test_dashboard_shows_the_calibrated_distributor_year():
+    cal = json.loads((RESULTS / "backtest_calibrated.json").read_text())
+    res = {"capture_rules": eval_capture.run(30, 7, "rules"), "capture_combined": None,
+           "backtest": json.loads((RESULTS / "backtest.json").read_text()), "backtest_calibrated": cal,
+           "script_text": eval_speech.script_text_eval(), "speech": eval_speech.pending()}
+    data = report.dashboard_json(res, {"generated_at": "x", "git_sha": "x"})
+    bt = [s for s in data["sections"] if s["id"] == "backtest"]
+    assert len(bt) == 1 and "200 shops" in bt[0]["label"]  # the 40-shop route is no longer on the page
+    m = {x["key"]: x for x in bt[0]["metrics"]}
+    y = cal["summary"]["distributor_year"]
+    assert m["expired_value_baseline"]["value"] == y["expired_value_baseline_ex_opening"]
+    assert m["expired_value_change"]["value"] == y["expired_cut_pct_ex_opening"]
+    assert all(x["source"] == "synthetic" and x["n"] == cal["seeds"] for x in bt[0]["metrics"])
