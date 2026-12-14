@@ -174,13 +174,13 @@ run alone and before the agent ran, so that expired stock is about 1.5-3% of sal
 
 | Per distributor per year, mean of 6 seeds | No agent | Stockbridge |
 |---|---|---|
-| Stock expired on shelves, leaving out the made-up opening stock (₹ at cost) | ₹24.9 lakh | **₹0.95 lakh, −96%** |
+| Stock expired on shelves, leaving out the made-up opening stock (₹ at cost) | ₹24.9 lakh | **₹0.94 lakh, −96%** |
 | Stock expired on shelves, counting the made-up opening stock too | ₹32.5 lakh | ₹2.0 lakh, −94% |
 | Net saved, shops and distributor together, after clearance discounts and before handling costs, leaving out the opening stock | | ₹22.2 lakh, 6.2x the ₹3.6 lakh yearly fee |
-| Stock-outs (shop-item-days with unmet demand) | 20,940 | 17,324 (−17%) |
+| Stock-outs (shop-item-days with unmet demand) | 20,940 | 17,349 (−17%) |
 
 Synthetic simulation; how moves, owners and costs are modelled is in `backend/evals/results/REPORT.md`. It runs on its
-own (about 75 minutes on a laptop with 8 jobs): `uv run python -m evals.backtest --world calibrated --shops 200 --days 365 --seeds 6 --jobs 8`.
+own (about 65 minutes on a laptop with 8 jobs): `uv run python -m evals.backtest --world calibrated --shops 200 --days 365 --seeds 6 --jobs 8`.
 
 ### Agent backtest: 40-shop route, 90 days, 5 seeds (synthetic simulation)
 

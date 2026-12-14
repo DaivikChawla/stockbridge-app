@@ -16,6 +16,19 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-14 05:45 · p39 A holder's yes counted once; calibrated backtest re-run; /evals shows the 200-shop year · Daivik's Mac (Claude Code, runner)
+**Branch / PR:** p39-agent-yes-evals · #104
+**Done:**
+- `backend/agent/agent.py`: a give carried from memory (`Request.carried`) no longer adds to the holder's yes; a re-plan caps each agreed lot at the yes left and drops a used-up one (as `service.plan_input`); `cycle_start` keeps a yes inside its own cycle (the prototype re-runs one agent). Tests: `test_agent.py` (two fail on the old code), Postgres `test_agent_cycle.py::test_a_holders_yes_is_spent_once_across_replans`. The live service had no double count (a carried give has no answer row).
+- Re-ran calibrated (200 x 365 x 6), conservative (3 seeds) and legacy backtests; REPORT.md, README tables, evals.json rebuilt. Baseline rows identical. Headline: −96.2% and ₹24.9 lakh unchanged, ₹0.95 lakh -> ₹0.94 lakh (₹94,764 -> ₹93,709), stock-outs −17.3% -> −17.1%, fee 6.18x and ₹22.2 lakh unchanged; with opening stock −93.9%, ₹28.8 lakh, 8.01x unchanged; requests 19.98 -> 19.68 and moves 9.6 -> 9.48 per shop-week. Legacy 40-shop numbers identical.
+- /evals: the backtest section and headline bars are the 200-shop distributor year (without the made-up opening stock), Synthetic, N = 6; the 40-shop route stays in REPORT.md only. Screens `docs/screens/p39/`.
+**Not done / next step:** deck and video say ₹0.95 lakh; W changes it to ₹0.94 lakh (or keeps "under ₹1 lakh"). Live follow-ups from the plan review: a carried yes is keyed by lot only (a mode or van-day change within a cycle should ask again), and `discrepancy` moves are not debited from the yes.
+**Decisions:** none new (no API change; evals.json shape unchanged).
+**Gates:** backend ruff ✓, pytest 582 passed (local throwaway pgserver Postgres) · web lint, typecheck, test (61), build ✓; Playwright p29 evals test ✓ (local API on pgserver) · android not touched · reviewed by codex ✓ (plan; diff review out of quota, reviewer subagent instead), gemini ✗ (headless permission refusal)
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-12-14 02:50 · p33p Public copy prep (dry run, nothing published) · Daivik's Mac (Claude Code, runner)
 **Branch / PR:** p33p-public-prep · #101
 **Done:**

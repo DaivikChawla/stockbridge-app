@@ -12,6 +12,7 @@ from app.db import sessionmaker
 from app.models.base import utcnow
 from app.models.tables import (
     AgentCycle,
+    Answer,
     AuditEvent,
     Document,
     Event,
@@ -285,3 +286,33 @@ async def test_approved_stock_is_not_at_risk_again(seeded, client, login):
     assert {lt["item_id"] for lt in lots if lt["risk"]} == {"bread_400"}
     again = await h.start(client, login)
     assert await h.pending(again) == []
+
+
+async def test_a_holders_yes_is_spent_once_across_replans(seeded, client, login):
+    """Codex review 4 of #92 (the in-memory agent counted a carried yes twice). In the service a carried give has
+    no answer row, so it never adds to the holder's yes; per lot, approved units never exceed what the holder said."""
+    cid = await h.start(client, login)
+    first_take: dict = {}
+
+    def decide(r) -> int:
+        if r.kind == "give":
+            return r.qty
+        if first_take.setdefault(r.lot_id, r.id) == r.id:
+            return 1  # the first receiver takes only 1, so the agent re-plans around the rest
+        return 0
+
+    await h.answer_all(client, login, cid, decide)
+    allr = await h.requests_of(cid)
+    async with sessionmaker()() as s:
+        answers = {a.request_id: a.accepted_qty for a in (await s.exec(select(Answer).where(
+            col(Answer.request_id).in_([r.id for r in allr])))).all()}
+        moves = (await s.exec(select(Move).join(Proposal, Proposal.id == Move.proposal_id)
+                              .where(Proposal.cycle_id == cid))).all()
+    gives = [r for r in allr if r.kind == "give"]
+    carried = [r for r in gives if r.status == "accepted" and r.id not in answers]
+    assert carried, "a re-plan should reuse an earlier yes at least once"
+    assert (await h.cycle(cid)).status == "done"
+    for lot in {r.lot_id for r in gives}:
+        said = sum(answers.get(r.id, 0) for r in gives if r.lot_id == lot)
+        approved = sum(m.approved_qty for m in moves if m.lot_id == lot)
+        assert approved <= said, (lot, approved, said)
