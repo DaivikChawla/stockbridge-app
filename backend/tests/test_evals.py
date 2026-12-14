@@ -230,3 +230,19 @@ def test_dashboard_shows_the_calibrated_distributor_year():
     assert m["expired_value_baseline"]["value"] == y["expired_value_baseline_ex_opening"]
     assert m["expired_value_change"]["value"] == y["expired_cut_pct_ex_opening"]
     assert all(x["source"] == "synthetic" and x["n"] == cal["seeds"] for x in bt[0]["metrics"])
+
+
+def test_committed_evals_json_carries_the_decks_counter_numbers():
+    """The Results page reads evals.json; its capture figures are the saved result file's, rules + LLM parser first
+    (what the deck quotes: 216 of 224 with no tap, 0 wrong without warning, 46 wrong without the checksum)."""
+    data = json.loads((RESULTS / "evals.json").read_text())
+    cl = json.loads((RESULTS / "capture_combined.json").read_text())
+    cap = next(s for s in data["sections"] if s["id"] == "capture")
+    m = {x["key"]: x for x in cap["metrics"]}
+    assert cap["metrics"][0]["key"] == "capture_saved_no_tap_combined"
+    assert (m["capture_saved_no_tap_combined"]["value"], m["capture_saved_no_tap_combined"]["n"]) == (
+        cl["auto_saved_correct"], cl["upi_sales"])
+    assert m["capture_silent_wrong_combined"]["value"] == cl["saved_silently_wrong"]
+    assert m["capture_wrong_no_checksum_combined"]["value"] == cl["baseline_no_checksum_wrong_bills_upi"]
+    bt = next(s for s in data["sections"] if s["id"] == "backtest")
+    assert "365 days" in bt["label"] and "200 shops" in bt["label"]

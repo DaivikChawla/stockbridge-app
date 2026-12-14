@@ -785,8 +785,9 @@ async def resolve_lot(ctx: Ctx, cycle: AgentCycle, prop: Proposal, lot_id: uuid.
                         message_key=t.message_key, message_params=params, lot_version=t.lot_version,
                         expires_at=t.expires_at, status="pending")
         s.add(again)
+        more = " more" if params.get("already_agreed") else ""  # on top of a yes carried from an earlier round
         await ask(ctx, cycle, again, await ctx.shop_name(t.shop_id),
-                  f"The giving shop can spare only {again.qty} × {params.get('item')}. Still want {again.qty}?",
+                  f"The giving shop can spare only {again.qty}{more} × {params.get('item')}. Still want {again.qty}{more}?",
                   await active_memory(s, [t.shop_id], ctx.now), prop.round)
     if short:
         return
