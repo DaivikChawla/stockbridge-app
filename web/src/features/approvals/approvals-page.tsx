@@ -137,7 +137,7 @@ function Row({
     <tr className="border-b border-rule align-middle last:border-b-0">
       <td className="px-5 py-4 text-title-medium text-on-surface">{shop}</td>
       <td className="px-3 py-4 text-body-large text-on-surface tabular-figures">
-        {r.kind === "give" ? t("give", { qty: r.qty, item }) : t("take", { qty: r.qty, item })}
+        <Asked r={r} item={item} />
       </td>
       <td className="px-3 py-4">
         {r.asked ? (
@@ -181,6 +181,19 @@ function Row({
   );
 }
 
+/** What the shop was asked. A take for more names the part already agreed, which was not asked again (p49). */
+function Asked({ r, item }: { r: ApprovalRow; item: string }) {
+  const t = useTranslations("approvals");
+  if (r.kind === "give") return <>{t("give", { qty: r.qty, item })}</>;
+  if (!r.alreadyAgreed) return <>{t("take", { qty: r.qty, item })}</>;
+  return (
+    <span className="flex flex-col">
+      {t("takeMore", { qty: r.qty, item })}
+      <span className="text-body-small text-on-surface-variant">{t("alreadyAgreed", { qty: r.alreadyAgreed })}</span>
+    </span>
+  );
+}
+
 /** Phones: one stacked entry per question, so the answer stamp is never off screen. */
 function PhoneList({
   rounds,
@@ -211,7 +224,7 @@ function PhoneList({
                   <div className="min-w-0 flex-1">
                     <p className="text-title-medium text-on-surface">{shopName(r.shopId)}</p>
                     <p className="text-body-medium text-on-surface tabular-figures">
-                      {r.kind === "give" ? t("give", { qty: r.qty, item: itemOf(r) }) : t("take", { qty: r.qty, item: itemOf(r) })}
+                      <Asked r={r} item={itemOf(r)} />
                     </p>
                     <p className="flex flex-wrap items-center gap-x-1 text-body-small text-on-surface-variant tabular-figures">
                       {r.asked

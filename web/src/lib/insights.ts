@@ -102,6 +102,22 @@ export function metricParts(m: EvalMetric, locale: "en" | "hi" = "en"): { value:
   }
 }
 
+/**
+ * Rupees in lakh the way the deck quotes them: one decimal from ₹10 lakh up, two below ("₹24.9 lakh", "₹0.94 lakh").
+ * Rounded from the same committed value the exact figure shows, never typed by hand.
+ */
+export function lakh(rupees: number, locale: "en" | "hi" = "en"): string {
+  const l = rupees / 100_000;
+  const digits = l >= 10 ? 1 : 2;
+  return `₹${new Intl.NumberFormat(`${locale}-IN-u-nu-latn`, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(l)}`;
+}
+
+/** A percentage rounded to a whole number as the deck quotes it, with a true minus sign ("−96%"). */
+export function wholePercent(v: number): string {
+  const r = Math.round(v);
+  return `${r < 0 ? "−" : r > 0 ? "+" : ""}${Math.abs(r)}%`;
+}
+
 export function metricByKey(evals: EvalsOut | undefined, key: string): EvalMetric | undefined {
   for (const s of evals?.sections ?? []) for (const m of s.metrics) if (m.key === key) return m;
   return undefined;

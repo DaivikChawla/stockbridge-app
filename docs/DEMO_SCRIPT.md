@@ -54,7 +54,7 @@ Three acts. Times are cumulative. The whole script proves **A7**: the agent acts
 | 2:10 | Parv answers every round-2 offer on the laptop's **Answer for owners** sheet (Simulated, said out loud): New Hira Yes to 3 more Horlicks, Raghavendra Yes to 4 Bournvita, nothing left pending (or New Hira taps **Approve** on a fourth phone) | "New Hira says yes, so nothing moves without the receiver's yes either." | Commit: draft credit note + fresh invoices in the Documents tab | A6, A3 |
 | 2:22 | Phone 3 (Amogh) | Daivik: "The route goes to the driver, and it changes live." | Delivery app: stop list re-orders; New Hira drop highlighted | T1, A3, C-5 |
 | 2:35 | Amogh at stop 1 (Sri Sai): ticks the batch and counts each Horlicks line, 3, 3 and 3 (9 in all, one line per move after the re-plan); Daivik taps **Confirm** on the S24 | "Count on the driver's phone, tap from the owner." | Dashboard twin: Sri Sai's Horlicks lot drops; trace "picked up" | T3, T1, C-5 |
-| 2:48 | Daivik | "In a separate 90-day simulation of a 40-shop route, it cut expired stock by 96% (synthetic backtest). Our proposed pricing: the distributor pays per active shop; shops use it free. Stockbridge." | Impact line on the dashboard, **Synthetic** label | T2, E3, C-7 |
+| 2:48 | Daivik | "In a separate simulation of a 200-shop distributor over a full year, it cut expired stock by 96% (synthetic backtest). Our proposed pricing: the distributor pays per active shop; shops use it free. Stockbridge." | Impact line on the dashboard, **Synthetic** label | T2, E3, C-7 |
 | 3:00 | — | end | — | — |
 
 **When to record:** use a plain reset (today). Offers close at the start of the van day, so don't run act 2 in the last hour before a Tuesday or a Thursday.

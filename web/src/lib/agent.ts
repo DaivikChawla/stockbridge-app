@@ -284,6 +284,8 @@ export type ApprovalRow = {
   kind: "give" | "take";
   item: string | null;
   qty: number;
+  /** A take for more: units this shop already agreed to take of the item earlier in the run (not asked again). */
+  alreadyAgreed: number;
   stamp: Stamp;
   askedAt: string;
   answeredAt: string | null;
@@ -307,7 +309,7 @@ export function approvalRows(cycle: AgentCycleDetail): ApprovalRow[] {
     .map((r) => {
       const ls = lines.get(r.id) ?? [];
       const asked = wasAsked(cycle, r, ls);
-      const item = (r.message_params as { item?: unknown }).item;
+      const { item, already_agreed: already } = r.message_params as { item?: unknown; already_agreed?: unknown };
       const reminders = ls.filter((t) => t.step === "remind").length;
       return {
         id: r.id,
@@ -316,6 +318,7 @@ export function approvalRows(cycle: AgentCycleDetail): ApprovalRow[] {
         kind: r.kind,
         item: typeof item === "string" ? item : null,
         qty: r.qty,
+        alreadyAgreed: r.kind === "take" && typeof already === "number" && already > 0 ? already : 0,
         stamp: stampFor(r, { asked }),
         askedAt: r.created_at,
         answeredAt: r.answered_at ?? null,
