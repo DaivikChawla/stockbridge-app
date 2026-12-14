@@ -45,39 +45,10 @@ export const font = {
 export const radius = tokens.shape.corner;
 export const space = tokens.spacing;
 
-// Web springs as Remotion spring configs: damping = 2 x dampingRatio x sqrt(stiffness), mass 1.
-const toSpring = (s: { dampingRatio: number; stiffness: number }) => ({
-  mass: 1,
-  stiffness: s.stiffness,
-  damping: 2 * s.dampingRatio * Math.sqrt(s.stiffness),
-});
-export const springs = {
-  spatialDefault: toSpring(tokens.motion.expressive.spatialDefault),
-  spatialFast: toSpring(tokens.motion.expressive.spatialFast),
-  spatialSlow: toSpring(tokens.motion.standard.spatialSlow),
-  effects: toSpring(tokens.motion.standard.effectsDefault),
-} as const;
-
-// Video layout (px at 1920 x 1080). Key text stays inside the safe area.
-export const layout = {
-  width: 1920,
-  height: 1080,
-  marginRule: 120, // the red ledger margin, as in the deck
-  left: 168,
-  right: 120,
-  top: 100,
-  ledgerStep: 60,
-  stageBottom: 860, // frames stay above this line; captions live below it
-} as const;
-
-// Video type scale (px). Minimums follow the Remotion layout guide for 1080p.
-export const size = {
-  caption: 50,
-  body: 44,
-  callout: 46,
-  title: 84,
-  number: 150,
-  hand: 56,
-  tag: 30,
-  source: 28,
-} as const;
+/** A token colour at an opacity, for the caption band over footage. */
+export const withAlpha = (colour: string, alpha: number): string => {
+  const h = colour.replace("#", "");
+  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h.slice(0, 6);
+  const [r, g, b] = [0, 2, 4].map((o) => parseInt(full.slice(o, o + 2), 16));
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+};

@@ -54,7 +54,9 @@ b4Count: { clip: "F08", from: 132, to: 140, trim: 23, ... },
 - `trim`: the second of the raw clip that plays at `from`. Work it out from one moment you can see: `trim = (its time in the raw clip) - (its time in the video - from)`. Example: "Saved ₹50" is at 0:47 in your F02 recording and should show at 0:41 in the video; F02's beat 2 use starts at 0:20 (`from: 20`), so `trim = 47 - (41 - 20) = 26`.
 - Check it in Studio, then render.
 
-**The counter is one knob per beat.** F02 (the S24 screen recording of the sale) is used twice: a few seconds under beat 1 and 45 s in one piece for beat 2. Set `F02_TRIM.b1` and `F02_TRIM.b2` at the top of the cuts in `timeline.ts`; nothing else. For beat 2, line up "Saved ₹50" at 0:41 (the shade is then down from about 0:36). If the customer's lines land elsewhere, move `counterSoundFull` (when F02's sound is full) and the two customer subtitle rows with them. Beat 6 has no clip: it shows a team title card.
+**The counter is one knob.** F02 (the S24 screen recording of the sale) plays 45 s in one piece for beat 2. Set `F02_TRIM.b2` at the top of the cuts in `timeline.ts`; nothing else. For beat 2, line up "Saved ₹50" at 0:41 (the shade is then down from about 0:36). If the customer's lines land elsewhere, move `counterSoundFull` (when F02's sound is full) and the two customer subtitle rows with them. Beat 6 has no clip: it shows a team title card.
+
+**Focus pushes.** Each cut can list `focus` entries: the box of a UI element the narration names (fractions of the clip's picture) and when to push in on it. The camera eases in, a red outline draws round the box, and both let go when the narration moves on. If a new take moves the element, re-measure the box on a frame extracted at the cut's clip time.
 
 `pnpm sync` checks each clip: a video stream and enough length for its latest trim plus its slot. `pnpm render:final` stops on either. It also notes when F02 has no sound (allowed: the take may be recorded with Sound: None if the app can't hear while the recorder uses the mic; the customer's lines then show as subtitles only).
 

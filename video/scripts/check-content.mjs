@@ -43,6 +43,29 @@ for (const c of captions) {
   if (c.text.includes("\u2014")) problems.push(`caption has an em dash: "${c.text}"`);
   if (c.endMs <= c.startMs) problems.push(`caption has no time: "${c.text}"`);
 }
+// Pace: no narrator row faster than 150 words a minute (a number such as 224 is one word), and
+// rows never overlap. The table is printed so the script's pace can be read at a glance.
+const MAX_WPM = 150;
+const words = (t) => t.split(/\s+/).filter(Boolean).length;
+const { beats, beatOrder } = await import(path.join(src, "timeline.ts"));
+const pace = [];
+for (const [i, row] of voiceRows.entries()) {
+  const wpm = (words(row.text) * 60) / (row.end - row.start);
+  if (row.kind === "voice" && wpm > MAX_WPM + 0.5) problems.push(`timeline.ts: ${row.start}s row runs at ${wpm.toFixed(0)} words a minute (max ${MAX_WPM}): "${row.text.slice(0, 50)}..."`);
+  const next = voiceRows[i + 1];
+  if (next && next.start < row.end) problems.push(`timeline.ts: rows at ${row.start}s and ${next.start}s overlap`);
+}
+for (const id of beatOrder) {
+  const { start, end } = beats[id];
+  const inBeat = voiceRows.filter((r) => r.start >= start && r.start < end && r.kind === "voice");
+  const w = inBeat.reduce((sum, r) => sum + words(r.text), 0);
+  const spoken = inBeat.reduce((sum, r) => sum + (r.end - r.start), 0);
+  const wpm = (w * 60) / (end - start);
+  pace.push(`${id.padEnd(8)} ${String(w).padStart(3)} words in ${end - start} s: ${wpm.toFixed(0)} wpm over the beat, ${((w * 60) / spoken).toFixed(0)} wpm while speaking`);
+  if (wpm > MAX_WPM) problems.push(`beat ${id} runs at ${wpm.toFixed(0)} words a minute (max ${MAX_WPM})`);
+}
+if (process.env.PACE || process.argv.includes("--pace")) console.log(pace.join("\n"));
+
 if (warnings.length) console.warn(`warning:\n  ${warnings.join("\n  ")}`);
 const rows = voiceRows;
 

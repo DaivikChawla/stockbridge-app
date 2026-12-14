@@ -1,45 +1,44 @@
-// 1:55 to 2:25. Beat 4, drafts for the accountant and the van's route changing live.
+// 1:55 to 2:25. Beat 4, drafts for the accountant and the van's route.
 import React from "react";
-import { FootageSlot, phoneRect } from "../components/footage";
+import { ClipLayer, Shell } from "../components/footage";
 import { Callout } from "../components/paper";
 import { At } from "../components/time";
+import { BROWSER, grid, motion, phoneAt, SIDE } from "../design";
 import { cuts } from "../timeline";
-import { layout } from "../tokens";
 
-const browser = { x: layout.left, y: 100, w: 1180, h: 740 };
-const phone = phoneRect(560, 96, 750);
-const side = { x: 980, w: 760 };
+const phone = phoneAt(3);
+const side = { x: grid.x(6), maxW: grid.span(5) };
+const Y = 360;
+const SIDE_Y = grid.stageTop + 52;
 
 export const Van: React.FC = () => (
   <>
-    <FootageSlot cut={cuts.b4Docs} rect={browser} fade={0} />
-    <At from={115.6} to={123} name="Drafts">
-      <Callout x={1380} y={140} w={420}>
-        Drafts for the accountant
-      </Callout>
+    <Shell kind="browser" rect={BROWSER} from={115} to={123.2} name="Dashboard: documents">
+      <ClipLayer cut={cuts.b4Docs} enter="none" />
+    </Shell>
+    <At from={115.8} to={123} name="Drafts">
+      <Callout x={SIDE.x} y={SIDE_Y} w={SIDE.w} title="Drafts for the accountant" body="Credit note and invoices. Nothing is posted by itself." />
     </At>
-    <FootageSlot cut={cuts.b4Route} rect={phone} fade={0} />
-    <At from={123.6} to={132} name="Route changed">
-      <Callout x={side.x} y={200} w={side.w}>
-        Route changed: what changed is spelled out
-      </Callout>
+
+    <Shell kind="phone" rect={phone} from={123.2} to={140.2} name="Delivery app" delay={motion.exitFrames}>
+      <ClipLayer cut={cuts.b4Route} enter="none" />
+      <ClipLayer cut={cuts.b4Count} />
+    </Shell>
+    <At from={124.0} to={131.8} name="Route">
+      <Callout x={side.x} y={Y} maxW={side.maxW} kicker="Delivery app" title="The pick-up joins today's route" body="Same van, same visit." />
     </At>
-    <FootageSlot cut={cuts.b4Count} rect={phone} fade={0} />
-    <At from={132.5} to={140} name="Driver counts">
-      <Callout x={side.x} y={200} w={side.w}>
-        Driver counts 3, 3, 3
-      </Callout>
+    <At from={132.6} to={140.0} name="Counted" delay={motion.exitFrames}>
+      <Callout x={side.x} y={Y} maxW={side.maxW} kicker="Stop 1" title="Driver counts: 3 of 3 agreed" />
     </At>
-    <At from={136.5} to={140} name="Owner confirms">
-      <Callout x={side.x} y={360} w={side.w}>
-        Owner confirms
-      </Callout>
+    <At from={136.6} to={140.0} name="Owner confirms" delay={motion.stagger}>
+      <Callout x={side.x} y={Y + 170} maxW={side.maxW} title="The owner confirms on their phone" />
     </At>
-    <FootageSlot cut={cuts.b4Twin} rect={browser} />
-    <At from={140.5} to={145} name="Picked up">
-      <Callout x={1380} y={140} w={420}>
-        Picked up
-      </Callout>
+
+    <Shell kind="browser" rect={BROWSER} from={140.2} to={145.5} name="Dashboard: stock by shop" delay={motion.exitFrames}>
+      <ClipLayer cut={cuts.b4Twin} enter="none" />
+    </Shell>
+    <At from={140.9} to={145.5} name="Live stock view">
+      <Callout x={SIDE.x} y={SIDE_Y} w={SIDE.w} title="Live stock view" body="Every shop's stock by batch and expiry. Only the distributor sees it." />
     </At>
   </>
 );

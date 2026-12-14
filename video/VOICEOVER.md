@@ -1,12 +1,12 @@
 # VOICEOVER: the 3-minute prototype video
 
 **Status:** script v2, 14 Dec 2026 (task p47). v2 rewrites beat 1 as a hook plus the product loop, slows beat 3 from about 160 to about 133 words a minute and makes it match the recorded dashboard (New Hira says no; two more shops take the stock), and trims rows in beats 2, 5 and 6 that ran faster than 150 words a minute. The customer's two lines and the counter timing are unchanged, so the F02 take (FOOTAGE.md) still fits. History: v1 12 Dec (33a), 14 Dec (42, 45).
-**Length:** 3:00 (our own cap; no official limit was found). 338 narrated words plus the customer's 13.
+**Length:** 3:00 (our own cap; no official limit was found). 334 narrated words plus the customer's 13.
 **Voice:** one team member, calm and plain. Aim for about 135 words a minute; no line is written faster than 150. Leave the pauses marked below: the customer speaks in them.
 **Clips:** the IDs (F02, F04 to F09) are in `video/FOOTAGE.md`. The counter is one S24 screen recording with the mic on (F02).
 
 ## How to record
-- One WAV per beat, named `beat1.wav` to `beat6.wav`, in `video/public/voice/`. Each file starts at the beat's start time below (beat 1 at 0:00.4). Or one file for the whole video, `voiceover.wav`, starting at 0:00.
+- One WAV per beat, named `beat1.wav` to `beat6.wav`, in `video/public/voice/`. Each file starts at the beat's start time below (beat 1 at 0:01.9, after the title card). Or one file for the whole video, `voiceover.wav`, starting at 0:00.
 - Read each line in its window. The window's end is a limit, not a target: finishing a little early is fine.
 - `pnpm -C video check -- --pace` prints the words a minute of every beat.
 
@@ -20,16 +20,17 @@
 
 ## Final script for recording
 
-### Beat 1 · The hook and the loop · 0:00 to 0:20 · 45 words, about 19 s of speech
+### Beat 1 · The hook and the loop · 0:00 to 0:20 · 42 words, about 17 s of speech
 | Window | Say |
 |---|---|
-| 0:00.4 to 0:05.0 | On one shelf, stock expires. A kilometre away, it runs out. |
-| 0:05.2 to 0:06.9 | Nobody sees both shelves. |
-| 0:07.1 to 0:08.0 | Stockbridge does. |
-| 0:08.2 to 0:11.9 | A phone at the counter turns sales into bills. |
-| 0:12.1 to 0:19.8 | An AI agent moves expiring stock to a shop that will sell it, on the van that already visits. |
+| 0:00 to 0:01.8 | **Silence:** the title card (logo and the one-line promise). |
+| 0:01.9 to 0:06.4 | On one shelf, stock expires. A kilometre away, it runs out. |
+| 0:06.6 to 0:08.2 | Nobody sees both shelves. |
+| 0:08.4 to 0:09.2 | Stockbridge does. |
+| 0:09.4 to 0:13.1 | A phone at the counter turns sales into bills. |
+| 0:13.3 to 0:19.9 | An AI agent sends expiring stock to a shop that sells it, on the van's route. |
 
-**On screen:** two shelf cards, Horlicks expiring on one and sold out on the other, a kilometre apart; "~₹5 crore of expired and damaged stock uncollected in Kerala, April 2026" with its source. Then the loop, one node per phrase: counter sale, stock updates itself, the agent finds stock that will expire, it moves to a shop that sells it, the van that already visits carries it.
+**On screen:** the dark title card for the first 2 seconds, then two shelf cards, Horlicks expiring on one and sold out on the other, a kilometre apart; "~₹5 crore of expired and damaged stock uncollected in Kerala, April 2026" with its source. Then the loop, one node per phrase: counter sale, stock updates itself, the agent finds stock that will expire, it moves to a shop that sells it, the van that already visits carries it.
 
 ### Beat 2 · The sale at the counter · 0:20 to 1:05 · 65 words of narration, 13 of the customer
 | Window | Say |
@@ -92,13 +93,13 @@ Counted from the voice rows in `video/src/timeline.ts` (a number such as 224 cou
 
 | Beat | Time | Words | Words a minute over the beat |
 |---|---|---|---|
-| 1 Hook | 0:20 | 45 | 135 |
+| 1 Hook | 0:20 | 42 | 126 |
 | 2 Counter | 0:45 | 65 + 13 (customer) | 87 (plus the customer) |
 | 3 Agent | 0:50 | 111 | 133 |
 | 4 Van | 0:30 | 46 | 92 |
 | 5 Evals | 0:20 | 41 | 123 |
 | 6 Close | 0:15 | 30 | 120 |
-| **Total** | **3:00** | **338 + 13 = 351** | |
+| **Total** | **3:00** | **334 + 13 = 347** | |
 
 ## Every number in the voice-over or on screen, and its source
 | Number | Label | Source |

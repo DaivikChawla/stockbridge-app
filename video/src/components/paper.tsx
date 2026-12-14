@@ -1,50 +1,53 @@
-// The paper-world objects of design v2, sized for a 1080p video: the ledger page, label tags,
-// callout chits, the agent's red hand, the rubber stamp, counting numbers and the red-pen circle.
+// The paper-world objects of design v2, sized for a 1080p video: the ledger page, labels,
+// callout cards, the agent's red hand, the rubber stamp, counting numbers and the highlight.
 import React from "react";
-import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { carbonSheet, font, layout, paper, radius, size, space, springs } from "../tokens";
+import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { colour, grid, highlight, leading, motion, tracking, type } from "../design";
+import { font, radius, space } from "../tokens";
+import { useFramesSince } from "./time";
 
 type Sheet = "paper" | "carbon";
 
-/** The ledger page: paper ground, blue rules every 60 px, one red margin rule. */
+/** The ledger page: paper ground, blue rules every 60 px, one red margin rule outside the safe area. */
 export const LedgerPage: React.FC<{ sheet?: Sheet; children?: React.ReactNode }> = ({ sheet = "paper", children }) => {
-  const c = sheet === "paper" ? paper : carbonSheet;
-  const lines = Math.ceil(layout.height / layout.ledgerStep);
+  const c = sheet === "paper" ? { ground: colour.ground, rule: colour.rule, accent: colour.accent, ink: colour.ink } : { ground: colour.dark.paper, rule: colour.dark.rule, accent: colour.dark.munim, ink: colour.dark.ink };
+  const lines = Math.ceil(grid.height / grid.ledgerStep);
   return (
-    <div style={{ position: "absolute", inset: 0, background: c.paper, color: c.ink, fontFamily: font.body, fontVariantNumeric: "tabular-nums" }}>
-      <svg width={layout.width} height={layout.height} style={{ position: "absolute", inset: 0 }} aria-hidden>
+    <div style={{ position: "absolute", inset: 0, background: c.ground, color: c.ink, fontFamily: font.body, fontVariantNumeric: "tabular-nums" }}>
+      <svg width={grid.width} height={grid.height} style={{ position: "absolute", inset: 0 }} aria-hidden>
         {Array.from({ length: lines }, (_, i) => (
-          <line key={i} x1={0} x2={layout.width} y1={(i + 1) * layout.ledgerStep - 0.5} y2={(i + 1) * layout.ledgerStep - 0.5} stroke={c.rule} strokeOpacity={sheet === "paper" ? 0.45 : 0.8} strokeWidth={1} />
+          <line key={i} x1={0} x2={grid.width} y1={(i + 1) * grid.ledgerStep - 0.5} y2={(i + 1) * grid.ledgerStep - 0.5} stroke={c.rule} strokeOpacity={sheet === "paper" ? 0.4 : 0.8} strokeWidth={1} />
         ))}
-        <line x1={layout.marginRule} x2={layout.marginRule} y1={0} y2={layout.height} stroke={c.munim} strokeOpacity={0.7} strokeWidth={2} />
+        <line x1={grid.marginRule} x2={grid.marginRule} y1={0} y2={grid.height} stroke={c.accent} strokeOpacity={0.55} strokeWidth={2} />
       </svg>
       {children}
     </div>
   );
 };
 
-export type TagKind = "Synthetic" | "Our estimate" | "Staged" | "Simulated";
+export type TagKind = "Synthetic" | "Our estimate" | "Staged" | "Simulated" | "Source";
 const tagColour: Record<TagKind, string> = {
-  Synthetic: paper.carbon,
-  "Our estimate": paper.warning,
-  Staged: paper.ink,
-  Simulated: paper.carbon,
+  Synthetic: colour.synthetic,
+  "Our estimate": colour.estimate,
+  Staged: colour.ink,
+  Simulated: colour.synthetic,
+  Source: colour.quiet,
 };
 
-/** The number labels of the deck: a word in a thin outline, never a pill. */
+/** An honesty label: a word in a thin outline, never a pill. Quiet, but readable on a laptop. */
 export const Tag: React.FC<{ kind: TagKind; text?: string; style?: React.CSSProperties }> = ({ kind, text, style }) => (
   <span
     style={{
       display: "inline-block",
       fontFamily: font.body,
-      fontSize: size.tag,
+      fontSize: type.label,
       fontWeight: font.weight.semibold,
       lineHeight: 1.2,
-      padding: `${space.xs}px ${space.m}px`,
-      borderRadius: radius.small,
-      border: `2px solid ${tagColour[kind]}`,
+      padding: `${space.xxs}px ${space.s}px`,
+      borderRadius: radius.extraSmall,
+      border: `1.5px solid ${tagColour[kind]}`,
       color: tagColour[kind],
-      background: paper.card,
+      background: colour.card,
       whiteSpace: "nowrap",
       verticalAlign: "middle",
       ...style,
@@ -54,56 +57,67 @@ export const Tag: React.FC<{ kind: TagKind; text?: string; style?: React.CSSProp
   </span>
 );
 
-/** Spring-in for objects that land on the page (spatial default spring). */
-export const useLand = (delayFrames = 0) => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  return spring({ frame: frame - delayFrames, fps, config: springs.spatialDefault });
+/** Fades its children in once a number has landed (labels follow the number they qualify). */
+export const AfterLanding: React.FC<{ at: number; children: React.ReactNode; style?: React.CSSProperties }> = ({ at, children, style }) => {
+  const since = useFramesSince(at);
+  const o = interpolate(since, [motion.countFrames, motion.countFrames + motion.dissolveFrames], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: motion.fadeEase });
+  return <div style={{ opacity: o, ...style }}>{children}</div>;
 };
 
-type Box = { x: number; y: number; w?: number };
-
-/** A white chit with an ink outline that points at something on screen. */
-export const Callout: React.FC<Box & { children: React.ReactNode; tag?: TagKind; big?: boolean }> = ({ x, y, w, children, tag, big }) => {
-  const p = useLand();
-  return (
-    <div
-      style={{
-        position: "absolute",
-        left: x,
-        top: y,
-        width: w,
-        boxSizing: "border-box",
-        padding: `${space.l}px ${space.xl}px`,
-        background: paper.card,
-        border: `2px solid ${paper.ink}`,
-        borderRadius: radius.medium,
-        color: paper.ink,
-        fontSize: big ? size.title * 0.75 : size.callout,
-        fontWeight: font.weight.bold,
-        lineHeight: 1.18,
-        opacity: interpolate(p, [0, 1], [0, 1]),
-        translate: `0px ${interpolate(p, [0, 1], [18, 0])}px`,
-      }}
-    >
-      {children}
-      {tag ? (
-        <div style={{ marginTop: space.s }}>
-          <Tag kind={tag} />
-        </div>
-      ) : null}
-    </div>
-  );
-};
+/** A white card with a thin ink outline beside the footage: a short title, an optional line and label. */
+export const Callout: React.FC<{ x: number; y: number; w?: number; maxW?: number; title: React.ReactNode; body?: React.ReactNode; tag?: TagKind; tagText?: string; kicker?: React.ReactNode }> = ({
+  x,
+  y,
+  w,
+  maxW,
+  title,
+  body,
+  tag,
+  tagText,
+  kicker,
+}) => (
+  <div
+    style={{
+      position: "absolute",
+      left: x,
+      top: y,
+      width: w,
+      maxWidth: maxW,
+      boxSizing: "border-box",
+      padding: `${space.l}px ${space.xl}px`,
+      background: colour.card,
+      border: `1.5px solid ${colour.ink}`,
+      borderRadius: radius.medium,
+      color: colour.ink,
+    }}
+  >
+    {kicker ? <div style={{ fontSize: type.label + 2, lineHeight: 1.3, color: colour.quiet, marginBottom: space.xs }}>{kicker}</div> : null}
+    <div style={{ fontSize: type.calloutTitle, fontWeight: font.weight.bold, lineHeight: 1.15, letterSpacing: tracking.title }}>{title}</div>
+    {body ? <div style={{ fontSize: type.calloutBody, lineHeight: leading.body, marginTop: space.s, color: colour.ink }}>{body}</div> : null}
+    {tag ? (
+      <div style={{ marginTop: space.m }}>
+        <Tag kind={tag} text={tagText} />
+      </div>
+    ) : null}
+  </div>
+);
 
 /** The agent's red hand (Kalam), written on from left to right. */
-export const Hand: React.FC<Box & { children: React.ReactNode; fontSize?: number; sheet?: Sheet; backing?: boolean }> = ({ x, y, w, children, fontSize = size.hand, sheet = "paper", backing }) => {
+export const Hand: React.FC<{ x?: number; y?: number; w?: number; children: React.ReactNode; fontSize?: number; sheet?: Sheet; style?: React.CSSProperties }> = ({
+  x,
+  y,
+  w,
+  children,
+  fontSize = type.hand,
+  sheet = "paper",
+  style,
+}) => {
   const frame = useCurrentFrame();
-  const reveal = interpolate(frame, [0, 22], [100, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const reveal = interpolate(frame, [0, 24], [100, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: motion.fadeEase });
   return (
     <div
       style={{
-        position: "absolute",
+        position: x === undefined ? "relative" : "absolute",
         left: x,
         top: y,
         width: w,
@@ -111,9 +125,9 @@ export const Hand: React.FC<Box & { children: React.ReactNode; fontSize?: number
         fontWeight: font.weight.bold,
         fontSize,
         lineHeight: 1.2,
-        color: sheet === "paper" ? paper.munim : carbonSheet.munim,
-        clipPath: `inset(0 ${reveal}% 0 0)`,
-        ...(backing ? { background: paper.paper, border: `1.5px solid ${paper.rule}`, borderRadius: radius.medium, padding: `${space.xs}px ${space.l}px` } : {}),
+        color: sheet === "paper" ? colour.accent : colour.dark.munim,
+        clipPath: `inset(-10% ${reveal}% -10% 0)`,
+        ...style,
       }}
     >
       {children}
@@ -121,12 +135,11 @@ export const Hand: React.FC<Box & { children: React.ReactNode; fontSize?: number
   );
 };
 
-/** The rubber stamp (PaperMotion stamp): lands big, settles with the fast spatial spring. Title case. */
+/** The rubber stamp: lands from 1.5x with an eased settle (no bounce), rotated -12 degrees. Title case. */
 export const Stamp: React.FC<{ x: number; y: number; text: string; tone?: "stamp" | "munim" }> = ({ x, y, text, tone = "stamp" }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const p = spring({ frame, fps, config: springs.spatialFast });
-  const colour = tone === "stamp" ? paper.stamp : paper.munim;
+  const c = tone === "stamp" ? colour.good : colour.accent;
+  const p = interpolate(frame, [0, 10], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: motion.countEase });
   return (
     <div
       style={{
@@ -134,17 +147,16 @@ export const Stamp: React.FC<{ x: number; y: number; text: string; tone?: "stamp
         left: x,
         top: y,
         padding: `${space.s}px ${space.xl}px`,
-        border: `6px solid ${colour}`,
+        border: `6px solid ${c}`,
         borderRadius: radius.medium,
-        color: colour,
-        fontSize: size.title,
+        color: c,
+        fontSize: type.title + 12,
         fontWeight: font.weight.extrabold,
         fontStretch: "125%",
         lineHeight: 1,
-        rotate: "-14deg",
-        // FINAL_DIRECTION.md: the landing is scale 1.8 to 0.94 to 1, rotated -14 degrees.
-        scale: interpolate(frame, [0, 6, 12], [1.8, 0.94, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
-        opacity: interpolate(p, [0, 0.3], [0, 0.92], { extrapolateRight: "clamp" }),
+        rotate: "-12deg",
+        scale: String(1.5 - 0.5 * p),
+        opacity: Math.min(1, p * 1.6) * 0.92,
       }}
     >
       {text}
@@ -154,26 +166,15 @@ export const Stamp: React.FC<{ x: number; y: number; text: string; tone?: "stamp
 
 const inr = new Intl.NumberFormat("en-IN");
 
-/** A number that counts from `from` to `to` over `seconds`. */
-export const CountUp: React.FC<{ from?: number; to: number; seconds?: number; decimals?: number; prefix?: string; suffix?: string; delay?: number }> = ({
-  from = 0,
-  to,
-  seconds = 1.2,
-  decimals = 0,
-  prefix = "",
-  suffix = "",
-  delay = 0,
-}) => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const v = interpolate(frame - delay * fps, [0, seconds * fps], [from, to], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: (t) => 1 - Math.pow(1 - t, 3),
-  });
-  const shown = decimals ? v.toFixed(decimals) : inr.format(Math.round(v));
+/** A number that counts up over 26 frames, eased out, landing exactly on `to`. Tabular figures. */
+export const CountUp: React.FC<{ from?: number; to: number; at: number; decimals?: number; prefix?: string; suffix?: string }> = ({ from = 0, to, at, decimals = 0, prefix = "", suffix = "" }) => {
+  const since = useFramesSince(at);
+  const v = interpolate(since, [0, motion.countFrames], [from, to], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: motion.countEase });
+  const landed = since >= motion.countFrames;
+  const value = landed ? to : v;
+  const shown = decimals ? value.toFixed(decimals) : inr.format(Math.round(value));
   return (
-    <span>
+    <span style={{ fontVariantNumeric: "tabular-nums" }}>
       {prefix}
       {shown}
       {suffix}
@@ -181,32 +182,27 @@ export const CountUp: React.FC<{ from?: number; to: number; seconds?: number; de
   );
 };
 
-/** A red-pen ring drawn around a box. */
-export const PenCircle: React.FC<{ x: number; y: number; w: number; h: number; progress?: number }> = ({ x, y, w, h, progress }) => {
-  const frame = useCurrentFrame();
-  const length = Math.PI * (w + h);
-  const p = progress ?? interpolate(frame, [0, 18], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const drawn = length * (1 - p);
+/** The one highlight: an accent outline drawn round its children from `at` until `until` (absolute seconds). */
+export const Outline: React.FC<{ at: number; until: number; children: React.ReactNode; pad?: number; style?: React.CSSProperties }> = ({ at, until, children, pad = highlight.pad + 4, style }) => {
+  const since = useFramesSince(at);
+  const { fps } = useVideoConfig();
+  const draw = interpolate(since, [0, motion.markDraw], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: motion.fadeEase });
+  const endF = Math.round((until - at) * fps);
+  const out = interpolate(since, [endF, endF + motion.exitFrames], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: motion.exitEase });
+  const show = since >= 0 && out > 0;
   return (
-    <svg width={w + 24} height={h + 24} style={{ position: "absolute", left: x - 12, top: y - 12, overflow: "visible" }} aria-hidden>
-      <ellipse
-        cx={(w + 24) / 2}
-        cy={(h + 24) / 2}
-        rx={w / 2 + 6}
-        ry={h / 2 + 4}
-        fill="none"
-        stroke={paper.munim}
-        strokeWidth={5}
-        strokeDasharray={length}
-        strokeDashoffset={drawn}
-        strokeLinecap="round"
-        transform={`rotate(-2 ${(w + 24) / 2} ${(h + 24) / 2})`}
-      />
-    </svg>
+    <span style={{ position: "relative", display: "inline-block", ...style }}>
+      {children}
+      {show ? (
+        <svg style={{ position: "absolute", left: -pad, top: -pad, width: `calc(100% + ${2 * pad}px)`, height: `calc(100% + ${2 * pad}px)`, overflow: "visible", opacity: out }} aria-hidden>
+          <rect x={0} y={0} width="100%" height="100%" rx={highlight.radius} fill="none" stroke={colour.accent} strokeWidth={highlight.stroke} pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />
+        </svg>
+      ) : null}
+    </span>
   );
 };
 
 /** Small source line under a number, as on the deck's slides. */
-export const Source: React.FC<{ children: React.ReactNode; sheet?: Sheet; style?: React.CSSProperties }> = ({ children, sheet = "paper", style }) => (
-  <div style={{ fontSize: size.source, lineHeight: 1.3, color: sheet === "paper" ? paper.inkSoft : carbonSheet.inkSoft, ...style }}>{children}</div>
+export const Source: React.FC<{ children: React.ReactNode; style?: React.CSSProperties }> = ({ children, style }) => (
+  <div style={{ fontSize: type.label, lineHeight: 1.35, color: colour.quiet, ...style }}>{children}</div>
 );
