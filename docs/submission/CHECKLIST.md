@@ -26,9 +26,9 @@ Stockbridge
 ```
 A kirana's stock expires on its shelf while a shop 1 km away, on the same distributor's delivery route, runs out of the same item. Nobody sees both shelves: shop billing apps know what sold but not batches or expiry dates, and distributor software knows batches but not what each shop is selling this week.
 
-Stockbridge is an AI agent that tracks kirana stock just by listening at the counter, and moves stock that would expire unsold to a nearby shop that can sell it in time. An old phone on the counter hears what the customer asks for; the UPI payment confirms the bill, so the owner types nothing. The agent then watches every batch on the route, finds what won't sell in time, and moves it on the van that already visits, after both owners say yes.
+Stockbridge is an AI agent that tracks kirana stock just by listening at the counter, and moves stock that would expire unsold to a nearby shop that can sell it in time. A basic Android phone on the counter hears what the customer asks for, once the owner turns listening on with consent (or the owner says or taps the items); the UPI payment confirms the bill, so the owner types nothing. The agent then watches every batch on the route, finds what won't sell in time, and moves it on the van that already visits, after both owners say yes.
 
-India has 1.3 to 1.4 crore kiranas (AICPDF; DPIIT/ONDC). One mid-size distributor (Rs 15 crore of sales a year) loses about Rs 22 to 45 lakh a year to expired stock (industry estimate), out of a margin of only Rs 3.5 to 5 on every Rs 100 sold (AICPDF).
+India has 1.3 to 1.4 crore kiranas (AICPDF; DPIIT/ONDC). One mid-size distributor (Rs 15 crore of sales a year) loses about Rs 22 to 45 lakh a year to expired stock (vendor estimate: ShelfLifePro, SpireStock), out of a margin of only Rs 3.5 to 5 on every Rs 100 sold (AICPDF).
 ```
 
 ## 4. Describe your proposed solution and what makes it innovative*
@@ -42,7 +42,7 @@ The agent finds batches that won't sell in time, refuses to move stock that woul
 
 What is new: the UPI payment as a check on voice billing, one view that joins each shop's sales to the distributor's batches, the refusal rule, and moving stock shop to shop on the van that already runs.
 
-Measured on synthetic data: of 224 test UPI bills, 216 were saved correctly with no tap and none was saved wrong without warning (46 would have been without the UPI check). In a one-year simulation of a distributor with 200 shops, expired stock fell 96% (Rs 24.9 lakh to Rs 0.94 lakh).
+Measured: of 224 synthetic counter conversations paid by UPI, 216 became correct bills with no tap, and none was saved wrong without warning (46 would have been without the UPI check). In a one-year synthetic simulation of a distributor with 200 shops, expired stock fell 96% (Rs 24.9 lakh to Rs 0.94 lakh).
 
 Try it: https://stockbridge-three.vercel.app (demo sign-in shown on the login page)
 ```
@@ -59,9 +59,9 @@ Data (all synthetic, labelled in the apps): a 10-shop demo route in Bengaluru (J
 
 ## 6. How would this scale or sustain itself beyond the hackathon (business model, scalability)?*
 ```
-Business model (our estimate): the distributor pays about Rs 150 per active shop a month; shops use it free. Brands already spend Rs 200 to 250 per kirana a month to get shops onto digital ordering and billing (ONDC). For a Rs 15 crore distributor with 200 shops, the fee is Rs 3.6 lakh a year against Rs 22 to 45 lakh lost to expiry (industry estimate), so cutting that loss by just 8 to 16% pays for it; in our simulation of this distributor the saving was about Rs 22 lakh a year net of clearance discounts, 6 times the fee (synthetic). We start with distributors selling over Rs 10 crore a year, where the saving is largest; smaller ones can pay a share of the stock actually moved. If 30% of India's kiranas join, that is about Rs 702 crore a year in fees (our estimate).
+Business model (our estimate): the distributor pays about Rs 150 per active shop a month; shops use it free. Brands already spend Rs 200 to 250 per kirana a month to get shops onto digital ordering and billing (ONDC). For a Rs 15 crore distributor with 200 shops, the fee is Rs 3.6 lakh a year against Rs 22 to 45 lakh lost to expiry (vendor estimate: ShelfLifePro, SpireStock), so cutting that loss by just 8 to 16% pays for it; in our simulation of this distributor the saving was about Rs 22 lakh a year net of clearance discounts, 6 times the fee (synthetic). We start with distributors selling over Rs 10 crore a year, where the saving is largest; smaller ones can pay a share of the stock actually moved. If 30% of India's kiranas join, that is about Rs 702 crore a year in fees (our estimate).
 
-Scale: it grows one delivery route at a time. Each plan covers one route, so 1,000 routes is about 30,000 shops on the same servers. Speech costs us nothing: the phone's own free speech recogniser turns the counter talk into text, so the main running cost is servers (about Rs 1 a shop a month at 1,000 shops, indicative). JanAI Cafe helpers can set up shops for a per-shop fee, which creates local part-time work.
+Scale: it grows one delivery route at a time. Each plan covers one route, so 1,000 routes is about 30,000 shops, with more servers added as routes join. Speech costs us nothing: the phone's own free speech recogniser turns the counter talk into text, so the main running cost is servers (about Rs 1 a shop a month at 1,000 shops, indicative). JanAI Cafe helpers can set up shops for a per-shop fee, which creates local part-time work.
 ```
 
 ## 7. Did you talk to any MSME owners or users while building? What did you learn and how did it contribute? (NA if no)*
