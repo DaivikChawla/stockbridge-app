@@ -122,7 +122,7 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
 <section class="slide" data-title="How it works: at the shop">
   <span class="pg">3</span>
   <h1>Step 1: the shop&rsquo;s stock updates itself as it sells</h1>
-  <p style="margin-top:12px; font-size:28px" class="muted">An old Android phone on the counter listens to what customers buy. The owner types nothing.</p>
+  <p style="margin-top:12px; font-size:28px" class="muted">An old phone on the counter listens once the owner turns it on, with consent. Audio is never stored. UPI checks the bill; cash is one tap.</p>
   <div class="row" style="margin-top:34px; gap:56px">
     <div class="pic3">
       <div class="shot"><img src="img/s-bill.png" alt="Shop app: the customer paid 48 rupees by UPI, the phone heard two Parle-G and one Tata Salt, and the bill is saved"></div>
@@ -192,11 +192,11 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
 <!-- 6 · AI quality -->
 <section class="slide" data-title="AI quality">
   <span class="pg">6</span>
-  <h1>We tested how accurately it reads every bill</h1>
+  <h1>We tested how accurately it turns spoken orders into bills</h1>
   <div class="row" style="margin-top:40px; gap:56px">
     <div style="flex:1.05">
       <h2>Test 1: reading the bill</h2>
-      <p style="font-size:22px; margin-top:6px">We wrote 300 pretend counter conversations (224 paid by UPI) and ran them through the app. Below: bills saved with the wrong items and no warning to the owner. <span class="tag t-syn">Synthetic</span></p>
+      <p style="font-size:22px; margin-top:6px">We generated 300 test counter conversations, written as text (224 paid by UPI), and ran them through the app. Below: bills saved with the wrong items and no warning to the owner. <span class="tag t-syn">Synthetic</span></p>
       <div style="margin-top:24px">
         <p style="font-size:24px">Reading the words only</p>
         <div style="display:flex; align-items:center; gap:16px"><div class="bar" style="width:276px; background:var(--red)"></div><span class="mid" style="font-size:48px">46</span></div>
@@ -211,9 +211,9 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
       <div class="card">
       <table class="ledger">
         <tr><th>Other tests</th><th style="text-align:right">Result</th></tr>
-        <tr><td><b>Does the agent cut waste?</b> A pretend distributor with 200 shops, over a full year (6 runs): stock expired a year, without and with the agent <span class="tag t-syn">Synthetic</span></td><td class="num">&#8377;24.9 lakh to<br>&#8377;0.95 lakh<br><span style="color:var(--green)">&minus;96%</span></td></tr>
+        <tr><td><b>Does the agent cut waste?</b> A simulated distributor with 200 shops, over a full year (6 runs): stock expired a year, without and with the agent <span class="tag t-syn">Synthetic</span></td><td class="num">&#8377;24.9 lakh to<br>&#8377;0.94 lakh<br><span style="color:var(--green)">&minus;96%</span></td></tr>
         <tr><td><b>Orders typed as text:</b> 30 the team wrote, bills saved wrong without warning</td><td class="num">0 of 30</td></tr>
-        <tr><td><b>Fewer empty shelves:</b> days a shop ran out of an item, same pretend distributor <span class="tag t-syn">Synthetic</span></td><td class="num">&minus;17%</td></tr>
+        <tr><td><b>Fewer empty shelves:</b> days a shop ran out of an item, same simulated distributor <span class="tag t-syn">Synthetic</span></td><td class="num">&minus;17%</td></tr>
         <tr><td><b>Speed:</b> time to plan a route, 40 runs: 95% within / slowest <span class="tag t-ind">Local laptop</span></td><td class="num">4 ms / 46 ms</td></tr>
       </table>
       </div>
@@ -317,9 +317,8 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
       <p style="margin-top:8px">per active shop a month, paid by the distributor <span class="tag t-est">Our estimate</span></p>
       <p style="margin-top:22px">Brands already spend &#8377;200&ndash;250 per kirana a month to get shops onto digital ordering and billing. <span class="tag t-ind">ONDC&rsquo;s claim</span></p>
       <h2 style="margin-top:34px">Cost to serve a shop, a month</h2>
-      <p style="margin-top:8px">Speech: about &#8377;80, because the phone only sends audio when someone is speaking. Servers: about &#8377;1 a shop at 1,000 shops. <span class="tag t-ind">Indicative</span></p>
-      <p style="margin-top:8px">Speech is the main cost, so the phone&rsquo;s free built-in speech recogniser keeps it low.</p>
-      <p style="margin-top:22px">Setting up a shop costs about &#8377;283, paid to a local JanAI Caf&eacute; helper. Each shop earns us about &#8377;69 a month after speech and server costs, so set-up is paid back in about 4 months. <span class="tag t-est">Our estimate</span></p>
+      <p style="margin-top:8px">Speech runs free on the phone by default. We budget up to about &#8377;80 as a ceiling for paid cloud speech. Servers: about &#8377;1 a shop at 1,000 shops. <span class="tag t-ind">Indicative</span></p>
+      <p style="margin-top:22px">Setting up costs about &#8377;283 per active shop, paid to a JanAI Caf&eacute; helper: &#8377;100 per shop set up plus a &#8377;150 bonus, with 3 in 4 shops staying active. Even at the speech ceiling, each shop earns us about &#8377;69 a month, so set-up is paid back in about 4 months. <span class="tag t-est">Our estimate</span></p>
     </div>
     <div style="flex:1.1">
       <h2>Is it worth it for the distributor?</h2>
@@ -327,7 +326,7 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
       <table class="ledger">
         <tr><th>Distributor</th><th style="text-align:right">Our fee a year</th><th style="text-align:right">Lost to expiry today, a year</th></tr>
         <tr><td>&#8377;15 Cr sales a year, 200 shops</td><td class="num">&#8377;3.6 lakh</td><td class="num">&#8377;22&ndash;45 lakh</td></tr>
-        <tr><td colspan="3" style="color:var(--green)">Worth it: saving just 8&ndash;16% of that loss pays the whole fee. In our simulation of this distributor, Stockbridge saved about &#8377;22 lakh a year, 6 times the fee. <span class="tag t-syn">Synthetic</span></td></tr>
+        <tr><td colspan="3" style="color:var(--green)">Worth it: saving just 8&ndash;16% of that loss pays the whole fee. In our simulation of this distributor, Stockbridge saved about &#8377;22 lakh a year net of clearance discounts, 6 times the fee. <span class="tag t-syn">Synthetic</span></td></tr>
       </table>
       </div>
       <p style="margin-top:20px">We start with distributors selling over &#8377;10 Cr a year, where the saving is largest. Smaller distributors can pay a share of the stock actually moved instead of a flat fee.</p>
@@ -356,11 +355,11 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
       <table class="ledger">
         <tr><td>Per shop set up</td><td class="num">&#8377;100</td></tr>
         <tr><td>Bonus if it logs sales on 14+ days in month 1</td><td class="num">&#8377;150</td></tr>
-        <tr><td><b>Part-time helper, 3 shops a day, 75% active</b></td><td class="num" style="font-size:32px">&#8377;12,750 a month</td></tr>
+        <tr><td><b>Part-time helper, 3 shops a day for 20 working days, 75% active</b></td><td class="num" style="font-size:32px">&#8377;12,750 a month</td></tr>
       </table>
       </div>
       <p style="margin-top:14px"><span class="tag t-est">Our estimate</span> For comparison, a Paytm field agent earns up to &#8377;300 per shop signed up (published).</p>
-      <p style="margin-top:14px">Moves ride the van that already visits, so drivers get more work per trip.</p>
+      <p style="margin-top:14px">Moves ride the van that already visits, so they need no extra trucks or trips.</p>
     </div>
   </div>
   <p class="src">docs/ARCHITECTURE.md section 13 (1,000 routes); docs/research/MARKET.md section 9 (helper pay; Paytm benchmark from FirstGuide, Sep 2025; the 75% activation follows JanAI&rsquo;s Doot figure).</p>

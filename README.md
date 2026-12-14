@@ -8,7 +8,7 @@ Tech4Bharat GAVS Hackathon 2026 · problem statement 5.1 (Agentic AI) · Team Te
 
 ## For judges: the short version
 
-A kirana's phone hears the order at the counter, and the UPI payment checks it: the items must add up to the amount paid, or the owner answers one tap. That gives the distributor something no one has today: what each shop sells, next to every batch and its expiry. An agent reads that route twin, refuses to move stock that would expire on the next shelf (it drafts a brand claim instead), plans the rest with an optimiser, asks both owners on their phones, remembers every "no", re-plans, drafts the credit note and invoice for the accountant, and puts the move on the van that already visits. **A person approves every step that touches money.**
+A kirana's phone hears the order at the counter, and the UPI payment checks it: the items must add up to the amount paid, or the owner answers one tap. That gives the distributor something no one has today: what each shop sells, next to every batch and its expiry. An agent reads this live stock view of the whole route (we call it the route twin), refuses to move stock that would expire on the next shelf (it drafts a brand claim instead), plans the rest with an optimiser, asks both owners on their phones, remembers every "no", re-plans, drafts the credit note and invoice for the accountant, and puts the move on the van that already visits. **A person approves every step that touches money.**
 
 | | Link |
 |---|---|
@@ -19,6 +19,13 @@ A kirana's phone hears the order at the counter, and the UPI payment checks it: 
 | Delivery app (Android APK) | `<DELIVERY_APK_URL>` |
 | Deck (PDF, 12 slides) | [`docs/submission/stockbridge-deck.pdf`](docs/submission/stockbridge-deck.pdf) |
 | Code | `<PUBLIC_REPO_LINK>` (a clean public copy of this repository, made at submission) |
+
+### Try the live dashboard in 90 seconds
+1. Open https://stockbridge-three.vercel.app and sign in with the demo account shown on the login page. You land on the **Route book**.
+2. Press **Run agent**. In a few seconds it lists the stock that won't sell in time, refuses the batch that would expire on the next shelf too, and asks the owners about the rest.
+3. Press **Answer for owners** (tagged Simulated: in the demo you answer for the shop owners), then **One shop says No (shows re-plan)**. The agent plans again around that "no" and doesn't ask the other owners twice.
+4. Answer the rest, then open **See the van route** and **See the drafts** (the credit note and invoice for the accountant).
+5. Under **More**: **Agent log** shows every step the agent took and why; **Results** shows the measured test results.
 
 **Where to look first:** the [agent cycle](#what-the-agent-does), the [results](#results) (every number says where it came from), the [guardrails](#guardrails) and the [simulated integrations](#simulated-integrations). All data is synthetic; nothing here is from a real shop.
 
@@ -132,7 +139,7 @@ Every number says where it came from. **None of it is from real shops.**
 
 ### Parsers on the 30 clip-script lines (team-written text, a perfect transcript, no speech)
 
-The script is 12 Hindi, 8 English and 10 Hindi-English lines (the 8 Punjabi lines became English on 5 Dec, ADR-020).
+The script is 12 Hindi, 8 English and 10 Hindi-English lines.
 
 | | Rule parser | The app: rules + LLM |
 |---|---|---|
@@ -148,7 +155,7 @@ others the rule parser worked alone, as in the app.
 
 Romanised Hindi and English with filler words and chatter; 8% of item words have a letter dropped. 224 are paid by
 UPI, 76 in cash. The sentences use the parsers' own names, so this measures parsing and the checksum, not
-recognition. Measured on 14 Dec (task 36) with the app's NIM model (`nvidia/nemotron-3.5-super-vl-120b-a12b`) and
+recognition. Measured on 14 Dec with the app's model on NVIDIA NIM and
 its 4 s timeout, replaying the model's cached answers; on their first, uncached call the model answered in 1.1 s (p50)
 and 1.9 s (p95) from this network, none over the timeout. Full table in `backend/evals/results/REPORT.md`.
 
@@ -168,14 +175,14 @@ timeout.
 
 ### Distributor backtest: 200 shops on 6 routes, 365 days, 6 seeds (synthetic simulation)
 
-The same agent, planner and rules, run for a year over a pretend distributor whose inputs were set, on the no-agent
+The same agent, planner and rules, run for a year over a simulated distributor whose inputs were set, on the no-agent
 run alone and before the agent ran, so that expired stock is about 1.5-3% of sales, as in industry estimates
 (`docs/research/MARKET.md` section 2). Each route is its own twin and agent, as in the product.
 
 | Per distributor per year, mean of 6 seeds | No agent | Stockbridge |
 |---|---|---|
-| Stock expired on shelves, leaving out the made-up opening stock (₹ at cost) | ₹24.9 lakh | **₹0.94 lakh, −96%** |
-| Stock expired on shelves, counting the made-up opening stock too | ₹32.5 lakh | ₹2.0 lakh, −94% |
+| Stock expired on shelves, leaving out the starting stock we generated (₹ at cost) | ₹24.9 lakh | **₹0.94 lakh, −96%** |
+| Stock expired on shelves, counting the starting stock we generated too | ₹32.5 lakh | ₹2.0 lakh, −94% |
 | Net saved, shops and distributor together, after clearance discounts and before handling costs, leaving out the opening stock | | ₹22.2 lakh, 6.2x the ₹3.6 lakh yearly fee |
 | Stock-outs (shop-item-days with unmet demand) | 20,940 | 17,349 (−17%) |
 
@@ -203,7 +210,7 @@ don't answer 5%. Demand shifts suddenly on day 30. These are simulation results,
 
 ### Tests
 
-`pytest` runs 576 tests (counted on 14 Dec, task 36, on a throwaway Postgres). The database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
+`pytest` runs 576 tests (counted on 14 Dec, on a throwaway Postgres). The database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
 streams, push, idempotency, the demo story beat by beat) need a
 disposable Postgres in `TEST_DATABASE_URL` and are skipped without one (see [`backend/README.md`](backend/README.md)).
 Seven failure drills (`scripts/run-drills.sh`, [`docs/FAILURE_DRILLS.md`](docs/FAILURE_DRILLS.md)) and 26 Playwright specs on the production web build also pass.
@@ -232,7 +239,7 @@ The privacy suite signs in as Manjunatha Provisions and tries to read Sri Sai Su
 - **Privacy.** A receiving shop never sees another shop's sales.
 - **Documents are drafts.** An accountant posts them. The agent never touches money.
 - **Consent first.** The shop app asks before it listens or reads payment notifications. Audio is processed in memory and never stored. Auto mode starts only on the owner's own Start tap.
-- **Simulations are labelled (ADR-042).** Each mocked input is tagged "Simulated" on the control that fakes it, demo data is labelled once per screen, and every one is listed below.
+- **Simulations are labelled.** Each mocked input is tagged "Simulated" on the control that fakes it, demo data is labelled once per screen, and every one is listed below.
 
 ## Run it
 
@@ -323,7 +330,7 @@ CI (`.github/workflows/`) runs per folder: backend (ruff, migrations and pytest 
 
 ## Data
 
-All data in this repo is **synthetic**, made up for the demo and tests:
+All data in this repo is **synthetic**, generated for the demo and tests:
 - shop names, the route, stock, batches and selling rates;
 - the counter conversations.
 
@@ -332,7 +339,7 @@ In the database the demo distributor is marked synthetic (`synthetic: true` on `
 
 ## Simulated integrations
 
-Everything below is mocked for the prototype. Each one carries a **"Simulated"** tag on the control that fakes it (once per table or feed, not on every row), and every dashboard page says "Demo data" in its header (ADR-042).
+Everything below is mocked for the prototype. Each one carries a **"Simulated"** tag on the control that fakes it (once per table or feed, not on every row), and every dashboard page says "Demo data" in its header.
 
 | What | Where it shows | What is really happening |
 |---|---|---|
@@ -355,8 +362,8 @@ GST fields on the document drafts are indicative until the team's CA checks them
 **Inside the product (runtime)**
 - **An LLM on NVIDIA NIM** (free developer API): turns counter speech into catalogue items and words the owners' messages. The model is set with `STOCKBRIDGE_MODEL` in `.env` (default in `backend/.env.example`); the eval results above were measured with that default. Its output is checked against the catalogue, and a rule parser takes over when it is slow (4 s) or down.
 - **Sarvam Saaras v4** (speech to text): the server's streaming speech endpoint (`/v1/ws/speech/{shop_id}`), in code-mix mode with up to 50 of the shop's catalogue names as keyterms. Audio is processed in memory and never stored.
-- **Android's on-device speech recogniser**: the free engine on the counter, chosen in the shop app's settings.
-- **Sarvam Bulbul** (text to speech): reads requests and bill outcomes aloud in English or Hindi.
+- **Android's on-device speech recogniser**: the default, free engine on the counter; Sarvam can be chosen instead in the shop app's settings.
+- **Android's built-in text to speech**: reads offers, one-tap questions and reports aloud on the phone, in English or Hindi. The server can also voice a request with **Sarvam Bulbul** (`GET /v1/requests/{id}/audio`).
 - **Lyzr agent** (optional, switched on by `LYZR_API_KEY` and `LYZR_AGENT_ID`): wired to answer an owner's questions about one request. Without it the NIM model answers with the same prompt and checks, and without that a template does. The trace says which.
 - **Google OR-Tools CP-SAT**: the optimisation solver for the stock-movement plan (not generative AI).
 

@@ -22,7 +22,7 @@ const Fee: React.FC = () => {
         </div>
         <div style={{ fontSize: size.body - 4, marginTop: 36, color: paper.inkSoft }}>Shops use it free.</div>
         <div style={{ fontSize: size.body - 4, marginTop: 8, color: paper.inkSoft, opacity: interpolate(frame, [4.5 * fps, 5 * fps], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }}>
-          Local helpers earn by setting shops up.
+          JanAI Café helpers earn by setting shops up.
         </div>
       </div>
   );
