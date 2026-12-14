@@ -1,84 +1,65 @@
 // 1:05 to 1:55. Beat 3, one run of the agent: saw, refused, planned, asked, heard, re-planned.
+// The dashboard is the picture, cropped to the part the voice names; one ledger card beside it is written
+// in row by row as the agent works, so the run reads as one chain of decisions.
 import React from "react";
-import { FootageSlot, phoneRect } from "../components/footage";
-import { Callout, CountUp, Hand, Tag } from "../components/paper";
+import { ClipLayer, Shell } from "../components/footage";
+import { Ledger, type LedgerRow } from "../components/ledger";
+import { Callout } from "../components/paper";
 import { At } from "../components/time";
-import { Trace, type TraceStep } from "../components/trace";
+import { BROWSER, grid, motion, phoneAt } from "../design";
 import { numbers as n } from "../numbers";
-import { beats, cuts } from "../timeline";
-import { font, layout, paper, size } from "../tokens";
+import { cuts } from "../timeline";
 
-const browser = { x: layout.left, y: 100, w: 1180, h: 740 };
-const phone1 = phoneRect(layout.left, 140, 560);
-const phone2 = phoneRect(720, 140, 560);
+// The two owners' phones, each with its card: phone in columns 0 to 2, card in 3 to 5; phone in 6 to 8, card in 9 to 11.
+const phone1 = phoneAt(0);
+const phone2 = phoneAt(6);
+const CHIT_Y = 380;
+const rupees = (v: number) => `₹${v.toLocaleString("en-IN")}`;
 
-const steps: TraceStep[] = [
-  { verb: "Saw", text: "5 batches won't sell in time", at: 70.3 },
-  { verb: "Refused", text: "Bread, 2 days left: brand claim", at: 76.3 },
-  { verb: "Planned", text: "9 Horlicks: 6 and 3", at: 86 },
-  { verb: "Asked", text: "Both owners, on their phones", at: 92 },
-  { verb: "Heard", text: "Manjunatha: only 3", at: 99.4 },
-  { verb: "Re-planned", text: "New Hira takes 3 more", at: 108 },
+// Values the footage shows are written statically: the card never counts past what is on screen.
+const rows: LedgerRow[] = [
+  { at: 70.0, verb: "Saw", short: `${rupees(n.atRisk)} at risk`, text: `5 batches that won't sell in time, ${rupees(n.atRisk)} at risk`, tag: { kind: "Synthetic", text: "Synthetic stock" } },
+  { at: 76.2, verb: "Refused", short: "bread, brand claim", text: "Bread with 2 days left: moving it only moves the loss", note: "Brand claim drafted: a claim to the maker for the loss" },
+  { at: 86.4, verb: "Planned", short: `${n.jars} jars: ${n.planFirst} + ${n.planSecond}`, text: `${n.jars} Horlicks jars from Sri Sai: ${n.planFirst} to Manjunatha, ${n.planSecond} to New Hira` },
+  { at: 93.6, verb: "Asked", short: "each owner", text: "Each owner on their own phone", tag: { kind: "Simulated", text: "Other owners' answers: Simulated", keep: true } },
+  { at: 108.8, verb: "Re-planned", short: `${n.replanPlaced} of ${n.jars} placed`, text: `New Hira said no. Two more shops step in: ${n.replanPlaced} of ${n.jars} placed, ${n.jars - n.replanPlaced} still to place`, mark: { text: "Remembers: Sri Sai already said yes", at: 111.4 } },
 ];
 
-const PhoneLabel: React.FC<{ x: number; children: React.ReactNode }> = ({ x, children }) => (
-  <div style={{ position: "absolute", left: x, top: 96, fontSize: size.source, fontWeight: font.weight.semibold, color: paper.inkSoft }}>{children}</div>
-);
+const AgentLedger: React.FC = () => <Ledger title="The agent's run" empty="One click on the Route book starts it." rows={rows} />;
 
 export const Agent: React.FC = () => (
   <>
-    <At from={beats.agent.start} to={beats.van.end} name="Synthetic demo route tag">
-      <Tag kind="Synthetic" text="Synthetic demo route" style={{ position: "absolute", left: layout.left, top: 40 }} />
-    </At>
-    <FootageSlot cut={cuts.b3Run} rect={browser} />
-    <At from={65.5} to={70} name="Run agent">
-      <Callout x={200} y={700}>Run agent</Callout>
-    </At>
-    <At from={70.5} to={76.1} name="At risk">
-      <Callout x={200} y={600} tag="Synthetic" big>
-        <CountUp to={n.atRisk} prefix="₹" seconds={1.2} /> at risk
-      </Callout>
-    </At>
-    <At from={77} to={86} name="Would expire">
-      <Hand x={200} y={740} fontSize={54} backing>
-        Would expire on the next shelf too.
-      </Hand>
+    <Shell kind="browser" rect={BROWSER} from={65} to={93.6} name="Dashboard: run and plan">
+      <ClipLayer cut={cuts.b3Run} enter="none" />
+      <ClipLayer cut={cuts.b3Plan} />
+      <ClipLayer cut={cuts.b3Carton} />
+    </Shell>
+    <At from={65.6} to={93.6} name="Ledger, first part">
+      <AgentLedger />
     </At>
 
-    <At from={90} to={104} name="Owner labels">
-      <PhoneLabel x={phone1.x}>Sri Sai Super Mart, the S24</PhoneLabel>
-      <PhoneLabel x={phone2.x}>Manjunatha Provisions, phone 2</PhoneLabel>
+    <Shell kind="phone" rect={phone1} from={93.6} to={102.4} name="S24, the giving shop" delay={motion.exitFrames}>
+      <ClipLayer cut={cuts.b3Owner1} enter="none" />
+    </Shell>
+    <Shell kind="phone" rect={phone2} from={93.6} to={102.4} name="Phone 2, the taking shop" delay={motion.exitFrames + motion.stagger}>
+      <ClipLayer cut={cuts.b3Owner2} enter="none" />
+    </Shell>
+    <At from={94.2} to={102.2} name="Credit note">
+      <Callout x={grid.x(3)} y={CHIT_Y} maxW={grid.span(3)} kicker="Sri Sai Super Mart, the S24" title={`Credit note ${rupees(n.creditNote)}`} body={`A refund slip for the ${n.jars} jars it gives back`} />
     </At>
-    <FootageSlot cut={cuts.b3Owner1} rect={phone1} />
-    <FootageSlot cut={cuts.b3Owner2} rect={phone2} />
-    <At from={92} to={104} name="Credit note">
-      <Callout x={phone1.x} y={715} w={520}>
-        Credit note ₹{n.creditNote.toLocaleString("en-IN")}
-      </Callout>
+    <At from={95.2} to={100.0} name="You sell about 3">
+      <Callout x={grid.x(9)} y={CHIT_Y} maxW={grid.span(3)} kicker="Manjunatha Provisions, phone 2" title={`You sell about ${n.planSecond} a week`} body={`Offered ${n.planFirst} jars`} />
     </At>
-    <At from={92} to={99.4} name="You sell about 3">
-      <Callout x={phone2.x} y={715} w={600}>
-        You sell about 3 a week
-      </Callout>
-    </At>
-    <At from={99.6} to={104} name="Only 3">
-      <Callout x={phone2.x} y={715} w={600}>
-        Only 3
-      </Callout>
+    <At from={100.0} to={102.2} name="Only 3" delay={motion.exitFrames}>
+      <Callout x={grid.x(9)} y={CHIT_Y + 220} maxW={grid.span(3)} kicker="Manjunatha Provisions, phone 2" title={`Only ${n.planSecond}`} body="The owner sets the number" />
     </At>
 
-    <FootageSlot cut={cuts.b3Answers} rect={browser} fade={0} />
-    <At from={104.5} to={115} name="Simulated answers">
-      <Tag kind="Simulated" text="Answers for the other owners: Simulated" style={{ position: "absolute", left: 200, top: 230 }} />
-    </At>
-    <At from={108.6} to={115} name="Not asking again">
-      <Hand x={200} y={740} fontSize={54} backing>
-        Not asking Sri Sai again.
-      </Hand>
-    </At>
-
-    <At from={70.3} to={115} name="Agent trace" fade={10}>
-      <Trace x={1380} y={100} w={420} steps={steps} circle={{ verb: "Refused", at: 77 }} />
+    <Shell kind="browser" rect={BROWSER} from={102.4} to={115.5} name="Dashboard: answers and re-plan" delay={motion.exitFrames}>
+      <ClipLayer cut={cuts.b3Answers} enter="none" />
+      <ClipLayer cut={cuts.b3Replan} />
+    </Shell>
+    <At from={102.4} to={115.5} name="Ledger, second part" enter="fade" delay={motion.exitFrames}>
+      <AgentLedger />
     </At>
   </>
 );

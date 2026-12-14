@@ -28,7 +28,7 @@
 ## The clips
 | ID | What and where | What to do, in order | Length | Used in |
 |---|---|---|---|---|
-| **F02** | S24 screen recording **with the microphone on**, one continuous take. **Staged:** team members play the customer and the owner. | See "F02: the counter take" below: the order, the real UPI payment, the notification shade pulled down, "Saved". The sound of this clip is used. | at least 50 s | Beats 1 and 2 |
+| **F02** | S24 screen recording **with the microphone on**, one continuous take. **Staged:** team members play the customer and the owner. | See "F02: the counter take" below: the order, the real UPI payment, the notification shade pulled down, "Saved". The sound of this clip is used. | at least 50 s | Beat 2 |
 | **F04** | Dashboard, screen recording | From the Route book: click **Run agent**. Wait for the plan. Open **Overview** (₹5,018 at risk, tagged Synthetic). Open **Agent log**, scroll slowly over Saw, Refused (bread, 2 days left, brand claim), Planned, Asked. Back to the Route book; click the Horlicks lot so the carton unfolds (6 and 3). | 60 s | Beat 3 |
 | **F05** | S24 screen, scrcpy | Open the inbox: "9 × Horlicks 500 g won't sell here before expiry… Credit note ₹2,160." Hold 3 s. Tap **Approve**; let the stamp land. | 15 s | Beat 3 |
 | **F06** | Phone 2 screen, scrcpy | Open the Horlicks offer ("6 × Horlicks 500 g… You sell about 3 a week"). Tap **Only N**, enter 3, confirm. Hold on "Accepted 3". | 20 s | Beat 3 |
@@ -60,7 +60,7 @@ This is Daivik's shot list from issue #56 (14 Dec), with the timing the video ne
 5. *(Optional, as a second take)* say an order, pay a **wrong** amount, and show the "Check the bill" question. Tap the right answer.
 6. Stop the recording. Name the files `F02.mp4` (main take) and `F02b.mp4` (optional mismatch take).
 
-**Timing, so one trim fits the narration.** The video plays 45 s of F02 in one piece from 0:20 (`F02_TRIM.b2` in `src/timeline.ts`) and a few seconds of it under beat 1 (`F02_TRIM.b1`). In the cut, the customer speaks at 0:28, the shade is down from 0:36 to 0:41, "Saved ₹50" shows at 0:41, and the narration then talks about a second customer (0:47) and the "two baskets" question (0:52 to 1:02). So:
+**Timing, so one trim fits the narration.** The video plays 45 s of F02 in one piece from 0:20 (`F02_TRIM.b2` in `src/timeline.ts`); since script v2 (14 Dec) beat 1 no longer uses F02. In the cut, the customer speaks at 0:28, the shade is down from 0:36 to 0:41, "Saved ₹50" shows at 0:41, and the narration then talks about a second customer (0:47) and the "two baskets" question (0:52 to 1:02). So:
 - In Auto, wait about 8 s before the customer speaks.
 - Keep recording for **at least 40 s after the customer starts speaking**. `pnpm sync` reports a take that is too short for its trim.
 - Best: do step 5 inside the same take, straight after step 4, with the script's second line, "One Surf and one Good Day, please.", paying ₹30, so the question in the narration is on screen. A separate `F02b.mp4` is kept on the drive but the video doesn't use it.

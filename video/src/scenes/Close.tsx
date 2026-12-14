@@ -1,78 +1,111 @@
-// 2:45 to 3:00. Beat 6, the business model, the team card and the closing card.
+// 2:45 to 3:00. Beat 6: the business model, the team, then the final card.
 import React from "react";
-import { Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { CountUp, Hand, Tag } from "../components/paper";
+import { Img, staticFile } from "remotion";
+import { AfterLanding, Hand, LedgerPage, Source, Tag } from "../components/paper";
 import { At } from "../components/time";
+import { colour, grid, leading, motion, tracking, type } from "../design";
 import { numbers as n } from "../numbers";
-import { font, layout, paper, radius, size, space } from "../tokens";
+import { FINAL_CARD_AT } from "../timeline";
+import { font, radius, space } from "../tokens";
 
-const Fee: React.FC = () => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  return (
-      <div style={{ position: "absolute", left: 1190, top: 150, width: 620 }}>
-        <div style={{ fontSize: size.number, fontWeight: font.weight.extrabold, fontStretch: "125%", lineHeight: 1 }}>
-          <CountUp to={n.feePerShop} prefix="₹" seconds={1} />
-        </div>
-        <div style={{ fontSize: size.body, lineHeight: 1.25, marginTop: 16 }}>per active shop a month, paid by the distributor</div>
-        <div style={{ marginTop: 16 }}>
-          <Tag kind="Our estimate" />
-        </div>
-        <div style={{ fontSize: size.body - 4, marginTop: 36, color: paper.inkSoft }}>Shops use it free.</div>
-        <div style={{ fontSize: size.body - 4, marginTop: 8, color: paper.inkSoft, opacity: interpolate(frame, [4.5 * fps, 5 * fps], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }}>
-          JanAI Café helpers earn by setting shops up.
-        </div>
-      </div>
-  );
-};
+const display: React.CSSProperties = { fontSize: type.display, fontWeight: font.weight.extrabold, fontStretch: "112%", letterSpacing: tracking.display, lineHeight: 1 };
+
+const Fee: React.FC = () => (
+  <div style={{ position: "absolute", left: grid.x(0), top: 170, width: grid.span(6) }}>
+    {/* A price is never animated: it lands as written. */}
+    <span style={display}>₹{n.feePerShop}</span>
+    <div style={{ fontSize: type.calloutTitle, lineHeight: leading.body, marginTop: space.xl, fontWeight: font.weight.semibold }}>per active shop a month, paid by the distributor</div>
+    <AfterLanding at={165.4} style={{ marginTop: space.m }}>
+      <Tag kind="Our estimate" />
+    </AfterLanding>
+    <div style={{ fontSize: type.calloutTitle, marginTop: space.xl, color: colour.ink }}>Shops use it free.</div>
+  </div>
+);
+
+const Helpers: React.FC = () => (
+  <div style={{ position: "absolute", left: grid.x(0), top: 700, width: grid.span(12) }}>
+    <span style={{ fontSize: type.title - 8, fontWeight: font.weight.semibold, color: colour.ink }}>Local JanAI Café helpers earn a fee setting shops up.</span>
+  </div>
+);
+
+const Market: React.FC = () => (
+  <div style={{ position: "absolute", left: grid.x(7), top: 170, width: grid.span(5) }}>
+    <div style={{ ...display, fontSize: type.displaySmall - 24, lineHeight: 1.05 }}>
+      {n.kiranaCroreLow} to {n.kiranaCroreHigh}
+      <br />
+      crore
+    </div>
+    <div style={{ fontSize: type.calloutTitle, marginTop: space.l, fontWeight: font.weight.semibold }}>kirana stores in India</div>
+    <div style={{ fontSize: type.label, marginTop: space.xs, color: colour.quiet }}>kirana: a neighbourhood grocery</div>
+    <AfterLanding at={166.2}>
+      <Source style={{ marginTop: space.s }}>Source: AICPDF; DPIIT/ONDC</Source>
+    </AfterLanding>
+  </div>
+);
 
 const team = ["Daivik Chawla", "Amogh Anand", "Parv Dua"];
 
-/** The team, as a card on the page (no team clip: the counter is a screen recording now). */
 const TeamCard: React.FC = () => (
   <div
     style={{
       position: "absolute",
-      left: layout.left,
-      top: 150,
-      width: 900,
+      left: grid.x(2),
+      top: 190,
+      width: grid.span(8),
       boxSizing: "border-box",
-      padding: `${space.xl}px ${space.xxl}px`,
-      background: paper.card,
-      border: `2px solid ${paper.ink}`,
-      borderRadius: radius.medium,
+      padding: `${space.xxxl}px ${space.xxxl}px`,
+      background: colour.card,
+      border: `1.5px solid ${colour.ink}`,
+      borderRadius: radius.large,
     }}
   >
-    <div style={{ fontSize: size.title, fontWeight: font.weight.extrabold, fontStretch: "125%", lineHeight: 1.05 }}>Team Terra</div>
-    <div style={{ marginTop: space.l }}>
+    <div style={{ fontSize: type.displaySmall - 24, fontWeight: font.weight.extrabold, fontStretch: "112%", letterSpacing: tracking.display, lineHeight: 1.05 }}>Team Terra</div>
+    <div style={{ marginTop: space.xl }}>
       {team.map((name) => (
-        <div key={name} style={{ fontSize: size.body + 4, fontWeight: font.weight.semibold, lineHeight: 1.45 }}>
+        <div key={name} style={{ fontSize: type.calloutTitle + 4, fontWeight: font.weight.semibold, lineHeight: 1.4 }}>
           {name}
         </div>
       ))}
     </div>
-    <div style={{ marginTop: space.l, paddingTop: space.l, borderTop: `1.5px solid ${paper.rule}`, fontSize: size.body - 4, lineHeight: 1.3, color: paper.inkSoft }}>
+    <div style={{ marginTop: space.xl, paddingTop: space.l, borderTop: `1.5px solid ${colour.rule}`, fontSize: type.body, lineHeight: 1.3, color: colour.quiet }}>
       Thapar Institute of Engineering and Technology, Patiala
     </div>
   </div>
 );
 
+/** The closing card: the carbon sheet again, so the film ends where it began. */
+const Final: React.FC = () => (
+  <LedgerPage sheet="carbon">
+    <Img src={staticFile("brand/wordmark-reversed.svg")} style={{ position: "absolute", left: grid.x(0), top: 200, width: 900 }} />
+    <Hand x={grid.x(0)} y={440} w={grid.span(12)} fontSize={type.hand + 24} sheet="carbon">
+      Less stock expires. People still decide.
+    </Hand>
+    <div style={{ position: "absolute", left: grid.x(0), top: 600, fontSize: type.label + 4, color: colour.dark.inkSoft }}>Try the live dashboard</div>
+    <div style={{ position: "absolute", left: grid.x(0), top: 636, fontSize: type.title + 12, fontWeight: font.weight.extrabold, fontStretch: "112%", letterSpacing: tracking.title, color: colour.dark.ink }}>
+      stockbridge-three.vercel.app
+    </div>
+    <div style={{ position: "absolute", left: grid.x(0), top: 790, fontSize: type.label + 4, color: colour.dark.inkSoft }}>
+      Team Terra · Thapar Institute, Patiala · Tech4Bharat GAVS Hackathon 2026, problem statement 5.1
+    </div>
+  </LedgerPage>
+);
+
 export const Close: React.FC = () => (
   <>
-    <At from={165} to={172} name="Team card">
-      <TeamCard />
-    </At>
-    <At from={165.5} to={172} name="Fee">
+    <At from={165.2} to={174.0} name="Fee">
       <Fee />
     </At>
-    <At from={172} to={180} name="Closing card" fade={10}>
-      <Img src={staticFile("brand/wordmark.svg")} style={{ position: "absolute", left: layout.left, top: 130, width: 760 }} />
-      <Hand x={layout.left} y={350} w={1500} fontSize={60}>
-        Less stock expires. People still decide.
-      </Hand>
-      <div style={{ position: "absolute", left: layout.left, top: 470, fontSize: 64, fontWeight: font.weight.extrabold, fontStretch: "112%" }}>stockbridge-three.vercel.app</div>
-      <div style={{ position: "absolute", left: layout.left, top: 580, fontSize: size.body - 4 }}>Team Terra: Daivik Chawla, Amogh Anand, Parv Dua · Thapar Institute, Patiala</div>
-      <div style={{ position: "absolute", left: layout.left, top: 645, fontSize: size.source + 4, color: paper.inkSoft }}>Tech4Bharat GAVS Hackathon 2026 · Problem statement 5.1</div>
+    <At from={166.0} to={174.0} name="Market" delay={5}>
+      <Market />
+    </At>
+    <At from={170.2} to={174.0} name="Helpers">
+      <Helpers />
+    </At>
+    <At from={174.0} to={FINAL_CARD_AT} name="Team card" delay={motion.exitFrames}>
+      <TeamCard />
+    </At>
+    <At from={FINAL_CARD_AT} to={180} name="Final card" exit="none" enter="fade">
+      <Final />
     </At>
   </>
 );

@@ -1,9 +1,17 @@
-// Absolute-time helpers. Every cue in timeline.ts is in seconds from 0:00, so scenes place
-// things with <At from={..} to={..}> without counting frames inside nested sequences.
+// Absolute-time helpers and the shared enter and exit motion. Every cue in timeline.ts is in
+// seconds from 0:00, so scenes place things with <At from={..} to={..}> without counting frames
+// inside nested sequences. Each <At> lands with the one spring and leaves with the one eased
+// exit (design.ts), so nothing pops in or out on a single frame.
 import React, { createContext, useContext } from "react";
-import { Easing, interpolate, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
+import { interpolate, Sequence, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { motion } from "../design";
 
 const StartFrame = createContext(0);
+
+/** Puts a subtree's frame 0 at an absolute frame of the video (for beats inside a TransitionSeries). */
+export const AbsoluteStart: React.FC<{ frame: number; children: React.ReactNode }> = ({ frame, children }) => (
+  <StartFrame.Provider value={frame}>{children}</StartFrame.Provider>
+);
 
 /** Seconds from the start of the video at the current frame. */
 export const useSeconds = (): number => {
@@ -13,46 +21,93 @@ export const useSeconds = (): number => {
   return (frame + start) / fps;
 };
 
-/** Local frame and length of the enclosing <At>, for enter and exit animations. */
-export const useLocal = (): { frame: number; fps: number } => {
+/** Frames since an absolute second (negative before it). */
+export const useFramesSince = (seconds: number): number => {
+  const frame = useCurrentFrame();
+  const start = useContext(StartFrame);
+  const { fps } = useVideoConfig();
+  return frame + start - Math.round(seconds * fps);
+};
+
+/** The shared entrance: 0 to 1 on the critically damped spring, `delay` frames late. */
+export const useEnter = (delay = 0): number => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  return { frame, fps };
+  return spring({ frame: frame - delay, fps, ...motion.enter });
 };
+
+export type Enter = "rise" | "lift" | "fade" | "none";
+export type Exit = "ease" | "hold" | "none";
 
 type AtProps = {
   from: number;
   to: number;
   name?: string;
-  /** Fade in and out over this many frames (0 for a hard cut). */
-  fade?: number;
+  /** rise: cards and text (fade + 16 px up). lift: phone and browser frames (fade, 28 px, scale .97 to 1). fade: opacity only. */
+  enter?: Enter;
+  /** ease: fade out after `to` with the eased exit. hold: stay fully visible until the tail ends (the next layer covers it). */
+  exit?: Exit;
+  /** Stagger the entrance by this many frames. */
+  delay?: number;
+  /** Frames the exit runs after `to`. */
+  tail?: number;
+  style?: React.CSSProperties;
   children: React.ReactNode;
 };
 
-export const At: React.FC<AtProps> = ({ from, to, name, fade = 8, children }) => {
+export const At: React.FC<AtProps> = ({ from, to, name, enter = "rise", exit = "ease", delay = 0, tail, style, children }) => {
   const { fps } = useVideoConfig();
   const parent = useContext(StartFrame);
   const startFrame = Math.round(from * fps);
   const length = Math.max(1, Math.round(to * fps) - startFrame);
+  const exitFrames = exit === "none" ? 0 : (tail ?? (exit === "hold" ? motion.dissolveFrames : motion.exitFrames));
   return (
-    <Sequence from={startFrame - parent} durationInFrames={length} name={name} premountFor={fps}>
+    <Sequence from={startFrame - parent} durationInFrames={length + exitFrames} name={name} premountFor={fps}>
       <StartFrame.Provider value={startFrame}>
-        <FadeBox length={length} fade={fade}>
+        <MotionBox length={length} exitFrames={exitFrames} enter={enter} exit={exit} delay={delay} style={style}>
           {children}
-        </FadeBox>
+        </MotionBox>
       </StartFrame.Provider>
     </Sequence>
   );
 };
 
-const FadeBox: React.FC<{ length: number; fade: number; children: React.ReactNode }> = ({ length, fade, children }) => {
+const MotionBox: React.FC<{ length: number; exitFrames: number; enter: Enter; exit: Exit; delay: number; style?: React.CSSProperties; children: React.ReactNode }> = ({
+  length,
+  exitFrames,
+  enter,
+  exit,
+  delay,
+  style,
+  children,
+}) => {
   const frame = useCurrentFrame();
-  if (fade <= 0 || length <= 2) return <>{children}</>;
-  const f = Math.max(1, Math.min(fade, Math.floor((length - 1) / 2)));
-  const opacity = interpolate(frame, [0, f, length - f, length], [0, 1, 1, 0], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: Easing.bezier(0.2, 0, 0, 1),
-  });
-  return <div style={{ position: "absolute", inset: 0, opacity }}>{children}</div>;
+  const { fps } = useVideoConfig();
+  const e =
+    enter === "none"
+      ? 1
+      : enter === "fade"
+        ? interpolate(frame - delay, [0, motion.dissolveFrames], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: motion.fadeEase })
+        : spring({ frame: frame - delay, fps, ...motion.enter });
+  const x =
+    exit === "ease" && exitFrames > 0
+      ? interpolate(frame, [length, length + exitFrames], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: motion.exitEase })
+      : 0;
+  const travel = enter === "lift" ? motion.frameRise : enter === "rise" ? motion.rise : 0;
+  // Opacity arrives a little ahead of position, so a card is readable before it settles.
+  const opacityIn = enter === "rise" || enter === "lift" ? interpolate(e, [0, 0.6], [0, 1], { extrapolateRight: "clamp" }) : e;
+  return (
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        opacity: opacityIn * (1 - x),
+        translate: `0px ${(1 - e) * travel - x * (travel * 0.35)}px`,
+        scale: enter === "lift" ? String(motion.frameScaleFrom + (1 - motion.frameScaleFrom) * e) : undefined,
+        ...style,
+      }}
+    >
+      {children}
+    </div>
+  );
 };

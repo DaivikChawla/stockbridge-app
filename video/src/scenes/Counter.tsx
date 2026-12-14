@@ -1,57 +1,70 @@
 // 0:20 to 1:05. Beat 2, the sale at the counter: one S24 screen recording (F02, staged by the team).
 import React from "react";
-import { FootageSlot, hasFootage, phoneRect } from "../components/footage";
-import { Callout, Hand, Stamp, Tag } from "../components/paper";
+import { ClipLayer, hasFootage, Shell } from "../components/footage";
+import { Callout, Hand, Stamp } from "../components/paper";
 import { At } from "../components/time";
+import { colour, grid, motion, phoneAt, tracking, type } from "../design";
+import { numbers as n } from "../numbers";
 import { cuts } from "../timeline";
-import { layout } from "../tokens";
+import { font, radius, space } from "../tokens";
 
-// The phone is the whole picture now: as tall as the stage allows, with the chits in a column beside it.
-const phone = phoneRect(400, 100, 750);
-const COL = phone.x + phone.w + 130;
-const side = { x: COL, y: 300, w: layout.width - layout.right - COL };
+// The phone is the picture: as tall as the stage, columns 3 to 5, the cards beside it.
+const phone = phoneAt(3);
+const side = { x: grid.x(6), maxW: grid.span(5) };
+const Y = 360;
+
+/** The check, as a sum the eye can follow while the voice explains it. Prices from the demo catalogue. */
+const Check: React.FC = () => (
+  <div style={{ position: "absolute", left: side.x, top: Y - 40, width: side.maxW, boxSizing: "border-box", padding: space.xl, background: colour.card, border: `1.5px solid ${colour.ink}`, borderRadius: radius.medium, fontFamily: font.body }}>
+    <div style={{ fontSize: type.calloutBody, color: colour.quiet }}>The check</div>
+    <div style={{ fontSize: type.stat, fontWeight: font.weight.extrabold, fontStretch: "112%", letterSpacing: tracking.title, lineHeight: 1.1, marginTop: space.s }}>
+      ₹{n.upiPaid} by UPI
+      <br />= 3 × ₹{n.parleG} + ₹{n.surf} <span style={{ color: colour.good }}>✓</span>
+    </div>
+    <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", columnGap: space.l, rowGap: space.xs, marginTop: space.l, fontSize: type.calloutBody }}>
+      <span>Parle-G × 3</span>
+      <span>₹{n.parleG} each</span>
+      <span>Surf Excel × 1</span>
+      <span>₹{n.surf}</span>
+    </div>
+    <div style={{ fontSize: type.calloutBody, marginTop: space.l, color: colour.ink }}>The items add up to what was paid, so the bill is saved.</div>
+  </div>
+);
 
 export const Counter: React.FC = () => (
   <>
-    <At from={20} to={65} name="Staged tag">
-      <Tag kind="Staged" text="Staged: team members play the customer and the owner" style={{ position: "absolute", left: layout.left, top: 40 }} />
-    </At>
-    <FootageSlot cut={cuts.b2Phone} rect={phone} />
+    <Shell kind="phone" rect={phone} from={20} to={65.5} name="S24">
+      <ClipLayer cut={cuts.b2Phone} enter="none" />
+    </Shell>
 
     <At from={21} to={27.6} name="Consent">
-      <Callout {...side}>Turned on by the owner, with consent</Callout>
+      <Callout x={side.x} y={Y} maxW={side.maxW} title="Turned on by the owner, with consent" body="Audio is never stored." />
     </At>
     <At from={28.2} to={34.8} name="Heard">
-      <Callout {...side}>Heard: Parle-G × 3, Surf Excel × 1</Callout>
+      <Callout x={side.x} y={Y} maxW={side.maxW} kicker="Heard" title="Parle-G × 3, Surf Excel × 1" />
     </At>
-    {hasFootage(cuts.b2Phone) ? (
-      <At from={36} to={41} name="Real UPI notification">
-        <Callout {...side}>Real UPI notification</Callout>
-      </At>
-    ) : null}
-    <At from={41.2} to={47} name="Saved 50">
-      <Callout {...side}>Saved ₹50: 3 × Parle-G ₹10 + Surf Excel ₹20</Callout>
+    <At from={36} to={41} name="Paid by UPI">
+      <Callout x={side.x} y={Y} maxW={side.maxW} kicker={`Paid ₹${n.upiPaid} by UPI`} title={hasFootage(cuts.b2Phone) ? "Real UPI notification" : "The payment notification arrives"} />
+    </At>
+    <At from={41.2} to={47} name="The check: 50 = 3 x 10 + 20">
+      <Check />
     </At>
     <At from={52.2} to={57} name="Surf 10 or 20">
-      <Callout {...side}>Surf ₹10 or ₹20?</Callout>
+      <Callout x={side.x} y={Y} maxW={side.maxW} kicker="Two different baskets, both ₹30. It asks:" title="Surf ₹10 or ₹20?" />
     </At>
-    <At from={57} to={62} name="Paid stamp" fade={4}>
-      <Stamp x={phone.x + 40} y={phone.y + 420} text="Paid" />
+    <At from={57} to={62} name="Paid stamp" enter="none">
+      <Stamp x={phone.x + 60} y={phone.y + 430} text="Paid" />
     </At>
-    <At from={57.3} to={62} name="Saved 30">
-      <Callout x={side.x} y={side.y} w={330}>
-        Saved ₹30
-      </Callout>
+    <At from={57.3} to={62} name="Saved 30" delay={motion.exitFrames}>
+      <Callout x={side.x} y={Y} maxW={side.maxW} kicker="Saved" title="₹30" />
     </At>
-    <At from={58} to={62} name="It asks">
-      <Hand x={side.x} y={side.y + 170} w={side.w} fontSize={60}>
+    <At from={58} to={62} name="It asks" delay={motion.stagger}>
+      <Hand x={side.x} y={Y + 200} w={side.maxW} style={{ paddingLeft: space.xs }}>
         It asks; it never guesses.
       </Hand>
     </At>
-    <At from={62.2} to={65} name="Mic off">
-      <Callout x={side.x} y={side.y} w={330}>
-        Mic off
-      </Callout>
+    <At from={62.2} to={65.5} name="Mic off" delay={motion.exitFrames}>
+      <Callout x={side.x} y={Y} maxW={side.maxW} title="Mic off" body="Cash sales: one tap." />
     </At>
   </>
 );

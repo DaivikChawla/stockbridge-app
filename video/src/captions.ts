@@ -2,7 +2,7 @@
 // them by length inside the row. Shape follows @remotion/captions' Caption (startMs, endMs, text).
 import { voiceRows, type CaptionKind } from "./timeline.ts";
 
-export type Caption = { text: string; startMs: number; endMs: number; kind: CaptionKind };
+export type Caption = { text: string; startMs: number; endMs: number; kind: CaptionKind; gloss?: string };
 
 const MAX_CHARS = 84;
 
@@ -43,10 +43,13 @@ export const chunkText = (text: string): string[] => {
 export const captions: Caption[] = voiceRows.flatMap((row) => {
   const chunks = chunkText(row.text);
   const total = chunks.reduce((n, c) => n + c.length, 0);
+  // The gloss rides on the first chunk that says the term ("UPI: ..." glosses the chunk with "UPI").
+  const term = row.gloss?.split(":")[0].toLowerCase();
+  const glossAt = term ? Math.max(0, chunks.findIndex((c) => c.toLowerCase().includes(term))) : -1;
   let t = row.start;
-  return chunks.map((text) => {
+  return chunks.map((text, i) => {
     const len = ((row.end - row.start) * text.length) / total;
-    const c = { text, startMs: Math.round(t * 1000), endMs: Math.round((t + len) * 1000), kind: row.kind };
+    const c = { text, startMs: Math.round(t * 1000), endMs: Math.round((t + len) * 1000), kind: row.kind, gloss: i === glossAt ? row.gloss : undefined };
     t += len;
     return c;
   });

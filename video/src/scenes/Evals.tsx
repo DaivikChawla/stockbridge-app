@@ -1,93 +1,91 @@
 // 2:25 to 2:45. Beat 5, what we measured. Numbers and labels as in the deck (slide 6).
 import React from "react";
-import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
-import { FootageSlot } from "../components/footage";
-import { CountUp, Source, Tag } from "../components/paper";
-import { At } from "../components/time";
+import { interpolate } from "remotion";
+import { ClipLayer, Shell } from "../components/footage";
+import { AfterLanding, CountUp, Outline, Source, Tag } from "../components/paper";
+import { At, useFramesSince } from "../components/time";
+import { BROWSER_BAR, BROWSER_BORDER, colour, grid, leading, motion, type Rect, tracking, type } from "../design";
 import { numbers as n } from "../numbers";
 import { cuts } from "../timeline";
-import { font, layout, paper, radius, size } from "../tokens";
+import { font, radius, space } from "../tokens";
 
-const BAR_MAX = 520;
-const headline: React.CSSProperties = { fontSize: 60, fontWeight: font.weight.extrabold, fontStretch: "125%", lineHeight: 1.1 };
-const num: React.CSSProperties = { fontSize: 96, fontWeight: font.weight.extrabold, fontStretch: "125%", lineHeight: 1 };
+const HALF = grid.span(6);
+const BAR_MAX = 300;
+const title: React.CSSProperties = { fontSize: type.title, fontWeight: font.weight.extrabold, fontStretch: "112%", letterSpacing: tracking.title, lineHeight: leading.title };
+const big: React.CSSProperties = { fontSize: type.displaySmall, fontWeight: font.weight.extrabold, fontStretch: "112%", letterSpacing: tracking.display, lineHeight: 1 };
+/** The two rows of the Results table that matter, cropped and scaled up across the page. */
+const STRIP_Y = 272;
+const STRIP: Rect = { x: grid.x(0), y: STRIP_Y, w: grid.span(12), h: BROWSER_BAR + 2 * BROWSER_BORDER + 157 };
+const NUM_Y = STRIP.y + STRIP.h + 72;
 
-const Bar: React.FC<{ from: number; to: number; colour: string; delay?: number; seconds?: number }> = ({ from, to, colour, delay = 0, seconds = 1.2 }) => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const w = interpolate(frame - delay * fps, [0, seconds * fps], [from, to], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: (t) => 1 - Math.pow(1 - t, 3) });
-  return <div style={{ height: 40, width: Math.max(0, w), background: colour, borderRadius: radius.extraSmall }} />;
+/** A bar that grows or shrinks over the count, eased like the number beside it. */
+const Bar: React.FC<{ at: number; from: number; to: number; colour: string; max: number }> = ({ at, from, to, colour: c, max }) => {
+  const since = useFramesSince(at);
+  const w = interpolate(since, [0, motion.countFrames + 8], [from, to], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: motion.countEase });
+  return <div style={{ height: 36, width: Math.max(4, (w / max) * BAR_MAX), background: c, borderRadius: radius.extraSmall }} />;
 };
 
-const Checksum: React.FC = () => (
-  <div style={{ position: "absolute", left: layout.left, top: 110, width: 800 }}>
-    <div style={headline}>Bills saved wrong without warning</div>
-    <div style={{ marginTop: 14 }}>
-      <Tag kind="Synthetic" />
-    </div>
-    <div style={{ fontSize: size.body - 4, marginTop: 34 }}>Reading the words only</div>
-    <div style={{ display: "flex", alignItems: "center", gap: 24, marginTop: 8 }}>
-      <Bar from={0} to={BAR_MAX} colour={paper.munim} />
-      <span style={num}>
-        <CountUp to={n.wrongWordsOnly} seconds={1.2} />
-      </span>
-    </div>
+const Heading: React.FC = () => (
+  <div style={{ position: "absolute", left: grid.x(0), top: grid.stageTop + 40, width: grid.span(12), display: "flex", alignItems: "center", gap: space.xl }}>
+    <div style={title}>Bills saved wrong without warning</div>
+    <Tag kind="Synthetic" text={`Synthetic: ${n.upiBills} UPI sales`} />
   </div>
 );
 
-const Checked: React.FC = () => (
-  <div style={{ position: "absolute", left: layout.left, top: 560, width: 860 }}>
-    <div style={{ fontSize: size.body - 4 }}>Words checked against the UPI amount</div>
-    <div style={{ display: "flex", alignItems: "center", gap: 24, marginTop: 8 }}>
-      <Bar from={BAR_MAX} to={(n.wrongWithChecksum / n.wrongWordsOnly) * BAR_MAX} colour={paper.stamp} delay={0.4} seconds={1.4} />
-      <span style={{ ...num, color: paper.stamp }}>
-        <CountUp from={n.wrongWordsOnly} to={n.wrongWithChecksum} seconds={1.4} delay={0.4} />
-      </span>
+/** One of the two hero numbers, as big as the page allows. Static: the same numbers are in the footage above. */
+const Hero: React.FC<{ x: number; label: string; value: number; after: string; note?: string }> = ({ x, label, value, after, note }) => (
+  <div style={{ position: "absolute", left: x, top: NUM_Y, width: HALF }}>
+    <div style={{ fontSize: type.calloutTitle + 4, fontWeight: font.weight.semibold, color: colour.ink }}>{label}</div>
+    <div style={{ display: "flex", alignItems: "baseline", gap: space.l, marginTop: space.m }}>
+      <span style={{ ...big, fontSize: type.display + 70 }}>{value}</span>
+      <span style={{ fontSize: type.calloutTitle + 4, fontWeight: font.weight.bold }}>{after}</span>
     </div>
-    <div style={{ fontSize: size.body, marginTop: 24, fontWeight: font.weight.semibold }}>
-      {n.wrongWordsOnly} to {n.wrongWithChecksum}, of {n.upiBills} synthetic UPI sales
-    </div>
-    <div style={{ fontSize: size.body - 4, marginTop: 10, color: paper.stamp, fontWeight: font.weight.semibold }}>
-      {n.savedRight} of {n.upiBills} UPI bills saved correctly
-    </div>
+    {note ? <div style={{ fontSize: type.calloutBody, color: colour.quiet, marginTop: space.s }}>{note}</div> : null}
   </div>
 );
 
 const Backtest: React.FC = () => (
-  <div style={{ position: "absolute", left: layout.left, top: 110, width: 1600 }}>
-    <div style={headline}>Expired stock</div>
-    <div style={{ display: "flex", alignItems: "baseline", gap: 40, marginTop: 20 }}>
-      <span style={{ ...num, fontSize: 200, color: paper.stamp }}>
-        −<CountUp to={n.expiredDropPct} seconds={1.4} />%
-      </span>
-      <span style={{ fontSize: 56, fontWeight: font.weight.bold }}>
+  <div style={{ position: "absolute", left: grid.x(0), top: 240, width: grid.span(12) }}>
+    <div style={title}>Expired stock, a year of a simulated distributor</div>
+    <div style={{ display: "flex", alignItems: "baseline", gap: space.xxxl, marginTop: space.xl }}>
+      <Outline at={162.6} until={164.7}>
+        <span style={{ ...big, fontSize: type.display }}>
+          −<CountUp to={n.expiredDropPct} at={157.6} />%
+        </span>
+      </Outline>
+      <span style={{ fontSize: type.body + 8, fontWeight: font.weight.bold }}>
         {n.backtestShops} shops, {n.backtestYears} year
       </span>
     </div>
-    <div style={{ marginTop: 10 }}>
+    <div style={{ fontSize: type.calloutBody, color: colour.ink, marginTop: space.s }}>vs. no transfers between shops</div>
+    <AfterLanding at={157.6} style={{ marginTop: space.l }}>
       <Tag kind="Synthetic" />
+    </AfterLanding>
+    <div style={{ display: "grid", gridTemplateColumns: `${grid.span(3)}px 1fr`, alignItems: "center", rowGap: space.m, marginTop: space.xxl, fontSize: type.calloutBody }}>
+      <span>Without the agent: ₹{n.expiredBeforeLakh} lakh</span>
+      <Bar at={158.2} from={0} to={n.expiredBeforeLakh} colour={colour.quiet} max={n.expiredBeforeLakh / 2.4} />
+      <span>With the agent: ₹{n.expiredAfterLakh} lakh</span>
+      <Bar at={158.8} from={0} to={n.expiredAfterLakh} colour={colour.ink} max={n.expiredBeforeLakh / 2.4} />
     </div>
-    <div style={{ fontSize: size.body - 4, marginTop: 36 }}>Stock expired a year, without and with the agent: ₹{n.expiredBeforeLakh} lakh to ₹{n.expiredAfterLakh} lakh</div>
-    <div style={{ display: "grid", gridTemplateColumns: "300px 1fr", alignItems: "center", rowGap: 14, marginTop: 20, fontSize: size.source + 2 }}>
-      <span>Without the agent</span>
-      <Bar from={0} to={1200} colour={paper.munim} />
-      <span>With the agent</span>
-      <Bar from={0} to={(n.expiredAfterLakh / n.expiredBeforeLakh) * 1200} colour={paper.stamp} delay={0.6} />
-    </div>
-    <Source style={{ marginTop: 22 }}>A simulated distributor with {n.backtestShops} shops, over a full year, 6 runs</Source>
+    <Source style={{ marginTop: space.xl }}>A simulated distributor with {n.backtestShops} shops, over a full year, 6 runs</Source>
   </div>
 );
 
 export const Evals: React.FC = () => (
   <>
-    <FootageSlot cut={cuts.b5Evals} rect={{ x: 1060, y: 110, w: 740, h: 510 }} blurPlaceholder />
-    <At from={145.3} to={156.8} name="Checksum numbers">
-      <Checksum />
+    <At from={145.0} to={157.0} name="Heading">
+      <Heading />
     </At>
-    <At from={152.8} to={156.8} name="Checked against the UPI amount" fade={6}>
-      <Checked />
+    <Shell kind="browser" rect={STRIP} from={145} to={157.0} name="Dashboard: results, the checksum rows" delay={motion.stagger}>
+      <ClipLayer cut={cuts.b5Evals} enter="none" />
+    </Shell>
+    <At from={145.4} to={157.0} name="Reading the words only" delay={2 * motion.stagger}>
+      <Hero x={grid.x(0)} label="Without the UPI check" value={n.wrongWordsOnly} after="wrong, no warning" />
     </At>
-    <At from={156.8} to={165} name="Backtest numbers">
+    <At from={153.6} to={157.0} name="Checked against the UPI amount">
+      <Hero x={grid.x(6)} label="With it" value={n.wrongWithChecksum} after="wrong" note={`${n.upiBills - n.savedRight} became one-tap questions for the owner`} />
+    </At>
+    <At from={157.0} to={165.5} name="Backtest numbers" delay={motion.exitFrames}>
       <Backtest />
     </At>
   </>

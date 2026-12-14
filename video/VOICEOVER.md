@@ -1,96 +1,115 @@
 # VOICEOVER: the 3-minute prototype video
 
-**Status:** script v1, 12 Dec 2026 (task 33a); 14 Dec (task 42): beat 1 now says what Stockbridge does, beat 2 adds that audio is never stored and that cash sales take one tap; 14 Dec (task 45): the owner turns listening on, "synthetic counter conversations", "batches" not "lots", Agent log, and "Nothing is posted by itself" cut so 3:00 holds. Timed to the beats of `docs/DEMO_SCRIPT.md`, not yet to a cut: there is no footage yet. When the cut exists, move the timings to match it, not the other way round.
-**Length:** 3:00. Assumed, because `docs/round2_requirements.md` doesn't exist yet. If the form asks for less, cut beat 5 first, then the 0:30 dashboard tick.
-**Voice:** one team member, calm and plain, about 130 words a minute. The narration below is 366 words, plus 13 words of the customer's two lines: 379 spoken words, about 2:55 at 130 words a minute, which leaves room for the sounds of the sale and short pauses.
-**Clips:** the IDs (F02, F04 to F09) are in `video/FOOTAGE.md`. The counter is one S24 screen recording with the mic on (F02); there is no camera clip and no team clip (14 Dec).
+**Status:** script v3, 14 Dec 2026 (task p47, revision 3: the phone hears the sale; "check" for checksum; the giver named; the re-plan line matches the footage; plain glosses for judges outside India). v2 v2 rewrites beat 1 as a hook plus the product loop, slows beat 3 from about 160 to about 133 words a minute and makes it match the recorded dashboard (New Hira says no; two more shops take the stock), and trims rows in beats 2, 5 and 6 that ran faster than 150 words a minute. The customer's two lines and the counter timing are unchanged, so the F02 take (FOOTAGE.md) still fits. History: v1 12 Dec (33a), 14 Dec (42, 45).
+**Length:** 3:00 (our own cap; no official limit was found). 337 narrated words plus the customer's 13.
+**Voice:** one team member, calm and plain. Aim for about 135 words a minute; no line is written faster than 150. Leave the pauses marked below: the customer speaks in them.
+**Clips:** the IDs (F02, F04 to F09) are in `video/FOOTAGE.md`. The counter is one S24 screen recording with the mic on (F02).
+
+## How to record
+- One WAV per beat, named `beat1.wav` to `beat6.wav`, in `video/public/voice/`. Each file starts at the beat's start time below (beat 1 at 0:01.9, after the title card). Or one file for the whole video, `voiceover.wav`, starting at 0:00.
+- Read each line in its window. The window's end is a limit, not a target: finishing a little early is fine.
+- `pnpm -C video check -- --pace` prints the words a minute of every beat.
 
 ## Rules for the cut
-- Every number on screen carries its label, as in the deck: its source, **Our estimate**, **Vendor estimate** or **Synthetic** (no per-number "Verified" tag; no limitations in the video). The numbers below are the same as in `docs/submission/stockbridge-deck.pdf` and the README; change all three together.
-- The counter scene is **staged** by the team. Show "Staged: team members play the customer and the owner" for the whole of beat 2.
-- Hindi lines spoken at the counter get English subtitles.
-- Anything answered from the dashboard's demo sheet carries the app's own "Simulated" tag; the voice-over says so once.
-- Overlays use the deck's look: paper ground, ink text, the agent's notes in red hand (Kalam). No glow, no gradients, no em dashes.
+- Every number on screen carries its label, as in the deck: its source, **Our estimate** or **Synthetic**. The numbers below are the same as in `docs/submission/stockbridge-deck.pdf` and the README; change all three together.
+- The counter scene is **staged** by the team. "Staged: team members play the customer and the owner" shows for the whole of beat 2.
+- Anything answered from the dashboard's demo panel carries the app's own "Simulated" tag; the voice-over says so once.
+- Overlays use the deck's look: paper ground, ink text, one red accent for what the voice is pointing at. No glow, no gradients, no em dashes.
 
 ---
 
-## Beat 1 · The problem and what Stockbridge does · 0:00 to 0:20 (43 words)
+## Final script for recording
 
-| | |
+### Beat 1 · The hook and the loop · 0:00 to 0:20 · 41 words, about 17 s of speech
+| Window | Say |
 |---|---|
-| **Footage** | F02 opening: the counter screen on the S24. Then title cards over a still of the route. |
-| **Voice** | "On one shelf, stock expires. A kilometre away, it runs out. Nobody sees both shelves. Stockbridge is an AI agent that tracks kirana stock by listening at the counter, and moves stock that won't sell in time to a nearby shop that will." |
-| **On screen** | "1.3 to 1.4 crore kirana stores" with source "AICPDF; DPIIT/ONDC". Then "~₹5 crore of expired and damaged stock uncollected in Kerala, April 2026" with source "AICPDF, via Madhyamam and South First". Red hand: "Nobody sees both shelves." |
+| 0:00 to 0:01.8 | **Silence:** the title card (logo and the one-line promise), then it lifts off. |
+| 0:01.9 to 0:06.3 | On one shelf, stock expires. A kilometre away, it runs out. |
+| 0:06.5 to 0:08.1 | Nobody sees both shelves. |
+| 0:08.2 to 0:09.0 | Stockbridge does. |
+| 0:09.2 to 0:12.8 | A counter phone hears each sale and bills it. |
+| 0:13.0 to 0:19.9 | An AI agent sends expiring stock where it sells, on the van that already visits. |
 
-## Beat 2 · The sale at the counter, on the S24 · 0:20 to 1:05 (67 words of narration, 13 of the customer)
+**On screen:** the dark title card for the first 1.5 seconds, then two shelf cards, Horlicks expiring on one and sold out on the other, a kilometre apart; "~₹5 crore of expired and damaged stock lying uncollected at distributors in Kerala, April 2026" with its source. Then the loop, one node per phrase, each landing on its words: the counter phone hears the sale (0:09.2), stock updates itself, the agent finds stock that will expire (0:13.0), it moves to a shop that sells it (0:14.8), the van that already visits carries it (0:16.6, lit before the voice says "van"); the loop runs back to the counter (0:18.2), which lights again.
 
-| Time | Footage | Voice | On screen |
-|---|---|---|---|
-| 0:20 | F02 S24 screen | "At the counter, the phone listens only after the owner turns it on, with consent. Audio is never stored." | "Staged: team members play the customer and the owner." Callout on the mic indicator: "Turned on by the owner, with consent" |
-| 0:28 | F02, with its mic sound | (Customer, live sound) "Bhaiya, teen Parle-G ek Surf dena." | Subtitle: "Three Parle-G and one Surf, please." Callout on the chips: "Heard: Parle-G × 3, Surf Excel × 1" |
-| 0:35 | F02, the notification shade pulled down | "He pays fifty rupees by UPI. Nobody types. The payment is the checksum: the items must add up to the amount paid." | Callout on the notification: "Real UPI notification". Card: "Saved ₹50: 3 × Parle-G ₹10 + Surf Excel ₹20" |
-| 0:47 | F02 | (Customer) "Ek Surf, ek Good Day de do." Pays ₹30. | Subtitle: "One Surf and one Good Day, please." |
-| 0:52 | F02 | "Two baskets make thirty rupees. So it doesn't guess. It asks one question, and the owner answers with one tap." | Callout on the question: "Surf ₹10 or ₹20?" Then the PAID stamp, "Saved ₹30". Red hand: "It asks; it never guesses." |
-| 1:02 | F02 | "Cash sales take one tap too." The owner taps Stop. | Callout: "Mic off" |
-
-## Beat 3 · The agent cycle, on the dashboard · 1:05 to 1:55 (134 words)
-
-| Time | Footage | Voice | On screen |
-|---|---|---|---|
-| 1:05 | F04 | "Now the distributor's view: ten shops from Jayanagar to JP Nagar. The agent runs." | Tag "Synthetic demo route" for the whole beat. Callout: "Run agent" |
-| 1:12 | F04 | "It finds five batches that won't sell before they expire: about five thousand rupees at risk." | Callout: "₹5,018 at risk" with **Synthetic** |
-| 1:18 | F04 | "First, what it refuses. This bread has two days left. Moving it would only move the loss, so it drafts a claim to the brand instead." | Agent log line "Refused" circled in red pen. Red hand: "Would expire on the next shelf too." |
-| 1:30 | F04, F05, F06 | "The rest it plans with an optimiser: nine jars of Horlicks, six to Manjunatha Provisions, three to New Hira. Both owners are asked on their own phones. A receiving shop never sees the other shop's sales." | Animated trace overlay: Saw, Refused, Planned, Asked. Callouts on the phones: "Credit note ₹2,160" (S24) and "You sell about 3 a week" (phone 2) |
-| 1:44 | F06, F07 | "Manjunatha says: only three. Another owner says no. Here we answer for the other owners from the dashboard, and the screen marks those answers Simulated. The agent re-plans at once, gives New Hira three more, and doesn't ask the first shop again." | Callout on phone 2: "Only 3". Trace overlay adds: Heard, Re-planned. Red hand: "Not asking Sri Sai again." Tag "Simulated" on the dashboard answers |
-
-## Beat 4 · The van re-plans live · 1:55 to 2:25 (46 words)
-
-| Time | Footage | Voice | On screen |
-|---|---|---|---|
-| 1:55 | F07 | "When both owners say yes, it drafts the credit note and invoices for the accountant." | Callout on the Documents tab: "Drafts for the accountant" |
-| 2:03 | F08 | "The move rides the van that already visits. The driver's route changes live." | Callout on the changed line: "Route changed: what changed is spelled out" |
-| 2:12 | F08, F04 | "At the first shop the driver counts, the owner taps confirm, and the distributor's live stock view updates." | Callouts: "Driver counts 3, 3, 3", "Owner confirms", then on the dashboard "Picked up" |
-
-## Beat 5 · Evals and impact · 2:25 to 2:45 (44 words)
-
-| | |
+### Beat 2 · The sale at the counter · 0:20 to 1:05 · 68 words of narration, 13 of the customer
+| Window | Say |
 |---|---|
-| **Footage** | F09, with the numbers animated over it. |
-| **Voice** | "We measured it. On 224 synthetic counter conversations paid by UPI, reading the words alone saved 46 bills wrong without warning. Checking them against the UPI amount: zero. In a year-long simulation of a distributor with 200 shops, expired stock fell by 96 percent." |
-| **On screen** | "Bills saved wrong without warning: 46 to 0, of 224 synthetic UPI sales" with **Synthetic**. "Expired stock: −96%, 200 shops, 1 year" with **Synthetic**. |
+| 0:20.3 to 0:27.6 | At the counter, the phone listens only when the owner turns it on. Audio is never stored. |
+| 0:28.2 to 0:34.6 | **Pause: the customer speaks (on the F02 recording):** "Three Parle-G and one Surf, please." |
+| 0:35.0 to 0:46.6 | He pays fifty rupees by UPI. Nobody types. The payment is the check: the items must add up to what was paid. |
+| 0:47.2 to 0:51.8 | **Pause: the second customer speaks:** "One Surf and one Good Day, please." |
+| 0:52.0 to 1:01.6 | Two different baskets both come to thirty rupees. So it doesn't guess. It asks one question, and the owner answers with one tap. |
+| 1:02.0 to 1:04.8 | Cash sales take one tap too. |
 
-## Beat 6 · Business model and close · 2:45 to 3:00 (32 words)
+**On screen:** the S24 screen (F02), "Staged" label. Callouts: "Turned on by the owner, with consent", "Heard: Parle-G × 3, Surf Excel × 1", "Paid ₹50 by UPI" (with "Real UPI notification" only over real F02), then the check card "₹50 by UPI = 3 × ₹10 + ₹20 ✓" with Parle-G ₹10 each and Surf Excel ₹20, "Surf ₹10 or ₹20?", the Paid stamp, "Saved ₹30", "Mic off". Under the caption, once: "UPI: India's instant bank payment".
 
-| | |
+### Beat 3 · One run of the agent · 1:05 to 1:55 · 111 words
+| Window | Say |
 |---|---|
-| **Footage** | Team title card (Daivik Chawla, Amogh Anand, Parv Dua; Thapar Institute of Engineering and Technology, Patiala), then the st-bridge logo on paper. |
-| **Voice** | "Our proposed model: the distributor pays per active shop, and shops use it free. JanAI Café helpers earn by setting shops up. We are Team Terra, from Thapar Institute. This is Stockbridge." |
-| **On screen** | "₹150 per active shop a month, paid by the distributor" with **Our estimate**. "Team Terra: Daivik Chawla, Amogh Anand, Parv Dua · Thapar Institute, Patiala". The logo. |
+| 1:05.2 to 1:09.8 | This is the distributor's dashboard. One click, and the agent runs. |
+| 1:10.0 to 1:16.0 | It finds five batches that won't sell in time: about five thousand rupees at risk. |
+| 1:16.2 to 1:26.0 | First, what it refuses: bread with two days left. Moving it only moves the loss, so it drafts a refund claim to the brand. |
+| 1:26.2 to 1:33.4 | The optimiser plans: nine Horlicks jars from Sri Sai, six to Manjunatha, three to New Hira. |
+| 1:33.6 to 1:38.6 | Each owner is asked on their phone. No shop sees another's sales. |
+| 1:40.0 to 1:42.2 | Manjunatha says: only three. |
+| 1:42.4 to 1:48.6 | In this demo we tap the other answers ourselves, marked Simulated. New Hira says no. |
+| 1:48.8 to 1:54.9 | It re-plans at once: two more shops step in, without asking Sri Sai again. |
+
+**On screen:** the dashboard, cropped to the part the voice names (F04): the Run agent button; the Overview tiles with "Stock at risk ₹5,018"; the Agent log's Refused row; the Horlicks carton, 6 and 3. Beside it one ledger card, "The agent's run", written in row by row: Saw (₹5,018 at risk, Synthetic), Refused (brand claim: a claim to the maker for the loss), Planned, Asked (other owners' answers: Simulated), Re-planned ("8 of 9 placed, 1 still to place", and "Remembers: Sri Sai already said yes"). The two phones (F05, F06): "Credit note ₹2,160, a refund slip for the 9 jars it gives back", "You sell about 3 a week", "Only 3". The dashboard again (F07): the Answer for owners panel (Simulated) and One shop says No, then the carton: Sri Sai's yes and the new splits, 3 + 1 + 4 = 8 of 9 placed, as the footage shows.
+
+### Beat 4 · The van · 1:55 to 2:25 · 45 words
+| Window | Say |
+|---|---|
+| 1:55.2 to 2:02.8 | When both owners say yes, it drafts credit notes and invoices for the accountant. |
+| 2:03.2 to 2:11.6 | The move rides the van that already visits. The driver's route changes live. |
+| 2:12.2 to 2:24.6 | At the first shop the driver counts, the owner taps confirm, and the distributor's live stock view updates. |
+
+**On screen:** Documents (F07): Sri Sai's credit note CN-105, 4 jars to Raghavendra, ₹960, a draft for the accountant; the app's demo note is replaced by a small Simulated tag. The delivery app (F08) in the order of the work: the route with stop 1's pick-up, the count "3 of 3 agreed", then "The owner taps Confirm". Stock by shop (F08-twin), cropped to the three shops, Sri Sai's Horlicks lot marked.
+
+### Beat 5 · What we measured · 2:25 to 2:45 · 39 words
+| Window | Say |
+|---|---|
+| 2:25.0 to 2:33.4 | We tested 224 synthetic sales. Going by the words alone, 46 bills were wrong and nobody was warned. |
+| 2:33.6 to 2:36.9 | With the UPI check: none. |
+| 2:37.1 to 2:44.7 | In a year-long simulation of a distributor with 200 shops, expired stock fell by 96 percent. |
+
+**On screen:** "Bills saved wrong without warning", with **Synthetic: 224 UPI sales**, the two checksum rows of the Results page (F09), then two big numbers: "Without the UPI check: 46 wrong, no warning" and "With it: 0 wrong", with "8 became one-tap questions for the owner". "Expired stock: −96%, 200 shops, 1 year, vs. no transfers between shops", ₹24.9 lakh to ₹0.94 lakh, with **Synthetic**.
+
+### Beat 6 · Business model and close · 2:45 to 3:00 · 33 words
+| Window | Say |
+|---|---|
+| 2:45.2 to 2:50.0 | Proposed model: the distributor pays per active shop; shops use it free. |
+| 2:50.2 to 2:54.2 | Local JanAI Café helpers earn a fee setting shops up. |
+| 2:54.4 to 2:56.2 | Team Terra, Thapar Institute. |
+| 2:56.5 to 2:59.6 | Stockbridge: less stock expires, people still decide. |
+
+**On screen:** "₹150 per active shop a month, paid by the distributor" with **Our estimate** (written, never animated); "1.3 to 1.4 crore kirana stores in India" with its source and "kirana: a neighbourhood grocery". The Team Terra card (Daivik Chawla, Amogh Anand, Parv Dua; Thapar Institute of Engineering and Technology, Patiala). The final card, on the same dark sheet as the opening: "Less stock expires. People still decide." and stockbridge-three.vercel.app, held 3.6 s.
 
 ---
 
 ## Word budget check
-Counted from the voice rows in `video/src/timeline.ts` (a number such as 224 counts as one word).
+Counted from the voice rows in `video/src/timeline.ts` (a number such as 224 counts as one word). `pnpm -C video check -- --pace` prints the same table.
 
-| Beat | Time | Words |
-|---|---|---|
-| 1 Problem | 0:20 | 43 |
-| 2 Counter | 0:45 | 67 + 13 (customer) |
-| 3 Agent | 0:50 | 134 |
-| 4 Van | 0:30 | 46 |
-| 5 Evals | 0:20 | 44 |
-| 6 Close | 0:15 | 32 |
-| **Total** | **3:00** | **366 + 13 = 379** |
-
-At 130 words a minute, 379 words take about 2:55 with no pauses. Beat 3 is the densest (134 words in 50 s, about 160 a minute): read it briskly, or let the cut run a little long there and take the time from the pauses in beats 4 and 6.
+| Beat | Time | Words | Words a minute over the beat |
+|---|---|---|---|
+| 1 Hook | 0:20 | 41 | 123 |
+| 2 Counter | 0:45 | 68 + 13 (customer) | 91 (plus the customer) |
+| 3 Agent | 0:50 | 111 | 133 |
+| 4 Van | 0:30 | 45 | 90 |
+| 5 Evals | 0:20 | 39 | 117 |
+| 6 Close | 0:15 | 33 | 132 |
+| **Total** | **3:00** | **337 + 13 = 350** | |
 
 ## Every number in the voice-over or on screen, and its source
 | Number | Label | Source |
 |---|---|---|
-| 1.3 to 1.4 crore kirana shops (on screen, beat 1) | Source cited | `docs/research/MARKET.md`, deck number 1 |
-| about ₹5 crore of expired and damaged stock uncollected in Kerala, April 2026 (on screen, beat 1) | Source cited | MARKET.md, deck number 4 |
+| 1.3 to 1.4 crore kirana shops (on screen, beat 6) | Source cited | `docs/research/MARKET.md`, deck number 1 |
+| about ₹5 crore of expired and damaged stock lying uncollected at distributors in Kerala, April 2026 (on screen, beat 1) | Source cited | MARKET.md, deck number 4 |
 | ₹50, ₹30, ₹10 or ₹20 | Real prices in the staged sale | `docs/DEMO_SCRIPT.md` act 1 |
-| ten shops; ₹5,018 at risk; 9 = 6 + 3 Horlicks; credit note ₹2,160; "only three" | Synthetic seed | `backend/tests/test_demo_story.py`, DEMO_SCRIPT act 2 |
+| five batches; ₹5,018 at risk; 9 = 6 + 3 Horlicks; credit note ₹2,160; "only three" | Synthetic seed | `backend/tests/test_demo_story.py`, DEMO_SCRIPT act 2 |
+| after the answers 3 + 1 + 4 = 8 of 9 placed; CN-105 ₹960 (4 jars); 3 of 3 counted | Synthetic seed, as recorded | F07 and F08 recordings (FOOTAGE.md) |
+| 8 one-tap questions (224 − 216) | Synthetic | REPORT.md, sale capture |
 | 46 to 0 of 224; 216 of 224 saved right with no tap | Synthetic | `backend/evals/results/REPORT.md`, sale capture (after #96, 14 Dec) |
 | −96% expired stock (₹24.9 lakh to ₹0.94 lakh), 200 shops, 365 days, 6 runs | Synthetic | REPORT.md, calibrated distributor backtest (#92) |
 | ₹150 per active shop a month | Our estimate | MARKET.md sections 4 and 8 |
