@@ -13,12 +13,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Build from a clean export of 7c467ad
+      - name: Build from a clean export of 48d4f04
         run: |
           SRC=$(mktemp -d)
-          git fetch -q origin main && git archive 7c467ad backend | tar -x -C "$SRC"
-          docker build --platform linux/amd64 -t stockbridge-api:7c467ad "$SRC/backend"
-          docker save stockbridge-api:7c467ad -o image.tar
+          git fetch -q origin main && git archive 48d4f04 backend | tar -x -C "$SRC"
+          docker build --platform linux/amd64 -t stockbridge-api:48d4f04 "$SRC/backend"
+          docker save stockbridge-api:48d4f04 -o image.tar
           ls -la image.tar
       - uses: actions/upload-artifact@v4
         with:
