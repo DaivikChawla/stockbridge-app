@@ -24,23 +24,25 @@ Stockbridge
 
 ## 3. Brief Explanation of the Idea*
 ```
-Kiranas tie up cash in stock that expires on their shelf while a shop 1 km away on the same distributor route runs out of it. Nobody sees both shelves: shop apps know what sold but not batches or expiry, and distributor software knows batches but not what each shop sells this week.
+A kirana's stock expires on its shelf while a shop 1 km away, on the same distributor's delivery route, runs out of the same item. Nobody sees both shelves: shop billing apps know what sold but not batches or expiry dates, and distributor software knows batches but not what each shop is selling this week.
 
-Stockbridge joins the two. An old phone at the counter hears the order, and the UPI payment checks it, so item-level sales cost the owner no typing. An agent then watches every batch on the route, finds stock that won't sell in time, and moves it to a nearby shop that will sell it, on the van that already visits, with both owners' approval.
+Stockbridge is an AI agent that tracks kirana stock just by listening at the counter, and moves stock that would expire unsold to a nearby shop that can sell it in time. An old phone on the counter hears what the customer asks for; the UPI payment confirms the bill, so the owner types nothing. The agent then watches every batch on the route, finds what won't sell in time, and moves it on the van that already visits, after both owners say yes.
 
-India has 1.3 to 1.4 crore kiranas (AICPDF; DPIIT/ONDC). In April 2026, distributors in Kerala alone had about Rs 5 crore of expired and damaged stock lying uncollected (AICPDF, reported by Madhyamam and South First).
+India has 1.3 to 1.4 crore kiranas (AICPDF; DPIIT/ONDC). One mid-size distributor (Rs 15 crore of sales a year) loses about Rs 22 to 45 lakh a year to expired stock (industry estimate), out of a margin of only Rs 3.5 to 5 on every Rs 100 sold (AICPDF).
 ```
 
 ## 4. Describe your proposed solution and what makes it innovative*
 ```
-Three surfaces, one agent, and a person approves every step.
-- Shop app (Android): hears the order. The UPI amount is a checksum: a bill is saved only when the items add up to what was paid; if two baskets fit, the owner taps one.
-- Distributor dashboard (web): a live route twin of every shop's stock by batch and expiry, plus each shop's selling rate.
-- Delivery app (Android): the route in order, re-planned live; the driver counts and the owner confirms.
+One agent, three apps, and a person approves every step.
+- Shop app (Android): listens at the counter and turns the spoken order into a bill. The UPI payment amount checks it: a bill saves on its own only when the items add up exactly to what was paid. If two readings fit, the owner taps one.
+- Distributor dashboard (web): every shop's stock on the route, by batch and expiry date, with how fast each shop sells it.
+- Delivery app (Android): the day's pick-ups and drops in order, updated live. The driver counts, the owner confirms.
 
-The agent detects at-risk lots, refuses to move stock that would expire on the next shelf (it drafts a brand claim instead), plans moves with an optimiser (OR-Tools CP-SAT) within each shop's budget and selling speed, asks both owners, remembers every no, re-plans, drafts the credit note and invoice for the accountant, and hands the route to the driver.
+The agent finds batches that won't sell in time, refuses to move stock that would expire on the next shelf too (it drafts a refund claim to the brand instead), plans the moves with an optimiser (OR-Tools CP-SAT) within each shop's budget and selling speed, asks both owners, remembers every no, re-plans, drafts the credit note and invoice for the accountant, and hands the route to the driver.
 
-What is new: payment as a checksum for voice billing, a batch-level route twin joined to shop sales, the refusal rule, and shop-to-shop clearance on the existing van.
+What is new: the UPI payment as a check on voice billing, one view that joins each shop's sales to the distributor's batches, the refusal rule, and moving stock shop to shop on the van that already runs.
+
+Measured on synthetic data: of 224 test UPI bills, 216 were saved correctly with no tap and none was saved wrong without warning (46 would have been without the UPI check). In a one-year simulation of a distributor with 200 shops, expired stock fell 96% (Rs 24.9 lakh to Rs 0.95 lakh).
 ```
 
 ## 5. What tech stacks, tools and dataset did you use?*
@@ -48,16 +50,16 @@ What is new: payment as a checksum for voice billing, a batch-level route twin j
 Android: Kotlin, Jetpack Compose (Material 3 Expressive), Hilt, Ktor, Room (start-up cache and offline outbox), NotificationListenerService for UPI alerts, on-device speech recognition, Firebase push.
 Web: Next.js, TypeScript, Tailwind, shadcn/ui, TanStack Query, MapLibre.
 Backend: Python, FastAPI, SQLModel on Postgres, Alembic, WebSockets, OR-Tools CP-SAT for planning.
-AI: an LLM on NVIDIA NIM to parse speech into catalogue items (a rule parser takes over when it is slow or down); Sarvam Saaras speech to text with catalogue keyterms; Sarvam Bulbul text to speech. Built with Claude Code; plans and code reviewed with Codex and Gemini.
+AI: an LLM on NVIDIA NIM (Nemotron) that understands the spoken order, with a rule parser that checks quantities and takes over if the model is slow; Sarvam Saaras speech to text with catalogue keyterms; Sarvam Bulbul text to speech. Built with Claude Code; plans and code reviewed with Codex and Gemini.
 
-Data (all synthetic, labelled in the apps): a 10-shop demo route in Bengaluru (Jayanagar to JP Nagar); 300 generated counter conversations for the capture eval; a simulated 40-shop, 90-day route for the backtest. The catalogue uses real Indian product names with indicative MRPs; pack pictures are AI-generated look-alikes. Market figures come from cited public sources (AICPDF, ONDC, CareEdge and others). No real shop's data is used.
+Data (all synthetic, labelled in the apps): a 10-shop demo route in Bengaluru (Jayanagar to JP Nagar); 300 generated counter conversations for the capture eval; a simulated distributor with 200 shops on 6 routes over a year for the waste test. The catalogue uses real Indian product names with indicative MRPs; pack pictures are AI-generated look-alikes. Market figures come from cited public sources (AICPDF, ONDC, CareEdge and others). No real shop's data is used.
 ```
 
 ## 6. How would this scale or sustain itself beyond the hackathon (business model, scalability)?*
 ```
-Business model (our estimate, not yet validated with distributors): the distributor pays about Rs 150 per active shop a month; shops use it free. Brands already spend Rs 200 to 250 per kirana a month on digital enablement (ONDC's figure). For a Rs 15 crore distributor with 200 shops, the fee is Rs 3.6 lakh a year against an expiry loss of Rs 22 to 45 lakh (industry estimate), so it pays back if losses fall by 8 to 16%. For small distributors it doesn't, so we start with those above about Rs 10 crore turnover. Counting each shop once, the Indian market is about Rs 702 crore a year (our estimate: 1.3 crore shops, 30% reachable, Rs 1,800 a year).
+Business model (our estimate): the distributor pays about Rs 150 per active shop a month; shops use it free. Brands already spend Rs 200 to 250 per kirana a month to get shops onto digital ordering and billing (ONDC). For a Rs 15 crore distributor with 200 shops, the fee is Rs 3.6 lakh a year against Rs 22 to 45 lakh lost to expiry (industry estimate), so cutting that loss by just 8 to 16% pays for it; in our simulation of this distributor the saving was about Rs 22 lakh a year, 6 times the fee (synthetic). We start with distributors selling over Rs 10 crore a year, where the saving is largest; smaller ones can pay a share of the stock actually moved. If 30% of India's kiranas join, that is about Rs 702 crore a year in fees (our estimate).
 
-Scale: the route is the unit of planning and locking, so each plan stays the size of one route; 1,000 routes is about 30,000 shops. Speech is the main running cost (about Rs 80 a shop a month, indicative), so the free on-device recogniser is the lever. JanAI Café helpers onboard shops for a per-shop fee, which creates local part-time work.
+Scale: it grows one delivery route at a time. Each plan covers one route, so 1,000 routes is about 30,000 shops on the same servers. Speech runs free on the phone, with a paid service only as an upgrade. JanAI Cafe helpers can set up shops for a per-shop fee, which creates local part-time work.
 ```
 
 ## 7. Did you talk to any MSME owners or users while building? What did you learn and how did it contribute? (NA if no)*
