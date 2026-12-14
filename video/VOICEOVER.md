@@ -3,7 +3,7 @@
 **Status:** script v1, 12 Dec 2026 (task 33a); 14 Dec (task 42): beat 1 now says what Stockbridge does, beat 2 adds that audio is never stored and that cash sales take one tap; 14 Dec (task 45): the owner turns listening on, "synthetic counter conversations", "batches" not "lots", Agent log, and "Nothing is posted by itself" cut so 3:00 holds. Timed to the beats of `docs/DEMO_SCRIPT.md`, not yet to a cut: there is no footage yet. When the cut exists, move the timings to match it, not the other way round.
 **Length:** 3:00. Assumed, because `docs/round2_requirements.md` doesn't exist yet. If the form asks for less, cut beat 5 first, then the 0:30 dashboard tick.
 **Voice:** one team member, calm and plain, about 130 words a minute. The narration below is 366 words, plus 13 words of the customer's two lines: 379 spoken words, about 2:55 at 130 words a minute, which leaves room for the sounds of the sale and short pauses.
-**Clips:** the IDs (F01 to F10) are in `video/FOOTAGE.md`.
+**Clips:** the IDs (F02, F04 to F09) are in `video/FOOTAGE.md`. The counter is one S24 screen recording with the mic on (F02); there is no camera clip and no team clip (14 Dec).
 
 ## Rules for the cut
 - Every number on screen carries its label, as in the deck: its source, **Our estimate**, **Vendor estimate** or **Synthetic** (no per-number "Verified" tag; no limitations in the video). The numbers below are the same as in `docs/submission/stockbridge-deck.pdf` and the README; change all three together.
@@ -18,7 +18,7 @@
 
 | | |
 |---|---|
-| **Footage** | F01 opening: the counter, wide. Then title cards over a still of the route. |
+| **Footage** | F02 opening: the counter screen on the S24. Then title cards over a still of the route. |
 | **Voice** | "On one shelf, stock expires. A kilometre away, it runs out. Nobody sees both shelves. Stockbridge is an AI agent that tracks kirana stock by listening at the counter, and moves stock that won't sell in time to a nearby shop that will." |
 | **On screen** | "1.3 to 1.4 crore kirana stores" with source "AICPDF; DPIIT/ONDC". Then "~₹5 crore of expired and damaged stock uncollected in Kerala, April 2026" with source "AICPDF, via Madhyamam and South First". Red hand: "Nobody sees both shelves." |
 
@@ -26,10 +26,10 @@
 
 | Time | Footage | Voice | On screen |
 |---|---|---|---|
-| 0:20 | F01 counter, then F02 S24 screen | "At the counter, the phone listens only after the owner turns it on, with consent. Audio is never stored." | "Staged: team members play the customer and the owner." Callout on the mic indicator: "Turned on by the owner, with consent" |
-| 0:28 | F01 + F02 split | (Customer, live sound) "Bhaiya, teen Parle-G ek Surf dena." | Subtitle: "Three Parle-G and one Surf, please." Callout on the chips: "Heard: Parle-G × 3, Surf Excel × 1" |
-| 0:35 | F02, then F03 | "He pays fifty rupees by UPI. Nobody types. The payment is the checksum: the items must add up to the amount paid." | Callout on the notification: "Real UPI notification". Card: "Saved ₹50: 3 × Parle-G ₹10 + Surf Excel ₹20" |
-| 0:47 | F01 + F02 | (Customer) "Ek Surf, ek Good Day de do." Pays ₹30. | Subtitle: "One Surf and one Good Day, please." |
+| 0:20 | F02 S24 screen | "At the counter, the phone listens only after the owner turns it on, with consent. Audio is never stored." | "Staged: team members play the customer and the owner." Callout on the mic indicator: "Turned on by the owner, with consent" |
+| 0:28 | F02, with its mic sound | (Customer, live sound) "Bhaiya, teen Parle-G ek Surf dena." | Subtitle: "Three Parle-G and one Surf, please." Callout on the chips: "Heard: Parle-G × 3, Surf Excel × 1" |
+| 0:35 | F02, the notification shade pulled down | "He pays fifty rupees by UPI. Nobody types. The payment is the checksum: the items must add up to the amount paid." | Callout on the notification: "Real UPI notification". Card: "Saved ₹50: 3 × Parle-G ₹10 + Surf Excel ₹20" |
+| 0:47 | F02 | (Customer) "Ek Surf, ek Good Day de do." Pays ₹30. | Subtitle: "One Surf and one Good Day, please." |
 | 0:52 | F02 | "Two baskets make thirty rupees. So it doesn't guess. It asks one question, and the owner answers with one tap." | Callout on the question: "Surf ₹10 or ₹20?" Then the PAID stamp, "Saved ₹30". Red hand: "It asks; it never guesses." |
 | 1:02 | F02 | "Cash sales take one tap too." The owner taps Stop. | Callout: "Mic off" |
 
@@ -63,7 +63,7 @@
 
 | | |
 |---|---|
-| **Footage** | F10 team shot, then the st-bridge logo on paper. |
+| **Footage** | Team title card (Daivik Chawla, Amogh Anand, Parv Dua; Thapar Institute of Engineering and Technology, Patiala), then the st-bridge logo on paper. |
 | **Voice** | "Our proposed model: the distributor pays per active shop, and shops use it free. JanAI Café helpers earn by setting shops up. We are Team Terra, from Thapar Institute. This is Stockbridge." |
 | **On screen** | "₹150 per active shop a month, paid by the distributor" with **Our estimate**. "Team Terra: Daivik Chawla, Amogh Anand, Parv Dua · Thapar Institute, Patiala". The logo. |
 

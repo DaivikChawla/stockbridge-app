@@ -1,12 +1,10 @@
-// 2:45 to 3:00. Beat 6, the business model, the team and the closing card.
+// 2:45 to 3:00. Beat 6, the business model, the team card and the closing card.
 import React from "react";
 import { Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { FootageSlot } from "../components/footage";
 import { CountUp, Hand, Tag } from "../components/paper";
 import { At } from "../components/time";
 import { numbers as n } from "../numbers";
-import { cuts } from "../timeline";
-import { font, layout, paper, size } from "../tokens";
+import { font, layout, paper, radius, size, space } from "../tokens";
 
 const Fee: React.FC = () => {
   const frame = useCurrentFrame();
@@ -28,9 +26,42 @@ const Fee: React.FC = () => {
   );
 };
 
+const team = ["Daivik Chawla", "Amogh Anand", "Parv Dua"];
+
+/** The team, as a card on the page (no team clip: the counter is a screen recording now). */
+const TeamCard: React.FC = () => (
+  <div
+    style={{
+      position: "absolute",
+      left: layout.left,
+      top: 150,
+      width: 900,
+      boxSizing: "border-box",
+      padding: `${space.xl}px ${space.xxl}px`,
+      background: paper.card,
+      border: `2px solid ${paper.ink}`,
+      borderRadius: radius.medium,
+    }}
+  >
+    <div style={{ fontSize: size.title, fontWeight: font.weight.extrabold, fontStretch: "125%", lineHeight: 1.05 }}>Team Terra</div>
+    <div style={{ marginTop: space.l }}>
+      {team.map((name) => (
+        <div key={name} style={{ fontSize: size.body + 4, fontWeight: font.weight.semibold, lineHeight: 1.45 }}>
+          {name}
+        </div>
+      ))}
+    </div>
+    <div style={{ marginTop: space.l, paddingTop: space.l, borderTop: `1.5px solid ${paper.rule}`, fontSize: size.body - 4, lineHeight: 1.3, color: paper.inkSoft }}>
+      Thapar Institute of Engineering and Technology, Patiala
+    </div>
+  </div>
+);
+
 export const Close: React.FC = () => (
   <>
-    <FootageSlot cut={cuts.b6Team} rect={{ x: layout.left, y: 110, w: 960, h: 540 }} />
+    <At from={165} to={172} name="Team card">
+      <TeamCard />
+    </At>
     <At from={165.5} to={172} name="Fee">
       <Fee />
     </At>

@@ -3,7 +3,7 @@
 The 3-minute demo video for the prototype round, made with [Remotion](https://www.remotion.dev/) (task 33b).
 
 - `VOICEOVER.md`: the script, beat by beat, with timings, on-screen text and the source of every number.
-- `FOOTAGE.md`: the clips to record (F01 to F10), and a tick list.
+- `FOOTAGE.md`: the clips to record (F02 and F04 to F09), the counter take step by step, and a tick list.
 - `src/timeline.ts`: the whole cut in one file: beats, every use of every clip, and the voice lines that become captions.
 
 The video renders today with **placeholders**: where a clip is missing, its slot shows existing stills from `docs/screens/` and the deck, with a dashed red border and "Placeholder Fxx" in the corner. Drop the real clips in and render again; nothing else changes.
@@ -32,9 +32,7 @@ After dropping in a file, refresh the Studio page.
 
    | File | What |
    |---|---|
-   | `F01.mp4` | the counter, phone camera, landscape, **with sound** (the customer's lines are used) |
-   | `F02.mp4` | S24 screen during the sale |
-   | `F03.mp4` | S24 notification shade with the real UPI alert |
+   | `F02.mp4` | the counter: one S24 screen recording **with the microphone on** (the customer's lines are used), the UPI notification shade pulled down inside the same take |
    | `F04.mp4` | dashboard: Run agent, Overview, Agent log, the Horlicks carton |
    | `F05.mp4` | S24: the Horlicks offer, Approve |
    | `F06.mp4` | phone 2: Only 3 |
@@ -42,7 +40,6 @@ After dropping in a file, refresh the Studio page.
    | `F08.mp4` | delivery app: route re-ordered, stop 1 counts, then the S24 confirm |
    | `F08-twin.mp4` | dashboard: about 7 s of Stock by shop as the batch drops |
    | `F09.mp4` | dashboard: Impact and evals, the checksum part |
-   | `F10.mp4` | the team, 8 s |
 3. Run `pnpm sync`. It prints each clip's length, codec and size, and the ones still missing.
 
 The footage folder is git-ignored: clips stay on the shared drive (`stockbridge-video/raw/`), never in git.
@@ -51,15 +48,15 @@ The footage folder is git-ignored: clips stay on the shared drive (`stockbridge-
 A clip can be used more than once. Each use is one entry in `cuts` in `src/timeline.ts`:
 
 ```ts
-b2PhoneB: { clip: "F02", from: 41, to: 65, trim: 21, ... },
+b4Count: { clip: "F08", from: 132, to: 140, trim: 23, ... },
 ```
-- `from` and `to`: where it sits in the video, in seconds (41 s to 65 s here).
-- `trim`: the second of the raw clip that plays at `from`. Work it out from one moment you can see: `trim = (its time in the raw clip) - (its time in the video - from)`. Example: "Saved ₹50" is at 0:47 in your F02 recording and should show at 0:41 in the video, where this use starts (`from: 41`), so `trim: 47`.
+- `from` and `to`: where it sits in the video, in seconds (132 s to 140 s here).
+- `trim`: the second of the raw clip that plays at `from`. Work it out from one moment you can see: `trim = (its time in the raw clip) - (its time in the video - from)`. Example: "Saved ₹50" is at 0:47 in your F02 recording and should show at 0:41 in the video; F02's beat 2 use starts at 0:20 (`from: 20`), so `trim = 47 - (41 - 20) = 26`.
 - Check it in Studio, then render.
 
-**F01 and F02 stay in sync.** The counter camera (F01) and the S24 screen (F02) are recorded at the same time, so beat 2 cuts them together: set the two F01 trims (`counterA`, `counterB` in `timeline.ts`) and one offset, `F02_MINUS_F01` (the time of one visible moment, such as the "Saved ₹50" chit, in F02 minus its time in F01). Every F02 trim follows. If the customer's lines move, move `counterSoundFull` (when F01's sound is full) and the two subtitle rows with them.
+**The counter is one knob per beat.** F02 (the S24 screen recording of the sale) is used twice: a few seconds under beat 1 and 45 s in one piece for beat 2. Set `F02_TRIM.b1` and `F02_TRIM.b2` at the top of the cuts in `timeline.ts`; nothing else. For beat 2, line up "Saved ₹50" at 0:41 (the shade is then down from about 0:36). If the customer's lines land elsewhere, move `counterSoundFull` (when F02's sound is full) and the two customer subtitle rows with them. Beat 6 has no clip: it shows a team title card.
 
-`pnpm sync` checks each clip: a video stream, sound on F01, and enough length for its latest trim plus its slot. `pnpm render:final` stops on any of these.
+`pnpm sync` checks each clip: a video stream and enough length for its latest trim plus its slot. `pnpm render:final` stops on either. It also notes when F02 has no sound (allowed: the take may be recorded with Sound: None if the app can't hear while the recorder uses the mic; the customer's lines then show as subtitles only).
 
 ## Swap a clip
 - **Another take:** replace the file (same name) and check the `trim` of its uses.
@@ -73,10 +70,10 @@ Record in a quiet room, phone or laptop mic 20 cm away, reading `VOICEOVER.md` (
 
 `voiceover` wins if both exist. With no voice file the video plays with captions only. Voice files may be committed (the root `.gitignore` allows sound files under `video/`).
 
-F01's own sound plays at full volume while the customer speaks (`counterSoundFull` in `timeline.ts`) and at 15% under the narration.
+F02's own sound (the S24 microphone) plays at full volume while the customer speaks (`counterSoundFull` in `timeline.ts`) and at 15% under the narration.
 
 ## Captions
-Every voice line in `timeline.ts` (`voiceRows`) is burned in at the bottom, split into short captions timed inside its row. The customer's Hindi lines show as English subtitles. If you re-time the voice, move the row's `start` and `end`; the captions follow. `pnpm check` fails if a narrator line no longer matches `VOICEOVER.md` word for word.
+Every voice line in `timeline.ts` (`voiceRows`) is burned in at the bottom, split into short captions timed inside its row. The customer's lines show as English subtitles. If you re-time the voice, move the row's `start` and `end`; the captions follow. `pnpm check` fails if a narrator line no longer matches `VOICEOVER.md` word for word.
 
 ## Render
 ```bash

@@ -16,6 +16,19 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-14 18:30 · p46 Counter beat from one S24 screen recording (video) · Daivik's Mac (Claude Code, runner)
+**Branch / PR:** p46-counter-screenrec · PR opened from this branch
+**Done:** video only, per Daivik's 14 Dec plan (issue #56): no counter camera, no shade clip, no team clip.
+- `video/src/timeline.ts`: F01, F03 and F10 removed. F02 (one S24 screen recording with the mic on; the UPI shade is pulled down inside it) plays in the phone frame for beat 1 (`b1Counter`, 0:03 to 0:09.5, sound low) and the whole of beat 2 in one piece (`b2Phone`, 0:20 to 1:05, sound full while the customer speaks, ducked under the narration). One knob per beat: `F02_TRIM.b1`, `F02_TRIM.b2`. The stills stay as the fallback until `F02.mp4` exists.
+- `scenes/Counter.tsx`: the phone at full stage height (750 px) with the callouts in a column beside it; "Real UPI notification" shows only over real F02. `scenes/Problem.tsx`: the beat 1 counter is the phone, centred left of the numbers. `scenes/Close.tsx`: a team title card (Team Terra; Daivik Chawla, Amogh Anand, Parv Dua; Thapar Institute of Engineering and Technology, Patiala) from 2:45 to 2:52 replaces the team clip. Caption prefix "Customer, in Hindi:" is now "Customer:" (the take may be in English, as the plan says).
+- `scripts/sync-assets.mjs`: `render:final` needs F02, F04 to F09 and F08-twin (and the voice, as before); F01, F03, F10 no longer exist. A silent F02 is a note, not a failure (the plan allows Sound: None when the app can't hear while the recorder uses the mic).
+- `video/FOOTAGE.md` (Daivik's shot list, plus the timing the single trim needs), `video/README.md`, and the Footage cells of `video/VOICEOVER.md` (no Voice cell changed).
+- F02b (the optional mismatch take) is not wired in: FOOTAGE asks for the second sale inside the same take instead.
+**Not done / next step:** record F02 (HUMAN: the real UPI payment), drop it in `video/public/footage/F02.mp4`, set `F02_TRIM.b1` and `.b2` in Studio, run `pnpm -C video render:final` once the voice is in. If the take's order isn't "Three Parle-G and one Surf" for ₹50, the subtitles, callouts and VOICEOVER must change with it.
+**Decisions:** none new.
+**Gates:** docs/video only; `pnpm -C video test` ✓ (23 caption rows match VOICEOVER.md); `pnpm -C video render` ✓; frames at 5, 30, 50, 168 s checked · reviewed by self-review of the diff (second opinion not needed for this task)
+**Blockers / questions for Daivik:** none new; F02 needs a person to send the UPI payment.
+
 ## 2026-12-14 06:20 · p45 Judge round 4 fixes (deck, form, README, video script) · Daivik's Mac (Claude Code, runner)
 **Branch / PR:** p45-judge4-fixes · PR opened from this branch
 **Done:** from a blind judge review; text and deck layout only. Full list, with what was skipped and why: `docs/reviews/2026-12-14-p45-judge4-pr-decision.md`.

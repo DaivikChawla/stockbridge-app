@@ -21,7 +21,7 @@ export const beats: Record<BeatId, { start: number; end: number }> = {
 // Per-beat voice files (voice/beat<n>.mp3) start here. voice/voiceover.mp3 starts at 0:00.
 export const voiceBeatStarts = [2, 20, 65, 115, 145, 165] as const;
 
-export type FrameKind = "camera" | "phone" | "browser";
+export type FrameKind = "phone" | "browser";
 export type Still = { src: string; until: number; pan?: boolean };
 export type Cut = {
   clip: ClipId;
@@ -33,30 +33,31 @@ export type Cut = {
   /** Placeholder stills (public/stills), each shown until the given second. */
   stills: Still[];
   label: string;
-  /** Sound of the clip. Only F01 (the counter) has sound worth using. */
+  /** Sound of the clip. Only F02 (the counter, recorded with the mic on) has sound worth using. */
   volume?: "counter" | "quiet";
 };
 
-// F01 (camera) and F02 (S24 screen) are recorded at the same time but started separately.
-// Set this once: the time of one visible moment in F02 minus its time in F01 (for example the
-// "Saved ₹50" chit appearing). Every F02 trim is then its F01 trim plus this, so they stay in sync.
-export const F02_MINUS_F01 = 0;
-const counterA = { trim: 0 }; // the second of F01 that plays at 0:20
-const counterB = { trim: 21 }; // the second of F01 that plays at 0:41 (after the UPI shade)
+// F02 is one continuous S24 screen recording of the staged sale, with the microphone on; the UPI
+// notification shade is pulled down inside the same take (FOOTAGE.md). One knob per beat: the
+// second of F02 that plays when the beat's slot starts. Set these when the file arrives.
+export const F02_TRIM = {
+  b1: 0, // plays at 0:03, a few seconds of the counter screen, sound low
+  b2: 0, // plays at 0:20: the customer speaks at 0:28, the shade is down 0:36 to 0:41, "Saved" by 0:41
+};
 
 // Every use of every clip. When footage arrives, set `trim` so the right moment plays.
 export const cuts = {
-  b1Counter: { clip: "F01", from: 3, to: 9.5, trim: 0, frame: "camera", volume: "quiet", label: "counter, wide", stills: [{ src: "packs", until: 9.5 }] },
-  b2CounterA: { clip: "F01", from: 20, to: 41, trim: counterA.trim, frame: "camera", volume: "counter", label: "counter, staged sale", stills: [{ src: "packs", until: 41 }] },
-  b2CounterB: { clip: "F01", from: 41, to: 65, trim: counterB.trim, frame: "camera", volume: "counter", label: "counter, staged sale", stills: [{ src: "packs", until: 65 }] },
-  b2PhoneA: {
-    clip: "F02", from: 20, to: 36, trim: counterA.trim + F02_MINUS_F01, frame: "phone", label: "S24 screen",
-    stills: [{ src: "shop-listening.png", until: 28 }, { src: "shop-heard.png", until: 36 }],
-  },
-  b2Shade: { clip: "F03", from: 36, to: 41, trim: 0, frame: "phone", label: "S24 UPI notification", stills: [{ src: "shop-shade.png", until: 41 }] },
-  b2PhoneB: {
-    clip: "F02", from: 41, to: 65, trim: counterB.trim + F02_MINUS_F01, frame: "phone", label: "S24 screen",
-    stills: [{ src: "shop-paid-first.png", until: 52 }, { src: "shop-two-baskets.png", until: 57 }, { src: "shop-basket-paid.png", until: 65 }],
+  b1Counter: { clip: "F02", from: 3, to: 9.5, trim: F02_TRIM.b1, frame: "phone", volume: "quiet", label: "S24 counter", stills: [{ src: "shop-listening.png", until: 9.5 }] },
+  b2Phone: {
+    clip: "F02", from: 20, to: 65, trim: F02_TRIM.b2, frame: "phone", volume: "counter", label: "S24 counter, staged sale",
+    stills: [
+      { src: "shop-listening.png", until: 28 },
+      { src: "shop-heard.png", until: 36 },
+      { src: "shop-shade.png", until: 41 },
+      { src: "shop-paid-first.png", until: 52 },
+      { src: "shop-two-baskets.png", until: 57 },
+      { src: "shop-basket-paid.png", until: 65 },
+    ],
   },
   b3Run: {
     clip: "F04", from: 65, to: 90, trim: 0, frame: "browser", label: "dashboard, agent run",
@@ -76,10 +77,9 @@ export const cuts = {
   b4Count: { clip: "F08", from: 132, to: 140, trim: 23, frame: "phone", label: "delivery app, count", stills: [{ src: "van-count.png", until: 140 }] },
   b4Twin: { clip: "F08-twin", from: 140, to: 145, trim: 0, frame: "browser", label: "dashboard, stock by shop", stills: [{ src: "dash-twin.png", until: 145 }] },
   b5Evals: { clip: "F09", from: 145, to: 156.8, trim: 0, frame: "browser", label: "dashboard, impact and evals", stills: [{ src: "dash-evals.png", until: 156.8, pan: true }] },
-  b6Team: { clip: "F10", from: 165, to: 172, trim: 0, frame: "camera", label: "the team", stills: [{ src: "team", until: 172 }] },
 } satisfies Record<string, Cut>;
 
-// F01 sound: full while the customer speaks, low under the narration.
+// F02 sound (the S24 mic): full while the customer speaks, low under the narration.
 export const counterSoundFull: Array<[number, number]> = [
   [28, 35], // "Bhaiya, teen Parle-G ek Surf dena."
   [47, 52], // "Ek Surf, ek Good Day de do."

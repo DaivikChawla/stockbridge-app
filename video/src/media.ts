@@ -2,7 +2,7 @@
 // (live in Studio; captured when the bundle is made for a render), so dropping a file in is enough.
 import { getStaticFiles, staticFile } from "remotion";
 
-export type ClipId = "F01" | "F02" | "F03" | "F04" | "F05" | "F06" | "F07" | "F08" | "F08-twin" | "F09" | "F10";
+export type ClipId = "F02" | "F04" | "F05" | "F06" | "F07" | "F08" | "F08-twin" | "F09";
 
 const names = (): Set<string> => new Set(getStaticFiles().map((f) => f.name.replace(/\\/g, "/")));
 

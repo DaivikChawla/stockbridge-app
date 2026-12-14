@@ -1,6 +1,6 @@
-// 0:03 to 0:20. Beat 1, the problem: the counter, then the two numbers with their sources.
+// 0:03 to 0:20. Beat 1, the problem: the counter on the S24, then the two numbers with their sources.
 import React from "react";
-import { FootageSlot, StillFrame } from "../components/footage";
+import { FootageSlot, phoneRect, StillFrame } from "../components/footage";
 import { CountUp, Hand, Source, Tag } from "../components/paper";
 import { At } from "../components/time";
 import { numbers as n } from "../numbers";
@@ -9,6 +9,9 @@ import { font, layout, paper, size } from "../tokens";
 
 const COL = 1150;
 const COL_W = 650;
+// The counter phone sits in the middle of the space left of the number column.
+const PHONE_H = 750;
+const PHONE_X = Math.round((layout.left + COL - phoneRect(0, 0, PHONE_H).w) / 2);
 
 const big: React.CSSProperties = { fontSize: size.title, fontWeight: font.weight.extrabold, fontStretch: "125%", lineHeight: 1.05, color: paper.munim, whiteSpace: "nowrap" };
 
@@ -17,7 +20,7 @@ export const Problem: React.FC = () => (
     <At from={3} to={9.5} name="Staged tag">
       <Tag kind="Staged" text="Staged: team members play the customer and the owner" style={{ position: "absolute", left: layout.left, top: 40 }} />
     </At>
-    <FootageSlot cut={cuts.b1Counter} rect={{ x: layout.left, y: 110, w: 920, h: 518 }} />
+    <FootageSlot cut={cuts.b1Counter} rect={phoneRect(PHONE_X, 100, PHONE_H)} />
     <At from={3.4} to={9.5} name="1.3 to 1.4 crore">
       <div style={{ position: "absolute", left: COL, top: 150, width: COL_W }}>
         <div style={big}>

@@ -33,7 +33,9 @@ for (const group of ["fonts", "brand", "stills"]) {
 console.log(`sync: ${copied} file(s) copied into public/`);
 
 // Footage and voice: report what is there; with ffprobe, check each clip's streams and length.
-const clips = ["F01", "F02", "F03", "F04", "F05", "F06", "F07", "F08", "F08-twin", "F09", "F10"];
+// F02 is the counter: one S24 screen recording with the mic on (it replaced the camera clip and the
+// separate notification-shade clip). There is no team clip; beat 6 uses a title card.
+const clips = ["F02", "F04", "F05", "F06", "F07", "F08", "F08-twin", "F09"];
 const footageDir = path.join(pub, "footage");
 const voiceDir = path.join(pub, "voice");
 fs.mkdirSync(footageDir, { recursive: true });
@@ -71,10 +73,12 @@ for (const id of clips) {
   }
   const desc = `${p.duration.toFixed(1)} s, ${p.video ? `${p.video.codec_name} ${p.video.width}x${p.video.height}` : "no video"}${p.audio ? `, ${p.audio.codec_name} audio` : ", no audio"}`;
   const issues = [];
+  const notes = [];
   if (!p.video) issues.push("no video stream");
-  if (id === "F01" && !p.audio) issues.push("no sound (the counter sound is used)");
+  // Recorded with Sound: None when the app can't hear while the recorder uses the mic (FOOTAGE.md): allowed.
+  if (id === "F02" && !p.audio) notes.push("no sound, so the customer's lines play as subtitles only");
   if (needed[id] && p.duration + 0.05 < needed[id]) issues.push(`too short: the cut needs ${needed[id].toFixed(1)} s (latest trim + slot), check the trims in src/timeline.ts`);
-  console.log(`footage ${id}: ${desc}${issues.length ? `  PROBLEM: ${issues.join("; ")}` : ""}`);
+  console.log(`footage ${id}: ${desc}${notes.length ? `  NOTE: ${notes.join("; ")}` : ""}${issues.length ? `  PROBLEM: ${issues.join("; ")}` : ""}`);
   if (issues.length) unusable.push(id);
 }
 if (missing.length) console.log(`footage missing (placeholders used): ${missing.join(", ")}`);
