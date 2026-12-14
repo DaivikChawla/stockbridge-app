@@ -42,8 +42,15 @@ test("one shop says No: round 2 asks only for more, then the book offers the van
   await expect(page.getByRole("button", { name: /Answer for owners/ })).toBeEnabled({ timeout: 30_000 });
   await page.getByRole("button", { name: /Answer for owners/ }).click();
   const sheet = page.getByRole("dialog");
-  await sheet.getByRole("button", { name: /One shop says No/ }).click();
-  // Round 1's other answers: yes to all that remain, then round 2 asks New Hira for more.
+  // Manjunatha says No to its 6 Horlicks (the "One shop says No" beat, on a fixed shop: the sheet's one-tap No picks
+  // the first take, whose order varies); the rest say yes, then round 2 asks New Hira for more.
+  await sheet
+    .getByRole("listitem", { name: "Manjunatha Provisions: take 6 × Horlicks 500 g" })
+    .getByRole("button", { name: "No", exact: true })
+    .click();
+  await expect(sheet.getByRole("listitem", { name: "Manjunatha Provisions: take 6 × Horlicks 500 g" })).toHaveCount(0, {
+    timeout: 15_000,
+  });
   await sheet.getByRole("button", { name: /Say yes to all/ }).click();
   const more = sheet.getByRole("listitem", { name: /New Hira Provisions: take \d+ more × Horlicks 500 g \(already agreed: 3\)/ });
   await expect(more).toBeVisible({ timeout: 30_000 });
