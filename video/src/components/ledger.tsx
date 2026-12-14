@@ -25,11 +25,11 @@ export type LedgerRow = {
 const Row: React.FC<{ row: LedgerRow; next?: number }> = ({ row, next }) => {
   const since = useFramesSince(row.at);
   const untilNext = useFramesSince(next ?? Number.MAX_SAFE_INTEGER / 1000);
+  const markSince = useFramesSince(row.mark?.at ?? Number.MAX_SAFE_INTEGER / 1000);
   if (since < 0) return null;
   const p = interpolate(since, [0, motion.enter.durationInFrames], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: motion.countEase });
   const current = 1 - interpolate(untilNext, [0, 10], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const folded = untilNext >= 0;
-  const markSince = useFramesSince(row.mark?.at ?? Number.MAX_SAFE_INTEGER / 1000);
   const markOn = interpolate(markSince, [motion.markDelay, motion.markDelay + motion.markDraw], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   return (
     <div style={{ opacity: p, translate: `0px ${(1 - p) * motion.rise * 0.5}px`, paddingTop: space.m, borderTop: `1px solid ${colour.rule}`, marginTop: space.m }}>

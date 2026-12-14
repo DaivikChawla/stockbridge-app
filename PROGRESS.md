@@ -16,6 +16,19 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-14 23:55 · p47 Demo video polish, revision 3 (readability and trust) · Daivik's Mac (Claude Code, runner)
+**Branch / PR:** p47-video-polish · #112
+**Done:** every item of the coordinator's revision 3, `video/` only.
+- Readability: each dashboard cut is cropped to the one panel the voice names (Run agent, the Overview tiles, the Agent log rows, the carton, the answers drawer, the new splits, the credit note, the three shops), never the sidebar or the loading map; dashboard text is now 1.5 to 2.3x its old size. The browser ends above the caption band (picture 1318 x 730), so they never touch. The camera keeps a highlight's whole box inside the window; phones get highlights without pushes.
+- Trust: values shown in footage are static (no "₹0 at risk" mid-count; ₹150 written, never animated); the re-plan says what the footage shows (8 of 9 placed, 1 still to place), the planner's "new in v2" labels are masked; the van runs route, count, then the owner's Confirm; documents show Sri Sai's CN-105 (4 jars to Raghavendra, ₹960) and the app's red demo note is a small Simulated tag; proof labels "Without the UPI check: 46 wrong, no warning" and "With it: 0 wrong, 8 became one-tap questions"; −96% "vs. no transfers between shops"; the decorative bracket and rule on the close are gone.
+- Comprehension: the loop's van node is lit before the voice says "van" and the loop visibly runs back to the counter; the counter's check card "₹50 by UPI = 3 × ₹10 + ₹20 ✓"; one ledger card ("The agent's run") is written in row by row, older rows fold to one line; first-use glosses for UPI, credit note, brand claim and kirana.
+- Script v3 (`VOICEOVER.md`, timeline rows): the phone hears the sale; "check", not "checksum"; the giver named; "In this demo we tap the other answers ourselves, marked Simulated"; beat 5 and 6 per the coordinator. Every beat ≤150 wpm and within ±10% of its v2 word count.
+- New numbers in `src/numbers.ts` (as recorded): 8 of 9 placed, CN-105 ₹960 for 4 jars, Parle-G ₹10, Surf ₹20, ₹50 paid.
+**Not done / next step:** record the voice from `video/VOICEOVER.md` (HUMAN) and F02 (HUMAN); set `F02_TRIM.b2`, then `pnpm -C video render:final`. The stock grid (F08-twin) has no visible change in the recording; a re-take that shows the Sri Sai cell updating would make "the live stock view updates" literal.
+**Decisions:** none new (video layout only). Grid exception: the browser is now 1320 px so the ledger column is 384 px.
+**Gates:** `pnpm -C video test` ✓ (25 files clean, 29 caption rows match, pace ≤150 wpm); `pnpm -C video render` ✓ (see PR) · reviewed by fresh-eyes self-review
+**Blockers / questions for Daivik:** none new.
+
 ## 2026-12-14 23:30 · p47 Demo video polish: design system, comprehension layer, script v2 · Daivik's Mac (Claude Code, runner)
 **Branch / PR:** p47-video-polish · PR opened from this branch
 **Done:** `video/` only, to the coordinator's brief (footage dominant, one design system, a comprehension layer, script v2).

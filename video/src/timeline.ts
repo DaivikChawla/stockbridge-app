@@ -109,18 +109,23 @@ export const cuts = {
   b3Run: {
     clip: "F04", from: 65, to: 70.2, trim: 2.5, frame: "browser", label: "dashboard, Run agent", view: [0.165, 0.07, 0.5],
     stills: [{ src: "dash-book.png", until: 70.2 }],
-    focus: [{ from: 67.2, to: 70.0, box: [0.742, 0.272, 0.812, 0.318], scale: 1.05, view: [0.47, 0.07, 0.5], what: "Run agent button" }],
+    focus: [{ from: 67.2, to: 70.0, box: [0.742, 0.272, 0.812, 0.318], scale: 1, view: [0.505, 0.07, 0.465], what: "Run agent button" }],
   },
-  // F04 runs on from clip 13.8 s: the Overview (tiles only, never the map while it loads), the Agent log
-  // (clip 20 s on), the Route book with the Horlicks carton (clip 30 s on). The camera moves to each.
+  // F04 runs on from clip 13.8 s: the Overview (tiles only, never the map while it loads), then the Agent log
+  // (clip 20 s on). The camera moves to each.
   b3Plan: {
-    clip: "F04", from: 70, to: 93.6, trim: 13.8, frame: "browser", label: "dashboard, the plan", view: [0.155, 0.05, 0.485],
+    clip: "F04", from: 70, to: 86.6, trim: 13.8, frame: "browser", label: "dashboard, the plan", view: [0.155, 0.05, 0.485],
     stills: [{ src: "dash-plan.png", until: 93.6 }],
     focus: [
       { from: 70.6, to: 76.0, box: [0.165, 0.322, 0.322, 0.464], scale: 1.1, what: "Stock at risk ₹5,018" },
-      { from: 77.0, to: 85.8, box: [0.305, 0.44, 0.712, 0.532], scale: 1.08, view: [0.29, 0.28, 0.45], what: "Agent log: Refused" },
-      { from: 86.6, to: 93.4, box: [0.5, 0.69, 0.96, 0.92], scale: 1.08, view: [0.49, 0.5, 0.48], what: "Horlicks carton: 6 and 3" },
+      { from: 77.0, to: 86.6, box: [0.305, 0.44, 0.712, 0.532], scale: 1.08, view: [0.29, 0.28, 0.45], what: "Agent log: Refused" },
     ],
+  },
+  // The Route book has nearly scrolled to the Horlicks carton by clip 31.9 s (it switches from the log at 30.4 s); a dissolve skips the page change and scroll.
+  b3Carton: {
+    clip: "F04", from: 86.0, to: 93.6, trim: 31.9, frame: "browser", label: "dashboard, the carton", view: [0.49, 0.5, 0.48],
+    stills: [{ src: "dash-plan.png", until: 93.6 }],
+    focus: [{ from: 87.0, to: 93.4, box: [0.5, 0.69, 0.96, 0.92], scale: 1, what: "Horlicks carton: 6 and 3" }],
   },
   // Phones keep their whole screen: a highlight, no push.
   b3Owner1: {

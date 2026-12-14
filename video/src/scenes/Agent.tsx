@@ -32,6 +32,7 @@ export const Agent: React.FC = () => (
     <Shell kind="browser" rect={BROWSER} from={65} to={93.6} name="Dashboard: run and plan">
       <ClipLayer cut={cuts.b3Run} enter="none" />
       <ClipLayer cut={cuts.b3Plan} />
+      <ClipLayer cut={cuts.b3Carton} />
     </Shell>
     <At from={65.6} to={93.6} name="Ledger, first part">
       <AgentLedger />
