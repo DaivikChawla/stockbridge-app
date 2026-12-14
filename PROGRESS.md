@@ -16,6 +16,18 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-14 20:30 · p48 Counter actions look like buttons · Daivik's Mac (Claude Code, runner)
+**Branch / PR:** p48-counter-buttons · #110
+**Done:** Android only, from Daivik's S24 test ("Clear doesn't look like a button, very small black text").
+- `core/designsystem/.../StockbridgeButton.kt`: the Text kind's label is underlined and set in `labelLargeEmphasized` (ink, M3's faded colour when disabled). One change, every remaining Text button (dialog Cancel, Retry, Later, Listen, hint dismiss, Allow, Type amount) now reads as tappable. The kind's doc says when to use which.
+- Counter: Clear bill, Change (cash step), Stop (listening and paused), Next customer (saved, waiting, queued), the handoff drop and Undo (`UndoLine`, shared) are now `ButtonKind.Outlined`.
+- Manual bill: "Clear" is now "Clear bill" ("बिल हटाएँ"), moved from beside the "Bill" heading to below the total, at the end side, so it is near the thumb and never squeezes the heading at 200% font. Behaviour unchanged (no undo existed; the counter has no snackbar pattern).
+- Clear bill is off while the bill is saving (Codex plan review: a failed save after Clear would lose the basket). Tests `ManualScreenTest.clearBillIsAButtonBelowTheBillThatEmptiesIt` and `clearBillIsOffWhileTheBillIsBeingSaved`. Previews: `ManualTilesPreview` (bill with items) and `ManualCashPreview` (Change) already run light, dark, Hindi and 200% via `@StockbridgePreviews`.
+**Not done / next step:** check on the S24 (steps in the PR body) and rebuild the demo APKs after merge.
+**Decisions:** none new (design-system tweak inside ADR-021).
+**Gates:** no Android SDK on this Mac; android CI on #110 (spotlessCheck lint testDebugUnitTest assembleDebug), result in the PR · reviewed by codex (see `docs/reviews/2026-12-14-p48-counter-buttons-*`)
+**Blockers / questions for Daivik:** HUMAN: S24 screenshots of Manual and Auto in light, dark and 200% font.
+
 ## 2026-12-14 18:30 · p46 Counter beat from one S24 screen recording (video) · Daivik's Mac (Claude Code, runner)
 **Branch / PR:** p46-counter-screenrec · PR opened from this branch
 **Done:** video only, per Daivik's 14 Dec plan (issue #56): no counter camera, no shade clip, no team clip.

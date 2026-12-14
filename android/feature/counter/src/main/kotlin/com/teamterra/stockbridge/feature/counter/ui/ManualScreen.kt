@@ -174,7 +174,7 @@ private fun Building(ui: ManualUi, actions: ManualActions, saving: Boolean) {
     Tiles(ui, actions)
     MicLine(ui)
     Asking(ui, actions)
-    BillLines(ui, actions)
+    BillLines(ui, actions, saving)
     PaymentPanel(ui, actions, saving)
 }
 
@@ -453,9 +453,9 @@ private fun Asking(ui: ManualUi, actions: ManualActions) {
     )
 }
 
-/** The bill: each line with a stepper, and the running total. */
+/** The bill: each line with a stepper, the running total, and Clear bill (off while the bill is being saved). */
 @Composable
-private fun BillLines(ui: ManualUi, actions: ManualActions) {
+private fun BillLines(ui: ManualUi, actions: ManualActions, saving: Boolean) {
     val spacing = StockbridgeTheme.spacing
     Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         Text(
@@ -488,6 +488,7 @@ private fun BillLines(ui: ManualUi, actions: ManualActions) {
                 stringResource(R.string.manual_clear),
                 actions::clear,
                 kind = ButtonKind.Outlined,
+                enabled = !saving,
                 modifier = Modifier.align(Alignment.End).testTag("clear-bill")
             )
         }

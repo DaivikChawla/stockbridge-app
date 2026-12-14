@@ -3,8 +3,8 @@ package com.teamterra.stockbridge.feature.counter
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -142,6 +142,21 @@ class ManualScreenTest {
         compose.onNodeWithText(string(R.string.manual_clear)).performScrollTo().performClick()
         assertTrue(fake.ui.draft.lines.isEmpty())
         compose.onNodeWithTag("clear-bill").assertDoesNotExist()
+    }
+
+    @Test
+    fun clearBillIsOffWhileTheBillIsBeingSaved() {
+        val fake =
+            Fake(
+                ManualUi(
+                    draft = ManualDraft(id = "d").add("maggi_14"),
+                    tiles = listOf("maggi_14"),
+                    catalogue = catalogue,
+                    step = ManualStep.Saving
+                )
+            )
+        show(fake)
+        compose.onNodeWithTag("clear-bill").performScrollTo().assertIsNotEnabled()
     }
 
     @Test
