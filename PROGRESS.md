@@ -16,6 +16,21 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-14 19:05 · p49 Judge QA fixes (reset, finished run, take-more, rates, plurals, Results, 404) · Daivik's Mac (Claude Code, runner)
+**Branch / PR:** p49-judge-qa-fixes · PR opened from this branch
+**Done:** from a judge-style QA of the live dashboard. Counter and checksum code untouched.
+1. Route book: "Start the demo again" (Simulated tag) after a finished or failed run, with an in-page confirm ("Puts the demo route back to its start for everyone using the demo."), `POST /v1/demo/reset`, all queries refetched; errors inline, a 404 says reset is switched off on that server. `web/src/features/agent/reset-demo.tsx`, `useResetDemo` in `lib/queries.ts`.
+2. A finished run no longer invites a re-run: Run agent becomes a quiet "Start a new run" link; the van route stays the main button; in the demo, "Start the demo again" sits beside it. Memory model unchanged.
+3. Re-plan asks a receiver that already said yes only for more: an approved take was already carried (its move is stock on its way, so round 2 plans only the extra units); now the question says "5 more × Horlicks 500 g (already agreed: 3)", params carry `already_agreed` (in `TAKE_PARAMS`), the Agent log says "New Hira Provisions already agreed to take 3 × Horlicks 500 g; not asking about those again, only about 5 more.", Approvals shows "Take 5 more × ..." with "3 already agreed earlier, not asked again", and the answer sheet says "take 5 more". The smaller-yes re-ask says "more" too. No planner change.
+4. "You sell about 0 a week": `rules.rate_words` says "about 1 every N weeks" or "You have not sold any lately." in the trace text. `weekly_sales` param unchanged (the app and WhatsApp templates need it).
+5. Plurals: `rules.plural` used for moves planned, lots in shops, moves approved, days left (service and prototype).
+6. Results: evals.json gets `capture_saved_no_tap_combined` (216 of 224, from `capture_combined.json`), rules + LLM parser metrics first (216, 0, 46), rebuilt with `python -m evals.report --json-only` (date and commit kept). Headline adds "That is ₹24.9 lakh down to ₹0.94 lakh, −96%." computed from the same figures; headings neutral ("Stock that expired, without and with the agent", "Agent backtest on a simulated distributor").
+7. Search says "Search shops, routes, pages"; `app/not-found.tsx` (paper look, back to the Route book); filter rows stack the label and show a thin scrollbar on phones; DEMO_SCRIPT 2:48 says 200-shop distributor over a full year.
+- Tests: backend `test_agent_rules.py` (rates, take-more, plural), Postgres `test_demo_story.py::test_one_shop_says_no_asks_a_receiver_that_said_yes_only_for_more`, `test_evals.py` (deck numbers in evals.json); four reminder tests use a new `open_all_day` fixture (they failed on main from about 15:00 IST to midnight before the pinned van day, as the offers closed at that midnight). Web `agent.test.ts`, `insights.test.ts`; Playwright `e2e/p49.spec.ts` (6 tests). Screens `docs/screens/p49/` (1440 and 390, light and dark).
+**Not done / next step:** after merge, redeploy the backend (agent wording; `/v1/evals` serves the new evals.json with the no-tap count) and Vercel. Check `DEMO_RESET_ENABLED=true` on the demo API, or the reset button shows "switched off". Follow-ups: Android offer and stock screens still print "about %d a week" from the rounded number (can be 0); the "One shop says No" button picks the first pending take, so which shop says No varies.
+**Decisions:** none new (no API shape change; `message_params` is a free dict; openapi.json unchanged).
+**Gates:** backend ruff ✓, pytest 591 passed (throwaway pgserver Postgres) · web lint ✓, typecheck ✓, test 64 ✓, build ✓, Playwright p49 6/6 ✓ (local API on pgserver) · android not touched · reviewed by codex ✗ (out of quota until 19 Dec), gemini ✗ (headless permission refusal), reviewer subagent ✗ (usage limit), self-review of the diff ✓
+**Blockers / questions for Daivik:** none.
 ## 2026-12-14 20:30 · p48 Counter actions look like buttons · Daivik's Mac (Claude Code, runner)
 **Branch / PR:** p48-counter-buttons · #110
 **Done:** Android only, from Daivik's S24 test ("Clear doesn't look like a button, very small black text").

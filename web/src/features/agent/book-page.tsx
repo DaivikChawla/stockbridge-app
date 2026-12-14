@@ -37,6 +37,7 @@ import { cn } from "@/lib/utils";
 import { dashboardSprings, paper } from "@/styles/motion";
 
 import { PageHead } from "./page-head";
+import { ResetDemo } from "./reset-demo";
 import { RunAgent } from "./run-agent";
 import { SimulateSheet } from "./simulate-sheet";
 import { useLatestCycle, useNames } from "./use-agent";
@@ -205,7 +206,9 @@ function StartHere({
   const owners = new Set(pending.map((r) => r.shop_id)).size;
   const approved = cycle ? bookTotals(cycle).approvedPaise : 0;
   const atRisk = twin?.lots.filter((l) => l.risk).length ?? 0;
-  const runAgent = (primary: boolean) => <RunAgent routeId={routeId} latest={cycle ?? latest} primary={primary} />;
+  const runAgent = (primary: boolean, again = false) => (
+    <RunAgent routeId={routeId} latest={cycle ?? latest} primary={primary} again={again} />
+  );
 
   // A run whose detail has not loaded yet: say nothing rather than guess "nothing approved".
   if (latest && !cycle) return null;
@@ -225,8 +228,15 @@ function StartHere({
     main = null;
   } else if (state === "failed") {
     sentence = t("startFailed");
-    main = runAgent(true);
+    main = (
+      <>
+        {runAgent(true)}
+        {demo ? <ResetDemo /> : null}
+      </>
+    );
   } else if (approved > 0) {
+    // A finished run: the next step is the van route, then (in the demo) starting again. Running the agent once more
+    // is a new run that asks owners afresh, so it is a quiet, clearly labelled link, never the main button (p49).
     sentence = t("startDone");
     main = (
       <>
@@ -248,12 +258,20 @@ function StartHere({
         >
           {t("seeResults")}
         </Link>
-        {runAgent(false)}
+        {demo ? <ResetDemo /> : null}
+        {runAgent(false, true)}
       </>
     );
   } else {
     sentence = t("startDoneNone");
-    main = runAgent(true);
+    main = demo ? (
+      <>
+        <ResetDemo primary />
+        {runAgent(false, true)}
+      </>
+    ) : (
+      runAgent(true, true)
+    );
   }
 
   return (

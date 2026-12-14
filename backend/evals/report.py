@@ -533,15 +533,12 @@ def dashboard_json(res: dict, meta: dict) -> dict:
              st["parsers"]["combined"]["saved_auto_correct"] + st["parsers"]["combined"]["saved_after_taps_correct"],
              "bills", "team_script_text", st["lines"])] if "combined" in st["parsers"] else [])})
     cr, cl = res["capture_rules"], res.get("capture_combined")
-    cap = [
-        _m("capture_silent_wrong_rules", "UPI bills saved wrong without warning, rule parser + checksum",
-           cr["saved_silently_wrong"], "bills", "synthetic", cr["upi_sales"]),
-        _m("capture_wrong_no_checksum_rules", "UPI bills wrong without the checksum, rule parser",
-           cr["baseline_no_checksum_wrong_bills_upi"], "bills", "synthetic", cr["upi_sales"]),
-        _m("capture_item_f1_rules", "Item F1, rule parser", cr["item_f1"], "ratio", "synthetic", cr["n"]),
-    ]
+    # The rules + LLM parser (what the app runs, and what the deck quotes) comes first, then the rule parser alone.
+    cap = []
     if cl:
         cap += [
+            _m("capture_saved_no_tap_combined", "UPI bills saved correct with no tap, rules + LLM parser + checksum",
+               cl["auto_saved_correct"], "bills", "synthetic", cl["upi_sales"]),
             _m("capture_silent_wrong_combined", "UPI bills saved wrong without warning, rules + LLM parser + checksum",
                cl["saved_silently_wrong"], "bills", "synthetic", cl["upi_sales"]),
             _m("capture_wrong_no_checksum_combined", "UPI bills wrong without the checksum, rules + LLM parser",
@@ -552,6 +549,15 @@ def dashboard_json(res: dict, meta: dict) -> dict:
             _m("capture_llm_latency_p95", "LLM parse latency, p95", cl.get("llm_latency_ms_p95"), "ms", "synthetic",
                cl.get("llm_answers")),
         ]
+    cap += [
+        _m("capture_saved_no_tap_rules", "UPI bills saved correct with no tap, rule parser + checksum",
+           cr["auto_saved_correct"], "bills", "synthetic", cr["upi_sales"]),
+        _m("capture_silent_wrong_rules", "UPI bills saved wrong without warning, rule parser + checksum",
+           cr["saved_silently_wrong"], "bills", "synthetic", cr["upi_sales"]),
+        _m("capture_wrong_no_checksum_rules", "UPI bills wrong without the checksum, rule parser",
+           cr["baseline_no_checksum_wrong_bills_upi"], "bills", "synthetic", cr["upi_sales"]),
+        _m("capture_item_f1_rules", "Item F1, rule parser", cr["item_f1"], "ratio", "synthetic", cr["n"]),
+    ]
     sections.append({"id": "capture", "status": "measured", "label": f"{cr['n']} synthetic counter conversations",
                      "llm_kept_from_last_run": bool(cl and cl.get("kept_from_last_run")),
                      "llm_measured_at": cl.get("measured_at") if cl else None, "metrics": cap})

@@ -117,6 +117,18 @@ def _fresh_otp_limiter():
 
 
 @pytest.fixture
+def open_all_day(monkeypatch):
+    """Offers stay open 12 hours from when they are asked, whatever the wall clock. The demo day is pinned
+    (DEMO_TODAY), so on the evening before its van day the real rule (`answer_by`: the van day's IST midnight) closes
+    them within hours, and a test that waits 5 or 9 hours for a reminder would see them expire instead."""
+    from datetime import timedelta
+
+    from app.agent import service
+
+    monkeypatch.setattr(service, "answer_by", lambda van, now: now + timedelta(hours=12))
+
+
+@pytest.fixture
 def login(client):
     async def _login(phone: str) -> dict[str, str]:
         r = await client.post("/v1/auth/otp/verify", json={"phone": phone, "code": "123456"})

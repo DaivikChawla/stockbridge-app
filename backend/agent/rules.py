@@ -26,14 +26,29 @@ def next_visit(visit_days: list[int], after: date, lead_days: int = 2) -> date:
     return after + timedelta(days=lead_days)  # pragma: no cover
 
 
+def plural(n: int, word: str) -> str:
+    """ "1 move", "2 moves": every count in the Agent log reads as English."""
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
 def day_label(d: date) -> str:
     return f"{d.day} {d.strftime('%b')}"
 
 
+def rate_words(weekly: float) -> str:
+    """A receiver's own selling rate in words: never "about 0 a week" for a slow seller."""
+    if round(weekly) >= 1:
+        return f"You sell about {round(weekly)} a week."
+    if weekly > 0:
+        return f"You sell about 1 every {round(1 / weekly)} weeks."
+    return "You have not sold any lately."
+
+
 def ask_text(kind: str, mode: str, qty: int, label: str, batch: str, expiry: date, unit_cost: int, unit_price: int,
-             weekly: float, van_day: date) -> tuple[str, dict]:
+             weekly: float, van_day: date, already: int = 0) -> tuple[str, dict]:
     """(English text for the trace, params for the app's own message key). Privacy rule: a receiver sees only
-    its own selling rate, never the giving shop's name or sales."""
+    its own selling rate, never the giving shop's name or sales. `already`: units this receiver already agreed to
+    take of the item in this run; the question is then for `qty` more."""
     exp, van = day_label(expiry), f"{van_day.strftime('%A')} {day_label(van_day)}"
     params = {"qty": qty, "item": label, "batch": batch, "expiry_on": expiry.isoformat(), "van_on": van_day.isoformat(),
               "unit_price_paise": unit_price * 100}
@@ -45,19 +60,23 @@ def ask_text(kind: str, mode: str, qty: int, label: str, batch: str, expiry: dat
         params["amount_paise"] = qty * unit_price * 100
         return (f"{qty} × {label} (expiry {exp}) is past the return window. A nearby shop can sell it. "
                 f"Sell at ₹{unit_price} each (₹{qty * unit_price:,})?"), params
-    params["weekly_sales"] = round(weekly)
+    params["weekly_sales"] = round(weekly)  # the apps' and WhatsApp's own templates read the whole number
+    rate = rate_words(weekly)
+    what = f"{qty} × {label}"
+    if already > 0:
+        params["already_agreed"] = already
+        what = f"{qty} more × {label} (already agreed: {already})"
     if mode == "take_back":
-        return (f"{qty} × {label}, expiry {exp}. You sell about {weekly:.0f} a week. Add to {van}'s delivery at "
-                f"₹{unit_price} each?"), params
+        return (f"{what}, expiry {exp}. {rate} Add to {van}'s delivery at ₹{unit_price} each?"), params
     params["distributor_price_paise"] = unit_cost * 100
-    return (f"{qty} × {label} at clearance price ₹{unit_price} (distributor price ₹{unit_cost}), expiry {exp}. "
-            f"You sell about {weekly:.0f} a week. Accept for {van}?"), params
+    return (f"{what} at clearance price ₹{unit_price} (distributor price ₹{unit_cost}), expiry {exp}. "
+            f"{rate} Accept for {van}?"), params
 
 
 # What a receiving shop's request may carry (task 22): its own numbers only. Anything else is dropped on the way
 # out (REST and events), so a field added to the producer later can't leak the giving shop's name or sales.
 TAKE_PARAMS = frozenset({"qty", "item", "batch", "expiry_on", "van_on", "unit_price_paise", "weekly_sales",
-                         "distributor_price_paise", "item_id", "reduced"})
+                         "distributor_price_paise", "item_id", "reduced", "already_agreed"})
 
 
 # A failed stop's new-van-day question (task c3) goes to both owners of a move with the same words: no shop, no price.

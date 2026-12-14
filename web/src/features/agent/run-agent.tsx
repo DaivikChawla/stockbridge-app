@@ -13,16 +13,35 @@ import { useRunAgent } from "@/lib/queries";
  * when running the agent is the next step (the "Start here" line decides); otherwise it is an outline button, so a
  * disabled "Waiting" never looks like the main action.
  */
-export function RunAgent({ routeId, latest, primary = true }: { routeId: string | null; latest?: AgentCycleOut; primary?: boolean }) {
+export function RunAgent({
+  routeId,
+  latest,
+  primary = true,
+  again = false,
+}: {
+  routeId: string | null;
+  latest?: AgentCycleOut;
+  primary?: boolean;
+  /** After a finished run: "Start a new run"; unless `primary`, a quiet link-style button, never the next step. */
+  again?: boolean;
+}) {
   const t = useTranslations("overview");
   const run = useRunAgent(routeId);
   const busy = latest && BUSY.has(latest.status) ? latest.status : null;
   const label =
-    busy === "pending" ? t("agentQueued") : busy === "running" ? t("agentRunning") : busy ? t("agentWaiting") : t("runAgent");
+    busy === "pending"
+      ? t("agentQueued")
+      : busy === "running"
+        ? t("agentRunning")
+        : busy
+          ? t("agentWaiting")
+          : again
+            ? t("runAgentAgain")
+            : t("runAgent");
   return (
     <div className="flex flex-col items-stretch gap-1 sm:items-end">
       <Button
-        variant={primary && !busy ? "default" : "outline"}
+        variant={busy ? "outline" : primary ? "default" : again ? "link" : "outline"}
         onClick={() => run.mutate()}
         disabled={!!busy || run.isPending || !routeId}
         aria-live="polite"
