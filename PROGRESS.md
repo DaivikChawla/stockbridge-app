@@ -25,7 +25,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - Clear bill is off while the bill is saving (Codex plan review: a failed save after Clear would lose the basket). Tests `ManualScreenTest.clearBillIsAButtonBelowTheBillThatEmptiesIt` and `clearBillIsOffWhileTheBillIsBeingSaved`. Previews: `ManualTilesPreview` (bill with items) and `ManualCashPreview` (Change) already run light, dark, Hindi and 200% via `@StockbridgePreviews`.
 **Not done / next step:** check on the S24 (steps in the PR body) and rebuild the demo APKs after merge.
 **Decisions:** none new (design-system tweak inside ADR-021).
-**Gates:** no Android SDK on this Mac; android CI on #110 (spotlessCheck lint testDebugUnitTest assembleDebug), result in the PR · reviewed by codex (see `docs/reviews/2026-12-14-p48-counter-buttons-*`)
+**Gates:** backend and web untouched · android build ✓ in CI only (no SDK on this Mac): `spotlessCheck lint testDebugUnitTest assembleDebug` BUILD SUCCESSFUL, run 49291423080 on `359c135`; no emulator or device run · reviewed by codex plan ✓, codex diff ✗ (usage limit until 19 Dec, self-reviewed instead), agy not run
 **Blockers / questions for Daivik:** HUMAN: S24 screenshots of Manual and Auto in light, dark and 200% font.
 
 ## 2026-12-14 18:30 · p46 Counter beat from one S24 screen recording (video) · Daivik's Mac (Claude Code, runner)
