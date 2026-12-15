@@ -7,9 +7,11 @@
 ## Before you open the form
 - [ ] The video is on YouTube (unlisted is fine: anyone with the link can watch it) and its link replaces `<YOUTUBE_URL>` in the README, the deck (slide 12, `docs/submission/deck/deck.html`) and field 11.
 - [x] The dashboard is deployed (12 Dec) and its link, https://stockbridge-three.vercel.app, is in the README, the deck and field 10. On submission day, sign in on it once from a private window with Nanda Kumar, 9000000001, code 123456, and check https://stockbridge-api-ur2b.azurewebsites.net/v1/readyz answers `{"status":"ok",...}`.
-- [ ] The two APKs are uploaded somewhere a judge can open without a login (a Drive link set to "anyone with the link"), and `<SHOP_APK_URL>` and `<DELIVERY_APK_URL>` are replaced in the README and the deck. A release on a private GitHub repository is **not** reachable by judges.
-- [ ] The public copy made (`docs/submission/PUBLIC_REPO.md`) and `<PUBLIC_REPO_LINK>` filled in the README, the deck and field 9.
-- [ ] The deck rebuilt after the remaining placeholders change (`docs/submission/deck/README.md`), and the PDF opened once to check.
+- [x] The two APKs are uploaded to Google Drive ("anyone with the link"), and the links are filled in the README, the deck (slide 12), and below:
+  - Shop APK: https://drive.google.com/file/d/175mPtNpkd84dcJrngC8xJQbm3lJ-o-tB/view?usp=sharing
+  - Delivery APK: https://drive.google.com/file/d/15fKk7BplnX4hc1JH1WAXNfQnes_l8es7/view?usp=sharing
+- [x] Repo decision updated (16 Dec): flip `https://github.com/DaivikChawla/stockbridge-app` to Public (full commit history is proof of work; full git-history secret scan passed with zero real keys). Link filled in README, deck slide 12, and field 9.
+- [x] The deck rebuilt with S24 light-mode screenshots and updated links (`docs/submission/stockbridge-deck.pdf`). Rebuild once more after `<YOUTUBE_URL>` is pasted.
 - [ ] Nothing anywhere points to `DaivikChawla/stockbridge` (the frozen Homingo repo) as this project's code.
 
 ---
@@ -34,17 +36,17 @@ India has 1.3 to 1.4 crore kiranas (AICPDF; DPIIT/ONDC). One mid-size distributo
 ## 4. Describe your proposed solution and what makes it innovative*
 ```
 One agent, three apps, and a person approves every step.
-- Shop app (Android): listens at the counter only after the owner turns it on with consent, and turns the spoken order (English, Hindi or a mix) into a bill. Audio is never stored. The UPI payment amount checks the bill: it saves on its own only when the items add up exactly to what was paid. If two readings fit, the owner taps one; a cash sale is confirmed in one tap.
+- Shop app (Android): listens at the counter only after the owner turns it on with consent, and turns the spoken order (Hindi, English or codemix via Sarvam Saaras v4 with automatic on-device speech fallback) into a live itemized bill showing each item's price, running total, and quick `+`/`-`/remove controls (plus cross-utterance voice cancellations like "Maggi rehne do"). Audio is never stored. The UPI payment amount checks the bill: it saves on its own only when the items add up exactly to what was paid. Pause-cluster matching separates back-to-back customers, a swipeable payment deck keeps recent bills visible when multiple UPI alerts arrive, and cash sales confirm in one tap. Every key screen includes a clean `i` info guide so first-time owners understand it immediately.
 - Distributor dashboard (web): every shop's stock on the route, by batch and expiry date, with how fast each shop sells it.
 - Delivery app (Android): the day's pick-ups and drops in order, updated live. The driver counts, the owner confirms.
 
 The agent finds batches that won't sell in time, refuses to move stock that would expire on the next shelf too (it drafts a refund claim to the brand instead), plans the moves with an optimiser (OR-Tools CP-SAT), asks both owners (a receiving shop never sees another shop's sales), remembers every no, re-plans, drafts the credit note and invoice for the accountant, and hands the route to the driver.
 
-What is new: the UPI payment as a check on voice billing, one view that joins each shop's sales to the distributor's batches, the refusal rule, and moving stock shop to shop on the van that already runs.
+What is new: the UPI payment as a check on voice billing (with pause-cluster multi-customer matching and cross-utterance voice cancellations), one view that joins each shop's sales to the distributor's batches, the refusal rule, and moving stock shop to shop on the van that already runs.
 
 Measured: of 224 synthetic counter conversations paid by UPI, 216 became correct bills with no tap, and none was saved wrong without warning (46 would have been without the UPI check). In a one-year synthetic simulation of a distributor with 200 shops, expired stock fell 96% (Rs 24.9 lakh to Rs 0.94 lakh).
 
-Try it: https://stockbridge-three.vercel.app (demo sign-in shown on the login page)
+Try it: https://stockbridge-three.vercel.app (demo sign-in shown on the login page) | Shop APK: https://drive.google.com/file/d/175mPtNpkd84dcJrngC8xJQbm3lJ-o-tB/view?usp=sharing | Delivery APK: https://drive.google.com/file/d/15fKk7BplnX4hc1JH1WAXNfQnes_l8es7/view?usp=sharing
 ```
 
 ## 5. What tech stacks, tools and dataset did you use?*
@@ -52,7 +54,7 @@ Try it: https://stockbridge-three.vercel.app (demo sign-in shown on the login pa
 Android: Kotlin, Jetpack Compose (Material 3 Expressive), Hilt, Ktor, Room (start-up cache and offline outbox), NotificationListenerService for UPI alerts, Firebase push.
 Web: Next.js, TypeScript, Tailwind, shadcn/ui, TanStack Query, MapLibre.
 Backend: Python, FastAPI, SQLModel on Postgres, Alembic, WebSockets, OR-Tools CP-SAT for planning.
-AI: an LLM on NVIDIA NIM that understands the spoken order, with a rule parser that checks quantities and takes over if the model is slow. Speech: the phone's free built-in recogniser by default; Sarvam Saaras streaming speech to text, given the shop's own product names, as an option for busy, mixed Hindi-English counters. The phone's built-in text to speech reads offers and reports aloud.
+AI: an LLM on NVIDIA NIM that understands spoken orders, paired with a deterministic rule parser (handling Hindi/English quantities, pack prices, and cross-utterance cancellations) that checks quantities and takes over automatically if the model is slow or unavailable. Speech: Sarvam Saaras v4 streaming speech to text (Hindi-English codemix, seeded with the shop's own product names) by default in the prototype, with automatic zero-cost fallback to the phone's built-in speech recogniser and live hot-switch in Settings. The phone's built-in text to speech reads offers and reports aloud.
 
 Data (all synthetic, labelled in the apps): a 10-shop demo route in Bengaluru (Jayanagar to JP Nagar); 300 generated counter conversations for the capture eval; a simulated distributor with 200 shops on 6 routes over a year for the waste test. The catalogue uses real Indian product names with indicative MRPs; pack pictures are AI-generated look-alikes. Market figures come from cited public sources (AICPDF, ONDC, CareEdge and others). No real shop's data is used.
 ```
@@ -74,9 +76,9 @@ Honest on purpose: the team has not interviewed owners yet. Never add interviews
 Upload `docs/submission/stockbridge-deck.pdf` (12 slides, about 1.6 MB). Use the PDF, not the PPTX: the PPTX is pictures of the slides, so the PDF is sharper and its text can be searched.
 
 ## 9. GitHub Repository Link*
-**Decided (ADR-041):** a clean public copy of the final `main`, with a fresh history, made at the end. The plan and the exact commands are in `docs/submission/PUBLIC_REPO.md`. The working repo stays private. Never paste `DaivikChawla/stockbridge` (the frozen Homingo submission).
+**Decided (16 Dec):** make the main repository (`DaivikChawla/stockbridge-app`) public so judges can see the full commit history, PRs, CI runs, and reviews. Full git-history secret scan passed with zero real keys. Never paste `DaivikChawla/stockbridge` (the frozen Homingo submission).
 ```
-<PUBLIC_REPO_LINK>
+https://github.com/DaivikChawla/stockbridge-app
 ```
 
 ## 10. Deployed Application Link (optional)
@@ -93,15 +95,12 @@ Unlisted counts as accessible by link. Before pasting, open it in a private wind
 
 ---
 
-## Open placeholders (the four blanks left)
-The dashboard link is filled. These four are left, and humans fill them:
+## Open placeholders (1 blank left)
+The dashboard, repo, and both APK links are filled. Only the YouTube demo video link remains:
 
 | Placeholder | Where | Waiting on | Who |
 |---|---|---|---|
-| `<YOUTUBE_URL>` | README, deck slide 12, field 11 | The footage (`video/FOOTAGE.md`), the Remotion cut (task 33b), the upload | Daivik, Amogh (footage and voice-over) |
-| `<SHOP_APK_URL>` | README, deck slide 12 | The release build pointed at the deployed server (`docs/DEPLOY.md` section 4) and a public download link | Daivik (release build and Drive link) |
-| `<DELIVERY_APK_URL>` | README, deck slide 12 | Same as above | Daivik |
-| `<PUBLIC_REPO_LINK>` | README, deck slide 12, field 9 | The public copy (`docs/submission/PUBLIC_REPO.md`), made last | Daivik (GitHub login) |
+| `<YOUTUBE_URL>` | README, deck slide 12, field 11 | Final `F02.mp4` + voice-over clips, Remotion `render:final`, YouTube upload | Daivik, Amogh |
 
 ## After submitting
 - [ ] Save a screenshot of the confirmation in `docs/submission/`.

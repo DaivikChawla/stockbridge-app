@@ -16,6 +16,19 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-16 04:30 · p53 Submission package ready: deck rebuild, CHECKLIST, README, and Windows video scripts · Amogh's laptop
+**Branch / PR:** p53-submission-ready · #115
+**Done:**
+- **Deck updated & rebuilt (`docs/submission/deck/deck.html`, `stockbridge-deck.pdf`, `stockbridge-deck.pptx`, `slides/slide-01..12.png`):** Swapped in the 5 crisp S24 light-mode screenshots (`s-bill.png` ₹50 Paid, `s-two.png` ₹30 two baskets, `s-stock.png` Expiring, `s-offer.png` Horlicks ₹1,440, `s-van.png` Route 4) with properly centered Slide 3 crops; updated Slide 3, Slide 7 (Sarvam default + phone fallback), and Slide 12 (clickable Dashboard, Shop APK, Delivery APK, and GitHub repo links); visually verified slides 3, 4, 7, and 12.
+- **Submission answers & README (`docs/submission/CHECKLIST.md`, `README.md`):** Filled `<SHOP_APK_URL>`, `<DELIVERY_APK_URL>`, and `<PUBLIC_REPO_LINK>` (`https://github.com/DaivikChawla/stockbridge-app`, per 16 Dec decision to make the main repo public); updated all prototype-form answers to reflect Sarvam default + auto-fallback, swipeable payment deck, live itemized bill, cross-utterance cancel, pause-cluster matching, and clean `i` Info dialogs.
+- **Windows Remotion script portability (`video/scripts/check-content.mjs`, `video/scripts/sync-assets.mjs`):** Wrapped dynamic ESM `import()` paths with `pathToFileURL()` so `check-content.mjs` and `sync-assets.mjs` run cleanly on both Windows and macOS (`check: 25 files clean; 29 caption rows match VOICEOVER.md`).
+- **Full git-history secret & privacy scan:** Verified zero forbidden files (`.env`, `google-services.json`, keystores) and zero real API keys across all commits; flagged the one pre-existing review file containing personal email (`docs/reviews/2026-12-04-design-prompt-codex.md`) for Daivik before flipping visibility.
+- **Live verification:** Azure `/v1/readyz` 200 ok, Vercel dashboard 200, S24 Shop & Delivery apps launched and visually verified with zero crashes.
+**Not done / next step:** Merge #113, #114, #115; flip `DaivikChawla/stockbridge-app` to Public; redeploy Azure backend for #114; record `F02.mp4` + 24 voice clips → `render:final` → upload to YouTube → paste `<YOUTUBE_URL>` into README, deck slide 12, and CHECKLIST; run `scripts/demo-reset.sh`.
+**Decisions:** Keep `<YOUTUBE_URL>` as the single remaining placeholder until the final video is uploaded.
+**Gates:** PR #113 Android CI ✓ · PR #114 Backend CI (all 4 jobs including 599+ pytest) ✓ · Deck build (12 slides PDF + PPTX) ✓ · `video/scripts/check-content.mjs` & `sync-assets.mjs` ✓
+**Blockers / questions for Daivik:** Review and merge #113, #114, #115; flip repo visibility to Public; record voice clips (`b1-1`..`b6-4`); redeploy Azure backend.
+
 ## 2026-12-14 23:55 · p47 Demo video polish, revision 3 (readability and trust) · Daivik's Mac (Claude Code, runner)
 **Branch / PR:** p47-video-polish · #112
 **Done:** every item of the coordinator's revision 3, `video/` only.

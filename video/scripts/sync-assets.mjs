@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const videoDir = path.resolve(here, "..");
@@ -54,7 +54,7 @@ const probe = (file) => {
 };
 
 // How much of each raw clip the cut needs: the latest (trim + slot length) over its uses.
-const { cuts } = await import(path.join(videoDir, "src", "timeline.ts"));
+const { cuts } = await import(pathToFileURL(path.join(videoDir, "src", "timeline.ts")).href);
 const needed = {};
 for (const cut of Object.values(cuts)) needed[cut.clip] = Math.max(needed[cut.clip] ?? 0, cut.trim + (cut.to - cut.from));
 

@@ -137,17 +137,17 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
   <h1>Step 1: the shop&rsquo;s stock updates as it sells</h1>
   <p style="margin-top:12px; font-size:28px" class="muted">A basic Android phone on the counter listens once the owner turns it on, with consent, or the owner says or taps the items. Audio is never stored. UPI checks the bill; cash is one tap.</p>
   <div class="row" style="margin-top:28px; gap:80px">
-    <div class="pic3 whole">
-      <div class="shot"><img src="img/s-bill.png" alt="Shop app: the customer paid 48 rupees by UPI, the phone heard two Parle-G and one Tata Salt, and the bill is saved"></div>
+    <div class="pic3">
+      <div class="shot"><img src="img/s-bill.png" style="object-position:50% 46%" alt="Shop app: the customer paid 50 rupees by UPI, the phone heard three Parle-G and one Surf Excel 20 rupee pack, and the bill is saved"></div>
       <h2>It hears the order</h2>
-      <p>When the UPI payment arrives, the items it heard must add up to the amount paid. They do, so the bill is saved and the shelf count goes down.</p>
+      <p>The live bill shows each item&rsquo;s price and running total. When &#8377;50 arrives by UPI, the items add up, so the bill saves and shelf stock drops.</p>
     </div>
-    <div class="pic3 whole">
-      <div class="shot"><img src="img/s-two.png" alt="Shop app: two possible lists of items both add up to 303 rupees; the owner taps the one sold"></div>
+    <div class="pic3">
+      <div class="shot"><img src="img/s-two.png" style="object-position:50% 56%" alt="Shop app: two possible lists of items both add up to 30 rupees; the owner taps the one sold"></div>
       <h2>Not sure? One tap</h2>
-      <p>Here two lists of items both add up to &#8377;303. The owner taps the right one. Nothing is saved wrong without the owner seeing it.</p>
+      <p>Here two baskets both add up to &#8377;30. The owner taps the right one. Multiple payments stay reachable in a swipeable deck.</p>
     </div>
-    <div class="pic3 whole">
+    <div class="pic3">
       <div class="shot"><img src="img/s-stock.png" alt="Shop app stock: each item with its expiry date, and which will expire before it sells"></div>
       <h2>It knows what will expire</h2>
       <p>Every pack with its expiry date and how fast it sells here. Red means it will expire on this shelf before it sells.</p>
@@ -167,7 +167,7 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
       <p>On the distributor&rsquo;s dashboard: 9 Horlicks would expire at Sri Sai Super Mart, so 6 go to Manjunatha and 3 to New Hira. Bread is too close to expiry to pass on, so it drafts a refund claim to the brand.</p>
     </div>
     <div class="pic3 lg">
-      <div class="shot" style="height:486px"><img src="img/s-offer.png" alt="Shop app offer: the price, how many packs to take, Take all 13 or Decline"></div>
+      <div class="shot" style="height:486px"><img src="img/s-offer.png" alt="Shop app offer: Horlicks 500 g, 1440 rupees, Take all 6 or Decline"></div>
       <h2>Both owners say yes or no</h2>
       <p>Each owner gets the offer on their phone: take all, take fewer, or decline. A no is remembered.</p>
     </div>
@@ -246,12 +246,12 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
       <defs><marker id="a" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 z" fill="#1E2230"/></marker></defs>
       <g stroke="#1E2230" stroke-width="2.5" fill="none" marker-end="url(#a)"><path d="M402,111 L554,222"/><path d="M402,353 L554,300"/><path d="M402,608 L554,372"/><path d="M1064,222 L1174,112"/><path d="M1064,282 L1174,362"/><path d="M1064,360 L1174,630"/><path d="M810,409 L810,594"/></g>
     </svg>
-    <div class="box" id="b-shop" style="position:absolute; left:0; top:20px; width:400px"><h2>Shop app (Android)</h2><p>Counter, offers, stock, credit book (khata), consent. Speech to text on the phone, free, by default. Sales made offline are sent later.</p></div>
+    <div class="box" id="b-shop" style="position:absolute; left:0; top:20px; width:400px"><h2>Shop app (Android)</h2><p>Counter, offers, stock, credit book (khata), consent. Sarvam codemix STT with free on-device fallback. Works offline.</p></div>
     <div class="box" id="b-del" style="position:absolute; left:0; top:290px; width:400px"><h2>Delivery app (Android)</h2><p>Stops in order, counts, the owner&rsquo;s confirm. Also works offline.</p></div>
     <div class="box" id="b-web" style="position:absolute; left:0; top:530px; width:400px"><h2>Distributor dashboard (Next.js web)</h2><p>Route book, approvals, Agent log, documents, what-if, test results.</p></div>
     <div class="box" id="b-srv" style="position:absolute; left:560px; top:160px; width:500px; border-width:3px"><h2>Server (FastAPI, Python)</h2><p>One API for all three apps; a repeated request is never counted twice. Live updates over WebSocket. Voice audio stays in memory and is never stored. Runs the agent, the stock counts, the route planner (Google OR-Tools) and the UPI check.</p></div>
     <div class="box" id="b-db" style="position:absolute; left:600px; top:600px; width:420px"><h2>Postgres database</h2><p>All the data, plus a list of updates so a phone that reconnects catches up.</p></div>
-    <div class="box" id="b-sarvam" style="position:absolute; left:1180px; top:20px; width:452px"><h2>Sarvam speech to text (option)</h2><p>For busy, mixed Hindi and English counters; given the shop&rsquo;s product names. The phone&rsquo;s own recogniser is the default.</p></div>
+    <div class="box" id="b-sarvam" style="position:absolute; left:1180px; top:20px; width:452px"><h2>Sarvam speech to text</h2><p>Default in prototype for mixed Hindi and English counters; given the shop&rsquo;s product names. Auto-falls back to the phone&rsquo;s free recogniser.</p></div>
     <div class="box" id="b-llm" style="position:absolute; left:1180px; top:290px; width:452px"><h2>AI language model (NVIDIA NIM)</h2><p>Reads the items in a sale and writes owner messages. Simple rules take over if it is slow or down.</p></div>
     <div class="box" id="b-push" style="position:absolute; left:1180px; top:560px; width:452px"><h2>Push, Tally, WhatsApp</h2><p>Phone alerts via Firebase. Tally (accounting) and WhatsApp are Simulated in this prototype, and tagged so.</p></div>
   </div>
@@ -390,11 +390,11 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
       <p style="margin-top:10px">Daivik Chawla &middot; Amogh Anand &middot; Parv Dua</p>
       <p class="muted">First-year CSE, Thapar Institute of Engineering and Technology, Patiala</p>
       <h2 class="head" style="margin-top:56px">See it</h2>
-      <p style="margin-top:10px">Try the dashboard: stockbridge-three.vercel.app</p>
+      <p style="margin-top:10px">Try the dashboard: <a href="https://stockbridge-three.vercel.app" style="color:inherit">stockbridge-three.vercel.app</a></p>
       <p class="muted">Sign in: 9000000001, code 123456 <span class="tag">Simulated</span></p>
       <p>Video: &lt;YOUTUBE_URL&gt;</p>
-      <p>Apps: &lt;SHOP_APK_URL&gt;, &lt;DELIVERY_APK_URL&gt;</p>
-      <p>Code: &lt;PUBLIC_REPO_LINK&gt;</p>
+      <p style="font-size:24px">Apps: <a href="https://drive.google.com/file/d/175mPtNpkd84dcJrngC8xJQbm3lJ-o-tB/view?usp=sharing" style="color:inherit">Shop APK (Drive)</a> &middot; <a href="https://drive.google.com/file/d/15fKk7BplnX4hc1JH1WAXNfQnes_l8es7/view?usp=sharing" style="color:inherit">Delivery APK (Drive)</a></p>
+      <p style="font-size:24px">Code: <a href="https://github.com/DaivikChawla/stockbridge-app" style="color:inherit">github.com/DaivikChawla/stockbridge-app</a></p>
       <p class="hand" style="margin-top:56px; font-size:40px">Less stock expires. People still decide.</p>
     </div>
   </div>
