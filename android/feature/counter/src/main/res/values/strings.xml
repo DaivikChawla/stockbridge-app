@@ -80,6 +80,7 @@
     <string name="counter_queued_body">The bill is saved on this phone and goes to the server when the network is back.</string>
     <string name="counter_cash">Paid in cash, %1$s</string>
     <string name="counter_cash_unknown">Paid in cash</string>
+    <string name="counter_clear">Clear bill</string>
 
     <string name="counter_shelf">On your shelf</string>
     <string name="counter_packs_left">Packs left</string>

@@ -126,7 +126,9 @@ data class CounterState(
      * Counter lines a cash close has claimed and not yet released (task 24, #63): a counter read that started before
      * the close can't bring them back, so a second cash tap has nothing to close.
      */
-    val claimed: Set<String> = emptySet()
+    val claimed: Set<String> = emptySet(),
+    /** Lines explicitly cleared by the owner's Clear bill tap: never restored by a stale counter read or BasketReleased. */
+    val cleared: Set<String> = emptySet()
 ) {
     /** The one alert the screen asks about now. */
     val unverified: UnverifiedPayment? get() = toConfirm.firstOrNull()
@@ -247,6 +249,12 @@ sealed interface CounterEvent {
 
     data class BasketClosed(val lineIds: Set<String>) : CounterEvent
 
+    /** The owner cleared the ongoing Auto bill and heard history on this counter. */
+    data object Cleared : CounterEvent
+
+    /** Lines from an utterance spoken before Clear arrived late from the server: keep them hidden. */
+    data class LinesCleared(val lineIds: Set<String>) : CounterEvent
+
     /** Words are kept on the phone for the pool window only (privacy and the server's matching window). */
     data class Prune(val now: Long) : CounterEvent
 }
@@ -274,14 +282,14 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
         val sale = event.out.sale
         state.copy(
             words = words,
-            counter = event.out.counter.withoutClaimed(state.claimed),
+            counter = event.out.counter.withoutClaimed(state.hidden()),
             sale = sale ?: state.sale,
             chosen = if (sale != null) null else state.chosen,
             problem = null
         )
     }
 
-    is CounterEvent.CounterLoaded -> state.copy(counter = event.counter.withoutClaimed(state.claimed))
+    is CounterEvent.CounterLoaded -> state.copy(counter = event.counter.withoutClaimed(state.hidden()))
 
     is CounterEvent.PaymentPosted ->
         if (event.out.status == "ignored") {
@@ -339,13 +347,32 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
         }
 
     is CounterEvent.BasketClaimed ->
-        state.copy(claimed = state.claimed + event.lineIds, counter = state.counter?.withoutClaimed(state.claimed + event.lineIds))
+        state.copy(claimed = state.claimed + event.lineIds, counter = state.counter?.withoutClaimed(state.hidden() + event.lineIds))
 
     // The close failed for good: the lines are the owner's to close again (the next counter read shows them).
     is CounterEvent.BasketReleased -> state.copy(claimed = state.claimed - event.lineIds)
 
     // The close is done (a bill, or queued with its key): its lines never come back.
     is CounterEvent.BasketClosed -> state.copy(claimed = state.claimed - event.lineIds)
+
+    CounterEvent.Cleared -> {
+        val nextCleared = state.cleared + state.claimed + state.counter?.lines.orEmpty().map { it.id }
+        CounterState(
+            shopId = state.shopId,
+            loginId = state.loginId,
+            counter = state.counter?.withoutClaimed(state.claimed + nextCleared),
+            claimed = state.claimed,
+            cleared = nextCleared,
+            toConfirm = state.toConfirm,
+            handoffs = state.handoffs,
+            handoffDraft = state.handoffDraft
+        )
+    }
+
+    is CounterEvent.LinesCleared -> {
+        val nextCleared = state.cleared + event.lineIds
+        state.copy(cleared = nextCleared, counter = state.counter?.withoutClaimed(state.claimed + nextCleared))
+    }
 
     is CounterEvent.Prune -> {
         val kept = state.words.filter { event.now - it.atMillis <= CounterRules.POOL_MS }
@@ -403,11 +430,14 @@ private fun CounterState.finished(): Boolean = when (copy(toConfirm = emptyList(
 }
 
 /** Words or a payment for someone else after a finished bill. Alerts the owner has not dealt with go along. */
+private fun CounterState.hidden(): Set<String> = claimed + cleared
+
 private fun CounterState.forNextCustomer() = CounterState(
     shopId = shopId,
     loginId = loginId,
     counter = counter,
     claimed = claimed,
+    cleared = cleared,
     toConfirm = toConfirm,
     handoffs = handoffs,
     handoffDraft = handoffDraft

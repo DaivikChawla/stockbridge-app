@@ -81,6 +81,9 @@ interface CounterActions {
 
     fun nextCustomer()
 
+    /** Clears the ongoing Auto bill and heard history on screen. */
+    fun clearCounter() = Unit
+
     fun simulatePayment(rupees: String)
 
     /** Demo mode: one of the server's demo lines with a Simulated amount makes one Simulated bill (task 24c). */
@@ -203,6 +206,8 @@ constructor(
     override fun closeCash() = repository.closeCash()
 
     override fun nextCustomer() = repository.nextCustomer()
+
+    override fun clearCounter() = repository.clearCounter()
 
     override fun simulatePayment(rupees: String) {
         val paise = rupeesToPaise(rupees) ?: return

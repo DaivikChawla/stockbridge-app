@@ -67,6 +67,7 @@
     <string name="counter_queued_body">बिल इस फ़ोन पर सेव है और नेटवर्क आने पर सर्वर पर जाएगा।</string>
     <string name="counter_cash">नकद मिले, %1$s</string>
     <string name="counter_cash_unknown">नकद मिले</string>
+    <string name="counter_clear">बिल हटाएँ</string>
     <string name="counter_shelf">आपकी शेल्फ़ पर</string>
     <string name="counter_packs_left">बचे पैक</string>
     <string name="counter_manual_title">काउंटर मैनुअल मोड में है</string>

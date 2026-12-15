@@ -664,18 +664,29 @@ private fun Listening(ui: CounterUi, actions: CounterActions) {
     }
     val cash = ui.counter.counter?.cashTotalPaise
     val offlineWords = ui.counter.words.any { it.delivery == com.teamterra.stockbridge.feature.counter.data.Delivery.NotDelivered }
-    if ((cash != null && lines.isNotEmpty()) || offlineWords) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(spacing.s),
+        verticalArrangement = Arrangement.spacedBy(spacing.s)
+    ) {
+        if ((cash != null && lines.isNotEmpty()) || offlineWords) {
+            StockbridgeButton(
+                if (cash != null &&
+                    !offlineWords
+                ) {
+                    stringResource(R.string.counter_cash, formatRupees(cash.toLong()))
+                } else {
+                    stringResource(R.string.counter_cash_unknown)
+                },
+                actions::closeCash,
+                kind = ButtonKind.Outlined,
+                confirms = true
+            )
+        }
         StockbridgeButton(
-            if (cash != null &&
-                !offlineWords
-            ) {
-                stringResource(R.string.counter_cash, formatRupees(cash.toLong()))
-            } else {
-                stringResource(R.string.counter_cash_unknown)
-            },
-            actions::closeCash,
+            stringResource(R.string.counter_clear),
+            actions::clearCounter,
             kind = ButtonKind.Outlined,
-            confirms = true
+            modifier = Modifier.testTag("clear-bill")
         )
     }
 }
@@ -857,10 +868,20 @@ private fun Mismatch(ui: CounterUi, sale: SaleOut, actions: CounterActions, nav:
     }
     RubberStamp(stringResource(R.string.counter_stamp_check), StampTone.Refused)
     Text(stringResource(R.string.counter_mismatch_body), style = MaterialTheme.typography.bodyMedium)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.s), modifier = Modifier.testTag("mismatch")) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(spacing.s),
+        verticalArrangement = Arrangement.spacedBy(spacing.s),
+        modifier = Modifier.testTag("mismatch")
+    ) {
         // The payment is already on this bill: fix it, rather than start a second bill for the same payment.
         StockbridgeButton(stringResource(R.string.counter_fix_bill), { nav.openBill(sale.id) }, modifier = Modifier.testTag("fix-bill"))
         StockbridgeButton(stringResource(R.string.counter_switch_manual), actions::switchToManual, kind = ButtonKind.Outlined)
+        StockbridgeButton(
+            stringResource(R.string.counter_next),
+            actions::nextCustomer,
+            kind = ButtonKind.Outlined,
+            modifier = Modifier.testTag("mismatch-next")
+        )
     }
 }
 

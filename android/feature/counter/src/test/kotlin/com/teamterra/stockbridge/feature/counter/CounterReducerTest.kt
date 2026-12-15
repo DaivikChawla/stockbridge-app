@@ -1,5 +1,7 @@
 package com.teamterra.stockbridge.feature.counter
 
+import com.teamterra.stockbridge.core.model.api.CounterLineOut
+import com.teamterra.stockbridge.core.model.api.CounterOut
 import com.teamterra.stockbridge.feature.counter.Samples.counter
 import com.teamterra.stockbridge.feature.counter.Samples.heard
 import com.teamterra.stockbridge.feature.counter.Samples.payment
@@ -363,5 +365,46 @@ class CounterReducerTest {
         s = reduce(s, CounterEvent.SimulatedSale("sim-1", view(), sale("saved", lines = Samples.savedLines)))
         assertEquals("one Bournvita", s.queued?.words)
         assertNull(s.simulation)
+    }
+
+    @Test
+    fun clearBillEmptiesHeardWordsAndLinesAndSurvivesStaleCounterReads() {
+        var s =
+            fold(
+                words("one Bournvita", "u1"),
+                CounterEvent.Partial("tata"),
+                CounterEvent.HeardApplied("u1", heard(counter("bournvita_500").copy(cashTotalPaise = 24500))),
+                asked("phonepe-a")
+            )
+        s = reduce(s, CounterEvent.Cleared)
+        assertTrue(s.words.isEmpty())
+        assertNull(s.partial)
+        assertTrue(s.counter?.lines.orEmpty().isEmpty())
+        assertNull(s.counter?.cashTotalPaise)
+        assertEquals(Outcome.Idle, s.copy(toConfirm = emptyList()).outcome)
+        assertEquals(listOf("phonepe-a"), s.toConfirm.map { it.hash })
+        // Stale poll returning the cleared line keeps it hidden.
+        s = reduce(s, CounterEvent.CounterLoaded(counter("bournvita_500").copy(cashTotalPaise = 24500)))
+        assertTrue(s.counter?.lines.orEmpty().isEmpty())
+        assertNull(s.counter?.cashTotalPaise)
+        // A new line spoken later appears normally.
+        val next = CounterOut(
+            "cs-1",
+            "open",
+            listOf(CounterLineOut("line-new", 1, listOf("tata_salt_1kg"), null, "rules", "2026-12-05T10:17:00Z")),
+            cashTotalPaise = 2800
+        )
+        s = reduce(s, CounterEvent.CounterLoaded(next))
+        assertEquals(listOf("line-new"), s.counter?.lines?.map { it.id })
+        assertEquals(2800, s.counter?.cashTotalPaise)
+    }
+
+    @Test
+    fun aFailedCashCloseNeverRestoresClearedLines() {
+        val open = counter("bournvita_500").copy(cashTotalPaise = 24500)
+        var s = fold(CounterEvent.CounterLoaded(open), CounterEvent.BasketClaimed(setOf("line-0")), CounterEvent.Cleared)
+        s = reduce(s, CounterEvent.BasketReleased(setOf("line-0")))
+        s = reduce(s, CounterEvent.CounterLoaded(open))
+        assertTrue(s.counter?.lines.orEmpty().isEmpty())
     }
 }

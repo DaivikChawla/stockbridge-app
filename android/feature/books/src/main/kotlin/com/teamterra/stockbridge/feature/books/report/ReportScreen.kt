@@ -52,6 +52,7 @@ import com.teamterra.stockbridge.core.designsystem.component.AmountText
 import com.teamterra.stockbridge.core.designsystem.component.ButtonKind
 import com.teamterra.stockbridge.core.designsystem.component.EmptyState
 import com.teamterra.stockbridge.core.designsystem.component.ErrorState
+import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.RedHand
@@ -107,22 +108,23 @@ fun ReportScreen(ui: ReportUi, onBack: () -> Unit, openOffer: (String) -> Unit, 
     ) { padding ->
         val scroll = rememberScrollState()
         Column(Modifier.padding(padding).fillMaxSize().ledgerPaper(scroll).verticalScroll(scroll)) {
-            val pad = Modifier.padding(start = spacing.xxl, end = spacing.gutter, top = spacing.l, bottom = spacing.xxl)
+            val pad = Modifier.padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.l, bottom = spacing.xxl)
+            val statePad = Modifier.padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.l, bottom = spacing.l)
             when {
                 ui.load == ReportLoad.OwnerOnly ->
                     EmptyState(
                         stringResource(R.string.books_report_title),
                         stringResource(R.string.books_report_owner_only),
-                        Modifier.padding(spacing.gutter)
+                        statePad
                     )
 
-                ui.load == ReportLoad.Loading -> LoadingState(Modifier.padding(spacing.gutter))
+                ui.load == ReportLoad.Loading -> LoadingState(statePad)
 
                 ui.load == ReportLoad.Failed || report == null ->
                     ErrorState(
                         stringResource(R.string.books_couldnt_load),
                         stringResource(R.string.books_couldnt_load_body),
-                        Modifier.padding(spacing.gutter),
+                        statePad,
                         onRetry = retry
                     )
 
@@ -130,7 +132,7 @@ fun ReportScreen(ui: ReportUi, onBack: () -> Unit, openOffer: (String) -> Unit, 
                     EmptyState(
                         stringResource(R.string.books_report_first_title),
                         stringResource(R.string.books_report_first_body),
-                        Modifier.padding(spacing.gutter)
+                        statePad
                     )
 
                 else -> Column(pad, verticalArrangement = Arrangement.spacedBy(spacing.l)) {

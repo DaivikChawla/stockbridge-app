@@ -62,6 +62,7 @@ import com.teamterra.stockbridge.core.designsystem.component.AnswerChips
 import com.teamterra.stockbridge.core.designsystem.component.ButtonKind
 import com.teamterra.stockbridge.core.designsystem.component.EmptyState
 import com.teamterra.stockbridge.core.designsystem.component.ErrorState
+import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.RedHand
@@ -147,14 +148,15 @@ fun KhataScreen(ui: KhataUi, actions: KhataActions, onBack: () -> Unit, openCust
     ) { padding ->
         val list = rememberLazyListState()
         Column(Modifier.padding(padding).fillMaxSize().ledgerPaper(list)) {
+            val statePad = Modifier.padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.l, bottom = spacing.l)
             when (ui.load) {
-                KhataLoad.Loading -> LoadingState(Modifier.padding(spacing.gutter))
+                KhataLoad.Loading -> LoadingState(statePad)
 
                 KhataLoad.Failed ->
                     ErrorState(
                         stringResource(R.string.books_couldnt_load),
                         stringResource(R.string.books_couldnt_load_body),
-                        Modifier.padding(spacing.gutter),
+                        statePad,
                         onRetry = actions::retry
                     )
 
@@ -162,7 +164,7 @@ fun KhataScreen(ui: KhataUi, actions: KhataActions, onBack: () -> Unit, openCust
                     EmptyState(
                         stringResource(R.string.books_khata_title),
                         stringResource(R.string.books_khata_not_ours),
-                        Modifier.padding(spacing.gutter)
+                        statePad
                     )
 
                 KhataLoad.Ready -> KhataList(ui, openCustomer, list)
@@ -188,13 +190,19 @@ private fun KhataList(ui: KhataUi, openCustomer: (String) -> Unit, list: LazyLis
         EmptyState(
             stringResource(R.string.books_khata_empty_title),
             stringResource(R.string.books_khata_empty_body),
-            Modifier.padding(spacing.gutter)
+            Modifier.padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.l, bottom = spacing.l)
         )
         return
     }
     LazyColumn(
         state = list,
-        contentPadding = PaddingValues(start = spacing.xxl, end = spacing.gutter, top = spacing.l, bottom = spacing.xxxl + spacing.xxxl),
+        contentPadding = PaddingValues(
+            start = LedgerMargin.contentStart,
+            end = spacing.gutter,
+            top = spacing.l,
+            bottom =
+                spacing.xxxl + spacing.xxxl
+        ),
         verticalArrangement = Arrangement.spacedBy(spacing.xs)
     ) {
         item {
@@ -483,13 +491,14 @@ fun KhataCustomerScreen(ui: CustomerUi, actions: CustomerActions, onBack: () -> 
     Scaffold(topBar = { SbTopBar(ui.label, onBack = onBack) }, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         val list = rememberLazyListState()
         Column(Modifier.padding(padding).fillMaxSize().ledgerPaper(list)) {
+            val statePad = Modifier.padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.l, bottom = spacing.l)
             when (ui.load) {
-                KhataLoad.Loading -> LoadingState(Modifier.padding(spacing.gutter))
+                KhataLoad.Loading -> LoadingState(statePad)
 
                 KhataLoad.Failed -> ErrorState(
                     stringResource(R.string.books_couldnt_load),
                     stringResource(R.string.books_couldnt_load_body),
-                    Modifier.padding(spacing.gutter),
+                    statePad,
                     onRetry = actions::retry
                 )
 
@@ -497,7 +506,7 @@ fun KhataCustomerScreen(ui: CustomerUi, actions: CustomerActions, onBack: () -> 
                     EmptyState(
                         stringResource(R.string.books_khata_title),
                         stringResource(R.string.books_khata_not_ours),
-                        Modifier.padding(spacing.gutter)
+                        statePad
                     )
 
                 KhataLoad.Ready -> CustomerLedger(ui, actions, list) { paying = true }
@@ -517,7 +526,7 @@ private fun CustomerLedger(ui: CustomerUi, actions: CustomerActions, list: LazyL
     val spacing = StockbridgeTheme.spacing
     LazyColumn(
         state = list,
-        contentPadding = PaddingValues(start = spacing.xxl, end = spacing.gutter, top = spacing.l, bottom = spacing.xxl),
+        contentPadding = PaddingValues(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.l, bottom = spacing.xxl),
         verticalArrangement = Arrangement.spacedBy(spacing.xs)
     ) {
         item {

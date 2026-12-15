@@ -35,6 +35,7 @@ import com.teamterra.stockbridge.feature.counter.upi.notificationHash
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -149,6 +150,8 @@ class CounterRepository(
     private var undoSending = false
 
     private val recent = ArrayDeque<String>()
+    private val clearedUtterances = LinkedHashSet<String>()
+    private val clearGen = AtomicLong(0)
     private var undo: Job? = null
 
     /** The signed-in login the counter belongs to now (ADR-035). */
@@ -172,6 +175,7 @@ class CounterRepository(
                 forgetStop()
                 undo?.cancel()
                 synchronized(recent) { recent.clear() }
+                synchronized(clearedUtterances) { clearedUtterances.clear() }
                 shopInfo.value = CounterShop()
                 topItemsFlow.value = emptyList()
                 dispatch(CounterEvent.ShopChanged(shopId, login))
@@ -450,15 +454,24 @@ class CounterRepository(
             dispatch(CounterEvent.Partial(null))
             return
         }
+        val gen = clearGen.get()
         dispatch(CounterEvent.WordsHeard(HeardWords(text, at, utteranceId)))
         scope.launch {
             // Sent only as the login the mic's yes was for (task 24b): a result that outlived it is dropped.
             val sender = ticket?.let { sessionOf(it) ?: return@launch }
             val key = UUID.nameUUIDFromBytes("heard|$shop|$utteranceId".toByteArray()).toString()
             when (val r = api.heard(shop, text, utteranceId, locale(), key, sender)) {
-                is ApiResult.Ok -> if (ticket == null || still(ticket)) applied(utteranceId, r.value)
+                is ApiResult.Ok ->
+                    if (clearGen.get() != gen && r.value.sale == null) {
+                        if (ticket == null || still(ticket)) {
+                            dispatch(CounterEvent.LinesCleared(r.value.counter.lines.map { it.id }.toSet()))
+                        }
+                    } else if (ticket == null || still(ticket)) {
+                        applied(utteranceId, r.value)
+                    }
 
-                is ApiResult.Failure ->
+                is ApiResult.Failure -> {
+                    if (clearGen.get() != gen) return@launch
                     when (r.error) {
                         // Never reached the server: these words may go on a bill made on the phone.
                         ApiError.Offline -> {
@@ -470,7 +483,7 @@ class CounterRepository(
                         // (the server ignores a repeat) until the server answers either way.
                         ApiError.Timeout -> {
                             dispatch(CounterEvent.Delivered(setOf(utteranceId), Delivery.Uncertain))
-                            reconcile(shop, text, utteranceId, key, at, ticket)
+                            reconcile(shop, text, utteranceId, key, at, ticket, gen)
                         }
 
                         else -> {
@@ -478,16 +491,28 @@ class CounterRepository(
                             problem(r.error)
                         }
                     }
+                }
             }
         }
     }
 
-    private suspend fun reconcile(shop: String, text: String, utteranceId: String, key: String, at: Long, ticket: AlertTicket?) {
-        while (clock() - at <= CounterRules.POOL_MS && shopId == shop) {
+    private suspend fun reconcile(shop: String, text: String, utteranceId: String, key: String, at: Long, ticket: AlertTicket?, gen: Long) {
+        while (clock() - at <= CounterRules.POOL_MS && shopId == shop && clearGen.get() == gen) {
             delay(HELD_RETRY_MS)
+            if (clearGen.get() != gen) return
             val sender = ticket?.let { sessionOf(it) ?: return }
             when (val r = api.heard(shop, text, utteranceId, locale(), key, sender)) {
-                is ApiResult.Ok -> return if (ticket == null || still(ticket)) applied(utteranceId, r.value) else Unit
+                is ApiResult.Ok -> {
+                    if (clearGen.get() != gen && r.value.sale == null) {
+                        if (ticket == null || still(ticket)) {
+                            dispatch(CounterEvent.LinesCleared(r.value.counter.lines.map { it.id }.toSet()))
+                        }
+                    } else if (ticket == null || still(ticket)) {
+                        applied(utteranceId, r.value)
+                    }
+                    return
+                }
+
                 is ApiResult.Failure -> if (!r.error.isNetwork()) return problem(r.error)
             }
         }
@@ -497,7 +522,14 @@ class CounterRepository(
     fun onSocketFinal(text: String, utteranceId: String) =
         dispatch(CounterEvent.WordsHeard(HeardWords(text, clock(), utteranceId, Delivery.Sent)))
 
-    fun onSocketParsed(utteranceId: String?, out: HeardOut) = applied(utteranceId, out)
+    fun onSocketParsed(utteranceId: String?, out: HeardOut) {
+        val wasCleared = utteranceId != null && synchronized(clearedUtterances) { utteranceId in clearedUtterances }
+        if (wasCleared && out.sale == null) {
+            dispatch(CounterEvent.LinesCleared(out.counter.lines.map { it.id }.toSet()))
+            return
+        }
+        applied(utteranceId, out)
+    }
 
     private fun applied(utteranceId: String?, out: HeardOut) {
         dispatch(CounterEvent.HeardApplied(utteranceId, out))
@@ -920,6 +952,19 @@ class CounterRepository(
     fun nextCustomer() {
         sendChosenNow()
         dispatch(CounterEvent.NextCustomer)
+    }
+
+    /** Clears the ongoing Auto bill and heard history on screen without dropping unverified or handed-off payments. */
+    fun clearCounter() {
+        clearGen.incrementAndGet()
+        val openUtterances = mutable.value.words.map { it.utteranceId }
+        if (openUtterances.isNotEmpty()) {
+            synchronized(clearedUtterances) {
+                clearedUtterances.addAll(openUtterances)
+                while (clearedUtterances.size > RECENT) clearedUtterances.remove(clearedUtterances.first())
+            }
+        }
+        dispatch(CounterEvent.Cleared)
     }
 
     // ---------------------------------------------------------------- Manual mode (task 21)

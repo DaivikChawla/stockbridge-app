@@ -52,12 +52,14 @@
             android:exported="false" />
 
         <!--
-            The UPI payment-alert listener (prompt 20). It reads an alert only from a UPI app, and only while the
-            owner's notification consent is live on the server; the payer's name is never kept.
+            The UPI payment-alert listener (prompt 20). Exported is required so Android's system
+            NotificationManagerService can bind to it; BIND_NOTIFICATION_LISTENER_SERVICE ensures only the OS can bind.
+            It reads an alert only from a UPI app, and only while the owner's notification consent is live on the
+            server; the payer's name is never kept.
         -->
         <service
             android:name=".alerts.PaymentAlertListener"
-            android:exported="false"
+            android:exported="true"
             android:label="@string/alerts_listener_label"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>

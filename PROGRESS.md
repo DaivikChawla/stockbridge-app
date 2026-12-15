@@ -16,6 +16,20 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-16 01:42 · p51 Counter Clear bill, UPI listener export, Sarvam codemix, theme highlight, khata margin, and pack photos · Amogh's laptop (Antigravity)
+**Branch / PR:** p51-auto-clear-bill
+**Done:** Fixed 6 Android issues across counter, settings, books, and pack assets; verified with full Gradle checks and built updated Demo APKs pointing at `https://stockbridge-api-ur2b.azurewebsites.net`:
+- Auto-mode **Clear bill** (`CounterState.kt`, `CounterRepository.kt`, `CounterViewModel.kt`, `CounterScreen.kt`, `CounterPreviews.kt`, `strings.xml` / `values-hi/strings.xml`, tests): clears ongoing heard words and bill lines (`CounterEvent.Cleared` + `LinesCleared` + `clearGen` cancellation) without dropping unverified UPI alerts or queued handoffs; also adds `Next customer` on `Mismatch`.
+- **UPI notification pickup** (`AndroidManifest.xml`, `PaymentAlertListener.kt`, `UpiParser.kt`, `UpiParserTest.kt`): set `android:exported="true"` on `PaymentAlertListener` (keeps `BIND_NOTIFICATION_LISTENER_SERVICE` signature permission) so Android's `NotificationManagerService` binds reliably on modern Android; added `NotificationCompat.MessagingStyle` text fallback; accepted `"Paid to you"` while still rejecting `"Paid to <name>"`.
+- **Sarvam Hindi + English detection** (`CounterModule.kt`, `SarvamSpeechEngine.kt`, `ManualPaymentTest.kt`): always passes `"hi"` to `SarvamSpeechEngine` so Sarvam Saaras v4 runs `hi-IN` + `mode=codemix` even when the UI is in English.
+- **Light / Dark mode chip highlight** (`ShopApp.kt`, `DeliveryApp.kt`): collects `shell.settings` inside the `Settings` composable destination instead of capturing a stale value in the `NavHost` graph builder lambda.
+- **Khata / Reorder / Report left-margin alignment** (`KhataScreens.kt`, `ReorderScreen.kt`, `ReportScreen.kt`): moved `LoadingState`, `ErrorState`, and `EmptyState` (including `"No udhar yet"`) plus list `contentPadding` start to `LedgerMargin.contentStart` (`32.dp`) so content never overlaps the red vertical ledger rule (`20.dp`).
+- **Missing pack photos** (`Chits.kt`, `drawable-nodpi/pack_*.webp`): added `192x192` transparent RGBA `.webp` pack images for `maggi`, `lays`, `kurkure`, `colgate`, `dairymilk`, and `kissan_jam`.
+**Not done / next step:** Install updated `app-shop-demo.apk` and `app-delivery-demo.apk` on Galaxy S24 (`RZCX10BLLGH`) once plugged in, record `F02.mp4`, and reset the Azure demo.
+**Decisions:** Keep this PR strictly Android-only (`android/` + `PROGRESS.md`); do not alter `CounterModule.counterRepository` locale (`EN`/`HI`) for `/heard` or `DeviceSpeechEngine`.
+**Gates:** android `spotlessCheck` + `lint` + `testDebugUnitTest` + `assembleDebug` + `:app-shop:assembleDemo` + `:app-delivery:assembleDemo` ✓ · S24 unplugged during build (pending USB connect)
+**Blockers / questions for Daivik:** Review/merge PR once CI passes; plug S24 in to install updated APKs and finish `F02.mp4`.
+
 ## 2026-12-14 23:55 · p47 Demo video polish, revision 3 (readability and trust) · Daivik's Mac (Claude Code, runner)
 **Branch / PR:** p47-video-polish · #112
 **Done:** every item of the coordinator's revision 3, `video/` only.

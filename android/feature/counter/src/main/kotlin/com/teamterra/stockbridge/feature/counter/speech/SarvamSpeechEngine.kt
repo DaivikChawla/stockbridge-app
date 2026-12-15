@@ -96,7 +96,7 @@ class SarvamSpeechEngine(
     private val client: HttpClient,
     private val tokens: TokenStore,
     private val shopId: String,
-    private val locale: String,
+    internal val locale: String,
     private val audio: AudioSource,
     private val vad: () -> EnergyVad = { EnergyVad() },
     /** The login the mic's consent was confirmed for; any other session is never used to open the mic. */

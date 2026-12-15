@@ -38,6 +38,7 @@ import com.teamterra.stockbridge.core.designsystem.component.AmountText
 import com.teamterra.stockbridge.core.designsystem.component.ButtonKind
 import com.teamterra.stockbridge.core.designsystem.component.EmptyState
 import com.teamterra.stockbridge.core.designsystem.component.ErrorState
+import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.RubberStamp
@@ -100,22 +101,23 @@ fun ReorderScreen(ui: ReorderUi, actions: ReorderActions, onBack: () -> Unit) {
     Scaffold(topBar = { SbTopBar(title, onBack = onBack) }) { padding ->
         val list = rememberLazyListState()
         Column(Modifier.padding(padding).fillMaxSize().ledgerPaper(list)) {
+            val statePad = Modifier.padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.l, bottom = spacing.l)
             val order = ui.order
             when {
                 ui.load == ReorderLoad.OwnerOnly ->
                     EmptyState(
                         stringResource(R.string.books_reorder_title_plain),
                         stringResource(R.string.books_reorder_owner_only),
-                        Modifier.padding(spacing.gutter)
+                        statePad
                     )
 
-                ui.load == ReorderLoad.Loading -> LoadingState(Modifier.padding(spacing.gutter))
+                ui.load == ReorderLoad.Loading -> LoadingState(statePad)
 
                 ui.load == ReorderLoad.Failed || order == null ->
                     ErrorState(
                         stringResource(R.string.books_couldnt_load),
                         stringResource(R.string.books_couldnt_load_body),
-                        Modifier.padding(spacing.gutter),
+                        statePad,
                         onRetry = actions::retry
                     )
 
@@ -125,7 +127,7 @@ fun ReorderScreen(ui: ReorderUi, actions: ReorderActions, onBack: () -> Unit) {
                     EmptyState(
                         stringResource(R.string.books_reorder_empty_title),
                         stringResource(R.string.books_reorder_empty_body),
-                        Modifier.padding(spacing.gutter)
+                        statePad
                     )
 
                 else -> OrderPage(ui, order, actions, list)
@@ -156,7 +158,7 @@ private fun OrderPage(ui: ReorderUi, order: Order, actions: ReorderActions, list
     val spacing = StockbridgeTheme.spacing
     LazyColumn(
         state = list,
-        contentPadding = PaddingValues(start = spacing.xxl, end = spacing.gutter, top = spacing.l, bottom = spacing.xxl),
+        contentPadding = PaddingValues(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.l, bottom = spacing.xxl),
         verticalArrangement = Arrangement.spacedBy(spacing.m)
     ) {
         item { BudgetCard(ui, order) }
@@ -332,7 +334,7 @@ private fun Sent(ui: ReorderUi) {
     val spacing = StockbridgeTheme.spacing
     val sent = ui.sent ?: return
     Column(
-        Modifier.padding(start = spacing.xxl, end = spacing.gutter, top = spacing.xl),
+        Modifier.padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.xl),
         verticalArrangement = Arrangement.spacedBy(spacing.m)
     ) {
         RubberStamp(stringResource(R.string.books_reorder_sent_stamp), StampTone.Yes, land = true)

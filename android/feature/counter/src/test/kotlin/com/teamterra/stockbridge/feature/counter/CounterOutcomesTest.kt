@@ -18,6 +18,7 @@ import com.teamterra.stockbridge.feature.counter.data.Chosen
 import com.teamterra.stockbridge.feature.counter.data.CounterEvent
 import com.teamterra.stockbridge.feature.counter.data.CounterShop
 import com.teamterra.stockbridge.feature.counter.data.CounterState
+import com.teamterra.stockbridge.feature.counter.data.HeardWords
 import com.teamterra.stockbridge.feature.counter.data.reduce
 import com.teamterra.stockbridge.feature.counter.speech.EngineLabel
 import com.teamterra.stockbridge.feature.counter.speech.ListenStatus
@@ -44,6 +45,8 @@ class CounterOutcomesTest {
         val chosen = mutableListOf<Chosen>()
         var reopened = 0
         var manual = 0
+        var cleared = 0
+        var next = 0
 
         override fun choose(chosen: Chosen) {
             this.chosen += chosen
@@ -57,7 +60,13 @@ class CounterOutcomesTest {
 
         override fun closeCash() = Unit
 
-        override fun nextCustomer() = Unit
+        override fun nextCustomer() {
+            next++
+        }
+
+        override fun clearCounter() {
+            cleared++
+        }
 
         override fun simulatePayment(rupees: String) = Unit
 
@@ -148,5 +157,20 @@ class CounterOutcomesTest {
         show(state(CounterEvent.PaymentPosted(view(), payment("saved", sale("saved", lines = Samples.savedLines)))))
         compose.onNodeWithText(string(R.string.counter_shelf)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("18").assertExists()
+    }
+
+    @Test
+    fun listeningShowsClearBillButtonAndCallsClearCounter() {
+        val actions = show(state(CounterEvent.WordsHeard(HeardWords("one Bournvita", 0L, "u1"))))
+        compose.onNodeWithTag("clear-bill").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(1, actions.cleared)
+    }
+
+    @Test
+    fun mismatchShowsNextCustomerButton() {
+        val actions =
+            show(state(CounterEvent.PaymentPosted(view(), payment("flagged", sale("flagged", lines = Samples.savedLines.take(2))))))
+        compose.onNodeWithTag("mismatch-next").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(1, actions.next)
     }
 }

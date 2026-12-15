@@ -4,6 +4,7 @@ import android.app.Notification
 import android.content.ComponentName
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import androidx.core.app.NotificationCompat
 import com.teamterra.stockbridge.core.data.di.ApplicationScope
 import com.teamterra.stockbridge.feature.counter.data.CheckedAlert
 import com.teamterra.stockbridge.feature.counter.data.CounterRepository
@@ -74,13 +75,26 @@ class PaymentAlertListener : NotificationListenerService() {
     private fun read(sbn: StatusBarNotification, checked: CheckedAlert) {
         val n = sbn.notification ?: return
         val extras = n.extras
+        val rawText = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+        val rawBigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
+        val messageText =
+            if (rawBigText.isNullOrBlank() && rawText.isNullOrBlank()) {
+                NotificationCompat.MessagingStyle
+                    .extractMessagingStyleFromNotification(n)
+                    ?.messages
+                    ?.lastOrNull()
+                    ?.text
+                    ?.toString()
+            } else {
+                rawText
+            }
         val alert =
             UpiAlert(
                 packageName = sbn.packageName,
                 title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
                 titleBig = extras.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString(),
-                text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
-                bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
+                text = messageText,
+                bigText = rawBigText,
                 isGroupSummary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0
             )
         val credit = UpiParser.parse(alert, ALLOW_SHELL) ?: return
