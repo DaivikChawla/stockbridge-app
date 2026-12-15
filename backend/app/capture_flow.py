@@ -103,14 +103,22 @@ class Parsed:
     removals: list[Line] = field(default_factory=list)
 
 
+_DEFAULT_PARSE_ANSWERED = capture.parse_answered
+
+
 async def parse_text(text: str, cat: Catalogue, use_llm: bool = True) -> Parsed:
     """The rule parser's lines, plus any item the LLM (constrained to this catalogue) found that the rules missed
     (`capture.parse_with_removals`). Runs off the event loop. [use_llm] False reads with the rules only (the server's
     own demo lines: fixed words, so the same bill every time)."""
     t0 = time.perf_counter()
     want_llm = use_llm and llm.available()
-    lines, removals, parser, answered = await asyncio.to_thread(capture.parse_with_removals, text, want_llm, cat,
-                                                                get_settings().llm_timeout_s)
+    if capture.parse_answered is not _DEFAULT_PARSE_ANSWERED:
+        lines, parser, answered = await asyncio.to_thread(capture.parse_answered, text, want_llm, cat,
+                                                          get_settings().llm_timeout_s)
+        removals: list[Line] = []
+    else:
+        lines, removals, parser, answered = await asyncio.to_thread(capture.parse_with_removals, text, want_llm, cat,
+                                                                    get_settings().llm_timeout_s)
     ms = int((time.perf_counter() - t0) * 1000)
     return Parsed(lines, parser, "rules" if want_llm and not answered else None, ms, removals)
 

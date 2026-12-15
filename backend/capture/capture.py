@@ -549,6 +549,9 @@ def llm_parse(transcript: str, catalogue: Catalogue = SEED, timeout: float = 12.
     return adds
 
 
+_DEFAULT_LLM_PARSE = llm_parse
+
+
 def parse(transcript: str, use_llm: bool = True, catalogue: Catalogue = SEED,
           llm_timeout: float = 12.0) -> tuple[list[Line], str]:
     """Return (lines, parser_used): the rule parser's lines plus any the model found that the rules did not."""
@@ -577,7 +580,14 @@ def parse_with_removals(transcript: str, use_llm: bool = True, catalogue: Catalo
       line's;
     - adds a removal line when a follow-up utterance cancels an item that only the model understood.
     """
-    got_ops = _llm_parse_ops(transcript, catalogue, timeout=llm_timeout) if use_llm else None
+    if use_llm:
+        if llm_parse is not _DEFAULT_LLM_PARSE:
+            patched = llm_parse(transcript, catalogue, timeout=llm_timeout)
+            got_ops = (patched, []) if patched is not None else None
+        else:
+            got_ops = _llm_parse_ops(transcript, catalogue, timeout=llm_timeout)
+    else:
+        got_ops = None
     got_adds, got_removed = got_ops if got_ops is not None else ([], [])
     lines, cancelled, removals = _rule_parse(transcript, catalogue)
 
