@@ -60,8 +60,13 @@ CANCEL_PHRASES = {
     "रहने दो", "नहीं चाहिए", "हटा दो", "मत दो", "छोड़ दो",
     # English (task 36)
     "leave it", "dont want", "don't want", "dont need", "don't need", "not needed", "remove it", "remove that",
+    "remove",
 }
 _CANCEL = {" ".join(tokens(p)) for p in CANCEL_PHRASES}
+_PREFIX_CANCEL = {" ".join(tokens(p)) for p in (
+    "cancel", "remove", "hata do", "hatao", "mat do", "chhod do", "nahi chahiye", "nahin chahiye",
+    "हटा दो", "मत दो", "छोड़ दो", "नहीं चाहिए", "dont want", "don't want", "dont need", "don't need", "not needed",
+)}
 _CANCEL_MAX = max(len(p.split()) for p in _CANCEL)
 _DIGITS = re.compile(r"\d{4,}")
 # A cancel phrase takes back the last item only when at most this many words came between them ("ek lays, nahi
@@ -122,6 +127,7 @@ class Line:
     price_said: int | None = None  # a price said with the item ("₹20 Good Day"), in rupees: never its count
     named: list[str] | None = field(default=None, compare=False, repr=False)  # the ids its name meant, before a price
     qty_after: bool = field(default=False, compare=False, repr=False)  # the count came after the item ("Maggi two")
+    group: str | None = field(default=None, compare=False, repr=False)  # pause/utterance cluster id for pool matching
 
     def to_dict(self) -> dict:
         return {"qty": self.qty, "candidates": self.candidates, "heard": self.heard}
@@ -270,13 +276,14 @@ class _Reader:
         return None
 
 
-def _rule_parse(transcript: str, catalogue: Catalogue) -> tuple[list[Line], set[str]]:
-    """The rule parser's lines, and the item ids a cancel phrase took back, each with the words it was heard as (so
-    the model can't bring back that mention, but can still add a later order of the item said in other words)."""
+def _rule_parse(transcript: str, catalogue: Catalogue) -> tuple[list[Line], dict[str, set[str]], list[Line]]:
+    """The rule parser's lines, cancelled ids with heard tokens, and standalone removals."""
     rd = _Reader(transcript, catalogue)
     toks = rd.toks
     cancelled: dict[str, set[str]] = {}
     lines: list[Line] = []
+    popped: list[Line] = []
+    prefix_removals: list[Line] = []
     pending: _Num | None = None  # a count said before the next item
     loose = 0  # words since it that are neither fillers nor a price
     price: int | None = None  # a price said before the next item
@@ -286,11 +293,83 @@ def _rule_parse(transcript: str, catalogue: Catalogue) -> tuple[list[Line], set[
         cancel = next((n for n in range(min(_CANCEL_MAX, len(toks) - i), 0, -1)
                        if " ".join(toks[i:i + n]) in _CANCEL), 0)
         if cancel:
+            phrase_norm = " ".join(toks[i:i + cancel])
             gap = sum(1 for t in toks[max(last_end, 0):i] if t != SEP)
             if lines and gap <= _CANCEL_GAP:
                 gone = lines.pop()
+                popped.append(gone)
                 for c in gone.candidates:
                     cancelled.setdefault(c, set()).update(tokens(gone.heard))
+                pending, price = None, None
+                i += cancel
+                continue
+            if phrase_norm in _PREFIX_CANCEL:
+                k = i + cancel
+                prefix_skip = FILLERS | {"the", "that", "this", "ye", "yeh", "wo", "woh"}
+                j = rd.skip(k, prefix_skip)
+                rem_pending: _Num | None = None
+                rem_price: int | None = None
+                rem_loose = 0
+                matched_prefix = False
+                while j < len(toks) and j - k <= 4:
+                    num_rem = _number_at(toks, j)
+                    if num_rem is not None and num_rem.price:
+                        rem_price = num_rem.value
+                        j = rd.skip(j + num_rem.size, prefix_skip)
+                        continue
+                    if num_rem is not None:
+                        rem_pending, rem_loose = num_rem, 0
+                        j = rd.skip(j + num_rem.size, prefix_skip)
+                        continue
+                    hit_rem = rd.item_at(j)
+                    if hit_rem is not None:
+                        cands, n = hit_rem
+                        if j > k and toks[j - 1] in SIZES:
+                            cands = rd.sized(j, n, toks[j - 1], cands)
+                        said_rem = rem_pending is not None and rem_loose <= 1
+                        rem_line = Line(
+                            qty=min(rem_pending.value if said_rem and rem_pending is not None else 1, MAX_QTY),
+                            candidates=cands,
+                            heard=clean_heard(" ".join(toks[j:j + n])),
+                            qty_said=said_rem,
+                            named=cands,
+                        )
+                        if rem_price is not None:
+                            _narrow(rem_line, rem_price, catalogue)
+                        end_rem = j + n
+                        if not rem_line.qty_said:
+                            got_rem = rd.count_after(rd.skip(end_rem, GENERIC | {SEP}))
+                            if got_rem is not None:
+                                num_a, end_a = got_rem
+                                unit_a = end_a < len(toks) and toks[end_a] in UNITS
+                                explicit_a = any(t in TIMES for t in toks[end_rem:end_a])
+                                if num_a.price or (
+                                    not (unit_a or explicit_a)
+                                    and num_a.value >= 5
+                                    and any(catalogue.rupees(c) == num_a.value for c in rem_line.candidates)
+                                ):
+                                    _narrow(rem_line, num_a.value, catalogue)
+                                else:
+                                    rem_line.qty = min(num_a.value, MAX_QTY)
+                                    rem_line.qty_said = True
+                                    rem_line.qty_after = True
+                                end_rem = end_a + 1 if unit_a else end_a
+                        prefix_removals.append(rem_line)
+                        for c in rem_line.candidates:
+                            cancelled.setdefault(c, set()).update(tokens(rem_line.heard))
+                        pending, price, loose = None, None, 0
+                        i = last_end = end_rem
+                        matched_prefix = True
+                        break
+                    if toks[j] in SIZES:
+                        j += 1
+                        continue
+                    rem_loose += 1
+                    if rem_loose > 1:
+                        break
+                    j += 1
+                if matched_prefix:
+                    continue
             # Too far from the last item the rules heard: it may take back one they missed, so nothing goes.
             pending, price = None, None
             i += cancel
@@ -359,7 +438,10 @@ def _rule_parse(transcript: str, catalogue: Catalogue) -> tuple[list[Line], set[
         if toks[i] not in FILLERS:
             loose += 1
         i += 1
-    return _merge(lines), cancelled
+    removals = list(prefix_removals)
+    if not lines and popped:
+        removals.extend(popped)
+    return _merge(lines), cancelled, _merge(removals)
 
 
 def _merge(lines: list[Line]) -> list[Line]:
@@ -420,7 +502,8 @@ def _catalogue_text(catalogue: Catalogue) -> str:
     return "\n".join(f"{it.id}: {it.label}; people say: {', '.join(it.aliases)}" for it in catalogue.items)
 
 
-def llm_parse(transcript: str, catalogue: Catalogue = SEED, timeout: float = 12.0) -> list[Line] | None:
+def _llm_parse_ops(transcript: str, catalogue: Catalogue = SEED,
+                   timeout: float = 12.0) -> tuple[list[Line], list[Line]] | None:
     if not llm.available():
         return None
     data = llm.chat_json(SYSTEM_PROMPT, f"Catalogue:\n{_catalogue_text(catalogue)}\n\nTranscript: {transcript}",
@@ -428,8 +511,9 @@ def llm_parse(transcript: str, catalogue: Catalogue = SEED, timeout: float = 12.
     if not data or not isinstance(data.get("lines"), list):
         return None
     if not data["lines"]:
-        return []  # a real answer: no items in these words
+        return [], []  # a real answer: no items in these words
     out: list[Line] = []
+    removed: list[Line] = []
     for raw in data["lines"]:
         if not isinstance(raw, dict):
             continue
@@ -442,10 +526,27 @@ def llm_parse(transcript: str, catalogue: Catalogue = SEED, timeout: float = 12.
         if qty < 1 or qty > MAX_QTY or not cands:
             continue
         if raw.get("op") == "remove":
-            out = [o for o in out if o.candidates != cands]
+            matched = [o for o in out if o.candidates == cands]
+            if matched:
+                out = [o for o in out if o.candidates != cands]
+            else:
+                removed.append(Line(qty=qty, candidates=cands, heard=clean_heard(str(raw.get("heard", ""))),
+                                    source="llm"))
             continue
         out.append(Line(qty=qty, candidates=cands, heard=clean_heard(str(raw.get("heard", ""))), source="llm"))
-    return _merge(out) if out else None
+    if not out and not removed:
+        return None
+    return _merge(out), _merge(removed)
+
+
+def llm_parse(transcript: str, catalogue: Catalogue = SEED, timeout: float = 12.0) -> list[Line] | None:
+    got = _llm_parse_ops(transcript, catalogue=catalogue, timeout=timeout)
+    if got is None:
+        return None
+    adds, removed = got
+    if not adds and removed:
+        return None
+    return adds
 
 
 def parse(transcript: str, use_llm: bool = True, catalogue: Catalogue = SEED,
@@ -456,7 +557,14 @@ def parse(transcript: str, use_llm: bool = True, catalogue: Catalogue = SEED,
 
 def parse_answered(transcript: str, use_llm: bool = True, catalogue: Catalogue = SEED,
                    llm_timeout: float = 12.0) -> tuple[list[Line], str, bool]:
-    """(lines, whose lines they are, whether the model answered).
+    """(lines, whose lines they are, whether the model answered)."""
+    lines, _, parser, answered = parse_with_removals(transcript, use_llm, catalogue, llm_timeout)
+    return lines, parser, answered
+
+
+def parse_with_removals(transcript: str, use_llm: bool = True, catalogue: Catalogue = SEED,
+                        llm_timeout: float = 12.0) -> tuple[list[Line], list[Line], str, bool]:
+    """(lines, removals, whose lines they are, whether the model answered).
 
     The rule parser's lines win, quantity included: the small model often drops a spoken quantity ("5 lays" -> 1),
     the rules never do (task 34a, `evals/results/REPORT.md`). The model only
@@ -466,20 +574,18 @@ def parse_answered(transcript: str, use_llm: bool = True, catalogue: Catalogue =
       packets" when the rules could not tie the count to the item), when exactly one model line overlaps it; never a
       price said with the item ("₹20 Good Day"), and only a count that was said;
     - corrects a count the rules tied after the item ("Maggi two, Parle-G three"), unless that count is another
-      line's.
-    If the rules find nothing, the model's lines are used, or its "no items" answer.
-
-    The label is "rules" when the rules decided any line, and "llm" when the model decided every line; each line keeps
-    its own `source`. `answered` is False when the model was asked and gave nothing usable.
+      line's;
+    - adds a removal line when a follow-up utterance cancels an item that only the model understood.
     """
-    got = llm_parse(transcript, catalogue, timeout=llm_timeout) if use_llm else None
-    lines, cancelled = _rule_parse(transcript, catalogue)
+    got_ops = _llm_parse_ops(transcript, catalogue, timeout=llm_timeout) if use_llm else None
+    got_adds, got_removed = got_ops if got_ops is not None else ([], [])
+    lines, cancelled, removals = _rule_parse(transcript, catalogue)
 
     def taken_back(m: Line) -> bool:  # the same mention the rules saw cancelled (or one the model gave no words for)
         said = set(tokens(m.heard))
         return any(c in cancelled and (not said or said & cancelled[c]) for c in m.candidates)
 
-    model = [m for m in got or [] if not taken_back(m)]
+    model = [m for m in got_adds if not taken_back(m)]
     # The model may give a count only if one was said ("maggi, I said four"): never from "to", "for" or "do you"
     # (task 36), which the rules read as no number at all.
     toks = words(transcript)
@@ -513,7 +619,19 @@ def parse_answered(transcript: str, use_llm: bool = True, catalogue: Catalogue =
         if m.qty != 1 and m.qty not in counts:
             m.qty = 1
         lines.append(m)
-    answered = got is not None
+    ruled_or_removed = set().union(*(ln.candidates for ln in [*lines, *removals]))
+    for rm in got_removed:
+        if not ruled_or_removed.isdisjoint(rm.candidates):
+            continue
+        heard = tokens(rm.heard)
+        if heard and all(t in _NOT_A_NAME or _value(t) is not None for t in heard):
+            continue
+        if rm.qty != 1 and rm.qty not in counts:
+            rm.qty = 1
+        removals.append(rm)
+    answered = got_ops is not None
     if not lines:
-        return [], "llm" if got == [] else "rules", answered
-    return lines, "rules" if any(ln.source == "rules" for ln in lines) else "llm", answered
+        if got_ops == ([], []) or (removals and all(r.source == "llm" for r in removals)):
+            return [], removals, "llm", answered
+        return [], removals, "rules", answered
+    return lines, removals, "rules" if any(ln.source == "rules" for ln in lines) else "llm", answered

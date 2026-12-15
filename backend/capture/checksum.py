@@ -95,6 +95,54 @@ def reconcile_pool(lines: list[Line], paid: int, catalogue: Catalogue = SEED) ->
     if full.status != "mismatch" or len(lines) < 2:
         return full
     cat = catalogue
+    if all(ln.group is not None for ln in lines):
+        runs: list[list[int]] = []
+        for i, ln in enumerate(lines):
+            if runs and lines[runs[-1][0]].group == ln.group:
+                runs[-1].append(i)
+            else:
+                runs.append([i])
+        if len(runs) > 1:
+            for keep_runs in range(len(runs) - 1, 0, -1):
+                found: set[tuple[tuple[int, ...], tuple[str, ...]]] = set()
+                budget = MAX_SUBSET_COMBOS
+                for start in range(len(runs) - keep_runs + 1):
+                    idx = tuple(i for run in runs[start:start + keep_runs] for i in run)
+                    sub = [lines[i] for i in idx]
+                    for c in itertools.product(*[ln.candidates for ln in sub]):
+                        budget -= 1
+                        if _total(sub, c, cat) == paid:
+                            found.add((idx, c))
+                        if budget <= 0:
+                            break
+                    if budget <= 0 or len(found) > 1:
+                        break
+                if budget <= 0:
+                    return full
+                if len(found) == 1:
+                    idx, c = found.pop()
+                    sub = [lines[i] for i in idx]
+                    left = [i for i in range(len(lines)) if i not in idx]
+                    return Result(
+                        "ask",
+                        bill=_bill(sub, c, cat),
+                        heard_total=paid,
+                        paid=paid,
+                        used=list(idx),
+                        question={
+                            "kind": "confirm",
+                            "line": None,
+                            "heard": "",
+                            "qty": None,
+                            "options": [],
+                            "bill": _bill(sub, c, cat),
+                            "left_out": [{"heard": lines[i].heard, "qty": lines[i].qty} for i in left],
+                        },
+                        note="These items were said together and add up to the amount paid; the rest were left out. "
+                             "Owner confirms.",
+                    )
+                if len(found) > 1:
+                    return full
     for keep in range(len(lines) - 1, 0, -1):
         found: set[tuple[tuple[int, ...], tuple[str, ...]]] = set()
         budget = MAX_SUBSET_COMBOS
@@ -137,6 +185,6 @@ def _question(lines: list[Line], combos: list[tuple[str, ...]], cat: Catalogue =
 
 def apply_answer(lines: list[Line], line_index: int, item_id: str) -> list[Line]:
     """The owner's tap pins one line to one pack."""
-    out = [Line(ln.qty, list(ln.candidates), ln.heard) for ln in lines]
+    out = [Line(ln.qty, list(ln.candidates), ln.heard, source=ln.source, group=ln.group) for ln in lines]
     out[line_index].candidates = [item_id]
     return out

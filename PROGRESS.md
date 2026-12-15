@@ -16,6 +16,18 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-16 04:05 · p52 Backend capture upgrades: cluster priority, leftover reclaim, cross-utterance cancel · Amogh's laptop
+**Branch / PR:** p52-capture-algo · #114
+**Done:** Upgraded Auto-mode capture accuracy and multi-customer handling in `backend/` with zero OpenAPI schema changes:
+- **Contiguous utterance/pause-cluster priority (`capture/checksum.py`, `app/capture_flow.py`, `capture/capture.py`):** Added `Line.group` populated by `as_lines()` (grouping same-utterance or <= 4 s gap lines) so `checksum.reconcile_pool()` tests contiguous customer blocks before falling back to scattered subset checks. Resolves multi-customer same-MRP ties (1-tap confirm) while keeping equal-amount ties flagged.
+- **Interleaved payment leftover reclaim (`app/capture_flow.py`):** Added `reclaim_unbilled()` in `bill_new_payment()` so earlier unbilled counter lines from an out-of-order payment sequence can still match an arriving payment as a 1-tap confirm without disturbing normal single-customer pools.
+- **Cross-utterance cancel / remove (`capture/capture.py`, `app/api/counter.py`):** Added prefix cancel (`"cancel bread"`, `"remove 2 lays"`, `"hata do maggi"`) and standalone suffix cancel (`"maggi rehne do"`) extraction via `parse_with_removals()`, deducting or removing matching open `CounterLine` rows from the last `POOL_BEFORE` window.
+- **Tests (`backend/tests/test_capture_improvements.py`):** Added unit tests covering cluster resolution, equal-amount ties, TV-noise fallback, prefix/standalone cancellations, mid-utterance self-corrections, and `as_lines()` grouping.
+**Not done / next step:** Let GitHub Actions backend CI run full `pytest`/`ruff`/`evals`/`gen-api-clients.sh --check` on #114; merge and run `az acr build` + `az webapp` redeploy, followed by `scripts/demo-reset.sh` before judging.
+**Decisions:** Keep FastAPI/Pydantic OpenAPI schemas untouched so Android and Web clients stay compatible.
+**Gates:** `py_compile` ✓ · `test_capture_improvements` (7 pure-Python ✓, 1 `sqlmodel`-dependent skipped locally) ✓ · `test_capture_checksum` (8/8 ✓) · full CI (`pytest`/`ruff`/`evals`) pending PR check
+**Blockers / questions for Daivik:** Redeploy Azure container after merging #114.
+
 ## 2026-12-14 23:55 · p47 Demo video polish, revision 3 (readability and trust) · Daivik's Mac (Claude Code, runner)
 **Branch / PR:** p47-video-polish · #112
 **Done:** every item of the coordinator's revision 3, `video/` only.
