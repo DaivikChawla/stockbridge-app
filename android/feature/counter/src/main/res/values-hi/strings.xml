@@ -32,7 +32,8 @@
     <string name="counter_items_heard">सुना गया सामान</string>
     <string name="counter_one_of">%1$s या %2$s</string>
     <string name="counter_idle">ग्राहक क्या ले रहा है, बोलें।</string>
-    <string name="counter_idle_body">UPI भुगतान से बिल बंद होता है।</string>
+    <string name="counter_idle_body">यहाँ लाइव दाम और कुल रकम दिखती है। UPI से बिल बंद होता है।</string>
+    <string name="counter_info_title">ऑटो काउंटर कैसे काम करता है</string>
     <string name="counter_ask_two">दो टोकरी %1$s बनती हैं। जो बिकी, उस पर टैप करें।</string>
     <string name="counter_ask_many">%1$d टोकरी %2$s बनती हैं। जो बिकी, उस पर टैप करें।</string>
     <string name="counter_ask_pack">कौन सा %1$s? जो पैक बिका, टैप करें।</string>

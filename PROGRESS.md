@@ -16,6 +16,17 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-16 03:55 · p51 Auto-mode Sarvam default, Khata refresh, and clean Info dialogs · Amogh's laptop
+**Branch / PR:** p51-auto-clear-bill · #113
+**Done:** Fixed live Auto speech recognition, Khata Paid refresh, and uncluttered screen explanations across both Android apps:
+- **Auto speech fixes (`OnboardingStore.kt`, `ShopSettings.kt`, `CounterService.kt`, `EnergyVad.kt`, `DeviceSpeechEngine.kt`):** Defaulted speech engine to Sarvam (`Saaras v4`, `hi-IN` codemix) with auto-fallback; added live `speechEngine` hot-switch in `CounterService.watchGates()`; lowered `EnergyVad` default `minThreshold` from `400.0` to `220.0`; fixed `DeviceSpeechEngine` to clear `EXTRA_PREFER_OFFLINE` on `PhoneService` fallback.
+- **Khata back-navigation refresh (`KhataScreens.kt`):** Added `LifecycleResumeEffect` on `KhataRoute` and `KhataCustomerRoute` so balances refresh automatically after recording Paid/Udhar entries.
+- **Clutter-free self-explanatory Info dialogs (`InfoButton.kt`, `HomeScreen.kt`, `CounterScreen.kt`, `KhataScreens.kt`, `TodayScreen.kt`):** Added top-bar `i` `InfoButton` dialogs (English + Hindi) on Shop Home, Counter, Khata, and Delivery Today, and simplified Counter `Idle()` back to 2 crisp lines.
+**Not done / next step:** Test updated Auto voice mode, Info dialogs, and Khata Paid refresh on Galaxy S24; merge #113.
+**Decisions:** Keep explanations inside top-bar `InfoButton` dialogs rather than multi-line inline instructions.
+**Gates:** android `spotlessCheck` + `lint` + `testDebugUnitTest` + `assembleDebug` + `:app-shop:assembleDemo` + `:app-delivery:assembleDemo` ✓
+**Blockers / questions for Daivik:** Review and merge #113 when ready.
+
 ## 2026-12-16 03:38 · p51 Option A swipeable payment deck and self-explanatory live bill · Amogh's laptop (Antigravity)
 **Branch / PR:** p51-auto-clear-bill · #113
 **Done:** Added Option A multi-payment carousel and self-explanatory live billing controls to Auto mode on Android (`android/feature/counter/`):

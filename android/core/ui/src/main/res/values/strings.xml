@@ -24,4 +24,6 @@
     <string name="ui_local_network_why">This test build talks to a server on this Wi-Fi. Android asks next for nearby devices to allow that.</string>
     <string name="ui_local_network_continue">Continue</string>
     <string name="ui_local_network_not_now">Not now</string>
+    <string name="ui_how_it_works">How this works</string>
+    <string name="ui_got_it">Got it</string>
 </resources>

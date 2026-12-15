@@ -172,4 +172,8 @@
     <string name="rt_stamp_saved">Saved</string>
     <string name="rt_queued_title">Count saved on this phone</string>
     <string name="rt_queued_body">It sends by itself when the phone is back online. Then the owner can confirm it, or read you the code.</string>
+    <string name="rt_info_title">How Delivery works</string>
+    <string name="rt_info_1">1. Shows today\'s van transfer stops in route order with pickup and drop packs.</string>
+    <string name="rt_info_2">2. Tap Start route or any stop to count packs together with the shop owner.</string>
+    <string name="rt_info_3">3. Once confirmed, stock transfers and draft bills or credit notes update automatically.</string>
 </resources>

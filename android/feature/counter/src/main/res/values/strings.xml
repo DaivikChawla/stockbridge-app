@@ -37,7 +37,8 @@
     <string name="counter_line">%1$d × %2$s</string>
     <string name="counter_one_of">%1$s or %2$s</string>
     <string name="counter_idle">Say what the customer takes.</string>
-    <string name="counter_idle_body">The UPI payment closes the bill.</string>
+    <string name="counter_idle_body">Live prices and total appear here. UPI closes the bill.</string>
+    <string name="counter_info_title">How Auto Counter works</string>
 
     <string name="counter_ask_two">Two baskets make %1$s. Tap the one you sold.</string>
     <string name="counter_ask_many">%1$d baskets make %2$s. Tap the one you sold.</string>

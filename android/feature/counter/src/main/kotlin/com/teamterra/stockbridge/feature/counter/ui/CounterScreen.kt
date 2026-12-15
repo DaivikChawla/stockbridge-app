@@ -123,6 +123,7 @@ import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeShapeTokens
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.model.api.SaleOut
+import com.teamterra.stockbridge.core.ui.InfoButton
 import com.teamterra.stockbridge.feature.counter.CounterService
 import com.teamterra.stockbridge.feature.counter.R
 import com.teamterra.stockbridge.feature.counter.data.Basket
@@ -305,6 +306,15 @@ private fun Header(ui: CounterUi, controls: ListenControls, nav: CounterNav, act
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).semantics { heading() }
+            )
+            InfoButton(
+                title = stringResource(R.string.counter_info_title),
+                points =
+                    listOf(
+                        stringResource(R.string.counter_guide_step1),
+                        stringResource(R.string.counter_guide_step2),
+                        stringResource(R.string.counter_guide_step3)
+                    )
             )
             IconButton(onClick = nav.openSettings) {
                 Icon(painterResource(DsR.drawable.sb_ic_settings), contentDescription = stringResource(R.string.counter_settings))
@@ -772,19 +782,13 @@ private fun Heard(ui: CounterUi) {
 
 @Composable
 private fun Idle() {
-    val spacing = StockbridgeTheme.spacing
-    PaperChit(Modifier.testTag("idle-guide")) {
+    Column(Modifier.testTag("idle-guide")) {
         RedHand(stringResource(R.string.counter_idle))
-        Spacer(Modifier.height(spacing.xs))
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-            Text(stringResource(R.string.counter_guide_step1), style = MaterialTheme.typography.bodyMedium)
-            Text(stringResource(R.string.counter_guide_step2), style = MaterialTheme.typography.bodyMedium)
-            Text(
-                stringResource(R.string.counter_guide_step3),
-                style = MaterialTheme.typography.bodyMedium,
-                color = StockbridgeTheme.colors.inkSoft
-            )
-        }
+        Text(
+            stringResource(R.string.counter_idle_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = StockbridgeTheme.colors.inkSoft
+        )
     }
 }
 

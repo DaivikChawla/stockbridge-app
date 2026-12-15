@@ -73,4 +73,9 @@
     <string name="notif_open_app">इस ऑफ़र का जवाब देने के लिए ऐप खोलें।</string>
     <string name="notif_count_title">ड्राइवर ने आपका स्टॉक गिना</string>
     <string name="notif_count_body">गिनती देखकर पक्का करें, या कोड ड्राइवर को बोलें।</string>
+
+    <string name="home_info_title">Stockbridge दुकान कैसे चलता है</string>
+    <string name="home_info_1">1. काउंटर हिंदी या अंग्रेज़ी में सुनकर लाइव बिल बनाता है और UPI या नकद से बंद करता है।</string>
+    <string name="home_info_2">2. ऑफ़र में एक्सपायर होने वाले स्टॉक के लिए दोनों दुकानदारों की सहमति से ट्रांसफ़र प्रस्ताव आते हैं।</string>
+    <string name="home_info_3">3. बिल, खाता, स्टॉक और साप्ताहिक रिपोर्ट आपकी दुकान का हिसाब और एक्सपायरी संभालते हैं।</string>
 </resources>

@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.AmountText
@@ -77,6 +78,7 @@ import com.teamterra.stockbridge.core.designsystem.component.paperFieldColors
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.animatedSelectionShape
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
+import com.teamterra.stockbridge.core.ui.InfoButton
 import com.teamterra.stockbridge.core.ui.SbTopBar
 import com.teamterra.stockbridge.feature.books.R
 import com.teamterra.stockbridge.feature.books.dateLabel
@@ -103,6 +105,10 @@ interface KhataActions {
 fun KhataRoute(onBack: () -> Unit, openCustomer: (String) -> Unit) {
     val vm: KhataViewModel = hiltViewModel()
     val ui by vm.ui.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        vm.refresh()
+        onPauseOrDispose {}
+    }
     val actions =
         remember(vm) {
             object : KhataActions {
@@ -134,7 +140,19 @@ fun KhataScreen(ui: KhataUi, actions: KhataActions, onBack: () -> Unit, openCust
     // A saved or queued entry closes the sheet; a failure keeps it open to try again.
     LaunchedEffect(ui.save) { if (ui.save == SaveState.Saved || ui.save == SaveState.Queued) adding = false }
     Scaffold(
-        topBar = { SbTopBar(stringResource(R.string.books_khata_title), onBack = onBack) },
+        topBar = {
+            SbTopBar(stringResource(R.string.books_khata_title), onBack = onBack) {
+                InfoButton(
+                    title = stringResource(R.string.books_khata_info_title),
+                    points =
+                        listOf(
+                            stringResource(R.string.books_khata_info_1),
+                            stringResource(R.string.books_khata_info_2),
+                            stringResource(R.string.books_khata_info_3)
+                        )
+                )
+            }
+        },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (ui.load == KhataLoad.Ready) {
@@ -467,6 +485,10 @@ interface CustomerActions {
 fun KhataCustomerRoute(onBack: () -> Unit) {
     val vm: KhataCustomerViewModel = hiltViewModel()
     val ui by vm.ui.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        vm.refresh()
+        onPauseOrDispose {}
+    }
     val actions =
         remember(vm) {
             object : CustomerActions {

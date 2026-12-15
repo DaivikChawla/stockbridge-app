@@ -43,6 +43,7 @@ import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.network.realtime.StreamState
 import com.teamterra.stockbridge.core.ui.ConnectionStatus
+import com.teamterra.stockbridge.core.ui.InfoButton
 import com.teamterra.stockbridge.core.ui.LinkRow
 import com.teamterra.stockbridge.core.ui.SbTopBar
 import com.teamterra.stockbridge.core.ui.ShellViewModel
@@ -108,6 +109,15 @@ fun HomeContent(
     Scaffold(
         topBar = {
             SbTopBar(title = stringResource(R.string.dest_home)) {
+                InfoButton(
+                    title = stringResource(R.string.home_info_title),
+                    points =
+                        listOf(
+                            stringResource(R.string.home_info_1),
+                            stringResource(R.string.home_info_2),
+                            stringResource(R.string.home_info_3)
+                        )
+                )
                 IconButton(onClick = nav.openSettings) {
                     Icon(painterResource(DsR.drawable.sb_ic_settings), contentDescription = stringResource(R.string.dest_settings))
                 }

@@ -40,7 +40,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
@@ -184,6 +186,13 @@ class CounterService : Service() {
                 }
                     .distinctUntilChanged()
                     .collect { why -> if (why != null) end(why) }
+                launch {
+                    store.prefs.map { it.speechEngine }.distinctUntilChanged().drop(1).collect {
+                        if (mic.phase == MicGate.Phase.Open && !repository.stoppedByOwner.value) {
+                            resume()
+                        }
+                    }
+                }
             }
     }
 
