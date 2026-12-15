@@ -82,6 +82,32 @@
     <string name="counter_cash_unknown">Paid in cash</string>
     <string name="counter_clear">Clear bill</string>
 
+    <string name="counter_guide_step1">1. Speak what the customer takes in English or Hindi, e.g. \"2 Lay\'s and 1 Maggi\".</string>
+    <string name="counter_guide_step2">2. Live items, prices, and total appear here so you can tell the customer what to pay.</string>
+    <string name="counter_guide_step3">3. Their UPI payment closes the bill automatically, or tap Paid in cash.</string>
+
+    <string name="counter_live_bill">Live bill</string>
+    <string name="counter_live_bill_hint">Tell the total below. Adjust + or - or remove anytime.</string>
+    <string name="counter_each_price">%1$s each</string>
+    <string name="counter_price_range">%1$s to %2$s</string>
+    <string name="counter_qty_decrease">Decrease %1$s quantity</string>
+    <string name="counter_qty_increase">Increase %1$s quantity</string>
+    <string name="counter_remove">Remove</string>
+    <string name="counter_live_total">Total to tell customer</string>
+    <string name="counter_estimated_total">Estimated total</string>
+
+    <string name="counter_edit_items">Edit items</string>
+    <string name="counter_deck_current">Current</string>
+    <string name="counter_deck_listening">Listening</string>
+    <string name="counter_deck_hint">%1$d / %2$d · Swipe for previous bills</string>
+    <string name="counter_deck_pill_status">%1$s · %2$s</string>
+    <string name="counter_deck_paid">Paid</string>
+    <string name="counter_deck_ask">1 tap</string>
+    <string name="counter_deck_check">Check</string>
+    <string name="counter_deck_waiting">Waiting</string>
+    <string name="counter_deck_confirm">Confirm</string>
+    <string name="counter_deck_queued">Offline</string>
+
     <string name="counter_shelf">On your shelf</string>
     <string name="counter_packs_left">Packs left</string>
 

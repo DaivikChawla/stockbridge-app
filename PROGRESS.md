@@ -16,6 +16,18 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-16 03:38 · p51 Option A swipeable payment deck and self-explanatory live bill · Amogh's laptop (Antigravity)
+**Branch / PR:** p51-auto-clear-bill · #113
+**Done:** Added Option A multi-payment carousel and self-explanatory live billing controls to Auto mode on Android (`android/feature/counter/`):
+- **Option A swipe deck & top pills (`CounterState.kt`, `CounterScreen.kt`):** Incoming payments archive the previous active/saved bill into `recentCards` (capped at 8) instead of dropping them off screen; a scrollable status pill row (`bill-deck-pills`) + Instagram-style `HorizontalPager` (`bill-deck-pager`) + indicator row (`bill-deck-indicator`) lets owners swipe right or tap pills to view and answer previous bills right in Counter.
+- **Self-explanatory Auto guide & live itemized bill (`CounterScreen.kt`, `CounterRepository.kt`, `CounterViewModel.kt`, strings):** Wrapped `Idle()` in a numbered 3-step guide; upgraded `Listening()` into a `PaperChit` card showing each item's unit price, line total, `+` / `−` / `Remove` controls (`adjustLineQty` / `removeLine` with cash close via `ManualSaleIn` when edited), and a bold running **Total to tell customer** (`live-total`).
+- **Saved bill quick edit (`CounterScreen.kt`):** Added `Edit items` button alongside `Next customer` on saved bills.
+- **Tests:** Added reducer and Compose UI tests in `CounterReducerTest.kt` and `CounterOutcomesTest.kt`.
+**Not done / next step:** Verify live voice/UPI + swipe carousel + itemized bill on Galaxy S24, record `F02.mp4`, and reset the Azure demo afterward.
+**Decisions:** Keep PR #113 strictly Android-only + `PROGRESS.md` while keeping real kirana MRPs in seed catalogue.
+**Gates:** android `spotlessCheck` + `lint` + `testDebugUnitTest` + `assembleDebug` + `:app-shop:assembleDemo` + `:app-delivery:assembleDemo` ✓
+**Blockers / questions for Daivik:** Review and merge #113 when ready.
+
 ## 2026-12-16 01:42 · p51 Counter Clear bill, UPI listener export, Sarvam codemix, theme highlight, khata margin, and pack photos · Amogh's laptop (Antigravity)
 **Branch / PR:** p51-auto-clear-bill
 **Done:** Fixed 6 Android issues across counter, settings, books, and pack assets; verified with full Gradle checks and built updated Demo APKs pointing at `https://stockbridge-api-ur2b.azurewebsites.net`:

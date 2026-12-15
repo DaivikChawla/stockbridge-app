@@ -47,6 +47,8 @@ class CounterOutcomesTest {
         var manual = 0
         var cleared = 0
         var next = 0
+        val qtyEdits = mutableListOf<Pair<String, Int>>()
+        val removedLines = mutableListOf<String>()
 
         override fun choose(chosen: Chosen) {
             this.chosen += chosen
@@ -66,6 +68,14 @@ class CounterOutcomesTest {
 
         override fun clearCounter() {
             cleared++
+        }
+
+        override fun adjustLineQty(lineId: String, delta: Int) {
+            qtyEdits += lineId to delta
+        }
+
+        override fun removeLine(lineId: String) {
+            removedLines += lineId
         }
 
         override fun simulatePayment(rupees: String) = Unit
@@ -172,5 +182,54 @@ class CounterOutcomesTest {
             show(state(CounterEvent.PaymentPosted(view(), payment("flagged", sale("flagged", lines = Samples.savedLines.take(2))))))
         compose.onNodeWithTag("mismatch-next").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, actions.next)
+    }
+
+    @Test
+    fun listeningShowsIndividualPricesTotalAndEditControls() {
+        val s =
+            state(
+                CounterEvent.WordsHeard(HeardWords("one Bournvita and two Tata salt", 0L, "u1")),
+                CounterEvent.HeardApplied("u1", Samples.heard(Samples.counter("bournvita_500", "tata_salt_1kg")))
+            )
+        val actions = show(s)
+        compose.onNodeWithTag("live-bill").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("live-total").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("₹273").assertExists()
+        compose.onNodeWithTag("qty-plus-line-0").performScrollTo().performClick()
+        compose.onNodeWithTag("qty-minus-line-0").performScrollTo().performClick()
+        compose.onNodeWithTag("remove-line-line-0").performScrollTo().performClick()
+        assertEquals(listOf("line-0" to 1, "line-0" to -1), actions.qtyEdits)
+        assertEquals(listOf("line-0"), actions.removedLines)
+    }
+
+    @Test
+    fun twoPaymentsShowSwipeDeckPillsAndPager() {
+        val sale1 = sale("needs_answer", Samples.packQuestion, id = "sale-1")
+        val sale2 = sale("saved", id = "sale-2", paid = 2800, lines = Samples.savedLines.take(1))
+        val s =
+            state(
+                CounterEvent.PaymentPosted(view(hash = "hash-1", at = 100L), payment("needs_answer", sale1, id = "pay-1")),
+                CounterEvent.PaymentPosted(
+                    view(hash = "hash-2", at = 200L).copy(amountPaise = 2800),
+                    payment("saved", sale2, id = "pay-2").copy(amountPaise = 2800)
+                )
+            )
+        show(s)
+        compose.onNodeWithTag("bill-deck-pills").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("deck-pill-0").assertIsDisplayed()
+        compose.onNodeWithTag("deck-pill-1").assertIsDisplayed()
+        compose.onNodeWithTag("bill-deck-pager").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("bill-deck-indicator").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun savedOffersEditItemsAction() {
+        val opened = mutableListOf<String>()
+        show(
+            state(CounterEvent.PaymentPosted(view(), payment("saved", sale("saved", id = "sale-saved", lines = Samples.savedLines)))),
+            nav = CounterNav({}, {}, {}, openBill = { opened += it })
+        )
+        compose.onNodeWithTag("edit-saved-bill").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(listOf("sale-saved"), opened)
     }
 }

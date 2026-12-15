@@ -879,9 +879,10 @@ class CounterRepository(
         val lines = s.counter?.lines.orEmpty()
         val total = s.counter?.cashTotalPaise
         val unsent = s.unsentWords(clock())
+        val edited = s.qtyOverrides.isNotEmpty() || s.cleared.isNotEmpty()
         closing = true
         try {
-            if (unsent.isEmpty() && lines.isNotEmpty() && total != null) {
+            if (!edited && unsent.isEmpty() && lines.isNotEmpty() && total != null) {
                 val ids = lines.map { it.id }
                 val key = UUID.nameUUIDFromBytes("close|$shop|${ids.sorted().joinToString(",")}|$total".toByteArray()).toString()
                 val body = CounterClose(true, ids, total)
@@ -932,6 +933,65 @@ class CounterRepository(
                         }
                     }
                 }
+            } else if (edited && unsent.isEmpty() && lines.isNotEmpty() && lines.all {
+                    it.candidates.size == 1 && priceOf(it.candidates.first()) != null
+                }
+            ) {
+                val ids = lines.map { it.id }
+                val merged = LinkedHashMap<String, Int>()
+                var computedTotalPaise = 0L
+                for (ln in lines) {
+                    val itemId = ln.candidates.first()
+                    merged[itemId] = (merged[itemId] ?: 0) + ln.qty
+                    computedTotalPaise += (priceOf(itemId) ?: 0L) * ln.qty
+                }
+                val items = merged.map { (id, q) -> ManualItem(id, q) }
+                val created = iso(clock())
+                val spec = items.joinToString(",") { "${it.itemId}:${it.qty}" }
+                val key = UUID.nameUUIDFromBytes(
+                    "cash-edit|$shop|${ids.sorted().joinToString(",")}|$spec|$computedTotalPaise".toByteArray()
+                ).toString()
+                val body =
+                    ManualSaleIn(
+                        shopId = shop,
+                        items = items,
+                        paymentSource = "cash",
+                        ownerConfirmed = true,
+                        confirmedTotalPaise = computedTotalPaise.toInt(),
+                        clientCreatedAt = created
+                    )
+                dispatch(CounterEvent.BasketClaimed(ids.toSet()))
+                when (val r = api.createSale(body, key)) {
+                    is ApiResult.Ok -> {
+                        dispatch(CounterEvent.SaleShown(r.value))
+                        dispatch(CounterEvent.LinesCleared(ids.toSet()))
+                        dispatch(CounterEvent.BasketClosed(ids.toSet()))
+                        loadShelf(shop)
+                    }
+
+                    is ApiResult.Failure -> {
+                        val e = r.error
+                        if (e.isNetwork()) {
+                            val row = outbox.enqueue(
+                                OutboxKind.Sale,
+                                CounterApi.SALES_PATH,
+                                json(body),
+                                OutboxScope.shop(shop),
+                                idempotencyKey = key
+                            )
+                            if (row != null) {
+                                dispatch(CounterEvent.LinesCleared(ids.toSet()))
+                                dispatch(CounterEvent.BasketClosed(ids.toSet()))
+                                dispatch(CounterEvent.SaleQueued(QueuedSale(computedTotalPaise, "", cash = true, createdAt = created)))
+                            } else {
+                                dispatch(CounterEvent.BasketReleased(ids.toSet()))
+                            }
+                        } else {
+                            dispatch(CounterEvent.BasketReleased(ids.toSet()))
+                            problem(e)
+                        }
+                    }
+                }
             } else if (unsent.isNotEmpty() && verify(shop, ConsentKind.MICROPHONE)) {
                 val text = unsent.joinToString(", ") { it.text }.take(MAX_TEXT)
                 val created = iso(clock())
@@ -966,6 +1026,12 @@ class CounterRepository(
         }
         dispatch(CounterEvent.Cleared)
     }
+
+    /** Adjusts the displayed quantity of one heard line before billing (reaching 0 removes it). */
+    fun adjustLineQty(lineId: String, delta: Int) = dispatch(CounterEvent.LineQtyChanged(lineId, delta))
+
+    /** Removes one heard line from the ongoing Auto bill before billing. */
+    fun removeLine(lineId: String) = dispatch(CounterEvent.LineRemoved(lineId))
 
     // ---------------------------------------------------------------- Manual mode (task 21)
 

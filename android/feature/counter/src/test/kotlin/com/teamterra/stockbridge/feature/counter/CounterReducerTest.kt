@@ -407,4 +407,43 @@ class CounterReducerTest {
         s = reduce(s, CounterEvent.CounterLoaded(open))
         assertTrue(s.counter?.lines.orEmpty().isEmpty())
     }
+
+    @Test
+    fun secondPaymentArchivesFirstIntoSwipeDeckEvenWhenAsking() {
+        val sale1 = sale("needs_answer", Samples.packQuestion, id = "sale-1")
+        val sale2 = sale("saved", id = "sale-2", paid = 2800, lines = Samples.savedLines.take(1))
+        var s =
+            fold(
+                CounterEvent.PaymentPosted(view(hash = "hash-1", at = 100L), payment("needs_answer", sale1, id = "pay-1")),
+                CounterEvent.PaymentPosted(
+                    view(hash = "hash-2", at = 200L).copy(amountPaise = 2800),
+                    payment("saved", sale2, id = "pay-2").copy(amountPaise = 2800)
+                )
+            )
+        assertEquals("sale-2", s.sale?.id)
+        assertEquals(1, s.deckCards.size)
+        assertEquals("sale-1", s.deckCards.single().sale?.id)
+        assertTrue(s.deckCards.single().outcome is Outcome.Ask)
+        // Updating the earlier bill updates it inside the swipe deck.
+        val resolved1 = sale("saved", id = "sale-1", lines = Samples.savedLines)
+        s = reduce(s, CounterEvent.SaleChanged(resolved1))
+        assertTrue(s.deckCards.single().outcome is Outcome.Saved)
+    }
+
+    @Test
+    fun liveLineQtyAdjustAndRemoveUpdateCounterAndHideZeroLines() {
+        val open = counter("bournvita_500", "tata_salt_1kg").copy(cashTotalPaise = 27300)
+        var s = fold(CounterEvent.CounterLoaded(open), CounterEvent.LineQtyChanged("line-1", +1))
+        assertEquals(2, s.counter?.lines?.first { it.id == "line-1" }?.qty)
+        // Stale server load preserves the edited qty.
+        s = reduce(s, CounterEvent.CounterLoaded(open))
+        assertEquals(2, s.counter?.lines?.first { it.id == "line-1" }?.qty)
+        // Decreasing back to 1 then 0 hides the line.
+        s = reduce(s, CounterEvent.LineQtyChanged("line-1", -1))
+        s = reduce(s, CounterEvent.LineQtyChanged("line-1", -1))
+        assertEquals(listOf("line-0"), s.counter?.lines?.map { it.id })
+        // Direct remove hides remaining line cleanly.
+        s = reduce(s, CounterEvent.LineRemoved("line-0"))
+        assertTrue(s.counter?.lines.orEmpty().isEmpty())
+    }
 }

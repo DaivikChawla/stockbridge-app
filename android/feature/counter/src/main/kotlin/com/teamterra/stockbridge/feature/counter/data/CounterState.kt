@@ -96,6 +96,30 @@ sealed interface Outcome {
     data class Queued(val sale: QueuedSale) : Outcome
 }
 
+/** One payment/bill kept in the Auto counter swipe deck (newest first) so arriving payments never hide earlier ones. */
+data class CounterCard(
+    val id: String,
+    val payment: PaymentView? = null,
+    val sale: SaleOut? = null,
+    val queued: QueuedSale? = null,
+    val waitingExpired: Boolean = false
+) {
+    val outcome: Outcome
+        get() {
+            val s = sale
+            val q = s?.question?.let(::parseQuestion)
+            return when {
+                queued != null -> Outcome.Queued(queued)
+                s != null && s.status == CounterState.STATUS_ASK && q != null -> Outcome.Ask(s, q)
+                s != null && s.status == CounterState.STATUS_FLAGGED -> Outcome.Mismatch(s)
+                s != null -> Outcome.Saved(s)
+                payment != null && waitingExpired -> Outcome.NothingHeard(payment)
+                payment != null -> Outcome.WaitingForWords(payment)
+                else -> Outcome.Idle
+            }
+        }
+}
+
 /** The counter's state. The server decides every bill; the phone only shows it and pairs words with a payment offline. */
 data class CounterState(
     val shopId: String? = null,
@@ -128,8 +152,25 @@ data class CounterState(
      */
     val claimed: Set<String> = emptySet(),
     /** Lines explicitly cleared by the owner's Clear bill tap: never restored by a stale counter read or BasketReleased. */
-    val cleared: Set<String> = emptySet()
+    val cleared: Set<String> = emptySet(),
+    /** Recent/previous payment cards in this shift (newest first), browsable in the swipe deck without losing older bills. */
+    val recentCards: List<CounterCard> = emptyList(),
+    /** Owner's live +/- quantity tweaks on open counter lines before billing, keyed by CounterLineOut.id. */
+    val qtyOverrides: Map<String, Int> = emptyMap()
 ) {
+    /** Earlier payment/bill cards not currently duplicating the live slot, newest first. */
+    val deckCards: List<CounterCard>
+        get() {
+            val activeSaleId = sale?.id
+            val activeHash = payment?.hash
+            val activeQueued = queued?.createdAt
+            return recentCards.filterNot { c ->
+                (activeSaleId != null && c.sale?.id == activeSaleId) ||
+                    (activeHash != null && c.payment?.hash == activeHash) ||
+                    (activeQueued != null && c.queued?.createdAt == activeQueued)
+            }
+        }
+
     /** The one alert the screen asks about now. */
     val unverified: UnverifiedPayment? get() = toConfirm.firstOrNull()
 
@@ -255,6 +296,12 @@ sealed interface CounterEvent {
     /** Lines from an utterance spoken before Clear arrived late from the server: keep them hidden. */
     data class LinesCleared(val lineIds: Set<String>) : CounterEvent
 
+    /** Owner adjusted an open counter line's quantity via + / - in Auto Listening mode. */
+    data class LineQtyChanged(val lineId: String, val delta: Int) : CounterEvent
+
+    /** Owner removed a single open counter line via X in Auto Listening mode. */
+    data class LineRemoved(val lineId: String) : CounterEvent
+
     /** Words are kept on the phone for the pool window only (privacy and the server's matching window). */
     data class Prune(val now: Long) : CounterEvent
 }
@@ -282,35 +329,71 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
         val sale = event.out.sale
         state.copy(
             words = words,
-            counter = event.out.counter.withoutClaimed(state.hidden()),
+            counter = event.out.counter.withoutClaimed(state.hidden(), state.qtyOverrides),
             sale = sale ?: state.sale,
             chosen = if (sale != null) null else state.chosen,
             problem = null
         )
     }
 
-    is CounterEvent.CounterLoaded -> state.copy(counter = event.counter.withoutClaimed(state.hidden()))
+    is CounterEvent.CounterLoaded -> state.copy(counter = event.counter.withoutClaimed(state.hidden(), state.qtyOverrides))
 
     is CounterEvent.PaymentPosted ->
         if (event.out.status == "ignored") {
             state
         } else {
             val view = event.view.copy(paymentId = event.out.paymentId, simulated = event.view.simulated || event.out.simulated)
-            val base = if (state.finished() && state.payment?.hash != view.hash) state.forNextCustomer() else state
-            base.copy(payment = view, sale = event.out.sale, waitingExpired = false, chosen = null, problem = null).withOvertaken()
+            val postedSale = event.out.sale
+            val replacing =
+                (state.payment != null && state.payment.hash != view.hash) ||
+                    (state.sale != null && state.sale.id != postedSale?.id)
+            val base =
+                when {
+                    state.finished() && state.payment?.hash != view.hash -> state.forNextCustomer()
+                    replacing -> state.copy(recentCards = state.withArchivedCurrent(), qtyOverrides = emptyMap())
+                    else -> state
+                }
+            val deduped =
+                base.recentCards.filterNot {
+                    it.payment?.hash == view.hash || (postedSale != null && it.sale?.id == postedSale.id)
+                }
+            base.copy(
+                payment = view,
+                sale = postedSale,
+                waitingExpired = false,
+                chosen = null,
+                problem = null,
+                recentCards = deduped
+            ).withOvertaken()
         }
 
     is CounterEvent.PaymentHeld -> {
-        // As online: after a finished bill (one waiting to send included) this is the next customer's payment. Left on
-        // the old bill, it was never paired with its own words and the next customer erased it.
-        val base = if (state.finished() && state.payment?.hash != event.view.hash) state.forNextCustomer() else state
-        base.copy(payment = event.view, sale = null, waitingExpired = false).withOvertaken()
+        // As online: after a finished bill (one waiting to send included) this is the next customer's payment.
+        // When another open payment is on screen, archive it into the swipe deck instead of dropping it.
+        val replacing = state.payment != null && state.payment.hash != event.view.hash
+        val base =
+            when {
+                state.finished() && replacing -> state.forNextCustomer()
+                replacing -> state.copy(recentCards = state.withArchivedCurrent(), qtyOverrides = emptyMap())
+                else -> state
+            }
+        val deduped = base.recentCards.filterNot { it.payment?.hash == event.view.hash }
+        base.copy(payment = event.view, sale = null, waitingExpired = false, recentCards = deduped).withOvertaken()
     }
 
     is CounterEvent.SaleQueued -> state.copy(queued = event.sale, partial = null)
 
-    is CounterEvent.SaleChanged ->
-        if (state.sale?.id == event.sale.id) state.copy(sale = event.sale, chosen = null) else state
+    is CounterEvent.SaleChanged -> {
+        val updatedDeck = state.recentCards.map { if (it.sale?.id == event.sale.id) it.copy(sale = event.sale) else it }
+        val nextChosen = if (state.chosen?.saleId == event.sale.id) null else state.chosen
+        if (state.sale?.id == event.sale.id) {
+            state.copy(sale = event.sale, chosen = nextChosen, recentCards = updatedDeck)
+        } else if (updatedDeck != state.recentCards) {
+            state.copy(chosen = nextChosen, recentCards = updatedDeck)
+        } else {
+            state
+        }
+    }
 
     is CounterEvent.SaleShown -> state.copy(sale = event.sale, chosen = null, problem = null)
 
@@ -347,7 +430,10 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
         }
 
     is CounterEvent.BasketClaimed ->
-        state.copy(claimed = state.claimed + event.lineIds, counter = state.counter?.withoutClaimed(state.hidden() + event.lineIds))
+        state.copy(
+            claimed = state.claimed + event.lineIds,
+            counter = state.counter?.withoutClaimed(state.hidden() + event.lineIds, state.qtyOverrides)
+        )
 
     // The close failed for good: the lines are the owner's to close again (the next counter read shows them).
     is CounterEvent.BasketReleased -> state.copy(claimed = state.claimed - event.lineIds)
@@ -365,13 +451,48 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
             cleared = nextCleared,
             toConfirm = state.toConfirm,
             handoffs = state.handoffs,
-            handoffDraft = state.handoffDraft
+            handoffDraft = state.handoffDraft,
+            recentCards = state.recentCards
         )
     }
 
     is CounterEvent.LinesCleared -> {
         val nextCleared = state.cleared + event.lineIds
-        state.copy(cleared = nextCleared, counter = state.counter?.withoutClaimed(state.claimed + nextCleared))
+        state.copy(
+            cleared = nextCleared,
+            qtyOverrides = state.qtyOverrides - event.lineIds,
+            counter = state.counter?.withoutClaimed(state.claimed + nextCleared, state.qtyOverrides - event.lineIds)
+        )
+    }
+
+    is CounterEvent.LineQtyChanged -> {
+        val line = state.counter?.lines?.firstOrNull { it.id == event.lineId } ?: return state
+        val nextQty = (line.qty + event.delta).coerceAtMost(50)
+        if (nextQty <= 0) {
+            val nextCleared = state.cleared + event.lineId
+            val nextOverrides = state.qtyOverrides - event.lineId
+            state.copy(
+                cleared = nextCleared,
+                qtyOverrides = nextOverrides,
+                counter = state.counter.withoutClaimed(state.claimed + nextCleared, nextOverrides)
+            )
+        } else {
+            val nextOverrides = state.qtyOverrides + (event.lineId to nextQty)
+            state.copy(
+                qtyOverrides = nextOverrides,
+                counter = state.counter.withoutClaimed(state.hidden(), nextOverrides)
+            )
+        }
+    }
+
+    is CounterEvent.LineRemoved -> {
+        val nextCleared = state.cleared + event.lineId
+        val nextOverrides = state.qtyOverrides - event.lineId
+        state.copy(
+            cleared = nextCleared,
+            qtyOverrides = nextOverrides,
+            counter = state.counter?.withoutClaimed(state.claimed + nextCleared, nextOverrides)
+        )
     }
 
     is CounterEvent.Prune -> {
@@ -403,8 +524,17 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
     is CounterEvent.HandoffReleased ->
         if (state.handoff?.hash == event.hash && state.handoffDraft == event.draftId) state.copy(handoffDraft = null) else state
 
-    is CounterEvent.WaitExpired ->
-        if (state.payment?.hash == event.hash && state.sale == null) state.copy(waitingExpired = true) else state
+    is CounterEvent.WaitExpired -> {
+        val updatedDeck =
+            state.recentCards.map { if (it.payment?.hash == event.hash && it.sale == null) it.copy(waitingExpired = true) else it }
+        if (state.payment?.hash == event.hash && state.sale == null) {
+            state.copy(waitingExpired = true, recentCards = updatedDeck)
+        } else if (updatedDeck != state.recentCards) {
+            state.copy(recentCards = updatedDeck)
+        } else {
+            state
+        }
+    }
 
     is CounterEvent.Chose -> state.copy(chosen = event.chosen)
 
@@ -432,6 +562,25 @@ private fun CounterState.finished(): Boolean = when (copy(toConfirm = emptyList(
 /** Words or a payment for someone else after a finished bill. Alerts the owner has not dealt with go along. */
 private fun CounterState.hidden(): Set<String> = claimed + cleared
 
+private fun CounterState.currentCard(): CounterCard? {
+    val id = sale?.id ?: payment?.hash ?: queued?.createdAt ?: return null
+    return CounterCard(id = id, payment = payment, sale = sale, queued = queued, waitingExpired = waitingExpired)
+}
+
+private fun CounterState.withArchivedCurrent(): List<CounterCard> {
+    val cur = currentCard() ?: return recentCards
+    return (
+        listOf(cur) +
+            recentCards.filterNot {
+                it.id == cur.id ||
+                    (cur.sale != null && it.sale?.id == cur.sale.id) ||
+                    (cur.payment != null && it.payment?.hash == cur.payment.hash)
+            }
+        ).take(MAX_DECK_CARDS)
+}
+
+private const val MAX_DECK_CARDS = 8
+
 private fun CounterState.forNextCustomer() = CounterState(
     shopId = shopId,
     loginId = loginId,
@@ -440,7 +589,8 @@ private fun CounterState.forNextCustomer() = CounterState(
     cleared = cleared,
     toConfirm = toConfirm,
     handoffs = handoffs,
-    handoffDraft = handoffDraft
+    handoffDraft = handoffDraft,
+    recentCards = withArchivedCurrent()
 )
 
 // The owner's own Next abandons a late alert that a Manual bill took and didn't save: it is dropped, never offered to
@@ -466,11 +616,16 @@ private fun CounterState.withOvertaken() =
 
 private fun List<UnverifiedPayment>.withFirst(payment: UnverifiedPayment) = listOf(payment) + filter { it.hash != payment.hash }
 
-/** The counter without lines a cash close has claimed; with any claimed line gone, no cash total is offered. */
-private fun CounterOut.withoutClaimed(claimed: Set<String>): CounterOut = if (claimed.isEmpty() ||
-    lines.none { it.id in claimed }
-) {
-    this
-} else {
-    copy(lines = lines.filter { it.id !in claimed }, cashTotalPaise = null)
+/** The counter without claimed/cleared lines and with live +/- quantity tweaks applied. */
+private fun CounterOut.withoutClaimed(claimed: Set<String>, qtyOverrides: Map<String, Int> = emptyMap()): CounterOut {
+    val removed = claimed.isNotEmpty() && lines.any { it.id in claimed }
+    val kept = if (removed) lines.filter { it.id !in claimed } else lines
+    val adjusted =
+        if (qtyOverrides.isEmpty()) {
+            kept
+        } else {
+            kept.map { ln -> qtyOverrides[ln.id]?.let { q -> if (q != ln.qty) ln.copy(qty = q) else ln } ?: ln }
+        }
+    val dirty = removed || (adjusted !== kept && adjusted != kept)
+    return if (!dirty) this else copy(lines = adjusted, cashTotalPaise = null)
 }
