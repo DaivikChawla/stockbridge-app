@@ -15,10 +15,10 @@ A kirana's phone hears the order at the counter, and the UPI payment checks it: 
 | Demo video (3 min) | `<YOUTUBE_URL>` |
 | Distributor dashboard (live) | https://stockbridge-three.vercel.app: sign in as Nanda Kumar, 9000000001, code 123456 (a Simulated OTP, printed on the sign-in page) |
 | API (live) | https://stockbridge-api-ur2b.azurewebsites.net ([health check](https://stockbridge-api-ur2b.azurewebsites.net/v1/readyz)): FastAPI on Azure App Service, Postgres on Supabase (Mumbai); the dashboard is on Vercel ([`docs/DEPLOY.md`](docs/DEPLOY.md)) |
-| Shop app (Android APK) | `<SHOP_APK_URL>` |
-| Delivery app (Android APK) | `<DELIVERY_APK_URL>` |
+| Shop app (Android APK) | [Download `app-shop-demo.apk`](https://drive.google.com/file/d/175mPtNpkd84dcJrngC8xJQbm3lJ-o-tB/view?usp=sharing) (Android 10+, pointed at the live Azure API) |
+| Delivery app (Android APK) | [Download `app-delivery-demo.apk`](https://drive.google.com/file/d/15fKk7BplnX4hc1JH1WAXNfQnes_l8es7/view?usp=sharing) (Android 10+, pointed at the live Azure API) |
 | Deck (PDF, 12 slides) | [`docs/submission/stockbridge-deck.pdf`](docs/submission/stockbridge-deck.pdf) |
-| Code | `<PUBLIC_REPO_LINK>` (a clean public copy of this repository, made at submission) |
+| Code | https://github.com/DaivikChawla/stockbridge-app |
 
 ### Try the live dashboard in 90 seconds
 1. Open https://stockbridge-three.vercel.app and sign in with the demo account shown on the login page. You land on the **Route book**.
@@ -65,7 +65,7 @@ flowchart LR
 ```
 
 **1. Capture (shop app).**
-- A basic Android phone at the counter (Android 10 or newer) hears the order ("bhaiya teen Parle-G ek Surf dena") once the owner turns listening on, with consent; or the owner says or taps the items. The phone's own free speech recogniser does this by default; Sarvam streaming speech to text, given the shop's product names, is an option. The UPI amount arrives at the same moment.
+- A basic Android phone at the counter (Android 10 or newer) hears the order ("bhaiya teen Parle-G ek Surf dena") once the owner turns listening on, with consent; or the owner says or taps the items. Sarvam streaming speech to text (`Saaras v4`, Hindi-English codemix, given the shop's product names) is enabled by default in the prototype, with automatic fallback to the phone's free built-in speech recogniser (and live hot-switch in Settings). The live bill card shows each heard item's price, running total, and quick `+`/`-`/`Remove` controls; a swipeable payment deck keeps recent bills reachable when multiple payments arrive back to back. The UPI amount arrives at the same moment.
 - An LLM on NVIDIA NIM (the model set by `STOCKBRIDGE_MODEL`) turns the speech into catalogue items. If no key is set, or the call fails, a rule parser takes over.
 - **The amount is a checksum.** The agent lists every pack-size combination that fits what it heard:
   - exactly one adds up to the amount paid: the bill is saved;
@@ -114,7 +114,7 @@ Every step goes into a trace you can read in the dashboard (the Agent log).
 
 ```mermaid
 flowchart LR
-  SHOP["Shop app (Android)<br/>counter, offers, stock, khata, consent<br/>speech to text on the phone (free, default)<br/>Room cache + outbox"] -- "REST + Idempotency-Key" --> API
+  SHOP["Shop app (Android)<br/>counter, offers, stock, khata, consent<br/>Sarvam codemix STT + free phone fallback<br/>Room cache + outbox"] -- "REST + Idempotency-Key" --> API
   DEL["Delivery app (Android)<br/>route, counts, owner tap<br/>Room cache + outbox"] -- "REST + Idempotency-Key" --> API
   WEB["Distributor dashboard<br/>Next.js"] -- "REST" --> API
   API["FastAPI, one process<br/>REST /v1 · WebSocket hub with SSE fallback<br/>speech proxy (audio in memory only)<br/>agent worker · twin · CP-SAT planner · checksum"]

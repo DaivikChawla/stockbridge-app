@@ -3,7 +3,7 @@
 // 2. Every narrator line in timeline.ts is word for word in VOICEOVER.md, so captions match the script.
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const videoDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const src = path.join(videoDir, "src");
@@ -27,8 +27,8 @@ for (const file of files) {
 // src/numbers.ts; a line that differs only in its numbers is reported as a warning, so the
 // video can take a new eval result before the script is updated.
 const voiceover = fs.readFileSync(path.join(videoDir, "VOICEOVER.md"), "utf8").replace(/[\u2018\u2019]/g, "'");
-const { voiceRows } = await import(path.join(src, "timeline.ts"));
-const { captions } = await import(path.join(src, "captions.ts"));
+const { voiceRows } = await import(pathToFileURL(path.join(src, "timeline.ts")).href);
+const { captions } = await import(pathToFileURL(path.join(src, "captions.ts")).href);
 const maskDigits = (t) => t.replace(/\d+(\.\d+)?/g, "#");
 const maskedScript = maskDigits(voiceover);
 const warnings = [];
@@ -47,7 +47,7 @@ for (const c of captions) {
 // rows never overlap. The table is printed so the script's pace can be read at a glance.
 const MAX_WPM = 150;
 const words = (t) => t.split(/\s+/).filter(Boolean).length;
-const { beats, beatOrder } = await import(path.join(src, "timeline.ts"));
+const { beats, beatOrder } = await import(pathToFileURL(path.join(src, "timeline.ts")).href);
 const pace = [];
 for (const [i, row] of voiceRows.entries()) {
   const wpm = (words(row.text) * 60) / (row.end - row.start);
