@@ -46,6 +46,7 @@ Each entry: context, decision, consequences, status. A change to the stack or th
 **Context.** Counter speech is code-mixed Hindi, Punjabi and English with brand names. Speech is the largest running cost (ARCHITECTURE §12).
 **Decision.** MUST: Sarvam Saaras streaming STT with the distributor's catalogue (aliases, local names) as keyterms, then the LLM parse, then the rule parser. On-device voice activity detection gates streaming so only speech is sent. SHOULD: Android `SpeechRecognizer` (free, on-device) as a second path, chosen per shop.
 **Consequences.** Best accuracy for code-mixed speech on the demo path. Cost per shop is dominated by streamed audio minutes, so VAD is required, and the on-device path is the main cost lever at scale. Results on team-recorded clips are reported with their label (ADR-013).
+**Update 2026-12-16 (Daivik).** The shop app's default is the phone's own recognizer again; Sarvam stays an option in Settings. p51 had made Sarvam the default, but Daivik found it less reliable than the phone's own in testing, and judges install the app fresh. Only an owner's pick in Settings is stored, so a phone where nobody picked starts on the phone's own recognizer.
 
 ## ADR-006: NVIDIA NIM for LLM calls
 **Context.** The parser needs a capable instruction model for code-mixed text, constrained to catalogue ids. The team has free NIM access; the prototype already uses its OpenAI-compatible API (`stockbridge/llm.py`).
