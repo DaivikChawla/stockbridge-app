@@ -24,7 +24,7 @@ data class OnboardingPrefs(
     /** "user:shop" where the owner checked what a helper recorded for them. */
     val reviewed: Set<String> = emptySet(),
     val counterMode: CounterMode = CounterMode.Manual,
-    val speechEngine: SpeechEngineChoice = SpeechEngineChoice.Device
+    val speechEngine: SpeechEngineChoice = SpeechEngineChoice.Sarvam
 ) {
     fun declined(userId: String, shopId: String, kind: ConsentKind) = key(userId, shopId, kind) in declined
 
@@ -58,7 +58,7 @@ class DataStoreOnboardingStore(private val dataStore: DataStore<Preferences>) : 
             declined = p[DECLINED].orEmpty(),
             reviewed = p[REVIEWED].orEmpty(),
             counterMode = p[COUNTER_MODE]?.let { runCatching { CounterMode.valueOf(it) }.getOrNull() } ?: CounterMode.Manual,
-            speechEngine = p[SPEECH_ENGINE]?.let { runCatching { SpeechEngineChoice.valueOf(it) }.getOrNull() } ?: SpeechEngineChoice.Device
+            speechEngine = p[SPEECH_ENGINE]?.let { runCatching { SpeechEngineChoice.valueOf(it) }.getOrNull() } ?: SpeechEngineChoice.Sarvam
         )
     }
 

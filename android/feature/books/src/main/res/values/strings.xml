@@ -125,4 +125,8 @@
     <string name="books_report_spoken">This week: sales %1$s from %2$d bills. UPI %3$s, cash %4$s, on khata %5$s.</string>
     <string name="books_rupee_prefix" translatable="false">₹</string>
     <string name="books_item_name_pack" translatable="false">%1$s %2$s</string>
+    <string name="books_khata_info_title">How Khata works</string>
+    <string name="books_khata_info_1">1. Private credit book for your shop only. The distributor never sees it.</string>
+    <string name="books_khata_info_2">2. Tap + Add udhar to record credit or payment by typing or voice.</string>
+    <string name="books_khata_info_3">3. Tap any customer to open their ledger, record Got paid, or send a Simulated reminder.</string>
 </resources>

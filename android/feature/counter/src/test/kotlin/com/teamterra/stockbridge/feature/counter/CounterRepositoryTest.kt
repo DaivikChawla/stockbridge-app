@@ -11,7 +11,10 @@ import com.teamterra.stockbridge.core.data.outbox.OutboxKind
 import com.teamterra.stockbridge.core.data.outbox.OutboxSender
 import com.teamterra.stockbridge.core.data.outbox.OutboxState
 import com.teamterra.stockbridge.core.model.api.ConsentKind
+import com.teamterra.stockbridge.core.model.api.CounterLineOut
+import com.teamterra.stockbridge.core.model.api.CounterOut
 import com.teamterra.stockbridge.core.model.api.EventOut
+import com.teamterra.stockbridge.core.model.api.HeardOut
 import com.teamterra.stockbridge.core.model.api.Locale
 import com.teamterra.stockbridge.core.model.api.SaleOut
 import com.teamterra.stockbridge.core.network.ApiEndpoint
@@ -54,6 +57,7 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1133,5 +1137,67 @@ class CounterRepositoryTest {
         runCurrent()
         assertNull(repo.readUnder(checked) { ++reads })
         assertEquals("the extras are never touched under another login", 1, reads)
+    }
+
+    @Test
+    fun clearCounterDropsInFlightUtteranceAndClearsOngoingBill() = runTest {
+        answer = { req ->
+            when (req.url.encodedPath) {
+                "/v1/counter/shop-1/heard" ->
+                    respondJson(
+                        """{"counter":{"session_id":"cs","status":"open","cash_total_paise":2800,
+                           "lines":[{"id":"line-late","qty":1,"candidates":["tata_salt_1kg"],"parser":"llm","heard_at":"2026-12-05T10:00:00Z"}]},
+                           "parser":"llm","timings_ms":{}}"""
+                    )
+
+                else -> respondJson("{}")
+            }
+        }
+        val repo = repository()
+        runCurrent()
+        timeout = true
+        repo.onFinal("one Tata salt", "dv-clear")
+        runCurrent()
+        assertEquals(Outcome.Listening, repo.state.value.outcome)
+        assertTrue(repo.state.value.words.isNotEmpty())
+        repo.clearCounter()
+        runCurrent()
+        assertEquals(Outcome.Idle, repo.state.value.outcome)
+        assertTrue(repo.state.value.words.isEmpty())
+        timeout = false
+        advanceTimeBy(6_000)
+        runCurrent()
+        assertEquals(Outcome.Idle, repo.state.value.outcome)
+        assertTrue(repo.state.value.counter?.lines.orEmpty().isEmpty())
+        // Stale Sarvam socket parse for a cleared utterance also keeps the counter clear.
+        repo.onSocketFinal("one more salt", "sarvam-clear")
+        repo.clearCounter()
+        repo.onSocketParsed(
+            "sarvam-clear",
+            HeardOut(
+                counter = CounterOut(
+                    "cs",
+                    "open",
+                    listOf(CounterLineOut("line-socket-late", 1, listOf("tata_salt_1kg"), null, "llm", "2026-12-05T10:00:00Z")),
+                    2800
+                ),
+                parser = "llm",
+                timingsMs = emptyMap()
+            )
+        )
+        assertEquals(Outcome.Idle, repo.state.value.outcome)
+        assertTrue(repo.state.value.counter?.lines.orEmpty().isEmpty())
+        // Stale counter read still hides the cleared line.
+        repo.dispatch(
+            CounterEvent.CounterLoaded(
+                CounterOut(
+                    "cs",
+                    "open",
+                    listOf(CounterLineOut("line-socket-late", 1, listOf("tata_salt_1kg"), null, "llm", "2026-12-05T10:00:00Z")),
+                    2800
+                )
+            )
+        )
+        assertTrue(repo.state.value.counter?.lines.orEmpty().isEmpty())
     }
 }

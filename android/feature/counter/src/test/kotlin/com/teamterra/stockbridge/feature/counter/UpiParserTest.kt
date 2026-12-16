@@ -142,6 +142,14 @@ class UpiParserTest {
         assertNull(UpiParser.paise("1,00,000.01"))
     }
 
+    @Test
+    fun paidToYouReadsAsCreditWhilePaidToSomeoneElseIsRejected() {
+        val credit = requireNotNull(UpiParser.parse(UpiAlert(GPAY, "Meena", text = "₹50.00 • Paid to you")))
+        assertEquals(5000L, credit.amountPaise)
+        assertEquals(UpiApp.GooglePay, credit.app)
+        assertNull(UpiParser.parse(UpiAlert(GPAY, "Meena", text = "₹50.00 • Paid to Meena")))
+    }
+
     private companion object {
         const val GPAY = "com.google.android.apps.nbu.paisa.user"
     }
