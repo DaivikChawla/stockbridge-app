@@ -79,6 +79,11 @@ class SarvamStream:
         assert self._ws is not None
         await self._ws.send(json.dumps({"event": "flush"}))
 
+    async def ping(self) -> None:
+        """Keep the session open while nobody speaks: Sarvam ends a session after 60 s with no audio or ping."""
+        assert self._ws is not None
+        await self._ws.send(json.dumps({"event": "ping"}))
+
     def __aiter__(self) -> AsyncIterator[Transcript]:
         return self._read()
 
