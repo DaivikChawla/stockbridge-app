@@ -1,6 +1,7 @@
 // Builds the deck from deck.html: a PDF (Chromium print, text stays selectable), one PNG per
 // slide, and an image-based PPTX with each slide's text as alt text and speaker notes.
-// Usage: node build.mjs <path to playwright package> <path to pptxgenjs package>
+// Usage: node build.mjs <path to playwright package> [<path to pptxgenjs package>]
+// Without the pptxgenjs path it builds the PDF and the PNGs only.
 // Steps and why the PPTX is image-based: README.md in this folder.
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -10,12 +11,12 @@ import { execFileSync } from "node:child_process";
 
 const require = createRequire(import.meta.url);
 const [playwrightPath, pptxPath] = process.argv.slice(2);
-if (!playwrightPath || !pptxPath) {
-  console.error("usage: node build.mjs <playwright package dir> <pptxgenjs package dir>");
+if (!playwrightPath) {
+  console.error("usage: node build.mjs <playwright package dir> [<pptxgenjs package dir>]");
   process.exit(2);
 }
 const { chromium } = require(playwrightPath);
-const PptxGenJS = require(pptxPath);
+const PptxGenJS = pptxPath ? require(pptxPath) : null;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const outDir = path.resolve(here, "..");
@@ -46,6 +47,10 @@ for (let i = 0; i < slides.length; i++) {
   meta.push({ file, ...info });
 }
 await browser.close();
+if (!PptxGenJS) {
+  console.log(`built the PDF and ${meta.length} slide PNGs (no pptxgenjs path given, so no PPTX)`);
+  process.exit(0);
+}
 
 const pres = new PptxGenJS();
 pres.layout = "LAYOUT_16x9"; // 10 x 5.625 in, same 16:9 as the 1920 x 1080 renders

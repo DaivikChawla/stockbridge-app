@@ -109,6 +109,9 @@ if [ -n "$APK_DIR" ] && command -v apksigner >/dev/null; then
       echo "      $(basename "$apk") signer SHA-256: $CERT"
       [ -n "${ORIGINAL_CERT:-}" ] && { [ "$CERT" = "$ORIGINAL_CERT" ] && pass "$(basename "$apk") is signed with the original key" || fail "$(basename "$apk") is signed with a different key" "rebuild with the original demo keystore, or judges with the old build must uninstall first"; }
     else fail "$(basename "$apk") does not verify" "rebuild and re-upload it"; fi
+    if unzip -p "$apk" 'classes*.dex' 2>/dev/null | LC_ALL=C grep -aq "stockbridge-api-ur2b.azurewebsites.net"; then
+      pass "$(basename "$apk") starts on the live Azure API"
+    else fail "$(basename "$apk") was built without the Azure URL, so it opens on localhost" "rebuild with -Pstockbridge.azureUrl=https://stockbridge-api-ur2b.azurewebsites.net"; fi
     if unzip -p "$apk" 2>/dev/null | LC_ALL=C grep -aqE "nvapi-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{20,}"; then
       fail "$(basename "$apk") contains an API key" "remove it from the build config, rotate the key, rebuild"
     else pass "$(basename "$apk") contains no NVIDIA or OpenAI-style key"; fi
