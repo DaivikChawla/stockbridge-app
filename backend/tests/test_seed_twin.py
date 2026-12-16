@@ -5,6 +5,7 @@ from sqlmodel import func, select
 from agent.agent import RouteAgent
 from app.models.tables import CatalogueItem, Consent, Lot, Shop
 from app.seed import demo_data
+from app.seed.catalogue import ITEMS
 from tests.demo_ids import BANSAL, ROUTE_ID
 
 pytestmark = pytest.mark.db
@@ -29,10 +30,11 @@ def _story(twin):
 async def test_seed_counts_and_labels(seeded):
     from app.db import sessionmaker
 
-    assert seeded["shops"] == 11 and seeded["catalogue_items"] >= 40
+    assert seeded["shops"] == 11 and seeded["catalogue_items"] == 18
     async with sessionmaker()() as s:
         items = (await s.exec(select(CatalogueItem))).all()
-        assert len(items) == 44
+        assert {i.id: i.mrp_paise for i in items if i.active} == {i.id: i.price * 100 for i in ITEMS}
+        assert any(not i.active for i in items)
         assert all(i.local_names.get("hi") and i.local_names.get("en") and "pa" not in i.local_names for i in items)
         assert all(i.mrp_paise > 0 and i.unit_cost_paise <= i.mrp_paise for i in items)
         assert (await s.exec(select(func.count()).select_from(Lot))).one() == 24

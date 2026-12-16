@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlmodel import col, select
+from sqlmodel import col, func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.authz import Principal
@@ -360,10 +360,19 @@ async def pool(session: AsyncSession, shop_id: uuid.UUID, at: datetime, *, lock:
     lock); reads don't."""
     q = (select(CounterLine).where(
         CounterLine.shop_id == shop_id, col(CounterLine.sale_id).is_(None),
-        CounterLine.heard_at >= at - POOL_BEFORE, CounterLine.heard_at <= at + LATE_WINDOW)
+        CounterLine.heard_at >= at - POOL_BEFORE, CounterLine.heard_at <= at + LATE_WINDOW, same_turn(shop_id, at))
         .order_by(col(CounterLine.heard_at).desc(), col(CounterLine.position).desc()).limit(MAX_POOL))
     rows = (await session.exec(q.with_for_update() if lock else q)).all()
     return list(reversed(rows))
+
+
+def same_turn(shop_id: uuid.UUID, at: datetime) -> Any:
+    """A clear between the line and the payment separates the two, even if a flagged bill still holds the line."""
+    return ~select(CounterSession.id).where(
+        CounterSession.shop_id == shop_id, CounterSession.status == "cleared",
+        CounterSession.closed_at >= func.least(CounterLine.heard_at, at),
+        CounterSession.closed_at <= func.greatest(CounterLine.heard_at, at),
+    ).exists()
 
 
 def as_lines(rows: list[CounterLine]) -> list[Line]:
@@ -373,7 +382,8 @@ def as_lines(rows: list[CounterLine]) -> list[Line]:
     for r in rows:
         if prev is not None and r.utterance_id != prev.utterance_id and (r.heard_at - prev.heard_at) > CLUSTER_GAP:
             gid += 1
-        out.append(Line(r.qty, list(r.candidates), r.heard or "", source=r.parser, group=f"g{gid}"))
+        out.append(Line(r.qty, list(r.candidates), r.heard or "", source=r.parser, group=f"g{gid}",
+                        utterance=r.utterance_id))
         prev = r
     return out
 
@@ -445,7 +455,8 @@ async def payment_pool(session: AsyncSession, pay: PaymentEvent, *, sale_id: uui
     q = select(CounterLine).where(CounterLine.shop_id == pay.shop_id,
                                   free if sale_id is None else (free | (CounterLine.sale_id == sale_id)),
                                   CounterLine.heard_at >= pay.created_at - POOL_BEFORE,
-                                  CounterLine.heard_at <= pay.created_at + LATE_WINDOW)
+                                  CounterLine.heard_at <= pay.created_at + LATE_WINDOW,
+                                  same_turn(pay.shop_id, pay.created_at))
     if prev is not None:
         q = q.where(CounterLine.heard_at > prev)
     if nxt is not None:
@@ -651,7 +662,8 @@ async def reclaim(session: AsyncSession, pay: PaymentEvent, cat: Catalogue, own:
     if prev is None or earlier is None or not open_flag(earlier) or simulated_off(upi_app=prev.upi_app):
         return None
     held = list((await session.exec(select(CounterLine).where(
-        CounterLine.sale_id == earlier.id, CounterLine.heard_at >= pay.created_at - POOL_BEFORE)
+        CounterLine.sale_id == earlier.id, CounterLine.heard_at >= pay.created_at - POOL_BEFORE,
+        same_turn(pay.shop_id, pay.created_at))
         .with_for_update())).all())
     if not held:
         return None
@@ -671,7 +683,8 @@ async def reclaim_unbilled(session: AsyncSession, pay: PaymentEvent, cat: Catalo
         return None
     leftover = list((await session.exec(select(CounterLine).where(
         CounterLine.shop_id == pay.shop_id, col(CounterLine.sale_id).is_(None),
-        CounterLine.heard_at >= pay.created_at - POOL_BEFORE, CounterLine.heard_at <= prev)
+        CounterLine.heard_at >= pay.created_at - POOL_BEFORE, CounterLine.heard_at <= prev,
+        same_turn(pay.shop_id, pay.created_at))
         .order_by(col(CounterLine.heard_at).desc(), col(CounterLine.position).desc())
         .limit(MAX_POOL).with_for_update())).all())
     if not leftover:

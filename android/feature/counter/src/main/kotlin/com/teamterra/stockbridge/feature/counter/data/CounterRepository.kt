@@ -8,6 +8,7 @@ import com.teamterra.stockbridge.core.data.outbox.OutboxScope
 import com.teamterra.stockbridge.core.model.api.CatalogueItemOut
 import com.teamterra.stockbridge.core.model.api.ConsentKind
 import com.teamterra.stockbridge.core.model.api.CounterClose
+import com.teamterra.stockbridge.core.model.api.CounterEdit
 import com.teamterra.stockbridge.core.model.api.DemoLineOut
 import com.teamterra.stockbridge.core.model.api.EventOut
 import com.teamterra.stockbridge.core.model.api.EventType
@@ -35,7 +36,6 @@ import com.teamterra.stockbridge.feature.counter.upi.notificationHash
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -134,6 +134,7 @@ class CounterRepository(
     val listenerConnected = MutableStateFlow(false)
 
     private val pairing = Mutex()
+    private val counterWrites = Mutex()
 
     /** Held payments that were sent, or paired into a queued bill, after all. Under [pairing]. */
     private val settledHeld = HashSet<String>()
@@ -151,7 +152,6 @@ class CounterRepository(
 
     private val recent = ArrayDeque<String>()
     private val clearedUtterances = LinkedHashSet<String>()
-    private val clearGen = AtomicLong(0)
     private var undo: Job? = null
 
     /** The signed-in login the counter belongs to now (ADR-035). */
@@ -454,24 +454,17 @@ class CounterRepository(
             dispatch(CounterEvent.Partial(null))
             return
         }
-        val gen = clearGen.get()
         dispatch(CounterEvent.WordsHeard(HeardWords(text, at, utteranceId)))
         scope.launch {
             // Sent only as the login the mic's yes was for (task 24b): a result that outlived it is dropped.
             val sender = ticket?.let { sessionOf(it) ?: return@launch }
+            if (wasCleared(utteranceId)) return@launch
             val key = UUID.nameUUIDFromBytes("heard|$shop|$utteranceId".toByteArray()).toString()
             when (val r = api.heard(shop, text, utteranceId, locale(), key, sender)) {
-                is ApiResult.Ok ->
-                    if (clearGen.get() != gen && r.value.sale == null) {
-                        if (ticket == null || still(ticket)) {
-                            dispatch(CounterEvent.LinesCleared(r.value.counter.lines.map { it.id }.toSet()))
-                        }
-                    } else if (ticket == null || still(ticket)) {
-                        applied(utteranceId, r.value)
-                    }
+                is ApiResult.Ok -> if (ticket == null || still(ticket)) applied(utteranceId, r.value)
 
                 is ApiResult.Failure -> {
-                    if (clearGen.get() != gen) return@launch
+                    if (wasCleared(utteranceId)) return@launch
                     when (r.error) {
                         // Never reached the server: these words may go on a bill made on the phone.
                         ApiError.Offline -> {
@@ -483,7 +476,7 @@ class CounterRepository(
                         // (the server ignores a repeat) until the server answers either way.
                         ApiError.Timeout -> {
                             dispatch(CounterEvent.Delivered(setOf(utteranceId), Delivery.Uncertain))
-                            reconcile(shop, text, utteranceId, key, at, ticket, gen)
+                            reconcile(shop, text, utteranceId, key, at, ticket)
                         }
 
                         else -> {
@@ -496,20 +489,14 @@ class CounterRepository(
         }
     }
 
-    private suspend fun reconcile(shop: String, text: String, utteranceId: String, key: String, at: Long, ticket: AlertTicket?, gen: Long) {
-        while (clock() - at <= CounterRules.POOL_MS && shopId == shop && clearGen.get() == gen) {
+    private suspend fun reconcile(shop: String, text: String, utteranceId: String, key: String, at: Long, ticket: AlertTicket?) {
+        while (clock() - at <= CounterRules.POOL_MS && shopId == shop && !wasCleared(utteranceId)) {
             delay(HELD_RETRY_MS)
-            if (clearGen.get() != gen) return
+            if (wasCleared(utteranceId)) return
             val sender = ticket?.let { sessionOf(it) ?: return }
             when (val r = api.heard(shop, text, utteranceId, locale(), key, sender)) {
                 is ApiResult.Ok -> {
-                    if (clearGen.get() != gen && r.value.sale == null) {
-                        if (ticket == null || still(ticket)) {
-                            dispatch(CounterEvent.LinesCleared(r.value.counter.lines.map { it.id }.toSet()))
-                        }
-                    } else if (ticket == null || still(ticket)) {
-                        applied(utteranceId, r.value)
-                    }
+                    if (ticket == null || still(ticket)) applied(utteranceId, r.value)
                     return
                 }
 
@@ -522,16 +509,14 @@ class CounterRepository(
     fun onSocketFinal(text: String, utteranceId: String) =
         dispatch(CounterEvent.WordsHeard(HeardWords(text, clock(), utteranceId, Delivery.Sent)))
 
-    fun onSocketParsed(utteranceId: String?, out: HeardOut) {
-        val wasCleared = utteranceId != null && synchronized(clearedUtterances) { utteranceId in clearedUtterances }
-        if (wasCleared && out.sale == null) {
-            dispatch(CounterEvent.LinesCleared(out.counter.lines.map { it.id }.toSet()))
-            return
-        }
-        applied(utteranceId, out)
-    }
+    fun onSocketParsed(utteranceId: String?, out: HeardOut) = applied(utteranceId, out)
+
+    private fun wasCleared(utteranceId: String) = synchronized(clearedUtterances) { utteranceId in clearedUtterances }
 
     private fun applied(utteranceId: String?, out: HeardOut) {
+        val stale = out.counter.lines.filter { it.utteranceId?.let(::wasCleared) == true }.map { it.id }.toSet()
+        if (stale.isNotEmpty()) dispatch(CounterEvent.LinesCleared(stale))
+        if (utteranceId?.let(::wasCleared) == true && out.sale == null) return
         dispatch(CounterEvent.HeardApplied(utteranceId, out))
         if (out.sale?.status in SAVED) shopId?.let { scope.launch { loadShelf(it) } }
     }
@@ -664,7 +649,10 @@ class CounterRepository(
             val body = PaymentIn(shop, view.amountPaise.toInt(), view.app, postedAt = iso(view.atMillis), notificationHash = view.hash)
             // Sent as the alert's own login and server, never whoever is signed in by the time the call runs (24b).
             val sender = sessionOf(ticket) ?: return@launch
-            val r = api.payment(body, key, sender)
+            val r = counterWrites.withLock {
+                if (!still(ticket)) return@launch
+                api.payment(body, key, sender)
+            }
             if (!still(ticket)) return@launch
             when (r) {
                 is ApiResult.Ok -> {
@@ -706,7 +694,7 @@ class CounterRepository(
                 s.shopId == shop && s.payment?.hash == view.hash && s.payment.paymentId == null && s.queued == null && s.sale == null
             }
             if (!held) return
-            val r = api.payment(body, key, sessionOf(ticket) ?: return)
+            val r = counterWrites.withLock { api.payment(body, key, sessionOf(ticket) ?: return) }
             if (!still(ticket)) return
             if (r is ApiResult.Ok) {
                 pairing.withLock {
@@ -863,7 +851,7 @@ class CounterRepository(
 
     /** Words with no payment: the owner says it was cash, at the total the screen showed. */
     fun closeCash() {
-        scope.launch { pairing.withLock { closeCashLocked() } }
+        scope.launch { counterWrites.withLock { pairing.withLock { closeCashLocked() } } }
     }
 
     /**
@@ -879,10 +867,9 @@ class CounterRepository(
         val lines = s.counter?.lines.orEmpty()
         val total = s.counter?.cashTotalPaise
         val unsent = s.unsentWords(clock())
-        val edited = s.qtyOverrides.isNotEmpty() || s.cleared.isNotEmpty()
         closing = true
         try {
-            if (!edited && unsent.isEmpty() && lines.isNotEmpty() && total != null) {
+            if (unsent.isEmpty() && lines.isNotEmpty() && total != null) {
                 val ids = lines.map { it.id }
                 val key = UUID.nameUUIDFromBytes("close|$shop|${ids.sorted().joinToString(",")}|$total".toByteArray()).toString()
                 val body = CounterClose(true, ids, total)
@@ -933,65 +920,6 @@ class CounterRepository(
                         }
                     }
                 }
-            } else if (edited && unsent.isEmpty() && lines.isNotEmpty() && lines.all {
-                    it.candidates.size == 1 && priceOf(it.candidates.first()) != null
-                }
-            ) {
-                val ids = lines.map { it.id }
-                val merged = LinkedHashMap<String, Int>()
-                var computedTotalPaise = 0L
-                for (ln in lines) {
-                    val itemId = ln.candidates.first()
-                    merged[itemId] = (merged[itemId] ?: 0) + ln.qty
-                    computedTotalPaise += (priceOf(itemId) ?: 0L) * ln.qty
-                }
-                val items = merged.map { (id, q) -> ManualItem(id, q) }
-                val created = iso(clock())
-                val spec = items.joinToString(",") { "${it.itemId}:${it.qty}" }
-                val key = UUID.nameUUIDFromBytes(
-                    "cash-edit|$shop|${ids.sorted().joinToString(",")}|$spec|$computedTotalPaise".toByteArray()
-                ).toString()
-                val body =
-                    ManualSaleIn(
-                        shopId = shop,
-                        items = items,
-                        paymentSource = "cash",
-                        ownerConfirmed = true,
-                        confirmedTotalPaise = computedTotalPaise.toInt(),
-                        clientCreatedAt = created
-                    )
-                dispatch(CounterEvent.BasketClaimed(ids.toSet()))
-                when (val r = api.createSale(body, key)) {
-                    is ApiResult.Ok -> {
-                        dispatch(CounterEvent.SaleShown(r.value))
-                        dispatch(CounterEvent.LinesCleared(ids.toSet()))
-                        dispatch(CounterEvent.BasketClosed(ids.toSet()))
-                        loadShelf(shop)
-                    }
-
-                    is ApiResult.Failure -> {
-                        val e = r.error
-                        if (e.isNetwork()) {
-                            val row = outbox.enqueue(
-                                OutboxKind.Sale,
-                                CounterApi.SALES_PATH,
-                                json(body),
-                                OutboxScope.shop(shop),
-                                idempotencyKey = key
-                            )
-                            if (row != null) {
-                                dispatch(CounterEvent.LinesCleared(ids.toSet()))
-                                dispatch(CounterEvent.BasketClosed(ids.toSet()))
-                                dispatch(CounterEvent.SaleQueued(QueuedSale(computedTotalPaise, "", cash = true, createdAt = created)))
-                            } else {
-                                dispatch(CounterEvent.BasketReleased(ids.toSet()))
-                            }
-                        } else {
-                            dispatch(CounterEvent.BasketReleased(ids.toSet()))
-                            problem(e)
-                        }
-                    }
-                }
             } else if (unsent.isNotEmpty() && verify(shop, ConsentKind.MICROPHONE)) {
                 val text = unsent.joinToString(", ") { it.text }.take(MAX_TEXT)
                 val created = iso(clock())
@@ -1014,24 +942,65 @@ class CounterRepository(
         dispatch(CounterEvent.NextCustomer)
     }
 
-    /** Clears the ongoing Auto bill and heard history on screen without dropping unverified or handed-off payments. */
-    fun clearCounter() {
-        clearGen.incrementAndGet()
-        val openUtterances = mutable.value.words.map { it.utteranceId }
-        if (openUtterances.isNotEmpty()) {
-            synchronized(clearedUtterances) {
-                clearedUtterances.addAll(openUtterances)
-                while (clearedUtterances.size > RECENT) clearedUtterances.remove(clearedUtterances.first())
-            }
-        }
-        dispatch(CounterEvent.Cleared)
+    /** Discard the open basket on the server before allowing the next payment to match. */
+    fun clearCounter() = editCounter { current ->
+        CounterEdit(clear = true, utteranceIds = current.words.takeLast(100).map { it.utteranceId })
     }
 
-    /** Adjusts the displayed quantity of one heard line before billing (reaching 0 removes it). */
-    fun adjustLineQty(lineId: String, delta: Int) = dispatch(CounterEvent.LineQtyChanged(lineId, delta))
+    fun adjustLineQty(lineId: String, delta: Int) = editCounter { current ->
+        current.counter?.lines?.firstOrNull { it.id == lineId }?.let { line ->
+            CounterEdit(quantities = mapOf(lineId to (line.qty + delta).coerceIn(0, 50)))
+        }
+    }
 
-    /** Removes one heard line from the ongoing Auto bill before billing. */
-    fun removeLine(lineId: String) = dispatch(CounterEvent.LineRemoved(lineId))
+    fun removeLine(lineId: String) = editCounter { current ->
+        current.counter?.lines?.firstOrNull { it.id == lineId }?.let { CounterEdit(quantities = mapOf(lineId to 0)) }
+    }
+
+    private fun editCounter(edit: (CounterState) -> CounterEdit?) {
+        val shop = shopId ?: return
+        val login = loginNow ?: return
+        scope.launch {
+            counterWrites.withLock {
+                val session = tokens.current()?.takeIf { it.loginId == login && shop in it.shopIds } ?: return@withLock
+                val current = mutable.value
+                val body = edit(current) ?: return@withLock
+                val key = UUID.randomUUID().toString()
+                val first = api.edit(shop, body, key, session)
+                val result = if (first is ApiResult.Failure &&
+                    first.error == ApiError.Timeout
+                ) {
+                    api.edit(shop, body, key, session)
+                } else {
+                    first
+                }
+                if (shopId != shop || loginNow != login) return@withLock
+                when (result) {
+                    is ApiResult.Ok -> {
+                        if (body.clear) {
+                            val discarded = body.utteranceIds.orEmpty().toSet()
+                            synchronized(clearedUtterances) {
+                                clearedUtterances.addAll(discarded)
+                                while (clearedUtterances.size > 100) clearedUtterances.remove(clearedUtterances.first())
+                            }
+                            val lines = current.claimed + current.counter?.lines.orEmpty().map { it.id }
+                            dispatch(CounterEvent.Cleared(lines, discarded))
+                        } else {
+                            dispatch(CounterEvent.LinesCleared(body.quantities.orEmpty().filterValues { it == 0 }.keys))
+                        }
+                        dispatch(CounterEvent.CounterLoaded(result.value))
+                        dispatch(CounterEvent.Problem(null))
+                    }
+
+                    is ApiResult.Failure -> {
+                        val error = result.error
+                        if (error is ApiError.Http && error.status == CONFLICT) refreshCounter(shop)
+                        problem(error)
+                    }
+                }
+            }
+        }
+    }
 
     // ---------------------------------------------------------------- Manual mode (task 21)
 
@@ -1274,13 +1243,19 @@ class CounterRepository(
                     // A bill the outbox just delivered: show what the server made of it.
                     s.queued != null -> (api.sale(e.entityId) as? ApiResult.Ok)?.let { dispatch(CounterEvent.QueuedDelivered(it.value)) }
                 }
-                (api.counter(shop) as? ApiResult.Ok)?.let { dispatch(CounterEvent.CounterLoaded(it.value)) }
+                counterWrites.withLock { refreshCounter(shop) }
             }
+
+            EventType.COUNTER_CHANGED -> counterWrites.withLock { refreshCounter(shop) }
 
             EventType.STOCK_CHANGED -> loadShelf(shop)
 
             else -> Unit
         }
+    }
+
+    private suspend fun refreshCounter(shop: String) {
+        (api.counter(shop) as? ApiResult.Ok)?.let { if (shopId == shop) dispatch(CounterEvent.CounterLoaded(it.value)) }
     }
 
     private suspend fun refreshSale(id: String) {

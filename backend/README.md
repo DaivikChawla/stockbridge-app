@@ -153,7 +153,7 @@ and 256 KB). Responses say `"simulated": true, "label": "Simulated import"`.
 ```csv
 item_id,batch_code,expiry_on,mfg_on,qty
 horlicks_500,B2307,2027-01-22,,3
-amul_butter_100,AB1201,2027-05-01,2026-11-01,6
+kissan_jam_200,KJ1201,2027-05-01,2026-11-01,6
 ```
 
 - `item_id` must be in the distributor's catalogue; dates are `YYYY-MM-DD`; `mfg_on` may be empty; `qty` is 1 to 100000.

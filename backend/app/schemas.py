@@ -375,6 +375,7 @@ class CounterLineOut(Out):
     parser: str
     heard_at: Utc
     sale_id: uuid.UUID | None
+    utterance_id: str | None = None
 
 
 class CounterOut(BaseModel):
@@ -399,6 +400,14 @@ class CounterClose(BaseModel):
     owner_confirmed: bool
     line_ids: list[uuid.UUID] = Field(min_length=1, max_length=30, description="The lines shown (GET /counter)")
     total_paise: int = Field(ge=0, description="The cash total shown (GET /counter cash_total_paise)")
+
+
+class CounterEdit(BaseModel):
+    """Clear the open bill or set quantities on its unbilled lines. A quantity of zero removes the line."""
+
+    clear: bool = False
+    quantities: dict[uuid.UUID, Annotated[int, Field(ge=0, le=50)]] = Field(default_factory=dict, max_length=30)
+    utterance_ids: list[UtteranceId] = Field(default_factory=list, max_length=100)
 
 
 class PaymentIn(BaseModel):

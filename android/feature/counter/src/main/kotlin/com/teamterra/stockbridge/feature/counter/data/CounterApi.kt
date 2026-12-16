@@ -1,6 +1,7 @@
 package com.teamterra.stockbridge.feature.counter.data
 
 import com.teamterra.stockbridge.core.model.api.CounterClose
+import com.teamterra.stockbridge.core.model.api.CounterEdit
 import com.teamterra.stockbridge.core.model.api.CounterOut
 import com.teamterra.stockbridge.core.model.api.DemoLineOut
 import com.teamterra.stockbridge.core.model.api.HeardIn
@@ -38,6 +39,15 @@ class CounterApi(private val client: HttpClient, private val endpoint: ApiEndpoi
     private suspend fun url(path: String) = "${endpoint.baseUrl().trimEnd('/')}/v1$path"
 
     suspend fun counter(shopId: String): ApiResult<CounterOut> = safeApiCall { client.get(url("/counter/$shopId")) }
+
+    suspend fun edit(shopId: String, body: CounterEdit, key: String, session: StoredSession): ApiResult<CounterOut> = safeApiCall {
+        client.post(session.v1("/counter/$shopId/edit")) {
+            asSession(session)
+            header(IDEMPOTENCY_KEY, key)
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+    }
 
     /** [session]: send as that login, to its server (ADR-035, task 24b); null sends as whoever is signed in. */
     suspend fun heard(

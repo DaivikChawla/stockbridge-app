@@ -376,7 +376,7 @@ class CounterReducerTest {
                 CounterEvent.HeardApplied("u1", heard(counter("bournvita_500").copy(cashTotalPaise = 24500))),
                 asked("phonepe-a")
             )
-        s = reduce(s, CounterEvent.Cleared)
+        s = reduce(s, CounterEvent.Cleared(setOf("line-0"), setOf("u1")))
         assertTrue(s.words.isEmpty())
         assertNull(s.partial)
         assertTrue(s.counter?.lines.orEmpty().isEmpty())
@@ -402,7 +402,11 @@ class CounterReducerTest {
     @Test
     fun aFailedCashCloseNeverRestoresClearedLines() {
         val open = counter("bournvita_500").copy(cashTotalPaise = 24500)
-        var s = fold(CounterEvent.CounterLoaded(open), CounterEvent.BasketClaimed(setOf("line-0")), CounterEvent.Cleared)
+        var s = fold(
+            CounterEvent.CounterLoaded(open),
+            CounterEvent.BasketClaimed(setOf("line-0")),
+            CounterEvent.Cleared(setOf("line-0"), emptySet())
+        )
         s = reduce(s, CounterEvent.BasketReleased(setOf("line-0")))
         s = reduce(s, CounterEvent.CounterLoaded(open))
         assertTrue(s.counter?.lines.orEmpty().isEmpty())
@@ -431,19 +435,15 @@ class CounterReducerTest {
     }
 
     @Test
-    fun liveLineQtyAdjustAndRemoveUpdateCounterAndHideZeroLines() {
+    fun counterShowsServerQuantitiesAndDoesNotRestoreRemovedLines() {
         val open = counter("bournvita_500", "tata_salt_1kg").copy(cashTotalPaise = 27300)
-        var s = fold(CounterEvent.CounterLoaded(open), CounterEvent.LineQtyChanged("line-1", +1))
+        val adjusted = open.copy(lines = listOf(open.lines[0], open.lines[1].copy(qty = 2)), cashTotalPaise = 30100)
+        var s = fold(CounterEvent.CounterLoaded(open), CounterEvent.CounterLoaded(adjusted))
         assertEquals(2, s.counter?.lines?.first { it.id == "line-1" }?.qty)
-        // Stale server load preserves the edited qty.
-        s = reduce(s, CounterEvent.CounterLoaded(open))
-        assertEquals(2, s.counter?.lines?.first { it.id == "line-1" }?.qty)
-        // Decreasing back to 1 then 0 hides the line.
-        s = reduce(s, CounterEvent.LineQtyChanged("line-1", -1))
-        s = reduce(s, CounterEvent.LineQtyChanged("line-1", -1))
+        assertEquals(30100, s.counter?.cashTotalPaise)
+        s = reduce(s, CounterEvent.LinesCleared(setOf("line-1")))
+        s = reduce(s, CounterEvent.CounterLoaded(adjusted))
         assertEquals(listOf("line-0"), s.counter?.lines?.map { it.id })
-        // Direct remove hides remaining line cleanly.
-        s = reduce(s, CounterEvent.LineRemoved("line-0"))
-        assertTrue(s.counter?.lines.orEmpty().isEmpty())
+        assertNull(s.counter?.cashTotalPaise)
     }
 }

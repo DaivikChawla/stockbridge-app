@@ -17,6 +17,7 @@ from app.schemas import Utc
 
 class EventType(StrEnum):
     # Sales (prompt 14)
+    counter_changed = "counter.changed"          # open lines edited or cleared
     sale_saved = "sale.saved"                    # a bill saved (UPI match, one-tap answer, cash confirm)
     sale_needs_answer = "sale.needs_answer"      # the checksum needs the owner's one tap
     sale_updated = "sale.updated"                # a cash bill edited or voided, a flagged bill fixed

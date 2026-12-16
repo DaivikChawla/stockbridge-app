@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.requests import HTTPConnection
+from sqlalchemy import any_, delete, or_, update
 from sqlmodel import col, select
 
 from app import capture_flow as cf
@@ -23,6 +24,7 @@ from app.models.base import utcnow
 from app.models.tables import CounterLine, CounterSession, KhataEntry, PaymentEvent, Route, Sale, Shop
 from app.schemas import (
     CounterClose,
+    CounterEdit,
     CounterLineOut,
     CounterOut,
     DemoLineOut,
@@ -119,6 +121,13 @@ async def _add_heard(conn: HTTPConnection, p: Principal, shop: Shop, text: str, 
         if shop.route_id != route.id:
             raise ApiError(409, "route_changed", "The shop moved to another route; try again")
         now = received
+        cleared = (await s.exec(select(CounterSession.id).where(
+            CounterSession.shop_id == shop.id, CounterSession.status == "cleared",
+            or_(CounterSession.closed_at >= received,
+                utterance_id == any_(CounterSession.cleared_utterance_ids))))).first()
+        if cleared is not None:
+            return HeardOut(counter=await counter_out(p, shop), parser=parsed.parser, sale=None,
+                            timings_ms={"parse_ms": parsed.parse_ms}), []
         events: list[EventDraft] = []
         if parsed.fallback:
             events.append(cf.step_event(route, shop.id, "parse", "llm", "rules", "llm_unavailable"))
@@ -130,7 +139,8 @@ async def _add_heard(conn: HTTPConnection, p: Principal, shop: Shop, text: str, 
                 open_rows = list((await s.exec(
                     select(CounterLine)
                     .where(CounterLine.shop_id == shop.id, col(CounterLine.sale_id).is_(None),
-                           CounterLine.heard_at >= now - cf.POOL_BEFORE, CounterLine.heard_at <= now)
+                           CounterLine.heard_at >= now - cf.POOL_BEFORE, CounterLine.heard_at <= now,
+                           cf.same_turn(shop.id, now))
                     .order_by(col(CounterLine.heard_at).desc(), col(CounterLine.position).desc())
                     .with_for_update()
                 )).all())
@@ -148,6 +158,7 @@ async def _add_heard(conn: HTTPConnection, p: Principal, shop: Shop, text: str, 
                         need -= row.qty
                         row.qty = 0
                         await s.delete(row)
+                events.append(counter_changed(shop))
             new: list[CounterLine] = []
             if parsed.lines:
                 cs = await cf.open_session(s, shop, now)
@@ -194,6 +205,56 @@ async def post_heard(request: Request, shop_id: uuid.UUID, body: HeardIn, idempo
     return await add_heard(request, p, shop, body.text, body.utterance_id, idem=idem)
 
 
+def counter_changed(shop: Shop) -> EventDraft:
+    return EventDraft(type="counter.changed", entity="shop", entity_id=str(shop.id),
+                      audiences=[f"shop:{shop.id}"], payload={"shop_id": str(shop.id)})
+
+
+@router.post("/counter/{shop_id}/edit", response_model=CounterOut, operation_id="edit_counter",
+             responses=responses(401, 403, 404, 409, 422))
+async def edit_counter(request: Request, shop_id: uuid.UUID, body: CounterEdit, idempotency_key: IdempotencyKey = None,
+                       p: Principal = Depends(principal)) -> CounterOut:
+    """Apply owner edits to the same pool used by cash and UPI. Existing bills are kept intact."""
+    at = utcnow()
+    shop = await counter_shop(p, shop_id)
+    if body.clear == bool(body.quantities) or (body.utterance_ids and not body.clear):
+        raise ApiError(422, "counter_edit_required", "Choose either Clear bill or quantities to edit")
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()))
+
+    async def mutate(route: Route) -> tuple[CounterOut, list[EventDraft]]:
+        s = p.session
+        await s.refresh(shop)
+        if shop.route_id != route.id:
+            raise ApiError(409, "route_changed", "The shop moved to another route; try again")
+        free = (CounterLine.shop_id == shop.id, col(CounterLine.sale_id).is_(None))
+        if body.clear:
+            await s.exec(delete(CounterLine).where(
+                *free, or_(CounterLine.heard_at <= at, col(CounterLine.utterance_id).in_(body.utterance_ids))))
+            await s.exec(update(CounterSession).where(
+                CounterSession.shop_id == shop.id, CounterSession.status == "open",
+                CounterSession.last_heard_at <= at).values(status="expired", closed_at=at, updated_at=at))
+            s.add(CounterSession(distributor_id=p.distributor_id, shop_id=shop.id, status="cleared",
+                                 opened_at=at, last_heard_at=at, closed_at=at,
+                                 cleared_utterance_ids=body.utterance_ids))
+        else:
+            rows = list((await s.exec(select(CounterLine).where(
+                *free, col(CounterLine.id).in_(body.quantities), CounterLine.heard_at >= at - cf.POOL_BEFORE,
+                cf.same_turn(shop.id, at))
+                .with_for_update())).all())
+            if len(rows) != len(body.quantities):
+                raise ApiError(409, "counter_changed", "These lines changed; show the counter again")
+            for row in rows:
+                if qty := body.quantities[row.id]:
+                    row.qty = qty
+                    s.add(row)
+                else:
+                    await s.delete(row)
+        await s.flush()
+        return await counter_out(p, shop), [counter_changed(shop)]
+
+    return await route_write(request, p, shop.route_id, mutate, idem)
+
+
 @router.post("/counter/{shop_id}/close", response_model=SaleOut, status_code=status.HTTP_201_CREATED,
              operation_id="close_counter_cash", responses=responses(401, 403, 404, 409, 422))
 async def close_cash(request: Request, shop_id: uuid.UUID, body: CounterClose, idempotency_key: IdempotencyKey = None,
@@ -210,7 +271,8 @@ async def close_cash(request: Request, shop_id: uuid.UUID, body: CounterClose, i
         s = p.session
         want = list(dict.fromkeys(body.line_ids))
         rows = list((await s.exec(select(CounterLine).where(CounterLine.shop_id == shop.id,
-                                                            CounterLine.id.in_(want))  # type: ignore[attr-defined]
+                                                            col(CounterLine.id).in_(want),
+                                                            cf.same_turn(shop.id, utcnow()))
                                   .order_by(CounterLine.heard_at, CounterLine.position).with_for_update())).all())
         if len(rows) != len(want) or any(r.sale_id is not None for r in rows):
             raise ApiError(409, "counter_changed", "These lines changed; show the counter again")

@@ -1143,6 +1143,8 @@ class CounterRepositoryTest {
     fun clearCounterDropsInFlightUtteranceAndClearsOngoingBill() = runTest {
         answer = { req ->
             when (req.url.encodedPath) {
+                "/v1/counter/shop-1/edit" -> respondJson("""{"lines":[]}""")
+
                 "/v1/counter/shop-1/heard" ->
                     respondJson(
                         """{"counter":{"session_id":"cs","status":"open","cash_total_paise":2800,
@@ -1160,11 +1162,11 @@ class CounterRepositoryTest {
         runCurrent()
         assertEquals(Outcome.Listening, repo.state.value.outcome)
         assertTrue(repo.state.value.words.isNotEmpty())
+        timeout = false
         repo.clearCounter()
         runCurrent()
         assertEquals(Outcome.Idle, repo.state.value.outcome)
         assertTrue(repo.state.value.words.isEmpty())
-        timeout = false
         advanceTimeBy(6_000)
         runCurrent()
         assertEquals(Outcome.Idle, repo.state.value.outcome)
@@ -1172,13 +1174,24 @@ class CounterRepositoryTest {
         // Stale Sarvam socket parse for a cleared utterance also keeps the counter clear.
         repo.onSocketFinal("one more salt", "sarvam-clear")
         repo.clearCounter()
+        runCurrent()
         repo.onSocketParsed(
             "sarvam-clear",
             HeardOut(
                 counter = CounterOut(
                     "cs",
                     "open",
-                    listOf(CounterLineOut("line-socket-late", 1, listOf("tata_salt_1kg"), null, "llm", "2026-12-05T10:00:00Z")),
+                    listOf(
+                        CounterLineOut(
+                            "line-socket-late",
+                            1,
+                            listOf("tata_salt_1kg"),
+                            null,
+                            "llm",
+                            "2026-12-05T10:00:00Z",
+                            utteranceId = "sarvam-clear"
+                        )
+                    ),
                     2800
                 ),
                 parser = "llm",

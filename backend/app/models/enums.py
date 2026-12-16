@@ -71,6 +71,7 @@ class CounterStatus(StrEnum):
     open = "open"
     closed = "closed"
     expired = "expired"
+    cleared = "cleared"
 
 
 class UpiApp(StrEnum):

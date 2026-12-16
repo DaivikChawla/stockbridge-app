@@ -55,21 +55,25 @@ import com.teamterra.stockbridge.feature.counter.data.BasketLine
 
 /** Pack photos for the seed catalogue items. */
 @DrawableRes
-fun packPhoto(itemId: String): Int? = when {
-    itemId.startsWith("bournvita") -> R.drawable.pack_bournvita_500g
-    itemId.startsWith("bread") -> R.drawable.pack_britannia_bread_400g
-    itemId.startsWith("colgate") -> R.drawable.pack_colgate_100g
-    itemId.startsWith("dairymilk") -> R.drawable.pack_dairy_milk_10
-    itemId.startsWith("dettol") -> R.drawable.pack_dettol_soap_75g
-    itemId.startsWith("goodday") -> R.drawable.pack_good_day_cashew_20
-    itemId.startsWith("horlicks") -> R.drawable.pack_horlicks_500g
-    itemId.startsWith("kissan_jam") -> R.drawable.pack_kissan_jam_200g
-    itemId.startsWith("kurkure") -> R.drawable.pack_kurkure_10
-    itemId.startsWith("lays") -> R.drawable.pack_lays_10
-    itemId.startsWith("maggi") -> R.drawable.pack_maggi_70g
-    itemId.startsWith("parle_g") -> R.drawable.pack_parle_g_small
-    itemId.startsWith("surf") -> R.drawable.pack_surf_excel_pouch
-    itemId.startsWith("tata_salt") -> R.drawable.pack_tata_salt_1kg
+fun packPhoto(itemId: String): Int? = when (itemId) {
+    "bournvita_500" -> R.drawable.pack_bournvita_500g
+    "bread_400" -> R.drawable.pack_britannia_bread_400g
+    "colgate_100" -> R.drawable.pack_colgate_100g
+    "dairymilk_10" -> R.drawable.pack_dairy_milk_10
+    "dettol_75" -> R.drawable.pack_dettol_soap_75g
+    "goodday_10" -> R.drawable.pack_good_day_cashew_10
+    "goodday_20" -> R.drawable.pack_good_day_cashew_20
+    "horlicks_500" -> R.drawable.pack_horlicks_500g
+    "kissan_jam_200" -> R.drawable.pack_kissan_jam_200g
+    "kurkure_10" -> R.drawable.pack_kurkure_10
+    "lays_10" -> R.drawable.pack_lays_10
+    "maggi_14" -> R.drawable.pack_maggi_70g
+    "maggi_56" -> R.drawable.pack_maggi_4pack
+    "parle_g_10" -> R.drawable.pack_parle_g_small
+    "parle_g_50" -> R.drawable.pack_parle_g_family
+    "surf_10" -> R.drawable.pack_surf_excel_sachet
+    "surf_20" -> R.drawable.pack_surf_excel_pouch
+    "tata_salt_1kg" -> R.drawable.pack_tata_salt_1kg
     else -> null
 }
 

@@ -1,4 +1,4 @@
-"""The rest of the demo distributor's catalogue (database seed only), plus local names for every item.
+"""Inactive demo products retained for stock and sales history, plus local names for every item.
 
 The 18 items in catalogue.py stay the capture evals' fixed catalogue, so their published numbers hold.
 These 26 are real Indian products a Bengaluru kirana stocks. MRPs are **indicative**: printed prices change,

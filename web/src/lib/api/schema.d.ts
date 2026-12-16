@@ -572,6 +572,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/counter/{shop_id}/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Edit Counter
+         * @description Apply owner edits to the same pool used by cash and UPI. Existing bills are kept intact.
+         */
+        post: operations["edit_counter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/counter/{shop_id}/close": {
         parameters: {
             query?: never;
@@ -2129,6 +2149,23 @@ export interface components {
              */
             total_paise: number;
         };
+        /**
+         * CounterEdit
+         * @description Clear the open bill or set quantities on its unbilled lines. A quantity of zero removes the line.
+         */
+        CounterEdit: {
+            /**
+             * Clear
+             * @default false
+             */
+            clear: boolean;
+            /** Quantities */
+            quantities?: {
+                [key: string]: number;
+            };
+            /** Utterance Ids */
+            utterance_ids?: string[];
+        };
         /** CounterLineOut */
         CounterLineOut: {
             /**
@@ -2151,6 +2188,8 @@ export interface components {
             heard_at: string;
             /** Sale Id */
             sale_id: string | null;
+            /** Utterance Id */
+            utterance_id?: string | null;
         };
         /** CounterOut */
         CounterOut: {
@@ -2632,7 +2671,7 @@ export interface components {
          * EventType
          * @enum {string}
          */
-        EventType: "sale.saved" | "sale.needs_answer" | "sale.updated" | "stock.changed" | "twin.updated" | "agent.cycle_started" | "agent.step" | "request.created" | "request.answered" | "request.updated" | "move.committed" | "move.updated" | "document.drafted" | "route.updated" | "delivery.updated" | "stop.confirmed" | "consent.changed" | "demo.reset";
+        EventType: "counter.changed" | "sale.saved" | "sale.needs_answer" | "sale.updated" | "stock.changed" | "twin.updated" | "agent.cycle_started" | "agent.step" | "request.created" | "request.answered" | "request.updated" | "move.committed" | "move.updated" | "document.drafted" | "route.updated" | "delivery.updated" | "stop.confirmed" | "consent.changed" | "demo.reset";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -7069,6 +7108,85 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HeardOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    edit_counter: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CounterEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterOut"];
                 };
             };
             /** @description Not signed in */

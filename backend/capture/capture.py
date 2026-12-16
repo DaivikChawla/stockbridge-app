@@ -128,6 +128,7 @@ class Line:
     named: list[str] | None = field(default=None, compare=False, repr=False)  # the ids its name meant, before a price
     qty_after: bool = field(default=False, compare=False, repr=False)  # the count came after the item ("Maggi two")
     group: str | None = field(default=None, compare=False, repr=False)  # pause/utterance cluster id for pool matching
+    utterance: str | None = field(default=None, compare=False, repr=False)  # transcript boundary inside a cluster
 
     def to_dict(self) -> dict:
         return {"qty": self.qty, "candidates": self.candidates, "heard": self.heard}

@@ -248,6 +248,16 @@ data class CounterClose(
     @SerialName("total_paise") val totalPaise: Int,
 )
 
+/**
+ * Clear the open bill or set quantities on its unbilled lines. A quantity of zero removes the line.
+ */
+@Serializable
+data class CounterEdit(
+    @SerialName("clear") val clear: Boolean = false,
+    @SerialName("quantities") val quantities: Map<String, Int>? = null,
+    @SerialName("utterance_ids") val utteranceIds: List<String>? = null,
+)
+
 @Serializable
 data class CounterLineOut(
     @SerialName("id") val id: String,
@@ -257,6 +267,7 @@ data class CounterLineOut(
     @SerialName("parser") val parser: String,
     @SerialName("heard_at") val heardAt: String,
     @SerialName("sale_id") val saleId: String? = null,
+    @SerialName("utterance_id") val utteranceId: String? = null,
 )
 
 @Serializable
@@ -533,6 +544,7 @@ data class EventPage(
 
 @Serializable
 enum class EventType {
+    @SerialName("counter.changed") COUNTER_CHANGED,
     @SerialName("sale.saved") SALE_SAVED,
     @SerialName("sale.needs_answer") SALE_NEEDS_ANSWER,
     @SerialName("sale.updated") SALE_UPDATED,

@@ -12,7 +12,7 @@ A kirana's phone hears the order at the counter, and the UPI payment checks it: 
 
 | | Link |
 |---|---|
-| Demo video (3 min) | `<YOUTUBE_URL>` |
+| Demo video (3 min) | Pending final upload <!-- <YOUTUBE_URL> --> |
 | Distributor dashboard (live) | https://stockbridge-three.vercel.app: sign in as Nanda Kumar, 9000000001, code 123456 (a Simulated OTP, printed on the sign-in page) |
 | API (live) | https://stockbridge-api-ur2b.azurewebsites.net ([health check](https://stockbridge-api-ur2b.azurewebsites.net/v1/readyz)): FastAPI on Azure App Service, Postgres on Supabase (Mumbai); the dashboard is on Vercel ([`docs/DEPLOY.md`](docs/DEPLOY.md)) |
 | Shop app (Android APK) | [Download `app-shop-demo.apk`](https://drive.google.com/file/d/175mPtNpkd84dcJrngC8xJQbm3lJ-o-tB/view?usp=sharing) (Android 10+, pointed at the live Azure API) |
@@ -210,7 +210,7 @@ don't answer 5%. Demand shifts suddenly on day 30. These are simulation results,
 
 ### Tests
 
-`pytest` runs 582 tests (counted on 14 Dec, on a throwaway Postgres). The database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
+`pytest` passed 604 tests on 16 Dec using disposable Postgres. The database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
 streams, push, idempotency, the demo story beat by beat) need a
 disposable Postgres in `TEST_DATABASE_URL` and are skipped without one (see [`backend/README.md`](backend/README.md)).
 Seven failure drills (`scripts/run-drills.sh`, [`docs/FAILURE_DRILLS.md`](docs/FAILURE_DRILLS.md); 8 Dec) and 26 Playwright specs on the production web build (11 Dec) also pass.
@@ -321,7 +321,7 @@ CI (`.github/workflows/`) runs per folder: backend (ruff, migrations and pytest 
 | `backend/app/authz.py`, `backend/app/db.py` | Sign-in, role and scope checks; the tenant guard on every query |
 | `backend/app/writes.py` | The single write path: per-route lock, outbox events, idempotent retries |
 | `backend/twin/store.py` | Loads the twin from the database and writes stock back |
-| `backend/app/seed/load.py` | The Bengaluru demo route seed, Jayanagar to JP Nagar: 10 shops, 44 SKUs (synthetic) |
+| `backend/app/seed/load.py` | The synthetic Bengaluru demo route, Jayanagar to JP Nagar, with 11 shops and 18 active catalogue items |
 | `backend/openapi.json` | The API contract, generated (`scripts/gen-api-clients.sh`) |
 | `backend/app/seed/catalogue.py`, `demo_data.py` | The evals' fixed catalogue and the prototype's 8-shop route (synthetic) |
 | `backend/app/legacy.py`, `backend/app/static/index.html` | The prototype's in-memory three-screen demo page |
@@ -362,7 +362,7 @@ GST fields on the document drafts are indicative until the team's CA checks them
 **Inside the product (runtime)**
 - **An LLM on NVIDIA NIM** (free developer API): turns counter speech into catalogue items and words the owners' messages. The model is set with `STOCKBRIDGE_MODEL` in `.env` (default in `backend/.env.example`); the eval results above were measured with that default. Its output is checked against the catalogue, and a rule parser takes over when it is slow (4 s) or down.
 - **Sarvam Saaras v4** (speech to text): the server's streaming speech endpoint (`/v1/ws/speech/{shop_id}`), in code-mix mode with up to 50 of the shop's catalogue names as keyterms. Audio is processed in memory and never stored.
-- **Android's on-device speech recogniser**: the default, free engine on the counter; Sarvam can be chosen instead in the shop app's settings.
+- **Android's on-device speech recogniser**: a free fallback. The shop app can also select it in Settings.
 - **Android's built-in text to speech**: reads offers, one-tap questions and reports aloud on the phone, in English or Hindi. The server can also voice a request with **Sarvam Bulbul** (`GET /v1/requests/{id}/audio`).
 - **Lyzr agent** (optional, switched on by `LYZR_API_KEY` and `LYZR_AGENT_ID`): wired to answer an owner's questions about one request. Without it the NIM model answers with the same prompt and checks, and without that a template does. The trace says which.
 - **Google OR-Tools CP-SAT**: the optimisation solver for the stock-movement plan (not generative AI).
