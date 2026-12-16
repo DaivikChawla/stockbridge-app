@@ -12,7 +12,7 @@ A kirana's phone hears the order at the counter, and the UPI payment checks it: 
 
 | | Link |
 |---|---|
-| Demo video (3 min) | Pending final upload <!-- <YOUTUBE_URL> --> |
+| Demo video (3 min) | [Watch on YouTube](https://youtu.be/YfO_T80Ujsg) |
 | Distributor dashboard (live) | https://stockbridge-three.vercel.app: sign in as Nanda Kumar, 9000000001, code 123456 (a Simulated OTP, printed on the sign-in page) |
 | API (live) | https://stockbridge-api-ur2b.azurewebsites.net ([health check](https://stockbridge-api-ur2b.azurewebsites.net/v1/readyz)): FastAPI on Azure App Service, Postgres on Supabase (Mumbai); the dashboard is on Vercel ([`docs/DEPLOY.md`](docs/DEPLOY.md)) |
 | Shop app (Android APK) | [Download `app-shop-demo.apk`](https://drive.google.com/file/d/175mPtNpkd84dcJrngC8xJQbm3lJ-o-tB/view?usp=sharing) (Android 10+, pointed at the live Azure API) |
