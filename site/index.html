@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stockbridge · Team Terra · GAVS Tech4Bharat</title>
+<meta name="description" content="Stockbridge: an AI agent that moves kirana stock before it expires. Demo video, dashboard, Android apps, deck and code.">
+<style>
+  :root{--bg:#f7f6f2;--card:#fff;--ink:#16201b;--muted:#5d6b63;--line:#e4e2da;--accent:#1f7a4d;--accent-soft:#e7f3ec}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+  .wrap{max-width:960px;margin:0 auto;padding:48px 20px 64px}
+  .tag{display:inline-block;font-size:13px;font-weight:600;color:var(--accent);background:var(--accent-soft);padding:4px 10px;border-radius:999px}
+  h1{font-size:clamp(36px,6vw,56px);margin:14px 0 8px;letter-spacing:-.02em}
+  .lead{font-size:clamp(17px,2.2vw,20px);color:var(--muted);max-width:720px;margin:0 0 32px}
+  .video{position:relative;padding-top:56.25%;border-radius:16px;overflow:hidden;background:#000;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+  .video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .vlink{font-size:14px;color:var(--muted);margin:10px 0 40px}
+  .vlink a{color:var(--accent)}
+  h2{font-size:22px;margin:0 0 16px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+  a.card{display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s,border-color .15s}
+  a.card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.07);border-color:var(--accent)}
+  .card .k{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+  .card .t{font-size:19px;font-weight:650}
+  .card .d{font-size:14.5px;color:var(--muted)}
+  .card .go{margin-top:auto;padding-top:8px;font-size:14px;font-weight:600;color:var(--accent)}
+  .note{margin-top:28px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;font-size:14.5px;color:var(--muted)}
+  .note b{color:var(--ink)}
+  footer{margin-top:40px;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="tag">GAVS Tech4Bharat · Problem statement 5.1 · Team Terra</span>
+  <h1>Stockbridge</h1>
+  <p class="lead">An AI agent that tracks kirana stock just by listening at the counter, and moves stock that would expire unsold to a nearby shop that can sell it in time, on the distributor's van that already visits.</p>
+
+  <div class="video">
+    <iframe src="https://www.youtube-nocookie.com/embed/YfO_T80Ujsg" title="Stockbridge demo video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+  </div>
+  <p class="vlink">Video not loading? <a href="https://youtu.be/YfO_T80Ujsg" target="_blank" rel="noopener">Watch it on YouTube</a>.</p>
+
+  <h2>Try the prototype</h2>
+  <div class="grid">
+    <a class="card" href="https://stockbridge-three.vercel.app" target="_blank" rel="noopener">
+      <span class="k">Web</span><span class="t">Distributor dashboard</span>
+      <span class="d">Route map, stock by shop and batch, at-risk lots, approvals, documents and the agent log. The demo sign-in is shown on the login page.</span>
+      <span class="go">Open dashboard →</span>
+    </a>
+    <a class="card" href="https://drive.google.com/file/d/175mPtNpkd84dcJrngC8xJQbm3lJ-o-tB/view?usp=sharing" target="_blank" rel="noopener">
+      <span class="k">Android APK</span><span class="t">Shop app</span>
+      <span class="d">Voice billing at the counter in Hindi, English or a mix, checked against the UPI payment.</span>
+      <span class="go">Download APK →</span>
+    </a>
+    <a class="card" href="https://drive.google.com/file/d/15fKk7BplnX4hc1JH1WAXNfQnes_l8es7/view?usp=sharing" target="_blank" rel="noopener">
+      <span class="k">Android APK</span><span class="t">Delivery app</span>
+      <span class="d">The driver's pick-ups and drops for the day, in order and updated live.</span>
+      <span class="go">Download APK →</span>
+    </a>
+    <a class="card" href="stockbridge-deck.pdf" target="_blank" rel="noopener">
+      <span class="k">PDF</span><span class="t">Pitch deck</span>
+      <span class="d">The problem, how Stockbridge works, results and roadmap.</span>
+      <span class="go">Open deck →</span>
+    </a>
+    <a class="card" href="https://github.com/DaivikChawla/stockbridge-app" target="_blank" rel="noopener">
+      <span class="k">Code</span><span class="t">GitHub repository</span>
+      <span class="d">Android apps, Next.js dashboard and FastAPI backend, with setup instructions.</span>
+      <span class="go">View code →</span>
+    </a>
+  </div>
+
+  <div class="note"><b>Installing the APKs:</b> download the file on an Android phone, open it, and allow installs from this source when Android asks. All data in the apps is synthetic and labelled as such.</div>
+
+  <footer>Stockbridge · Team Terra · GAVS Tech4Bharat Hackathon 2026</footer>
+</div>
+</body>
+</html>
