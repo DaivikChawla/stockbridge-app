@@ -265,7 +265,7 @@ Strength: **strong** = shown live with evidence; **ok** = shown, thin evidence; 
 
 | Line | Feature or artefact | Demo moment | Evidence | Strength |
 |---|---|---|---|---|
-| **E1** Problem relevance | Desk research (MARKET.md), and the team talked to 5 kirana store owners (16 Dec update) | F10, deck | Cited secondary sources only | **weak** (accepted) |
+| **E1** Problem relevance | Desk research (MARKET.md), and the team talked to 4 kirana store owners (16 Dec update) | F10, deck | Cited secondary sources only | **weak** (accepted) |
 | **E2** Market | Bottom-up sizing, each shop counted once: ₹702 Cr India, ~₹15 Cr Punjab (ESTIMATE, MARKET.md §8) | deck | Every number cited | ok |
 | **E3** Business model | **Primary:** ₹150 per active shop per month for distributors above ~₹10 Cr turnover (MARKET.md §4 shows it doesn't pay back for small ones). **Alternatives to test:** an outcome-linked fee (a share of stock value moved) and brands as a second payer (ONDC says brands spend ₹200–250 per kirana per month, VERIFIED ONDC claim). All ESTIMATE | F10, C-7 | Desk research only (MARKET.md §4); not validated with distributors | **weak** (accepted) |
 | **E4** Scalability | The route is the unit; onboarding through JanAI Cafés; per-shop cost table | deck | Per-shop cost: onboarding ₹250 per active shop (ESTIMATE, MARKET.md §9); speech + infra cost per shop **to be measured** in prompts 14 and 17 | ok |
@@ -327,7 +327,7 @@ All of these are listed in the README before submission (prompt 33).
 ## 7. Open questions
 
 ### Gaps we can't close without field interviews
-The team talked to 5 kirana store owners (16 Dec update); no distributor interviews yet. These stay open; answer any from desk research where a source exists, otherwise state them as assumptions in the deck.
+The team talked to 4 kirana store owners (16 Dec update); no distributor interviews yet. These stay open; answer any from desk research where a source exists, otherwise state them as assumptions in the deck.
 **Kirana owners**
 1. Roughly what share of your sales is UPI and what share is cash?
 2. How do you note sales today, if at all?

@@ -2,7 +2,7 @@
 
 Scale from `playbook/CRITERIA.md`: **0** missing, **1** claimed, **2** shown with evidence. Scored by the task 33a run on 12 Dec, after the deploy but before the video and the S24 run, so several lines say what moves them to 2. Paths are relative to the repo root.
 
-**Summary:** no line is at 0. 20 lines at 2, 9 at 1. The 1s come from four gaps: no S24 footage or video yet, no real-clip speech eval, only 5 kirana conversations with no written quotes, and business numbers that are our estimates. The deploy is done (T1).
+**Summary:** no line is at 0. 20 lines at 2, 9 at 1. The 1s come from four gaps: no S24 footage or video yet, no real-clip speech eval, only 4 kirana conversations with no written quotes, and business numbers that are our estimates. The deploy is done (T1).
 
 ## A. Technical dimension
 | # | Criterion | Score | Evidence | What makes it a 2 |
@@ -36,7 +36,7 @@ Scale from `playbook/CRITERIA.md`: **0** missing, **1** claimed, **2** shown wit
 ## B. Entrepreneurial dimension
 | # | Criterion | Score | Evidence | What makes it a 2 |
 |---|---|---|---|---|
-| E1 | Problem relevance | **1** | The team talked to 5 kirana store owners (form field 7), plus cited desk research ([`docs/research/MARKET.md`](../research/MARKET.md) sections 2 and 6; deck slide 2) | Written notes and consented quotes from those talks, and distributor interviews |
+| E1 | Problem relevance | **1** | The team talked to 4 kirana store owners (form field 7), plus cited desk research ([`docs/research/MARKET.md`](../research/MARKET.md) sections 2 and 6; deck slide 2) | Written notes and consented quotes from those talks, and distributor interviews |
 | E2 | Market | **1** | Bottom-up by shop: 1.3 crore × 30% reachable × ₹1,800 = ₹702 Cr India, ~₹15.4 Cr Punjab (MARKET.md section 8; deck slide 9). Every input cited or labelled | The 30% reach is our untested assumption; a route-level count (shops per route × routes × distributors) is not built |
 | E3 | Business model | **1** | ₹150 per active shop a month (our estimate), ONDC's ₹200–250 brand spend as support, the ROI check that says small distributors don't pay back (MARKET.md section 4; deck slide 10) | A distributor's own write-off figure or a letter of intent |
 | E4 | Scalability | **1** | The route as the unit and what changes at 1,000 routes ([`docs/ARCHITECTURE.md`](../ARCHITECTURE.md) section 13); cost per shop section 12, all indicative; local timings in [`docs/PERF.md`](../PERF.md) | Measured cost per shop (speech hours and LLM tokens on real use) |

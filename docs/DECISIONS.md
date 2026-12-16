@@ -16,7 +16,7 @@ Each entry: context, decision, consequences, status. A change to the stack or th
 | 010 | One API process, transactional event outbox, per-route lock | Accepted | 2026-11-26 |
 | 011 | Speech proxied through the API; audio and transcripts never stored | Accepted | 2026-11-26 |
 | 012 | Approval reserves stock; only confirmed counts move it | Accepted | 2026-11-26 |
-| 013 | No field interviews; E1/E3 on desk research; team-recorded speech clips | Accepted, partly superseded 16 Dec (team talked to 5 kirana stores) | 2026-11-26 |
+| 013 | No field interviews; E1/E3 on desk research; team-recorded speech clips | Accepted, partly superseded 16 Dec (team talked to 4 kirana stores) | 2026-11-26 |
 | 014 | Async SQLAlchemy; tenant isolation by composite keys and a query guard; RLS only closes Supabase's Data API | Proposed | 2026-11-27 |
 | 018 | Owner messages: server templates in en/hi (pa removed by ADR-020), Lyzr → NIM → template for questions, cached Bulbul voice | Proposed | 2026-11-27 |
 
@@ -87,7 +87,7 @@ Each entry: context, decision, consequences, status. A change to the stack or th
 **Context.** The team has no time to visit shops in the prototype window (decision of 26 Nov; `PROGRESS.md`, prompt 05 rewritten). The PRD planned 10 kirana and 2 distributor interviews for problem relevance (E1) and business model (E3), and counter clips for the speech eval.
 **Decision.** No field interviews. E1 and E3 rest on desk research (`docs/research/MARKET.md`) and are expected to score lower; we say so rather than overstate. The speech eval uses 30 clips recorded by the three of us from a script (prompt 05: `docs/field/clip_script.md`, `clips_truth.csv`), labelled "team-recorded, not real shop counters" everywhere they appear.
 **Consequences.** PRD §7 keeps the interview questions as open gaps and deck assumptions. Pricing stays an ESTIMATE. The eval page and `EvalResult.label` carry the `team_recorded_clips` label. If a field visit becomes possible later, a new ADR supersedes this one.
-**Update (16 Dec).** The team talked to the owners of 5 kirana stores while building (Daivik). Form field 7 now says so; the speech-clip part of this decision stands.
+**Update (16 Dec).** The team talked to the owners of 4 kirana stores while building (Daivik). Form field 7 now says so; the speech-clip part of this decision stands.
 
 ## ADR-014: Async SQLAlchemy; tenant isolation by composite keys and a query guard; RLS only closes Supabase's Data API
 **Context.** Prompt 12 builds the database layer. ADR-010 needs `async` handlers (a per-route `asyncio.Lock`, then sockets). Supabase serves the `public` schema over its Data API to anyone with the anon key. The plan review (`docs/reviews/2026-11-27-p12-plan-decision.md`) asked how a forgotten tenant filter is contained when the API connects as the table owner, which bypasses RLS.
