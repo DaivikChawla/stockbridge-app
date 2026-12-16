@@ -5,7 +5,7 @@
 **Consistency:** every number below is also in the deck (`docs/submission/stockbridge-deck.pdf`) and the README, with the same label. If you change one, change all three. The source of each number is in brackets in the answer, so the judges see it too.
 
 ## Before you open the form
-- [ ] The video is on YouTube (unlisted is fine: anyone with the link can watch it) and its link replaces `<YOUTUBE_URL>` in the README, the deck (slide 12, `docs/submission/deck/deck.html`) and field 11.
+- [x] The video is on YouTube (unlisted is fine: anyone with the link can watch it) and its link replaces `<YOUTUBE_URL>` in the README, the deck (slide 12, `docs/submission/deck/deck.html`) and field 11.
 - [x] The dashboard is deployed (12 Dec) and its link, https://stockbridge-three.vercel.app, is in the README, the deck and field 10. On submission day, sign in on it once from a private window with Nanda Kumar, 9000000001, code 123456, and check https://stockbridge-api-ur2b.azurewebsites.net/v1/readyz answers `{"status":"ok",...}`.
 - [x] The two APKs are uploaded to Google Drive ("anyone with the link"), and the links are filled in the README, the deck (slide 12), and below:
   - Shop APK: https://drive.google.com/file/d/175mPtNpkd84dcJrngC8xJQbm3lJ-o-tB/view?usp=sharing
@@ -89,7 +89,7 @@ Sign in as Nanda Kumar, 9000000001, code 123456 (Simulated; the sign-in page pri
 
 ## 11. Demo Video Link (a publicly accessible YouTube URL)
 ```
-<YOUTUBE_URL>
+https://youtu.be/YfO_T80Ujsg
 ```
 One command fills it everywhere and rebuilds the deck PDF: `scripts/set-youtube-link.sh <link>`. Unlisted counts as accessible by link. Before pasting, open it in a private window, signed out, to check it plays.
 
