@@ -56,7 +56,7 @@ Web: Next.js, TypeScript, Tailwind, shadcn/ui, TanStack Query, MapLibre.
 Backend: Python, FastAPI, SQLModel on Postgres, Alembic, WebSockets, OR-Tools CP-SAT for planning.
 AI: an LLM on NVIDIA NIM that understands spoken orders, paired with a deterministic rule parser (handling Hindi/English quantities, pack prices, and cross-utterance cancellations) that checks quantities and takes over automatically if the model is slow or unavailable. Speech: the phone's built-in speech recogniser by default (free, no per-bill fee), with Sarvam Saaras v4 streaming speech to text (Hindi-English codemix, seeded with the shop's own product names) as an option in Settings that switches live and falls back to the phone's recogniser on its own. The phone's built-in text to speech reads offers and reports aloud.
 
-Data (all synthetic, labelled in the apps): a Bengaluru route (Jayanagar to JP Nagar) with 10 onboarded shops and one onboarding example, 300 generated counter conversations for the capture evaluation, and a one-year simulation of 200 shops on 6 routes. The demo catalogue targets 18 Indian products at the seeded pack MRPs, with illustrative pack images. Market figures come from cited public sources including AICPDF, ONDC and CareEdge.
+Data (all synthetic, labelled in the apps): a Bengaluru route (Jayanagar to JP Nagar) with 10 onboarded shops and one onboarding example, 300 generated counter conversations for the capture evaluation, and a one-year simulation of 200 shops on 6 routes. The demo catalogue has 18 Indian products at their pack MRPs, with illustrative pack images. Market figures come from cited public sources including AICPDF, ONDC and CareEdge.
 ```
 
 ## 6. How would this scale or sustain itself beyond the hackathon (business model, scalability)?*
@@ -91,7 +91,7 @@ Sign in as Nanda Kumar, 9000000001, code 123456 (Simulated; the sign-in page pri
 ```
 <YOUTUBE_URL>
 ```
-Unlisted counts as accessible by link. Before pasting, open it in a private window, signed out, to check it plays.
+One command fills it everywhere and rebuilds the deck PDF: `scripts/set-youtube-link.sh <link>`. Unlisted counts as accessible by link. Before pasting, open it in a private window, signed out, to check it plays.
 
 ---
 
