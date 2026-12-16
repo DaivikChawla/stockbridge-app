@@ -81,6 +81,15 @@ interface CounterActions {
 
     fun nextCustomer()
 
+    /** Clears the ongoing Auto bill and heard history on screen. */
+    fun clearCounter() = Unit
+
+    /** Changes one open heard line's quantity by [delta] (+1 / -1) before billing. */
+    fun adjustLineQty(lineId: String, delta: Int) = Unit
+
+    /** Removes one open heard line from the ongoing bill before billing. */
+    fun removeLine(lineId: String) = Unit
+
     fun simulatePayment(rupees: String)
 
     /** Demo mode: one of the server's demo lines with a Simulated amount makes one Simulated bill (task 24c). */
@@ -203,6 +212,12 @@ constructor(
     override fun closeCash() = repository.closeCash()
 
     override fun nextCustomer() = repository.nextCustomer()
+
+    override fun clearCounter() = repository.clearCounter()
+
+    override fun adjustLineQty(lineId: String, delta: Int) = repository.adjustLineQty(lineId, delta)
+
+    override fun removeLine(lineId: String) = repository.removeLine(lineId)
 
     override fun simulatePayment(rupees: String) {
         val paise = rupeesToPaise(rupees) ?: return

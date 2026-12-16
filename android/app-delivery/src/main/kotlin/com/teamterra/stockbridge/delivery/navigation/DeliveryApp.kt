@@ -90,7 +90,6 @@ private fun AskForNotifications() {
 @Composable
 private fun DeliveryNav(shell: ShellViewModel, route: RouteViewModel) {
     val nav = rememberNavController()
-    val settings by shell.settings.collectAsStateWithLifecycle()
     // Glide for every page change (task 32c), the same as the shop app; predictive back follows the finger linearly.
     val glide = rememberGlide()
     // Back only from the page on top: a second tap on a page already leaving never pops the one under it.
@@ -117,6 +116,7 @@ private fun DeliveryNav(shell: ShellViewModel, route: RouteViewModel) {
         page<Route> { RouteScreen(onBack = { back(it) }, onOpenStop = { stop -> open(Stop(stop)) }, vm = route) }
         page<Stop> { entry -> StopScreen(entry.toRoute<Stop>().visitKey, onBack = { back(entry) }, vm = route) }
         page<Settings> {
+            val settings by shell.settings.collectAsStateWithLifecycle()
             SettingsScreen(
                 theme = settings?.theme ?: ThemeMode.Light,
                 onTheme = shell::setTheme,

@@ -158,4 +158,8 @@
     <string name="rt_stamp_saved">सेव</string>
     <string name="rt_queued_title">गिनती इस फ़ोन पर सेव है</string>
     <string name="rt_queued_body">फ़ोन ऑनलाइन होते ही यह अपने-आप भेजी जाएगी। फिर मालिक पक्का करेंगे, या आपको कोड बोलेंगे।</string>
+    <string name="rt_info_title">डिलीवरी ऐप कैसे काम करता है</string>
+    <string name="rt_info_1">1. आज की वैन के सभी स्टॉप और उठाने-छोड़ने वाले पैक क्रम से दिखते हैं।</string>
+    <string name="rt_info_2">2. रूट शुरू करें या किसी स्टॉप पर टैप करके दुकानदार के साथ पैक गिनें।</string>
+    <string name="rt_info_3">3. पक्का होते ही स्टॉक, ड्राफ़्ट बिल और क्रेडिट नोट अपने-आप अपडेट होते हैं।</string>
 </resources>

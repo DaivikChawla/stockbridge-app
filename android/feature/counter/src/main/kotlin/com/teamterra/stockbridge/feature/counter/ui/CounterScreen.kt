@@ -22,9 +22,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,9 +41,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -53,6 +60,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,10 +69,12 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -109,14 +119,17 @@ import com.teamterra.stockbridge.core.designsystem.component.paperFieldColors
 import com.teamterra.stockbridge.core.designsystem.component.paperSegmentColors
 import com.teamterra.stockbridge.core.designsystem.component.rememberReducedMotion
 import com.teamterra.stockbridge.core.designsystem.component.tabContent
+import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeShapeTokens
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.model.api.SaleOut
+import com.teamterra.stockbridge.core.ui.InfoButton
 import com.teamterra.stockbridge.feature.counter.CounterService
 import com.teamterra.stockbridge.feature.counter.R
 import com.teamterra.stockbridge.feature.counter.data.Basket
 import com.teamterra.stockbridge.feature.counter.data.BasketLine
 import com.teamterra.stockbridge.feature.counter.data.Chosen
+import com.teamterra.stockbridge.feature.counter.data.CounterCard
 import com.teamterra.stockbridge.feature.counter.data.CounterProblem
 import com.teamterra.stockbridge.feature.counter.data.CounterRules
 import com.teamterra.stockbridge.feature.counter.data.ManualPayment
@@ -132,6 +145,7 @@ import com.teamterra.stockbridge.feature.counter.speech.StopReason
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
 
 /** Where the counter sends the owner for the rest of the job. */
 data class CounterNav(
@@ -292,6 +306,15 @@ private fun Header(ui: CounterUi, controls: ListenControls, nav: CounterNav, act
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).semantics { heading() }
+            )
+            InfoButton(
+                title = stringResource(R.string.counter_info_title),
+                points =
+                    listOf(
+                        stringResource(R.string.counter_guide_step1),
+                        stringResource(R.string.counter_guide_step2),
+                        stringResource(R.string.counter_guide_step3)
+                    )
             )
             IconButton(onClick = nav.openSettings) {
                 Icon(painterResource(DsR.drawable.sb_ic_settings), contentDescription = stringResource(R.string.counter_settings))
@@ -520,37 +543,189 @@ private fun OutcomeSection(ui: CounterUi, actions: CounterActions, nav: CounterN
     val s = ui.counter
     // The baskets a sale was answered from, so the PAID stamp lands on the chit the owner tapped.
     val asked = remember { mutableStateMapOf<String, List<Basket>>() }
+    val past = s.deckCards
+    if (past.isEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+            s.payment?.let { PaymentHeader(it) }
+            Heard(ui)
+            OutcomeBody(ui, s.outcome, asked, actions, nav)
+        }
+        return
+    }
+
+    val totalPages = 1 + past.size
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { totalPages })
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(s.sale?.id, s.payment?.hash, s.queued?.createdAt) {
+        if (pagerState.currentPage != 0) pagerState.animateScrollToPage(0)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
+        // Payment pill strip: shows current + previous payments at a glance; tap any pill or swipe card below.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .testTag("bill-deck-pills"),
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+        ) {
+            DeckPill(
+                label = deckPillLabel(s.payment, s.outcome),
+                outcome = s.outcome,
+                selected = pagerState.currentPage == 0,
+                onClick = { scope.launch { pagerState.animateScrollToPage(0) } },
+                modifier = Modifier.testTag("deck-pill-0")
+            )
+            past.forEachIndexed { idx, card ->
+                val page = idx + 1
+                val cardOutcome = card.outcome
+                DeckPill(
+                    label = deckPillLabel(card.payment, cardOutcome),
+                    outcome = cardOutcome,
+                    selected = pagerState.currentPage == page,
+                    onClick = { scope.launch { pagerState.animateScrollToPage(page) } },
+                    modifier = Modifier.testTag("deck-pill-$page")
+                )
+            }
+        }
+        HorizontalPager(
+            state = pagerState,
+            verticalAlignment = Alignment.Top,
+            pageSpacing = spacing.m,
+            modifier = Modifier.fillMaxWidth().testTag("bill-deck-pager")
+        ) { page ->
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+                if (page == 0) {
+                    s.payment?.let { PaymentHeader(it) }
+                    Heard(ui)
+                    OutcomeBody(ui, s.outcome, asked, actions, nav)
+                } else {
+                    val card = past[page - 1]
+                    card.payment?.let { PaymentHeader(it) }
+                    OutcomeBody(ui, card.outcome, asked, actions, nav)
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().testTag("bill-deck-indicator"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+        ) {
+            for (i in 0 until totalPages) {
+                val active = i == pagerState.currentPage
+                Box(
+                    Modifier
+                        .size(width = if (active) spacing.l else spacing.xs, height = spacing.xs)
+                        .clip(CircleShape)
+                        .background(if (active) StockbridgeTheme.colors.ink else StockbridgeTheme.colors.rule)
+                )
+            }
+            Spacer(Modifier.size(spacing.xxs))
+            Text(
+                stringResource(R.string.counter_deck_hint, pagerState.currentPage + 1, totalPages),
+                style = MaterialTheme.typography.bodySmall,
+                color = StockbridgeTheme.colors.inkSoft
+            )
+        }
+    }
+}
+
+@Composable
+private fun deckPillLabel(payment: PaymentView?, outcome: Outcome): String {
+    val amount = payment?.amountPaise?.let(::formatRupees)
+        ?: when (outcome) {
+            is Outcome.Saved -> (outcome.sale.paidPaise ?: outcome.sale.totalPaise).toLong().let(::formatRupees)
+            is Outcome.Ask -> outcome.sale.paidPaise?.toLong()?.let(::formatRupees)
+            is Outcome.Mismatch -> outcome.sale.paidPaise?.toLong()?.let(::formatRupees)
+            is Outcome.ConfirmPayment -> formatRupees(outcome.payment.amountPaise)
+            is Outcome.Queued -> outcome.sale.amountPaise?.let(::formatRupees)
+            else -> null
+        }
+    val status =
+        when (outcome) {
+            is Outcome.Saved -> stringResource(R.string.counter_deck_paid)
+            is Outcome.Ask -> stringResource(R.string.counter_deck_ask)
+            is Outcome.Mismatch -> stringResource(R.string.counter_deck_check)
+            is Outcome.WaitingForWords, is Outcome.NothingHeard -> stringResource(R.string.counter_deck_waiting)
+            is Outcome.ConfirmPayment -> stringResource(R.string.counter_deck_confirm)
+            is Outcome.Queued -> stringResource(R.string.counter_deck_queued)
+            Outcome.Listening -> stringResource(R.string.counter_deck_listening)
+            Outcome.Idle -> stringResource(R.string.counter_deck_current)
+        }
+    return if (amount != null) stringResource(R.string.counter_deck_pill_status, amount, status) else status
+}
+
+@Composable
+private fun DeckPill(label: String, outcome: Outcome, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = StockbridgeTheme.colors
+    val spacing = StockbridgeTheme.spacing
+    val (bg, fg) =
+        when (outcome) {
+            is Outcome.Saved -> colors.successContainer to colors.onSuccessContainer
+
+            is Outcome.Ask, is Outcome.WaitingForWords, is Outcome.ConfirmPayment -> colors.warningContainer to colors.onWarningContainer
+
+            is Outcome.Mismatch, is Outcome.NothingHeard ->
+                MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+
+            else -> colors.card to colors.ink
+        }
+    Surface(
+        onClick = onClick,
+        color = bg,
+        contentColor = fg,
+        shape = StockbridgeShapeTokens.chip,
+        border = BorderStroke(
+            if (selected) LedgerMargin.hairline * 2 else LedgerMargin.hairline,
+            if (selected) colors.ink else colors.rule
+        ),
+        modifier = modifier.heightIn(min = spacing.touchTarget)
+    ) {
+        Box(Modifier.padding(horizontal = spacing.m, vertical = spacing.xs), contentAlignment = Alignment.Center) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge.tabularFigures(),
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            )
+        }
+    }
+}
+
+@Composable
+private fun OutcomeBody(
+    ui: CounterUi,
+    outcome: Outcome,
+    asked: MutableMap<String, List<Basket>>,
+    actions: CounterActions,
+    nav: CounterNav
+) {
+    val spacing = StockbridgeTheme.spacing
     val enter = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val exit = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.m)) {
-        s.payment?.let { PaymentHeader(it) }
-        Heard(ui)
-        AnimatedContent(
-            targetState = s.outcome,
-            contentKey = { it::class },
-            transitionSpec = {
-                (fadeIn(enter) + slideInVertically { it / SLIDE_FRACTION }).togetherWith(fadeOut(exit))
-            },
-            label = "outcome"
-        ) { outcome ->
-            // Only the outcome is a live region, not the words being heard, so TalkBack reads each result once.
-            Column(
-                verticalArrangement = Arrangement.spacedBy(spacing.m),
-                modifier = Modifier.semantics {
-                    liveRegion = LiveRegionMode.Polite
-                }
-            ) {
-                when (outcome) {
-                    Outcome.Idle -> Idle()
-                    Outcome.Listening -> Listening(ui, actions)
-                    is Outcome.Saved -> Saved(ui, outcome.sale, asked[outcome.sale.id], actions)
-                    is Outcome.Ask -> Ask(ui, outcome.sale, outcome.question, actions) { asked[outcome.sale.id] = it }
-                    is Outcome.Mismatch -> Mismatch(ui, outcome.sale, actions, nav)
-                    is Outcome.WaitingForWords -> Waiting(outcome.payment, expired = false, actions, nav)
-                    is Outcome.NothingHeard -> Waiting(outcome.payment, expired = true, actions, nav)
-                    is Outcome.ConfirmPayment -> ConfirmPayment(outcome.payment, actions)
-                    is Outcome.Queued -> Queued(outcome.sale.amountPaise, outcome.sale.cash, actions)
-                }
+    AnimatedContent(
+        targetState = outcome,
+        contentKey = { it::class },
+        transitionSpec = {
+            (fadeIn(enter) + slideInVertically { it / SLIDE_FRACTION }).togetherWith(fadeOut(exit))
+        },
+        label = "outcome"
+    ) { target ->
+        // Only the outcome is a live region, not the words being heard, so TalkBack reads each result once.
+        Column(
+            verticalArrangement = Arrangement.spacedBy(spacing.m),
+            modifier = Modifier.semantics {
+                liveRegion = LiveRegionMode.Polite
+            }
+        ) {
+            when (target) {
+                Outcome.Idle -> Idle()
+                Outcome.Listening -> Listening(ui, actions)
+                is Outcome.Saved -> Saved(ui, target.sale, asked[target.sale.id], actions, nav)
+                is Outcome.Ask -> Ask(ui, target.sale, target.question, actions) { asked[target.sale.id] = it }
+                is Outcome.Mismatch -> Mismatch(ui, target.sale, actions, nav)
+                is Outcome.WaitingForWords -> Waiting(target.payment, expired = false, actions, nav)
+                is Outcome.NothingHeard -> Waiting(target.payment, expired = true, actions, nav)
+                is Outcome.ConfirmPayment -> ConfirmPayment(target.payment, actions)
+                is Outcome.Queued -> Queued(target.sale.amountPaise, target.sale.cash, actions)
             }
         }
     }
@@ -607,7 +782,7 @@ private fun Heard(ui: CounterUi) {
 
 @Composable
 private fun Idle() {
-    Column {
+    Column(Modifier.testTag("idle-guide")) {
         RedHand(stringResource(R.string.counter_idle))
         Text(
             stringResource(R.string.counter_idle_body),
@@ -617,22 +792,42 @@ private fun Idle() {
     }
 }
 
-/** Items heard, each animating in as the server reads it; a cash close when there is no UPI payment. */
+/** Items heard with unit price, running total, and +/-/remove controls; a cash close when there is no UPI payment. */
 @Composable
 private fun Listening(ui: CounterUi, actions: CounterActions) {
     val reducedMotion = rememberReducedMotion()
     val spacing = StockbridgeTheme.spacing
+    val colors = StockbridgeTheme.colors
     val lines = ui.counter.counter?.lines.orEmpty()
+    var minTotalPaise = 0L
+    var maxTotalPaise = 0L
+    var allSinglePrice = lines.isNotEmpty()
+    for (line in lines) {
+        val prices = line.candidates.mapNotNull(actions::priceOf).distinct()
+        if (prices.isEmpty()) {
+            allSinglePrice = false
+        } else {
+            minTotalPaise += prices.min() * line.qty
+            maxTotalPaise += prices.max() * line.qty
+            if (prices.size > 1) allSinglePrice = false
+        }
+    }
+
     if (lines.isNotEmpty()) {
-        Text(
-            stringResource(R.string.counter_items_heard),
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.semantics {
-                heading()
-            }
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-            lines.forEach { line ->
+        PaperChit(Modifier.testTag("live-bill")) {
+            Text(
+                stringResource(R.string.counter_live_bill),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() }
+            )
+            Text(
+                stringResource(R.string.counter_live_bill_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkSoft
+            )
+            Spacer(Modifier.height(spacing.s))
+            lines.forEachIndexed { idx, line ->
                 key(line.id) {
                     // Reduced motion: the line is simply there.
                     val shown = remember { MutableTransitionState(reducedMotion).apply { targetState = true } }
@@ -642,40 +837,157 @@ private fun Listening(ui: CounterUi, actions: CounterActions) {
                             fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
                                 expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec())
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            line.candidates.firstOrNull()?.let(::packPhoto)?.let {
-                                Image(painterResource(it), contentDescription = null, modifier = Modifier.size(spacing.xl))
-                                Spacer(Modifier.size(spacing.s))
-                            }
-                            val names = line.candidates.map { label(ui, it) }
-                            val text = if (names.size ==
-                                2
-                            ) {
+                        val names = line.candidates.map { label(ui, it) }
+                        val itemName =
+                            if (names.size == 2) {
                                 stringResource(R.string.counter_one_of, names[0], names[1])
                             } else {
                                 names.joinToString(" / ")
                             }
-                            Text(stringResource(R.string.counter_line, line.qty, text), style = MaterialTheme.typography.bodyLarge)
+                        val prices = line.candidates.mapNotNull(actions::priceOf).distinct().sorted()
+                        val unitText =
+                            when {
+                                prices.size == 1 -> stringResource(R.string.counter_each_price, formatRupees(prices[0]))
+                                prices.size > 1 -> prices.joinToString(" / ", transform = ::formatRupees)
+                                else -> null
+                            }
+                        val lineTotalText =
+                            when {
+                                prices.size == 1 -> formatRupees(prices[0] * line.qty)
+
+                                prices.size > 1 ->
+                                    stringResource(
+                                        R.string.counter_price_range,
+                                        formatRupees(prices.first() * line.qty),
+                                        formatRupees(prices.last() * line.qty)
+                                    )
+
+                                else -> null
+                            }
+                        Column(Modifier.fillMaxWidth().padding(vertical = spacing.xs)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                line.candidates.firstOrNull()?.let(::packPhoto)?.let {
+                                    Image(painterResource(it), contentDescription = null, modifier = Modifier.size(spacing.xl))
+                                    Spacer(Modifier.size(spacing.s))
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text(itemName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                    unitText?.let {
+                                        Text(it, style = MaterialTheme.typography.bodySmall, color = colors.inkSoft)
+                                    }
+                                }
+                                lineTotalText?.let {
+                                    Spacer(Modifier.size(spacing.s))
+                                    Text(
+                                        it,
+                                        style = MaterialTheme.typography.titleMedium.tabularFigures(),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = { actions.adjustLineQty(line.id, -1) },
+                                    modifier = Modifier.size(spacing.touchTarget).testTag("qty-minus-${line.id}")
+                                ) {
+                                    Icon(
+                                        painterResource(DsR.drawable.sb_ic_remove),
+                                        contentDescription = stringResource(R.string.counter_qty_decrease, itemName)
+                                    )
+                                }
+                                Text(
+                                    line.qty.toString(),
+                                    style = MaterialTheme.typography.titleMedium.tabularFigures(),
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = spacing.xs)
+                                )
+                                IconButton(
+                                    onClick = { actions.adjustLineQty(line.id, +1) },
+                                    modifier = Modifier.size(spacing.touchTarget).testTag("qty-plus-${line.id}")
+                                ) {
+                                    Icon(
+                                        painterResource(DsR.drawable.sb_ic_add),
+                                        contentDescription = stringResource(R.string.counter_qty_increase, itemName)
+                                    )
+                                }
+                                Spacer(Modifier.weight(1f))
+                                StockbridgeButton(
+                                    stringResource(R.string.counter_remove),
+                                    onClick = { actions.removeLine(line.id) },
+                                    kind = ButtonKind.Text,
+                                    modifier = Modifier.testTag("remove-line-${line.id}")
+                                )
+                            }
                         }
+                    }
+                    if (idx < lines.lastIndex) {
+                        HorizontalDivider(thickness = LedgerMargin.hairline, color = colors.rule)
+                    }
+                }
+            }
+            if (maxTotalPaise > 0L) {
+                HorizontalDivider(thickness = LedgerMargin.hairline, color = colors.ink)
+                Spacer(Modifier.height(spacing.s))
+                Row(
+                    Modifier.fillMaxWidth().testTag("live-total"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        stringResource(
+                            if (allSinglePrice && minTotalPaise == maxTotalPaise) {
+                                R.string.counter_live_total
+                            } else {
+                                R.string.counter_estimated_total
+                            }
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (allSinglePrice && minTotalPaise == maxTotalPaise) {
+                        AmountText(
+                            minTotalPaise,
+                            style = MaterialTheme.typography.headlineSmall.tabularFigures().copy(fontWeight = FontWeight.ExtraBold)
+                        )
+                    } else {
+                        Text(
+                            stringResource(R.string.counter_price_range, formatRupees(minTotalPaise), formatRupees(maxTotalPaise)),
+                            style = MaterialTheme.typography.titleLarge.tabularFigures(),
+                            fontWeight = FontWeight.ExtraBold
+                        )
                     }
                 }
             }
         }
     }
-    val cash = ui.counter.counter?.cashTotalPaise
+
     val offlineWords = ui.counter.words.any { it.delivery == com.teamterra.stockbridge.feature.counter.data.Delivery.NotDelivered }
-    if ((cash != null && lines.isNotEmpty()) || offlineWords) {
+    val exactCashPaise =
+        when {
+            !offlineWords && allSinglePrice && lines.isNotEmpty() -> minTotalPaise
+            !offlineWords -> ui.counter.counter?.cashTotalPaise?.toLong()
+            else -> null
+        }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(spacing.s),
+        verticalArrangement = Arrangement.spacedBy(spacing.s)
+    ) {
+        if ((exactCashPaise != null && lines.isNotEmpty()) || offlineWords) {
+            StockbridgeButton(
+                if (exactCashPaise != null) {
+                    stringResource(R.string.counter_cash, formatRupees(exactCashPaise))
+                } else {
+                    stringResource(R.string.counter_cash_unknown)
+                },
+                actions::closeCash,
+                kind = ButtonKind.Outlined,
+                confirms = true
+            )
+        }
         StockbridgeButton(
-            if (cash != null &&
-                !offlineWords
-            ) {
-                stringResource(R.string.counter_cash, formatRupees(cash.toLong()))
-            } else {
-                stringResource(R.string.counter_cash_unknown)
-            },
-            actions::closeCash,
+            stringResource(R.string.counter_clear),
+            actions::clearCounter,
             kind = ButtonKind.Outlined,
-            confirms = true
+            modifier = Modifier.testTag("clear-bill")
         )
     }
 }
@@ -819,7 +1131,8 @@ private fun HandOffCard(waiting: List<ManualPayment.Late>, nav: CounterNav, acti
 }
 
 @Composable
-private fun Saved(ui: CounterUi, sale: SaleOut, asked: List<Basket>?, actions: CounterActions) {
+private fun Saved(ui: CounterUi, sale: SaleOut, asked: List<Basket>?, actions: CounterActions, nav: CounterNav) {
+    val spacing = StockbridgeTheme.spacing
     val chosen = asked?.firstOrNull { b -> b.answerItemId != null && sale.lines.any { it.itemId == b.answerItemId } }
     if (asked != null && chosen != null) {
         BasketRow(ui, asked, chosenItem = chosen.answerItemId, paid = true) {}
@@ -836,7 +1149,18 @@ private fun Saved(ui: CounterUi, sale: SaleOut, asked: List<Basket>?, actions: C
         if (cash) RubberStamp(stringResource(R.string.counter_stamp_cash), StampTone.Yes, land = true)
     }
     Text(stringResource(R.string.counter_saved_note), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("saved"))
-    StockbridgeButton(stringResource(R.string.counter_next), actions::nextCustomer, kind = ButtonKind.Outlined)
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(spacing.s),
+        verticalArrangement = Arrangement.spacedBy(spacing.s)
+    ) {
+        StockbridgeButton(
+            stringResource(R.string.counter_edit_items),
+            { nav.openBill(sale.id) },
+            kind = ButtonKind.Tonal,
+            modifier = Modifier.testTag("edit-saved-bill")
+        )
+        StockbridgeButton(stringResource(R.string.counter_next), actions::nextCustomer, kind = ButtonKind.Outlined)
+    }
 }
 
 @Composable
@@ -857,10 +1181,20 @@ private fun Mismatch(ui: CounterUi, sale: SaleOut, actions: CounterActions, nav:
     }
     RubberStamp(stringResource(R.string.counter_stamp_check), StampTone.Refused)
     Text(stringResource(R.string.counter_mismatch_body), style = MaterialTheme.typography.bodyMedium)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.s), modifier = Modifier.testTag("mismatch")) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(spacing.s),
+        verticalArrangement = Arrangement.spacedBy(spacing.s),
+        modifier = Modifier.testTag("mismatch")
+    ) {
         // The payment is already on this bill: fix it, rather than start a second bill for the same payment.
         StockbridgeButton(stringResource(R.string.counter_fix_bill), { nav.openBill(sale.id) }, modifier = Modifier.testTag("fix-bill"))
         StockbridgeButton(stringResource(R.string.counter_switch_manual), actions::switchToManual, kind = ButtonKind.Outlined)
+        StockbridgeButton(
+            stringResource(R.string.counter_next),
+            actions::nextCustomer,
+            kind = ButtonKind.Outlined,
+            modifier = Modifier.testTag("mismatch-next")
+        )
     }
 }
 

@@ -48,12 +48,16 @@ constructor(
     /** Manual's "Say items": one phrase on the device recognizer, opened only through Manual's mic gate. */
     fun holdToTalk(): OneShotEngine = HoldToTalkEngine(context, if (hindi) "hi-IN" else "en-IN")
 
-    /** Bound to [ticket]: the login, user, server and shop the mic's consent was confirmed for. */
+    /**
+     * Bound to [ticket]: the login, user, server and shop the mic's consent was confirmed for.
+     * Always sends `"hi"` so Sarvam Saaras v4 runs `hi-IN` + `mode=codemix`, recognizing Hindi, Hinglish,
+     * and English kirana counter speech even when the app UI is in English.
+     */
     fun sarvam(ticket: AlertTicket): SpeechEngine = SarvamSpeechEngine(
         client,
         tokens,
         ticket.shopId,
-        if (hindi) "hi" else "en",
+        "hi",
         MicAudioSource(context),
         bound = { AlertTicket.of(it) == ticket }
     )

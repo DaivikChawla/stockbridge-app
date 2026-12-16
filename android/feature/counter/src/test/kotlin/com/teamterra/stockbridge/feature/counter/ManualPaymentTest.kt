@@ -26,6 +26,7 @@ import com.teamterra.stockbridge.feature.counter.data.CounterApi
 import com.teamterra.stockbridge.feature.counter.data.CounterEvent
 import com.teamterra.stockbridge.feature.counter.data.CounterRepository
 import com.teamterra.stockbridge.feature.counter.data.ManualPayment
+import com.teamterra.stockbridge.feature.counter.speech.SarvamSpeechEngine
 import com.teamterra.stockbridge.feature.counter.ui.ManualViewModel
 import com.teamterra.stockbridge.feature.counter.upi.UpiApp
 import io.ktor.client.HttpClient
@@ -235,5 +236,11 @@ class ManualPaymentTest {
         vm.shown(false)
         vm.shown(true)
         assertEquals("nobody else took it", late, vm.payment())
+    }
+
+    @Test
+    fun sarvamUsesCodemixHindiEvenWhenUiIsEnglish() {
+        val engine = engines.sarvam(ticket) as SarvamSpeechEngine
+        assertEquals("hi", engine.locale)
     }
 }

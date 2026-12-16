@@ -53,14 +53,20 @@ import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.feature.counter.R
 import com.teamterra.stockbridge.feature.counter.data.BasketLine
 
-/** The approved pack photos (design/v2/assets/packs) for the seed items that have one. */
+/** Pack photos for the seed catalogue items. */
 @DrawableRes
 fun packPhoto(itemId: String): Int? = when {
     itemId.startsWith("bournvita") -> R.drawable.pack_bournvita_500g
     itemId.startsWith("bread") -> R.drawable.pack_britannia_bread_400g
+    itemId.startsWith("colgate") -> R.drawable.pack_colgate_100g
+    itemId.startsWith("dairymilk") -> R.drawable.pack_dairy_milk_10
     itemId.startsWith("dettol") -> R.drawable.pack_dettol_soap_75g
     itemId.startsWith("goodday") -> R.drawable.pack_good_day_cashew_20
     itemId.startsWith("horlicks") -> R.drawable.pack_horlicks_500g
+    itemId.startsWith("kissan_jam") -> R.drawable.pack_kissan_jam_200g
+    itemId.startsWith("kurkure") -> R.drawable.pack_kurkure_10
+    itemId.startsWith("lays") -> R.drawable.pack_lays_10
+    itemId.startsWith("maggi") -> R.drawable.pack_maggi_70g
     itemId.startsWith("parle_g") -> R.drawable.pack_parle_g_small
     itemId.startsWith("surf") -> R.drawable.pack_surf_excel_pouch
     itemId.startsWith("tata_salt") -> R.drawable.pack_tata_salt_1kg
