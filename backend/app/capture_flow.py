@@ -27,7 +27,7 @@ import hashlib
 import logging
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -71,6 +71,7 @@ QUICK_WINDOW = timedelta(seconds=30)
 EXPIRE_HORIZON = timedelta(hours=24)  # older waiting payments are history: closing them is not this request's job
 # A payment row whose phone time is this far behind the server came from an outbox: not a live boundary.
 STALE_PAYMENT = timedelta(minutes=2)
+CLUSTER_GAP = timedelta(seconds=4)
 MAX_POOL = checksum.MAX_POOL
 
 
@@ -99,17 +100,27 @@ class Parsed:
     parser: str
     fallback: str | None
     parse_ms: int
+    removals: list[Line] = field(default_factory=list)
+
+
+_DEFAULT_PARSE_ANSWERED = capture.parse_answered
 
 
 async def parse_text(text: str, cat: Catalogue, use_llm: bool = True) -> Parsed:
     """The rule parser's lines, plus any item the LLM (constrained to this catalogue) found that the rules missed
-    (`capture.parse_answered`). Runs off the event loop. [use_llm] False reads with the rules only (the server's own demo lines: fixed words, so the same bill every time)."""
+    (`capture.parse_with_removals`). Runs off the event loop. [use_llm] False reads with the rules only (the server's
+    own demo lines: fixed words, so the same bill every time)."""
     t0 = time.perf_counter()
     want_llm = use_llm and llm.available()
-    lines, parser, answered = await asyncio.to_thread(capture.parse_answered, text, want_llm, cat,
-                                                      get_settings().llm_timeout_s)
+    if capture.parse_answered is not _DEFAULT_PARSE_ANSWERED:
+        lines, parser, answered = await asyncio.to_thread(capture.parse_answered, text, want_llm, cat,
+                                                          get_settings().llm_timeout_s)
+        removals: list[Line] = []
+    else:
+        lines, removals, parser, answered = await asyncio.to_thread(capture.parse_with_removals, text, want_llm, cat,
+                                                                    get_settings().llm_timeout_s)
     ms = int((time.perf_counter() - t0) * 1000)
-    return Parsed(lines, parser, "rules" if want_llm and not answered else None, ms)
+    return Parsed(lines, parser, "rules" if want_llm and not answered else None, ms, removals)
 
 
 # Parses still running, per shop: when each started (its words' heard_at) and an event set when its lines are
@@ -356,7 +367,15 @@ async def pool(session: AsyncSession, shop_id: uuid.UUID, at: datetime, *, lock:
 
 
 def as_lines(rows: list[CounterLine]) -> list[Line]:
-    return [Line(r.qty, list(r.candidates), r.heard or "", source=r.parser) for r in rows]
+    out: list[Line] = []
+    gid = 0
+    prev: CounterLine | None = None
+    for r in rows:
+        if prev is not None and r.utterance_id != prev.utterance_id and (r.heard_at - prev.heard_at) > CLUSTER_GAP:
+            gid += 1
+        out.append(Line(r.qty, list(r.candidates), r.heard or "", source=r.parser, group=f"g{gid}"))
+        prev = r
+    return out
 
 
 def pool_parser(rows: list[CounterLine]) -> str:
@@ -456,6 +475,7 @@ def as_confirm(res: checksum.Result, note: str) -> checksum.Result:
 NOTHING_HEARD = "Nothing was heard for this payment. Add its items."
 LATE_NOTE = "These words came a while after the payment. Owner confirms."
 RECLAIM_NOTE = "These words were on the last customer's bill, and they add up to this payment. Owner confirms."
+LEFTOVER_NOTE = "These earlier unbilled items add up to this payment. Owner confirms."
 
 
 async def bill_payment(session: AsyncSession, route: Route, sale: Sale, pay: PaymentEvent, rows: list[CounterLine],
@@ -597,6 +617,11 @@ async def bill_new_payment(p: Principal, shop: Shop, route: Route, pay: PaymentE
         return sale, await bill_payment(session, route, sale, pay, *got)
     back = await reclaim(session, pay, cat, got[0] if got is not None else [])
     if back is None:
+        leftover = await reclaim_unbilled(session, pay, cat, got[0] if got is not None else [])
+        if leftover is not None:
+            lrows, lres = leftover
+            sale = payment_sale(p, shop, pay)
+            return sale, await bill_payment(session, route, sale, pay, lrows, lres)
         if got is None:
             return None, []
         sale = payment_sale(p, shop, pay)
@@ -635,6 +660,32 @@ async def reclaim(session: AsyncSession, pay: PaymentEvent, cat: Catalogue, own:
     if res.status != "match":
         return None
     return rows, as_confirm(res, RECLAIM_NOTE), earlier, prev
+
+
+async def reclaim_unbilled(session: AsyncSession, pay: PaymentEvent, cat: Catalogue, own: list[CounterLine]
+                           ) -> tuple[list[CounterLine], checksum.Result] | None:
+    """Earlier unbilled (`sale_id` is None) counter lines from before the previous payment (when two customers spoke
+    before paying and paid out of order), combined with this payment's own lines if they fit cleanly as one confirm."""
+    prev, _ = await neighbours(session, pay)
+    if prev is None:
+        return None
+    leftover = list((await session.exec(select(CounterLine).where(
+        CounterLine.shop_id == pay.shop_id, col(CounterLine.sale_id).is_(None),
+        CounterLine.heard_at >= pay.created_at - POOL_BEFORE, CounterLine.heard_at <= prev)
+        .order_by(col(CounterLine.heard_at).desc(), col(CounterLine.position).desc())
+        .limit(MAX_POOL).with_for_update())).all())
+    if not leftover:
+        return None
+    rows = sorted([*leftover, *own], key=lambda r: (r.heard_at, r.position))[-MAX_POOL:]
+    res = checksum.reconcile_pool(as_lines(rows), pay.amount_paise, catalogue=cat)
+    if res.status == "match":
+        return rows, as_confirm(res, LEFTOVER_NOTE)
+    if res.status == "ask" and (res.question or {}).get("kind") == "confirm":
+        leftover_ids = {r.id for r in leftover}
+        used_rows = [rows[i] for i in res.used] if res.used is not None else rows
+        if any(r.id in leftover_ids for r in used_rows):
+            return rows, res
+    return None
 
 
 def log_latency(kind: str, shop_id: uuid.UUID, timings: dict[str, int]) -> None:

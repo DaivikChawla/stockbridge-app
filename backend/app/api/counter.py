@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.requests import HTTPConnection
-from sqlmodel import select
+from sqlmodel import col, select
 
 from app import capture_flow as cf
 from app.api.sales import _out
@@ -125,21 +125,46 @@ async def _add_heard(conn: HTTPConnection, p: Principal, shop: Shop, text: str, 
         seen = (await s.exec(select(CounterLine.id).where(CounterLine.shop_id == shop.id,
                                                           CounterLine.utterance_id == utterance_id))).first()
         sale = None
-        if seen is None and parsed.lines:
-            cs = await cf.open_session(s, shop, now)
-            new = [CounterLine(distributor_id=p.distributor_id, shop_id=shop.id, session_id=cs.id,
-                               utterance_id=utterance_id, position=i, qty=ln.qty, candidates=ln.candidates,
-                               heard=ln.heard or None, parser=ln.source, heard_at=now)
-                   for i, ln in enumerate(parsed.lines)]
-            for row in new:
-                s.add(row)
-            cs.last_heard_at = cs.updated_at = max(cs.last_heard_at, now)
-            s.add(cs)
+        if seen is None and (parsed.lines or parsed.removals):
+            if parsed.removals:
+                open_rows = list((await s.exec(
+                    select(CounterLine)
+                    .where(CounterLine.shop_id == shop.id, col(CounterLine.sale_id).is_(None),
+                           CounterLine.heard_at >= now - cf.POOL_BEFORE, CounterLine.heard_at <= now)
+                    .order_by(col(CounterLine.heard_at).desc(), col(CounterLine.position).desc())
+                    .with_for_update()
+                )).all())
+                for rem in parsed.removals:
+                    need = rem.qty
+                    rem_set = set(rem.candidates)
+                    for row in open_rows:
+                        if row.qty <= 0 or not (rem_set & set(row.candidates)):
+                            continue
+                        if row.qty > need:
+                            row.qty -= need
+                            s.add(row)
+                            need = 0
+                            break
+                        need -= row.qty
+                        row.qty = 0
+                        await s.delete(row)
+            new: list[CounterLine] = []
+            if parsed.lines:
+                cs = await cf.open_session(s, shop, now)
+                new = [CounterLine(distributor_id=p.distributor_id, shop_id=shop.id, session_id=cs.id,
+                                   utterance_id=utterance_id, position=i, qty=ln.qty, candidates=ln.candidates,
+                                   heard=ln.heard or None, parser=ln.source, heard_at=now)
+                       for i, ln in enumerate(parsed.lines)]
+                for row in new:
+                    s.add(row)
+                cs.last_heard_at = cs.updated_at = max(cs.last_heard_at, now)
+                s.add(cs)
             await s.flush()
             # A payment whose late window passed with nothing heard gets its flagged bill now: the counter hears
             # someone soon after, so the last payment of a busy spell is not left waiting until the next payment.
             events += await cf.close_expired(p, shop, route, cat, now)
-            more, sale = await cf.retry_waiting_payments(p, shop, route, cat, now, {r.id for r in new})
+            more, sale = await cf.retry_waiting_payments(p, shop, route, cat, now,
+                                                         {r.id for r in new} if new else None)
             events += more
         timings = {"parse_ms": parsed.parse_ms, "save_ms": _ms(t0) - parsed.parse_ms}
         if stt_ms is not None:
