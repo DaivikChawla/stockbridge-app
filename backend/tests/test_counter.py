@@ -420,7 +420,7 @@ class FakeSarvam:
     instances: list[FakeSarvam] = []
 
     def __init__(self, key, url, *, language="hi", keyterms=None, fail_on_open=False, fail_after=None):
-        self.keyterms, self.language, self.frames = keyterms or [], language, 0
+        self.keyterms, self.language, self.frames, self.pings = keyterms or [], language, 0, 0
         self.fail_on_open, self.fail_after = fail_on_open, fail_after
         self.q: asyncio.Queue = asyncio.Queue()
         FakeSarvam.instances.append(self)
@@ -444,6 +444,9 @@ class FakeSarvam:
 
     async def flush(self):
         pass
+
+    async def ping(self):
+        self.pings += 1
 
     def __aiter__(self):
         return self._it()
@@ -490,6 +493,24 @@ async def test_speech_socket_streams_to_sarvam_and_a_payment_saves_the_bill(live
         "shop_id": str(SHARMA), "amount_paise": 5000, "upi_app": "phonepe", "posted_at": now(),
         "notification_hash": uuid.uuid4().hex})
     assert r.json()["status"] == "saved"
+
+
+async def test_a_quiet_counter_keeps_the_sarvam_session_open(live, monkeypatch):
+    # The phone sends audio only while someone speaks; Sarvam ends a session after 60 s with no audio or ping.
+    from app.api import speech
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "sarvam_api_key", "test-key")
+    monkeypatch.setattr(speech, "stream_factory", FakeSarvam)
+    monkeypatch.setattr(speech, "KEEPALIVE_S", 0.2)
+    FakeSarvam.instances.clear()
+    ws = await _socket(live, SHARMA_OWNER)
+    assert (await _until(ws, "ready"))["stt"] == "sarvam"
+    await asyncio.sleep(0.7)
+    assert FakeSarvam.instances[0].pings >= 2
+    await ws.send(b"\x00\x01" * 1600)  # speech after the lull still reaches Sarvam
+    assert (await _until(ws, "transcript.final"))["text"]
+    await ws.close()
 
 
 async def test_sarvam_failure_falls_back_to_device_text_and_traces_it(live, monkeypatch):

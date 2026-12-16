@@ -246,16 +246,16 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
       <defs><marker id="a" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 z" fill="#1E2230"/></marker></defs>
       <g stroke="#1E2230" stroke-width="2.5" fill="none" marker-end="url(#a)"><path d="M402,111 L554,222"/><path d="M402,353 L554,300"/><path d="M402,608 L554,372"/><path d="M1064,222 L1174,112"/><path d="M1064,282 L1174,362"/><path d="M1064,360 L1174,630"/><path d="M810,409 L810,594"/></g>
     </svg>
-    <div class="box" id="b-shop" style="position:absolute; left:0; top:20px; width:400px"><h2>Shop app (Android)</h2><p>Counter, offers, stock, credit book (khata), consent. Speech falls back to the phone. Offline sales queue on the phone.</p></div>
+    <div class="box" id="b-shop" style="position:absolute; left:0; top:20px; width:400px"><h2>Shop app (Android)</h2><p>Counter, offers, stock, credit book (khata), consent. Speech is heard on the phone by default. Offline sales queue on the phone.</p></div>
     <div class="box" id="b-del" style="position:absolute; left:0; top:290px; width:400px"><h2>Delivery app (Android)</h2><p>Stops in order, counts, and the owner&rsquo;s confirmation. Updates sync when the phone reconnects.</p></div>
     <div class="box" id="b-web" style="position:absolute; left:0; top:530px; width:400px"><h2>Distributor dashboard (Next.js web)</h2><p>Route book, approvals, Agent log, documents, what-if, test results.</p></div>
     <div class="box" id="b-srv" style="position:absolute; left:560px; top:160px; width:500px; border-width:3px"><h2>Server (FastAPI, Python)</h2><p>One API for all three apps; a repeated request is never counted twice. Live updates over WebSocket. Voice audio stays in memory and is never stored. Runs the agent, the stock counts, the route planner (Google OR-Tools) and the UPI check.</p></div>
     <div class="box" id="b-db" style="position:absolute; left:600px; top:600px; width:420px"><h2>Postgres database</h2><p>All the data, plus a list of updates so a phone that reconnects catches up.</p></div>
-    <div class="box" id="b-sarvam" style="position:absolute; left:1180px; top:20px; width:452px"><h2>Sarvam speech to text</h2><p>Default in prototype for mixed Hindi and English counters; given the shop&rsquo;s product names. Auto-falls back to the phone&rsquo;s free recogniser.</p></div>
+    <div class="box" id="b-sarvam" style="position:absolute; left:1180px; top:20px; width:452px"><h2>Sarvam speech to text</h2><p>An option in Settings for mixed Hindi and English counters, given the shop&rsquo;s product names. The phone&rsquo;s free recogniser is the default and the fallback.</p></div>
     <div class="box" id="b-llm" style="position:absolute; left:1180px; top:290px; width:452px"><h2>AI language model (NVIDIA NIM)</h2><p>Reads the items in a sale and writes owner messages. Simple rules take over if it is slow or down.</p></div>
     <div class="box" id="b-push" style="position:absolute; left:1180px; top:560px; width:452px"><h2>Push, Tally, WhatsApp</h2><p>Phone alerts via Firebase. Tally (accounting) and WhatsApp are Simulated in this prototype, and tagged so.</p></div>
   </div>
-  <p class="src">One API contract with generated Android and web clients. Each delivery route is planned on its own. On 16 Dec, 604 backend tests passed on disposable Postgres. Earlier runs passed 7 of 7 failure drills (8 Dec) and 26 of 26 browser tests (11 Dec). Hosting uses Azure App Service, Postgres on Supabase (Mumbai) and Vercel.</p>
+  <p class="src">One API contract with generated Android and web clients. Each delivery route is planned on its own. On 16 Dec, 607 backend tests passed on disposable Postgres. Earlier runs passed 7 of 7 failure drills (8 Dec) and 26 of 26 browser tests (11 Dec). Hosting uses Azure App Service, Postgres on Supabase (Mumbai) and Vercel.</p>
 </section>
 
 <!-- 8 · Innovation -->

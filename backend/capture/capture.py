@@ -298,7 +298,18 @@ def _rule_parse(transcript: str, catalogue: Catalogue) -> tuple[list[Line], dict
             gap = sum(1 for t in toks[max(last_end, 0):i] if t != SEP)
             if lines and gap <= _CANCEL_GAP:
                 gone = lines.pop()
-                popped.append(gone)
+                # "ek colgate aur dairy milk, colgate cancel": the name is said again to take back the earlier
+                # mention in this utterance, so that mention goes too (only the count said, if one was).
+                earlier = next((ln for ln in reversed(lines)
+                                if not set(ln.named or ln.candidates).isdisjoint(gone.candidates)), None)
+                if earlier is not None:
+                    take = gone.qty if gone.qty_said else earlier.qty
+                    if earlier.qty > take:
+                        earlier.qty -= take
+                    else:
+                        del lines[next(k for k, ln in enumerate(lines) if ln is earlier)]
+                else:
+                    popped.append(gone)
                 for c in gone.candidates:
                     cancelled.setdefault(c, set()).update(tokens(gone.heard))
                 pending, price = None, None
@@ -630,7 +641,8 @@ def parse_with_removals(transcript: str, use_llm: bool = True, catalogue: Catalo
         if m.qty != 1 and m.qty not in counts:
             m.qty = 1
         lines.append(m)
-    ruled_or_removed = set().union(*(ln.candidates for ln in [*lines, *removals]))
+    # An item the rules already took back inside this utterance is not a removal from earlier lines too.
+    ruled_or_removed = set().union(*(ln.candidates for ln in [*lines, *removals]), cancelled)
     for rm in got_removed:
         if not ruled_or_removed.isdisjoint(rm.candidates):
             continue

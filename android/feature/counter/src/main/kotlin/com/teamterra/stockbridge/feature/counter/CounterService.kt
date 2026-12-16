@@ -181,11 +181,8 @@ class CounterService : Service() {
                         }
                     }
                 }
-                combine(consents.state, store.prefs, repository.state) { c, p, s ->
-                    gateEnd(s.shopId, c, p.counterMode, hasMic(), paused = mic.phase == MicGate.Phase.Paused)
-                }
-                    .distinctUntilChanged()
-                    .collect { why -> if (why != null) end(why) }
+                // A new speech engine in Settings restarts listening on it. Launched before the gate collector below,
+                // which never returns: placed after it, this switch never ran.
                 launch {
                     store.prefs.map { it.speechEngine }.distinctUntilChanged().drop(1).collect {
                         if (mic.phase == MicGate.Phase.Open && !repository.stoppedByOwner.value) {
@@ -193,6 +190,11 @@ class CounterService : Service() {
                         }
                     }
                 }
+                combine(consents.state, store.prefs, repository.state) { c, p, s ->
+                    gateEnd(s.shopId, c, p.counterMode, hasMic(), paused = mic.phase == MicGate.Phase.Paused)
+                }
+                    .distinctUntilChanged()
+                    .collect { why -> if (why != null) end(why) }
             }
     }
 

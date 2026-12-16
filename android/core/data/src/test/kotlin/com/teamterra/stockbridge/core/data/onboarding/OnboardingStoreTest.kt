@@ -14,13 +14,15 @@ class OnboardingStoreTest {
     val files = TemporaryFolder()
 
     @Test
-    fun sarvamIsTheDefaultAndExistingDevicePreferencesAreKept() = runTest {
+    fun thePhonesOwnRecognizerIsTheDefaultAndAStoredSarvamPickIsKept() = runTest {
         val path = files.root.resolve("onboarding.preferences_pb")
         val data = PreferenceDataStoreFactory.create(scope = backgroundScope) { path }
         val store = DataStoreOnboardingStore(data)
 
+        assertEquals(SpeechEngineChoice.Device, store.current().speechEngine)
+        data.edit { it[stringPreferencesKey("speech_engine")] = "Sarvam" }
         assertEquals(SpeechEngineChoice.Sarvam, store.current().speechEngine)
-        data.edit { it[stringPreferencesKey("speech_engine")] = "device" }
+        data.edit { it[stringPreferencesKey("speech_engine")] = "something-old" }
         assertEquals(SpeechEngineChoice.Device, store.current().speechEngine)
         store.setSpeechEngine(SpeechEngineChoice.Sarvam)
         assertEquals(SpeechEngineChoice.Sarvam, store.current().speechEngine)

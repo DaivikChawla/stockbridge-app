@@ -16,6 +16,29 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-16 21:45 · p55 Final polish: Auto counter fixes and phone speech default · Claude Code (thread)
+
+**Branch / PR:** `p55-final-polish`, based on `e1865df` (main after #116). Not merged; merging waits for Daivik.
+
+**Done:**
+- **Phone speech is the default again (Daivik's call, 16 Dec):** `OnboardingStore.kt` and `ShopSettings.kt` default to `SpeechEngineChoice.Device`. Only an owner's pick in Settings is stored, so new installs and older installs where nobody picked start on the phone's own recognizer; an explicit Sarvam pick is kept. README, CHECKLIST fields 4 and 5, deck slide 7 text and ADR-005 say so.
+- **Sarvam session dropped after a quiet minute:** Sarvam closes a realtime session after 60 s with no audio, and the phone sends only speech frames, so the first lull ended the socket and the phone fell back to its own recognizer for the rest of the session. `app/api/speech.py` now pings Sarvam after 20 s without audio (`speech/sarvam.py` `ping()`); test `test_a_quiet_counter_keeps_the_sarvam_session_open`. The ping message shape follows Sarvam's realtime docs; check it once with the real key.
+- **Settings engine switch never fired:** in `CounterService.watchGates()` the hot-switch collector sat after a `collect` that never returns. Moved it before.
+- **Cancel by naming an item again in one utterance:** "ek colgate aur dairy milk, colgate cancel" kept Colgate and removed Dairy Milk. `_rule_parse` now takes back the earlier mention of the named item (only the count said, if any), and the model's removal of an item already cancelled in that utterance no longer also removes it from earlier lines. Evals (`--no-llm --offline`) unchanged: 216/224, 46, 0.
+- CHECKLIST field 4: no backticks in pasted answers.
+
+- **F02 counter clip (16 Dec take):** cut from 1:33 to 45.5 s with ffmpeg (key moments at normal speed with sound, waits sped up and silent, audio denoised, payer's name masked on both UPI banners). Cut table in `video/FOOTAGE.md`. `F02_TRIM.b2` stays 0; `counterSoundFull` tightened to the spoken lines; Remotion's own Paid stamp now shows only over the stills, because the recording has the app's stamp. The cut file is not in git (team drive and the thread's attachment).
+- Deck PDF rebuilt (slide 7: phone speech default, 607 tests); README test count 607. The PPTX was not rebuilt (needs `pptxgenjs`).
+- `scripts/presubmit-check.sh`: one laptop check of main, the Azure API (ready, sign-in, 18 catalogue items, optional demo reset), the Azure image tag and keys, the dashboard, a history secret scan, the APK signers and contents, the public repo and the YouTube link.
+
+**Not done / next step:** rebuild the deck PDF and PPTX once `<YOUTUBE_URL>` is pasted. Rebuild both APKs with the original demo signing setup and re-upload to Drive so judges get the phone-speech default. Redeploy Azure (it still served 44 SKUs in p54) so the Sarvam keepalive and parser fix are live.
+
+**Decisions:** ADR-005 update (phone recognizer is the default; Sarvam an option).
+
+**Gates:** backend 607 passed on local Postgres 16, Ruff, `gen-api-clients --check` ✓ · web lint/typecheck/64 tests/build ✓ · video test ✓ · Android not built here (no SDK): CI on this PR.
+
+**Blockers / questions for Daivik:** merge the PR; the APK rebuild needs the original signing key.
+
 ## 2026-12-16 16:56 · p54 Demo readiness · Parv Dua
 
 **Branch:** `p54-demo-readiness`, based on `16b27f1`.

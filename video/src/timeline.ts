@@ -82,9 +82,12 @@ export type Cut = {
 
 // F02 is one continuous S24 screen recording of the staged sale, with the microphone on; the UPI
 // notification shade is pulled down inside the same take (FOOTAGE.md). One knob: the second of
-// F02 that plays at 0:20. Set it when the file arrives.
+// F02 that plays at 0:20. F02.mp4 is the 16 Dec take, already cut to 45.5 s (FOOTAGE.md), so it
+// starts at 0: the first customer speaks at 0:28.5, the UPI banner shows 0:36 to 0:41, the ₹50 bill
+// is Paid at 0:43.5, the second customer speaks at 0:47.5, the two baskets show at 0:54 and the
+// owner's tap lands at 0:57, Paid by 0:58.7.
 export const F02_TRIM = {
-  b2: 0, // plays at 0:20: the customer speaks at 0:28, the shade is down 0:36 to 0:41, "Saved" by 0:41
+  b2: 0,
 };
 
 // Every use of every clip. Trims skip each recording's blank or loading frames and line the
@@ -214,8 +217,8 @@ export const cuts = {
 
 // F02 sound (the S24 mic): full while the customer speaks, low under the narration.
 export const counterSoundFull: Array<[number, number]> = [
-  [28, 35], // "Three Parle-G and one Surf, please."
-  [47, 52], // "One Surf and one Good Day, please."
+  [28, 32], // "Three Parle-G and one Surf, please." (spoken 28.5 to 30.5)
+  [47, 51], // "One Surf and one Good Day, please." (spoken 47.5 to 49.5)
 ];
 
 export type CaptionKind = "voice" | "customer";

@@ -65,7 +65,7 @@ flowchart LR
 ```
 
 **1. Capture (shop app).**
-- A basic Android phone at the counter (Android 10 or newer) hears the order ("bhaiya teen Parle-G ek Surf dena") once the owner turns listening on, with consent; or the owner says or taps the items. Sarvam streaming speech to text (`Saaras v4`, Hindi-English codemix, given the shop's product names) is enabled by default in the prototype, with automatic fallback to the phone's free built-in speech recogniser (and live hot-switch in Settings). The live bill card shows each heard item's price, running total, and quick `+`/`-`/`Remove` controls; a swipeable payment deck keeps recent bills reachable when multiple payments arrive back to back. The UPI amount arrives at the same moment.
+- A basic Android phone at the counter (Android 10 or newer) hears the order ("bhaiya teen Parle-G ek Surf dena") once the owner turns listening on, with consent; or the owner says or taps the items. It listens with the phone's own free speech recogniser by default; Sarvam streaming speech to text (`Saaras v4`, Hindi-English codemix, given the shop's product names) is an option in Settings that switches live, and falls back to the phone's recogniser on its own if Sarvam can't be reached. The live bill card shows each heard item's price, running total, and quick `+`/`-`/`Remove` controls; a swipeable payment deck keeps recent bills reachable when multiple payments arrive back to back. The UPI amount arrives at the same moment.
 - An LLM on NVIDIA NIM (the model set by `STOCKBRIDGE_MODEL`) turns the speech into catalogue items. If no key is set, or the call fails, a rule parser takes over.
 - **The amount is a checksum.** The agent lists every pack-size combination that fits what it heard:
   - exactly one adds up to the amount paid: the bill is saved;
@@ -114,7 +114,7 @@ Every step goes into a trace you can read in the dashboard (the Agent log).
 
 ```mermaid
 flowchart LR
-  SHOP["Shop app (Android)<br/>counter, offers, stock, khata, consent<br/>Sarvam codemix STT + free phone fallback<br/>Room cache + outbox"] -- "REST + Idempotency-Key" --> API
+  SHOP["Shop app (Android)<br/>counter, offers, stock, khata, consent<br/>free phone speech recogniser + Sarvam option<br/>Room cache + outbox"] -- "REST + Idempotency-Key" --> API
   DEL["Delivery app (Android)<br/>route, counts, owner tap<br/>Room cache + outbox"] -- "REST + Idempotency-Key" --> API
   WEB["Distributor dashboard<br/>Next.js"] -- "REST" --> API
   API["FastAPI, one process<br/>REST /v1 · WebSocket hub with SSE fallback<br/>speech proxy (audio in memory only)<br/>agent worker · twin · CP-SAT planner · checksum"]
@@ -210,7 +210,7 @@ don't answer 5%. Demand shifts suddenly on day 30. These are simulation results,
 
 ### Tests
 
-`pytest` passed 604 tests on 16 Dec using disposable Postgres. The database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
+`pytest` passed 607 tests on 16 Dec using disposable Postgres. The database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
 streams, push, idempotency, the demo story beat by beat) need a
 disposable Postgres in `TEST_DATABASE_URL` and are skipped without one (see [`backend/README.md`](backend/README.md)).
 Seven failure drills (`scripts/run-drills.sh`, [`docs/FAILURE_DRILLS.md`](docs/FAILURE_DRILLS.md); 8 Dec) and 26 Playwright specs on the production web build (11 Dec) also pass.

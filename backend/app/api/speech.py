@@ -44,6 +44,9 @@ router = APIRouter(tags=["speech"])
 
 CLOSE = {401: 4401, 403: 4403, 404: 4404}
 RECHECK_S = 10.0  # while audio flows, consent and access are re-checked this often
+# The phone sends audio only while someone speaks, and Sarvam ends a session after 60 s with no audio. Without a ping
+# in a quiet spell, the first lull at the counter dropped every shop to the phone's recogniser for good.
+KEEPALIVE_S = 20.0
 # Tests replace this with a fake that speaks Sarvam's protocol.
 stream_factory: Any = SarvamStream
 
@@ -127,7 +130,9 @@ async def ws_speech(ws: WebSocket, shop_id: uuid.UUID) -> None:
     stream: SarvamStream | None = None  # the live stream; None once it has failed (then: device path)
     opened: SarvamStream | None = None
     reader: asyncio.Task[None] | None = None
+    keeper: asyncio.Task[None] | None = None
     last_audio = [0.0]
+    last_up = [time.monotonic()]  # the last audio or ping sent to Sarvam
     checked = time.monotonic()
     if settings.sarvam_api_key:
         try:
@@ -158,7 +163,21 @@ async def ws_speech(ws: WebSocket, shop_id: uuid.UUID) -> None:
                     stream = None
                     await fallback("stream_error")
 
+            async def keepalive() -> None:
+                while True:
+                    await asyncio.sleep(KEEPALIVE_S / 4)
+                    live = stream
+                    if live is None:
+                        return
+                    if time.monotonic() - last_up[0] >= KEEPALIVE_S:
+                        last_up[0] = time.monotonic()
+                        try:
+                            await live.ping()
+                        except Exception:
+                            return  # a broken stream: the reader reports it
+
             reader = asyncio.create_task(read())
+            keeper = asyncio.create_task(keepalive())
     else:
         await send({"type": "ready", "stt": "device"})
 
@@ -174,6 +193,7 @@ async def ws_speech(ws: WebSocket, shop_id: uuid.UUID) -> None:
                         return
                 if stream is not None:
                     last_audio[0] = time.perf_counter()
+                    last_up[0] = time.monotonic()
                     try:
                         await stream.send(msg["bytes"])  # forwarded and dropped: never kept
                     except Exception:
@@ -196,6 +216,8 @@ async def ws_speech(ws: WebSocket, shop_id: uuid.UUID) -> None:
     except WebSocketDisconnect:
         pass
     finally:
+        if keeper is not None:
+            keeper.cancel()
         if reader is not None:
             reader.cancel()
             with contextlib.suppress(BaseException):

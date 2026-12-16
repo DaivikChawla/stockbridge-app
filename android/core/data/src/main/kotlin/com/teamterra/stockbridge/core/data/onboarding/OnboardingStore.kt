@@ -14,7 +14,10 @@ import kotlinx.coroutines.flow.map
 /** How the counter starts: listening (Auto) or by hand (Manual). Auto needs the owner's microphone consent. */
 enum class CounterMode { Auto, Manual }
 
-/** Which engine hears the counter in Auto mode: the phone's own recognizer or Sarvam. */
+/**
+ * Which engine hears the counter in Auto mode: the phone's own recognizer (the default) or Sarvam, which the owner
+ * can pick in Settings. Only that pick is stored, so a phone where nobody picked starts on the phone's own.
+ */
 enum class SpeechEngineChoice { Device, Sarvam }
 
 data class OnboardingPrefs(
@@ -24,7 +27,7 @@ data class OnboardingPrefs(
     /** "user:shop" where the owner checked what a helper recorded for them. */
     val reviewed: Set<String> = emptySet(),
     val counterMode: CounterMode = CounterMode.Manual,
-    val speechEngine: SpeechEngineChoice = SpeechEngineChoice.Sarvam
+    val speechEngine: SpeechEngineChoice = SpeechEngineChoice.Device
 ) {
     fun declined(userId: String, shopId: String, kind: ConsentKind) = key(userId, shopId, kind) in declined
 
@@ -59,7 +62,7 @@ class DataStoreOnboardingStore(private val dataStore: DataStore<Preferences>) : 
             reviewed = p[REVIEWED].orEmpty(),
             counterMode = p[COUNTER_MODE]?.let { runCatching { CounterMode.valueOf(it) }.getOrNull() } ?: CounterMode.Manual,
             speechEngine = SpeechEngineChoice.entries.firstOrNull { it.name.equals(p[SPEECH_ENGINE], ignoreCase = true) }
-                ?: SpeechEngineChoice.Sarvam
+                ?: SpeechEngineChoice.Device
         )
     }
 
