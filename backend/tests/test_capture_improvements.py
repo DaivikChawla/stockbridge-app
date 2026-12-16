@@ -135,6 +135,32 @@ class CaptureImprovementsTest(unittest.TestCase):
         self.assertEqual([(tuple(ln.candidates), ln.qty) for ln in lines], [(("maggi_14", "maggi_56"), 2)])
         self.assertEqual(removals, [])
 
+    def test_naming_an_earlier_item_again_to_cancel_it_takes_it_back(self) -> None:
+        def got(text: str) -> tuple[list[tuple[tuple[str, ...], int]], list[Line]]:
+            lines, removals, _, _ = capture.parse_with_removals(text, use_llm=False, catalogue=CAT)
+            return [(tuple(ln.candidates), ln.qty) for ln in lines], removals
+
+        self.assertEqual(got("ek colgate aur dairy milk, colgate cancel"), ([(("dairymilk_10",), 1)], []))
+        self.assertEqual(got("ek lays, ek kurkure, kurkure hatao"), ([(("lays_10",), 1)], []))
+        # Only the count said goes: "two Maggi, one Maggi cancel" leaves one.
+        self.assertEqual(got("do maggi, ek maggi cancel"), ([(("maggi_14", "maggi_56"), 1)], []))
+        # Taken back in the same breath: nothing to bill, and nothing to take off earlier customers' lines.
+        self.assertEqual(got("ek colgate, colgate cancel"), ([], []))
+
+    def test_model_removal_of_an_item_cancelled_in_this_utterance_is_not_a_cross_removal(self) -> None:
+        original = capture._llm_parse_ops
+        try:
+            capture._llm_parse_ops = lambda *a, **k: (
+                [Line(1, ["dairymilk_10"], "dairy milk", source="llm")],
+                [Line(1, ["colgate_100"], "colgate", source="llm")],
+            )
+            lines, removals, _, _ = capture.parse_with_removals(
+                "ek colgate aur dairy milk, colgate cancel", catalogue=CAT)
+        finally:
+            capture._llm_parse_ops = original
+        self.assertEqual([(tuple(ln.candidates), ln.qty) for ln in lines], [(("dairymilk_10",), 1)])
+        self.assertEqual(removals, [])
+
     @unittest.skipIf(importlib.util.find_spec("sqlmodel") is None, "sqlmodel not installed in standalone python")
     def test_as_lines_assigns_pause_clusters(self) -> None:
         from app.capture_flow import as_lines
