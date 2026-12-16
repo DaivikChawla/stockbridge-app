@@ -42,6 +42,7 @@ import com.teamterra.stockbridge.core.designsystem.component.ledgerPaper
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.ui.ConnectionStatus
+import com.teamterra.stockbridge.core.ui.InfoButton
 import com.teamterra.stockbridge.feature.route.R
 import com.teamterra.stockbridge.feature.route.data.RouteDay
 import com.teamterra.stockbridge.feature.route.data.RouteLoad
@@ -137,6 +138,15 @@ private fun Header(day: RouteDay?, menu: @Composable () -> Unit) {
                 )
             }
         }
+        InfoButton(
+            title = stringResource(R.string.rt_info_title),
+            points =
+                listOf(
+                    stringResource(R.string.rt_info_1),
+                    stringResource(R.string.rt_info_2),
+                    stringResource(R.string.rt_info_3)
+                )
+        )
         menu()
     }
 }

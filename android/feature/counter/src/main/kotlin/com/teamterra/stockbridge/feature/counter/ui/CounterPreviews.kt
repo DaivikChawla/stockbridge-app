@@ -5,6 +5,8 @@ import com.teamterra.stockbridge.core.data.onboarding.CounterMode
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgePreviews
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.model.api.CatalogueItemOut
+import com.teamterra.stockbridge.core.model.api.CounterLineOut
+import com.teamterra.stockbridge.core.model.api.CounterOut
 import com.teamterra.stockbridge.core.model.api.DemoLineOut
 import com.teamterra.stockbridge.core.model.api.PaymentOut
 import com.teamterra.stockbridge.core.model.api.SaleLineOut
@@ -162,6 +164,23 @@ private fun CounterMismatchPreview() {
 @Composable
 private fun CounterIdlePreview() {
     PreviewCounter(CounterState(shopId = "shop"), demo = true)
+}
+
+/** An ongoing Auto bill while the owner is listening, with Clear bill and Paid in cash actions. */
+@StockbridgePreviews
+@Composable
+private fun CounterListeningPreview() {
+    val openCounter =
+        CounterOut(
+            sessionId = "cs-1",
+            status = "open",
+            lines = listOf(
+                CounterLineOut("l-1", 1, listOf("bournvita_500"), "One Bournvita", "llm", "2026-12-05T10:15:30Z"),
+                CounterLineOut("l-2", 1, listOf("tata_salt_1kg"), "one Tata salt", "rules", "2026-12-05T10:15:32Z")
+            ),
+            cashTotalPaise = 27300
+        )
+    PreviewCounter(previewState(CounterEvent.CounterLoaded(openCounter)))
 }
 
 /** A payment alert came while the server couldn't confirm consent: dropped unread, the owner adds the bill in Manual. */

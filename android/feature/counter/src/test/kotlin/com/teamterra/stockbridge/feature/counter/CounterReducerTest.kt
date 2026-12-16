@@ -1,5 +1,7 @@
 package com.teamterra.stockbridge.feature.counter
 
+import com.teamterra.stockbridge.core.model.api.CounterLineOut
+import com.teamterra.stockbridge.core.model.api.CounterOut
 import com.teamterra.stockbridge.feature.counter.Samples.counter
 import com.teamterra.stockbridge.feature.counter.Samples.heard
 import com.teamterra.stockbridge.feature.counter.Samples.payment
@@ -363,5 +365,85 @@ class CounterReducerTest {
         s = reduce(s, CounterEvent.SimulatedSale("sim-1", view(), sale("saved", lines = Samples.savedLines)))
         assertEquals("one Bournvita", s.queued?.words)
         assertNull(s.simulation)
+    }
+
+    @Test
+    fun clearBillEmptiesHeardWordsAndLinesAndSurvivesStaleCounterReads() {
+        var s =
+            fold(
+                words("one Bournvita", "u1"),
+                CounterEvent.Partial("tata"),
+                CounterEvent.HeardApplied("u1", heard(counter("bournvita_500").copy(cashTotalPaise = 24500))),
+                asked("phonepe-a")
+            )
+        s = reduce(s, CounterEvent.Cleared)
+        assertTrue(s.words.isEmpty())
+        assertNull(s.partial)
+        assertTrue(s.counter?.lines.orEmpty().isEmpty())
+        assertNull(s.counter?.cashTotalPaise)
+        assertEquals(Outcome.Idle, s.copy(toConfirm = emptyList()).outcome)
+        assertEquals(listOf("phonepe-a"), s.toConfirm.map { it.hash })
+        // Stale poll returning the cleared line keeps it hidden.
+        s = reduce(s, CounterEvent.CounterLoaded(counter("bournvita_500").copy(cashTotalPaise = 24500)))
+        assertTrue(s.counter?.lines.orEmpty().isEmpty())
+        assertNull(s.counter?.cashTotalPaise)
+        // A new line spoken later appears normally.
+        val next = CounterOut(
+            "cs-1",
+            "open",
+            listOf(CounterLineOut("line-new", 1, listOf("tata_salt_1kg"), null, "rules", "2026-12-05T10:17:00Z")),
+            cashTotalPaise = 2800
+        )
+        s = reduce(s, CounterEvent.CounterLoaded(next))
+        assertEquals(listOf("line-new"), s.counter?.lines?.map { it.id })
+        assertEquals(2800, s.counter?.cashTotalPaise)
+    }
+
+    @Test
+    fun aFailedCashCloseNeverRestoresClearedLines() {
+        val open = counter("bournvita_500").copy(cashTotalPaise = 24500)
+        var s = fold(CounterEvent.CounterLoaded(open), CounterEvent.BasketClaimed(setOf("line-0")), CounterEvent.Cleared)
+        s = reduce(s, CounterEvent.BasketReleased(setOf("line-0")))
+        s = reduce(s, CounterEvent.CounterLoaded(open))
+        assertTrue(s.counter?.lines.orEmpty().isEmpty())
+    }
+
+    @Test
+    fun secondPaymentArchivesFirstIntoSwipeDeckEvenWhenAsking() {
+        val sale1 = sale("needs_answer", Samples.packQuestion, id = "sale-1")
+        val sale2 = sale("saved", id = "sale-2", paid = 2800, lines = Samples.savedLines.take(1))
+        var s =
+            fold(
+                CounterEvent.PaymentPosted(view(hash = "hash-1", at = 100L), payment("needs_answer", sale1, id = "pay-1")),
+                CounterEvent.PaymentPosted(
+                    view(hash = "hash-2", at = 200L).copy(amountPaise = 2800),
+                    payment("saved", sale2, id = "pay-2").copy(amountPaise = 2800)
+                )
+            )
+        assertEquals("sale-2", s.sale?.id)
+        assertEquals(1, s.deckCards.size)
+        assertEquals("sale-1", s.deckCards.single().sale?.id)
+        assertTrue(s.deckCards.single().outcome is Outcome.Ask)
+        // Updating the earlier bill updates it inside the swipe deck.
+        val resolved1 = sale("saved", id = "sale-1", lines = Samples.savedLines)
+        s = reduce(s, CounterEvent.SaleChanged(resolved1))
+        assertTrue(s.deckCards.single().outcome is Outcome.Saved)
+    }
+
+    @Test
+    fun liveLineQtyAdjustAndRemoveUpdateCounterAndHideZeroLines() {
+        val open = counter("bournvita_500", "tata_salt_1kg").copy(cashTotalPaise = 27300)
+        var s = fold(CounterEvent.CounterLoaded(open), CounterEvent.LineQtyChanged("line-1", +1))
+        assertEquals(2, s.counter?.lines?.first { it.id == "line-1" }?.qty)
+        // Stale server load preserves the edited qty.
+        s = reduce(s, CounterEvent.CounterLoaded(open))
+        assertEquals(2, s.counter?.lines?.first { it.id == "line-1" }?.qty)
+        // Decreasing back to 1 then 0 hides the line.
+        s = reduce(s, CounterEvent.LineQtyChanged("line-1", -1))
+        s = reduce(s, CounterEvent.LineQtyChanged("line-1", -1))
+        assertEquals(listOf("line-0"), s.counter?.lines?.map { it.id })
+        // Direct remove hides remaining line cleanly.
+        s = reduce(s, CounterEvent.LineRemoved("line-0"))
+        assertTrue(s.counter?.lines.orEmpty().isEmpty())
     }
 }

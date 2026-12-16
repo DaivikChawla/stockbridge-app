@@ -44,14 +44,14 @@ class DeviceSpeechEngine(
             } else {
                 SpeechRecognizer.createSpeechRecognizer(context)
             }
-        val intent =
-            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            }
+        fun newIntent(offline: Boolean) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            if (offline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+        var intent = newIntent(offline = onDevice)
         val handler = Handler(Looper.getMainLooper())
         var failures = 0
         // Every start goes through the guard: a refusal stops capture instead of listening again.
@@ -114,6 +114,7 @@ class DeviceSpeechEngine(
                                 }
                                 recognizer.destroy()
                                 usingOnDevice = false
+                                intent = newIntent(offline = false)
                                 recognizer = SpeechRecognizer.createSpeechRecognizer(context)
                                 recognizer.setRecognitionListener(listener)
                                 trySend(SpeechEvent.Ready(EngineLabel.PhoneService))

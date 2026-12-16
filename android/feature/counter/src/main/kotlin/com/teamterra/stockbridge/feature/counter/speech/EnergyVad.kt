@@ -16,7 +16,7 @@ class EnergyVad(
     private val preRollFrames: Int = 10,
     private val startFrames: Int = 3,
     private val hangFrames: Int = 30,
-    private val minThreshold: Double = 400.0,
+    private val minThreshold: Double = 220.0,
     private val ratio: Double = 3.0
 ) {
     private var floor = minThreshold / ratio

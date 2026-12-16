@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.AmountText
@@ -62,6 +63,7 @@ import com.teamterra.stockbridge.core.designsystem.component.AnswerChips
 import com.teamterra.stockbridge.core.designsystem.component.ButtonKind
 import com.teamterra.stockbridge.core.designsystem.component.EmptyState
 import com.teamterra.stockbridge.core.designsystem.component.ErrorState
+import com.teamterra.stockbridge.core.designsystem.component.LedgerMargin
 import com.teamterra.stockbridge.core.designsystem.component.LoadingState
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.RedHand
@@ -76,6 +78,7 @@ import com.teamterra.stockbridge.core.designsystem.component.paperFieldColors
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.animatedSelectionShape
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
+import com.teamterra.stockbridge.core.ui.InfoButton
 import com.teamterra.stockbridge.core.ui.SbTopBar
 import com.teamterra.stockbridge.feature.books.R
 import com.teamterra.stockbridge.feature.books.dateLabel
@@ -102,6 +105,10 @@ interface KhataActions {
 fun KhataRoute(onBack: () -> Unit, openCustomer: (String) -> Unit) {
     val vm: KhataViewModel = hiltViewModel()
     val ui by vm.ui.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        vm.refresh()
+        onPauseOrDispose {}
+    }
     val actions =
         remember(vm) {
             object : KhataActions {
@@ -133,7 +140,19 @@ fun KhataScreen(ui: KhataUi, actions: KhataActions, onBack: () -> Unit, openCust
     // A saved or queued entry closes the sheet; a failure keeps it open to try again.
     LaunchedEffect(ui.save) { if (ui.save == SaveState.Saved || ui.save == SaveState.Queued) adding = false }
     Scaffold(
-        topBar = { SbTopBar(stringResource(R.string.books_khata_title), onBack = onBack) },
+        topBar = {
+            SbTopBar(stringResource(R.string.books_khata_title), onBack = onBack) {
+                InfoButton(
+                    title = stringResource(R.string.books_khata_info_title),
+                    points =
+                        listOf(
+                            stringResource(R.string.books_khata_info_1),
+                            stringResource(R.string.books_khata_info_2),
+                            stringResource(R.string.books_khata_info_3)
+                        )
+                )
+            }
+        },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (ui.load == KhataLoad.Ready) {
@@ -147,14 +166,15 @@ fun KhataScreen(ui: KhataUi, actions: KhataActions, onBack: () -> Unit, openCust
     ) { padding ->
         val list = rememberLazyListState()
         Column(Modifier.padding(padding).fillMaxSize().ledgerPaper(list)) {
+            val statePad = Modifier.padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.l, bottom = spacing.l)
             when (ui.load) {
-                KhataLoad.Loading -> LoadingState(Modifier.padding(spacing.gutter))
+                KhataLoad.Loading -> LoadingState(statePad)
 
                 KhataLoad.Failed ->
                     ErrorState(
                         stringResource(R.string.books_couldnt_load),
                         stringResource(R.string.books_couldnt_load_body),
-                        Modifier.padding(spacing.gutter),
+                        statePad,
                         onRetry = actions::retry
                     )
 
@@ -162,7 +182,7 @@ fun KhataScreen(ui: KhataUi, actions: KhataActions, onBack: () -> Unit, openCust
                     EmptyState(
                         stringResource(R.string.books_khata_title),
                         stringResource(R.string.books_khata_not_ours),
-                        Modifier.padding(spacing.gutter)
+                        statePad
                     )
 
                 KhataLoad.Ready -> KhataList(ui, openCustomer, list)
@@ -188,13 +208,19 @@ private fun KhataList(ui: KhataUi, openCustomer: (String) -> Unit, list: LazyLis
         EmptyState(
             stringResource(R.string.books_khata_empty_title),
             stringResource(R.string.books_khata_empty_body),
-            Modifier.padding(spacing.gutter)
+            Modifier.padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.l, bottom = spacing.l)
         )
         return
     }
     LazyColumn(
         state = list,
-        contentPadding = PaddingValues(start = spacing.xxl, end = spacing.gutter, top = spacing.l, bottom = spacing.xxxl + spacing.xxxl),
+        contentPadding = PaddingValues(
+            start = LedgerMargin.contentStart,
+            end = spacing.gutter,
+            top = spacing.l,
+            bottom =
+                spacing.xxxl + spacing.xxxl
+        ),
         verticalArrangement = Arrangement.spacedBy(spacing.xs)
     ) {
         item {
@@ -459,6 +485,10 @@ interface CustomerActions {
 fun KhataCustomerRoute(onBack: () -> Unit) {
     val vm: KhataCustomerViewModel = hiltViewModel()
     val ui by vm.ui.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        vm.refresh()
+        onPauseOrDispose {}
+    }
     val actions =
         remember(vm) {
             object : CustomerActions {
@@ -483,13 +513,14 @@ fun KhataCustomerScreen(ui: CustomerUi, actions: CustomerActions, onBack: () -> 
     Scaffold(topBar = { SbTopBar(ui.label, onBack = onBack) }, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         val list = rememberLazyListState()
         Column(Modifier.padding(padding).fillMaxSize().ledgerPaper(list)) {
+            val statePad = Modifier.padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.l, bottom = spacing.l)
             when (ui.load) {
-                KhataLoad.Loading -> LoadingState(Modifier.padding(spacing.gutter))
+                KhataLoad.Loading -> LoadingState(statePad)
 
                 KhataLoad.Failed -> ErrorState(
                     stringResource(R.string.books_couldnt_load),
                     stringResource(R.string.books_couldnt_load_body),
-                    Modifier.padding(spacing.gutter),
+                    statePad,
                     onRetry = actions::retry
                 )
 
@@ -497,7 +528,7 @@ fun KhataCustomerScreen(ui: CustomerUi, actions: CustomerActions, onBack: () -> 
                     EmptyState(
                         stringResource(R.string.books_khata_title),
                         stringResource(R.string.books_khata_not_ours),
-                        Modifier.padding(spacing.gutter)
+                        statePad
                     )
 
                 KhataLoad.Ready -> CustomerLedger(ui, actions, list) { paying = true }
@@ -517,7 +548,7 @@ private fun CustomerLedger(ui: CustomerUi, actions: CustomerActions, list: LazyL
     val spacing = StockbridgeTheme.spacing
     LazyColumn(
         state = list,
-        contentPadding = PaddingValues(start = spacing.xxl, end = spacing.gutter, top = spacing.l, bottom = spacing.xxl),
+        contentPadding = PaddingValues(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.l, bottom = spacing.xxl),
         verticalArrangement = Arrangement.spacedBy(spacing.xs)
     ) {
         item {

@@ -227,7 +227,6 @@ private fun NavDestination.topLevel(): KClass<*>? = TopLevels.firstOrNull { top 
 
 @Composable
 private fun ShopNavHost(nav: NavHostController, pages: ShopPages, shell: ShellViewModel, modifier: Modifier) {
-    val settings by shell.settings.collectAsStateWithLifecycle()
     // Glide for every page change (task 32c); tabs change in place; reduced motion: screens simply change. Predictive
     // back plays the same Glide along the gesture, on a linear timing so the page stays under the finger.
     val reduced = rememberReducedMotion()
@@ -278,7 +277,7 @@ private fun ShopNavHost(nav: NavHostController, pages: ShopPages, shell: ShellVi
             if (pages.change(initialState, targetState, reduced) == PageChange.Glide) glide.predictiveExit else ExitTransition.None
         }
     ) {
-        shopGraph(pages, shell, settings?.theme ?: ThemeMode.System)
+        shopGraph(pages, shell)
     }
 }
 
@@ -332,7 +331,7 @@ private fun TabBar(current: KClass<*>, from: KClass<*>?, pages: ShopPages) {
     )
 }
 
-private fun NavGraphBuilder.shopGraph(pages: ShopPages, shell: ShellViewModel, theme: ThemeMode) {
+private fun NavGraphBuilder.shopGraph(pages: ShopPages, shell: ShellViewModel) {
     val nav = pages.nav
     tab<Home>(pages) {
         HomeScreen(
@@ -410,8 +409,9 @@ private fun NavGraphBuilder.shopGraph(pages: ShopPages, shell: ShellViewModel, t
     screen<DocumentView> { DocumentRoute(onBack = { pages.back(it) }) }
     screen<Counts> { CountRoute(onBack = { pages.back(it) }, openDocument = { pages.open(DocumentView(it)) }) }
     screen<Settings> {
+        val settings by shell.settings.collectAsStateWithLifecycle()
         SettingsScreen(
-            theme = theme,
+            theme = settings?.theme ?: ThemeMode.System,
             onTheme = shell::setTheme,
             onBack = { pages.back(it) },
             onOpenCatalogue = { pages.open(Catalogue) },

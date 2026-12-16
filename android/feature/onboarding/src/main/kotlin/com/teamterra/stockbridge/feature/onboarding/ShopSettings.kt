@@ -56,7 +56,7 @@ data class ShopSettingsUi(
     val me: Me? = null,
     val consents: ConsentState = ConsentState(),
     val counterMode: CounterMode = CounterMode.Manual,
-    val speechEngine: SpeechEngineChoice = SpeechEngineChoice.Device,
+    val speechEngine: SpeechEngineChoice = SpeechEngineChoice.Sarvam,
     /** The kind just turned on: its effect (microphone dialog, notification list) runs once. */
     val justGranted: ConsentKind? = null,
     val error: ApiError? = null,

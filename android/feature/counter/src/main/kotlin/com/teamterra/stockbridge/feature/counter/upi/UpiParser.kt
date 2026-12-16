@@ -80,10 +80,10 @@ object UpiParser {
     // Where the part of the text that holds the balance word starts: a clause break or a comma.
     // A comma between digits is part of an amount ("₹1,240"), not a break.
     private val fragmentBreak = Regex("[\\n|;]|,(?![0-9])|(?<!rs)(?<!no)\\.\\s+")
-    private val credit = Regex("received|paid you|credited|has sent you|sent you|प्राप्त|मिले|मिला|जमा")
+    private val credit = Regex("received|paid you|paid to you|credited|has sent you|sent you|प्राप्त|मिले|मिला|जमा")
     private val notCredit =
         Regex(
-            "you paid|paid to|sent to|debited|request|collect|refund|cashback|offer|reward|failed|declined|pending|" +
+            "you paid|paid to(?!\\s+you\\b)|sent to|debited|request|collect|refund|cashback|offer|reward|failed|declined|pending|" +
                 "reminder|\\bdue\\b|\\botp\\b|one time password|verification code|भुगतान किया|डेबिट|अनुरोध|" +
                 "रिफंड|कैशबैक|विफल|ओटीपी"
         )
