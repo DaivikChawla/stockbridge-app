@@ -13,7 +13,7 @@ import dagger.hilt.components.SingletonComponent
 object AppModule {
     @Provides
     fun defaults(): AppDefaults = object : AppDefaults {
-        override val theme = ThemeMode.System
+        override val theme = ThemeMode.Light
         override val localUrl = BuildConfig.LOCAL_URL
         override val azureUrl = BuildConfig.AZURE_URL
     }

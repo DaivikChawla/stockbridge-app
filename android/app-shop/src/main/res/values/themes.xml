@@ -5,7 +5,7 @@
         <item name="android:windowBackground">@color/splash_ground</item>
     </style>
 
-    <!-- The splash: the launcher icon on its tile, on paper (ink in dark). -->
+    <!-- The splash: the launcher icon on its tile, on paper. The apps open in light theme by default, so no night ground. -->
     <style name="Theme.Stockbridge.Splash" parent="Theme.SplashScreen.IconBackground">
         <item name="windowSplashScreenBackground">@color/splash_ground</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>

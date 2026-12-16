@@ -52,10 +52,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: chrome.light.background },
-    { media: "(prefers-color-scheme: dark)", color: chrome.dark.background },
-  ],
+  // The dashboard opens in light theme whatever the device prefers.
+  themeColor: chrome.light.background,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -411,7 +411,7 @@ private fun NavGraphBuilder.shopGraph(pages: ShopPages, shell: ShellViewModel) {
     screen<Settings> {
         val settings by shell.settings.collectAsStateWithLifecycle()
         SettingsScreen(
-            theme = settings?.theme ?: ThemeMode.System,
+            theme = settings?.theme ?: ThemeMode.Light,
             onTheme = shell::setTheme,
             onBack = { pages.back(it) },
             onOpenCatalogue = { pages.open(Catalogue) },
