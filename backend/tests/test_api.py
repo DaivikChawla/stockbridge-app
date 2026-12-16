@@ -166,12 +166,14 @@ async def test_users_crud(seeded, client, login):
 async def test_catalogue(seeded, client, login):
     owner = await login(SHARMA_OWNER)
     items = (await client.get("/v1/catalogue", headers=owner)).json()
-    assert len(items) == 44
+    assert len(items) == 18
+    assert "amul_butter_100" not in {i["id"] for i in items}
     surf = next(i for i in items if i["id"] == "surf_20")
     assert surf["mrp_paise"] == 2000 and "surf bada" in surf["aliases"] and surf["local_names"]["hi"] and "pa" not in surf["local_names"]
     h = await login(ADMIN)
     costs = (await client.get("/v1/catalogue/items", headers=h)).json()
     assert next(i for i in costs if i["id"] == "surf_20")["unit_cost_paise"] == 1700
+    assert not next(i for i in costs if i["id"] == "amul_butter_100")["active"]
     new = {"id": "sunfeast_yippee_15", "name": "Sunfeast YiPPee!", "pack": "70 g", "category": "noodles",
            "mrp_paise": 1500, "unit_cost_paise": 1250, "shelf_life_days": 270, "aliases": ["yippee"],
            "local_names": {"hi": ["यिप्पी"]}}
@@ -182,7 +184,7 @@ async def test_catalogue(seeded, client, login):
             ).status_code == 422
     r = await client.patch("/v1/catalogue/items/sunfeast_yippee_15", headers=h, json={"active": False})
     assert r.status_code == 200 and r.json()["active"] is False
-    assert len((await client.get("/v1/catalogue", headers=owner)).json()) == 44
+    assert len((await client.get("/v1/catalogue", headers=owner)).json()) == 18
     assert (await client.patch("/v1/catalogue/items/nope", headers=h, json={"active": False})).status_code == 404
     assert (await client.post("/v1/catalogue/items", headers=owner, json=new)).status_code == 403
 
@@ -346,7 +348,7 @@ async def test_idempotent_retry_returns_the_stored_response(seeded, client, logi
 
 async def test_import_creates_and_tops_up(seeded, client, login):
     h = await login(ADMIN)
-    csv = CSV_HEAD + b"horlicks_500,B2307,2027-01-22,,3\namul_butter_100,AB1201,2027-05-01,2026-11-01,6\n"
+    csv = CSV_HEAD + b"horlicks_500,B2307,2027-01-22,,3\nkissan_jam_200,KJ1201,2027-05-01,2026-11-01,6\n"
     # Batch B2307 is seeded with expiry today + 41 = 2027-01-22: re-importing it tops up Sharma's lot.
     r = await client.post(f"/v1/shops/{SHARMA}/imports/tally", headers=h, files={"file": ("s.csv", io.BytesIO(csv))})
     assert r.status_code == 201, r.text
@@ -354,14 +356,14 @@ async def test_import_creates_and_tops_up(seeded, client, login):
     assert body["simulated"] is True and body["label"] == "Simulated import"
     assert (body["batches_created"], body["batches_reused"], body["lots_created"], body["lots_topped_up"]) == (1, 1, 1, 1)
     lots = {lt["item_id"]: lt for lt in (await client.get(f"/v1/shops/{SHARMA}/lots", headers=h)).json()}
-    assert lots["horlicks_500"]["qty"] == 12 and lots["amul_butter_100"]["qty"] == 6
-    assert lots["amul_butter_100"]["source"] == "opening"
+    assert lots["horlicks_500"]["qty"] == 12 and lots["kissan_jam_200"]["qty"] == 6
+    assert lots["kissan_jam_200"]["source"] == "opening"
     assert (await events())[-1].payload["reason"] == "simulated_import"
 
 
 async def test_import_is_all_or_nothing(seeded, client, login):
     h = await login(ADMIN)
-    csv = CSV_HEAD + (b"amul_butter_100,AB1,2027-05-01,,6\n"       # fine
+    csv = CSV_HEAD + (b"kissan_jam_200,KJ1,2027-05-01,,6\n"        # fine
                       b"ghost_item,G1,2027-05-01,,1\n"            # not in the catalogue
                       b"horlicks_500,B2307,2027-03-01,,1\n"       # known batch, other expiry
                       b"maggi_14,M1,01/05/2027,,1\n"              # bad date
@@ -371,7 +373,7 @@ async def test_import_is_all_or_nothing(seeded, client, login):
     assert [(e["row"], e["field"]) for e in r.json()["errors"]] == [
         (2, "item_id"), (3, "expiry_on"), (4, "expiry_on"), (5, "qty")]
     lots = (await client.get(f"/v1/shops/{SHARMA}/lots", headers=h)).json()
-    assert "amul_butter_100" not in {lt["item_id"] for lt in lots}
+    assert "kissan_jam_200" not in {lt["item_id"] for lt in lots}
     for bad in (b"wrong,header\n", b"", b"\xff\xfe"):
         r = await client.post(f"/v1/shops/{SHARMA}/imports/tally", headers=h, files={"file": ("s.csv", io.BytesIO(bad))})
         assert r.status_code == 422

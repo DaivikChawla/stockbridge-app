@@ -215,6 +215,7 @@ def _driver(spec: Spec) -> Rule:
 A, C, D, S = Audience.admin, Audience.accountant, Audience.driver, Audience.shop
 
 RULES: dict[tuple[str, Audience], Rule] = {
+    (T.counter_changed, S): _shop_match("shop_id"),
     (T.sale_saved, A): _admin_sale, (T.sale_saved, S): _shop_match("shop_id"),
     (T.sale_updated, A): _admin_sale, (T.sale_updated, S): _shop_match("shop_id"),
     (T.sale_needs_answer, S): _shop_match("shop_id"),

@@ -7,7 +7,7 @@ Also behind POST /v1/demo/reset. Re-running replaces the demo distributor's rows
 (UUIDv5), so signed-in demo phones keep working across resets. Route rows are updated in place, so their
 event cursor keeps counting up.
 
-What's in it: 1 distributor, 1 route, 10 shops, 44 SKUs, the prototype's 17 lots with expiry dates relative to
+What's in it: 1 distributor, 1 route, 11 shops, 18 active SKUs, the prototype's 17 lots with expiry dates relative to
 the reset day (DEMO_SCRIPT), a few long-dated lots at the two extra shops, 14 days of sales history that
 reproduces the prototype's selling rates, consents, and users for every role. Everything is synthetic:
 `distributor.is_synthetic` is true and the apps show a "Synthetic data" tag.
@@ -244,7 +244,7 @@ async def load_demo(session: AsyncSession, today: date | None = None) -> dict[st
     for it in EXTRA_ITEMS:
         items.append(CatalogueItem(distributor_id=DISTRIBUTOR_ID, id=it.id, name=it.name, pack=it.pack,
                                    category=it.category, mrp_paise=it.mrp_paise, unit_cost_paise=it.unit_cost_paise,
-                                   shelf_life_days=it.shelf_life_days, aliases=list(it.aliases)))
+                                   shelf_life_days=it.shelf_life_days, aliases=list(it.aliases), active=False))
     for c in items:
         c.local_names = {"en": [f"{c.name} {c.pack}"], **LOCAL_NAMES[c.id]}
     session.add_all(items)
@@ -294,7 +294,7 @@ async def load_demo(session: AsyncSession, today: date | None = None) -> dict[st
                      for tid, uid, tok, app, plat, created, seen in kept_tokens if uid in user_ids])
     await session.flush()
     return {"distributors": 1, "routes": 1, "shops": len(shop_specs), "users": len(users),
-            "catalogue_items": len(items), "batches": len(batches), "lots": len(lots), "consents": len(consents),
+            "catalogue_items": len(ITEMS), "batches": len(batches), "lots": len(lots), "consents": len(consents),
             "sales": len(sales), "sale_lines": len(lines)}
 
 

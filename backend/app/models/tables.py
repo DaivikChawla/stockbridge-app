@@ -338,6 +338,7 @@ class CounterSession(Tenant, Mutable, table=True):
     opened_at: datetime = Field(default_factory=utcnow, **tz())
     last_heard_at: datetime = Field(default_factory=utcnow, **tz())
     closed_at: datetime | None = Field(default=None, **tz(nullable=True))
+    cleared_utterance_ids: list[str] = Field(default_factory=list, **text_array())
 
 
 class CounterLine(Tenant, Stamped, table=True):

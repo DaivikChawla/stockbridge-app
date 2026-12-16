@@ -86,22 +86,18 @@ def reconcile(lines: list[Line], paid: int | None, max_combos: int = 5000, catal
 
 
 def reconcile_pool(lines: list[Line], paid: int, catalogue: Catalogue = SEED) -> Result:
-    """The whole set first; if it doesn't fit, the fewest lines left out so the rest fits exactly.
+    """Try the entire pool, then contiguous pause clusters, complete utterances, and scattered subsets.
 
-    One way to fit after leaving lines out → `ask` with a confirm question (never saved on its own).
-    Several ways at the same size → `mismatch` (the owner sorts it out). `used` lists the lines in the bill.
+    A unique subset at the best rank needs confirmation. Equal-ranked alternatives stay flagged.
     """
     full = reconcile(lines, paid, catalogue=catalogue)
     if full.status != "mismatch" or len(lines) < 2:
         return full
     cat = catalogue
-    if all(ln.group is not None for ln in lines):
-        runs: list[list[int]] = []
-        for i, ln in enumerate(lines):
-            if runs and lines[runs[-1][0]].group == ln.group:
-                runs[-1].append(i)
-            else:
-                runs.append([i])
+    for keys in ([ln.group for ln in lines], [ln.utterance for ln in lines]):
+        if None in keys:
+            continue
+        runs = [list(run) for _, run in itertools.groupby(range(len(lines)), key=keys.__getitem__)]
         if len(runs) > 1:
             for keep_runs in range(len(runs) - 1, 0, -1):
                 found: set[tuple[tuple[int, ...], tuple[str, ...]]] = set()
@@ -185,6 +181,7 @@ def _question(lines: list[Line], combos: list[tuple[str, ...]], cat: Catalogue =
 
 def apply_answer(lines: list[Line], line_index: int, item_id: str) -> list[Line]:
     """The owner's tap pins one line to one pack."""
-    out = [Line(ln.qty, list(ln.candidates), ln.heard, source=ln.source, group=ln.group) for ln in lines]
+    out = [Line(ln.qty, list(ln.candidates), ln.heard, source=ln.source, group=ln.group, utterance=ln.utterance)
+           for ln in lines]
     out[line_index].candidates = [item_id]
     return out

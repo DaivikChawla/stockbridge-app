@@ -16,6 +16,18 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-16 16:56 · p54 Demo readiness · Parv Dua
+
+**Branch:** `p54-demo-readiness`, based on `16b27f1`.
+
+**Done:** Clear and live edits now update the server's unbilled basket. A clear separates later payments from older lines and in-flight transcripts. Cash and UPI see the same quantities. Complete utterances can separate two customers inside one pause cluster, with owner confirmation for subset matches and a flag for ties. The seeded catalogue has 18 active SKUs at their existing pack prices. The migration archives earlier demo SKUs and keeps historical references. Shop has a different pack image for each active SKU and retains an existing Device speech preference. Rebuilt and checked the 12-slide PDF and PPTX.
+
+**Gates:** 604 backend tests on disposable Postgres, Ruff, generated API clients, Android lint/format/unit tests and both Debug and Demo APK builds, and 64 web tests plus the production build. Both payment orders for the ₹30/₹20 case and the four cancellation phrases were checked against a local backend. The public dashboard opened with the demo account. The full-history secret scan found zero leaks and the earlier review transcript still contains personal email addresses.
+
+**Release:** Azure answered readiness and sign-in but still returned 44 active SKUs. Verify its running image tag with Amogh, deploy the merged backend, then test the live flows. The APKs on Drive have a different signer from this Mac's builds. Rebuild with the original demo signing setup to support in-place installs. Reset the live demo after recording and checks.
+
+**Blocked:** Daivik owns the visibility change and YouTube upload. The video checks passed and F04–F09 plus F08-twin are staged. Final render needs F02 and the 27 narration clips (or the timed voice master). Confirm the repository is public and paste the finished video URL into the submission materials before sending them.
+
 ## 2026-12-16 04:30 · p53 Submission package ready: deck rebuild, CHECKLIST, README, and Windows video scripts · Amogh's laptop
 **Branch / PR:** p53-submission-ready · #115
 **Done:**

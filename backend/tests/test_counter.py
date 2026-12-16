@@ -70,6 +70,97 @@ async def test_auto_mode_heard_then_paid_saves_the_bill_and_takes_stock(client, 
     assert counter["lines"] == []  # the payment took both lines
 
 
+async def test_clear_keeps_saved_bills_and_discards_pending_transcripts(client, login, seeded, monkeypatch):
+    from app import capture_flow
+
+    h = await login(SHARMA_OWNER)
+    path = f"/v1/counter/{SHARMA}"
+    await heard(client, h, "two lays")
+    saved = (await pay(client, h, 2000)).json()["sale"]
+    await heard(client, h, "one kurkure")
+    parse_started, allow_parse = asyncio.Event(), asyncio.Event()
+    real_parse = capture_flow.parse_text
+
+    async def pause_parse(text, *args, **kwargs):
+        if text == "one lays":
+            parse_started.set()
+            await allow_parse.wait()
+        return await real_parse(text, *args, **kwargs)
+
+    monkeypatch.setattr(capture_flow, "parse_text", pause_parse)
+    running = asyncio.create_task(heard(client, h, "one lays"))
+    try:
+        await asyncio.wait_for(parse_started.wait(), timeout=5)
+        cleared = await client.post(f"{path}/edit", headers=h, json={"clear": True, "utterance_ids": ["late"]})
+        assert cleared.status_code == 200, cleared.text
+        assert cleared.json()["lines"] == []
+    finally:
+        allow_parse.set()
+    assert (await running)["counter"]["lines"] == []
+    assert (await heard(client, h, "one kurkure", uid="late"))["counter"]["lines"] == []
+    assert (await client.get(f"/v1/sales/{saved['id']}", headers=h)).json()["status"] == "saved"
+    assert "counter.changed" in await event_types()
+
+    # The next payment must wait for its own words, even though the cleared basket matched the amount.
+    assert (await pay(client, h, 1000)).json()["status"] == "waiting"
+    matched = (await heard(client, h, "one dairy milk"))["sale"]
+    assert matched["status"] == "saved" and matched["lines"][0]["item_id"] == "dairymilk_10"
+    await heard(client, h, "two lays", uid="held")
+    flagged = (await pay(client, h, 7000)).json()["sale"]
+    assert flagged["status"] == "flagged"
+    assert (await client.post(f"{path}/edit", headers=h, json={"clear": True})).status_code == 200
+    assert (await pay(client, h, 2000)).json()["status"] == "waiting"
+    async with sessionmaker()() as s:
+        line = (await s.exec(select(CounterLine).where(CounterLine.utterance_id == "held"))).one()
+        assert str(line.sale_id) == flagged["id"]
+
+
+@pytest.mark.parametrize("cash", [True, False], ids=["cash", "upi"])
+async def test_counter_edits_are_used_by_the_saved_bill(client, login, seeded, cash):
+    h = await login(SHARMA_OWNER)
+    path = f"/v1/counter/{SHARMA}"
+    lays, kurkure = (await heard(client, h, "one lays and one kurkure"))["counter"]["lines"]
+    response = await client.post(f"{path}/edit", headers=h, json={"quantities": {lays["id"]: 2, kurkure["id"]: 0}})
+    assert response.status_code == 200, response.text
+    counter = response.json()
+    assert [(line["id"], line["qty"]) for line in counter["lines"]] == [(lays["id"], 2)]
+    assert counter["cash_total_paise"] == 2000
+    if cash:
+        button = {"owner_confirmed": True, "line_ids": [lays["id"]], "total_paise": 2000}
+        response = await client.post(f"{path}/close", headers=h, json=button)
+        assert response.status_code == 201, response.text
+        sale = response.json()
+    else:
+        sale = (await pay(client, h, 2000)).json()["sale"]
+    assert sale["status"] == ("cash_confirmed" if cash else "saved")
+    assert [(line["item_id"], line["qty"]) for line in sale["lines"]] == [("lays_10", 2)]
+    assert (await client.get(path, headers=h)).json()["lines"] == []
+    assert (await client.post(f"{path}/edit", headers=h, json={"quantities": {lays["id"]: 0}})).status_code == 409
+
+
+@pytest.mark.parametrize("amounts", [(3000, 2000), (2000, 3000)], ids=["in-order", "out-of-order"])
+async def test_whole_utterances_separate_two_customers_in_one_pause_cluster(client, login, seeded, amounts):
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "two lays and one kurkure", uid="customer-1")
+    await heard(client, h, "one dairy milk and one lays", uid="customer-2")
+
+    # Force the same pause cluster even if a loaded CI runner took over four seconds between requests.
+    async with sessionmaker()() as s:
+        rows = (await s.exec(select(CounterLine).where(CounterLine.shop_id == SHARMA))).all()
+        at = datetime.now(UTC) - timedelta(seconds=2)
+        for line in rows:
+            line.heard_at = at + timedelta(seconds=int(line.utterance_id[-1]))
+        await s.commit()
+
+    baskets = {3000: {"lays_10": 2, "kurkure_10": 1}, 2000: {"dairymilk_10": 1, "lays_10": 1}}
+    for amount in amounts:
+        payment = (await pay(client, h, amount)).json()
+        assert payment["status"] == "needs_answer"
+        question = payment["sale"]["question"]
+        assert question["kind"] == "confirm"
+        assert {line["item_id"]: line["qty"] for line in question["bill"]} == baskets[amount]
+
+
 async def test_a_spoken_quantity_the_model_dropped_is_kept(client, login, seeded, monkeypatch):
     """Task 34a, found on the S24: "5 lays ke packet" was saved as 1 because the model's answer came first."""
     from speech import llm
