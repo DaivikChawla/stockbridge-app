@@ -68,7 +68,7 @@ Scale: each plan covers one delivery route. At 30 shops per route, 1,000 routes 
 
 ## 7. Did you talk to any MSME owners or users while building? What did you learn and how did it contribute? (NA if no)*
 ```
-Yes. We talked to the owners of 5 kirana stores while building Stockbridge. We built for a busy counter where the owner has no time to type: the phone listens only after the owner turns it on, the UPI payment confirms the bill so nothing is typed, and every stock move waits for the owner's one-tap yes. Alongside these conversations, the problem framing draws on the official problem-statement booklet (5.1) and public statements by the All India Consumer Products Distributors Federation (AICPDF) as reported by KNN, Outlook Business, Madhyamam and South First, plus ONDC's FY25-26 newsletter.
+Yes. We talked to the owners of 5 kirana stores while building Stockbridge. Stockbridge is built around the problems the problem statement names: stock that expires on the shelf, cash tied up in slow-moving stock, and no time to type bills at a busy counter. So the phone listens only after the owner turns it on, the UPI payment confirms the bill so nothing is typed, slow stock moves to a nearby shop that can sell it, and every move waits for the owner's one-tap yes. Alongside these conversations, the problem framing draws on the official problem-statement booklet (5.1) and public statements by the All India Consumer Products Distributors Federation (AICPDF) as reported by KNN, Outlook Business, Madhyamam and South First, plus ONDC's FY25-26 newsletter.
 ```
 The team talked to 5 kirana stores (Daivik, 16 Dec). Add places, quotes or findings only as the team gives them; never invent any. Sources: `docs/research/MARKET.md`.
 
