@@ -1,6 +1,6 @@
 # FOOTAGE: what to record for the 3-minute video
 
-**Who:** Amogh records; Daivik plays the owner; Parv drives the laptop and phone 2. **Status (14 Dec):** F04 to F09 and F08-twin are recorded and cut in. Still to record: **F02**, the counter take.
+**Who:** Amogh records; Daivik plays the owner; Parv drives the laptop and phone 2. **Status (16 Dec):** every clip is recorded. F04 to F09 and F08-twin are cut in. **F02** was recorded on 16 Dec (1:33, Sarvam speech) and cut to 45.5 s; see "How the 16 Dec F02 take was cut" below.
 **Plan change (14 Dec, approved by Daivik):** there is no counter camera clip (F01), no separate notification-shade clip (F03) and no team clip (F10). The counter is **one continuous S24 screen recording with the microphone on** (F02), with the UPI notification shade pulled down inside the same take. Beat 6 shows a team title card instead of a clip.
 **Goal:** every clip in one session of about 90 minutes, two takes each. The script these clips serve is `video/VOICEOVER.md`; the beats come from `docs/DEMO_SCRIPT.md`.
 **Where the clips go:** the team's shared drive, folder `stockbridge-video/raw/`, named as below (for example `F05_take1.mp4`). Don't commit video to git. When a clip is in, tick it in the table at the end and add its link.
@@ -72,10 +72,27 @@ This is Daivik's shot list from issue #56 (14 Dec), with the timing the video ne
 - **Speech mishears:** stop and do the take again; don't fix the bill by hand on screen.
 - **Anything crashes:** note the time, keep recording a few seconds, then reset and retake. Tell Parv the time so the log can be checked.
 
+## How the 16 Dec F02 take was cut
+The raw take runs 1:33; the video plays 45.5 s from 0:20, so `F02.mp4` is the cut file and `F02_TRIM.b2` is 0. The moments that matter play at normal speed with their sound; the waits are sped up and silent.
+
+| Raw take | In the video | Speed | What shows |
+|---|---|---|---|
+| 1.0 to 10.5 s | 0:20.0 to 0:27.5 | 1.3x, silent | Start listening, consent line |
+| 10.5 to 17.0 s | 0:27.5 to 0:34.0 | normal, with sound | First customer speaks; the words appear |
+| 17.0 to 26.5 s | 0:34.0 to 0:35.5 | 6.3x, silent | Waiting for the payment |
+| 26.5 to 42.5 s | 0:35.5 to 0:51.5 | normal, with sound | ₹50 UPI banner, bill Paid, second customer speaks |
+| 42.5 to 59.0 s | 0:51.5 to 0:53.0 | 11x, silent | Live bill waits for the payment |
+| 59.0 to 72.2 s | 0:53.0 to 0:56.5 | 3.8x, silent | ₹30 UPI banner, the two baskets |
+| 72.2 to 73.2 s | 0:56.5 to 0:57.5 | normal, with sound | The owner taps Basket A |
+| 73.2 to 79.2 s | 0:57.5 to 0:58.7 | 5x, silent | Undo countdown |
+| 79.2 to 86.0 s | 0:58.7 to 1:05.5 | normal, with sound | ₹30 Paid, then the paid bills |
+
+Sound: 80 Hz high-pass and FFT noise reduction (ffmpeg `highpass=f=80,afftdn=nr=14:nf=-48`), checked by loudness only, not by ear. The payer's name on both UPI banners is covered with the banner's own grey. The take was made with Sarvam speech; the app now defaults to the phone's own recognizer (ADR-005 update, 16 Dec).
+
 ## Tick list
 | ID | Take used | Link | Notes |
 |---|---|---|---|
-| F02 | | | |
+| F02 | 16 Dec take, cut to 45.5 s | team drive | payer's name masked on both UPI banners; audio denoised |
 | F02b (optional, not used) | | | |
 | F04 | | | |
 | F05 | | | |

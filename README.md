@@ -210,7 +210,7 @@ don't answer 5%. Demand shifts suddenly on day 30. These are simulation results,
 
 ### Tests
 
-`pytest` passed 604 tests on 16 Dec using disposable Postgres. The database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
+`pytest` passed 607 tests on 16 Dec using disposable Postgres. The database tests (migrations, auth, privacy, tenancy, every API endpoint, the seed, live
 streams, push, idempotency, the demo story beat by beat) need a
 disposable Postgres in `TEST_DATABASE_URL` and are skipped without one (see [`backend/README.md`](backend/README.md)).
 Seven failure drills (`scripts/run-drills.sh`, [`docs/FAILURE_DRILLS.md`](docs/FAILURE_DRILLS.md); 8 Dec) and 26 Playwright specs on the production web build (11 Dec) also pass.

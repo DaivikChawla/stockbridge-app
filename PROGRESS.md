@@ -27,7 +27,11 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - **Cancel by naming an item again in one utterance:** "ek colgate aur dairy milk, colgate cancel" kept Colgate and removed Dairy Milk. `_rule_parse` now takes back the earlier mention of the named item (only the count said, if any), and the model's removal of an item already cancelled in that utterance no longer also removes it from earlier lines. Evals (`--no-llm --offline`) unchanged: 216/224, 46, 0.
 - CHECKLIST field 4: no backticks in pasted answers.
 
-**Not done / next step:** rebuild the deck PDF/PPTX (slide 7 text changed; rebuild once with `<YOUTUBE_URL>` pasted). Rebuild both APKs with the original demo signing setup and re-upload to Drive so judges get the phone-speech default. Redeploy Azure (it still served 44 SKUs in p54) so the Sarvam keepalive and parser fix are live.
+- **F02 counter clip (16 Dec take):** cut from 1:33 to 45.5 s with ffmpeg (key moments at normal speed with sound, waits sped up and silent, audio denoised, payer's name masked on both UPI banners). Cut table in `video/FOOTAGE.md`. `F02_TRIM.b2` stays 0; `counterSoundFull` tightened to the spoken lines; Remotion's own Paid stamp now shows only over the stills, because the recording has the app's stamp. The cut file is not in git (team drive and the thread's attachment).
+- Deck PDF rebuilt (slide 7: phone speech default, 607 tests); README test count 607. The PPTX was not rebuilt (needs `pptxgenjs`).
+- `scripts/presubmit-check.sh`: one laptop check of main, the Azure API (ready, sign-in, 18 catalogue items, optional demo reset), the Azure image tag and keys, the dashboard, a history secret scan, the APK signers and contents, the public repo and the YouTube link.
+
+**Not done / next step:** rebuild the deck PDF and PPTX once `<YOUTUBE_URL>` is pasted. Rebuild both APKs with the original demo signing setup and re-upload to Drive so judges get the phone-speech default. Redeploy Azure (it still served 44 SKUs in p54) so the Sarvam keepalive and parser fix are live.
 
 **Decisions:** ADR-005 update (phone recognizer is the default; Sarvam an option).
 

@@ -52,9 +52,12 @@ export const Counter: React.FC = () => (
     <At from={52.2} to={57} name="Surf 10 or 20">
       <Callout x={side.x} y={Y} maxW={side.maxW} kicker="Two different baskets, both ₹30. It asks:" title="Surf ₹10 or ₹20?" />
     </At>
-    <At from={57} to={62} name="Paid stamp" enter="none">
-      <Stamp x={phone.x + 60} y={phone.y + 430} text="Paid" />
-    </At>
+    {/* The recording shows the app's own Paid stamp; draw ours only over the stills. */}
+    {!hasFootage(cuts.b2Phone) && (
+      <At from={57} to={62} name="Paid stamp" enter="none">
+        <Stamp x={phone.x + 60} y={phone.y + 430} text="Paid" />
+      </At>
+    )}
     <At from={57.3} to={62} name="Saved 30" delay={motion.exitFrames}>
       <Callout x={side.x} y={Y} maxW={side.maxW} kicker="Saved" title="₹30" />
     </At>
