@@ -16,6 +16,25 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-18 20:40 · p63 Savings calculator page on the dashboard · Claude Code (thread)
+
+**Branch / PR:** `p63-savings-page`, based on `b3bfdfa` (main). Not merged; merging waits for Daivik.
+
+**Done:**
+- New page `/savings` (More menu, Calculator icon): a distributor picks yearly sales, active shops, expiry share of sales and the share Stockbridge saves, and sees loss today, saving, our fee, net and how many times the fee it pays, plus the break-even share. Same maths as the deck's business slide (₹150 a shop a month; ₹15 Cr at 1.5% expiry breaks even at about 16% of the loss). Every figure carries the "Our estimate" tag.
+- Under it, the calibrated simulation's own share saved (net saved over the expired value without Stockbridge) is read from the evals data with its Simulation tag, so the inputs can be compared with what we measured.
+- `web/src/lib/savings.ts` holds the maths; `savings.test.ts` checks the deck example, the case that doesn't pay, and edge cases. All copy in en.json and hi.json.
+
+**Not done / next step:** redeploy Vercel after merge so the jury can open the page. No screenshot (no browser here).
+
+**Decisions:** none new; the fee and the vendor expiry range are the ones already in docs/MARKET.md.
+
+**Gates:** web lint/typecheck/71 tests/build ✓ · backend untouched · Android untouched.
+
+**Blockers / questions for Daivik:** merge the PR. PROGRESS.md will conflict with p62 (#124) at the top; whichever merges second needs a one-line rebase.
+
+---
+
 ## 2026-12-18 21:00 · p62 Jury round deck: numbers slide and assumptions · Claude Code (thread)
 
 **Branch / PR:** `p62-jury-deck`, based on `b3bfdfa`.
