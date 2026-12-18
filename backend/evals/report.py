@@ -461,6 +461,37 @@ def calibrated_section(bt: dict) -> list[str]:
     return lines
 
 
+def compare_section(cmp: dict) -> list[str]:
+    """Same world, different rules: every policy sees the same demand, restocks and owner answer odds."""
+    pol = cmp["policies"]
+    lines = [f"### Same shops, different rules: {cmp['shops']}-shop route, {cmp['days']} days, {cmp['seeds']} seeds, "
+             f"{cmp['world']} world ({SYN})", "",
+             "Each row replays the same simulated route with a different rule for expiring stock. The simple rule "
+             "sends each expiring lot to the route's fastest seller of that item, asking both owners like the agent "
+             "does. \"Without memory\" is Stockbridge that forgets every earlier no. The ideal case has every owner "
+             "answer yes, which no real route will do; it shows the ceiling.", "",
+             "| Rule (mean over seeds) | Expired on shelves (₹ at cost) | Change | Net saved (₹) | Stock-outs | "
+             "Owner asks | Moves |", "|---|---|---|---|---|---|---|"]
+    for p in ("baseline", "simple", "no_memory", "stockbridge", "always_yes"):
+        r = pol[p]
+        name = f"**{r['label']}**" if p == "stockbridge" else r["label"]
+        ch = "" if p == "baseline" else f"{r['expired_change_pct']:+.1f}%"
+        lines.append(f"| {name} | {r['expired_value']:,.0f} | {ch} | {r['net_saved']:,.0f} | "
+                     f"{r['stockout_days']:,.0f} | {r['owner_requests']:,.0f} | {r['moves']:,.0f} |")
+    sb, simple, nm = pol["stockbridge"], pol["simple"], pol["no_memory"]
+    cut = 100 * (simple["expired_value"] - sb["expired_value"]) / simple["expired_value"]
+    lines += ["", f"Against the simple rule, Stockbridge leaves {cut:.0f}% less stock to expire and saves "
+              f"₹{sb['net_saved'] - simple['net_saved']:,.0f} more. Simulated owners answer each ask afresh and never "
+              "mind being asked again, so this simulation gives memory of a no no credit for sparing them"
+              + (f"; here it even costs stock (without it, ₹{sb['expired_value'] - nm['expired_value']:,.0f} less expires)"
+                 if nm["expired_value"] < sb["expired_value"] else "")
+              + "; it is kept because real owners do mind."]
+    if cmp["world"] == "legacy":
+        lines += ["", "This world uses the product's planner with its 1.2 s wall-clock limit, so on a busy machine "
+                  "a row can move by a few rupees; the calibrated world uses a fixed solver budget and repeats exactly."]
+    return lines
+
+
 def write_report(out: Path, res: dict) -> str:
     meta = {"generated_at": dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat(), "git_sha": _git_sha()}
     lines = ["# Stockbridge evals", "",
@@ -477,6 +508,10 @@ def write_report(out: Path, res: dict) -> str:
     lines += backtest_section(res["backtest"]) + [""]
     if res.get("backtest_calibrated"):
         lines += calibrated_section(res["backtest_calibrated"]) + [""]
+    for name in ("backtest_compare.json", "backtest_compare_calibrated.json"):
+        cmp = _load(out / name) or _load(RESULTS / name)
+        if cmp:
+            lines += compare_section(cmp) + [""]
     lines += ["## How to reproduce", "", "See `backend/evals/README.md`. Seeds are fixed; model answers are cached "
               "locally, so a re-run with the same cache gives the same numbers."]
     text = "\n".join(lines) + "\n"

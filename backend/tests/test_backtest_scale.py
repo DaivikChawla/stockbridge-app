@@ -73,3 +73,14 @@ def test_indexed_twin_answers_like_the_product_twin():
             assert fast.stock(*key) == plain.stock(*key)
             assert [lot.id for lot in fast.shop_lots(*key)] == [lot.id for lot in plain.shop_lots(*key)]
         assert fast.at_risk() == plain.at_risk()
+
+
+def test_compare_runs_every_policy_on_the_same_world():
+    w = bt.with_overrides(bt.CALIBRATED, ["variants=2", "burn_in=14"])
+    res = bt.compare(1, world=w, shops=3, days=21)
+    assert list(res["policies"]) == ["baseline", "simple", "no_memory", "stockbridge", "always_yes"]
+    assert res["label"].startswith("SYNTHETIC") and res["world"].startswith("calibrated")
+    base = res["policies"]["baseline"]
+    assert base["moves"] == 0 and base["owner_requests"] == 0
+    with pytest.raises(ValueError):
+        bt.run(1, "nope")
