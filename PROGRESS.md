@@ -16,6 +16,21 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-18 21:50 · p64 Same shops, different rules: backtest baselines · Claude Code (thread)
+
+**Branch / PR:** `p64-backtest-baselines`, based on main. Not merged; merging waits for Daivik.
+
+**Done:**
+- `evals/backtest.py --compare` replays the same simulated route under five rules: no agent, a simple rule (send each expiring lot to the route's fastest seller of that item, both owners asked), Stockbridge without memory, Stockbridge, and an ideal case where every owner says yes. Idea taken from another finalist's proof page; ours runs on our own worlds.
+- Results (synthetic): 40-shop route, 90 days, 5 seeds: expired ₹3,247 / 191 / 139 / **116** / 111. Calibrated world, one 34-shop route, 365 days, 3 seeds: ₹5.37 lakh / 46,962 / 30,676 / **34,513** / 27,700; Stockbridge saves ₹52,989 more than the simple rule. Saved to `evals/results/backtest_compare*.json`; REPORT.md has both tables and a plain reading, including that memory of a no gets no credit in the simulation (simulated owners never mind a repeat ask) and costs ₹3,837 of stock in the calibrated run.
+- `evals/report.py` `compare_section`; test `test_compare_runs_every_policy_on_the_same_world`; evals README commands.
+
+**Not done / next step:** the dashboard's evals page doesn't show the comparison yet (REPORT.md only; `evals.json` changed only in its timestamp). No redeploy needed.
+
+**Decisions:** none.
+
+**Gates:** backend Ruff ✓, pytest 307 passed (17 Postgres tests error here without a database, same on main; CI runs them) · web/android untouched.
+
 ## 2026-12-18 20:40 · p63 Savings calculator page on the dashboard · Claude Code (thread)
 
 **Branch / PR:** `p63-savings-page`, based on `b3bfdfa` (main). Not merged; merging waits for Daivik.

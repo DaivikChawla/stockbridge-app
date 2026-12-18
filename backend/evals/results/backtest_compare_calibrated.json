@@ -1,0 +1,111 @@
+{
+  "label": "SYNTHETIC simulation, calibrated world: one route of 34 simulated shops, 365 simulated days, 3 seeds, simulated owner answers. Every policy sees the same demand, restocks and answer odds.",
+  "git_sha": "b3bfdfa",
+  "world": "calibrated",
+  "shops": 34,
+  "days": 365,
+  "seeds": 3,
+  "policies": {
+    "baseline": {
+      "expired_value": 536866,
+      "markdown_value": 0,
+      "stockout_days": 3502,
+      "lost_value": 205876,
+      "moves": 0,
+      "moved_units": 0,
+      "owner_requests": 0,
+      "unanswered": 0,
+      "memory_rows": 0,
+      "year_end_at_risk_value": 275609,
+      "label": "No agent: expiring stock is written off",
+      "expired_change_pct": 0.0,
+      "net_saved": 0,
+      "per_seed_expired": [
+        526496,
+        546101,
+        538001
+      ]
+    },
+    "simple": {
+      "expired_value": 46962,
+      "markdown_value": 66522,
+      "stockout_days": 2830,
+      "lost_value": 175070,
+      "moves": 13438,
+      "moved_units": 89101,
+      "owner_requests": 34468,
+      "unanswered": 1663,
+      "memory_rows": 0,
+      "year_end_at_risk_value": 233101,
+      "label": "Simple rule: send each expiring lot to the route's fastest seller of that item",
+      "expired_change_pct": -91.3,
+      "net_saved": 423382,
+      "per_seed_expired": [
+        39004,
+        58131,
+        43750
+      ]
+    },
+    "no_memory": {
+      "expired_value": 30676,
+      "markdown_value": 26147,
+      "stockout_days": 2904,
+      "lost_value": 178383,
+      "moves": 14974,
+      "moved_units": 82586,
+      "owner_requests": 31933,
+      "unanswered": 1545,
+      "memory_rows": 4555,
+      "year_end_at_risk_value": 224625,
+      "label": "Stockbridge without memory: forgets every earlier no",
+      "expired_change_pct": -94.3,
+      "net_saved": 480043,
+      "per_seed_expired": [
+        26451,
+        36531,
+        29046
+      ]
+    },
+    "stockbridge": {
+      "expired_value": 34513,
+      "markdown_value": 25982,
+      "stockout_days": 2942,
+      "lost_value": 185088,
+      "moves": 16637,
+      "moved_units": 81215,
+      "owner_requests": 34274,
+      "unanswered": 1654,
+      "memory_rows": 5149,
+      "year_end_at_risk_value": 223348,
+      "label": "Stockbridge: planner, both owners' yes, memory of a no",
+      "expired_change_pct": -93.6,
+      "net_saved": 476371,
+      "per_seed_expired": [
+        29145,
+        40238,
+        34156
+      ]
+    },
+    "always_yes": {
+      "expired_value": 27700,
+      "markdown_value": 26935,
+      "stockout_days": 2929,
+      "lost_value": 181495,
+      "moves": 13887,
+      "moved_units": 87705,
+      "owner_requests": 26746,
+      "unanswered": 0,
+      "memory_rows": 0,
+      "year_end_at_risk_value": 222056,
+      "label": "Ideal case: every owner answers and says yes (not achievable)",
+      "expired_change_pct": -94.8,
+      "net_saved": 482231,
+      "per_seed_expired": [
+        22171,
+        33466,
+        27463
+      ]
+    }
+  },
+  "runtime_s": 2317.1
+}

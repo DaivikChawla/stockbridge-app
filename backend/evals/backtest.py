@@ -337,9 +337,11 @@ class Memory:
             self.created += 1
 
 
-def run(seed: int, use_agent: bool, world: World = LEGACY, route: int = 0, n_shops: int = N_SHOPS,
+def run(seed: int, use_agent: bool | str, world: World = LEGACY, route: int = 0, n_shops: int = N_SHOPS,
         days: int = DAYS) -> dict:
-    """One route, one policy. Legacy route 0 keeps the original random streams, so 40 x 90 matches the old run."""
+    """One route, one policy. Legacy route 0 keeps the original random streams, so 40 x 90 matches the old run.
+
+    `use_agent` is True (Stockbridge), False (no agent) or one of COMPARE_POLICIES (see `--compare`)."""
     if world.name == "legacy" or not use_agent or planner_mod.cp_model is None:
         return _run(seed, use_agent, world, route, n_shops, days)
     solver = _det_solver()
@@ -349,7 +351,11 @@ def run(seed: int, use_agent: bool, world: World = LEGACY, route: int = 0, n_sho
     return out
 
 
-def _run(seed: int, use_agent: bool, world: World, route: int, n_shops: int, days: int) -> dict:
+def _run(seed: int, use_agent: bool | str, world: World, route: int, n_shops: int, days: int) -> dict:
+    policy = {True: "stockbridge", False: "baseline"}.get(use_agent, use_agent)  # type: ignore[arg-type]
+    if policy not in ("baseline", "stockbridge", *COMPARE_POLICIES):
+        raise ValueError(f"unknown policy {policy!r}")
+    use_agent = policy in ("stockbridge", "no_memory", "always_yes")
     if world.name == "legacy":
         items = {it.id: it for it in ITEMSET}
         if route == 0:
@@ -389,6 +395,8 @@ def _run(seed: int, use_agent: bool, world: World, route: int, n_shops: int, day
     def decide(req) -> int:
         out["owner_requests"] += 1
         u = owner.random()
+        if policy == "always_yes":  # an ideal case: every owner answers and says yes to everything
+            return req.qty
         if req.kind == "give":
             if u < g_none:
                 unanswered.add(req.id)
@@ -450,7 +458,8 @@ def _run(seed: int, use_agent: bool, world: World, route: int, n_shops: int, day
             if use_agent and live:
                 unanswered.clear()  # request ids restart in each cycle
                 agent = CycleAgent(twin)
-                agent.declined, agent.caps = memory.active(day)
+                if policy != "no_memory":  # the ablation forgets every earlier no
+                    agent.declined, agent.caps = memory.active(day)
                 agent.documents = [{"type": "brand_claim", "lot_id": lid} for lid in claimed]
                 agent.run_cycle()
                 agent.auto_answer(decide)
@@ -467,6 +476,9 @@ def _run(seed: int, use_agent: bool, world: World, route: int, n_shops: int, day
                 out["unanswered"] += sum(1 for r in agent.requests.values() if r.id in unanswered)
                 out["left_pending"] += sum(1 for r in agent.requests.values() if r.status == "pending")
                 memory.learn(agent, unanswered, day)
+            elif policy == "simple" and live:
+                unanswered.clear()
+                simple_rule(twin, items, decide, out, unanswered)
             for k, r in true_rate.items():
                 obs = twin.rates[k]
                 if obs <= 0 and twin.stock(*k) > 0:
@@ -490,6 +502,84 @@ def _run(seed: int, use_agent: bool, world: World, route: int, n_shops: int, day
     out["claims"] = len(claimed)
     out["memory_rows"] = memory.created
     return out
+
+
+COMPARE_POLICIES = ("simple", "no_memory", "always_yes")
+COMPARE_LABELS = {
+    "baseline": "No agent: expiring stock is written off",
+    "simple": "Simple rule: send each expiring lot to the route's fastest seller of that item",
+    "no_memory": "Stockbridge without memory: forgets every earlier no",
+    "stockbridge": "Stockbridge: planner, both owners' yes, memory of a no",
+    "always_yes": "Ideal case: every owner answers and says yes (not achievable)",
+}
+
+
+@dataclass
+class _Ask:
+    kind: str
+    qty: int
+    id: str
+
+
+def simple_rule(twin: RouteTwin, items: dict[str, Item], decide, out: dict, unanswered: set[str]) -> None:
+    """The obvious rule a distributor might try without the agent, run on the same route day.
+
+    For every lot the twin expects to expire unsold (the same detection and the same take-back / clearance
+    windows the agent uses), send all the unsold units to the shop on the route that sells that item fastest.
+    No planner, no check of how much that shop can sell in time, no memory. Both owners are asked, with the
+    same simulated answers as the agent's requests."""
+    for r in twin.at_risk():
+        if r["mode"] not in ("take_back", "clearance"):
+            continue
+        others = [s for s in twin.shops if s != r["shop_id"] and twin.rate(s, r["item_id"]) > 0]
+        if not others:
+            continue
+        to = max(others, key=lambda s: twin.rate(s, r["item_id"]))
+        give = decide(_Ask("give", r["unsold"], f"g{r['lot_id']}"))
+        if give <= 0:
+            out["unanswered"] += int(f"g{r['lot_id']}" in unanswered)
+            continue
+        take = decide(_Ask("take", r["unsold"], f"t{r['lot_id']}"))
+        out["unanswered"] += int(f"t{r['lot_id']}" in unanswered)
+        qty = min(give, take)
+        if qty <= 0:
+            continue
+        twin.move_units(r["lot_id"], to, qty)
+        out["moves"] += 1
+        out["moved_units"] += qty
+        if r["mode"] == "clearance":
+            out["clearance_units"] += qty
+            out["markdown_value"] += qty * (items[r["item_id"]].unit_cost - planner_mod.unit_price(twin, r["item_id"], "clearance"))
+        else:
+            out["takeback_units"] += qty
+
+
+def compare(seeds: int, jobs: int = 1, world: World = LEGACY, shops: int = N_SHOPS, days: int = DAYS) -> dict:
+    """Every policy on the same single route: same demand, restocks and owner answer odds."""
+    t = time.time()
+    order = ("baseline", "simple", "no_memory", "stockbridge", "always_yes")
+    tasks = [(world, s, 0, shops, days, p) for s in range(1, seeds + 1) for p in order]
+    if jobs > 1:
+        with ProcessPoolExecutor(jobs) as ex:
+            done = dict(ex.map(_job, tasks))
+    else:
+        done = dict(map(_job, tasks))
+    keys = ["expired_value", "markdown_value", "stockout_days", "lost_value", "moves", "moved_units",
+            "owner_requests", "unanswered", "memory_rows", "year_end_at_risk_value"]
+    rows = {p: {k: round(sum(done[(s, 0, p)][k] for s in range(1, seeds + 1)) / seeds) for k in keys} for p in order}
+    base = rows["baseline"]["expired_value"]
+    for p in order:
+        r = rows[p]
+        r["label"] = COMPARE_LABELS[p]
+        r["expired_change_pct"] = _pct(r["expired_value"], base)
+        r["net_saved"] = base - r["expired_value"] - r["markdown_value"]
+        r["per_seed_expired"] = [done[(s, 0, p)]["expired_value"] for s in range(1, seeds + 1)]
+    return {
+        "label": f"SYNTHETIC simulation, {world.name} world: one route of {shops} simulated shops, {days} simulated "
+                 f"days, {seeds} seeds, simulated owner answers. Every policy sees the same demand, restocks and "
+                 "answer odds.",
+        "git_sha": _git_sha(), "world": world.name, "shops": shops, "days": days, "seeds": seeds, "policies": rows, "runtime_s": round(time.time() - t, 1),
+    }
 
 
 def route_sizes(n_shops: int, route_shops: int) -> list[int]:
@@ -690,6 +780,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--route-shops", type=int, default=None, help="most shops per route (default: the world's)")
     ap.add_argument("--jobs", type=int, default=1, help="processes; routes and policies run in parallel")
     ap.add_argument("--out", type=Path, default=None, help="where to write the JSON (default: evals/results/...)")
+    ap.add_argument("--compare", action="store_true", help="run every policy (no agent, simple rule, no memory, "
+                    "Stockbridge, ideal case) on the 40-shop route and write backtest_compare.json")
     ap.add_argument("--baseline-only", action="store_true", help="run only the no-agent policy and print expiry as "
                     "% of sales (for calibrating a world); writes nothing")
     ap.add_argument("--resummarise", type=Path, default=None, metavar="JSON",
@@ -712,6 +804,19 @@ if __name__ == "__main__":
     a = parse_args()
     if a.resummarise:
         print(json.dumps(resummarise(a.resummarise)["summary"]["distributor_year"], indent=2, ensure_ascii=False))
+        raise SystemExit(0)
+    if a.compare:
+        if a.world == "legacy":
+            res = compare(a.seeds, a.jobs)
+        else:
+            res = compare(a.seeds, a.jobs, WORLDS[a.world], a.route_shops or WORLDS[a.world].route_shops, a.days)
+        name = "backtest_compare.json" if a.world == "legacy" else f"backtest_compare_{a.world}.json"
+        out = a.out or Path("evals/results") / name
+        out.write_text(json.dumps(res, indent=2, ensure_ascii=False) + "\n")
+        for p, r in res["policies"].items():
+            print(f"{p:12} expired ₹{r['expired_value']:>6,} ({r['expired_change_pct']:+}%)  net ₹{r['net_saved']:>6,}  "
+                  f"stock-outs {r['stockout_days']:>4}  asks {r['owner_requests']:>4}  moves {r['moves']:>4}")
+        print(f"Wrote {out} in {res['runtime_s']} s")
         raise SystemExit(0)
     if a.calibration_log:
         log = []
