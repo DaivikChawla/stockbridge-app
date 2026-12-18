@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Calculator,
   ClipboardCheck,
   FileText,
   FlaskConical,
@@ -20,8 +21,8 @@ import {
  * prints the "More" heading before the first of them.
  */
 export const NAV: {
-  href: "/agent" | "/lots" | "/approvals" | "/daybook" | "/delivery" | "/documents" | "/whatif" | "/evals" | "/overview" | "/twin";
-  key: "book" | "lots" | "approvals" | "daybook" | "delivery" | "documents" | "whatif" | "evals" | "overview" | "twin";
+  href: "/agent" | "/lots" | "/approvals" | "/daybook" | "/delivery" | "/documents" | "/whatif" | "/evals" | "/savings" | "/overview" | "/twin";
+  key: "book" | "lots" | "approvals" | "daybook" | "delivery" | "documents" | "whatif" | "evals" | "savings" | "overview" | "twin";
   icon: LucideIcon;
   more?: true;
 }[] = [
@@ -35,6 +36,7 @@ export const NAV: {
   { href: "/twin", key: "twin", icon: Grid2x2, more: true },
   { href: "/whatif", key: "whatif", icon: Scale, more: true },
   { href: "/evals", key: "evals", icon: FlaskConical, more: true },
+  { href: "/savings", key: "savings", icon: Calculator, more: true },
 ];
 
 /** Settings lives behind the gear menu and the command palette, not the sidebar, so the sidebar stays short. */

@@ -37,7 +37,8 @@
     "whatif": "What-if",
     "evals": "Results",
     "delivery": "Delivery",
-    "settings": "Settings"
+    "settings": "Settings",
+    "savings": "Savings"
   },
   "shell": {
     "route": "Route",
@@ -723,5 +724,37 @@
     "title": "This page is not in the book",
     "body": "The link may be old, or the address has a typo.",
     "back": "Back to the Route book"
+  },
+  "savings": {
+    "title": "Is it worth it for the distributor?",
+    "subtitle": "Put in a distributor's own numbers: what expiry costs them, what Stockbridge saves and what it costs",
+    "inputsTitle": "The distributor",
+    "inputsSub": "Start from the deck's example and change any number",
+    "sales": "Sales to shops a year",
+    "salesValue": "₹{cr} Cr",
+    "shops": "Active shops",
+    "expiry": "Sales that expire unsold today",
+    "saved": "Share of that loss Stockbridge saves",
+    "pct": "{pct}%",
+    "less": "Less: {what}",
+    "more": "More: {what}",
+    "reset": "Back to the example",
+    "expiryNote": "Expiry today: software vendors estimate 1.5 to 3% of a distributor's sales (vendor estimate). Ask the distributor for their own figure.",
+    "feeNote": "Our fee: ₹{fee} per active shop a month, paid by the distributor; shops use it free (our estimate).",
+    "resultTitle": "A year, for this distributor",
+    "estimateTag": "Our estimate",
+    "lakh": "{value} lakh",
+    "lossToday": "Lost to expiry today",
+    "saving": "Saved by Stockbridge, net of clearance discounts",
+    "fee": "Stockbridge fee",
+    "net": "Left for the distributor",
+    "pays": "Worth it: the saving is {multiple} times the fee.",
+    "doesNotPay": "Not worth it at these numbers: the fee is more than the saving.",
+    "breakEven": "Stockbridge pays for itself once it saves {pct}% of today's expiry loss.",
+    "breakEvenNever": "The fee is more than the whole expiry loss, so a flat fee can't pay here. A share of the stock actually moved would suit this distributor better.",
+    "breakEvenNoLoss": "With no expiry loss there is nothing to save.",
+    "simTitle": "What our simulation saw",
+    "simBody": "In our simulation of a 200-shop distributor over a year, Stockbridge saved {pct}% of the expiry loss, net of clearance discounts.",
+    "simLimits": "A simulation, not a pilot: moves land the same day, no drop fails and handling cost is not counted. Details on the Results page."
   }
 }
