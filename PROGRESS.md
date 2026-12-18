@@ -31,6 +31,43 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 **Gates:** backend Ruff ✓, pytest 307 passed (17 Postgres tests error here without a database, same on main; CI runs them) · web/android untouched.
 
+## 2026-12-18 20:40 · p63 Savings calculator page on the dashboard · Claude Code (thread)
+
+**Branch / PR:** `p63-savings-page`, based on `b3bfdfa` (main). Not merged; merging waits for Daivik.
+
+**Done:**
+- New page `/savings` (More menu, Calculator icon): a distributor picks yearly sales, active shops, expiry share of sales and the share Stockbridge saves, and sees loss today, saving, our fee, net and how many times the fee it pays, plus the break-even share. Same maths as the deck's business slide (₹150 a shop a month; ₹15 Cr at 1.5% expiry breaks even at about 16% of the loss). Every figure carries the "Our estimate" tag.
+- Under it, the calibrated simulation's own share saved (net saved over the expired value without Stockbridge) is read from the evals data with its Simulation tag, so the inputs can be compared with what we measured.
+- `web/src/lib/savings.ts` holds the maths; `savings.test.ts` checks the deck example, the case that doesn't pay, and edge cases. All copy in en.json and hi.json.
+
+**Not done / next step:** redeploy Vercel after merge so the jury can open the page. No screenshot (no browser here).
+
+**Decisions:** none new; the fee and the vendor expiry range are the ones already in docs/MARKET.md.
+
+**Gates:** web lint/typecheck/71 tests/build ✓ · backend untouched · Android untouched.
+
+**Blockers / questions for Daivik:** merge the PR. PROGRESS.md will conflict with p62 (#124) at the top; whichever merges second needs a one-line rebase.
+
+---
+
+## 2026-12-18 21:00 · p62 Jury round deck: numbers slide and assumptions · Claude Code (thread)
+
+**Branch / PR:** `p62-jury-deck`, based on `b3bfdfa`.
+
+**Done:**
+- Deck (`docs/submission/deck/deck.html`) is 14 slides for the 20 Dec online jury round.
+  - New slide 2, "What we measured, and what we haven't yet": the before/after table (46 to 0 silent wrong bills; ₹24.9 lakh to ₹0.94 lakh expired; 6x the fee; 2.5x the fee in the low-expiry run; stock-outs −17%), the 4 owner conversations as reported by the team, and what is not measured yet. Every figure is from `backend/evals/results/REPORT.md` and labelled Synthetic.
+  - New slide 14, "Every assumption, and how sure we are": each input marked Published, Vendor estimate, Our estimate, Indicative, Pending or Synthetic, including the simulation's limits.
+  - Business model slide: adds the low-expiry result (2.5x the fee at 0.52% of sales).
+  - Slides 2 to 12 renumbered to 3 to 13, with the "(slide N)" cross-references updated.
+- Deck README updated to 14 slides.
+
+**Not done / next step:** rebuild `stockbridge-deck.pdf` and `.pptx` (`docs/submission/deck/README.md`). They weren't rebuilt here because this machine has no browser for Playwright yet. Check all 14 pages.
+
+**Decisions:** none.
+
+**Gates:** docs only. PDF not rebuilt.
+
 **Blockers / questions for Daivik:** merge the PR.
 
 ## 2026-12-16 21:45 · p55 Final polish: Auto counter fixes and phone speech default · Claude Code (thread)
