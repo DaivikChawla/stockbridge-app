@@ -86,6 +86,7 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
 .s32 p:not(.src):not(.note):not(.cap):not(.hand) { font-size: 32px; }
 .s30 h2.head, .s28 h2.head, .s32 h2.head { font-size: 36px; }
 .crop img { position: absolute; max-width: none; }
+.reg td, .reg th { font-size: 22px !important; padding-top: 9px !important; padding-bottom: 9px !important; }
 .pic3.whole .shot img { height: auto; object-fit: initial; }
 </style>
 </head>
@@ -102,9 +103,36 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
   <p class="muted" style="margin-top:12px; font-size:30px">Team Terra: Daivik Chawla, Amogh Anand, Parv Dua &middot; Thapar Institute of Engineering and Technology, Patiala</p>
 </section>
 
-<!-- 2 · Problem -->
-<section class="slide s30" data-title="Problem">
+<!-- 2 · In numbers -->
+<section class="slide s28" data-title="In numbers">
   <span class="pg">2</span>
+  <h1>What we measured, and what we haven&rsquo;t yet</h1>
+  <div class="row" style="margin-top:40px; gap:64px">
+    <div style="flex:1.45">
+      <div class="card">
+      <table class="ledger">
+        <tr><th>Test</th><th style="text-align:right">Without</th><th style="text-align:right">With Stockbridge</th></tr>
+        <tr><td>Counter bills saved with wrong items and no warning, out of 224 test bills paid by UPI <span class="tag t-syn">Synthetic</span></td><td class="num">46</td><td class="num" style="color:var(--green)">0</td></tr>
+        <tr><td>Stock expired in a year at a simulated distributor with 200 shops <span class="tag t-syn">Synthetic</span></td><td class="num">&#8377;24.9 lakh</td><td class="num" style="color:var(--green)">&#8377;0.94 lakh</td></tr>
+        <tr><td>Saving for that distributor, net of clearance discounts, against our fee <span class="tag t-syn">Synthetic</span></td><td class="num"></td><td class="num" style="color:var(--green)">6&times; the fee</td></tr>
+        <tr><td>&hellip;if only 0.5% of sales expired, far below vendor estimates <span class="tag t-syn">Synthetic</span></td><td class="num"></td><td class="num" style="color:var(--green)">2.5&times; the fee</td></tr>
+        <tr><td>Days a shop ran out of an item, same distributor <span class="tag t-syn">Synthetic</span></td><td class="num"></td><td class="num" style="color:var(--green)">&minus;17%</td></tr>
+      </table>
+      </div>
+    </div>
+    <div style="flex:1">
+      <h2 class="head">From the shop floor</h2>
+      <p style="margin-top:12px">We showed the working demo to 4 kirana owners in person. Two were sceptical, then came round. One was keen from the start. One said no.</p>
+      <h2 class="head" style="margin-top:40px">Not measured yet</h2>
+      <p style="margin-top:12px">Speech accuracy on real counter recordings, and a real distributor&rsquo;s books. Both are the first job of our pilot.</p>
+    </div>
+  </div>
+  <p class="src">Our evaluation report (slide 7): 224 UPI-paid test conversations, seed 7; the distributor simulation runs 200 shops on 6 routes for 365 days, 6 seeds, with expiry set to about 1.5&ndash;3% of sales as vendors estimate, and a low-expiry run at 0.52% of sales (3 seeds). It assumes ideal execution: moves land the same day, no drop fails, handling cost not counted. Owner conversations: the team, December 2026.</p>
+</section>
+
+<!-- 3 · Problem -->
+<section class="slide s30" data-title="Problem">
+  <span class="pg">3</span>
   <h1>One shop&rsquo;s stock expires while a shop 1&nbsp;km away runs&nbsp;out</h1>
   <div class="row" style="margin-top:52px">
     <div class="col">
@@ -131,9 +159,9 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
   <p class="src">Sources: AICPDF via KNN, Oct 2024 (1.3 cr) and DPIIT/ONDC via Swarajya, Jun 2026 (1.4 cr); Outlook Business, 9 Jun 2026 (4.5 lakh+ AICPDF members, 3.5&ndash;5% margins); ShelfLifePro, an expiry-software vendor (&#8377;22&ndash;45 lakh a year, 1.5&ndash;3% of a &#8377;15 Cr distributor&rsquo;s sales), and SpireStock, a vendor (write-offs of 0.5&ndash;3% of purchases); AICPDF via Madhyamam and South First, Apr 2026 (&#8377;5 cr, Kerala); Storyboard18 (15+ months, Tata Consumer distributors).</p>
 </section>
 
-<!-- 3 · At the shop -->
+<!-- 4 · At the shop -->
 <section class="slide" data-title="How it works: at the shop">
-  <span class="pg">3</span>
+  <span class="pg">4</span>
   <h1>Step 1: the shop&rsquo;s stock updates as it sells</h1>
   <p style="margin-top:12px; font-size:28px" class="muted">A basic Android phone on the counter listens once the owner turns it on, with consent, or the owner says or taps the items. Audio is never stored. UPI checks the bill; cash is one tap.</p>
   <div class="row" style="margin-top:28px; gap:80px">
@@ -155,9 +183,9 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
   </div>
 </section>
 
-<!-- 4 · Across shops -->
+<!-- 5 · Across shops -->
 <section class="slide" data-title="How it works: across shops">
-  <span class="pg">4</span>
+  <span class="pg">5</span>
   <h1>Step 2: the agent moves that stock to a shop that will sell it</h1>
   <p style="margin-top:12px; font-size:28px" class="muted">It plans, people decide, and the distributor&rsquo;s van that already visits carries it.</p>
   <div class="row" style="margin-top:52px; gap:36px">
@@ -179,9 +207,9 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
   </div>
 </section>
 
-<!-- 5 · Agentic proof -->
+<!-- 6 · Agentic proof -->
 <section class="slide" data-title="Agentic proof">
-  <span class="pg">5</span>
+  <span class="pg">6</span>
   <h1>One run of the agent, step by step</h1>
   <div class="row" style="margin-top:40px; gap:56px">
     <div class="card" style="flex:1.15; padding:10px 28px">
@@ -204,9 +232,9 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
   <p class="src">The story on the left uses the demo data and is checked step by step by an automated test: &#8377;5,018 at risk; Horlicks 9 = 6 + 3; &ldquo;Only 3&rdquo; re-planned without asking Sri Sai again; Mahaveer&rsquo;s no remembered. It covers what the booklet asks of an agent: a goal over many steps, a plan, actions in other systems, memory, recovery and human approval.</p>
 </section>
 
-<!-- 6 · AI quality -->
+<!-- 7 · AI quality -->
 <section class="slide s28" data-title="AI quality">
-  <span class="pg">6</span>
+  <span class="pg">7</span>
   <h1>We tested how accurately it turns counter orders into bills</h1>
   <div class="row" style="margin-top:40px; gap:56px">
     <div style="flex:1.05">
@@ -234,12 +262,12 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
       </div>
     </div>
   </div>
-  <p class="src">Our evaluation report, made by one command: 224 UPI and 76 cash conversations, seed 7; the distributor test runs 200 shops on 6 routes for 365 days, 6 random seeds, simulated owners, with expiry set to about 1.5&ndash;3% of sales as in vendor estimates (ShelfLifePro, SpireStock). Speed: 40 timed runs on an Apple M2 laptop, database on the same machine, demo data, no network; the 99 ms on slides 4 and 5 is one other run shown in the dashboard, not one of the 40. The target is under 2 seconds. All tests run on synthetic data.</p>
+  <p class="src">Our evaluation report, made by one command: 224 UPI and 76 cash conversations, seed 7; the distributor test runs 200 shops on 6 routes for 365 days, 6 random seeds, simulated owners, with expiry set to about 1.5&ndash;3% of sales as in vendor estimates (ShelfLifePro, SpireStock). Speed: 40 timed runs on an Apple M2 laptop, database on the same machine, demo data, no network; the 99 ms on slides 5 and 6 is one other run shown in the dashboard, not one of the 40. The target is under 2 seconds. All tests run on synthetic data.</p>
 </section>
 
-<!-- 7 · Architecture -->
+<!-- 8 · Architecture -->
 <section class="slide" data-title="Architecture">
-  <span class="pg">7</span>
+  <span class="pg">8</span>
   <h1>How it is built: one server, three apps</h1>
   <div class="arch" style="position:relative; margin-top:44px; height:740px">
     <svg width="1632" height="780" style="position:absolute; left:0; top:0" aria-hidden="true">
@@ -258,17 +286,17 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
   <p class="src">One API contract with generated Android and web clients. Each delivery route is planned on its own. On 16 Dec, 607 backend tests passed on disposable Postgres. Earlier runs passed 7 of 7 failure drills (8 Dec) and 26 of 26 browser tests (11 Dec). Hosting uses Azure App Service, Postgres on Supabase (Mumbai) and Vercel.</p>
 </section>
 
-<!-- 8 · Innovation -->
+<!-- 9 · Innovation -->
 <section class="slide s28" data-title="Innovation">
-  <span class="pg">8</span>
+  <span class="pg">9</span>
   <h1>What is new here</h1>
   <div class="row" style="margin-top:40px; gap:72px">
     <div style="flex:1">
-      <div class="card" style="padding:18px 26px"><h2>The UPI payment checks the bill <span class="muted" style="font-size:20px; font-weight:400">(slide 3)</span></h2>
+      <div class="card" style="padding:18px 26px"><h2>The UPI payment checks the bill <span class="muted" style="font-size:20px; font-weight:400">(slide 4)</span></h2>
       <p style="margin-top:6px">The items heard must add up to the amount paid. One match: saved. Two: one tap. None: the owner checks. Saved wrong without warning: 0 of 224 test bills.</p></div>
       <div class="card" style="padding:20px 28px; margin-top:24px"><h2>Expiry dates and sales, together</h2>
       <p style="margin-top:6px">The distributor&rsquo;s expiry dates joined to what each shop really sells, so the agent sees weeks ahead which stock will be left over.</p></div>
-      <div class="card" style="padding:20px 28px; margin-top:24px"><h2>It says no when it should <span class="muted" style="font-size:20px; font-weight:400">(slide 4)</span></h2>
+      <div class="card" style="padding:20px 28px; margin-top:24px"><h2>It says no when it should <span class="muted" style="font-size:20px; font-weight:400">(slide 5)</span></h2>
       <p style="margin-top:6px">Stock that would expire on the next shelf is not passed on. The agent drafts a refund claim to the brand instead.</p></div>
       <div class="card" style="padding:20px 28px; margin-top:24px"><h2>Shop to shop, on the van that already visits</h2>
       <p style="margin-top:6px">A return with a credit note, or a discounted sale to another shop, only with both owners&rsquo; yes.</p></div>
@@ -289,9 +317,9 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
   <p class="src">Competitors and prices: VoiceKhata, Marg and ShelfLifePro checked on their own websites; the B2B platforms are our reading of their public pages. Comparison from our desk search.</p>
 </section>
 
-<!-- 9 · Market -->
+<!-- 10 · Market -->
 <section class="slide s30" data-title="Market">
-  <span class="pg">9</span>
+  <span class="pg">10</span>
   <h1>&#8377;702 crore a year in fees, if 30% of India&rsquo;s kiranas join</h1>
   <div class="row" style="margin-top:44px; gap:72px">
     <div style="flex:1.1">
@@ -317,9 +345,9 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
   <p class="src">Published figures unless marked: AICPDF via KNN (1.3 cr); StatisticsTimes (Punjab 2.19%); Indian Chamber of Commerce (85%); CareEdge (&#8377;64,000 Cr); PayNearby MSME Digital Index 2026 via Angel One, Jun 2026 (61%); Business Standard, 30 Oct 2024 (closures, AICPDF). A higher count that charges every distributor serving a shop (&#8377;3,645 Cr) counts shops several times, so we don&rsquo;t lead with it.</p>
 </section>
 
-<!-- 10 · Business model -->
+<!-- 11 · Business model -->
 <section class="slide s28" data-title="Business model">
-  <span class="pg">10</span>
+  <span class="pg">11</span>
   <h1>The distributor pays per active shop; shops use it free</h1>
   <div class="row" style="margin-top:40px; gap:64px">
     <div style="flex:1">
@@ -336,7 +364,7 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
       <table class="ledger">
         <tr><th>Distributor</th><th style="text-align:right">Our fee a year</th><th style="text-align:right">Lost to expiry today, a year</th></tr>
         <tr><td>&#8377;15 Cr sales a year, 200 shops</td><td class="num">&#8377;3.6 lakh</td><td class="num">&#8377;22&ndash;45 lakh</td></tr>
-        <tr><td colspan="3" style="color:var(--green)">Worth it: saving just 8&ndash;16% of that loss pays the whole fee. In our simulation of this distributor, Stockbridge saved about &#8377;22 lakh a year net of clearance discounts, 6 times the fee. <span class="tag t-syn">Synthetic</span></td></tr>
+        <tr><td colspan="3" style="color:var(--green)">Worth it: saving just 8&ndash;16% of that loss pays the whole fee. In our simulation of this distributor, Stockbridge saved about &#8377;22 lakh a year net of clearance discounts, 6 times the fee. If only 0.5% of sales expired, it would still save 2.5 times the fee. <span class="tag t-syn">Synthetic</span></td></tr>
       </table>
       </div>
       <p style="margin-top:20px">We start with distributors selling over &#8377;10 Cr a year, where the saving is largest. Smaller distributors can pay a share of the stock actually moved instead of a flat fee.</p>
@@ -346,9 +374,9 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
   <p class="src">Expiry loss: ShelfLifePro (&#8377;22&ndash;45 lakh, 1.5&ndash;3% of sales) and SpireStock (0.5&ndash;3% of purchases), both vendors of distributor software. ONDC newsletter FY25-26 (&#8377;200&ndash;250). Fee, set-up pay and server cost per shop: our estimates (server cost indicative).</p>
 </section>
 
-<!-- 11 · Scalability and jobs -->
+<!-- 12 · Scalability and jobs -->
 <section class="slide s30" data-title="Scalability and job creation">
-  <span class="pg">11</span>
+  <span class="pg">12</span>
   <h1>It grows one delivery route at a time</h1>
   <div class="row" style="margin-top:56px; gap:72px">
     <div style="flex:1">
@@ -374,9 +402,9 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
   <p class="src">Helper pay is our estimate; the Paytm benchmark is from FirstGuide, Sep 2025, and the 75% activation follows JanAI&rsquo;s Doot figure. Route sizes and what changes at 1,000 routes: our architecture notes.</p>
 </section>
 
-<!-- 12 · Status, roadmap, team -->
+<!-- 13 · Status, roadmap, team -->
 <section class="slide dark s32" data-title="Status, roadmap and team">
-  <span class="pg">12</span>
+  <span class="pg">13</span>
   <h1>Where it stands, and what comes next</h1>
   <div class="row" style="margin-top:64px; gap:72px">
     <div style="flex:1">
@@ -399,6 +427,30 @@ table.ledger td.num { text-align: right; font-weight: 700; white-space: nowrap; 
     </div>
   </div>
   <p class="src">The demo runs on a synthetic Bengaluru route (Jayanagar to JP Nagar); the pilot plan is in Patiala, where the team is. Sources, tests and data: see the GitHub repo.</p>
+</section>
+
+<!-- 14 · Assumptions -->
+<section class="slide" data-title="Every assumption">
+  <span class="pg">14</span>
+  <h1>Every assumption, and how sure we are</h1>
+  <div class="card" style="margin-top:36px">
+  <table class="ledger reg">
+    <tr><th>What we assume</th><th>Value</th><th>How sure</th></tr>
+    <tr><td>Kirana stores in India</td><td>1.3&ndash;1.4 crore</td><td><span class="tag t-ver">Published</span> AICPDF; DPIIT/ONDC</td></tr>
+    <tr><td>Distributor margin</td><td>&#8377;3.5&ndash;5 of every &#8377;100</td><td><span class="tag t-ver">Published</span> AICPDF, Outlook Business</td></tr>
+    <tr><td>Stock lost to expiry, &#8377;15 Cr distributor</td><td>1.5&ndash;3% of sales</td><td><span class="tag t-est">Vendor estimate</span> ShelfLifePro, SpireStock</td></tr>
+    <tr><td>Brands&rsquo; spend per kirana on digital tools</td><td>&#8377;200&ndash;250 a month</td><td><span class="tag t-ind">ONDC&rsquo;s claim</span></td></tr>
+    <tr><td>Our price, paid by the distributor</td><td>&#8377;150 per active shop a month</td><td><span class="tag t-est">Our estimate</span> to test in the pilot</td></tr>
+    <tr><td>Shops that could join</td><td>30%</td><td><span class="tag t-est">Our assumption</span></td></tr>
+    <tr><td>Helper pay per shop set up</td><td>&#8377;100 + &#8377;150 bonus</td><td><span class="tag t-est">Our estimate</span></td></tr>
+    <tr><td>Shops still active after month 1</td><td>75%</td><td><span class="tag t-est">Borrowed</span> JanAI&rsquo;s Doot figure</td></tr>
+    <tr><td>Server cost per shop</td><td>about &#8377;1 a month at 1,000 shops</td><td><span class="tag t-ind">Indicative</span></td></tr>
+    <tr><td>AI model cost per shop</td><td>not measured; free developer access today</td><td><span class="tag t-pend">Pending</span></td></tr>
+    <tr><td>Speech accuracy on real counter recordings</td><td>not measured; script and answer sheet ready</td><td><span class="tag t-pend">Pending</span></td></tr>
+    <tr><td>Simulation limits</td><td>moves land the same day, no drop fails, handling cost not counted (break-even &#8377;29 a move)</td><td><span class="tag t-syn">Synthetic</span></td></tr>
+  </table>
+  </div>
+  <p class="src">Sources and working: our market research, evaluation report and architecture notes, all in the public repo (slide 13).</p>
 </section>
 
 </body>
