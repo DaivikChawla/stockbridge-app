@@ -98,7 +98,7 @@ fun StockItemContent(
 }
 
 /** p68: the owner's "offer to other shops" controls; null for a helper, who doesn't decide where stock goes. */
-data class OfferControls(val sending: String?, val failed: Boolean, val onOffer: (String, Int) -> Unit)
+data class OfferControls(val sending: String?, val failed: String?, val onOffer: (String, Int) -> Unit)
 
 @Composable
 private fun ItemBody(
@@ -232,7 +232,7 @@ private fun OfferLot(lot: StockLotOut, c: OfferControls) {
             enabled = !busy
         )
     }
-    if (c.failed && !busy) {
+    if (c.failed == lot.lotId && !busy) {
         Text(stringResource(R.string.stock_offer_failed), style = MaterialTheme.typography.bodyMedium)
     }
 }

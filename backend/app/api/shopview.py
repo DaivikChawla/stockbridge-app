@@ -206,6 +206,14 @@ async def offer_lot(shop_id: uuid.UUID, lot_id: uuid.UUID, body: LotOfferIn, req
     batch = await p.session.get(Batch, lot.batch_id)
     assert batch is not None
     free = lot.qty - lot.reserved_qty
+    if body.qty:
+        route = await p.session.get(Route, shop.route_id)
+        assert route is not None
+        policy, _ = await _policy(p)
+        dte = (batch.expiry_on - route_today(route)).days
+        if dte - policy.lead_days < policy.min_sell_days:  # the agent can't land it in time (with_offers skips it)
+            raise ApiError(422, "too_close_to_expiry", "Too close to expiry to move",
+                           f"A move needs {policy.lead_days + policy.min_sell_days} days; this batch has {dte}.")
     if body.qty > free:
         raise ApiError(422, "validation_error", "More than the shop can offer", f"at most {free} of this lot are free")
     if body.qty and not await consent_live(p.session, shop.id, "data_use"):

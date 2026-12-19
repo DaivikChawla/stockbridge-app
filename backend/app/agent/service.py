@@ -201,6 +201,8 @@ def with_offers(twin: RouteTwin, risk: list[dict], offered: dict[str, int]) -> l
             continue
         if lot.id in by_lot:
             r = by_lot[lot.id]
+            if r.get("mode") == "claim":
+                continue  # too close to expiry to move: the brand claim stands, the offer doesn't grow it
             if units > r["unsold"]:
                 r.update(unsold=units, value_at_risk=units * twin.items[lot.item_id].unit_cost, owner_offered=True)
             continue

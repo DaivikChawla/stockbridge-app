@@ -37,6 +37,13 @@ def test_an_offer_never_lowers_what_the_twin_already_moves_and_skips_lots_too_cl
     assert with_offers(t, [], {}) == []
 
 
+def test_an_offer_never_grows_a_brand_claim():
+    # A lot already headed for a refund claim can't be moved; the owner's offer leaves the claim as it is.
+    t = _twin(0.0)
+    claim = [{"lot_id": "L1", "unsold": 2, "value_at_risk": 20, "mode": "claim"}]
+    assert with_offers(t, claim, {"L1": 8})[0]["unsold"] == 2
+
+
 @pytest.mark.db
 async def test_owner_offers_a_lot_and_the_agent_plans_it(seeded, client, login):
     owner = await login(SHARMA_OWNER)
@@ -97,3 +104,23 @@ async def test_before_migration_0013_an_offer_is_refused_and_the_stock_view_stil
         assert (await client.get(f"/v1/shops/{SHARMA}/stock", headers=owner)).status_code == 200
     finally:
         await constraint(new)
+
+
+@pytest.mark.db
+async def test_a_batch_too_close_to_expiry_to_move_is_refused(seeded, client, login):
+    from datetime import date, timedelta
+
+    from app.db import sessionmaker
+    from app.models.tables import Batch
+    from app.models.tables import Lot as LotRow
+
+    async with sessionmaker()() as s:
+        row = await s.get(LotRow, MAGGI_LOT)
+        batch = await s.get(Batch, row.batch_id)
+        stock = (await client.get(f"/v1/shops/{SHARMA}/stock", headers=await login(SHARMA_OWNER))).json()
+        today = date.fromisoformat(stock["today"])
+        batch.expiry_on = today + timedelta(days=5)  # the van comes in 2 days, and a receiver needs 7 to sell it
+        await s.commit()
+    r = await client.post(f"/v1/shops/{SHARMA}/lots/{MAGGI_LOT}/offer", headers=await login(SHARMA_OWNER),
+                          json={"qty": 2})
+    assert r.status_code == 422 and r.json()["code"] == "too_close_to_expiry"

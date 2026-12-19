@@ -75,7 +75,8 @@ data class ItemUi(
     val itemId: String = "",
     /** p68: the lot whose offer is being sent, and whether the last offer failed. */
     val offering: String? = null,
-    val offerFailed: Boolean = false
+    /** The lot whose last offer failed, so the error shows under that batch only. */
+    val offerFailed: String? = null
 ) {
     val item: StockItemOut? get() = state.stock?.items?.firstOrNull { it.itemId == itemId }
 }
@@ -87,7 +88,7 @@ class StockItemViewModel
 constructor(private val repo: StockRepository, handle: SavedStateHandle) : ViewModel() {
     private val itemId: String = checkNotNull(handle[ITEM_ID])
 
-    private val offer = MutableStateFlow<Pair<String?, Boolean>>(null to false)
+    private val offer = MutableStateFlow<Pair<String?, String?>>(null to null)
 
     val ui: StateFlow<ItemUi> =
         combine(repo.state, offer) { state, (lot, failed) ->
@@ -102,10 +103,10 @@ constructor(private val repo: StockRepository, handle: SavedStateHandle) : ViewM
     /** p68: offer [qty] of this lot to other shops (0 withdraws). */
     fun offer(lotId: String, qty: Int) {
         if (offer.value.first != null) return
-        offer.value = lotId to false
+        offer.value = lotId to null
         viewModelScope.launch {
             val ok = repo.offer(lotId, qty)
-            offer.value = null to !ok
+            offer.value = null to (if (ok) null else lotId)
         }
     }
 
