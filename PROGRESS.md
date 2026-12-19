@@ -16,6 +16,25 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 23:52 IST · p83 Auto counter Clear session + realigned Mismatch/Saved buttons · Amogh Anand (Antigravity)
+
+**Branch / PR:** `p83-auto-clear-session-buttons`, based on `origin/main` (`d2908b4`).
+
+**Done:**
+- `android/feature/counter/.../CounterState.kt` & `CounterRepository.kt` & `CounterViewModel.kt`: added `hasSessionContent`, `CounterEvent.SessionCleared`, and `clearSession()` so Auto mode can reset the active bill, heard words, partial text, error banner, and swipe-deck history (`recentCards`) in one tap (cancelling any pending unsent undo and clearing open unbilled lines on the server via `/edit`, while preserving unverified payment alerts, Manual handoffs, and saved Bills).
+- `android/feature/counter/.../CounterScreen.kt` & `strings.xml` (en + hi): added the `Clear session` (`सेशन साफ़ करें`) outlined button in Auto `ListenLine` whenever `hasSessionContent` is true; realigned `Mismatch` (`Fix this bill` full-width primary above equal-width/equal-height `Switch to Manual` and `Next customer`, stacking cleanly at large font scale) and aligned `Saved` (`Edit items` and `Next customer`) in an equal-width paired row.
+- Added unit and UI tests in `CounterReducerTest.kt`, `CounterRepositoryTest.kt`, and `CounterOutcomesTest.kt`.
+
+**Not done / next step:** rebuild `app-shop-demo.apk` from `main` with the original demo signing key and verify on device.
+
+**Decisions:** none (UI layout alignment and demo-friendly Auto session reset; zero API/schema changes).
+
+**Gates:** `spotlessCheck` ✓ · `:feature:counter:testDebugUnitTest` ✓ · `:feature:counter:lint` ✓.
+
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-12-19 23:35 IST · p82 Opt-in inbound WhatsApp bill-photo draft reply · Parv's Antigravity
 
 **Branch / PR:** `p82-whatsapp-inbound-bill`, based on `origin/main` (`8539f04`).
