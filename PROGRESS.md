@@ -16,6 +16,24 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 22:58 IST · p74 Auto swipe-deck live refresh on sale events · Amogh Anand (Antigravity)
+
+**Branch / PR:** `p74-deck-live-refresh` · #135 (rebased on `main`).
+
+**Done:**
+- `android/feature/counter/.../CounterRepository.kt`: `onEvent()` now refreshes both the active bill (`s.sale`) and archived swipe-deck cards (`s.recentCards`) on `SALE_SAVED`, `SALE_NEEDS_ANSWER`, and `SALE_UPDATED`, skipping echoed events whose `version <= held.version`. `refreshSale()` also cancels any pending 5 s undo timer whose bill changed version or left `needs_answer`, so a stale tap is never sent.
+- `android/feature/counter/.../CounterRepositoryTest.kt`: added two unit tests (`aLiveSaleEventRefreshesAnArchivedBillInTheSwipeDeck` and `aLiveSaleUpdateCancelsAStalePendingUndoForThatBill`) covering version-echo skip, archived card update/settlement (matching Bills edits, reclaim, and `#131` paired splits), and stale undo cancellation.
+
+**Not done / next step:** Rebuild the Shop APK from `main` with the original demo signing key so the fix is included on device (pairs cleanly with `#131` in either merge order).
+
+**Decisions:** none (extends existing `SaleChanged` reducer behavior in `CounterState.kt` and `EventOut.version` rule in `ARCHITECTURE.md` §5.4).
+
+**Gates:** `spotlessCheck` ✓ · `:feature:counter:testDebugUnitTest` ✓ · `:feature:counter:lint` ✓ · Android CI `build` ✓.
+
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-12-19 22:50 IST · p81 Opt-in WhatsApp login OTP · Parv's Antigravity
 
 **Branch / PR:** `p81-whatsapp-otp`, based on `origin/main` (`003ec3f`).
