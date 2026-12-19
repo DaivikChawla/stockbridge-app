@@ -6,7 +6,6 @@ import pytest
 from app.api.whatsapp_help import is_stock_lookup
 from app.api.whatsapp_write import _collect_missing, _parse_expiry_date, _parse_rupees_paise, _row_missing
 from app.config import get_settings
-from tests.conftest import login
 from tests.demo_ids import BANSAL, BANSAL_OWNER, SHARMA, SHARMA_OWNER
 
 TOKEN = "w" * 24
@@ -58,7 +57,7 @@ async def test_whatsapp_write_disabled_by_default(seeded, client, monkeypatch):
 
 
 @pytest.mark.db
-async def test_whatsapp_write_full_lifecycle_and_history_isolation(seeded, client, monkeypatch):
+async def test_whatsapp_write_full_lifecycle_and_history_isolation(seeded, client, login, monkeypatch):
     monkeypatch.setattr(get_settings(), "whatsapp_write_enabled", True)
     monkeypatch.setattr(get_settings(), "whatsapp_bridge_token", TOKEN)
 
@@ -123,8 +122,8 @@ async def test_whatsapp_write_full_lifecycle_and_history_isolation(seeded, clien
     assert edited.json()["status"] == "edited"
 
     # 6. History API scoped to owning shop; another shop cannot see it
-    sharma_hdr = await login(client, SHARMA_OWNER)
-    bansal_hdr = await login(client, BANSAL_OWNER)
+    sharma_hdr = await login(SHARMA_OWNER)
+    bansal_hdr = await login(BANSAL_OWNER)
 
     hist = await client.get(f"/v1/shops/{SHARMA}/whatsapp-history", headers=sharma_hdr)
     assert hist.status_code == 200
