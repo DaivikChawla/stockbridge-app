@@ -1,0 +1,119 @@
+{
+  "label": "Synthetic conversations; the shop's stock records are made up per sale (see the docstring).",
+  "n": 300,
+  "seed": 7,
+  "rows": [
+    {
+      "p_other_packs_stocked": 1.0,
+      "q_true_item_missing_from_records": 0.0,
+      "upi_sales": 224,
+      "asked_without_stock": 0,
+      "asked_with_stock": 0,
+      "taps_without_stock": 0,
+      "taps_with_stock": 0,
+      "auto_correct_without_stock": 206,
+      "auto_correct_with_stock": 206,
+      "silent_wrong_without_stock": 0,
+      "silent_wrong_with_stock": 0
+    },
+    {
+      "p_other_packs_stocked": 0.8,
+      "q_true_item_missing_from_records": 0.0,
+      "upi_sales": 224,
+      "asked_without_stock": 0,
+      "asked_with_stock": 0,
+      "taps_without_stock": 0,
+      "taps_with_stock": 0,
+      "auto_correct_without_stock": 206,
+      "auto_correct_with_stock": 206,
+      "silent_wrong_without_stock": 0,
+      "silent_wrong_with_stock": 0
+    },
+    {
+      "p_other_packs_stocked": 0.5,
+      "q_true_item_missing_from_records": 0.0,
+      "upi_sales": 224,
+      "asked_without_stock": 0,
+      "asked_with_stock": 0,
+      "taps_without_stock": 0,
+      "taps_with_stock": 0,
+      "auto_correct_without_stock": 206,
+      "auto_correct_with_stock": 206,
+      "silent_wrong_without_stock": 0,
+      "silent_wrong_with_stock": 0
+    },
+    {
+      "p_other_packs_stocked": 0.8,
+      "q_true_item_missing_from_records": 0.1,
+      "upi_sales": 224,
+      "asked_without_stock": 0,
+      "asked_with_stock": 0,
+      "taps_without_stock": 0,
+      "taps_with_stock": 0,
+      "auto_correct_without_stock": 206,
+      "auto_correct_with_stock": 206,
+      "silent_wrong_without_stock": 0,
+      "silent_wrong_with_stock": 0
+    },
+    {
+      "p_other_packs_stocked": 0.5,
+      "q_true_item_missing_from_records": 0.1,
+      "upi_sales": 224,
+      "asked_without_stock": 0,
+      "asked_with_stock": 0,
+      "taps_without_stock": 0,
+      "taps_with_stock": 0,
+      "auto_correct_without_stock": 206,
+      "auto_correct_with_stock": 206,
+      "silent_wrong_without_stock": 0,
+      "silent_wrong_with_stock": 0
+    }
+  ],
+  "ties": [
+    {
+      "p_other_packs_stocked": 1.0,
+      "q_true_item_missing_from_records": 0.0,
+      "tied_sales": 200,
+      "right_pack_first_without_stock": 108,
+      "right_pack_first_with_stock": 108,
+      "choices_reordered": 0,
+      "saved_without_a_tap": 0
+    },
+    {
+      "p_other_packs_stocked": 0.8,
+      "q_true_item_missing_from_records": 0.0,
+      "tied_sales": 200,
+      "right_pack_first_without_stock": 108,
+      "right_pack_first_with_stock": 144,
+      "choices_reordered": 68,
+      "saved_without_a_tap": 0
+    },
+    {
+      "p_other_packs_stocked": 0.5,
+      "q_true_item_missing_from_records": 0.0,
+      "tied_sales": 200,
+      "right_pack_first_without_stock": 108,
+      "right_pack_first_with_stock": 186,
+      "choices_reordered": 161,
+      "saved_without_a_tap": 0
+    },
+    {
+      "p_other_packs_stocked": 0.8,
+      "q_true_item_missing_from_records": 0.1,
+      "tied_sales": 200,
+      "right_pack_first_without_stock": 108,
+      "right_pack_first_with_stock": 127,
+      "choices_reordered": 81,
+      "saved_without_a_tap": 0
+    },
+    {
+      "p_other_packs_stocked": 0.5,
+      "q_true_item_missing_from_records": 0.1,
+      "tied_sales": 200,
+      "right_pack_first_without_stock": 108,
+      "right_pack_first_with_stock": 159,
+      "choices_reordered": 139,
+      "saved_without_a_tap": 0
+    }
+  ]
+}

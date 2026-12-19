@@ -13,7 +13,8 @@ Prices and the amount must be in the same unit (the seed catalogue uses rupees, 
 from __future__ import annotations
 
 import itertools
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 
 from capture.capture import Line
 from capture.catalogue import SEED, Catalogue
@@ -166,6 +167,51 @@ def reconcile_pool(lines: list[Line], paid: int, catalogue: Catalogue = SEED) ->
         if found:
             return full  # more than one way to fit: don't pick, flag it
     return full
+
+
+STOCK_NOTE = "More than one pack size fits the amount. The one that fits this shop's stock is first. One tap decides."
+
+
+def narrow_to_stock(lines: list[Line], in_stock: set[str] | None) -> list[Line] | None:
+    """Each line kept to the packs this shop has in stock (task p66). A line where none of its packs is in stock keeps
+    them all (the records may be behind a delivery). None when there is nothing to narrow: no stock records for the
+    shop, or every candidate already in stock."""
+    if not in_stock:
+        return None
+    out, changed = [], False
+    for ln in lines:
+        keep = [c for c in ln.candidates if c in in_stock]
+        if keep and len(keep) < len(ln.candidates):
+            out.append(replace(ln, candidates=keep))
+            changed = True
+        else:
+            out.append(ln)
+    return out if changed else None
+
+
+def with_stock(res: Result, lines: list[Line], in_stock: set[str] | None, again: Callable[[list[Line]], Result]
+               ) -> Result:
+    """When the amount fits several baskets ("ask" for a pack): if only one of them fits the packs this shop has in
+    stock, put that pack first in the owner's choice. The owner still picks with one tap: stock records lag deliveries
+    (our tie study saved about 1 in 10 tied bills wrong when a tenth of the true items were missing from the records),
+    so stock orders the choice and never decides it. Anything else is returned unchanged."""
+    q = res.question
+    if res.status != "ask" or not q or q.get("kind") != "pack" or q.get("line") is None:
+        return res
+    narrowed = narrow_to_stock(lines, in_stock)
+    if narrowed is None:
+        return res
+    alt = again(narrowed)
+    if alt.status != "match":
+        return res
+    used = alt.used if alt.used is not None else list(range(len(lines)))
+    if q["line"] not in used:
+        return res
+    likely = alt.bill[used.index(q["line"])]["item_id"]
+    if likely not in {o.get("item_id") for o in q["options"]}:
+        return res
+    options = sorted(q["options"], key=lambda o: o.get("item_id") != likely)  # stable: the rest keep their order
+    return replace(res, question={**q, "options": options}, note=STOCK_NOTE)
 
 
 def _question(lines: list[Line], combos: list[tuple[str, ...]], cat: Catalogue = SEED) -> dict:

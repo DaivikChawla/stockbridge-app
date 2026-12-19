@@ -473,7 +473,23 @@ async def fit(session: AsyncSession, pay: PaymentEvent, cat: Catalogue, *, sale_
     rows = await payment_pool(session, pay, sale_id=sale_id, upto=upto)
     if not rows:
         return None
-    return rows, checksum.reconcile_pool(as_lines(rows), pay.amount_paise, catalogue=cat)
+    lines = as_lines(rows)
+    res = checksum.reconcile_pool(lines, pay.amount_paise, catalogue=cat)
+    if res.status == "ask":  # several baskets fit: put the one this shop's stock fits first (p66)
+        stocked = await in_stock(session, pay.shop_id)
+        res = checksum.with_stock(res, lines, stocked,
+                                  lambda narrowed: checksum.reconcile_pool(narrowed, pay.amount_paise, catalogue=cat))
+    return rows, res
+
+
+async def in_stock(session: AsyncSession, shop_id: uuid.UUID) -> set[str] | None:
+    """Item ids this shop's lots hold unsold, unreserved units of (p66). None when the shop has no lots at all: its
+    stock was never loaded, so the records can't tell an item it lacks from one it was never counted for."""
+    rows = (await session.exec(select(Batch.item_id, Lot.qty, Lot.reserved_qty)
+                               .join(Lot, Lot.batch_id == Batch.id).where(Lot.shop_id == shop_id))).all()
+    if not rows:
+        return None
+    return {item for item, qty, reserved in rows if qty > reserved}
 
 
 def as_confirm(res: checksum.Result, note: str) -> checksum.Result:

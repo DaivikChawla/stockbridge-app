@@ -2,7 +2,7 @@
 
 The phone streams 16 kHz, 16-bit mono PCM to our proxy (`/v1/ws/speech/{shop_id}`); the proxy forwards it here
 and gets partial and final transcripts back. Endpoint: Sarvam's realtime WebSocket, `mode=codemix` (Hindi words
-in Devanagari, English words in Latin script), VAD endpointing, and up to 50 keyterms from the shop's catalogue.
+in Devanagari, English words in Latin script), VAD endpointing, and up to 50 keyterms from the distributor's catalogue.
 
 **Audio is never stored.** Each frame is base64-encoded in memory, sent, and dropped. Nothing here writes audio
 to disk, the database or logs, and transcripts are not logged either.

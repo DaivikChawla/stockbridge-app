@@ -114,7 +114,7 @@ Each entry: context, decision, consequences, status. A change to the stack or th
 **Status.** Proposed (prompt 14), needs Daivik.
 **Context.** ARCHITECTURE §10 a had the phone wait for the transcript and post the whole sale. Prompt 14 asks for an open counter session on the server that a payment event closes, and the plan review (`docs/reviews/2026-11-27-p14-plan-decision.md`) asked what breaks with two customers and a TV. Sarvam documents two streaming sockets; only the realtime one gives partials and keyterms on `saaras:v4`.
 **Decision.**
-- **Heard lines are the unit.** Each final transcript is parsed at once (LLM with constrained JSON over the shop's catalogue, rule parser behind it) into `counter_line` rows: qty, candidate packs, matched words, server time. `counter_session` only groups them (one open per shop, split after 90 s of quiet). Migration 0003, additive.
+- **Heard lines are the unit.** Each final transcript is parsed at once (LLM with constrained JSON over the distributor's catalogue, which every shop on it shares, rule parser behind it) into `counter_line` rows: qty, candidate packs, matched words, server time. `counter_session` only groups them (one open per shop, split after 90 s of quiet). Migration 0003, additive.
 - **A payment takes lines.** `POST /v1/payments/notification`: the unconsumed lines of the last 120 s (newest 10) go through `checksum.reconcile_pool`. Whole set fits → saved; two packs fit → `needs_answer` (one question); fits only with lines left out → `needs_answer` with a yes/no confirm, never saved on its own; nothing fits → flagged, lines kept for the next payment. A payment with nothing heard waits 30 s for late words. Both clocks are the server's. Everything runs under the route lock, so two payments never share a line.
 - **Paths.** `WS /v1/ws/speech/{shop_id}` (first-message auth like ADR-015; PCM in, transcripts and parsed items out), `POST /v1/counter/{shop_id}/heard` (on-device text), `GET /v1/counter/{shop_id}`, `POST /v1/counter/{shop_id}/close` (cash), `POST /v1/sales` (Manual mode), `POST /v1/sales/{id}/answer`.
 - **Sarvam** `wss://api.sarvam.ai/speech-to-text-realtime/ws`, `saaras:v4`, `codemix`, VAD endpointing, ≤ 50 keyterms from the shop's best sellers (cached per shop per day). Audio is forwarded in memory and dropped.
@@ -744,4 +744,12 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 **Consequences.**
 - A sale can take up to about 6 s to bill when the model is slow; the phone's "Waiting" state already covers that.
 - If the API ever runs more than one worker, the wait in point 3 must move to the database (a row per parse in flight).
+
+## ADR (p66, 19 Dec 2026): a shop's stock orders the pack choice, never decides it
+
+The counter parses against the distributor's whole catalogue, not a per-shop list. When a UPI amount fits more than one
+basket of pack sizes, the owner gets one question. Since p66 the payment check also looks at what the shop's lots hold:
+if only one of the tied baskets fits the packs in stock, that pack is listed first. The owner still taps. Letting stock
+decide on its own saved about 1 in 10 tied bills wrong in our tie study once a tenth of the true items were missing
+from the records (records lag deliveries), and a bill is never saved on a guess. `backend/evals/eval_stock.py`.
 
