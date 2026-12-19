@@ -304,6 +304,8 @@ CREDITS = [
     ("com.paytm.business", "Paytm for Business", "₹45 प्राप्त हुए", 4500, "paytm"),
     ("in.org.npci.upiapp", "", "You have received Rs. 56.00 from rahul@okaxis. Ref: 432198765432", 5600, "bhim"),
     (None, "BHIM", "Rs 10 credited to your account", 1000, "bhim"),
+    (None, "", "Rs 50 paid to you on GPay", 5000, "gpay"),
+    ("net.one97.paytm", "Paytm", "Payment received: 240 INR. Available balance: ₹1,240", 24000, "paytm"),
 ]
 NOT_CREDITS = [
     ("com.phonepe.app", "", "Paid ₹50 to Sri Sai Super Mart"),
@@ -314,6 +316,10 @@ NOT_CREDITS = [
     ("com.phonepe.app", "", "₹50 का भुगतान किया गया"),
     ("in.org.npci.upiapp", "", "Rs 56 debited from your account"),
     ("com.whatsapp", "", "Received ₹50 lol"),
+    ("com.phonepe.app", "", "Balance Rs 1,240 after Rs 50 received"),
+    ("com.phonepe.app", "", "Payment received, ₹1,240 available balance"),
+    ("com.phonepe.app", "", "Received ₹240, credited ₹300"),
+    ("com.google.android.apps.nbu.paisa.user", "", "Rs 50 paid to your friend and received"),
 ]
 
 

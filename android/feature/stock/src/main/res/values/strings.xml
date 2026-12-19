@@ -95,4 +95,7 @@
     <string name="stock_offer_done">Offered %1$d to other shops. Stockbridge plans it on its next run and asks you before anything leaves.</string>
     <string name="stock_offer_withdraw">Take the offer back</string>
     <string name="stock_offer_failed">Couldn\'t send the offer. Check the connection and try again.</string>
+    <string name="stock_offer_too_close">This batch is too close to expiry to move.</string>
+    <string name="stock_offer_not_sharing">Turn on stock sharing in Settings to send an offer.</string>
+    <string name="stock_offer_refused">Couldn\'t send this offer.</string>
 </resources>

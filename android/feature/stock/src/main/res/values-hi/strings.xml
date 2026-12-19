@@ -88,4 +88,7 @@
     <string name="stock_offer_done">%1$d दूसरी दुकानों के लिए दिए। Stockbridge अगली बार में इसे प्लान करेगा और कुछ भी जाने से पहले आपसे पूछेगा।</string>
     <string name="stock_offer_withdraw">ऑफ़र वापस लें</string>
     <string name="stock_offer_failed">ऑफ़र नहीं भेज पाए। कनेक्शन देखकर फिर कोशिश करें।</string>
+    <string name="stock_offer_too_close">इस बैच की समाप्ति तारीख बहुत पास है, इसलिए इसे भेज नहीं सकते।</string>
+    <string name="stock_offer_not_sharing">ऑफ़र भेजने के लिए सेटिंग में स्टॉक शेयरिंग चालू करें।</string>
+    <string name="stock_offer_refused">यह ऑफ़र नहीं भेज पाए।</string>
 </resources>
