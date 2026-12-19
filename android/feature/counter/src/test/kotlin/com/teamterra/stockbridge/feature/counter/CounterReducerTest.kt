@@ -56,12 +56,14 @@ class CounterReducerTest {
     }
 
     @Test
-    fun aPaymentWithNoWordsForThirtySecondsOffersManual() {
+    fun aPaymentWithNoWordsWhenItsOwnDeadlineExpiresOffersManual() {
         val v = view()
         var s = fold(CounterEvent.PaymentPosted(v, payment("waiting")))
-        s = reduce(s, CounterEvent.WaitExpired("another-hash-000000"))
+        s = reduce(s, CounterEvent.WaitExpired("another-hash-000000", "pay-1"))
         assertTrue(s.outcome is Outcome.WaitingForWords)
-        s = reduce(s, CounterEvent.WaitExpired(v.hash))
+        s = reduce(s, CounterEvent.WaitExpired(v.hash, null))
+        assertTrue(s.outcome is Outcome.WaitingForWords)
+        s = reduce(s, CounterEvent.WaitExpired(v.hash, "pay-1"))
         assertTrue(s.outcome is Outcome.NothingHeard)
     }
 
