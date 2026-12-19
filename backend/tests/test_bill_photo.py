@@ -6,7 +6,9 @@ import json
 import uuid
 from datetime import date
 from pathlib import Path
+from threading import get_ident
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -157,6 +159,22 @@ def test_vision_json_filters_unknown_items_and_extracts_valid_draft(monkeypatch)
         assert extract_invoice_with_vision(FIXTURE_PNG.read_bytes(), "image/png", CAT) is None
     finally:
         llm.transport = old_transport
+
+
+async def test_shop_bill_photo_extraction_runs_off_the_event_loop(monkeypatch):
+    from app.api import stock_intake_bill_photo as api
+
+    event_loop_thread = get_ident()
+
+    def extract_without_draft(*_args):
+        assert get_ident() != event_loop_thread
+
+    monkeypatch.setattr(api, "bill_photo_shop", AsyncMock())
+    monkeypatch.setattr(api, "load_catalogue", AsyncMock(return_value=CAT))
+    monkeypatch.setattr(api, "extract_invoice_with_vision", extract_without_draft)
+    body = api.BillPhotoImageIn(image_base64=base64.b64encode(FIXTURE_PNG.read_bytes()).decode())
+    result = await api.extract_bill_photo_image(SHARMA, body, SimpleNamespace(session=None, distributor_id=None))
+    assert result.ocr_status == "unavailable"
 
 
 @pytest.mark.db
