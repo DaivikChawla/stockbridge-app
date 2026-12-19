@@ -16,6 +16,20 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 02:31 · p86 Sunday presubmit repair · Daivik's Codex
+
+**Branch / PR:** `p86-sunday-presubmit`.
+
+**Done:** `scripts/presubmit-check.sh` sends the demo phone in the API's international format and generates a UUIDv4 reset key, matching `scripts/demo-reset.sh`.
+
+**Not done / next step:** After review, run the read-only check from the release laptop. Use `--reset` only when the release operator approves a live reseed.
+
+**Decisions:** None.
+
+**Gates:** `bash -n`, `git diff --check` and a local stubbed CLI test passed. The stub reproduced both original failures, checked that the normal run sends no reset, accepted two distinct UUIDv4 reset keys, and confirmed that HTTP 422 fails the check.
+
+**Blockers / questions for Daivik:** The script fix is ready for review. Live reset verification is with the release operator.
+
 ## 2026-12-20 01:30 IST · p85 Azure keep-alive ping · Claude Code (thread)
 
 **Branch / PR:** `p85-azure-keepalive`.
