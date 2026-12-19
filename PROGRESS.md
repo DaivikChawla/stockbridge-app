@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 19:56 IST · p76 Excel stock intake · Parv Dua
+
+**Branch / PR:** `p76-excel-stock-intake` · stacked on #137
+
+**Done:** Add stock imports the first sheet of the Excel template into editable rows. Owners can use the manual fields to correct or remove rows and confirm the workbook together. A rejected row rolls back the whole write. The starter workbook is at `docs/field/stock-intake-template.xlsx`.
+
+**Not done / next step:** Rebase onto main after #137 and regenerate clients if needed. Pilot with the updated API and Shop APK after the approved release. The existing stock intake flag defaults off.
+
+**Decisions:** ADR p76. Import is a read-only preview. Confirmation uses the manual stock receipt and route write path. No new migration.
+
+**Gates:** Ruff, five focused tests on local Postgres, API regeneration, Android format, Stock compilation and unit tests with one Gradle worker. Device file-picker run deferred. CI follow-up registers the workbook preview as read-only. All 18 focused intake, migration and idempotency checks passed.
+
+**Blockers / questions for Daivik:** Review #137 first.
+
+---
+
 ## 2026-12-19 19:46 IST · p75 Manual stock intake · Parv Dua
 
 **Branch / PR:** `p75-manual-stock-intake` · #137

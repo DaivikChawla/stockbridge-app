@@ -762,3 +762,11 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 **Decision.** Stock → Add stock opens a draft for one existing catalogue pack and one manufacturer batch. The draft has received quantity, printed MRP, purchase cost per pack, batch code and expiry. The owner can edit the review before submitting. The server requires an active pack with the same printed MRP, rejects expired stock or conflicting batch dates, and uses the existing route write transaction to add units, record the receipt and publish a stock update. The receipt’s purchase cost stays out of catalogue reads, stock events and the route twin. The confirmation key is kept with the receipt so a retry can recover it after API idempotency records expire.
 
 **Consequences.** Owners can add a new batch or top up an existing one. New catalogue packs remain a distributor task. An older server returns 404 on the capability check, which hides the Stock action. To enable the feature, the approved release needs the database migration, API and Shop APK. The manual form and its confirmation are online.
+
+## ADR p76: Excel uploads are drafts until the owner confirms the workbook
+
+**Status.** Proposed on top of ADR p75. Uses the same default-off stock intake flag.
+
+**Decision.** Read the first sheet from the `docs/field/stock-intake-template.xlsx` format. Use one row per pack and batch, with MRP and purchase cost in rupees. Accept up to 100 rows under 512 KB. Leave formula and error cells blank for the owner to fill. The Shop app uses the manual intake fields to edit each draft row. Confirm the reviewed set in one route transaction with one stable confirmation key. Any rejected row rolls back the entire confirmation.
+
+**Consequences.** No migration. Stock only changes after confirmation. Rows that cannot be matched to a catalogue pack stay editable and need the owner's input.

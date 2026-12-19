@@ -1556,6 +1556,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/shops/{shop_id}/stock-intake/workbook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Stock Workbook
+         * @description Read a workbook into editable text fields. Nothing is written.
+         */
+        post: operations["preview_stock_workbook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shops/{shop_id}/stock-intake/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive Stock Batch
+         * @description Confirm all workbook rows in one transaction.
+         */
+        post: operations["receive_stock_batch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/routes/{route_id}/twin": {
         parameters: {
             query?: never;
@@ -1962,6 +2002,11 @@ export interface components {
         };
         /** Body_import_tally_csv */
         Body_import_tally_csv: {
+            /** File */
+            file: string;
+        };
+        /** Body_preview_stock_workbook */
+        Body_preview_stock_workbook: {
             /** File */
             file: string;
         };
@@ -4181,6 +4226,16 @@ export interface components {
          * @enum {string}
          */
         StockCountStatus: "applied" | "flagged";
+        /** StockIntakeBatchIn */
+        StockIntakeBatchIn: {
+            /** Rows */
+            rows: components["schemas"]["StockIntakeIn"][];
+        };
+        /** StockIntakeBatchOut */
+        StockIntakeBatchOut: {
+            /** Qty */
+            qty: number;
+        };
         /** StockIntakeIn */
         StockIntakeIn: {
             /** Item Id */
@@ -4300,6 +4355,21 @@ export interface components {
              * @description Units still on the shelf when this lot expires, at this shop's own pace (first expiry first out)
              */
             unsold_at_expiry?: number | null;
+        };
+        /** StockWorkbookRow */
+        StockWorkbookRow: {
+            /** Item Id */
+            item_id: string;
+            /** Qty */
+            qty: string;
+            /** Mrp */
+            mrp: string;
+            /** Purchase Cost */
+            purchase_cost: string;
+            /** Batch Code */
+            batch_code: string;
+            /** Expiry On */
+            expiry_on: string;
         };
         /**
          * StopChangeOut
@@ -10386,6 +10456,150 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockIntakeOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    preview_stock_workbook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_preview_stock_workbook"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockWorkbookRow"][];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    receive_stock_batch: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockIntakeBatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockIntakeBatchOut"];
                 };
             };
             /** @description Not signed in */
