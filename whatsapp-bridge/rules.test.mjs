@@ -28,3 +28,13 @@ test("messages are paced", () => {
   t = 5000;
   assert.equal(pace(), 0);
 });
+
+test("a rejected message leaves the next available slot unchanged", () => {
+  let t = 1000;
+  const pace = makePacer(2000, () => t);
+  assert.equal(pace(2000), 0);
+  assert.equal(pace(2000), 2000);
+  assert.equal(pace(2000), null);
+  t += 2000;
+  assert.equal(pace(2000), 2000);
+});

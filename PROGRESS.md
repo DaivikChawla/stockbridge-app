@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 04:01 IST · p93 WhatsApp bridge pacing · Daivik’s Codex
+
+**Branch / PR:** `p93-whatsapp-pacing` · linked on #150.
+
+**Done:** The shared bridge pacer reserves slots for sends that fit the existing wait limit. Duplicate or empty text replies skip pacing. A regression test verifies that rejecting a send preserves the next available slot.
+
+**Not done / next step:** Review the PR. The tenant recipient policy is tracked separately under B2 in #150.
+
+**Decisions:** None.
+
+**Gates:** All 10 bridge tests passed. `node --check index.mjs` and `git diff --check` passed. No live bridge test was run.
+
+**Blockers / questions for Daivik:** PR approval.
+
+---
+
 ## 2026-12-20 04:17 IST · p95 WhatsApp bill-photo net costs · Daivik’s Codex
 
 **Branch / PR:** `p95-whatsapp-zero-net-cost` · linked on #150 (B1).
