@@ -872,3 +872,11 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 **Decision.** Add a tenant-scoped, RLS-protected `whatsapp_activity` table (migration `0016`) keyed uniquely by `(shop_id, message_id)` and `(shop_id, short_code)`. `POST /v1/inbound/whatsapp/action` supports `ADD` (reusing `parse_stock_voice`, zero stock written), `EDIT`, `CONFIRM`/`YES` (reusing `receive_row` atomically after requiring all fields including explicit expiry), `CANCEL`/`NO`, and `HISTORY` strictly for verified single-shop `shop_owner` accounts with no demo fallback. `GET /v1/shops/{shop_id}/whatsapp-history` exposes the shop-scoped timeline (keeping purchase costs private to the owner). Tighten `whatsapp_help.py` stock-lookup matching so how-to questions stay on the help assistant.
 
 **Consequences.** Sunday's frozen demo stays unaffected while flags remain off. Enabling writes in production requires applying migration `0016`, binding real owner phones to single-shop `app_user` accounts, and toggling both flags. The Shop app history screen can consume the new endpoints in a follow-up PR.
+
+## ADR p101: Unambiguous stock-intake prices (20 Dec 2026)
+
+**Status.** Proposed.
+
+**Context.** A malformed thousands group such as `1,00` could become ₹1.00 on a stock receipt.
+
+**Decision.** Stock-intake price fields accept a period before paise and commas in valid Indian or international thousands groups. Invalid grouping leaves the draft open for correction. A confirmed route change or rolled-back write leaves the draft editable. An uncertain write keeps its original retry key.

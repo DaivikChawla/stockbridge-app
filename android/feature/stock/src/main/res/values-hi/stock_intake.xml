@@ -20,6 +20,7 @@
     <string name="stock_intake_back">स्टॉक पर लौटें</string>
     <string name="stock_intake_fact">%1$s: %2$s</string>
     <string name="stock_intake_fields_error">सारी जानकारी जाँचें। चुने हुए पैक की MRP डालें और तारीख YYYY-MM-DD में लिखें।</string>
+    <string name="stock_intake_changed_error">ड्राफ़्ट खुला रहने के दौरान स्टॉक बदल गया। जानकारी जाँचकर फिर पुष्टि करें।</string>
     <string name="stock_intake_pack_error">पैक पर छपी MRP देखें और उसी कीमत वाला पैक चुनें।</string>
     <string name="stock_intake_expired_error">इस बैच की तारीख निकल चुकी है। तारीख जाँचें।</string>
     <string name="stock_intake_expiry_conflict">इस बैच कोड की तारीख पहले से अलग दर्ज है। पैक पर छपी तारीख जाँचें।</string>
@@ -41,9 +42,9 @@
     <string name="intake_issue_pack">पैक चुनें।</string>
     <string name="intake_issue_units_per_case">एक केस में कितने पैक हैं, लिखें।</string>
     <string name="intake_issue_qty">कितने पैक आए, लिखें।</string>
-    <string name="intake_issue_mrp_missing">पैक पर छपी MRP लिखें।</string>
+    <string name="intake_issue_mrp_missing">पैक पर छपी MRP लिखें। पैसों के लिए दशमलव बिंदु लगाएँ, जैसे 8.20।</string>
     <string name="intake_issue_mrp_mismatch">छपी MRP %1$s, %2$s %3$s (%4$s) से मेल नहीं खाती। पैक देखें, या सही पैक साइज़ चुनें।</string>
-    <string name="intake_issue_cost">हर पैक की ख़रीद क़ीमत लिखें।</string>
+    <string name="intake_issue_cost">हर पैक की ख़रीद क़ीमत लिखें। पैसों के लिए दशमलव बिंदु लगाएँ, जैसे 8.20।</string>
     <string name="intake_issue_batch">पैक से बैच कोड लिखें (40 अक्षर तक)।</string>
     <string name="intake_issue_expiry">एक्सपायरी तारीख YYYY-MM-DD में लिखें।</string>
 </resources>

@@ -332,6 +332,8 @@ private fun WorkbookReview(ui: IntakeUi, modifier: Modifier, edit: (Int) -> Unit
         }
         item {
             if (ui.error == IntakeError.Retry) ErrorText(R.string.stock_intake_retry_error)
+            if (ui.error == IntakeError.Changed) ErrorText(R.string.stock_intake_changed_error)
+            if (ui.error == IntakeError.Fields && ui.failedRow == null) ErrorText(R.string.stock_intake_fields_error)
             val action = when {
                 ui.sending -> R.string.stock_intake_sending
                 ui.error == IntakeError.Retry -> R.string.stock_intake_retry
@@ -362,6 +364,8 @@ private fun ReviewDraft(ui: IntakeUi, draft: StockIntakeIn, edit: () -> Unit, co
         IntakeError.Pack -> R.string.stock_intake_pack_error
         IntakeError.ExpiryMismatch -> R.string.stock_intake_expiry_conflict
         IntakeError.Expired -> R.string.stock_intake_expired_error
+        IntakeError.Fields -> R.string.stock_intake_fields_error
+        IntakeError.Changed -> R.string.stock_intake_changed_error
         IntakeError.Retry -> R.string.stock_intake_retry_error
         else -> null
     }

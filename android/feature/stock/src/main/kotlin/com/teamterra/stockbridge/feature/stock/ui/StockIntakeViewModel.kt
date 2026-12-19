@@ -70,7 +70,7 @@ internal data class IntakeDraft(
     private fun asPaise(text: String): Int? = moneyPaise(text)
 }
 
-internal enum class IntakeError { Fields, Expired, ExpiryMismatch, Pack, Retry, Workbook }
+internal enum class IntakeError { Fields, Expired, ExpiryMismatch, Pack, Changed, Retry, Workbook }
 
 /**
  * What a failed send means for the row. Only an answer that may not have reached the server (no network, a timeout, a
@@ -84,6 +84,7 @@ internal fun intakeErrorFor(error: ApiError): IntakeError {
         "intake_pack_unavailable", "intake_mrp_mismatch" -> IntakeError.Pack
         "intake_expiry_mismatch" -> IntakeError.ExpiryMismatch
         "intake_expired" -> IntakeError.Expired
+        "route_changed", "conflict" -> IntakeError.Changed
         else -> if (http.status in 400..499 && http.status !in setOf(408, 409, 429)) IntakeError.Fields else IntakeError.Retry
     }
 }

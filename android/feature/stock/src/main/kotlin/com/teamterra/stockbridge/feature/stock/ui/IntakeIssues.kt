@@ -46,12 +46,11 @@ internal sealed interface IntakeIssue {
 }
 
 /**
- * Rupees as typed to paise, or null when it isn't an amount. Commas in Indian or international grouping are thousands
- * ("1,200", "1,20,000", "12,000.50"); any other single comma before one or two digits is a decimal comma ("8,20").
+ * Rupees as typed to paise. Commas are valid in thousands groups, and a period separates paise.
  */
 internal fun moneyPaise(text: String): Int? {
     val typed = text.trim()
-    val amount = if (grouped.matches(typed)) typed.replace(",", "") else typed.replace(',', '.')
+    val amount = if (grouped.matches(typed)) typed.replace(",", "") else typed
     if (amount.length > MAX_MONEY_TEXT || !money.matches(amount)) return null
     return amount.toBigDecimal().movePointRight(2).toLong().takeIf { it in 0..MAX_PAISE }?.toInt()
 }
