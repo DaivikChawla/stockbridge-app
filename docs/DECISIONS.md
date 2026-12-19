@@ -754,3 +754,13 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 **Decision.** Stock → Add stock opens a draft for one existing catalogue pack and one manufacturer batch. The draft has received quantity, printed MRP, purchase cost per pack, batch code and expiry. The owner can edit the review before submitting. The server requires an active pack with the same printed MRP, rejects expired stock or conflicting batch dates, and uses the existing route write transaction to add units, record the receipt and publish a stock update. The receipt’s purchase cost stays out of catalogue reads, stock events and the route twin. The confirmation key is kept with the receipt so a retry can recover it after API idempotency records expire.
 
 **Consequences.** Owners can add a new batch or top up an existing one. New catalogue packs remain a distributor task. An older server returns 404 on the capability check, which hides the Stock action. To enable the feature, the approved release needs the database migration, API and Shop APK. The manual form and its confirmation are online.
+
+## ADR p80: WhatsApp voice and media start with Android Share/Open-in; #129 stays outbound-only
+
+**Status.** Proposed. Zero backend/contract changes and zero effect on the live demo or `#129`.
+
+**Context.** Owners frequently receive distributor bills or voice notes on WhatsApp. Inspection of PR `#129` (`p67-whatsapp-bridge`, `whatsapp-bridge/index.mjs` lines 75–76) confirms it implements only outbound `GET /status` and `POST /send`, with no `messages.upsert` or inbound webhook handler. It uses an unofficial library and is reserved for spare-SIM testing, off on the live demo.
+
+**Decision.** Implement WhatsApp voice and media intake first via Android's native `ACTION_SEND` Share/Open-in flow for `image/*` and `audio/*` (including WhatsApp `audio/ogg; codecs=opus` voice notes). Attachments are read with bounded in-memory buffers (`<= 5 MiB` image, `<= 10 MiB` audio), validated by MIME type, deduplicated per session via SHA-256 hash to warn on repeated shares, and never persisted to disk or logged. Routing is restricted to signed-in `shop_owner` accounts after onboarding and lands on Stock → + Add stock, where the owner confirms through the same in-app draft flow.
+
+**Consequences.** Safe for the existing release with zero new background listeners, zero sender-ID storage, and zero dependency on `#129`. Any future inbound WhatsApp automation requires separate approval from Daivik, spare-SIM isolation, verified sender-to-shop binding, server-side message-ID dedupe, and explicit in-app confirmation before writing stock.

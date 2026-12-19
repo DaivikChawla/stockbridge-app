@@ -51,8 +51,9 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-fun StockIntakeRoute(onBack: () -> Unit, vm: StockIntakeViewModel = hiltViewModel()) {
+fun StockIntakeRoute(onBack: () -> Unit, vm: StockIntakeViewModel = hiltViewModel(), sharedVm: SharedIntakeViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val shared by sharedVm.pending.collectAsStateWithLifecycle()
     LaunchedEffect(vm) { vm.start() }
     val editBack = ui.review != null && ui.received == null && ui.error != IntakeError.Retry
     val pickBack = ui.picking && ui.draft.pack != null
@@ -78,7 +79,12 @@ fun StockIntakeRoute(onBack: () -> Unit, vm: StockIntakeViewModel = hiltViewMode
                 vm::load
             )
 
-            ui.picking -> PackPicker(ui.catalogue, content, vm::select)
+            ui.picking -> Column(content, verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+                shared?.let { result ->
+                    SharedIntakeBanner(result = result, onDismiss = sharedVm::dismiss, modifier = Modifier.padding(top = spacing.m))
+                }
+                PackPicker(ui.catalogue, Modifier.weight(1f).fillMaxWidth(), vm::select)
+            }
 
             else -> Column(
                 content.verticalScroll(rememberScrollState()).padding(vertical = spacing.l),
