@@ -272,7 +272,7 @@ private fun BillPhotoRowEditor(
         StockbridgeButton(
             stringResource(actionLabel),
             onClick = onConfirm,
-            enabled = !row.sending && blocked.isEmpty(),
+            enabled = !row.sending && issues.isEmpty(),
             modifier = Modifier.fillMaxWidth()
         )
     }
