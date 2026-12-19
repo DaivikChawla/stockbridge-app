@@ -15,11 +15,15 @@ import uuid
 from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Query
+from fastapi import Request as HttpRequest
 from sqlalchemy import func
+from sqlalchemy.exc import DBAPIError
 from sqlmodel import col, select
 
+from app.agent.service import offered_by_lot
 from app.api.stock import lot_views
 from app.authz import HELPER, OFFICE, OWNER, Principal, get_shop, principal
+from app.capture_flow import consent_live
 from app.errors import ApiError, not_found, responses
 from app.models.base import utcnow
 from app.models.tables import (
@@ -34,8 +38,11 @@ from app.models.tables import (
     Sale,
     SaleLine,
     Shop,
+    ShopMemory,
 )
 from app.schemas_agent import (
+    LotOfferIn,
+    LotOfferOut,
     ReportDay,
     ReportItem,
     ReportSaved,
@@ -45,6 +52,7 @@ from app.schemas_agent import (
     StockLotOut,
     WeeklyReportOut,
 )
+from app.writes import IdempotencyKey, audit, begin_idempotent, body_hash, commit_idempotent
 from twin.store import IST, ist_midnight, rolling_rates, route_today
 from twin.twin import Lot as TwinLot
 from twin.twin import Policy, RouteTwin
@@ -139,6 +147,7 @@ async def shop_stock(shop_id: uuid.UUID, p: Principal = Depends(principal)) -> S
     cat = {c.id: c for c in (await p.session.exec(select(CatalogueItem).where(
         CatalogueItem.distributor_id == p.distributor_id))).all()}
     tl = {lt.id: lt for lt in twin.lots}
+    offered = await offered_by_lot(p.session, [shop.id], utcnow()) if sales else {}
 
     grouped: dict[str, list] = {}
     for v in views:
@@ -157,7 +166,7 @@ async def shop_stock(shop_id: uuid.UUID, p: Principal = Depends(principal)) -> S
             lots.append(StockLotOut(lot_id=v.id, batch_code=v.batch_code, expiry_on=v.expiry_on,
                                     days_to_expiry=v.days_to_expiry, qty=v.qty, reserved_qty=v.reserved_qty,
                                     version=v.version, stock_changed_at=v.stock_changed_at, fate=fate,
-                                    unsold_at_expiry=unsold))
+                                    unsold_at_expiry=unsold, offered_qty=offered.get(str(v.id)) or None))
         on_shelf = sum(v.qty for v in vs)
         cover = round(on_shelf / rate, 1) if rate > 0 else None
         fates = [ln.fate for ln in lots if ln.fate]
@@ -181,6 +190,61 @@ async def shop_stock(shop_id: uuid.UUID, p: Principal = Depends(principal)) -> S
                                       waiting_request_id=rid, waiting_request_kind=kind, lots=[]))
     items.sort(key=_urgency)
     return ShopStockOut(shop_id=shop.id, today=today, synthetic=synthetic, lead_days=policy.lead_days, items=items)
+
+
+@router.post("/shops/{shop_id}/lots/{lot_id}/offer", response_model=LotOfferOut, operation_id="offer_lot",
+             tags=["lots"], responses=responses(401, 403, 404, 409, 422))
+async def offer_lot(shop_id: uuid.UUID, lot_id: uuid.UUID, body: LotOfferIn, request: HttpRequest,
+                    idempotency_key: IdempotencyKey = None, p: Principal = Depends(principal)) -> LotOfferOut:
+    """The owner asks the agent to move units of this lot to another shop on the route (p68). Nothing moves now: the
+    agent plans it on its next run, other owners still say yes or no, and this owner still confirms the give. The
+    offer lasts until the lot expires; 0 withdraws it. Only the shop's owner, and only while the shop shares stock."""
+    shop = await get_shop(p, shop_id, OWNER)
+    lot = await p.session.get(Lot, lot_id)
+    if lot is None or lot.shop_id != shop.id or lot.distributor_id != p.distributor_id:
+        raise not_found("lot")
+    batch = await p.session.get(Batch, lot.batch_id)
+    assert batch is not None
+    free = lot.qty - lot.reserved_qty
+    if body.qty > free:
+        raise ApiError(422, "validation_error", "More than the shop can offer", f"at most {free} of this lot are free")
+    if body.qty and not await consent_live(p.session, shop.id, "data_use"):
+        raise ApiError(409, "not_sharing", "This shop doesn't share stock with the route yet",
+                       "Turn on stock sharing in Settings first.")
+    idem = await begin_idempotent(p, request, idempotency_key, body_hash(f"{lot_id}:{body.qty}"))
+    row = (await p.session.exec(select(ShopMemory).where(
+        ShopMemory.shop_id == shop.id, ShopMemory.kind == "offer", ShopMemory.item_id == batch.item_id)
+        .with_for_update())).first()
+    lots = dict((row.value or {}).get("lots", {})) if row else {}
+    if body.qty:
+        lots[str(lot.id)] = body.qty
+    else:
+        lots.pop(str(lot.id), None)
+    expires = ist_midnight(batch.expiry_on)
+    note = f"asked to move {body.qty} of batch {batch.batch_code}" if body.qty else "withdrew an offer"
+    try:
+        if row is None and lots:
+            p.session.add(ShopMemory(distributor_id=p.distributor_id, shop_id=shop.id, kind="offer",
+                                     item_id=batch.item_id, value={"lots": lots}, note=note, expires_at=expires))
+        elif row is not None and lots:
+            row.value, row.note = {"lots": lots}, note
+            row.expires_at = max(row.expires_at or expires, expires)
+            row.version += 1
+            row.updated_at = utcnow()
+            p.session.add(row)
+        elif row is not None:
+            await p.session.delete(row)
+        audit(p.session, p.distributor_id, p.id, "lot.offered", "lot", lot.id,
+              {"shop_id": shop.id, "item_id": batch.item_id, "qty": body.qty})
+        await p.session.flush()
+    except DBAPIError as exc:  # the database hasn't had migration 0013 yet
+        await p.session.rollback()
+        raise ApiError(409, "not_available", "Offering stock isn't switched on yet", "Run migration 0013.") from exc
+    out = LotOfferOut(lot_id=lot.id, offered_qty=body.qty,
+                      note=("The agent will look for a shop that can sell these on its next run. You'll be asked to "
+                            "confirm before anything leaves.") if body.qty else "Offer withdrawn.")
+    await commit_idempotent(p, idem, out, 200)
+    return out
 
 
 async def _lot_items(p: Principal, lot_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
