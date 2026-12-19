@@ -51,9 +51,12 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-fun StockIntakeRoute(onBack: () -> Unit, vm: StockIntakeViewModel = hiltViewModel()) {
+fun StockIntakeRoute(onBack: () -> Unit, vm: StockIntakeViewModel = hiltViewModel(), voiceVm: StockVoiceViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val voiceAvailable by voiceVm.available.collectAsStateWithLifecycle()
+    val voiceUi by voiceVm.ui.collectAsStateWithLifecycle()
     LaunchedEffect(vm) { vm.start() }
+    LaunchedEffect(ui.catalogue) { voiceVm.setCatalogue(ui.catalogue) }
     val editBack = ui.review != null && ui.received == null && ui.error != IntakeError.Retry
     val pickBack = ui.picking && ui.draft.pack != null
     val back = when {
@@ -78,7 +81,38 @@ fun StockIntakeRoute(onBack: () -> Unit, vm: StockIntakeViewModel = hiltViewMode
                 vm::load
             )
 
-            ui.picking -> PackPicker(ui.catalogue, content, vm::select)
+            ui.picking -> if (voiceAvailable && voiceUi.rows.isNotEmpty()) {
+                Column(
+                    content.verticalScroll(rememberScrollState()).padding(vertical = spacing.m),
+                    verticalArrangement = Arrangement.spacedBy(spacing.m)
+                ) {
+                    StockVoiceSection(
+                        ui = voiceUi,
+                        catalogue = ui.catalogue,
+                        onStart = voiceVm::startListening,
+                        onStop = voiceVm::stopListening,
+                        onUpdateRow = voiceVm::updateRow,
+                        onRemoveRow = voiceVm::removeRow,
+                        onConfirmRow = voiceVm::confirmRow
+                    )
+                }
+            } else {
+                Column(content, verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+                    if (voiceAvailable) {
+                        StockVoiceSection(
+                            ui = voiceUi,
+                            catalogue = ui.catalogue,
+                            onStart = voiceVm::startListening,
+                            onStop = voiceVm::stopListening,
+                            onUpdateRow = voiceVm::updateRow,
+                            onRemoveRow = voiceVm::removeRow,
+                            onConfirmRow = voiceVm::confirmRow,
+                            modifier = Modifier.padding(top = spacing.m)
+                        )
+                    }
+                    PackPicker(ui.catalogue, Modifier.weight(1f).fillMaxWidth(), vm::select)
+                }
+            }
 
             else -> Column(
                 content.verticalScroll(rememberScrollState()).padding(vertical = spacing.l),

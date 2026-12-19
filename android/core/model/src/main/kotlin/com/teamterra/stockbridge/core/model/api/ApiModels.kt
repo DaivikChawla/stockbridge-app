@@ -1813,6 +1813,35 @@ data class UserUpdate(
     @SerialName("route_ids") val routeIds: List<String>? = null,
 )
 
+@Serializable
+data class VoiceStockDraftOut(
+    @SerialName("rows") val rows: List<VoiceStockRowOut>? = null,
+)
+
+@Serializable
+data class VoiceStockParseIn(
+    @SerialName("text") val text: String,
+    @SerialName("locale") val locale: Locale = Locale.EN,
+)
+
+@Serializable
+data class VoiceStockRowOut(
+    @SerialName("item_id") val itemId: String? = null,
+    @SerialName("candidates") val candidates: List<String>? = null,
+    @SerialName("qty") val qty: Int? = null,
+    @SerialName("cases") val cases: Int? = null,
+    @SerialName("units_per_case") val unitsPerCase: Int? = null,
+    @SerialName("unit_kind") val unitKind: String = "packs",
+    @SerialName("mrp_paise") val mrpPaise: Int? = null,
+    @SerialName("purchase_cost_paise") val purchaseCostPaise: Int? = null,
+    @SerialName("batch_code") val batchCode: String? = null,
+    @SerialName("expiry_on") val expiryOn: String? = null,
+    @SerialName("expiry_hint") val expiryHint: String? = null,
+    @SerialName("missing_fields") val missingFields: List<String>? = null,
+    @SerialName("uncertain_fields") val uncertainFields: List<String>? = null,
+    @SerialName("spoken_label") val spokenLabel: String = "",
+)
+
 /**
  * A count at this shop waiting for its owner: the shop's own lines, its papers and the code to read out.
  */

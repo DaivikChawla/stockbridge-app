@@ -754,3 +754,13 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 **Decision.** Stock → Add stock opens a draft for one existing catalogue pack and one manufacturer batch. The draft has received quantity, printed MRP, purchase cost per pack, batch code and expiry. The owner can edit the review before submitting. The server requires an active pack with the same printed MRP, rejects expired stock or conflicting batch dates, and uses the existing route write transaction to add units, record the receipt and publish a stock update. The receipt’s purchase cost stays out of catalogue reads, stock events and the route twin. The confirmation key is kept with the receipt so a retry can recover it after API idempotency records expire.
 
 **Consequences.** Owners can add a new batch or top up an existing one. New catalogue packs remain a distributor task. An older server returns 404 on the capability check, which hides the Stock action. To enable the feature, the approved release needs the database migration, API and Shop APK. The manual form and its confirmation are online.
+
+## ADR p78: In-app voice note stock intake stays separate from Counter and defaults off
+
+**Status.** Proposed. Behind `VOICE_STOCK_INTAKE_ENABLED=false` (in addition to `MANUAL_STOCK_INTAKE_ENABLED=false`).
+
+**Context.** Owners receiving goods often speak Hindi, English, or mixed notes with cases, batch codes, printed MRP, purchase cost, and expiry. Feeding those phrases into the Counter/UPI capture pipeline would risk mixing inventory intake with live customer bills.
+
+**Decision.** Add a separate deterministic parser (`backend/capture/stock_voice.py`) and endpoints (`GET /v1/shops/{shop_id}/stock-intake/voice`, `POST /v1/shops/{shop_id}/stock-intake/voice/parse`) requiring owner scope and live `microphone` consent. Parsing writes no stock, stores no audio, and logs no transcripts. Ambiguous packs return candidate lists, case quantities stay blocked until `units_per_case` is provided, and partial expiry hints (month/year only) stay blocked instead of inferring a day or shelf life. Android reuses the one-shot on-device `HoldToTalkEngine` inside Stock → + Add stock, triggered only on explicit owner tap, and confirms each edited draft row atomically via `#137`'s idempotent `POST /stock-intake`.
+
+**Consequences.** Zero risk to the live Counter/UPI flow or Sunday demo when flags stay off. Manual stock intake remains usable if recognition or parsing fails. Pilot testing on device with live mic capture and Hindi/English phrasing is required before enabling.
