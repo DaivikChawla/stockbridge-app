@@ -230,3 +230,44 @@ def test_vision_outage_falls_back_to_in_memory_ocr(monkeypatch):
     assert draft.rows[0].ordered_qty == 24
     assert draft.rows[0].batch_code == "B24"
     assert draft.rows[0].expiry_on == date(2027, 3, 15)
+
+
+def test_optional_vision_transcribes_without_catalogue_then_matches_printed_mrp(monkeypatch):
+    monkeypatch.setenv("BILL_PHOTO_GROQ_API_KEY", "invoice-test-key")
+    monkeypatch.setenv("BILL_PHOTO_GROQ_MODEL", "test-vision")
+
+    def vision(request):
+        assert request.url.host == "api.groq.com"
+        assert request.headers["Authorization"] == "Bearer invoice-test-key"
+        body = json.loads(request.content)
+        assert body["response_format"] == {"type": "json_object"}
+        prompt = body["messages"][1]["content"][0]["text"]
+        assert "goodday_20" not in prompt and "Catalogue:" not in prompt
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps({"items": [
+            {"name": "Good Day", "item_id": "lays_10", "labeled_fields": "Qty 10 | MRP 20"},
+            {"name": "Maggi", "labeled_fields": "12 Qty | MRP 10 | Exp 04/2027", "expiry_on": "2027-04-01"},
+            {"name": "Lay's", "labeled_fields": "10 Rs | 24 Qty", "purchase_cost_paise": 2400, "ordered_qty": 10},
+        ]})}}]})
+
+    monkeypatch.setattr(llm, "transport", httpx.MockTransport(vision))
+    draft = extract_invoice_with_vision(FIXTURE_PNG.read_bytes(), "image/png", CAT)
+    assert draft is not None
+    goodday, maggi, lays = draft.rows
+    assert goodday.item_id == "goodday_20" and goodday.ordered_qty == 10
+    assert maggi.mrp_paise == 1000 and "mrp_paise" in maggi.uncertain_fields
+    assert maggi.expiry_hint == "2027-04" and maggi.expiry_on is None
+    assert lays.item_id == "lays_10" and lays.ordered_qty == 24
+    assert lays.mrp_paise is None and lays.purchase_cost_paise is None
+
+
+def test_optional_vision_failure_keeps_ocr_draft(monkeypatch):
+    from capture import bill_photo
+
+    monkeypatch.setenv("BILL_PHOTO_GROQ_API_KEY", "invoice-test-key")
+    monkeypatch.setenv("BILL_PHOTO_GROQ_MODEL", "test-vision")
+    monkeypatch.setattr(llm, "transport", httpx.MockTransport(lambda _request: httpx.Response(503)))
+    monkeypatch.setattr(llm, "available", lambda: False)
+    monkeypatch.setattr(bill_photo, "ocr_image_bytes", lambda _data, *, timeout: SYNTHETIC_INVOICE_TEXT)
+    draft = extract_invoice_with_vision(FIXTURE_PNG.read_bytes(), "image/png", CAT)
+    assert draft is not None and len(draft.rows) == 3
+    assert draft.rows[0].batch_code == "B24"

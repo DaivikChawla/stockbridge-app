@@ -844,3 +844,13 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 **Decision.** Install `tesseract-ocr` in the API container and run `ocr_image_bytes()` strictly in memory (grayscale + upscale via Pillow, piped over `stdin`/`stdout` with zero temp files) whenever direct vision extraction returns `None` or zero rows. Extracted OCR text is parsed by the working plain-text LLM (`llm.chat_json`) and falls back further to deterministic `parse_invoice_text()` rules.
 
 **Consequences.** Bill-photo drafts work reliably even during upstream vision outages, with no extra API keys or persistent files. Missing or ambiguous batch/expiry fields remain blocked for explicit owner confirmation.
+
+## ADR p84: Optional bill-photo vision with catalogue matching after transcription (20 Dec 2026)
+
+**Status.** Proposed. Enable only by setting both `BILL_PHOTO_GROQ_API_KEY` and `BILL_PHOTO_GROQ_MODEL` in the API process environment. Store the key in the deployment secret configuration.
+
+**Context.** Catalogue prices in the extraction prompt can be repeated as invoice prices. A handwritten bill also exposed swapped quantities and prices, and a synthetic printed test exposed an inferred day on a month-only expiry.
+
+**Decision.** The optional [vision endpoint](https://console.groq.com/docs/vision) receives the bill image without the catalogue and transcribes item names and labeled fields. Existing deterministic invoice rules parse those fields. The local catalogue matches the product name and can use an explicitly printed MRP to distinguish pack options. An unlabeled rupee amount leaves MRP and cost blank. On vision failure or no rows, in-memory OCR still feeds text parsing and then the deterministic fallback.
+
+**Consequences.** The default vision path, counter, speech, API contract, and stock confirmation behavior retain their existing configuration. Handwriting can still leave fields unreadable. Review and confirm quantities received before entering stock.
