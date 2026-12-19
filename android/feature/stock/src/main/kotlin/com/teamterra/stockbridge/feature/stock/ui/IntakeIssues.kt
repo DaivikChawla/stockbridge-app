@@ -17,6 +17,7 @@ private const val MAX_MONEY_TEXT = 12
 private const val MAX_PAISE = 2_000_000_000L
 private const val MAX_BATCH = 40
 private val money = Regex("[0-9]+(?:\\.[0-9]{1,2})?")
+private val grouped = Regex("[0-9]{1,3}(?:,[0-9]{3})+(?:\\.[0-9]{1,2})?|[0-9]{1,2}(?:,[0-9]{2})*,[0-9]{3}(?:\\.[0-9]{1,2})?")
 
 /**
  * What keeps a stock-intake row (typed, voice note or bill photo) from being confirmed, one problem per field, so the
@@ -44,9 +45,13 @@ internal sealed interface IntakeIssue {
     data object Expiry : IntakeIssue
 }
 
-/** Rupees as typed ("22", "22.5", "22,50") to paise, or null when it isn't an amount. */
+/**
+ * Rupees as typed to paise, or null when it isn't an amount. Commas in Indian or international grouping are thousands
+ * ("1,200", "1,20,000", "12,000.50"); any other single comma before one or two digits is a decimal comma ("8,20").
+ */
 internal fun moneyPaise(text: String): Int? {
-    val amount = text.trim().replace(',', '.')
+    val typed = text.trim()
+    val amount = if (grouped.matches(typed)) typed.replace(",", "") else typed.replace(',', '.')
     if (amount.length > MAX_MONEY_TEXT || !money.matches(amount)) return null
     return amount.toBigDecimal().movePointRight(2).toLong().takeIf { it in 0..MAX_PAISE }?.toInt()
 }

@@ -10,7 +10,6 @@ import java.util.UUID
 
 private const val MAX_BILL_QTY = 100_000
 private const val MAX_BILL_MONEY_PAISE = 2_000_000_000L
-private val billDecimal = Regex("[0-9]+(?:\\.[0-9]{1,2})?")
 
 /**
  * Editable row extracted from a purchase bill photo (p79).
@@ -104,11 +103,6 @@ internal data class BillPhotoDraftRow(
 
         private fun paiseText(paise: Int): String = BigDecimal.valueOf(paise.toLong(), 2).stripTrailingZeros().toPlainString()
 
-        private fun parsePaise(text: String): Int? {
-            val clean = text.trim().replace(',', '.')
-            if (clean.length > 12 || !billDecimal.matches(clean)) return null
-            return clean.toBigDecimal().movePointRight(2).toLong()
-                .takeIf { it in 0..MAX_BILL_MONEY_PAISE }?.toInt()
-        }
+        private fun parsePaise(text: String): Int? = moneyPaise(text)
     }
 }

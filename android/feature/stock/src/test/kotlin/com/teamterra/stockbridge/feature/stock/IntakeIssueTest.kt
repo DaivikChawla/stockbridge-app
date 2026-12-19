@@ -5,15 +5,21 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.model.api.CatalogueItemOut
+import com.teamterra.stockbridge.core.model.api.Problem
 import com.teamterra.stockbridge.core.model.api.VoiceStockRowOut
+import com.teamterra.stockbridge.core.network.http.ApiError
 import com.teamterra.stockbridge.feature.stock.ui.BillPhotoDraftRow
 import com.teamterra.stockbridge.feature.stock.ui.IntakeDraft
+import com.teamterra.stockbridge.feature.stock.ui.IntakeError
 import com.teamterra.stockbridge.feature.stock.ui.IntakeIssue
 import com.teamterra.stockbridge.feature.stock.ui.VoiceDraftRow
+import com.teamterra.stockbridge.feature.stock.ui.intakeErrorFor
 import com.teamterra.stockbridge.feature.stock.ui.intakeIssueText
+import com.teamterra.stockbridge.feature.stock.ui.moneyPaise
 import com.teamterra.stockbridge.feature.stock.ui.mrp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -86,5 +92,29 @@ class IntakeIssueTest {
         compose.waitForIdle()
         assertEquals(all.size, texts.toSet().size)
         assertTrue(texts.none { it.contains('_') })
+    }
+
+    @Test
+    fun commasAreThousandsWhenGroupedAndADecimalOtherwise() {
+        assertEquals(120000, moneyPaise("1,200"))
+        assertEquals(12000000, moneyPaise("1,20,000"))
+        assertEquals(1200050, moneyPaise("12,000.50"))
+        assertEquals(820, moneyPaise("8,20"))
+        assertEquals(4000, moneyPaise(" 40 "))
+        assertNull(moneyPaise("1,2345"))
+        assertNull(moneyPaise("forty"))
+    }
+
+    @Test
+    fun aRefusedSendLeavesTheRowEditableAndOnlyAMaybeSentOneLocksIt() {
+        fun http(status: Int, code: String? = null) = ApiError.Http(status, code?.let { Problem(title = it, status = status, code = it) })
+        assertEquals(IntakeError.Fields, intakeErrorFor(http(422, "validation_error")))
+        assertEquals(IntakeError.Fields, intakeErrorFor(http(403)))
+        assertEquals(IntakeError.Fields, intakeErrorFor(ApiError.Unauthorized(null)))
+        assertEquals(IntakeError.Fields, intakeErrorFor(http(404)))
+        assertEquals(IntakeError.Pack, intakeErrorFor(http(422, "intake_mrp_mismatch")))
+        assertEquals(IntakeError.Retry, intakeErrorFor(http(503)))
+        assertEquals(IntakeError.Retry, intakeErrorFor(http(409, "idempotency_in_progress")))
+        assertEquals(IntakeError.Retry, intakeErrorFor(ApiError.Timeout))
     }
 }
