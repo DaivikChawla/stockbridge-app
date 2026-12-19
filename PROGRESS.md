@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 05:15 IST · p100 Voice stock microphone consent · Daivik’s Codex
+
+**Branch / PR:** `p100-stock-voice-consent` · tracked on #150.
+
+**Done:** The voice-stock parser uses the shared microphone-consent check and returns `403 consent_missing` when consent is missing. Shop recognizes the standard response and the older backend’s response. The API test forces a revoked grant, verifies the rejection, then grants consent and verifies parsing succeeds.
+
+**Not done / next step:** Review the backend, contract and Android workflows. Verify the Shop consent message on the intended build after an owner declines microphone consent.
+
+**Decisions:** None. This follows the existing microphone-consent convention.
+
+**Gates:** Ruff, generated client checks and `git diff --check` passed. Local voice-stock tests had 20 passes and one database skip. CI runs the disposable-Postgres consent case.
+
+**Blockers / questions for Daivik:** PR review.
+
+---
+
 ## 2026-12-20 03:57 IST · p92 Preserve paise in WhatsApp order totals · Daivik’s Codex
 
 **Branch / PR:** `p92-whatsapp-order-total` · linked on #150.

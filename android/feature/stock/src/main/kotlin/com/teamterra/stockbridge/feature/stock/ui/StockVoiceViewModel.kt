@@ -137,7 +137,11 @@ class StockVoiceViewModel @Inject constructor(
 
                 is ApiResult.Failure -> {
                     val code = (res.error as? ApiError.Http)?.code
-                    val err = if (code == "consent_required") VoiceError.ConsentRequired else VoiceError.ParseFailed
+                    val err = if (code == "consent_missing" || code == "consent_required") {
+                        VoiceError.ConsentRequired
+                    } else {
+                        VoiceError.ParseFailed
+                    }
                     state.value = state.value.copy(parsing = false, error = err)
                 }
             }
