@@ -770,3 +770,13 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 **Decision.** Read the first sheet from the `docs/field/stock-intake-template.xlsx` format. Use one row per pack and batch, with MRP and purchase cost in rupees. Accept up to 100 rows under 512 KB. Leave formula and error cells blank for the owner to fill. The Shop app uses the manual intake fields to edit each draft row. Confirm the reviewed set in one route transaction with one stable confirmation key. Any rejected row rolls back the entire confirmation.
 
 **Consequences.** No migration. Stock only changes after confirmation. Rows that cannot be matched to a catalogue pack stay editable and need the owner's input.
+
+## ADR p78: In-app voice note stock intake stays separate from Counter and defaults off
+
+**Status.** Proposed. Behind `VOICE_STOCK_INTAKE_ENABLED=false` (in addition to `MANUAL_STOCK_INTAKE_ENABLED=false`).
+
+**Context.** Owners receiving goods often speak Hindi, English, or mixed notes with cases, batch codes, printed MRP, purchase cost, and expiry. Feeding those phrases into the Counter/UPI capture pipeline would risk mixing inventory intake with live customer bills.
+
+**Decision.** Add a separate deterministic parser (`backend/capture/stock_voice.py`) and endpoints (`GET /v1/shops/{shop_id}/stock-intake/voice`, `POST /v1/shops/{shop_id}/stock-intake/voice/parse`) requiring owner scope and live `microphone` consent. Parsing writes no stock, stores no audio, and logs no transcripts. Ambiguous packs return candidate lists, case quantities stay blocked until `units_per_case` is provided, and partial expiry hints (month/year only) stay blocked instead of inferring a day or shelf life. Android reuses the one-shot on-device `HoldToTalkEngine` inside Stock → + Add stock, triggered only on explicit owner tap, and confirms each edited draft row atomically via `#137`'s idempotent `POST /stock-intake`.
+
+**Consequences.** Zero risk to the live Counter/UPI flow or Sunday demo when flags stay off. Manual stock intake remains usable if recognition or parsing fails. Pilot testing on device with live mic capture and Hindi/English phrasing is required before enabling.

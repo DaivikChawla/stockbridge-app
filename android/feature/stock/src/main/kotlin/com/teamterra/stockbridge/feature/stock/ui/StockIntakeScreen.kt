@@ -53,12 +53,15 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-fun StockIntakeRoute(onBack: () -> Unit, vm: StockIntakeViewModel = hiltViewModel()) {
+fun StockIntakeRoute(onBack: () -> Unit, vm: StockIntakeViewModel = hiltViewModel(), voiceVm: StockVoiceViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val voiceAvailable by voiceVm.available.collectAsStateWithLifecycle()
+    val voiceUi by voiceVm.ui.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let(vm::importWorkbook)
     }
     LaunchedEffect(vm) { vm.start() }
+    LaunchedEffect(ui.catalogue) { voiceVm.setCatalogue(ui.catalogue) }
     val editBack = ui.review != null && ui.received == null && ui.error != IntakeError.Retry
     val pickBack = ui.picking && (ui.draft.pack != null || ui.editingRow != null)
     val rowBack = ui.editingRow != null
@@ -85,17 +88,48 @@ fun StockIntakeRoute(onBack: () -> Unit, vm: StockIntakeViewModel = hiltViewMode
                 vm::load
             )
 
-            ui.picking -> PackPicker(
-                ui.catalogue,
-                content,
-                vm::select,
-                if (rowBack) {
-                    null
-                } else {
-                    { picker.launch("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") }
-                },
-                ui.error
-            )
+            ui.picking -> if (voiceAvailable && voiceUi.rows.isNotEmpty() && !rowBack) {
+                Column(
+                    content.verticalScroll(rememberScrollState()).padding(vertical = spacing.m),
+                    verticalArrangement = Arrangement.spacedBy(spacing.m)
+                ) {
+                    StockVoiceSection(
+                        ui = voiceUi,
+                        catalogue = ui.catalogue,
+                        onStart = voiceVm::startListening,
+                        onStop = voiceVm::stopListening,
+                        onUpdateRow = voiceVm::updateRow,
+                        onRemoveRow = voiceVm::removeRow,
+                        onConfirmRow = voiceVm::confirmRow
+                    )
+                }
+            } else {
+                Column(content, verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+                    if (voiceAvailable && !rowBack) {
+                        StockVoiceSection(
+                            ui = voiceUi,
+                            catalogue = ui.catalogue,
+                            onStart = voiceVm::startListening,
+                            onStop = voiceVm::stopListening,
+                            onUpdateRow = voiceVm::updateRow,
+                            onRemoveRow = voiceVm::removeRow,
+                            onConfirmRow = voiceVm::confirmRow,
+                            modifier = Modifier.padding(top = spacing.m)
+                        )
+                    }
+                    PackPicker(
+                        ui.catalogue,
+                        Modifier.weight(1f).fillMaxWidth(),
+                        vm::select,
+                        if (rowBack) {
+                            null
+                        } else {
+                            { picker.launch("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") }
+                        },
+                        ui.error
+                    )
+                }
+            }
 
             ui.workbook.isNotEmpty() && !rowBack && ui.received == null ->
                 WorkbookReview(ui, content, vm::editRow, vm::removeRow, vm::confirm)

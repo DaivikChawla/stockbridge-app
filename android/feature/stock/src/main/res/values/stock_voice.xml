@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_intake_heading">Add by voice note</string>
+    <string name="voice_intake_disclosure">Audio is processed once to fill editable drafts and is never stored. Nothing is added to stock until you confirm.</string>
+    <string name="voice_intake_record">Record voice note</string>
+    <string name="voice_intake_stop">Stop and fill draft</string>
+    <string name="voice_intake_listening">Listening…</string>
+    <string name="voice_intake_parsing">Filling draft rows…</string>
+    <string name="voice_intake_draft_row">Voice draft row</string>
+    <string name="voice_intake_pick_pack">Select matching pack</string>
+    <string name="voice_intake_cases">Cases received</string>
+    <string name="voice_intake_units_per_case">Units per case (required)</string>
+    <string name="voice_intake_total_packs">Total packs: %1$d</string>
+    <string name="voice_intake_expiry_hint">Heard month: %1$s. Enter the exact date (YYYY-MM-DD).</string>
+    <string name="voice_intake_blocked">Fill missing fields before confirming: %1$s</string>
+    <string name="voice_intake_remove">Remove row</string>
+    <string name="voice_intake_err_consent">Turn on microphone consent in Settings before using voice stock intake.</string>
+    <string name="voice_intake_err_permission">Allow microphone permission to record a voice note.</string>
+    <string name="voice_intake_err_no_recognizer">Speech recognition isn’t available on this phone. Use manual entry instead.</string>
+    <string name="voice_intake_err_no_items">No items heard. Try again or use manual entry.</string>
+    <string name="voice_intake_err_parse">Couldn’t turn that note into a draft. Try again or enter manually.</string>
+</resources>

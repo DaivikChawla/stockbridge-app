@@ -16,6 +16,26 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 20:05 IST · p78 In-app voice note stock intake · Parv's Antigravity
+
+**Branch / PR:** `p78-voice-stock-intake`, stacked on PR `#137` (`p75-manual-stock-intake`).
+
+**Done:**
+- Backend pure parser (`backend/capture/stock_voice.py`): parses Hindi, English, and mixed inventory phrases into editable draft rows (catalogue alias matching with candidate lists for ambiguous packs, packs/dozens/cases with explicit units-per-case, printed MRP kept separate from private purchase cost, batch code, exact or partial expiry hint). Merges comma-separated field clauses (`batch`, `MRP`, `cost`, `expiry`) onto the preceding row; never infers expiry from shelf life or guesses units per case.
+- Backend endpoints (`backend/app/api/stock_intake_voice.py`): `GET /v1/shops/{shop_id}/stock-intake/voice` and `POST /v1/shops/{shop_id}/stock-intake/voice/parse`, gated behind `VOICE_STOCK_INTAKE_ENABLED` (default `false`) + `MANUAL_STOCK_INTAKE_ENABLED` + owner scope + live `microphone` consent. Parsing writes zero stock, touches zero Counter/UPI state, stores no audio, and logs no transcripts. Regenerated `backend/openapi.json`, `ApiModels.kt`, and `web/src/lib/api/schema.d.ts`.
+- Android Shop app (`android/feature/stock/`): added `StockVoiceApi`, `VoiceDraftRow`, `StockVoiceViewModel`, `StockVoiceSection`, English/Hindi string resources, and a minimal hook inside `StockIntakeScreen.kt`. Mic starts only on explicit owner tap (reuses `HoldToTalkEngine` with `RECORD_AUDIO` prompt and disclosure). Each draft row is editable, removable, blocked until valid, and confirmed explicitly through `#137`'s atomic idempotent `POST /stock-intake`. Manual intake remains usable if voice is disabled or fails.
+- Tests: `backend/tests/test_stock_voice.py` (8 pure tests + Postgres API test) and `android/feature/stock/.../StockVoiceDraftTest.kt` (3 tests).
+
+**Not done / next step:** merge after `#137` and `#138`. For an approved pilot, set `MANUAL_STOCK_INTAKE_ENABLED=true` and `VOICE_STOCK_INTAKE_ENABLED=true`, rebuild the Shop APK, and verify live mic capture on a device.
+
+**Decisions:** ADR p78 in `docs/DECISIONS.md`.
+
+**Gates:** backend ruff ✓ · `pytest tests/test_stock_voice.py -m "not db"` (8 passed) ✓ · CI backend `test` + `contract` + `image` + `agent-run` ✓ · Android `:spotlessCheck` ✓ · `:feature:stock:testDebugUnitTest` (`StockVoiceDraftTest`: 3/3 passed) ✓ · `:feature:stock:lintDebug` (0 errors) ✓ · `:app-shop:assembleDebug` ✓ (`--max-workers=1 --no-parallel`).
+
+**Blockers / questions for Daivik:** keep flags off for Sunday unless rehearsed.
+
+---
+
 ## 2026-12-19 19:56 IST · p76 Excel stock intake · Parv Dua
 
 **Branch / PR:** `p76-excel-stock-intake` · stacked on #137
