@@ -90,4 +90,17 @@ class BasketsTest {
             ).jsonObject
         assertNull(baskets(requireNotNull(parseQuestion(json))) { null })
     }
+
+    @Test
+    fun twoLinesOfTheSameItemCountTwiceWhenMarkingTheDifference() {
+        val json =
+            StockbridgeJson.parseToJsonElement(
+                """{"kind":"split","baskets":[
+                   {"bill":[{"item_id":"lays_10","qty":1,"price":1000},{"item_id":"lays_10","qty":1,"price":1000}]},
+                   {"bill":[{"item_id":"lays_10","qty":1,"price":1000},{"item_id":"kurkure_10","qty":1,"price":1000}]}]}"""
+            ).jsonObject
+        val drawn = requireNotNull(baskets(requireNotNull(parseQuestion(json))) { null })
+        assertEquals(listOf(false, true), drawn[0].lines.map { it.differs }) // one Lay's is in both, the second isn't
+        assertEquals(listOf(false, true), drawn[1].lines.map { it.differs })
+    }
 }

@@ -102,11 +102,19 @@ fun baskets(q: Question, priceOf: (String) -> Long?): List<Basket>? = when (q.ki
 /** Split: each basket is a whole bill; an item not in every basket is marked as the difference. */
 private fun splitBaskets(q: Question): List<Basket>? {
     if (q.splits.size < 2 || q.splits.any { it.isEmpty() }) return null
-    val everywhere = q.splits.map { b -> b.map { it.itemId to it.qty }.toSet() }.reduce { a, b -> a intersect b }
+    // How many times each (item, qty) line is in every basket: two Lay's lines count twice.
+    val counts = q.splits.map { b -> b.groupingBy { it.itemId to it.qty }.eachCount() }
+    val everywhere = counts.reduce { a, b -> a.mapValues { (key, n) -> minOf(n, b[key] ?: 0) } }
     return q.splits.mapIndexed { k, bill ->
+        val shared = everywhere.toMutableMap()
         Basket(
             "$SPLIT_ANSWER$k",
-            bill.map { BasketLine(it.itemId, it.qty, it.pricePaise, differs = (it.itemId to it.qty) !in everywhere) }
+            bill.map {
+                val key = it.itemId to it.qty
+                val inAll = (shared[key] ?: 0) > 0
+                if (inAll) shared[key] = shared.getValue(key) - 1
+                BasketLine(it.itemId, it.qty, it.pricePaise, differs = !inAll)
+            }
         )
     }
 }
