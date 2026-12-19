@@ -83,10 +83,10 @@ sealed interface Outcome {
     /** Heard and paid don't add up; the owner fixes it in Bills. */
     data class Mismatch(val sale: SaleOut) : Outcome
 
-    /** Paid, nothing heard yet: words in the next 30 s still close it. */
+    /** Paid, nothing heard yet: the payment is still open for words. */
     data class WaitingForWords(val payment: PaymentView) : Outcome
 
-    /** Paid, and 30 s passed with no words: Manual, with this payment. */
+    /** Paid, and the matching window passed with no words: Manual, with this payment. */
     data class NothingHeard(val payment: PaymentView) : Outcome
 
     /** A payment from an app whose alert shape is not yet verified: Yes or No. */
@@ -217,10 +217,14 @@ data class CounterState(
     }
 }
 
-/** The server's matching windows (backend capture_flow): words up to 120 s before a payment, and 30 s after. */
 object CounterRules {
     const val POOL_MS = 120_000L
+
+    /** Retain the short window for offline pairing and alerts awaiting consent. */
     const val WORDS_AFTER_PAYMENT_MS = 30_000L
+
+    /** The server can ask the owner to confirm late words until capture_flow.LATE_WINDOW ends. */
+    const val SERVER_LATE_WORDS_MS = 90_000L
 
     /** The one-tap answer's undo window (task 21: 5 s). */
     const val UNDO_MS = 5_000L
@@ -275,7 +279,7 @@ sealed interface CounterEvent {
     /** Manual went off screen with the late alert still on its draft [draftId]: any Manual may take it again. */
     data class HandoffReleased(val hash: String, val draftId: String) : CounterEvent
 
-    data class WaitExpired(val hash: String) : CounterEvent
+    data class WaitExpired(val hash: String, val paymentId: String?) : CounterEvent
 
     data class Chose(val chosen: Chosen?) : CounterEvent
 
@@ -506,9 +510,10 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
         if (state.handoff?.hash == event.hash && state.handoffDraft == event.draftId) state.copy(handoffDraft = null) else state
 
     is CounterEvent.WaitExpired -> {
+        fun expired(payment: PaymentView?) = payment != null && payment.hash == event.hash && payment.paymentId == event.paymentId
         val updatedDeck =
-            state.recentCards.map { if (it.payment?.hash == event.hash && it.sale == null) it.copy(waitingExpired = true) else it }
-        if (state.payment?.hash == event.hash && state.sale == null) {
+            state.recentCards.map { if (expired(it.payment) && it.sale == null) it.copy(waitingExpired = true) else it }
+        if (expired(state.payment) && state.sale == null) {
             state.copy(waitingExpired = true, recentCards = updatedDeck)
         } else if (updatedDeck != state.recentCards) {
             state.copy(recentCards = updatedDeck)
