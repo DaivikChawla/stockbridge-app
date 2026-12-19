@@ -18,6 +18,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 from websockets.asyncio.client import ClientConnection, connect
+from websockets.exceptions import InvalidStatus
 
 MAX_FRAME = 16000  # bytes: 500 ms of 16 kHz 16-bit mono, Sarvam's largest frame
 LANGS = {"hi": "hi-IN", "en": "en-IN"}
@@ -84,6 +85,10 @@ class SarvamStream:
         try:
             self._ws = await connect(self._url, additional_headers={"api-subscription-key": self._key},
                                      open_timeout=self._timeout, max_size=2**20)
+        except InvalidStatus as e:
+            status = e.response.status_code
+            code = "diarization_refused" if self._diarize and status in (400, 422) else "connect_failed"
+            raise SarvamError(code, f"HTTP {status}") from None
         except Exception as e:  # handshake refused (bad key: 403), DNS, timeout
             raise SarvamError("connect_failed", type(e).__name__) from None
         if self._diarize:
