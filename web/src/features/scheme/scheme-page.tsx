@@ -61,7 +61,7 @@ export function SchemePage() {
   }
   return (
     <Shell>
-      <Check twin={twin.data} catalogue={catalogue.data} />
+      <Check key={routeId} twin={twin.data} catalogue={catalogue.data} />
     </Shell>
   );
 }
