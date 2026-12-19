@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stock_intake_title">स्टॉक जोड़ें</string>
+    <string name="stock_intake_search">सामान या पैक खोजें</string>
+    <string name="stock_intake_no_packs">कोई पैक नहीं मिला। दूसरा नाम खोजें या वितरक से पैक जोड़ने को कहें।</string>
+    <string name="stock_intake_pack_option">%1$s %2$s · %3$s</string>
+    <string name="stock_intake_pack_name">%1$s %2$s</string>
+    <string name="stock_intake_change_pack">पैक बदलें</string>
+    <string name="stock_intake_qty">मिले हुए पैक</string>
+    <string name="stock_intake_mrp">हर पैक पर छपी MRP (₹)</string>
+    <string name="stock_intake_cost">हर पैक की खरीद कीमत (₹)</string>
+    <string name="stock_intake_batch">बैच कोड</string>
+    <string name="stock_intake_expiry">समाप्ति की तारीख (YYYY-MM-DD)</string>
+    <string name="stock_intake_expiry_label">समाप्ति की तारीख</string>
+    <string name="stock_intake_review">स्टॉक की जानकारी जाँचें</string>
+    <string name="stock_intake_edit">जानकारी बदलें</string>
+    <string name="stock_intake_confirm">स्टॉक जोड़ने की पुष्टि करें</string>
+    <string name="stock_intake_retry">फिर से पुष्टि करें</string>
+    <string name="stock_intake_sending">स्टॉक जोड़ा जा रहा है…</string>
+    <string name="stock_intake_back">स्टॉक पर लौटें</string>
+    <string name="stock_intake_fact">%1$s: %2$s</string>
+    <string name="stock_intake_fields_error">सारी जानकारी जाँचें। चुने हुए पैक की MRP डालें और तारीख YYYY-MM-DD में लिखें।</string>
+    <string name="stock_intake_pack_error">पैक पर छपी MRP देखें और उसी कीमत वाला पैक चुनें।</string>
+    <string name="stock_intake_expired_error">इस बैच की तारीख निकल चुकी है। तारीख जाँचें।</string>
+    <string name="stock_intake_expiry_conflict">इस बैच कोड की तारीख पहले से अलग दर्ज है। पैक पर छपी तारीख जाँचें।</string>
+    <string name="stock_intake_retry_error">स्टॉक जुड़ा या नहीं, इसकी पुष्टि नहीं हो पाई। दोबारा जोड़ने से बचने के लिए इसी पुष्टि को फिर भेजें।</string>
+    <string name="stock_intake_load_failed">सामान की सूची नहीं खुली। फिर कोशिश करें।</string>
+    <plurals name="stock_intake_added">
+        <item quantity="one">स्टॉक में %d पैक जुड़ा</item>
+        <item quantity="other">स्टॉक में %d पैक जुड़े</item>
+    </plurals>
+    <string name="stock_excel_import">Excel फ़ाइल (.xlsx) जोड़ें</string>
+    <string name="stock_excel_invalid">स्टॉक का .xlsx टेम्पलेट इस्तेमाल करें। उसमें ज़्यादा से ज़्यादा 100 पंक्तियाँ और फ़ाइल 512 KB से छोटी हो।</string>
+    <string name="stock_excel_review">Excel से आया स्टॉक जाँचें</string>
+    <string name="stock_excel_row">पंक्ति %d</string>
+    <string name="stock_excel_fix_row">इस पंक्ति में पैक और बाकी जानकारी जाँचें।</string>
+    <string name="stock_excel_save_row">पंक्ति सहेजें</string>
+    <string name="stock_excel_remove_row">पंक्ति हटाएँ</string>
+    <string name="stock_excel_confirm">सारा स्टॉक जोड़ने की पुष्टि करें</string>
+</resources>

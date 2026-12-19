@@ -1,7 +1,11 @@
 """Phone + OTP sign-in. The OTP is simulated in demo mode: a fixed code, and the apps show "Simulated OTP"."""
 from __future__ import annotations
 
+import hashlib
+import hmac
+import secrets
 import time
+import uuid
 from collections import defaultdict, deque
 
 from fastapi import APIRouter, Depends, status
@@ -30,8 +34,33 @@ router = APIRouter(prefix="/v1", tags=["auth"])
 
 # Small in-process limiter per phone: 5 code requests and 5 wrong codes per 10 minutes. One API instance (ADR-010).
 _WINDOW_S, _MAX = 600, 5
+_OTP_TTL_S = 300
 _sent: dict[str, deque[float]] = defaultdict(deque)
 _failed: dict[str, deque[float]] = defaultdict(deque)
+# In-memory single-use WhatsApp OTPs keyed by phone: (HMAC-SHA256 digest, monotonic expiry).
+_otps: dict[str, tuple[str, float]] = {}
+
+
+def _otp_digest(secret: str, phone: str, code: str) -> str:
+    return hmac.new(secret.encode(), f"{phone}:{code}".encode(), hashlib.sha256).hexdigest()
+
+
+def _prune_otps(now: float) -> None:
+    for key in [k for k, (_, exp) in _otps.items() if exp <= now]:
+        del _otps[key]
+
+
+def _consume_whatsapp_otp(secret: str, phone: str, code: str) -> bool:
+    now = time.monotonic()
+    _prune_otps(now)
+    entry = _otps.get(phone)
+    if entry is None:
+        return False
+    digest, _ = entry
+    if hmac.compare_digest(digest, _otp_digest(secret, phone, code)):
+        del _otps[phone]
+        return True
+    return False
 
 
 def _rate_limit(phone: str, bucket: dict[str, deque[float]] | None = None, record: bool = True) -> None:
@@ -53,10 +82,27 @@ def _rate_limit(phone: str, bucket: dict[str, deque[float]] | None = None, recor
              operation_id="request_otp", responses=responses(422, 429, 501))
 async def request_otp(body: OtpRequest) -> OtpRequested:
     """Send a code. The answer is the same whether or not the phone is registered."""
+    from messaging.whatsapp import OutboundMessage, is_live, sender
+
     s = get_settings()
     if not s.demo_mode:
         raise ApiError(501, "otp_provider_missing", "SMS sign-in is not set up", "Only demo mode is available.")
     _rate_limit(body.phone)
+    if s.whatsapp_otp_enabled and s.whatsapp_demo_to and is_live():
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        now = time.monotonic()
+        _prune_otps(now)
+        _otps[body.phone] = (_otp_digest(s.jwt_secret, body.phone, code), now + _OTP_TTL_S)
+        res = sender().send(OutboundMessage(
+            shop_id=uuid.UUID(int=0),
+            request_id=None,
+            key="auth.otp",
+            locale="en",
+            text=f"Your Stockbridge login code is {code}. It expires in 5 minutes.",
+            reason="otp",
+            to=s.whatsapp_demo_to,
+        ))
+        return OtpRequested(simulated=res.simulated, label="WhatsApp OTP" if not res.simulated else res.label)
     return OtpRequested(simulated=True, label="Simulated OTP")
 
 
@@ -90,7 +136,9 @@ async def verify_otp(body: OtpVerify, session: AsyncSession = Depends(get_sessio
         raise ApiError(501, "otp_provider_missing", "SMS sign-in is not set up", "Only demo mode is available.")
     _rate_limit(body.phone, _failed, record=False)  # 429 after 5 wrong codes in 10 minutes
     user = (await session.exec(select(AppUser).where(AppUser.phone == body.phone))).first()
-    if user is None or user.disabled_at is not None or body.code != s.demo_otp:
+    used_wa = _consume_whatsapp_otp(s.jwt_secret, body.phone, body.code) if user is not None else False
+    valid_demo = s.demo_mode and body.code == s.demo_otp
+    if user is None or user.disabled_at is not None or not (used_wa or valid_demo):
         _failed[body.phone].append(time.monotonic())
         raise unauthorized("otp_invalid", "That code didn't work.")
     bind_tenant(session, user.distributor_id)
@@ -99,7 +147,7 @@ async def verify_otp(body: OtpVerify, session: AsyncSession = Depends(get_sessio
                         frozenset(r.route_id for r in rows if r.route_id))
     sid = new_session_id()
     token, exp = issue_token(user.id, user.distributor_id, user.role, sid)
-    return SessionOut(token=token, expires_at=exp, simulated_otp=True, me=me, session_id=sid)
+    return SessionOut(token=token, expires_at=exp, simulated_otp=not used_wa, me=me, session_id=sid)
 
 
 @router.get("/me", response_model=Me, tags=["me"], operation_id="get_me", responses=responses(401))

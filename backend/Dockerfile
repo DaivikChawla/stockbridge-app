@@ -5,6 +5,11 @@ FROM python:3.12-slim
 # uv pinned to the version the team uses, so `uv sync --frozen` resolves the same lock everywhere.
 COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /bin/uv
 
+# Lightweight OCR binary for in-memory bill-photo fallback when vision screening is unavailable (p83).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr \
+    && rm -rf /var/lib/apt/lists/*
+
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=0 \

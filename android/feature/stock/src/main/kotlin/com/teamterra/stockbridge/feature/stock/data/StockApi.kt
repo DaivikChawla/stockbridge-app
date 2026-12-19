@@ -1,5 +1,7 @@
 package com.teamterra.stockbridge.feature.stock.data
 
+import com.teamterra.stockbridge.core.model.api.LotOfferIn
+import com.teamterra.stockbridge.core.model.api.LotOfferOut
 import com.teamterra.stockbridge.core.model.api.ShopStockOut
 import com.teamterra.stockbridge.core.model.api.StockCountCreate
 import com.teamterra.stockbridge.core.model.api.StockCountOut
@@ -34,6 +36,15 @@ class StockApi(private val client: HttpClient, private val endpoint: ApiEndpoint
             header(IDEMPOTENCY_KEY, key)
             contentType(ContentType.Application.Json)
             setBody(body)
+        }
+    }
+
+    /** p68: the owner offers [qty] units of a lot to other shops on the route; 0 withdraws the offer. */
+    suspend fun offer(shopId: String, lotId: String, qty: Int, key: String): ApiResult<LotOfferOut> = safeApiCall {
+        client.post(url("/shops/$shopId/lots/$lotId/offer")) {
+            header(IDEMPOTENCY_KEY, key)
+            contentType(ContentType.Application.Json)
+            setBody(LotOfferIn(qty = qty))
         }
     }
 

@@ -9,7 +9,7 @@ API="${API:-https://stockbridge-api-ur2b.azurewebsites.net}"
 WEB="${WEB:-https://stockbridge-three.vercel.app}"
 REPO_URL="https://github.com/DaivikChawla/stockbridge-app"
 AZ_APP="${AZ_APP:-stockbridge-api-ur2b}"
-DEMO_PHONE="9000000001"; DEMO_CODE="123456"; CATALOGUE_ITEMS=18
+DEMO_PHONE="9000000001"; DEMO_CODE="123456"; CATALOGUE_ITEMS=31  # p70: 18 fixed + 13 at checked real MRPs
 YOUTUBE=""; APK_DIR=""; RESET=0
 while [ $# -gt 0 ]; do
   case "$1" in

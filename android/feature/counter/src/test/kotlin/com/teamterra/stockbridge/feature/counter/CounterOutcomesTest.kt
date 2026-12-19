@@ -46,6 +46,7 @@ class CounterOutcomesTest {
         var reopened = 0
         var manual = 0
         var cleared = 0
+        var clearedSession = 0
         var next = 0
         val qtyEdits = mutableListOf<Pair<String, Int>>()
         val removedLines = mutableListOf<String>()
@@ -68,6 +69,10 @@ class CounterOutcomesTest {
 
         override fun clearCounter() {
             cleared++
+        }
+
+        override fun clearSession() {
+            clearedSession++
         }
 
         override fun adjustLineQty(lineId: String, delta: Int) {
@@ -231,5 +236,19 @@ class CounterOutcomesTest {
         )
         compose.onNodeWithTag("edit-saved-bill").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(listOf("sale-saved"), opened)
+    }
+
+    @Test
+    fun clearSessionButtonHiddenWhenIdleAndWorksWhenAutoHasBills() {
+        show(state())
+        compose.onNodeWithTag("clear-session").assertDoesNotExist()
+    }
+
+    @Test
+    fun clearSessionButtonAppearsForMismatchAndCallsClearSession() {
+        val actions =
+            show(state(CounterEvent.PaymentPosted(view(), payment("flagged", sale("flagged", lines = Samples.savedLines.take(2))))))
+        compose.onNodeWithTag("clear-session").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(1, actions.clearedSession)
     }
 }

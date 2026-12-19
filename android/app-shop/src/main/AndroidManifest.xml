@@ -35,6 +35,17 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="stockbridge" android:host="shop" />
             </intent-filter>
+            <!-- Share/Open-in from WhatsApp or Files for stock-intake drafts (p80); never auto-writes stock. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
         </activity>
 
         <!-- FCM data messages (task 22): ids and a deep link only; details are read from the server. -->

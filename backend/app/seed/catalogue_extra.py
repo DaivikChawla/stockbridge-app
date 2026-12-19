@@ -1,8 +1,8 @@
 """Inactive demo products retained for stock and sales history, plus local names for every item.
 
 The 18 items in catalogue.py stay the capture evals' fixed catalogue, so their published numbers hold.
-These 26 are real Indian products a Bengaluru kirana stocks. MRPs are **indicative**: printed prices change,
-and they are rounded to what the packs carried in 2026. All money here is in paise.
+These 26 are real Indian products a Bengaluru kirana stocks. MRPs of the 13 in `LIVE_EXTRAS` were read from store
+listings on 19 Dec 2026 (docs/catalogue-mrp.md); the rest are **indicative**. All money here is in paise.
 """
 from __future__ import annotations
 
@@ -22,21 +22,22 @@ class SeedItem:
 
 
 EXTRA_ITEMS: list[SeedItem] = [
-    SeedItem("amul_butter_100", "Amul Butter", "100 g", 6200, "dairy", 180, 5600, ("amul butter", "makhan", "butter")),
+    SeedItem("amul_butter_100", "Amul Butter", "100 g", 6600, "dairy", 180, 5960, ("amul butter", "makhan", "butter")),
     SeedItem("amul_taaza_500", "Amul Taaza milk", "500 ml", 2700, "dairy", 2, 2500, ("doodh", "amul doodh", "taaza")),
     SeedItem("md_dahi_400", "Mother Dairy Dahi", "400 g", 5000, "dairy", 7, 4400, ("dahi", "curd")),
-    SeedItem("aashirvaad_atta_5kg", "Aashirvaad Atta", "5 kg", 28500, "staples", 90, 26200,
+    SeedItem("aashirvaad_atta_5kg", "Aashirvaad Atta", "5 kg", 30600, "staples", 90, 28130,
              ("atta", "aashirvaad", "ashirwad atta")),
-    SeedItem("fortune_soya_1l", "Fortune Soyabean Oil", "1 L pouch", 15500, "staples", 270, 14300,
-             ("fortune", "fortune tel", "soyabean tel", "tel")),
-    SeedItem("tata_sampann_toor_1kg", "Tata Sampann Toor Dal", "1 kg", 18500, "staples", 270, 16800,
+    # p70: no bare "tel", or "parachute tel" would add a Fortune too.
+    SeedItem("fortune_soya_1l", "Fortune Soyabean Oil", "1 L pouch", 19000, "staples", 270, 17530,
+             ("fortune", "fortune tel", "soyabean tel", "refined tel")),
+    SeedItem("tata_sampann_toor_1kg", "Tata Sampann Toor Dal", "1 kg", 19900, "staples", 270, 18070,
              ("toor dal", "arhar dal", "dal")),
-    SeedItem("india_gate_basmati_1kg", "India Gate Basmati Rice", "1 kg", 13000, "staples", 540, 11700,
+    SeedItem("india_gate_basmati_1kg", "India Gate Basmati Rice", "1 kg", 16700, "staples", 540, 15030,
              ("chawal", "basmati", "india gate")),
     SeedItem("madhur_sugar_1kg", "Madhur Sugar", "1 kg", 5500, "staples", 730, 5000, ("cheeni", "sugar", "madhur")),
-    SeedItem("everest_garam_masala_100", "Everest Garam Masala", "100 g", 9200, "spices", 365, 8000,
+    SeedItem("everest_garam_masala_100", "Everest Garam Masala", "100 g", 11500, "spices", 365, 10000,
              ("garam masala", "everest")),
-    SeedItem("mdh_chana_masala_100", "MDH Chana Masala", "100 g", 8200, "spices", 365, 7200, ("chana masala", "mdh")),
+    SeedItem("mdh_chana_masala_100", "MDH Chana Masala", "100 g", 9200, "spices", 365, 8080, ("chana masala", "mdh")),
     SeedItem("tata_tea_premium_250", "Tata Tea Premium", "250 g", 14000, "beverages", 365, 12600,
              ("tata chai", "chai patti", "tata tea")),
     SeedItem("frooti_10", "Frooti", "₹10 pack", 1000, "beverages", 180, 800, ("frooti", "mango drink")),
@@ -53,11 +54,11 @@ EXTRA_ITEMS: list[SeedItem] = [
     SeedItem("lifebuoy_10", "Lifebuoy soap", "₹10", 1000, "personal care", 900, 800, ("lifebuoy", "lifebuoy sabun")),
     SeedItem("boroplus_40", "Boroplus cream", "₹40 tube", 4000, "personal care", 1095, 3400,
              ("boroplus", "boro plus", "cream")),
-    SeedItem("parachute_100", "Parachute coconut oil", "100 ml", 5200, "personal care", 540, 4500,
-             ("parachute", "nariyal tel")),
+    SeedItem("parachute_100", "Parachute coconut oil", "100 ml", 3600, "personal care", 540, 3120,
+             ("parachute", "parachute tel", "nariyal tel")),
     SeedItem("vim_bar_10", "Vim bar", "₹10", 1000, "home care", 730, 800, ("vim", "vim bar", "bartan sabun")),
     SeedItem("rin_bar_10", "Rin bar", "₹10", 1000, "home care", 730, 800, ("rin", "rin sabun")),
-    SeedItem("harpic_500", "Harpic", "500 ml", 11000, "home care", 730, 9700, ("harpic", "toilet cleaner")),
+    SeedItem("harpic_500", "Harpic", "500 ml", 12000, "home care", 730, 10580, ("harpic", "toilet cleaner")),
     SeedItem("good_knight_refill", "Good Knight Gold Flash refill", "45 ml", 8500, "home care", 1095, 7400,
              ("good knight", "machhar", "refill")),
 ]
@@ -109,4 +110,19 @@ LOCAL_NAMES: dict[str, dict[str, list[str]]] = {
     "rin_bar_10": {"hi": ["रिन साबुन"]},
     "harpic_500": {"hi": ["हार्पिक"]},
     "good_knight_refill": {"hi": ["गुड नाइट रिफिल"]},
+}
+
+# p70: extra items live in the demo catalogue, MRPs checked on 19 Dec 2026 (docs/catalogue-mrp.md). Prices that
+# rarely add up the same keep two customers' items apart; see evals/catalogue_clash.py.
+LIVE_EXTRAS = frozenset({
+    "amul_butter_100", "amul_taaza_500", "md_dahi_400", "aashirvaad_atta_5kg", "fortune_soya_1l",
+    "tata_sampann_toor_1kg", "india_gate_basmati_1kg", "everest_garam_masala_100", "mdh_chana_masala_100",
+    "haldiram_bhujia_200", "parachute_100", "vim_bar_10", "harpic_500",
+})
+
+# p70: the live demo's MRPs for the 18 fixed items, where a store listing shows a different printed price. The
+# capture evals keep catalogue.py's prices, so their published numbers hold.
+LIVE_MRP_PAISE = {
+    "maggi_14": 1500, "maggi_56": 6000, "horlicks_500": 25900, "bread_400": 4500, "tata_salt_1kg": 3200,
+    "dettol_75": 4000, "colgate_100": 7300, "kissan_jam_200": 9000,
 }

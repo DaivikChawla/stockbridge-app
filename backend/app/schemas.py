@@ -332,7 +332,8 @@ class SaleOut(Out):
     lines: list[SaleLineOut]
     question: dict | None = Field(None, description="When status is needs_answer: the one question to ask. "
                                   "`kind: pack` → pick one of `options` for `line`; `kind: confirm` → yes/no on "
-                                  "`bill` (the items that add up), with `left_out` shown")
+                                  "`bill` (the items that add up), with `left_out` shown; `kind: split` → tap one of `baskets` "
+                                  "(each a whole bill; answer `item_id: basket:<n>`)")
     version: int = Field(1, description="Send it back with an edit; another change in between is a 409")
     created_at: Utc | None = Field(None, description="When the server made the bill")
     settled_at: Utc | None = Field(None, description="When the bill was first saved or cash-confirmed; the "

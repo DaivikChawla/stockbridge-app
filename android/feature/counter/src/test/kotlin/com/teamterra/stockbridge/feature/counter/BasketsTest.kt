@@ -62,4 +62,45 @@ class BasketsTest {
     fun aRejectedConfirmIsNotAQuestion() {
         assertNull(parseQuestion(StockbridgeJson.parseToJsonElement("""{"owner_rejected":true}""").jsonObject))
     }
+
+    @Test
+    fun aSplitQuestionDrawsEachWayAsABasketAndAnswersItsNumber() {
+        // Two customers, five Rs 10 items, Rs 30 paid: the words said first are basket A.
+        val json =
+            StockbridgeJson.parseToJsonElement(
+                """{"kind":"split","line":null,"heard":"","qty":null,"options":[],"paid":3000,
+                   "baskets":[
+                     {"used":[0,1],"bill":[{"item_id":"lays_10","qty":2,"price":1000},{"item_id":"kurkure_10","qty":1,"price":1000}]},
+                     {"used":[1,2,3],"bill":[{"item_id":"kurkure_10","qty":1,"price":1000},{"item_id":"parle_g_10","qty":1,"price":1000},
+                                            {"item_id":"dairymilk_10","qty":1,"price":1000}]}]}"""
+            ).jsonObject
+        val q = requireNotNull(parseQuestion(json))
+        assertEquals(Question.Kind.Split, q.kind)
+        val drawn = requireNotNull(baskets(q) { null })
+        assertEquals(listOf("basket:0", "basket:1"), drawn.map { it.answerItemId })
+        assertEquals(listOf(3000L, 3000L), drawn.map { it.totalPaise })
+        assertEquals(listOf(true, false), drawn[0].lines.map { it.differs }) // Kurkure is in both
+    }
+
+    @Test
+    fun aSplitWithOneBasketIsNotDrawnAsAChoice() {
+        val json =
+            StockbridgeJson.parseToJsonElement(
+                """{"kind":"split","baskets":[{"bill":[{"item_id":"lays_10","qty":1,"price":1000}]}]}"""
+            ).jsonObject
+        assertNull(baskets(requireNotNull(parseQuestion(json))) { null })
+    }
+
+    @Test
+    fun twoLinesOfTheSameItemCountTwiceWhenMarkingTheDifference() {
+        val json =
+            StockbridgeJson.parseToJsonElement(
+                """{"kind":"split","baskets":[
+                   {"bill":[{"item_id":"lays_10","qty":1,"price":1000},{"item_id":"lays_10","qty":1,"price":1000}]},
+                   {"bill":[{"item_id":"lays_10","qty":1,"price":1000},{"item_id":"kurkure_10","qty":1,"price":1000}]}]}"""
+            ).jsonObject
+        val drawn = requireNotNull(baskets(requireNotNull(parseQuestion(json))) { null })
+        assertEquals(listOf(false, true), drawn[0].lines.map { it.differs }) // one Lay's is in both, the second isn't
+        assertEquals(listOf(false, true), drawn[1].lines.map { it.differs })
+    }
 }
