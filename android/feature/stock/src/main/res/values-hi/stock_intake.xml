@@ -29,4 +29,12 @@
         <item quantity="one">स्टॉक में %d पैक जुड़ा</item>
         <item quantity="other">स्टॉक में %d पैक जुड़े</item>
     </plurals>
+    <string name="stock_excel_import">Excel फ़ाइल (.xlsx) जोड़ें</string>
+    <string name="stock_excel_invalid">स्टॉक का .xlsx टेम्पलेट इस्तेमाल करें। उसमें ज़्यादा से ज़्यादा 100 पंक्तियाँ और फ़ाइल 512 KB से छोटी हो।</string>
+    <string name="stock_excel_review">Excel से आया स्टॉक जाँचें</string>
+    <string name="stock_excel_row">पंक्ति %d</string>
+    <string name="stock_excel_fix_row">इस पंक्ति में पैक और बाकी जानकारी जाँचें।</string>
+    <string name="stock_excel_save_row">पंक्ति सहेजें</string>
+    <string name="stock_excel_remove_row">पंक्ति हटाएँ</string>
+    <string name="stock_excel_confirm">सारा स्टॉक जोड़ने की पुष्टि करें</string>
 </resources>

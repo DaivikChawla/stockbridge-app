@@ -8246,6 +8246,217 @@
         }
       }
     },
+    "/v1/shops/{shop_id}/stock-intake/workbook": {
+      "post": {
+        "tags": [
+          "stock-intake"
+        ],
+        "summary": "Preview Stock Workbook",
+        "description": "Read a workbook into editable text fields. Nothing is written.",
+        "operationId": "preview_stock_workbook",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preview_stock_workbook"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StockWorkbookRow"
+                  },
+                  "title": "Response Preview Stock Workbook"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/v1/shops/{shop_id}/stock-intake/batch": {
+      "post": {
+        "tags": [
+          "stock-intake"
+        ],
+        "summary": "Receive Stock Batch",
+        "description": "Confirm all workbook rows in one transaction.",
+        "operationId": "receive_stock_batch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockIntakeBatchIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockIntakeBatchOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        }
+      }
+    },
     "/v1/shops/{shop_id}/stock-intake/voice": {
       "get": {
         "tags": [
@@ -9749,6 +9960,20 @@
           "file"
         ],
         "title": "Body_import_tally_csv"
+      },
+      "Body_preview_stock_workbook": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_preview_stock_workbook"
       },
       "CatalogueItemAdmin": {
         "properties": {
@@ -14742,6 +14967,37 @@
         ],
         "title": "StockCountStatus"
       },
+      "StockIntakeBatchIn": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/StockIntakeIn"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows"
+        ],
+        "title": "StockIntakeBatchIn"
+      },
+      "StockIntakeBatchOut": {
+        "properties": {
+          "qty": {
+            "type": "integer",
+            "title": "Qty"
+          }
+        },
+        "type": "object",
+        "required": [
+          "qty"
+        ],
+        "title": "StockIntakeBatchOut"
+      },
       "StockIntakeIn": {
         "properties": {
           "item_id": {
@@ -15037,6 +15293,44 @@
           "stock_changed_at"
         ],
         "title": "StockLotOut"
+      },
+      "StockWorkbookRow": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "qty": {
+            "type": "string",
+            "title": "Qty"
+          },
+          "mrp": {
+            "type": "string",
+            "title": "Mrp"
+          },
+          "purchase_cost": {
+            "type": "string",
+            "title": "Purchase Cost"
+          },
+          "batch_code": {
+            "type": "string",
+            "title": "Batch Code"
+          },
+          "expiry_on": {
+            "type": "string",
+            "title": "Expiry On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "qty",
+          "mrp",
+          "purchase_cost",
+          "batch_code",
+          "expiry_on"
+        ],
+        "title": "StockWorkbookRow"
       },
       "StopChangeOut": {
         "properties": {

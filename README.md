@@ -17,7 +17,7 @@ A kirana's phone hears the order at the counter, and the UPI payment checks it: 
 | API (live) | https://stockbridge-api-ur2b.azurewebsites.net ([health check](https://stockbridge-api-ur2b.azurewebsites.net/v1/readyz)): FastAPI on Azure App Service, Postgres on Supabase (Mumbai); the dashboard is on Vercel ([`docs/DEPLOY.md`](docs/DEPLOY.md)) |
 | Shop app (Android APK) | [Download `app-shop-demo.apk`](https://drive.google.com/file/d/175mPtNpkd84dcJrngC8xJQbm3lJ-o-tB/view?usp=sharing) (Android 10+, pointed at the live Azure API) |
 | Delivery app (Android APK) | [Download `app-delivery-demo.apk`](https://drive.google.com/file/d/15fKk7BplnX4hc1JH1WAXNfQnes_l8es7/view?usp=sharing) (Android 10+, pointed at the live Azure API) |
-| Deck (PDF, 12 slides) | [`docs/submission/stockbridge-deck.pdf`](docs/submission/stockbridge-deck.pdf) |
+| Deck (PDF, 14 slides) | [`docs/submission/stockbridge-deck.pdf`](docs/submission/stockbridge-deck.pdf) |
 | Code | https://github.com/DaivikChawla/stockbridge-app |
 
 ### Try the live dashboard in 90 seconds

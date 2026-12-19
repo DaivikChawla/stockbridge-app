@@ -745,6 +745,14 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 - A sale can take up to about 6 s to bill when the model is slow; the phone's "Waiting" state already covers that.
 - If the API ever runs more than one worker, the wait in point 3 must move to the database (a row per parse in flight).
 
+## ADR p73: Pack thumbnails for the 13 live catalogue extras (19 Dec 2026)
+
+**Context.** PR `#132` (`p70-live-catalogue`) promotes 13 additional real-MRP items to active in the live demo catalogue (31 total). `packPhoto()` in `android/feature/counter/.../Chits.kt` only mapped the original 18 items, returning `null` for the new 13 across counter chits, manual entry, stock, offers, and reorder screens.
+
+**Decision.** Add 13 transparent `192×192` RGBA WebP drawables matching the existing packshot format (`drawable-nodpi/pack_*.webp`, 5–10 KB each), wire all 13 in `packPhoto()`, and guard coverage with `PackPhotoTest`. Ten packshots are clean studio-style renders isolated from white backgrounds; three (`parachute_100`, `vim_bar_10`, `harpic_500`) are resized transparent cutouts from public retailer product listings (BigBasket, single-pack crop for Vim bar).
+
+**Consequences.** Zero backend or API contract changes, and safe to merge before or after `#132`. Requires a Shop APK rebuild from approved `main` to display on device.
+
 ## ADR p75: Manual stock intake requires an owner-confirmed receipt
 
 **Status.** Proposed. The feature is off by default (`MANUAL_STOCK_INTAKE_ENABLED=false`).
@@ -754,6 +762,14 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 **Decision.** Stock → Add stock opens a draft for one existing catalogue pack and one manufacturer batch. The draft has received quantity, printed MRP, purchase cost per pack, batch code and expiry. The owner can edit the review before submitting. The server requires an active pack with the same printed MRP, rejects expired stock or conflicting batch dates, and uses the existing route write transaction to add units, record the receipt and publish a stock update. The receipt’s purchase cost stays out of catalogue reads, stock events and the route twin. The confirmation key is kept with the receipt so a retry can recover it after API idempotency records expire.
 
 **Consequences.** Owners can add a new batch or top up an existing one. New catalogue packs remain a distributor task. An older server returns 404 on the capability check, which hides the Stock action. To enable the feature, the approved release needs the database migration, API and Shop APK. The manual form and its confirmation are online.
+
+## ADR p76: Excel uploads are drafts until the owner confirms the workbook
+
+**Status.** Proposed on top of ADR p75. Uses the same default-off stock intake flag.
+
+**Decision.** Read the first sheet from the `docs/field/stock-intake-template.xlsx` format. Use one row per pack and batch, with MRP and purchase cost in rupees. Accept up to 100 rows under 512 KB. Leave formula and error cells blank for the owner to fill. The Shop app uses the manual intake fields to edit each draft row. Confirm the reviewed set in one route transaction with one stable confirmation key. Any rejected row rolls back the entire confirmation.
+
+**Consequences.** No migration. Stock only changes after confirmation. Rows that cannot be matched to a catalogue pack stay editable and need the owner's input.
 
 ## ADR p78: In-app voice note stock intake stays separate from Counter and defaults off
 

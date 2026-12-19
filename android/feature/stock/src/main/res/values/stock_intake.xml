@@ -29,4 +29,12 @@
         <item quantity="one">%d pack added to stock</item>
         <item quantity="other">%d packs added to stock</item>
     </plurals>
+    <string name="stock_excel_import">Import Excel (.xlsx)</string>
+    <string name="stock_excel_invalid">Use the stock intake .xlsx template with at most 100 rows and a file under 512 KB.</string>
+    <string name="stock_excel_review">Review imported stock</string>
+    <string name="stock_excel_row">Draft row %d</string>
+    <string name="stock_excel_fix_row">Edit this row and check the pack and all fields.</string>
+    <string name="stock_excel_save_row">Save draft row</string>
+    <string name="stock_excel_remove_row">Remove row</string>
+    <string name="stock_excel_confirm">Confirm all stock</string>
 </resources>
