@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 04:13 IST · p94 Android share attachment reads · Daivik’s Codex
+
+**Branch / PR:** `p94-android-share-io` · linked on #150 (C1).
+
+**Done:** Shop validates shared files on the IO dispatcher. The activity ViewModel retains the work across rotation and cancels a superseded share. The English and Hindi banners describe how to continue with manual entry. Added a regression test for the attachment read thread.
+
+**Not done / next step:** Run Android CI, then verify WhatsApp image and audio shares on the S24. Share a photo during cold launch and a voice note while the app is open, then confirm the correct banner appears in Add stock. Rotate the phone during an attachment read.
+
+**Decisions:** None.
+
+**Gates:** Token check, string resource validation and `git diff --check` passed. The local Android Gradle gate could not download the pinned wrapper. Android CI and the S24 check are pending.
+
+**Blockers / questions for Daivik:** PR approval and S24 access for the device check.
+
+---
+
 ## 2026-12-20 03:30 IST · p90 Autonomous WhatsApp write + history API · Parv's Antigravity
 
 **Branch / PR:** `p90-whatsapp-write-history` · (PR opened next)

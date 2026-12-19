@@ -1,5 +1,7 @@
 package com.teamterra.stockbridge.feature.stock.ui
 
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +15,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.teamterra.stockbridge.core.designsystem.component.ButtonKind
 import com.teamterra.stockbridge.core.designsystem.component.PaperChit
 import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
@@ -22,10 +25,30 @@ import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.feature.stock.R
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class SharedIntakeViewModel @Inject constructor(private val store: SharedIntakeStore) : ViewModel() {
     internal val pending = store.pending
+    private val mutableSharePending = MutableStateFlow(false)
+    val sharePending = mutableSharePending.asStateFlow()
+    private var readJob: Job? = null
+
+    fun handleShareIntent(context: Context, intent: Intent?) {
+        if (intent == null || intent.action != Intent.ACTION_SEND) return
+        readJob?.cancel()
+        readJob = viewModelScope.launch {
+            store.handleShareIntent(context, intent)
+            mutableSharePending.value = true
+        }
+    }
+
+    fun shareOpened() {
+        mutableSharePending.value = false
+    }
 
     internal fun dismiss() = store.dismiss()
 }
