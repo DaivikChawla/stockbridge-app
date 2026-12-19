@@ -800,3 +800,13 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 **Decision.** Implement WhatsApp voice and media intake first via Android's native `ACTION_SEND` Share/Open-in flow for `image/*` and `audio/*` (including WhatsApp `audio/ogg; codecs=opus` voice notes). Attachments are read with bounded in-memory buffers (`<= 5 MiB` image, `<= 10 MiB` audio), validated by MIME type, deduplicated per session via SHA-256 hash to warn on repeated shares, and never persisted to disk or logged. Routing is restricted to signed-in `shop_owner` accounts after onboarding and lands on Stock → + Add stock, where the owner confirms through the same in-app draft flow.
 
 **Consequences.** Safe for the existing release with zero new background listeners, zero sender-ID storage, and zero dependency on `#129`. Any future inbound WhatsApp automation requires separate approval from Daivik, spare-SIM isolation, verified sender-to-shop binding, server-side message-ID dedupe, and explicit in-app confirmation before writing stock.
+
+## ADR p81: Opt-in WhatsApp login OTP routes to `WHATSAPP_DEMO_TO` with `DEMO_OTP` fallback (19 Dec 2026)
+
+**Status.** Proposed. Behind `WHATSAPP_OTP_ENABLED=false` (default off).
+
+**Context.** Seeded demo accounts use synthetic phone numbers rather than real WhatsApp numbers, and both Android apps and the dashboard share `/v1/auth/otp/request` and `/v1/auth/otp/verify`.
+
+**Decision.** When `DEMO_MODE=true`, `WHATSAPP_OTP_ENABLED=true`, `WHATSAPP_DEMO_TO` is set, and the WhatsApp bridge is live, `/v1/auth/otp/request` generates a random 6-digit single-use OTP (5-min TTL), stores only its HMAC-SHA256 digest in memory (keyed by `JWT_SECRET`, pruned on read/write, never logged), sends it to `WHATSAPP_DEMO_TO` via `BridgeWhatsAppSender`, and returns `simulated=false, label="WhatsApp OTP"`. `/v1/auth/otp/verify` consumes a matching WhatsApp OTP once, while keeping `DEMO_OTP` accepted in demo mode as a fallback.
+
+**Consequences.** Zero API contract changes, zero migrations, and zero APK rebuilds. Login can never lock out the jury demo if the local bridge or tunnel drops. Unregistered phones receive the exact same response shape as registered phones.
