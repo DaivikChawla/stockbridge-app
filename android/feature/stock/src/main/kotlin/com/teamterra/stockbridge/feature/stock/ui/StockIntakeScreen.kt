@@ -1,6 +1,8 @@
 package com.teamterra.stockbridge.feature.stock.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,18 +53,37 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-fun StockIntakeRoute(onBack: () -> Unit, vm: StockIntakeViewModel = hiltViewModel(), sharedVm: SharedIntakeViewModel = hiltViewModel()) {
+fun StockIntakeRoute(
+    onBack: () -> Unit,
+    vm: StockIntakeViewModel = hiltViewModel(),
+    voiceVm: StockVoiceViewModel = hiltViewModel(),
+    billVm: StockBillPhotoViewModel = hiltViewModel(),
+    sharedVm: SharedIntakeViewModel = hiltViewModel()
+) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val shared by sharedVm.pending.collectAsStateWithLifecycle()
+    val voiceAvailable by voiceVm.available.collectAsStateWithLifecycle()
+    val voiceUi by voiceVm.ui.collectAsStateWithLifecycle()
+    val billAvailable by billVm.available.collectAsStateWithLifecycle()
+    val billUi by billVm.ui.collectAsStateWithLifecycle()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let(vm::importWorkbook)
+    }
     LaunchedEffect(vm) { vm.start() }
+    LaunchedEffect(ui.catalogue) {
+        voiceVm.setCatalogue(ui.catalogue)
+        billVm.setCatalogue(ui.catalogue)
+    }
     val editBack = ui.review != null && ui.received == null && ui.error != IntakeError.Retry
-    val pickBack = ui.picking && ui.draft.pack != null
+    val pickBack = ui.picking && (ui.draft.pack != null || ui.editingRow != null)
+    val rowBack = ui.editingRow != null
     val back = when {
         editBack -> vm::editReview
         pickBack -> vm::cancelPick
+        rowBack -> vm::cancelRow
         else -> onBack
     }
-    BackHandler(enabled = ui.sending || editBack || pickBack) {
+    BackHandler(enabled = ui.sending || editBack || pickBack || rowBack) {
         if (!ui.sending) back()
     }
     Scaffold(topBar = { SbTopBar(stringResource(R.string.stock_intake_title), onBack = back.takeUnless { ui.sending }) }) { padding ->
@@ -79,12 +100,86 @@ fun StockIntakeRoute(onBack: () -> Unit, vm: StockIntakeViewModel = hiltViewMode
                 vm::load
             )
 
-            ui.picking -> Column(content, verticalArrangement = Arrangement.spacedBy(spacing.m)) {
-                shared?.let { result ->
-                    SharedIntakeBanner(result = result, onDismiss = sharedVm::dismiss, modifier = Modifier.padding(top = spacing.m))
+            ui.picking -> if (!rowBack && ((voiceAvailable && voiceUi.rows.isNotEmpty()) || (billAvailable && billUi.rows.isNotEmpty()))) {
+                Column(
+                    content.verticalScroll(rememberScrollState()).padding(vertical = spacing.m),
+                    verticalArrangement = Arrangement.spacedBy(spacing.m)
+                ) {
+                    shared?.let { result ->
+                        SharedIntakeBanner(result = result, onDismiss = sharedVm::dismiss)
+                    }
+                    if (voiceAvailable && voiceUi.rows.isNotEmpty()) {
+                        StockVoiceSection(
+                            ui = voiceUi,
+                            catalogue = ui.catalogue,
+                            onStart = voiceVm::startListening,
+                            onStop = voiceVm::stopListening,
+                            onUpdateRow = voiceVm::updateRow,
+                            onRemoveRow = voiceVm::removeRow,
+                            onConfirmRow = voiceVm::confirmRow
+                        )
+                    }
+                    if (billAvailable && billUi.rows.isNotEmpty()) {
+                        StockBillPhotoSection(
+                            ui = billUi,
+                            catalogue = ui.catalogue,
+                            onBitmap = billVm::submitBitmap,
+                            onImageBase64 = billVm::extractFromBase64,
+                            onHeaderRef = billVm::updateHeaderRef,
+                            onDuplicateReviewed = billVm::setDuplicateReviewed,
+                            onUpdateRow = billVm::updateRow,
+                            onRemoveRow = billVm::removeRow,
+                            onConfirmRow = billVm::confirmRow
+                        )
+                    }
                 }
-                PackPicker(ui.catalogue, Modifier.weight(1f).fillMaxWidth(), vm::select)
+            } else {
+                Column(content, verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+                    shared?.let { result ->
+                        SharedIntakeBanner(result = result, onDismiss = sharedVm::dismiss, modifier = Modifier.padding(top = spacing.m))
+                    }
+                    if (voiceAvailable && !rowBack) {
+                        StockVoiceSection(
+                            ui = voiceUi,
+                            catalogue = ui.catalogue,
+                            onStart = voiceVm::startListening,
+                            onStop = voiceVm::stopListening,
+                            onUpdateRow = voiceVm::updateRow,
+                            onRemoveRow = voiceVm::removeRow,
+                            onConfirmRow = voiceVm::confirmRow,
+                            modifier = Modifier.padding(top = spacing.m)
+                        )
+                    }
+                    if (billAvailable && !rowBack) {
+                        StockBillPhotoSection(
+                            ui = billUi,
+                            catalogue = ui.catalogue,
+                            onBitmap = billVm::submitBitmap,
+                            onImageBase64 = billVm::extractFromBase64,
+                            onHeaderRef = billVm::updateHeaderRef,
+                            onDuplicateReviewed = billVm::setDuplicateReviewed,
+                            onUpdateRow = billVm::updateRow,
+                            onRemoveRow = billVm::removeRow,
+                            onConfirmRow = billVm::confirmRow,
+                            modifier = Modifier.padding(top = spacing.m)
+                        )
+                    }
+                    PackPicker(
+                        ui.catalogue,
+                        Modifier.weight(1f).fillMaxWidth(),
+                        vm::select,
+                        if (rowBack) {
+                            null
+                        } else {
+                            { picker.launch("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") }
+                        },
+                        ui.error
+                    )
+                }
             }
+
+            ui.workbook.isNotEmpty() && !rowBack && ui.received == null ->
+                WorkbookReview(ui, content, vm::editRow, vm::removeRow, vm::confirm)
 
             else -> Column(
                 content.verticalScroll(rememberScrollState()).padding(vertical = spacing.l),
@@ -104,7 +199,7 @@ fun StockIntakeRoute(onBack: () -> Unit, vm: StockIntakeViewModel = hiltViewMode
 
                     review != null -> ReviewDraft(ui, review, vm::editReview, vm::confirm)
 
-                    else -> IntakeFields(ui.draft, ui.error, vm::pick, vm::edit, vm::review)
+                    else -> IntakeFields(ui.draft, ui.error, vm::pick, vm::edit, vm::review, rowBack)
                 }
             }
         }
@@ -112,7 +207,13 @@ fun StockIntakeRoute(onBack: () -> Unit, vm: StockIntakeViewModel = hiltViewMode
 }
 
 @Composable
-private fun PackPicker(catalogue: List<CatalogueItemOut>, modifier: Modifier, select: (CatalogueItemOut) -> Unit) {
+private fun PackPicker(
+    catalogue: List<CatalogueItemOut>,
+    modifier: Modifier,
+    select: (CatalogueItemOut) -> Unit,
+    importWorkbook: (() -> Unit)?,
+    error: IntakeError?
+) {
     var search by rememberSaveable { mutableStateOf("") }
     val query = search.trim()
     val matches = catalogue.filter { pack ->
@@ -121,6 +222,10 @@ private fun PackPicker(catalogue: List<CatalogueItemOut>, modifier: Modifier, se
     }
     val spacing = StockbridgeTheme.spacing
     Column(modifier.padding(top = spacing.l), verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+        if (importWorkbook != null) {
+            StockbridgeButton(stringResource(R.string.stock_excel_import), importWorkbook, kind = ButtonKind.Outlined)
+        }
+        if (error == IntakeError.Workbook) ErrorText(R.string.stock_excel_invalid)
         IntakeField(R.string.stock_intake_search, search, { search = it })
         if (matches.isEmpty()) Text(stringResource(R.string.stock_intake_no_packs))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
@@ -137,9 +242,17 @@ private fun PackPicker(catalogue: List<CatalogueItemOut>, modifier: Modifier, se
 }
 
 @Composable
-private fun IntakeFields(draft: IntakeDraft, error: IntakeError?, pick: () -> Unit, edit: (IntakeDraft) -> Unit, review: () -> Unit) {
-    val pack = draft.pack ?: return
-    Text(stringResource(R.string.stock_intake_pack_name, pack.name, pack.pack), style = MaterialTheme.typography.titleLarge)
+private fun IntakeFields(
+    draft: IntakeDraft,
+    error: IntakeError?,
+    pick: () -> Unit,
+    edit: (IntakeDraft) -> Unit,
+    review: () -> Unit,
+    workbook: Boolean = false
+) {
+    draft.pack?.let {
+        Text(stringResource(R.string.stock_intake_pack_name, it.name, it.pack), style = MaterialTheme.typography.titleLarge)
+    }
     StockbridgeButton(stringResource(R.string.stock_intake_change_pack), pick, kind = ButtonKind.Outlined)
     IntakeField(R.string.stock_intake_qty, draft.qty, { edit(draft.copy(qty = it)) }, KeyboardType.Number)
     IntakeField(R.string.stock_intake_mrp, draft.mrp, { edit(draft.copy(mrp = it)) }, KeyboardType.Decimal)
@@ -147,7 +260,55 @@ private fun IntakeFields(draft: IntakeDraft, error: IntakeError?, pick: () -> Un
     IntakeField(R.string.stock_intake_batch, draft.batch, { edit(draft.copy(batch = it)) })
     IntakeField(R.string.stock_intake_expiry, draft.expiry, { edit(draft.copy(expiry = it)) })
     if (error == IntakeError.Fields) ErrorText(R.string.stock_intake_fields_error)
-    StockbridgeButton(stringResource(R.string.stock_intake_review), review, modifier = Modifier.fillMaxWidth())
+    StockbridgeButton(
+        stringResource(if (workbook) R.string.stock_excel_save_row else R.string.stock_intake_review),
+        review,
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+private fun WorkbookReview(ui: IntakeUi, modifier: Modifier, edit: (Int) -> Unit, remove: (Int) -> Unit, confirm: () -> Unit) {
+    val spacing = StockbridgeTheme.spacing
+    val canEdit = !ui.sending && ui.error != IntakeError.Retry
+    LazyColumn(modifier.padding(top = spacing.l), verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+        item { Text(stringResource(R.string.stock_excel_review), style = MaterialTheme.typography.titleLarge) }
+        items(ui.workbook.size) { index ->
+            val row = ui.workbook[index]
+            PaperChit {
+                Text(stringResource(R.string.stock_excel_row, index + 1))
+                row.pack?.let { Text(stringResource(R.string.stock_intake_pack_name, it.name, it.pack)) }
+                ReceiptValue(R.string.stock_intake_qty, row.qty)
+                ReceiptValue(R.string.stock_intake_mrp, row.mrp)
+                ReceiptValue(R.string.stock_intake_cost, row.cost)
+                ReceiptValue(R.string.stock_intake_batch, row.batch)
+                ReceiptValue(R.string.stock_intake_expiry_label, row.expiry)
+                if (row.request() == null) ErrorText(R.string.stock_excel_fix_row)
+                if (ui.failedRow == index + 1) {
+                    ErrorText(
+                        when (ui.error) {
+                            IntakeError.Expired -> R.string.stock_intake_expired_error
+                            IntakeError.ExpiryMismatch -> R.string.stock_intake_expiry_conflict
+                            else -> R.string.stock_intake_pack_error
+                        }
+                    )
+                }
+                if (canEdit) {
+                    StockbridgeButton(stringResource(R.string.stock_intake_edit), { edit(index) }, kind = ButtonKind.Outlined)
+                    StockbridgeButton(stringResource(R.string.stock_excel_remove_row), { remove(index) }, kind = ButtonKind.Outlined)
+                }
+            }
+        }
+        item {
+            if (ui.error == IntakeError.Retry) ErrorText(R.string.stock_intake_retry_error)
+            val action = when {
+                ui.sending -> R.string.stock_intake_sending
+                ui.error == IntakeError.Retry -> R.string.stock_intake_retry
+                else -> R.string.stock_excel_confirm
+            }
+            StockbridgeButton(stringResource(action), confirm, enabled = !ui.sending && ui.workbook.all { it.request() != null })
+        }
+    }
 }
 
 @Composable
@@ -230,5 +391,15 @@ private fun IntakeReviewPreview() {
         ) {
             ReviewDraft(IntakeUi(picking = false, draft = draft), requireNotNull(draft.request()), {}, {})
         }
+    }
+}
+
+@StockbridgePreviews
+@Composable
+private fun WorkbookReviewPreview() {
+    val pack = CatalogueItemOut("lays_10", "Lay's", "₹10 pack", "snacks", 1000, 90, emptyList(), emptyMap(), true)
+    val draft = IntakeDraft(pack, "12", "10", "8", "B24", "2027-03-01")
+    StockbridgeTheme {
+        WorkbookReview(IntakeUi(workbook = listOf(draft)), Modifier.fillMaxSize().ledgerPaper(), {}, {}, {})
     }
 }

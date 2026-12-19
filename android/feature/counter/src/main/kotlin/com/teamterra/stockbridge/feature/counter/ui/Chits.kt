@@ -53,27 +53,40 @@ import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.feature.counter.R
 import com.teamterra.stockbridge.feature.counter.data.BasketLine
 
-/** Pack photos for the seed catalogue items. */
+/** Pack photos for the 18 fixed and 13 live extra catalogue items. */
 @DrawableRes
 fun packPhoto(itemId: String): Int? = when (itemId) {
+    "aashirvaad_atta_5kg" -> R.drawable.pack_aashirvaad_atta_5kg
+    "amul_butter_100" -> R.drawable.pack_amul_butter_100g
+    "amul_taaza_500" -> R.drawable.pack_amul_taaza_500ml
     "bournvita_500" -> R.drawable.pack_bournvita_500g
     "bread_400" -> R.drawable.pack_britannia_bread_400g
     "colgate_100" -> R.drawable.pack_colgate_100g
     "dairymilk_10" -> R.drawable.pack_dairy_milk_10
     "dettol_75" -> R.drawable.pack_dettol_soap_75g
+    "everest_garam_masala_100" -> R.drawable.pack_everest_garam_masala_100g
+    "fortune_soya_1l" -> R.drawable.pack_fortune_soya_1l
     "goodday_10" -> R.drawable.pack_good_day_cashew_10
     "goodday_20" -> R.drawable.pack_good_day_cashew_20
+    "haldiram_bhujia_200" -> R.drawable.pack_haldiram_bhujia_200g
+    "harpic_500" -> R.drawable.pack_harpic_500ml
     "horlicks_500" -> R.drawable.pack_horlicks_500g
+    "india_gate_basmati_1kg" -> R.drawable.pack_india_gate_basmati_1kg
     "kissan_jam_200" -> R.drawable.pack_kissan_jam_200g
     "kurkure_10" -> R.drawable.pack_kurkure_10
     "lays_10" -> R.drawable.pack_lays_10
     "maggi_14" -> R.drawable.pack_maggi_70g
     "maggi_56" -> R.drawable.pack_maggi_4pack
+    "md_dahi_400" -> R.drawable.pack_mother_dairy_dahi_400g
+    "mdh_chana_masala_100" -> R.drawable.pack_mdh_chana_masala_100g
+    "parachute_100" -> R.drawable.pack_parachute_100ml
     "parle_g_10" -> R.drawable.pack_parle_g_small
     "parle_g_50" -> R.drawable.pack_parle_g_family
     "surf_10" -> R.drawable.pack_surf_excel_sachet
     "surf_20" -> R.drawable.pack_surf_excel_pouch
+    "tata_sampann_toor_1kg" -> R.drawable.pack_tata_sampann_toor_1kg
     "tata_salt_1kg" -> R.drawable.pack_tata_salt_1kg
+    "vim_bar_10" -> R.drawable.pack_vim_bar_10
     else -> null
 }
 
