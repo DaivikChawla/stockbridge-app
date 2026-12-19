@@ -64,3 +64,34 @@ async def test_fatal_error_raises_and_bad_handshake_is_connect_failed():
         async with SarvamStream("k", "ws://127.0.0.1:9/none", open_timeout=1):
             pass
     assert e.value.code == "connect_failed"
+
+
+async def test_diarization_asks_for_speaker_labels_and_groups_words_into_turns():
+    seen: dict = {}
+
+    async def handler(ws):
+        seen["query"] = parse_qs(urlparse(ws.request.path).query)
+        async for raw in ws:
+            if json.loads(raw).get("event") == "audio_input":
+                words = [{"word": "do", "speaker": "0"}, {"word": "lays", "speaker": "0"},
+                         {"word": "ek", "speaker": "1"}, {"word": "kurkure", "speaker": "1"}]
+                await ws.send(json.dumps({"type": "transcript.final", "text": "do lays ek kurkure", "words": words}))
+                await ws.send(json.dumps({"type": "transcript.final", "text": "ek maggi",
+                                          "words": [{"word": "ek"}, {"word": "maggi"}]}))
+                await ws.send(json.dumps({"type": "session.end"}))
+            else:
+                return
+
+    srv, url = await _server(handler)
+    async with srv:
+        async with SarvamStream("k", url, diarize=True) as s:
+            await s.send(b"\x00" * 10)
+            got = [t async for t in s]
+    assert seen["query"]["with_diarization"] == ["true"]
+    assert got[0].turns == [("0", "do lays"), ("1", "ek kurkure")]
+    assert got[1].turns == []  # no labels: one utterance, as without diarization
+
+
+def test_diarization_is_off_unless_asked():
+    from speech.sarvam import stream_url
+    assert "with_diarization" not in stream_url("wss://x/ws")

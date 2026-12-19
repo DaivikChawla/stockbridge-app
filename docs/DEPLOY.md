@@ -146,6 +146,7 @@ A variable left blank takes the code's default (`app/config.py`).
 | `STOCKBRIDGE_MODEL` | blank | blank = the default in `backend/.env.example` |
 | `LLM_TIMEOUT_S` | blank | blank = 4.0 s |
 | `SARVAM_API_KEY` | optional | dashboard.sarvam.ai → API keys; blank = the phone's own recogniser |
+| `SARVAM_DIARIZATION` | blank | `true` asks Sarvam for speaker labels (p71); needs `SARVAM_API_KEY`; test on real counter audio first |
 | `SARVAM_TTS_MODEL`, `SARVAM_TTS_SPEAKER`, `TTS_CACHE_DIR` | blank | defaults; the TTS cache is lost on each restart, which is fine |
 | `LYZR_API_KEY`, `LYZR_AGENT_ID` | optional | Lyzr Agent Studio (studio.lyzr.ai); blank = NIM, then a template |
 | `LYZR_BASE_URL` | blank | default |

@@ -12,7 +12,7 @@ from __future__ import annotations
 import base64
 import json
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlencode
 
@@ -32,13 +32,36 @@ class SarvamError(Exception):
 class Transcript:
     final: bool
     text: str
+    # p71: with diarization on, a final's words grouped into turns by speaker, in order: (speaker, text). Empty when
+    # Sarvam gave no speaker labels; then the final is one utterance, as before.
+    turns: list[tuple[str, str]] = field(default_factory=list)
 
 
-def stream_url(base: str, *, language: str = "hi", keyterms: list[str] | None = None) -> str:
+def speaker_turns(words: Any) -> list[tuple[str, str]]:
+    """Consecutive words of one speaker as one turn. Words without a speaker label make no turns at all."""
+    if not isinstance(words, list) or not words:
+        return []
+    turns: list[tuple[str, str]] = []
+    for w in words:
+        if not isinstance(w, dict) or w.get("speaker") is None:
+            return []
+        spk, word = str(w["speaker"]), str(w.get("word") or w.get("text") or "").strip()
+        if not word:
+            continue
+        if turns and turns[-1][0] == spk:
+            turns[-1] = (spk, f"{turns[-1][1]} {word}")
+        else:
+            turns.append((spk, word))
+    return turns
+
+
+def stream_url(base: str, *, language: str = "hi", keyterms: list[str] | None = None, diarize: bool = False) -> str:
     q: dict[str, Any] = {"language_code": LANGS.get(language, "hi-IN"), "model": "saaras:v4", "mode": "codemix",
                          "sample_rate": 16000, "encoding": "linear16", "endpointing": "vad"}
     if keyterms:
         q["keyterms"] = json.dumps(keyterms[:50], ensure_ascii=False)
+    if diarize:  # p71: speaker labels on each final's words (Sarvam realtime `with_diarization`)
+        q["with_diarization"] = "true"
     return f"{base}?{urlencode(q)}"
 
 
@@ -46,8 +69,8 @@ class SarvamStream:
     """One streaming session. `async with SarvamStream(...) as s: await s.send(pcm); async for t in s: ...`"""
 
     def __init__(self, api_key: str, base_url: str, *, language: str = "hi", keyterms: list[str] | None = None,
-                 open_timeout: float = 5.0) -> None:
-        self._url = stream_url(base_url, language=language, keyterms=keyterms)
+                 open_timeout: float = 5.0, diarize: bool = False) -> None:
+        self._url = stream_url(base_url, language=language, keyterms=keyterms, diarize=diarize)
         self._key = api_key
         self._timeout = open_timeout
         self._ws: ClientConnection | None = None
@@ -101,7 +124,7 @@ class SarvamStream:
             if kind == "transcript.partial":
                 yield Transcript(False, str(data.get("text", "")))
             elif kind == "transcript.final":
-                yield Transcript(True, str(data.get("text", "")))
+                yield Transcript(True, str(data.get("text", "")), speaker_turns(data.get("words")))
             elif kind == "error":
                 if data.get("is_fatal", True):
                     raise SarvamError(str(data.get("code", "error")), str(data.get("message", ""))[:200])

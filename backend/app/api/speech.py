@@ -10,7 +10,8 @@ Protocol:
    `{"type": "text", "text": "…", "utterance_id": "…"}` (the on-device path on the same socket), or
    `{"type": "flush"}` / `{"type": "end"}`.
 4. Server: `transcript.partial {text}`, `transcript.final {text, utterance_id}`, `items.parsed {counter, sale,
-   parser, timings_ms}`, `fallback {to: "device", reason}`, `error {code}`.
+   parser, timings_ms}`, `fallback {to: "device", reason}`, `error {code}`. With SARVAM_DIARIZATION on, a final
+   that Sarvam heard in two voices comes as one `transcript.final` per voice (`utterance_id` ending `-s0`, `-s1`).
 
 If Sarvam can't be reached or fails mid-stream, the socket stays open, sends `fallback`, and an `agent.step`
 event records the recovery on the dashboard trace. Text messages keep working.
@@ -136,8 +137,9 @@ async def ws_speech(ws: WebSocket, shop_id: uuid.UUID) -> None:
     checked = time.monotonic()
     if settings.sarvam_api_key:
         try:
+            extra = {"diarize": True} if settings.sarvam_diarization else {}
             stream = opened = await stream_factory(settings.sarvam_api_key, settings.sarvam_ws_url,
-                                                   language=locale, keyterms=terms).__aenter__()
+                                                   language=locale, keyterms=terms, **extra).__aenter__()
         except SarvamError as e:
             stream = None
             await send({"type": "ready", "stt": "device"})
@@ -153,8 +155,13 @@ async def ws_speech(ws: WebSocket, shop_id: uuid.UUID) -> None:
                             await send({"type": "transcript.partial", "text": t.text})
                         elif t.text.strip():
                             stt_ms = int((time.perf_counter() - last_audio[0]) * 1000) if last_audio[0] else None
-                            if not await on_final(t.text, f"sv-{uuid.uuid4().hex[:20]}", stt_ms):
-                                return
+                            base = f"sv-{uuid.uuid4().hex[:20]}"
+                            # p71: two voices in one final: one utterance each (the shop owner's voice is a turn too)
+                            parts = ([(f"{base}-s{k}", text) for k, (_, text) in enumerate(t.turns)]
+                                     if len(t.turns) > 1 else [(base, t.text)])
+                            for uid, text in parts:
+                                if text.strip() and not await on_final(text, uid, stt_ms):
+                                    return
                     raise SarvamError("closed")
                 except SarvamError as e:
                     stream = None

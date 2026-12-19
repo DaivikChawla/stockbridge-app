@@ -419,8 +419,9 @@ class FakeSarvam:
 
     instances: list[FakeSarvam] = []
 
-    def __init__(self, key, url, *, language="hi", keyterms=None, fail_on_open=False, fail_after=None):
+    def __init__(self, key, url, *, language="hi", keyterms=None, fail_on_open=False, fail_after=None, diarize=False):
         self.keyterms, self.language, self.frames, self.pings = keyterms or [], language, 0, 0
+        self.diarize = diarize
         self.fail_on_open, self.fail_after = fail_on_open, fail_after
         self.q: asyncio.Queue = asyncio.Queue()
         FakeSarvam.instances.append(self)
@@ -457,7 +458,7 @@ class FakeSarvam:
             item = await self.q.get()
             if item == "fail":
                 raise SarvamError("internal")
-            yield Transcript(item[0] == "final", item[1])
+            yield Transcript(item[0] == "final", item[1], *item[2:])
 
 
 async def _socket(live, phone, shop=SHARMA):
@@ -936,3 +937,43 @@ async def test_two_payments_waiting_on_one_parse_bill_in_arrival_order(client, l
     ra, rb = (await a).json(), (await b).json()
     await words
     assert ra["status"] == "saved" and rb["status"] == "waiting"
+
+
+class TwoVoices(FakeSarvam):
+    """p71: one final in which two customers speak back to back, with Sarvam's speaker labels when asked for."""
+
+    async def send(self, pcm: bytes):
+        self.frames += 1
+        turns = [("0", "ek lays ek kurkure"), ("1", "ek parle g")] if self.diarize else []
+        await self.q.put(("final", "ek lays ek kurkure ek parle g", turns))
+
+
+@pytest.mark.parametrize("diarize", [True, False])
+async def test_two_voices_in_one_breath_are_two_customers_with_speaker_labels(live, monkeypatch, diarize):
+    from app.api import speech
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "sarvam_api_key", "test-key")
+    monkeypatch.setattr(get_settings(), "sarvam_diarization", diarize)
+    monkeypatch.setattr(speech, "stream_factory", TwoVoices)
+    TwoVoices.instances.clear()
+    ws = await _socket(live, SHARMA_OWNER)
+    assert (await _until(ws, "ready"))["stt"] == "sarvam"
+    assert TwoVoices.instances[0].diarize is diarize
+    await ws.send(b"\x00\x01" * 1600)
+    finals = []
+    for _ in range(2 if diarize else 1):  # each voice: its final, then its parsed items
+        finals.append(await _until(ws, "transcript.final"))
+        await _until(ws, "items.parsed")
+    if diarize:
+        assert [f["utterance_id"][-3:] for f in finals] == ["-s0", "-s1"]
+    await ws.close()
+    r = await live.http.post("/v1/payments/notification", headers=await live.h(SHARMA_OWNER), json={
+        "shop_id": str(SHARMA), "amount_paise": 2000, "upi_app": "phonepe", "posted_at": now(),
+        "notification_hash": uuid.uuid4().hex})
+    q = r.json()["sale"].get("question") or {}
+    if diarize:  # the first voice's Lay's and Kurkure make Rs 20: one reading, for the owner's yes
+        assert q.get("kind") == "confirm"
+        assert sorted(b["item_id"] for b in q["bill"]) == ["kurkure_10", "lays_10"]
+    else:  # Lay's+Kurkure, Lay's+Parle-G and Kurkure+Parle-G all make Rs 20: prices alone can't say
+        assert q.get("kind") != "confirm"
