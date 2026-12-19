@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { createDedupeCache, shouldHandleInbound } from "./inbound.mjs";
+import { allowList } from "./rules.mjs";
+
+const ALLOWED = allowList("919900000001");
+const NOW = 1_800_000_000_000;
+
+function baseMsg(overrides = {}) {
+  return {
+    key: { id: "m1", fromMe: false, remoteJid: "919900000001@s.whatsapp.net" },
+    messageTimestamp: Math.floor(NOW / 1000) - 5,
+    message: { imageMessage: { mimetype: "image/jpeg", fileLength: 1024 } },
+    ...overrides,
+  };
+}
+
+test("accepts fresh JPEG image from allow-listed sender", () => {
+  const res = shouldHandleInbound(baseMsg(), ALLOWED, NOW);
+  assert.equal(res.ok, true);
+  assert.equal(res.sender, "919900000001");
+  assert.equal(res.image.mime, "image/jpeg");
+});
+
+test("supports LID remoteJid when remoteJidAlt carries the PN", () => {
+  const msg = baseMsg({
+    key: { id: "m2", fromMe: false, remoteJid: "123456@lid", remoteJidAlt: "919900000001@s.whatsapp.net" },
+  });
+  const res = shouldHandleInbound(msg, ALLOWED, NOW);
+  assert.equal(res.ok, true);
+  assert.equal(res.sender, "919900000001");
+  assert.equal(res.replyJid, "123456@lid");
+});
+
+test("ignores groups, fromMe, unallowed senders, non-images, and stale messages", () => {
+  assert.equal(shouldHandleInbound(baseMsg({ key: { id: "g", fromMe: false, remoteJid: "123@g.us" } }), ALLOWED, NOW).reason, "group_or_broadcast");
+  assert.equal(shouldHandleInbound(baseMsg({ key: { id: "s", fromMe: true, remoteJid: "919900000001@s.whatsapp.net" } }), ALLOWED, NOW).reason, "from_me");
+  assert.equal(shouldHandleInbound(baseMsg({ key: { id: "u", fromMe: false, remoteJid: "919900000099@s.whatsapp.net" } }), ALLOWED, NOW).reason, "sender_not_allowed");
+  assert.equal(shouldHandleInbound(baseMsg({ message: { conversation: "hi" } }), ALLOWED, NOW).reason, "not_image");
+  assert.equal(shouldHandleInbound(baseMsg({ messageTimestamp: Math.floor(NOW / 1000) - 300 }), ALLOWED, NOW).reason, "stale");
+});
+
+test("dedupe cache rejects duplicates and bounds size", () => {
+  const cache = createDedupeCache(2);
+  assert.equal(cache.add("a"), true);
+  assert.equal(cache.add("a"), false);
+  assert.equal(cache.add("b"), true);
+  assert.equal(cache.add("c"), true);
+  assert.equal(cache.add("a"), true);
+});

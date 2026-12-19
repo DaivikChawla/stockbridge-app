@@ -660,6 +660,24 @@ data class ImportResult(
 )
 
 @Serializable
+data class InboundBillIn(
+    @SerialName("message_id") val messageId: String,
+    @SerialName("sender_phone") val senderPhone: String,
+    @SerialName("image_base64") val imageBase64: String,
+    @SerialName("mime_type") val mimeType: String? = null,
+)
+
+@Serializable
+data class InboundBillOut(
+    @SerialName("duplicate") val duplicate: Boolean = false,
+    @SerialName("ocr_status") val ocrStatus: String = "ok",
+    @SerialName("invoice_ref") val invoiceRef: String? = null,
+    @SerialName("duplicate_invoice") val duplicateInvoice: Boolean = false,
+    @SerialName("item_count") val itemCount: Int = 0,
+    @SerialName("reply_text") val replyText: String = "",
+)
+
+@Serializable
 data class KhataBalance(
     @SerialName("customer_label") val customerLabel: String,
     @SerialName("balance_paise") val balancePaise: Int,

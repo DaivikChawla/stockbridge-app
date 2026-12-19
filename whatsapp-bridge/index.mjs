@@ -11,9 +11,10 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import http from "node:http";
 
-import makeWASocket, { DisconnectReason, useMultiFileAuthState } from "@whiskeysockets/baileys";
+import makeWASocket, { DisconnectReason, downloadMediaMessage, useMultiFileAuthState } from "@whiskeysockets/baileys";
 import qrcode from "qrcode-terminal";
 
+import { createDedupeCache, MAX_IMAGE_BYTES, shouldHandleInbound } from "./inbound.mjs";
 import { allowList, makePacer, normalise, refuse } from "./rules.mjs";
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -21,7 +22,10 @@ const TOKEN = process.env.BRIDGE_TOKEN ?? "";
 const ALLOWED = allowList(process.env.ALLOW_TO);
 const AUTH_DIR = process.env.AUTH_DIR ?? "./auth";
 const HOST = process.env.HOST ?? "127.0.0.1"; // 0.0.0.0 only behind a tunnel or firewall: the token is the only lock
+const INBOUND_ENABLED = String(process.env.INBOUND_ENABLED ?? "false").toLowerCase() === "true";
+const BACKEND_API_URL = String(process.env.BACKEND_API_URL ?? "").replace(/\/+$/, "");
 const pace = makePacer(2000);
+const seenInbound = createDedupeCache(500);
 const quiet = { level: "silent", child: () => quiet, trace() {}, debug() {}, info() {}, warn() {}, error() {}, fatal() {} };
 
 if (TOKEN.length < 16) {
@@ -58,6 +62,49 @@ async function connect() {
       setTimeout(() => connect().catch((e) => console.error("reconnect failed:", e.message)), 3000);
     }
   });
+  if (INBOUND_ENABLED && BACKEND_API_URL) {
+    sock.ev.on("messages.upsert", async ({ messages, type }) => {
+      if (type !== "notify" || state !== "linked") return;
+      for (const msg of messages ?? []) {
+        const decision = shouldHandleInbound(msg, ALLOWED);
+        if (!decision.ok) continue;
+        if (!seenInbound.add(decision.id)) continue;
+        try {
+          const buf = await downloadMediaMessage(msg, "buffer", {}, { logger: quiet, reuploadRequest: sock.updateMediaMessage });
+          if (!Buffer.isBuffer(buf) || buf.length === 0 || buf.length > MAX_IMAGE_BYTES) continue;
+          const resp = await fetch(`${BACKEND_API_URL}/v1/inbound/whatsapp/bill`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${TOKEN}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              message_id: decision.id,
+              sender_phone: decision.sender,
+              image_base64: buf.toString("base64"),
+              mime_type: decision.image.mime,
+            }),
+            signal: AbortSignal.timeout(30_000),
+          });
+          if (!resp.ok) {
+            console.warn(`inbound bill failed: http ${resp.status}`);
+            continue;
+          }
+          const data = await resp.json();
+          if (data?.reply_text && !data.duplicate) {
+            const wait = pace();
+            if (wait <= 10_000) {
+              await new Promise((r) => setTimeout(r, wait));
+              await sock.sendMessage(decision.replyJid, { text: String(data.reply_text).slice(0, 1500) });
+              console.log(`inbound reply sent (${String(data.reply_text).length} chars)`);
+            }
+          }
+        } catch (e) {
+          console.warn("inbound bill error:", e?.name ?? "error");
+        }
+      }
+    });
+  }
 }
 
 function reply(res, code, body) {

@@ -824,3 +824,13 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 **Decision.** When `DEMO_MODE=true`, `WHATSAPP_OTP_ENABLED=true`, `WHATSAPP_DEMO_TO` is set, and the WhatsApp bridge is live, `/v1/auth/otp/request` generates a random 6-digit single-use OTP (5-min TTL), stores only its HMAC-SHA256 digest in memory (keyed by `JWT_SECRET`, pruned on read/write, never logged), sends it to `WHATSAPP_DEMO_TO` via `BridgeWhatsAppSender`, and returns `simulated=false, label="WhatsApp OTP"`. `/v1/auth/otp/verify` consumes a matching WhatsApp OTP once, while keeping `DEMO_OTP` accepted in demo mode as a fallback.
 
 **Consequences.** Zero API contract changes, zero migrations, and zero APK rebuilds. Login can never lock out the jury demo if the local bridge or tunnel drops. Unregistered phones receive the exact same response shape as registered phones.
+
+## ADR p82: Inbound WhatsApp bill photos create draft replies only (19 Dec 2026)
+
+**Status.** Proposed. Behind `WHATSAPP_INBOUND_ENABLED=false` (backend) and `INBOUND_ENABLED=false` (bridge).
+
+**Context.** Shopkeepers often receive distributor purchase bills on WhatsApp and want to forward them straight to the Stockbridge WhatsApp number without leaving WhatsApp. Silently writing stock from an unreviewed photo risks wrong quantities, inferred expiry dates, duplicate invoices, and leaked purchase costs.
+
+**Decision.** Add an opt-in inbound image listener to `whatsapp-bridge/` (restricted to `ALLOW_TO` senders, ignoring groups/broadcasts/`fromMe`/stale messages, supporting `@lid` via `remoteJidAlt`, bounded `message.key.id` dedupe, in-memory media download `<= 5 MiB`). It posts to `POST /v1/inbound/whatsapp/bill`, authenticated strictly by `WHATSAPP_BRIDGE_TOKEN` (constant-time compare). The backend reuses `capture/bill_photo.py` (`extract_invoice_with_vision` in memory) and checks the salted per-shop duplicate-invoice hash, returning a concise WhatsApp summary labelled `DRAFT ONLY, no stock added yet` with explicit missing/partial expiry warnings. Owners still review and confirm in Stockbridge (`Stock -> + Add stock`).
+
+**Consequences.** Zero schema migrations and zero risk to live stock or Sunday's demo while flags remain off. No images, phone numbers, or raw bill text are stored or logged. Production use still requires the official WhatsApp Business Cloud API webhook instead of the unofficial demo bridge.
