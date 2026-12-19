@@ -69,6 +69,8 @@
     <string name="bills_problem_failed">Couldn\'t save the change. Try again.</string>
     <string name="bills_retry">Try again</string>
     <string name="bills_on_khata">On khata · %1$s</string>
+    <string name="bills_ask_split">%1$d baskets make %2$s. Tap the one this customer took.</string>
+    <string name="bills_basket">Basket %1$s</string>
     <string name="bills_ask_confirm">These items add up to %1$s. Is this the bill?</string>
     <string name="bills_confirm_yes">Yes, this is the bill</string>
     <string name="bills_confirm_no">Not this bill</string>

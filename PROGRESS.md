@@ -16,6 +16,28 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 19:10 · p69 Two customers, same-price items · Claude Code (thread)
+
+**Branch / PR:** `p69-two-customer-split`, based on main. Replaces #128 (the stock filter), which Daivik said was the wrong idea. Not merged; merging waits for Daivik.
+
+**Done:**
+- `capture/checksum.py`: ties become a `split` question (`_split`): one basket per way, said first on the left, at most 4. Any fitting window of whole utterances/clusters counts, not only the ones leaving fewest out.
+- `app/capture_flow.py`: `pair_split` (the next payment shares the waiting baskets' items when the rest adds up exactly), `answer_split` (one tap settles this bill and its pair), baskets name their counter lines by id.
+- `POST /v1/sales/{id}/answer` takes `item_id: basket:<n>` for a split; docs in schemas and openapi.
+- Android: `Question.Kind.Split`, `baskets()` draws split baskets (answer `basket:<n>`); Bills shows them too; en/hi strings; `BasketsTest`.
+- Tests: `tests/test_two_customers.py` (₹30 then ₹20 over five ₹10 items, either bill's tap, "do lays" + three ₹10 singles, bad answers), unit tests updated.
+- Catalogue: main already has the 18-item real-MRP catalogue (migration 0011); nothing to change.
+
+**Not done / next step:** Azure redeploy and APK rebuild (Amogh, issue #56) to make it live.
+
+**Decisions:** ADR p69 in docs/DECISIONS.md.
+
+**Gates:** backend 613 tests ✓ · ruff ✓ · contract ✓ · android by CI · web contract types only.
+
+**Blockers / questions for Daivik:** merge OK for this PR, and to close #128.
+
+---
+
 ## 2026-12-18 21:50 · p64 Same shops, different rules: backtest baselines · Claude Code (thread)
 
 **Branch / PR:** `p64-backtest-baselines`, based on main. Not merged; merging waits for Daivik.

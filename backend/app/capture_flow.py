@@ -493,6 +493,9 @@ async def bill_payment(session: AsyncSession, route: Route, sale: Sale, pay: Pay
                        res: checksum.Result, *, update: bool = False) -> list[EventDraft]:
     sale.parser = pool_parser([rows[i] for i in res.used] if res.used else rows)  # the lines on the bill
     events = await write_bill(session, route, sale, res, as_lines(rows), update=update)
+    if sale.status == "needs_answer" and (sale.question or {}).get("kind") == "split":
+        sale.question = with_line_ids(sale.question, rows)
+        session.add(sale)
     await consume(session, rows, res, sale)
     pay.sale_id = sale.id
     session.add(pay)
@@ -626,6 +629,9 @@ async def bill_new_payment(p: Principal, shop: Shop, route: Route, pay: PaymentE
     if got is not None and got[1].status in ("match", "ask"):
         sale = payment_sale(p, shop, pay)
         return sale, await bill_payment(session, route, sale, pay, *got)
+    paired = await pair_split(p, shop, route, pay, cat, got[0] if got is not None else [])
+    if paired is not None:
+        return paired
     back = await reclaim(session, pay, cat, got[0] if got is not None else [])
     if back is None:
         leftover = await reclaim_unbilled(session, pay, cat, got[0] if got is not None else [])
@@ -704,3 +710,146 @@ async def reclaim_unbilled(session: AsyncSession, pay: PaymentEvent, cat: Catalo
 def log_latency(kind: str, shop_id: uuid.UUID, timings: dict[str, int]) -> None:
     """One structured line per stage set. Never words or amounts."""
     log.info("capture.latency %s shop=%s %s", kind, shop_id, " ".join(f"{k}={v}" for k, v in timings.items()))
+
+
+# ---------------------------------------------------------------- p69: two customers, same prices, two payments
+
+SPLIT_PAIR_NOTE = ("Two customers asked for items with the same prices. Tap the basket this customer took; the "
+                   "other payment's bill is the rest.")
+PAIR_ONE_NOTE = ("Only one way to share these items between the two payments adds up for both. Owner confirms.")
+PAIR_SAVED_NOTE = "The owner picked the other customer's basket; these are the items left, and they add up exactly."
+
+
+def with_line_ids(question: dict, rows: list[CounterLine]) -> dict:
+    """A split question's baskets name their counter lines by id, so a tap moves exactly those lines."""
+    baskets = [{**b, "line_ids": [str(rows[i].id) for i in b["used"]]} for b in question.get("baskets", [])]
+    return {**question, "baskets": baskets, "line_ids": [str(r.id) for r in rows]}
+
+
+def waiting_split(sale: Sale | None) -> bool:
+    """An Auto bill showing baskets that nobody has tapped yet."""
+    q = (sale.question or {}) if sale is not None else {}
+    return (sale is not None and sale.mode == "auto" and sale.status == "needs_answer" and sale.taps == 0
+            and q.get("kind") == "split")
+
+
+async def rows_by_id(session: AsyncSession, ids: list[str]) -> list[CounterLine]:
+    want = [uuid.UUID(i) for i in ids]
+    got = {r.id: r for r in (await session.exec(select(CounterLine).where(col(CounterLine.id).in_(want))
+                                                .with_for_update())).all()}
+    return [got[i] for i in want if i in got]
+
+
+def pinned(rows: list[CounterLine], packs: list[str]) -> list[Line]:
+    """These lines with the packs the basket chose."""
+    return [Line(r.qty, [pk], r.heard or "", source=r.parser) for r, pk in zip(rows, packs)]
+
+
+async def pair_split(p: Principal, shop: Shop, route: Route, pay: PaymentEvent, cat: Catalogue,
+                     own: list[CounterLine]) -> tuple[Sale, list[EventDraft]] | None:
+    """The payment just before showed baskets (several ways to read it from the same-price items heard), and this
+    payment's own words don't fit. If what the other baskets leave, with this payment's own lines, adds up exactly to
+    this payment, the two customers shared those items: this payment shows the matching baskets too, and one tap on
+    either bill settles both. When only one way works for both amounts, each bill is a yes/no instead. Never a
+    silent pick."""
+    session = p.session
+    prev = (await session.exec(select(PaymentEvent).where(
+        PaymentEvent.shop_id == pay.shop_id, PaymentEvent.id != pay.id, PaymentEvent.created_at < pay.created_at,
+        PaymentEvent.created_at - PaymentEvent.posted_at <= STALE_PAYMENT)
+        .order_by(col(PaymentEvent.created_at).desc()).limit(1))).first()
+    earlier = await session.get(Sale, prev.sale_id) if prev is not None and prev.sale_id else None
+    if prev is None or earlier is None or not waiting_split(earlier) or simulated_off(upi_app=prev.upi_app):
+        return None
+    q = earlier.question or {}
+    held = await rows_by_id(session, q.get("line_ids", []))
+    if not held or len(held) != len(q.get("line_ids", [])):
+        return None
+    ways: list[tuple[int, dict, list[CounterLine], checksum.Result]] = []
+    for k, b in enumerate(q.get("baskets", [])):
+        taken = set(b.get("line_ids", []))
+        rest = sorted([r for r in held if str(r.id) not in taken] + own, key=lambda r: (r.heard_at, r.position))
+        if not rest:
+            continue
+        res = checksum.reconcile(as_lines(rest), pay.amount_paise, catalogue=cat)
+        if res.status == "match":
+            ways.append((k, b, rest, res))
+    if not ways:
+        return None
+    sale = payment_sale(p, shop, pay)
+    if len(ways) == 1:
+        k, b, rest, res = ways[0]
+        idx = [i for i, r in enumerate(held) if str(r.id) in set(b["line_ids"])]
+        first = checksum.reconcile([pinned([held[i]], [pk])[0] for i, pk in zip(idx, b["packs"])],
+                                   earlier.paid_paise, catalogue=cat)
+        first = checksum.Result("ask", bill=first.bill, heard_total=first.heard_total, paid=first.paid, used=idx,
+                                question={"kind": "confirm", "line": None, "heard": "", "qty": None, "options": [],
+                                          "bill": first.bill, "left_out": b.get("left_out", [])},
+                                note=PAIR_ONE_NOTE)
+        events = await bill_payment(session, route, earlier, prev, held, first, update=True)
+        events += await bill_payment(session, route, sale, pay, rest, as_confirm(res, PAIR_ONE_NOTE))
+        return sale, events
+    # Several ways: both bills show the same choice; this bill's baskets are what each of the other's leaves.
+    keep = [k for k, *_ in ways]
+    narrowed = {**q, "baskets": [q["baskets"][k] for k in keep], "pair": str(sale.id)}
+    baskets = []
+    for _, _, rest, res in ways:
+        baskets.append({"used": list(range(len(rest))), "packs": [ln["item_id"] for ln in res.bill],
+                        "bill": res.bill, "left_out": [], "line_ids": [str(r.id) for r in rest]})
+    mine = checksum.Result("ask", bill=[], heard_total=pay.amount_paise, paid=pay.amount_paise, used=None,
+                           question={"kind": "split", "line": None, "heard": "", "qty": None, "options": [],
+                                     "baskets": baskets}, note=SPLIT_PAIR_NOTE)
+    events = await write_bill(session, route, sale, mine, as_lines(own), update=False)
+    sale.question = {**(sale.question or {}), "baskets": baskets, "pair": str(earlier.id),
+                     "line_ids": sorted({i for b in baskets for i in b["line_ids"]})}
+    session.add(sale)
+    await consume(session, own, mine, sale)
+    pay.sale_id = sale.id
+    session.add(pay)
+    earlier.question = narrowed
+    earlier.version += 1
+    earlier.updated_at = utcnow()
+    session.add(earlier)
+    return sale, events
+
+
+async def answer_split(session: AsyncSession, route: Route, sale: Sale, basket: int, cat: Catalogue
+                       ) -> list[EventDraft]:
+    """The owner tapped basket `basket` on a split question: this bill is that basket's lines with its packs; lines
+    it held and didn't use go back to the counter. A paired bill (the other customer's payment) gets the rest, which
+    add up exactly, so the same tap settles it."""
+    q = sale.question or {}
+    baskets = q.get("baskets", [])
+    if not 0 <= basket < len(baskets):
+        raise ApiError(422, "answer_invalid", "Pick one of the baskets shown")
+    b = baskets[basket]
+    rows = await rows_by_id(session, b["line_ids"])
+    if len(rows) != len(b["line_ids"]):
+        raise ApiError(409, "not_waiting", "These items changed; show the bill again")
+    lines = pinned(rows, b["packs"])
+    res = checksum.reconcile(lines, sale.paid_paise, catalogue=cat)
+    pair_id = q.get("pair")
+    events = await write_bill(session, route, sale, res, lines, update=True)
+    for r in (await session.exec(select(CounterLine).where(CounterLine.sale_id == sale.id))).all():
+        if r.id not in {x.id for x in rows}:
+            r.sale_id = None
+            session.add(r)
+    await put_on_bill(session, rows, sale)
+    if pair_id:
+        other = await session.get(Sale, uuid.UUID(pair_id))
+        if other is not None and waiting_split(other):
+            obs = (other.question or {}).get("baskets", [])
+            ob = obs[basket] if basket < len(obs) else None  # the two bills list their baskets in the same order
+            if ob is not None and set(ob["line_ids"]).isdisjoint(b["line_ids"]):
+                orows = await rows_by_id(session, ob["line_ids"])
+                olines = pinned(orows, ob["packs"])
+                ores = checksum.reconcile(olines, other.paid_paise, catalogue=cat)
+                if ores.status == "match":
+                    ores = checksum.Result("match", bill=ores.bill, heard_total=ores.heard_total, paid=ores.paid,
+                                           note=PAIR_SAVED_NOTE)
+                events += await write_bill(session, route, other, ores, olines, update=True)
+                for r in (await session.exec(select(CounterLine).where(CounterLine.sale_id == other.id))).all():
+                    if r.id not in {x.id for x in orows}:
+                        r.sale_id = None
+                        session.add(r)
+                await put_on_bill(session, orows, other)
+    return events

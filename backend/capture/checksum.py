@@ -85,10 +85,48 @@ def reconcile(lines: list[Line], paid: int | None, max_combos: int = 5000, catal
                   question=_question(lines, combos, cat) if len(combos) > 1 else None, note=note)
 
 
+def _confirm(lines: list[Line], idx: tuple[int, ...], c: tuple[str, ...], paid: int, cat: Catalogue, note: str) -> Result:
+    """A bill read from some of the pool's lines, for the owner's one-tap yes; the rest stay on the counter."""
+    sub = [lines[i] for i in idx]
+    left = [i for i in range(len(lines)) if i not in idx]
+    return Result("ask", bill=_bill(sub, c, cat), heard_total=paid, paid=paid, used=list(idx),
+                  question={"kind": "confirm", "line": None, "heard": "", "qty": None, "options": [],
+                            "bill": _bill(sub, c, cat),
+                            "left_out": [{"heard": lines[i].heard, "qty": lines[i].qty} for i in left]},
+                  note=note)
+
+
+MAX_BASKETS = 4
+SPLIT_NOTE = ("More than one set of these items adds up to the amount paid (two customers, same prices). The owner "
+              "taps the basket that was this customer's; the rest stay for the next payment.")
+
+
+def _split(lines: list[Line], found: set[tuple[tuple[int, ...], tuple[str, ...]]], paid: int, cat: Catalogue,
+           full: Result) -> Result:
+    """p69: several equally good ways to read this payment from the pool. Never a guess: each way is a basket for
+    the owner's one tap, the words said first on the left (customers usually pay in the order they asked). More than
+    MAX_BASKETS ways is too many to show, so the bill stays flagged."""
+    ways = sorted(found)
+    if len(ways) > MAX_BASKETS:
+        return full
+    baskets = []
+    for idx, c in ways:
+        sub = [lines[i] for i in idx]
+        baskets.append({"used": list(idx), "packs": list(c), "bill": _bill(sub, c, cat),
+                        "left_out": [{"heard": lines[i].heard, "qty": lines[i].qty}
+                                     for i in range(len(lines)) if i not in idx]})
+    return Result("ask", bill=[], heard_total=paid, paid=paid, used=None,
+                  question={"kind": "split", "line": None, "heard": "", "qty": None, "options": [],
+                            "baskets": baskets},
+                  note=SPLIT_NOTE)
+
+
 def reconcile_pool(lines: list[Line], paid: int, catalogue: Catalogue = SEED) -> Result:
     """Try the entire pool, then contiguous pause clusters, complete utterances, and scattered subsets.
 
-    A unique subset at the best rank needs confirmation. Equal-ranked alternatives stay flagged.
+    A unique subset at the best rank needs confirmation. When several subsets fit equally well (two customers' items
+    with the same prices), the owner gets one basket per way to tap (p69, `_split`); more than MAX_BASKETS stays
+    flagged.
     """
     full = reconcile(lines, paid, catalogue=catalogue)
     if full.status != "mismatch" or len(lines) < 2:
@@ -99,9 +137,12 @@ def reconcile_pool(lines: list[Line], paid: int, catalogue: Catalogue = SEED) ->
             continue
         runs = [list(run) for _, run in itertools.groupby(range(len(lines)), key=keys.__getitem__)]
         if len(runs) > 1:
+            # p69: every window of whole runs that adds up, at any size. Leaving out fewer runs is no sign of the
+            # right bill when two customers bought same-price items ("do lays" + Kurkure, or Kurkure + Parle-G +
+            # Dairy Milk, for Rs 30): several windows that fit are baskets for the owner, never a pick.
+            found: set[tuple[tuple[int, ...], tuple[str, ...]]] = set()
+            budget = MAX_SUBSET_COMBOS
             for keep_runs in range(len(runs) - 1, 0, -1):
-                found: set[tuple[tuple[int, ...], tuple[str, ...]]] = set()
-                budget = MAX_SUBSET_COMBOS
                 for start in range(len(runs) - keep_runs + 1):
                     idx = tuple(i for run in runs[start:start + keep_runs] for i in run)
                     sub = [lines[i] for i in idx]
@@ -110,37 +151,16 @@ def reconcile_pool(lines: list[Line], paid: int, catalogue: Catalogue = SEED) ->
                         if _total(sub, c, cat) == paid:
                             found.add((idx, c))
                         if budget <= 0:
-                            break
-                    if budget <= 0 or len(found) > 1:
-                        break
-                if budget <= 0:
-                    return full
-                if len(found) == 1:
-                    idx, c = found.pop()
-                    sub = [lines[i] for i in idx]
-                    left = [i for i in range(len(lines)) if i not in idx]
-                    return Result(
-                        "ask",
-                        bill=_bill(sub, c, cat),
-                        heard_total=paid,
-                        paid=paid,
-                        used=list(idx),
-                        question={
-                            "kind": "confirm",
-                            "line": None,
-                            "heard": "",
-                            "qty": None,
-                            "options": [],
-                            "bill": _bill(sub, c, cat),
-                            "left_out": [{"heard": lines[i].heard, "qty": lines[i].qty} for i in left],
-                        },
-                        note="These items were said together and add up to the amount paid; the rest were left out. "
-                             "Owner confirms.",
-                    )
-                if len(found) > 1:
-                    return full
+                            return full
+            if len(found) == 1:
+                idx, c = found.pop()
+                return _confirm(lines, idx, c, paid, cat,
+                                "These items were said together and add up to the amount paid; the rest were "
+                                "left out. Owner confirms.")
+            if len(found) > 1:
+                return _split(lines, found, paid, cat, full)
     for keep in range(len(lines) - 1, 0, -1):
-        found: set[tuple[tuple[int, ...], tuple[str, ...]]] = set()
+        found = set()
         budget = MAX_SUBSET_COMBOS
         for idx in itertools.combinations(range(len(lines)), keep):
             sub = [lines[i] for i in idx]
@@ -150,21 +170,16 @@ def reconcile_pool(lines: list[Line], paid: int, catalogue: Catalogue = SEED) ->
                     found.add((idx, c))
                 if budget <= 0:
                     break
-            if budget <= 0 or len(found) > 1:
+            if budget <= 0:
                 break
         if budget <= 0:
             return full  # the search was cut short: a single fit might not be the only one
-        if len(found) == 1 and budget > 0:
+        if len(found) == 1:
             idx, c = found.pop()
-            sub = [lines[i] for i in idx]
-            left = [i for i in range(len(lines)) if i not in idx]
-            return Result("ask", bill=_bill(sub, c, cat), heard_total=paid, paid=paid, used=list(idx),
-                          question={"kind": "confirm", "line": None, "heard": "", "qty": None, "options": [],
-                                    "bill": _bill(sub, c, cat),
-                                    "left_out": [{"heard": lines[i].heard, "qty": lines[i].qty} for i in left]},
-                          note="These items add up to the amount paid; the rest were left out. Owner confirms.")
+            return _confirm(lines, idx, c, paid, cat, "These items add up to the amount paid; the rest were left out. "
+                                                      "Owner confirms.")
         if found:
-            return full  # more than one way to fit: don't pick, flag it
+            return _split(lines, found, paid, cat, full)  # more than one way to fit: the owner taps the basket
     return full
 
 

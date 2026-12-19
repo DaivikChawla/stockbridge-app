@@ -1282,7 +1282,7 @@ data class SaleOut(
     @SerialName("client_created_at") val clientCreatedAt: String,
     @SerialName("lines") val lines: List<SaleLineOut>,
     /**
-     * When status is needs_answer: the one question to ask. `kind: pack` → pick one of `options` for `line`; `kind: confirm` → yes/no on `bill` (the items that add up), with `left_out` shown
+     * When status is needs_answer: the one question to ask. `kind: pack` → pick one of `options` for `line`; `kind: confirm` → yes/no on `bill` (the items that add up), with `left_out` shown; `kind: split` → tap one of `baskets` (each a whole bill; answer `item_id: basket:<n>`)
      */
     @SerialName("question") val question: JsonObject? = null,
     /**
