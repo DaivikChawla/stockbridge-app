@@ -16,6 +16,26 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 22:50 IST · p81 Opt-in WhatsApp login OTP · Parv's Antigravity
+
+**Branch / PR:** `p81-whatsapp-otp`, based on `origin/main` (`003ec3f`).
+
+**Done:**
+- Added opt-in `WHATSAPP_OTP_ENABLED` (default `false`) in `backend/app/config.py`, `backend/.env.example`, and `backend/app/api/auth.py` (works for both Shop and Delivery apps and the web dashboard with zero APK rebuilds and zero contract/schema changes).
+- When `DEMO_MODE=true`, `WHATSAPP_OTP_ENABLED=true`, `WHATSAPP_DEMO_TO` is set, and the WhatsApp bridge is live, `POST /v1/auth/otp/request` sends a random 6-digit single-use code (5-min TTL, stored in memory as an HMAC-SHA256 digest, never logged) to `WHATSAPP_DEMO_TO` and returns `simulated=false, label="WhatsApp OTP"`.
+- `POST /v1/auth/otp/verify` accepts the WhatsApp code (single-use) while keeping `DEMO_OTP` (`123456`) as a fallback in demo mode so the jury round can never lock anyone out if the laptop or tunnel drops.
+- Added `backend/tests/test_whatsapp_otp.py` (3 tests: flag off stays simulated, flag on sends 6-digit single-use HMAC-stored code to `WHATSAPP_DEMO_TO`, expired code rejected and pruned).
+
+**Not done / next step:** merge if approved, rebuild/push API image when ready to demo live WhatsApp OTP, and set `WHATSAPP_OTP_ENABLED=true` only after rehearsing. Keep it `false` for safe fallback.
+
+**Decisions:** ADR p81 in `docs/DECISIONS.md`.
+
+**Gates:** backend `ruff` ✓ · `pytest tests/test_whatsapp_otp.py` (3/3 passed) ✓ · `pytest tests/test_whatsapp_bridge.py -m "not db"` ✓. Zero API contract or schema changes.
+
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-12-19 21:20 IST · p67 WhatsApp from a linked phone number · Claude Code (thread)
 
 **Branch / PR:** `p67-whatsapp-bridge` · #129 (merged with `main`).

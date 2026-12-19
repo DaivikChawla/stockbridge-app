@@ -73,6 +73,8 @@ class Settings(BaseSettings):
     # this one number instead of the seeded owners' phones (which are not real WhatsApp numbers).
     whatsapp_ask_all: bool = False
     whatsapp_demo_to: str = ""
+    # Demo: send a random 6-digit login OTP to WHATSAPP_DEMO_TO via the bridge; DEMO_OTP stays as fallback.
+    whatsapp_otp_enabled: bool = False
     # Speech eval (prompt 17): local folder of the team-recorded clips (docs/field/recording_protocol.md).
     speech_clips_dir: str = ""
 
