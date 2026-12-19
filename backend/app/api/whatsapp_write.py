@@ -25,7 +25,7 @@ from sqlmodel import desc, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.api.stock_intake import StockIntakeIn, receive_row
-from app.api.whatsapp_inbound import _check_bridge_token, _fmt_rs, _normalise_digits
+from app.api.whatsapp_inbound import _check_bridge_token, _fmt_rs, _normalise_digits, resolve_shop_mapping
 from app.authz import OWNER, Principal, get_shop, principal
 from app.capture_flow import load_catalogue
 from app.config import get_settings
@@ -50,8 +50,16 @@ from capture.stock_voice import VoiceStockRow, parse_stock_voice
 router = APIRouter(prefix="/v1", tags=["whatsapp"])
 
 _REQUIRED_FIELDS = ("item_id", "qty", "mrp_paise", "purchase_cost_paise", "batch_code", "expiry_on")
-_CONFIRM_RE = re.compile(r"^\s*(?:confirm|yes|haan|ha|ok)\b(?:\s+([A-Za-z0-9\-]{4,16}))?\s*$", re.I)
-_CANCEL_RE = re.compile(r"^\s*(?:cancel|no|nahi|nahin|stop|reject)\b(?:\s+([A-Za-z0-9\-]{4,16}))?\s*$", re.I)
+_CONFIRM_RE = re.compile(
+    r"^\s*(?:confirm|confirn|comfirm|confrim|confrm|cnfrm|save|done|yes|haan|ha|ok)"
+    r"(?:\s+(?:it|this|all|karo|krdo|kar\s+do|draft))?(?:\s+([A-Za-z0-9\-]{4,16}))?\s*[.!?]*\s*$",
+    re.I,
+)
+_CANCEL_RE = re.compile(
+    r"^\s*(?:cancel|cancle|cncl|no|nahi|nahin|stop|reject|mat)"
+    r"(?:\s+(?:it|this|all|karo|krdo|draft))?(?:\s+([A-Za-z0-9\-]{4,16}))?\s*[.!?]*\s*$",
+    re.I,
+)
 _EDIT_RE = re.compile(
     r"^\s*edit\s+([A-Za-z0-9\-]{4,16})\s+(\d+)\s+(qty|quantity|mrp|cost|purchase|batch|exp|expiry|item)\s+(.+?)\s*$",
     re.I,
@@ -293,7 +301,12 @@ def _parse_expiry_date(raw: str) -> date | None:
 
 
 async def owner_target(session: AsyncSession, phone: str) -> tuple[uuid.UUID, uuid.UUID, AppUser] | None:
-    """Resolve a live `shop_owner` with exactly ONE assigned shop. Zero demo fallback."""
+    """Resolve a live `shop_owner` with exactly ONE assigned shop.
+
+    In `DEMO_MODE=true`, an explicit `WHATSAPP_INBOUND_SHOP_MAP` entry (`phone:shop_uuid`)
+    also binds that approved sender to the mapped shop's owner without modifying `app_user`.
+    Never falls back to an unmapped/wildcard shop.
+    """
     digits = _normalise_digits(phone)
     if not re.fullmatch(r"\d{12}", digits):
         return None
@@ -314,7 +327,35 @@ async def owner_target(session: AsyncSession, phone: str) -> tuple[uuid.UUID, uu
                 UserScope.shop_id.is_not(None),
             ))).all()
             matches.extend((dist.id, scope.shop_id, user) for scope in scopes if scope.shop_id is not None)
-    return matches[0] if len(matches) == 1 else None
+    if len(matches) == 1:
+        return matches[0]
+    if len(matches) > 1:
+        return None
+
+    settings = get_settings()
+    if settings.demo_mode and settings.whatsapp_inbound_shop_map:
+        mapped_shop_id = resolve_shop_mapping(settings.whatsapp_inbound_shop_map, digits)
+        if mapped_shop_id is not None:
+            for dist in distributors:
+                bind_tenant(session, dist.id)
+                shop = await session.get(Shop, (dist.id, mapped_shop_id))
+                if shop is None:
+                    continue
+                owner = (await session.exec(
+                    select(AppUser)
+                    .join(UserScope, (UserScope.distributor_id == AppUser.distributor_id)
+                          & (UserScope.user_id == AppUser.id))
+                    .where(
+                        AppUser.distributor_id == dist.id,
+                        AppUser.role == "shop_owner",
+                        AppUser.disabled_at.is_(None),
+                        UserScope.shop_id == shop.id,
+                    )
+                    .order_by(AppUser.created_at)
+                )).first()
+                if owner is not None:
+                    return dist.id, shop.id, owner
+    return None
 
 
 async def _find_draft(
