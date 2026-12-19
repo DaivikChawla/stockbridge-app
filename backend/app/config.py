@@ -81,6 +81,8 @@ class Settings(BaseSettings):
     # Opt-in inbound WhatsApp bill-photo draft extraction (p82). Creates draft reply only; never writes stock.
     whatsapp_inbound_enabled: bool = False
     whatsapp_inbound_shop_map: str = ""  # optional comma-separated digits:shop_uuid bindings
+    # Opt-in autonomous WhatsApp stock writes (p90): add/edit/confirm/cancel drafts + shop activity history.
+    whatsapp_write_enabled: bool = False
     # Speech eval (prompt 17): local folder of the team-recorded clips (docs/field/recording_protocol.md).
     speech_clips_dir: str = ""
 
