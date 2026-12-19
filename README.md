@@ -17,7 +17,7 @@ A kirana's phone hears the order at the counter, and the UPI payment checks it: 
 | API (live) | https://stockbridge-api-ur2b.azurewebsites.net ([health check](https://stockbridge-api-ur2b.azurewebsites.net/v1/readyz)): FastAPI on Azure App Service, Postgres on Supabase (Mumbai); the dashboard is on Vercel ([`docs/DEPLOY.md`](docs/DEPLOY.md)) |
 | Shop app (Android APK) | [Download `app-shop-demo.apk`](https://drive.google.com/file/d/175mPtNpkd84dcJrngC8xJQbm3lJ-o-tB/view?usp=sharing) (Android 10+, pointed at the live Azure API) |
 | Delivery app (Android APK) | [Download `app-delivery-demo.apk`](https://drive.google.com/file/d/15fKk7BplnX4hc1JH1WAXNfQnes_l8es7/view?usp=sharing) (Android 10+, pointed at the live Azure API) |
-| Deck (PDF, 12 slides) | [`docs/submission/stockbridge-deck.pdf`](docs/submission/stockbridge-deck.pdf) |
+| Deck (PDF, 14 slides) | [`docs/submission/stockbridge-deck.pdf`](docs/submission/stockbridge-deck.pdf) |
 | Code | https://github.com/DaivikChawla/stockbridge-app |
 
 ### Try the live dashboard in 90 seconds
@@ -321,7 +321,7 @@ CI (`.github/workflows/`) runs per folder: backend (ruff, migrations and pytest 
 | `backend/app/authz.py`, `backend/app/db.py` | Sign-in, role and scope checks; the tenant guard on every query |
 | `backend/app/writes.py` | The single write path: per-route lock, outbox events, idempotent retries |
 | `backend/twin/store.py` | Loads the twin from the database and writes stock back |
-| `backend/app/seed/load.py` | The synthetic Bengaluru demo route, Jayanagar to JP Nagar, with 11 shops and 18 active catalogue items |
+| `backend/app/seed/load.py` | The synthetic Bengaluru demo route, Jayanagar to JP Nagar, with 11 shops and 31 active catalogue items (18 fixed + 13 at checked real MRPs) |
 | `backend/openapi.json` | The API contract, generated (`scripts/gen-api-clients.sh`) |
 | `backend/app/seed/catalogue.py`, `demo_data.py` | The evals' fixed catalogue and the prototype's 8-shop route (synthetic) |
 | `backend/app/legacy.py`, `backend/app/static/index.html` | The prototype's in-memory three-screen demo page |

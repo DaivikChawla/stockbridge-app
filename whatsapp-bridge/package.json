@@ -1,0 +1,14 @@
+{
+  "name": "stockbridge-whatsapp-bridge",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Sends Stockbridge's WhatsApp messages from a linked phone number (QR, like WhatsApp Web). Demo use only.",
+  "type": "module",
+  "main": "index.mjs",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node index.mjs", "test": "node --test" },
+  "dependencies": {
+    "@whiskeysockets/baileys": "7.1.1",
+    "qrcode-terminal": "0.12.0"
+  }
+}

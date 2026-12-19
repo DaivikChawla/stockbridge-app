@@ -81,8 +81,8 @@ async def test_only_the_lots_own_owner_can_offer_it(seeded, client, login):
 
 
 @pytest.mark.db
-async def test_before_migration_0013_an_offer_is_refused_and_the_stock_view_still_works(seeded, client, login):
-    """A server deployed without running migration 0013 must not break the demo: the offer says it isn't on yet."""
+async def test_before_migration_0015_an_offer_is_refused_and_the_stock_view_still_works(seeded, client, login):
+    """A server deployed without running migration 0015 must not break the demo: the offer says it isn't on yet."""
     from sqlalchemy import text
 
     from app.db import sessionmaker

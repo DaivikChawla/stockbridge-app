@@ -39,6 +39,7 @@ from agent.rules import (
     plural,
     shown_params,
 )
+from app.config import get_settings
 from app.models.enums import Role
 from app.models.tables import (
     AgentCycle,
@@ -496,6 +497,17 @@ async def ask(ctx: Ctx, cycle: AgentCycle, r: Request, shop: str, text: str, mem
         ctx.step(cycle, "fallback", f"{shop} usually answers on WhatsApp: sent the same question there too.", rnd,
                  request_id=str(r.id), simulated_channel="whatsapp")
         await send_whatsapp(ctx, r, "preferred_channel")
+    elif whatsapp_everyone():
+        r.whatsapp_at = ctx.now
+        ctx.step(cycle, "fallback", f"Sent the same question to {shop} on WhatsApp too.", rnd, request_id=str(r.id))
+        await send_whatsapp(ctx, r, "ask_all")
+
+
+def whatsapp_everyone() -> bool:
+    """p67 demo switch: with the bridge on and WHATSAPP_ASK_ALL set, every question also goes on WhatsApp."""
+    from messaging.whatsapp import is_live
+
+    return is_live() and get_settings().whatsapp_ask_all
 
 
 async def send_whatsapp(ctx: Ctx, r: Request, reason: str) -> None:
@@ -505,16 +517,18 @@ async def send_whatsapp(ctx: Ctx, r: Request, reason: str) -> None:
     from messaging.whatsapp import OutboundMessage, sender
 
     s = ctx.session
-    locale = (await s.exec(select(AppUser.locale).join(UserScope, UserScope.user_id == AppUser.id).where(
+    owner = (await s.exec(select(AppUser.locale, AppUser.phone).join(UserScope, UserScope.user_id == AppUser.id).where(
         UserScope.shop_id == r.shop_id, AppUser.role == Role.shop_owner, col(AppUser.disabled_at).is_(None))
-        .order_by(AppUser.id))).first() or "en"
+        .order_by(AppUser.id))).first()
+    locale, phone = (owner[0] or "en", owner[1]) if owner else ("en", None)
+    phone = get_settings().whatsapp_demo_to or phone  # demo: the seeded owners' phones are not real WhatsApp numbers
     item = await s.get(CatalogueItem, (r.distributor_id, r.message_params.get("item_id", "")))
     try:
         rendered = T.render(r.message_key, locale, r.message_params,
                             item_names=T.local_item_names(item.local_names) if item else None)
         text, locale = rendered.text, rendered.locale
         res = sender().send(OutboundMessage(shop_id=r.shop_id, request_id=r.id, key=r.message_key, locale=locale,
-                                            text=text, reason=reason))
+                                            text=text, reason=reason, to=phone))
     except Exception as exc:  # one bad row must never roll back the whole sweep
         log.warning("whatsapp.failed request=%s key=%s error=%s", r.id, r.message_key, type(exc).__name__)
         audit(s, ctx.route.distributor_id, None, "message.whatsapp_failed", "request", r.id,

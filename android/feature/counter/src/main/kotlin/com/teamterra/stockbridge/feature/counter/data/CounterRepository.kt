@@ -947,6 +947,48 @@ class CounterRepository(
         CounterEdit(clear = true, utteranceIds = current.words.takeLast(100).map { it.utteranceId })
     }
 
+    /**
+     * Reset the Auto counter screen (current bill, heard words, and swipe-deck history) for a fresh customer/demo
+     * immediately on-device, and clear any unbilled server lines so they cannot match the next payment. Already-saved
+     * bills stay in Bills, and unverified payment alerts / Manual handoffs are preserved.
+     */
+    fun clearSession() {
+        synchronized(undoLock) {
+            if (!undoSending) {
+                undo?.cancel()
+                undo = null
+            }
+        }
+        val current = mutable.value
+        val utteranceIds = current.words.takeLast(100).map { it.utteranceId }
+        val lineIds = current.claimed + current.counter?.lines.orEmpty().map { it.id }
+        synchronized(clearedUtterances) {
+            clearedUtterances.addAll(utteranceIds)
+            while (clearedUtterances.size > 100) clearedUtterances.remove(clearedUtterances.first())
+        }
+        dispatch(CounterEvent.SessionCleared(lineIds, utteranceIds.toSet()))
+
+        val shop = shopId ?: return
+        val login = loginNow ?: return
+        scope.launch {
+            counterWrites.withLock {
+                val session = tokens.current()?.takeIf { it.loginId == login && shop in it.shopIds } ?: return@withLock
+                val body = CounterEdit(clear = true, utteranceIds = utteranceIds)
+                val key = UUID.randomUUID().toString()
+                val first = api.edit(shop, body, key, session)
+                val result = if (first is ApiResult.Failure && first.error == ApiError.Timeout) {
+                    api.edit(shop, body, key, session)
+                } else {
+                    first
+                }
+                if (shopId != shop || loginNow != login) return@withLock
+                if (result is ApiResult.Ok) {
+                    dispatch(CounterEvent.CounterLoaded(result.value))
+                }
+            }
+        }
+    }
+
     fun adjustLineQty(lineId: String, delta: Int) = editCounter { current ->
         current.counter?.lines?.firstOrNull { it.id == lineId }?.let { line ->
             CounterEdit(quantities = mapOf(lineId to (line.qty + delta).coerceIn(0, 50)))
@@ -1237,8 +1279,12 @@ class CounterRepository(
         when (e.type) {
             EventType.SALE_SAVED, EventType.SALE_NEEDS_ANSWER, EventType.SALE_UPDATED -> {
                 val s = mutable.value
+                val held = s.sale?.takeIf { it.id == e.entityId } ?: s.recentCards.firstOrNull { it.sale?.id == e.entityId }?.sale
+                val v = e.version
                 when {
-                    s.sale?.id == e.entityId -> refreshSale(e.entityId)
+                    // Refresh both the live bill and any archived swipe-deck card (e.g. Bills edit, reclaim, or paired
+                    // split updates), skipping echoed events for a version we already hold.
+                    held != null -> if (v == null || v > held.version) refreshSale(e.entityId)
 
                     // A bill the outbox just delivered: show what the server made of it.
                     s.queued != null -> (api.sale(e.entityId) as? ApiResult.Ok)?.let { dispatch(CounterEvent.QueuedDelivered(it.value)) }
@@ -1259,7 +1305,21 @@ class CounterRepository(
     }
 
     private suspend fun refreshSale(id: String) {
-        (api.sale(id) as? ApiResult.Ok)?.let { dispatch(CounterEvent.SaleChanged(it.value)) }
+        (api.sale(id) as? ApiResult.Ok)?.let {
+            cancelUndoIfStale(it.value)
+            dispatch(CounterEvent.SaleChanged(it.value))
+        }
+    }
+
+    /** The server updated or settled this bill while a tap was still in its undo window: drop the stale tap. */
+    private fun cancelUndoIfStale(fresh: SaleOut) = synchronized(undoLock) {
+        val pending = mutable.value.chosen
+        if (pending == null || pending.saleId != fresh.id || undoSending) return@synchronized
+        val versionChanged = pending.version != null && pending.version != fresh.version
+        if (fresh.status != CounterState.STATUS_ASK || versionChanged) {
+            undo?.cancel()
+            undo = null
+        }
     }
 
     private fun problem(e: ApiError) {

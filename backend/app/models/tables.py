@@ -203,6 +203,27 @@ class Lot(Tenant, Mutable, table=True):
     stock_changed_at: datetime = Field(default_factory=utcnow, **tz(now=True))
 
 
+class StockReceipt(Tenant, Stamped, table=True):
+    """One owner's confirmed addition to a lot. The purchase price belongs to this receipt."""
+
+    __tablename__ = "stock_receipt"
+    __table_args__ = (
+        sa.UniqueConstraint("shop_id", "client_key"),
+        tfk(["distributor_id", "shop_id", "lot_id"], "lot", ["distributor_id", "shop_id", "id"]),
+        tfk(["distributor_id", "received_by_user_id"], "app_user"),
+        sa.CheckConstraint("qty > 0 AND mrp_paise >= 0 AND purchase_cost_paise >= 0", name="values_valid"),
+    )
+    id: uuid.UUID = Field(default_factory=new_id, primary_key=True)
+    shop_id: uuid.UUID
+    lot_id: uuid.UUID
+    received_by_user_id: uuid.UUID
+    client_key: uuid.UUID
+    client_hash: str
+    qty: int
+    mrp_paise: int
+    purchase_cost_paise: int
+
+
 class StockCount(Tenant, Stamped, table=True):
     __tablename__ = "stock_count"
     __table_args__ = (

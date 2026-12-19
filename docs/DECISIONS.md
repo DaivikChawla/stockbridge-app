@@ -745,3 +745,102 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 - A sale can take up to about 6 s to bill when the model is slow; the phone's "Waiting" state already covers that.
 - If the API ever runs more than one worker, the wait in point 3 must move to the database (a row per parse in flight).
 
+## ADR p69: Two customers, same-price items: baskets, never a pick (19 Dec 2026)
+
+**Context.** Two customers ask for same-price items (say five ₹10 items), then pay ₹30 and ₹20. Several sets of items add up to ₹30, so the first bill was flagged, and a flagged bill keeps every line it was checked against (task 36). The ₹20 payment then found nothing and was flagged too. The 18-item real-MRP catalogue and the pause/utterance grouping of #114 make such ties rarer, but ₹10 items repeat at real MRPs, so ties still happen.
+
+**Decision.**
+1. When more than one set of lines fits the payment equally well (any window of whole utterances or pause clusters, or any subset when there are none), the bill asks a `split` question: each way is a whole basket for the owner's one tap, words said first on the left. Never a silent pick. More than 4 ways stays flagged.
+2. A window that leaves out more utterances is no longer a lower rank than one that leaves out fewer: "do lays" + Kurkure and Kurkure + Parle-G + Dairy Milk are both ₹30, and neither is more likely.
+3. The next payment, if its own words don't fit, is tried against what each of the waiting baskets leaves. When the rest adds up exactly, it shows the same baskets in the same order (the rest of each), and one tap on either bill settles both. When only one way works for both amounts, each bill is a yes/no.
+4. The answer is `item_id: basket:<n>`, so the API body and the app's existing basket picker (Chosen → SaleAnswer) carry it unchanged.
+
+**Evidence.** `tests/test_two_customers.py`: on main the ₹30/₹20 case over five ₹10 items leaves both bills flagged; here one tap saves both. The published capture eval (224 UPI bills) is unchanged: 206 saved correct, 0 wrong without warning, 18 flagged.
+
+**Consequences.** The app needs the new APK to draw `split` baskets; an older app shows such a bill as waiting with no question (fix in Bills on the new APK). A tap on one bill can save the paired bill without its own tap: its items are exactly what is left and add up to its payment.
+
+## ADR p73: Pack thumbnails for the 13 live catalogue extras (19 Dec 2026)
+
+**Context.** PR `#132` (`p70-live-catalogue`) promotes 13 additional real-MRP items to active in the live demo catalogue (31 total). `packPhoto()` in `android/feature/counter/.../Chits.kt` only mapped the original 18 items, returning `null` for the new 13 across counter chits, manual entry, stock, offers, and reorder screens.
+
+**Decision.** Add 13 transparent `192×192` RGBA WebP drawables matching the existing packshot format (`drawable-nodpi/pack_*.webp`, 5–10 KB each), wire all 13 in `packPhoto()`, and guard coverage with `PackPhotoTest`. Ten packshots are clean studio-style renders isolated from white backgrounds; three (`parachute_100`, `vim_bar_10`, `harpic_500`) are resized transparent cutouts from public retailer product listings (BigBasket, single-pack crop for Vim bar).
+
+**Consequences.** Zero backend or API contract changes, and safe to merge before or after `#132`. Requires a Shop APK rebuild from approved `main` to display on device.
+
+## ADR p75: Manual stock intake requires an owner-confirmed receipt
+
+**Status.** Proposed. The feature is off by default (`MANUAL_STOCK_INTAKE_ENABLED=false`).
+
+**Context.** A stock count sets the number already on the shelf. Receiving goods adds packs. The printed MRP identifies the pack used by Counter, and the shop’s purchase cost can differ from the distributor’s landed cost.
+
+**Decision.** Stock → Add stock opens a draft for one existing catalogue pack and one manufacturer batch. The draft has received quantity, printed MRP, purchase cost per pack, batch code and expiry. The owner can edit the review before submitting. The server requires an active pack with the same printed MRP, rejects expired stock or conflicting batch dates, and uses the existing route write transaction to add units, record the receipt and publish a stock update. The receipt’s purchase cost stays out of catalogue reads, stock events and the route twin. The confirmation key is kept with the receipt so a retry can recover it after API idempotency records expire.
+
+**Consequences.** Owners can add a new batch or top up an existing one. New catalogue packs remain a distributor task. An older server returns 404 on the capability check, which hides the Stock action. To enable the feature, the approved release needs the database migration, API and Shop APK. The manual form and its confirmation are online.
+
+## ADR p76: Excel uploads are drafts until the owner confirms the workbook
+
+**Status.** Proposed on top of ADR p75. Uses the same default-off stock intake flag.
+
+**Decision.** Read the first sheet from the `docs/field/stock-intake-template.xlsx` format. Use one row per pack and batch, with MRP and purchase cost in rupees. Accept up to 100 rows under 512 KB. Leave formula and error cells blank for the owner to fill. The Shop app uses the manual intake fields to edit each draft row. Confirm the reviewed set in one route transaction with one stable confirmation key. Any rejected row rolls back the entire confirmation.
+
+**Consequences.** No migration. Stock only changes after confirmation. Rows that cannot be matched to a catalogue pack stay editable and need the owner's input.
+
+## ADR p78: In-app voice note stock intake stays separate from Counter and defaults off
+
+**Status.** Proposed. Behind `VOICE_STOCK_INTAKE_ENABLED=false` (in addition to `MANUAL_STOCK_INTAKE_ENABLED=false`).
+
+**Context.** Owners receiving goods often speak Hindi, English, or mixed notes with cases, batch codes, printed MRP, purchase cost, and expiry. Feeding those phrases into the Counter/UPI capture pipeline would risk mixing inventory intake with live customer bills.
+
+**Decision.** Add a separate deterministic parser (`backend/capture/stock_voice.py`) and endpoints (`GET /v1/shops/{shop_id}/stock-intake/voice`, `POST /v1/shops/{shop_id}/stock-intake/voice/parse`) requiring owner scope and live `microphone` consent. Parsing writes no stock, stores no audio, and logs no transcripts. Ambiguous packs return candidate lists, case quantities stay blocked until `units_per_case` is provided, and partial expiry hints (month/year only) stay blocked instead of inferring a day or shelf life. Android reuses the one-shot on-device `HoldToTalkEngine` inside Stock → + Add stock, triggered only on explicit owner tap, and confirms each edited draft row atomically via `#137`'s idempotent `POST /stock-intake`.
+
+**Consequences.** Zero risk to the live Counter/UPI flow or Sunday demo when flags stay off. Manual stock intake remains usable if recognition or parsing fails. Pilot testing on device with live mic capture and Hindi/English phrasing is required before enabling.
+
+## ADR p79: Purchase bill photo intake keeps ordered qty, discounts, and duplicate checks explicit
+
+**Status.** Proposed. Behind `BILL_PHOTO_STOCK_INTAKE_ENABLED=false` (in addition to `MANUAL_STOCK_INTAKE_ENABLED=false`).
+
+**Context.** Distributor invoices often mix ordered quantities, gross purchase rates, percentage or rupee discounts, printed MRP, and missing batch/expiry columns. Re-uploading the same invoice risks double-counting stock, and storing raw bill images or supplier identifiers adds unnecessary privacy risk.
+
+**Decision.** Add separate `backend/capture/bill_photo.py` and `backend/app/api/stock_intake_bill_photo.py` endpoints. Uploaded PNG/JPEG/WebP images (<= 5 MiB, magic-byte verified) are decoded strictly in memory and dropped immediately. Optional vision extraction falls back cleanly to `ocr_status="unavailable"` when no key is configured or extraction fails. Invoice quantity is stored as `ordered_qty` and leaves `received_qty` blank and blocked until the owner confirms what arrived. Discounts stay distinct from printed MRP and gross cost, with private `net_cost_paise` sent on confirmation. Duplicate detection stores only a salted per-shop SHA-256 invoice reference hash in `audit_event` (`stock.invoice_confirmed`) and blocks confirmation until the owner explicitly reviews the duplicate.
+
+**Consequences.** Zero schema migrations and zero risk to Sunday's demo while flags remain off. Manual stock intake continues to work if bill photo extraction is unavailable or fails. Live camera capture and vision accuracy require pilot testing on real (consented, redacted) invoices before enabling.
+
+## ADR p80: WhatsApp voice and media start with Android Share/Open-in; #129 stays outbound-only
+
+**Status.** Proposed. Zero backend/contract changes and zero effect on the live demo or `#129`.
+
+**Context.** Owners frequently receive distributor bills or voice notes on WhatsApp. Inspection of PR `#129` (`p67-whatsapp-bridge`, `whatsapp-bridge/index.mjs` lines 75–76) confirms it implements only outbound `GET /status` and `POST /send`, with no `messages.upsert` or inbound webhook handler. It uses an unofficial library and is reserved for spare-SIM testing, off on the live demo.
+
+**Decision.** Implement WhatsApp voice and media intake first via Android's native `ACTION_SEND` Share/Open-in flow for `image/*` and `audio/*` (including WhatsApp `audio/ogg; codecs=opus` voice notes). Attachments are read with bounded in-memory buffers (`<= 5 MiB` image, `<= 10 MiB` audio), validated by MIME type, deduplicated per session via SHA-256 hash to warn on repeated shares, and never persisted to disk or logged. Routing is restricted to signed-in `shop_owner` accounts after onboarding and lands on Stock → + Add stock, where the owner confirms through the same in-app draft flow.
+
+**Consequences.** Safe for the existing release with zero new background listeners, zero sender-ID storage, and zero dependency on `#129`. Any future inbound WhatsApp automation requires separate approval from Daivik, spare-SIM isolation, verified sender-to-shop binding, server-side message-ID dedupe, and explicit in-app confirmation before writing stock.
+
+## ADR p81: Opt-in WhatsApp login OTP routes to `WHATSAPP_DEMO_TO` with `DEMO_OTP` fallback (19 Dec 2026)
+
+**Status.** Proposed. Behind `WHATSAPP_OTP_ENABLED=false` (default off).
+
+**Context.** Seeded demo accounts use synthetic phone numbers rather than real WhatsApp numbers, and both Android apps and the dashboard share `/v1/auth/otp/request` and `/v1/auth/otp/verify`.
+
+**Decision.** When `DEMO_MODE=true`, `WHATSAPP_OTP_ENABLED=true`, `WHATSAPP_DEMO_TO` is set, and the WhatsApp bridge is live, `/v1/auth/otp/request` generates a random 6-digit single-use OTP (5-min TTL), stores only its HMAC-SHA256 digest in memory (keyed by `JWT_SECRET`, pruned on read/write, never logged), sends it to `WHATSAPP_DEMO_TO` via `BridgeWhatsAppSender`, and returns `simulated=false, label="WhatsApp OTP"`. `/v1/auth/otp/verify` consumes a matching WhatsApp OTP once, while keeping `DEMO_OTP` accepted in demo mode as a fallback.
+
+**Consequences.** Zero API contract changes, zero migrations, and zero APK rebuilds. Login can never lock out the jury demo if the local bridge or tunnel drops. Unregistered phones receive the exact same response shape as registered phones.
+
+## ADR p82: Inbound WhatsApp bill photos create draft replies only (19 Dec 2026)
+
+**Status.** Proposed. Behind `WHATSAPP_INBOUND_ENABLED=false` (backend) and `INBOUND_ENABLED=false` (bridge).
+
+**Context.** Shopkeepers often receive distributor purchase bills on WhatsApp and want to forward them straight to the Stockbridge WhatsApp number without leaving WhatsApp. Silently writing stock from an unreviewed photo risks wrong quantities, inferred expiry dates, duplicate invoices, and leaked purchase costs.
+
+**Decision.** Add an opt-in inbound image listener to `whatsapp-bridge/` (restricted to `ALLOW_TO` senders, ignoring groups/broadcasts/`fromMe`/stale messages, supporting `@lid` via `remoteJidAlt`, bounded `message.key.id` dedupe, in-memory media download `<= 5 MiB`). It posts to `POST /v1/inbound/whatsapp/bill`, authenticated strictly by `WHATSAPP_BRIDGE_TOKEN` (constant-time compare). The backend reuses `capture/bill_photo.py` (`extract_invoice_with_vision` in memory) and checks the salted per-shop duplicate-invoice hash, returning a concise WhatsApp summary labelled `DRAFT ONLY, no stock added yet` with explicit missing/partial expiry warnings. Owners still review and confirm in Stockbridge (`Stock -> + Add stock`).
+
+**Consequences.** Zero schema migrations and zero risk to live stock or Sunday's demo while flags remain off. No images, phone numbers, or raw bill text are stored or logged. Production use still requires the official WhatsApp Business Cloud API webhook instead of the unofficial demo bridge.
+
+## ADR p83: In-memory OCR fallback for bill photos when direct vision fails (19 Dec 2026)
+
+**Status.** Accepted for demo stability (no API contract or schema changes).
+
+**Context.** Live testing on 19 Dec showed the configured LLM endpoint accepts plain text (`HTTP 200`) but returns `HTTP 503` on image inputs due to upstream content-safety screening being temporarily unavailable.
+
+**Decision.** Install `tesseract-ocr` in the API container and run `ocr_image_bytes()` strictly in memory (grayscale + upscale via Pillow, piped over `stdin`/`stdout` with zero temp files) whenever direct vision extraction returns `None` or zero rows. Extracted OCR text is parsed by the working plain-text LLM (`llm.chat_json`) and falls back further to deterministic `parse_invoice_text()` rules.
+
+**Consequences.** Bill-photo drafts work reliably even during upstream vision outages, with no extra API keys or persistent files. Missing or ambiguous batch/expiry fields remain blocked for explicit owner confirmation.

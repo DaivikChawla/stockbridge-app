@@ -446,4 +446,39 @@ class CounterReducerTest {
         assertEquals(listOf("line-0"), s.counter?.lines?.map { it.id })
         assertNull(s.counter?.cashTotalPaise)
     }
+
+    @Test
+    fun clearSessionWipesActiveBillSwipeDeckAndWordsWhileKeepingAlertsAndHandoffs() {
+        val sale1 = sale("needs_answer", Samples.packQuestion, id = "sale-1")
+        val sale2 = sale("flagged", id = "sale-2", paid = 2800, lines = Samples.savedLines.take(1))
+        var s =
+            fold(
+                words("one Bournvita", "u1"),
+                CounterEvent.Partial("tata"),
+                CounterEvent.HeardApplied("u1", heard(counter("bournvita_500").copy(cashTotalPaise = 24500))),
+                CounterEvent.PaymentPosted(view(hash = "hash-1", at = 100L), payment("needs_answer", sale1, id = "pay-1")),
+                CounterEvent.PaymentPosted(
+                    view(hash = "hash-2", at = 200L).copy(amountPaise = 2800),
+                    payment("flagged", sale2, id = "pay-2").copy(amountPaise = 2800)
+                ),
+                asked("phonepe-a"),
+                late("hash-late-000000001")
+            )
+        assertTrue(s.hasSessionContent)
+        assertEquals(1, s.deckCards.size)
+
+        s = reduce(s, CounterEvent.SessionCleared(setOf("line-0"), setOf("u1")))
+        assertFalse(s.hasSessionContent)
+        assertTrue(s.words.isEmpty())
+        assertNull(s.partial)
+        assertNull(s.payment)
+        assertNull(s.sale)
+        assertNull(s.queued)
+        assertTrue(s.recentCards.isEmpty())
+        assertTrue(s.counter?.lines.orEmpty().isEmpty())
+        assertEquals(Outcome.Idle, s.copy(toConfirm = emptyList()).outcome)
+        // Safety: unverified alerts and Manual handoffs are preserved.
+        assertEquals(listOf("phonepe-a"), s.toConfirm.map { it.hash })
+        assertEquals(listOf("hash-late-000000001"), s.handoffs.map { it.hash })
+    }
 }

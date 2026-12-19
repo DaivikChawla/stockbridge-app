@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bill_photo_heading">ख़रीद बिल फ़ोटो से जोड़ें</string>
+    <string name="bill_photo_disclosure">फ़ोटो सिर्फ़ ड्राफ़्ट भरने के लिए एक बार पढ़ी जाती है और सेव नहीं की जाती। जब तक आप पुष्टि नहीं करते, बिल की मात्रा ऑर्डर मानी जाती है।</string>
+    <string name="bill_photo_camera">बिल की फ़ोटो लें</string>
+    <string name="bill_photo_picker">फ़ोटो चुनें</string>
+    <string name="bill_photo_reading">बिल पढ़ा जा रहा है…</string>
+    <string name="bill_photo_supplier">सप्लायर: %1$s</string>
+    <string name="bill_photo_date">बिल तारीख़: %1$s</string>
+    <string name="bill_photo_invoice_ref">बिल नंबर</string>
+    <string name="bill_photo_duplicate_warning">यह बिल नंबर इस दुकान के लिए पहले ही कन्फ़र्म हो चुका है। दोबारा जोड़ने से पहले जाँच लें।</string>
+    <string name="bill_photo_duplicate_ack">मैंने इस डुप्लीकेट बिल की जाँच कर ली है</string>
+    <string name="bill_photo_row_title">बिल की लाइन</string>
+    <string name="bill_photo_ordered_note">बिल पर ऑर्डर: %1$s %2$s। कितने पैक सच में आए, लिखें।</string>
+    <string name="bill_photo_pick_pack">सही पैक चुनें</string>
+    <string name="bill_photo_received_qty">मिले हुए पैक (पुष्टि करें)</string>
+    <string name="bill_photo_gross_cost">छूट से पहले प्रति पैक ख़रीद दर (₹)</string>
+    <string name="bill_photo_discount_pct">छूट (%)</string>
+    <string name="bill_photo_discount_rs">प्रति पैक छूट (₹)</string>
+    <string name="bill_photo_net_cost">असली प्रति पैक लागत (निजी): %1$s</string>
+    <string name="bill_photo_pack_date_hint">बिल पर बैच या एक्सपायरी नहीं है। पैक से देखकर लिखें।</string>
+    <string name="bill_photo_expiry_hint">पढ़ा गया महीना: %1$s। सही तारीख़ (YYYY-MM-DD) लिखें।</string>
+    <string name="bill_photo_blocked">पुष्टि से पहले भरें: %1$s</string>
+    <string name="bill_photo_remove">हटाएँ</string>
+    <string name="bill_photo_err_unavailable">बिल पढ़ना अभी चालू नहीं है। नीचे हाथ से दर्ज करें।</string>
+    <string name="bill_photo_err_invalid">5 MB तक की PNG, JPEG या WebP फ़ोटो चुनें।</string>
+    <string name="bill_photo_err_parse">बिल फ़ोटो नहीं पढ़ सके। फिर कोशिश करें या हाथ से दर्ज करें।</string>
+    <string name="bill_photo_err_empty">बिल की लाइनें नहीं मिलीं। फिर से फ़ोटो लें या हाथ से दर्ज करें।</string>
+</resources>

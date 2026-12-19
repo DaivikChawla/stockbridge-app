@@ -245,9 +245,9 @@ async def offer_lot(shop_id: uuid.UUID, lot_id: uuid.UUID, body: LotOfferIn, req
         audit(p.session, p.distributor_id, p.id, "lot.offered", "lot", lot.id,
               {"shop_id": shop.id, "item_id": batch.item_id, "qty": body.qty})
         await p.session.flush()
-    except DBAPIError as exc:  # the database hasn't had migration 0013 yet
+    except DBAPIError as exc:  # the database hasn't had migration 0015 yet
         await p.session.rollback()
-        raise ApiError(409, "not_available", "Offering stock isn't switched on yet", "Run migration 0013.") from exc
+        raise ApiError(409, "not_available", "Offering stock isn't switched on yet", "Run migration 0015.") from exc
     out = LotOfferOut(lot_id=lot.id, offered_qty=body.qty,
                       note=("The agent will look for a shop that can sell these on its next run. You'll be asked to "
                             "confirm before anything leaves.") if body.qty else "Offer withdrawn.")

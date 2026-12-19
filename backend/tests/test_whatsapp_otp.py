@@ -1,0 +1,92 @@
+"""Tests for opt-in WhatsApp login OTP (p81, WHATSAPP_OTP_ENABLED)."""
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+import time
+
+import httpx
+import pytest
+
+from app.api import auth
+from app.config import get_settings
+from app.schemas import OtpRequest
+from messaging import whatsapp as W
+
+
+@pytest.fixture(autouse=True)
+def _reset_auth_and_sender():
+    auth._otps.clear()
+    auth._sent.clear()
+    auth._failed.clear()
+    old_sender = W.sender()
+    yield
+    auth._otps.clear()
+    auth._sent.clear()
+    auth._failed.clear()
+    W.set_sender(old_sender)
+
+
+def test_flag_off_keeps_simulated_otp(monkeypatch):
+    s = get_settings()
+    monkeypatch.setattr(s, "demo_mode", True)
+    monkeypatch.setattr(s, "whatsapp_otp_enabled", False)
+    monkeypatch.setattr(s, "whatsapp_demo_to", "+919000000009")
+
+    out = asyncio.run(auth.request_otp(OtpRequest(phone="+919000000001")))
+    assert out.simulated is True
+    assert out.label == "Simulated OTP"
+    assert auth._otps == {}
+
+
+def test_flag_on_sends_six_digit_otp_to_demo_number_and_is_single_use(monkeypatch):
+    sent: list[dict] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(req.content))
+        return httpx.Response(200, json={"id": "test-msg-1"})
+
+    s = get_settings()
+    monkeypatch.setattr(s, "demo_mode", True)
+    monkeypatch.setattr(s, "whatsapp_otp_enabled", True)
+    monkeypatch.setattr(s, "whatsapp_demo_to", "+919000000009")
+
+    async def run() -> None:
+        bridge = W.BridgeWhatsAppSender(
+            "http://bridge.local",
+            "t" * 24,
+            delay_s=0.0,
+            transport=httpx.MockTransport(handler),
+        )
+        W.set_sender(bridge)
+        out = await auth.request_otp(OtpRequest(phone="+919000000001"))
+        assert out.simulated is False
+        assert out.label == "WhatsApp OTP"
+        await asyncio.gather(*list(bridge.tasks))
+
+    asyncio.run(run())
+    assert len(sent) == 1
+    assert sent[0]["to"] == "+919000000009"
+    match = re.search(r"\b(\d{6})\b", sent[0]["text"])
+    assert match is not None
+    code = match.group(1)
+
+    # Stored as HMAC digest, never plaintext code.
+    digest, _ = auth._otps["+919000000001"]
+    assert code not in digest
+
+    # Wrong code fails and does not consume the valid OTP.
+    assert auth._consume_whatsapp_otp(s.jwt_secret, "+919000000001", "000000") is False
+    # Correct code succeeds once, then replay fails.
+    assert auth._consume_whatsapp_otp(s.jwt_secret, "+919000000001", code) is True
+    assert auth._consume_whatsapp_otp(s.jwt_secret, "+919000000001", code) is False
+
+
+def test_expired_otp_is_rejected_and_pruned():
+    s = get_settings()
+    phone = "+919000000002"
+    code = "654321"
+    auth._otps[phone] = (auth._otp_digest(s.jwt_secret, phone, code), time.monotonic() - 1.0)
+    assert auth._consume_whatsapp_otp(s.jwt_secret, phone, code) is False
+    assert phone not in auth._otps
