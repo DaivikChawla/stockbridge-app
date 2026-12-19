@@ -16,6 +16,37 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 05:00 IST · p86 Stock tab, add-stock and settings fixes from the phone test · Claude Code (thread)
+
+**Branch / PR:** `p86-stock-intake-fixes`.
+
+**Done:**
+- Stock tab shows all 31 items at Sri Sai: the seed gives Sri Sai 19 more opening lots (the 13 live extras and the 6 core items it lacked), all dated past the 90-day horizon, with slow paces so each reads "sells in time". Agent story, demo tests and evals unchanged (692 backend tests pass; only lot and batch counts moved, 24 → 43).
+- Stock tab re-reads the shelf every time it is shown or the app resumes, and on pull-down; before, it only re-read on start-up or a live event, so a missed event left the saved copy on screen.
+- Add stock: tapping the pack search folds the voice and photo cards away, so the search box and results stay above the keyboard (inset counted once).
+- Voice, bill-photo and typed stock rows say in plain words what is wrong under each field ("Printed MRP ₹22 doesn't match Bread 400 g (₹40)…") instead of API field names; an MRP the note or bill didn't give is filled from the pack. The server's MRP rule is unchanged.
+- Settings › Catalogue (the design component sheet) shows only in debug builds, in both apps.
+
+**Not done / next step:** Azure redeploy from main + demo reset (seed), then an APK rebuild with `-Pstockbridge.azureUrl` and `adb install -r` (app fixes).
+
+**Blockers / questions for Daivik:** merge OK.
+
+## 2026-12-20 04:17 IST · p95 WhatsApp bill-photo net costs · Daivik’s Codex
+
+**Branch / PR:** `p95-whatsapp-zero-net-cost` · linked on #150 (B1).
+
+**Done:** WhatsApp bill-photo drafts show a zero net cost for fully discounted rows. The list cost is used when net cost is missing. Regression cases cover zero, missing and fractional rupee costs.
+
+**Not done / next step:** Review the PR. The WhatsApp write draft and the extraction retry policy are tracked separately on #150.
+
+**Decisions:** None.
+
+**Gates:** Ruff and `git diff --check` passed. Focused WhatsApp tests had 20 passes and two local database skips. The full database suite runs in CI on disposable Postgres.
+
+**Blockers / questions for Daivik:** PR approval.
+
+---
+
 ## 2026-12-20 03:12 · p88 Shop bill-photo OCR offload · Daivik's Codex
 
 **Branch / PR:** `p88-stock-ocr-offload`.

@@ -192,7 +192,7 @@ async def test_catalogue(seeded, client, login):
 
 async def test_batches(seeded, client, login):
     h = await login(ADMIN)
-    assert len((await client.get("/v1/batches", headers=h)).json()) == 24
+    assert len((await client.get("/v1/batches", headers=h)).json()) == 43  # 24, plus 19 at Sri Sai (p86)
     assert len((await client.get("/v1/batches?item_id=horlicks_500", headers=h)).json()) == 2
     body = {"item_id": "horlicks_500", "batch_code": "B2401", "expiry_on": "2027-11-30", "mfg_on": "2026-11-30"}
     assert (await client.post("/v1/batches", headers=h, json=body)).status_code == 201
@@ -356,9 +356,10 @@ async def test_import_creates_and_tops_up(seeded, client, login):
     body = r.json()
     assert body["simulated"] is True and body["label"] == "Simulated import"
     assert (body["batches_created"], body["batches_reused"], body["lots_created"], body["lots_topped_up"]) == (1, 1, 1, 1)
-    lots = {lt["item_id"]: lt for lt in (await client.get(f"/v1/shops/{SHARMA}/lots", headers=h)).json()}
-    assert lots["horlicks_500"]["qty"] == 12 and lots["kissan_jam_200"]["qty"] == 6
-    assert lots["kissan_jam_200"]["source"] == "opening"
+    # Keyed by batch too: Sri Sai already holds a jar batch from the seed (p86), the import adds a second.
+    lots = {(lt["item_id"], lt["batch_code"]): lt for lt in (await client.get(f"/v1/shops/{SHARMA}/lots", headers=h)).json()}
+    assert lots[("horlicks_500", "B2307")]["qty"] == 12 and lots[("kissan_jam_200", "KJ1201")]["qty"] == 6
+    assert lots[("kissan_jam_200", "KJ1201")]["source"] == "opening"
     assert (await events())[-1].payload["reason"] == "simulated_import"
 
 
@@ -374,7 +375,7 @@ async def test_import_is_all_or_nothing(seeded, client, login):
     assert [(e["row"], e["field"]) for e in r.json()["errors"]] == [
         (2, "item_id"), (3, "expiry_on"), (4, "expiry_on"), (5, "qty")]
     lots = (await client.get(f"/v1/shops/{SHARMA}/lots", headers=h)).json()
-    assert "kissan_jam_200" not in {lt["item_id"] for lt in lots}
+    assert ("kissan_jam_200", "KJ1") not in {(lt["item_id"], lt["batch_code"]) for lt in lots}
     for bad in (b"wrong,header\n", b"", b"\xff\xfe"):
         r = await client.post(f"/v1/shops/{SHARMA}/imports/tally", headers=h, files={"file": ("s.csv", io.BytesIO(bad))})
         assert r.status_code == 422

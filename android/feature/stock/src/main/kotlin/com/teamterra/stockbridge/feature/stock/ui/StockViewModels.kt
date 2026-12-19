@@ -27,7 +27,12 @@ import kotlinx.coroutines.launch
 /** Who is signed in, for the top line and the helper banner. */
 data class Who(val shopName: String? = null, val helperOrg: String? = null)
 
-data class StockUi(val state: StockState = StockState(), val filter: StockFilter = StockFilter.All, val who: Who = Who()) {
+data class StockUi(
+    val state: StockState = StockState(),
+    val filter: StockFilter = StockFilter.All,
+    val who: Who = Who(),
+    val refreshing: Boolean = false
+) {
     val items: List<StockItemOut> get() = StockRules.filter(state.stock?.items.orEmpty(), filter)
 
     val needsYou: StockItemOut? get() = state.stock?.items?.let(StockRules::needsYou)
@@ -44,9 +49,10 @@ class StockViewModel
 @Inject
 constructor(private val repo: StockRepository, sessions: Sessions) : ViewModel() {
     private val who = MutableStateFlow(Who())
+    private val refreshing = MutableStateFlow(false)
 
     val ui: StateFlow<StockUi> =
-        combine(repo.state, repo.filter, who) { s, f, w -> StockUi(s, f, w) }
+        combine(repo.state, repo.filter, who, refreshing) { s, f, w, r -> StockUi(s, f, w, r) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), StockUi(repo.state.value, repo.filter.value))
 
     init {
@@ -55,8 +61,19 @@ constructor(private val repo: StockRepository, sessions: Sessions) : ViewModel()
 
     fun setFilter(f: StockFilter) = repo.setFilter(f)
 
+    /**
+     * Reads the shelf from the server. Runs each time the Stock tab is shown and on a pull down, so the list never
+     * rests on the saved copy only because the live stream missed an event (a reset, a sale, a new delivery).
+     */
     fun refresh() {
-        viewModelScope.launch { repo.refresh() }
+        viewModelScope.launch {
+            refreshing.value = true
+            try {
+                repo.refresh()
+            } finally {
+                refreshing.value = false
+            }
+        }
     }
 
     companion object {
