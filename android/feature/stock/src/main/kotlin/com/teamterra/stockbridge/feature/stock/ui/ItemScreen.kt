@@ -39,8 +39,10 @@ import com.teamterra.stockbridge.core.designsystem.component.StockbridgeButton
 import com.teamterra.stockbridge.core.designsystem.component.formatRupees
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
+import com.teamterra.stockbridge.core.model.api.ShopStockOut
 import com.teamterra.stockbridge.core.model.api.StockItemOut
 import com.teamterra.stockbridge.core.model.api.StockLotOut
+import com.teamterra.stockbridge.core.network.http.ApiError
 import com.teamterra.stockbridge.core.ui.SbTopBar
 import com.teamterra.stockbridge.feature.counter.ui.packPhoto
 import com.teamterra.stockbridge.feature.stock.R
@@ -78,7 +80,9 @@ fun StockItemContent(
                     Modifier.padding(padding),
                     openOffer,
                     openDocument,
-                    offers = if (ui.state.isOwner) OfferControls(ui.offering, ui.offerFailed, onOfferLot) else null
+                    offers = ui.state.stock?.takeIf { ui.state.isOwner }?.let {
+                        OfferControls(it, ui.offering, ui.offerFailed, onOfferLot)
+                    }
                 )
 
             // Opened from a link with no shelf read yet, and the read failed: say so and offer Retry (task 24c).
@@ -98,7 +102,12 @@ fun StockItemContent(
 }
 
 /** p68: the owner's "offer to other shops" controls; null for a helper, who doesn't decide where stock goes. */
-data class OfferControls(val sending: String?, val failed: String?, val onOffer: (String, Int) -> Unit)
+private data class OfferControls(
+    val stock: ShopStockOut,
+    val sending: String?,
+    val failed: FailedOffer?,
+    val onOffer: (String, Int) -> Unit
+)
 
 @Composable
 private fun ItemBody(
@@ -224,7 +233,7 @@ private fun OfferLot(lot: StockLotOut, c: OfferControls) {
             kind = ButtonKind.Text,
             enabled = !busy
         )
-    } else if (free > 0 && lot.daysToExpiry > 0) {
+    } else if (StockRules.canOffer(lot, c.stock)) {
         StockbridgeButton(
             stringResource(R.string.stock_offer_button, free),
             { c.onOffer(lot.lotId, free) },
@@ -232,7 +241,18 @@ private fun OfferLot(lot: StockLotOut, c: OfferControls) {
             enabled = !busy
         )
     }
-    if (c.failed == lot.lotId && !busy) {
-        Text(stringResource(R.string.stock_offer_failed), style = MaterialTheme.typography.bodyMedium)
+    val failure = c.failed?.takeIf { it.lotId == lot.lotId }
+    if (failure != null && !busy) {
+        Text(stringResource(offerErrorText(failure.error)), style = MaterialTheme.typography.bodyMedium)
     }
+}
+
+internal fun offerErrorText(error: ApiError): Int = when (error) {
+    ApiError.Offline, ApiError.Timeout -> R.string.stock_offer_failed
+    is ApiError.Http -> when (error.code) {
+        "too_close_to_expiry" -> R.string.stock_offer_too_close
+        "not_sharing" -> R.string.stock_offer_not_sharing
+        else -> R.string.stock_offer_refused
+    }
+    else -> R.string.stock_offer_refused
 }

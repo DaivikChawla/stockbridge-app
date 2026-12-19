@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 05:05 IST · p97 Stock offer cutoff and feedback · Daivik’s Codex
+
+**Branch / PR:** `p97-offer-claim-window` · tracked on #150.
+
+**Done:** The stock response exposes the route’s minimum days to expiry for a new offer. Shop hides the offer action below that limit, keeps withdrawal available, and explains expiry or stock-sharing refusals in English and Hindi. Added API and Android boundary coverage and regenerated both clients.
+
+**Not done / next step:** Verify the backend and Android workflows, then check an eligible batch, a claim-window batch, and withdrawal on the intended Shop build.
+
+**Decisions:** None. The existing server offer policy remains the source of the cutoff.
+
+**Gates:** Ruff, token check, client generation and `git diff --check` passed. The focused backend suite had 3 passes and 4 local database skips. CI runs the database and Android cases.
+
+**Blockers / questions for Daivik:** PR review and the S24 stock-offer check.
+
+---
+
 ## 2026-12-20 03:57 IST · p92 Preserve paise in WhatsApp order totals · Daivik’s Codex
 
 **Branch / PR:** `p92-whatsapp-order-total` · linked on #150.
