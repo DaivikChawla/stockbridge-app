@@ -809,6 +809,10 @@ async def pair_split(p: Principal, shop: Shop, route: Route, pay: PaymentEvent, 
     earlier.version += 1
     earlier.updated_at = utcnow()
     session.add(earlier)
+    await session.flush()
+    # The first bill's baskets changed (fewer, and now paired): its phone shows the new ones and the new version, so a
+    # tap never answers the old list.
+    events += _sale_events(route, earlier, [], [], True, earlier.status)
     return sale, events
 
 

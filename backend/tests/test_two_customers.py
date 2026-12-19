@@ -12,7 +12,7 @@ import pytest
 from sqlmodel import select
 
 from app.db import sessionmaker
-from app.models.tables import CounterLine, Sale
+from app.models.tables import CounterLine, Event, Sale
 from tests.demo_ids import SHARMA, SHARMA_OWNER
 from tests.test_counter import heard, pay
 
@@ -116,3 +116,18 @@ async def test_a_basket_answer_must_name_a_basket(client, login, seeded):
     for bad in ({"item_id": "basket:9"}, {"item_id": "lays_10"}, {"confirm": True}):
         r = await client.post(f"/v1/sales/{sid}/answer", headers=h, json=bad)
         assert r.status_code == 422, r.text
+
+
+async def test_the_first_bill_is_shown_again_when_the_second_payment_pairs_with_it(client, login, seeded):
+    # Its baskets and version change when the next payment pairs with it: the phone hears so, or a tap would 409.
+    h = await login(SHARMA_OWNER)
+    await _say(client, h, FIVE)
+    first = (await pay(client, h, 3000)).json()
+    async with sessionmaker()() as s:
+        start = (await s.exec(select(Event.seq).order_by(Event.seq.desc()).limit(1))).first() or 0
+    await pay(client, h, 2000)
+    one = await _sale(first["sale"]["id"])
+    async with sessionmaker()() as s:
+        evs = (await s.exec(select(Event).where(Event.seq > start, Event.entity_id == str(one.id)))).all()
+    assert [(e.type, e.entity_version) for e in evs] == [("sale.needs_answer", one.version)]
+    assert evs[0].payload.get("question", {}).get("pair") or one.question.get("pair")
