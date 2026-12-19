@@ -84,6 +84,9 @@ interface CounterActions {
     /** Clears the ongoing Auto bill and heard history on screen. */
     fun clearCounter() = Unit
 
+    /** Clears the Auto counter session (current bill, heard words, and swipe-deck history on screen). */
+    fun clearSession() = Unit
+
     /** Changes one open heard line's quantity by [delta] (+1 / -1) before billing. */
     fun adjustLineQty(lineId: String, delta: Int) = Unit
 
@@ -214,6 +217,8 @@ constructor(
     override fun nextCustomer() = repository.nextCustomer()
 
     override fun clearCounter() = repository.clearCounter()
+
+    override fun clearSession() = repository.clearSession()
 
     override fun adjustLineQty(lineId: String, delta: Int) = repository.adjustLineQty(lineId, delta)
 

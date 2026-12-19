@@ -69,6 +69,7 @@
     <string name="counter_cash">नकद मिले, %1$s</string>
     <string name="counter_cash_unknown">नकद मिले</string>
     <string name="counter_clear">बिल हटाएँ</string>
+    <string name="counter_clear_session">सेशन साफ़ करें</string>
     <string name="counter_guide_step1">1. ग्राहक जो ले, हिंदी या अंग्रेज़ी में बोलें, जैसे \"2 Lay\'s और 1 Maggi\"।</string>
     <string name="counter_guide_step2">2. हर सामान की कीमत और कुल रकम यहाँ दिखती है, ताकि आप ग्राहक को बता सकें।</string>
     <string name="counter_guide_step3">3. UPI आते ही बिल अपने-आप बंद होता है, या नकद पर टैप करें।</string>

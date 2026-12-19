@@ -65,15 +65,17 @@ class CaptureImprovementsTest(unittest.TestCase):
         self.assertEqual(res20.question["kind"], "confirm")
         self.assertEqual(res20.used, [2, 3])
 
-    def test_equal_amount_cluster_tie_stays_mismatch(self) -> None:
-        # Both clusters equal Rs 20: never guess between two equal customer blocks.
+    def test_equal_amount_cluster_tie_is_a_basket_choice(self) -> None:
+        # Both clusters equal Rs 20: never guess between two equal customer blocks; the owner taps one (p69).
         lines = [
             Line(2, ["lays_10"], "lays", group="g0"),
             Line(1, ["parle_g_10"], "parle g", group="g1"),
             Line(1, ["dairymilk_10"], "dairy milk", group="g1"),
         ]
         res = checksum.reconcile_pool(lines, 2000, catalogue=CAT)
-        self.assertEqual(res.status, "mismatch")
+        self.assertEqual(res.status, "ask")
+        self.assertEqual(res.question["kind"], "split")
+        self.assertEqual([b["used"] for b in res.question["baskets"]], [[0], [1, 2]])  # said first on the left
 
     def test_single_cluster_tv_noise_falls_through_to_subset_search(self) -> None:
         lines = [
@@ -92,7 +94,9 @@ class CaptureImprovementsTest(unittest.TestCase):
             Line(1, ["kurkure_10"], "kurkure"),
             Line(1, ["tata_salt_1kg"], "namak"),
         ]
-        self.assertEqual(checksum.reconcile_pool(lines, 1000, catalogue=CAT).status, "mismatch")
+        res = checksum.reconcile_pool(lines, 1000, catalogue=CAT)
+        self.assertEqual(res.question["kind"], "split")  # Lays or Kurkure: the owner taps, never a guess
+        self.assertEqual([b["used"] for b in res.question["baskets"]], [[0], [1]])
 
     def test_prefix_cancellations_produce_removals(self) -> None:
         lines, removals, parser, _ = capture.parse_with_removals("cancel bread", use_llm=False, catalogue=CAT)

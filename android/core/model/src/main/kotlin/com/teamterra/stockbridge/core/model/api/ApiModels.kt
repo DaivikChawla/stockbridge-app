@@ -119,6 +119,46 @@ data class BatchOut(
 )
 
 @Serializable
+data class BillPhotoDraftOut(
+    @SerialName("ocr_status") val ocrStatus: String = "ok",
+    @SerialName("invoice_ref") val invoiceRef: String? = null,
+    @SerialName("invoice_date") val invoiceDate: String? = null,
+    @SerialName("supplier_name") val supplierName: String? = null,
+    @SerialName("duplicate_invoice") val duplicateInvoice: Boolean = false,
+    @SerialName("rows") val rows: List<BillPhotoRowOut>? = null,
+)
+
+@Serializable
+data class BillPhotoImageIn(
+    @SerialName("image_base64") val imageBase64: String,
+)
+
+@Serializable
+data class BillPhotoRowOut(
+    @SerialName("item_id") val itemId: String? = null,
+    @SerialName("candidates") val candidates: List<String>? = null,
+    @SerialName("ordered_qty") val orderedQty: Int? = null,
+    @SerialName("unit_kind") val unitKind: String = "packs",
+    @SerialName("mrp_paise") val mrpPaise: Int? = null,
+    @SerialName("purchase_cost_paise") val purchaseCostPaise: Int? = null,
+    @SerialName("discount_pct") val discountPct: Double? = null,
+    @SerialName("discount_paise") val discountPaise: Int? = null,
+    @SerialName("net_cost_paise") val netCostPaise: Int? = null,
+    @SerialName("batch_code") val batchCode: String? = null,
+    @SerialName("expiry_on") val expiryOn: String? = null,
+    @SerialName("expiry_hint") val expiryHint: String? = null,
+    @SerialName("missing_fields") val missingFields: List<String>? = null,
+    @SerialName("uncertain_fields") val uncertainFields: List<String>? = null,
+    @SerialName("line_label") val lineLabel: String = "",
+)
+
+@Serializable
+data class BillPhotoTextIn(
+    @SerialName("text") val text: String,
+    @SerialName("invoice_ref") val invoiceRef: String? = null,
+)
+
+@Serializable
 data class CatalogueItemAdmin(
     @SerialName("id") val id: String,
     @SerialName("name") val name: String,
@@ -620,6 +660,24 @@ data class ImportResult(
 )
 
 @Serializable
+data class InboundBillIn(
+    @SerialName("message_id") val messageId: String,
+    @SerialName("sender_phone") val senderPhone: String,
+    @SerialName("image_base64") val imageBase64: String,
+    @SerialName("mime_type") val mimeType: String? = null,
+)
+
+@Serializable
+data class InboundBillOut(
+    @SerialName("duplicate") val duplicate: Boolean = false,
+    @SerialName("ocr_status") val ocrStatus: String = "ok",
+    @SerialName("invoice_ref") val invoiceRef: String? = null,
+    @SerialName("duplicate_invoice") val duplicateInvoice: Boolean = false,
+    @SerialName("item_count") val itemCount: Int = 0,
+    @SerialName("reply_text") val replyText: String = "",
+)
+
+@Serializable
 data class KhataBalance(
     @SerialName("customer_label") val customerLabel: String,
     @SerialName("balance_paise") val balancePaise: Int,
@@ -862,6 +920,18 @@ data class OtpVerify(
     @SerialName("code") val code: String,
 )
 
+@Serializable
+data class PackDateOut(
+    @SerialName("batch_code") val batchCode: String? = null,
+    @SerialName("expiry_on") val expiryOn: String? = null,
+    @SerialName("expiry_hint") val expiryHint: String? = null,
+)
+
+@Serializable
+data class PackDateTextIn(
+    @SerialName("text") val text: String,
+)
+
 /**
  * Manual mode's spoken items: turned into lines, nothing written. The words are never stored or logged.
  */
@@ -953,6 +1023,18 @@ data class ProposalOut(
     @SerialName("solver") val solver: String,
     @SerialName("solve_ms") val solveMs: Int,
     @SerialName("status") val status: String,
+)
+
+@Serializable
+data class RecordInvoiceIn(
+    @SerialName("invoice_ref") val invoiceRef: String,
+    @SerialName("receipt_count") val receiptCount: Int,
+)
+
+@Serializable
+data class RecordInvoiceOut(
+    @SerialName("recorded") val recorded: Boolean,
+    @SerialName("duplicate_invoice") val duplicateInvoice: Boolean,
 )
 
 /**
@@ -1282,7 +1364,7 @@ data class SaleOut(
     @SerialName("client_created_at") val clientCreatedAt: String,
     @SerialName("lines") val lines: List<SaleLineOut>,
     /**
-     * When status is needs_answer: the one question to ask. `kind: pack` → pick one of `options` for `line`; `kind: confirm` → yes/no on `bill` (the items that add up), with `left_out` shown
+     * When status is needs_answer: the one question to ask. `kind: pack` → pick one of `options` for `line`; `kind: confirm` → yes/no on `bill` (the items that add up), with `left_out` shown; `kind: split` → tap one of `baskets` (each a whole bill; answer `item_id: basket:<n>`)
      */
     @SerialName("question") val question: JsonObject? = null,
     /**
@@ -1479,6 +1561,33 @@ enum class StockCountStatus {
 }
 
 @Serializable
+data class StockIntakeBatchIn(
+    @SerialName("rows") val rows: List<StockIntakeIn>,
+)
+
+@Serializable
+data class StockIntakeBatchOut(
+    @SerialName("qty") val qty: Int,
+)
+
+@Serializable
+data class StockIntakeIn(
+    @SerialName("item_id") val itemId: String,
+    @SerialName("batch_code") val batchCode: String,
+    @SerialName("expiry_on") val expiryOn: String,
+    @SerialName("qty") val qty: Int,
+    @SerialName("mrp_paise") val mrpPaise: Int,
+    @SerialName("purchase_cost_paise") val purchaseCostPaise: Int,
+)
+
+@Serializable
+data class StockIntakeOut(
+    @SerialName("receipt_id") val receiptId: String,
+    @SerialName("lot_id") val lotId: String,
+    @SerialName("qty") val qty: Int,
+)
+
+@Serializable
 data class StockItemOut(
     @SerialName("item_id") val itemId: String,
     @SerialName("name") val name: String,
@@ -1529,6 +1638,16 @@ data class StockLotOut(
      * Units still on the shelf when this lot expires, at this shop's own pace (first expiry first out)
      */
     @SerialName("unsold_at_expiry") val unsoldAtExpiry: Int? = null,
+)
+
+@Serializable
+data class StockWorkbookRow(
+    @SerialName("item_id") val itemId: String,
+    @SerialName("qty") val qty: String,
+    @SerialName("mrp") val mrp: String,
+    @SerialName("purchase_cost") val purchaseCost: String,
+    @SerialName("batch_code") val batchCode: String,
+    @SerialName("expiry_on") val expiryOn: String,
 )
 
 /**
@@ -1794,6 +1913,35 @@ data class UserUpdate(
      * Replaces the user's route assignments
      */
     @SerialName("route_ids") val routeIds: List<String>? = null,
+)
+
+@Serializable
+data class VoiceStockDraftOut(
+    @SerialName("rows") val rows: List<VoiceStockRowOut>? = null,
+)
+
+@Serializable
+data class VoiceStockParseIn(
+    @SerialName("text") val text: String,
+    @SerialName("locale") val locale: Locale = Locale.EN,
+)
+
+@Serializable
+data class VoiceStockRowOut(
+    @SerialName("item_id") val itemId: String? = null,
+    @SerialName("candidates") val candidates: List<String>? = null,
+    @SerialName("qty") val qty: Int? = null,
+    @SerialName("cases") val cases: Int? = null,
+    @SerialName("units_per_case") val unitsPerCase: Int? = null,
+    @SerialName("unit_kind") val unitKind: String = "packs",
+    @SerialName("mrp_paise") val mrpPaise: Int? = null,
+    @SerialName("purchase_cost_paise") val purchaseCostPaise: Int? = null,
+    @SerialName("batch_code") val batchCode: String? = null,
+    @SerialName("expiry_on") val expiryOn: String? = null,
+    @SerialName("expiry_hint") val expiryHint: String? = null,
+    @SerialName("missing_fields") val missingFields: List<String>? = null,
+    @SerialName("uncertain_fields") val uncertainFields: List<String>? = null,
+    @SerialName("spoken_label") val spokenLabel: String = "",
 )
 
 /**

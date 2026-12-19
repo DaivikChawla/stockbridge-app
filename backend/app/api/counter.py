@@ -579,7 +579,8 @@ async def answer_sale(request: Request, sale_id: uuid.UUID, body: SaleAnswer, id
                       p: Principal = Depends(principal)) -> SaleOut:
     """The owner's one tap on a `needs_answer` bill. `kind: pack` → `{line, item_id}`; the checksum runs again
     (saved, another question, or flagged). `kind: confirm` → `{confirm: true}` saves the bill shown;
-    `false` flags it; the bill keeps its heard lines for the owner to fix."""
+    `false` flags it; the bill keeps its heard lines for the owner to fix. `kind: split` (two customers, same
+    prices) → `{item_id: "basket:<n>"}` picks the n-th basket; a paired payment's bill gets the rest."""
     sale = await p.session.get(Sale, sale_id)
     if sale is None or sale.distributor_id != p.distributor_id:
         raise not_found("sale")
@@ -600,6 +601,14 @@ async def answer_sale(request: Request, sale_id: uuid.UUID, body: SaleAnswer, id
         q = fresh.question
         lines = [Line(int(x["qty"]), list(x["candidates"]), x.get("heard") or "") for x in q.get("lines", [])]
         paid = fresh.paid_paise
+        if q.get("kind") == "split":
+            # p69: one tap on a basket. `item_id` is "basket:<n>", the n-th basket shown (left to right).
+            raw = (body.item_id or "").removeprefix("basket:")
+            if not body.item_id or not body.item_id.startswith("basket:") or not raw.isdigit():
+                raise ApiError(422, "answer_invalid", "Pick one of the baskets shown")
+            events = await cf.answer_split(s, route, fresh, int(raw), cat)
+            events.append(cf.step_event(route, shop.id, "checksum", "question", "owner_tap", "split"))
+            return await sale_out(p, fresh), events
         if q.get("kind") == "confirm":
             if body.confirm is None:
                 raise ApiError(422, "confirm_required", "Answer this question with confirm: true or false")

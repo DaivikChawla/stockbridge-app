@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     demo_otp: str = "123456"
     # A second, separate switch for POST /v1/demo/reset on a deployment (task 31): off unless set, even in demo mode.
     demo_reset_enabled: bool = False
+    manual_stock_intake_enabled: bool = False
+    voice_stock_intake_enabled: bool = False
+    bill_photo_stock_intake_enabled: bool = False
     db_pool_size: int = 5
     db_max_overflow: int = 2
     # FCM push (prompt 13): path to the Firebase service-account JSON, kept outside the repo. Unset → push off.
@@ -61,6 +64,20 @@ class Settings(BaseSettings):
     sarvam_tts_model: str = "bulbul:v3"
     sarvam_tts_speaker: str = "shubh"
     tts_cache_dir: str = str(BACKEND / ".cache" / "tts")
+    # WhatsApp (p67): the bridge in whatsapp-bridge/ sends from a linked phone number. Unset: WhatsApp stays simulated.
+    whatsapp_bridge_url: str = ""
+    whatsapp_bridge_token: str = ""
+    # The distributor's order desk on WhatsApp: a sent shop order is copied there as a message. Unset: no copy.
+    whatsapp_order_to: str = ""
+    # Demo: every agent question also goes on WhatsApp (not only to owners who answer there), and owner messages go to
+    # this one number instead of the seeded owners' phones (which are not real WhatsApp numbers).
+    whatsapp_ask_all: bool = False
+    whatsapp_demo_to: str = ""
+    # Demo: send a random 6-digit login OTP to WHATSAPP_DEMO_TO via the bridge; DEMO_OTP stays as fallback.
+    whatsapp_otp_enabled: bool = False
+    # Opt-in inbound WhatsApp bill-photo draft extraction (p82). Creates draft reply only; never writes stock.
+    whatsapp_inbound_enabled: bool = False
+    whatsapp_inbound_shop_map: str = ""  # optional comma-separated digits:shop_uuid bindings
     # Speech eval (prompt 17): local folder of the team-recorded clips (docs/field/recording_protocol.md).
     speech_clips_dir: str = ""
 

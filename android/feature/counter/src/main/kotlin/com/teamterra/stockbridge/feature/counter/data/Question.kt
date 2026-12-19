@@ -13,6 +13,8 @@ import kotlinx.serialization.json.longOrNull
  * The one question on a `needs_answer` bill (backend `checksum._question` and `reconcile_pool`).
  * - [Kind.Pack]: pick one of [options] for [line]; the other lines are in [lines].
  * - [Kind.Confirm]: yes or no on [bill] (the items that add up), with [leftOut] shown.
+ * - [Kind.Split]: two customers bought same-price items; tap the basket in [splits] that was this customer's
+ *   (answered as `basket:<n>`). The words said first are on the left.
  */
 data class Question(
     val kind: Kind,
@@ -23,9 +25,10 @@ data class Question(
     val lines: List<QuestionLine>,
     val paidPaise: Long?,
     val bill: List<BillLine>,
-    val leftOut: List<LeftOut>
+    val leftOut: List<LeftOut>,
+    val splits: List<List<BillLine>> = emptyList()
 ) {
-    enum class Kind { Pack, Confirm }
+    enum class Kind { Pack, Confirm, Split }
 
     data class Option(val itemId: String, val label: String, val pricePaise: Long)
 
@@ -42,6 +45,7 @@ fun parseQuestion(json: JsonObject): Question? {
         when (json["kind"].str()) {
             "pack" -> Question.Kind.Pack
             "confirm" -> Question.Kind.Confirm
+            "split" -> Question.Kind.Split
             else -> return null
         }
     return Question(
@@ -60,13 +64,11 @@ fun parseQuestion(json: JsonObject): Question? {
             },
         paidPaise = json["paid"].long(),
         bill =
-            json["bill"].objects().mapNotNull { b ->
-                val id = b["item_id"].str() ?: return@mapNotNull null
-                Question.BillLine(id, b["qty"].int() ?: 1, b["price"].long() ?: 0, b["label"].str())
-            },
+            json["bill"].objects().mapNotNull { it.billLine() },
         leftOut = json["left_out"].objects().map {
             Question.LeftOut(it["heard"].str()?.takeIf { h -> h.isNotBlank() }, it["qty"].int() ?: 1)
-        }
+        },
+        splits = json["baskets"].objects().map { b -> b["bill"].objects().mapNotNull { it.billLine() } }
     )
 }
 
@@ -93,7 +95,32 @@ fun baskets(q: Question, priceOf: (String) -> Long?): List<Basket>? = when (q.ki
         listOf(Basket(null, q.bill.map { BasketLine(it.itemId, it.qty, it.pricePaise, differs = false) })).takeIf { q.bill.isNotEmpty() }
 
     Question.Kind.Pack -> packBaskets(q, priceOf)
+
+    Question.Kind.Split -> splitBaskets(q)
 }
+
+/** Split: each basket is a whole bill; an item not in every basket is marked as the difference. */
+private fun splitBaskets(q: Question): List<Basket>? {
+    if (q.splits.size < 2 || q.splits.any { it.isEmpty() }) return null
+    // How many times each (item, qty) line is in every basket: two Lay's lines count twice.
+    val counts = q.splits.map { b -> b.groupingBy { it.itemId to it.qty }.eachCount() }
+    val everywhere = counts.reduce { a, b -> a.mapValues { (key, n) -> minOf(n, b[key] ?: 0) } }
+    return q.splits.mapIndexed { k, bill ->
+        val shared = everywhere.toMutableMap()
+        Basket(
+            "$SPLIT_ANSWER$k",
+            bill.map {
+                val key = it.itemId to it.qty
+                val inAll = (shared[key] ?: 0) > 0
+                if (inAll) shared[key] = shared.getValue(key) - 1
+                BasketLine(it.itemId, it.qty, it.pricePaise, differs = !inAll)
+            }
+        )
+    }
+}
+
+/** What a tap on split basket n answers. */
+const val SPLIT_ANSWER = "basket:"
 
 private fun packBaskets(q: Question, priceOf: (String) -> Long?): List<Basket>? {
     val asked = q.line ?: return null
@@ -148,6 +175,11 @@ private fun pick(q: Question, others: List<Int>, option: Question.Option, priceO
 }
 
 private const val MAX_COMBOS = 2_000
+
+private fun JsonObject.billLine(): Question.BillLine? {
+    val id = this["item_id"].str() ?: return null
+    return Question.BillLine(id, this["qty"].int() ?: 1, this["price"].long() ?: 0, this["label"].str())
+}
 
 private fun JsonElement?.prim(): JsonPrimitive? = (this as? JsonPrimitive)?.takeIf { this !is JsonNull }
 

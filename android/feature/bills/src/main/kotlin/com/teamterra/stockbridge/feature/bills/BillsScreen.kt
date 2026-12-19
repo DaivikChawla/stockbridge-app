@@ -69,6 +69,7 @@ import com.teamterra.stockbridge.core.model.api.SaleOut
 import com.teamterra.stockbridge.core.ui.SbTopBar
 import com.teamterra.stockbridge.feature.counter.data.BasketLine
 import com.teamterra.stockbridge.feature.counter.data.Question
+import com.teamterra.stockbridge.feature.counter.data.baskets
 import com.teamterra.stockbridge.feature.counter.data.parseQuestion
 import com.teamterra.stockbridge.feature.counter.ui.BasketChit
 import com.teamterra.stockbridge.feature.counter.ui.ChitState
@@ -393,6 +394,25 @@ private fun Detail(ui: BillDetailUi, sale: SaleOut, vm: BillDetailViewModel?) {
         } else {
             UndoLine(seconds = UNDO_SECONDS, onUndo = { vm?.undoAnswer() }, key = ui.chosen)
         }
+    }
+    question?.takeIf { it.kind == Question.Kind.Split }?.let { q -> baskets(q) { null } }?.let { drawn ->
+        // Two customers bought same-price items: tap the basket that was this customer's (p69).
+        RedHand(stringResource(R.string.bills_ask_split, drawn.size, formatRupees((sale.paidPaise ?: 0).toLong())))
+        drawn.forEachIndexed { k, b ->
+            BasketChit(
+                stringResource(R.string.bills_basket, ('A' + k).toString()),
+                b.lines,
+                ui::label,
+                when (ui.chosen) {
+                    null -> ChitState.Open
+                    b.answerItemId -> ChitState.Chosen
+                    else -> ChitState.SetAside
+                },
+                onClick = { if (ui.chosen == null) vm?.answer(null, requireNotNull(b.answerItemId)) },
+                modifier = Modifier.testTag("split-$k")
+            )
+        }
+        if (ui.chosen != null) UndoLine(seconds = UNDO_SECONDS, onUndo = { vm?.undoAnswer() }, key = ui.chosen)
     }
     question?.takeIf { it.kind == Question.Kind.Pack && it.options.isNotEmpty() }?.let { q ->
         OneTapQuestion(
