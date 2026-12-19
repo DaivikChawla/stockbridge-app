@@ -16,6 +16,18 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 01:30 IST · p85 Azure keep-alive ping · Claude Code (thread)
+
+**Branch / PR:** `p85-azure-keepalive`.
+
+**Done:** `.github/workflows/keepalive.yml` opens `/v1/healthz` every 5 minutes (retries 3 times, fails if no 200) and prints `/v1/readyz` as a warning only. No secrets, read-only permissions. Also runs by hand (workflow_dispatch).
+
+**Not done / next step:** Always On in the App Service settings is still the sure fix (docs/DEPLOY.md sets it on B1); check it is on.
+
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-12-20 00:58 IST · p84 Optional bill-photo vision provider · Parv Dua
 
 **Branch / PR:** `p84-bill-vision-provider`.
