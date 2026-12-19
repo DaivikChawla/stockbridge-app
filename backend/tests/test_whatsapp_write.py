@@ -1,0 +1,148 @@
+"""Tests for autonomous WhatsApp stock writes, history API, and helpbot stock-regex fix (p90)."""
+from __future__ import annotations
+
+import pytest
+
+from app.api.whatsapp_help import is_stock_lookup
+from app.api.whatsapp_write import _collect_missing, _parse_expiry_date, _parse_rupees_paise, _row_missing
+from app.config import get_settings
+from tests.demo_ids import BANSAL, BANSAL_OWNER, SHARMA, SHARMA_OWNER
+
+TOKEN = "w" * 24
+BRIDGE_HEADERS = {"Authorization": f"Bearer {TOKEN}"}
+
+
+def test_helpbot_stock_lookup_regex_avoids_how_to_questions():
+    # Direct lookups still hit DB query
+    assert is_stock_lookup("stock Maggi") is True
+    assert is_stock_lookup("check stock Parle-G") is True
+    assert is_stock_lookup("Maggi kitna bacha?") is True
+    assert is_stock_lookup("inventory Lays") is True
+    # General how-to questions stay on Groq help
+    assert is_stock_lookup("How do I add stock?") is False
+    assert is_stock_lookup("How to check stock in app") is False
+    assert is_stock_lookup("stock kaise add karu?") is False
+    assert is_stock_lookup("Where is my inventory?") is False
+    assert is_stock_lookup("bill photo kaise bheju?") is False
+
+
+def test_row_missing_blocks_incomplete_rows():
+    row = {"item_id": "maggi-70g", "qty": 10, "mrp_paise": 1400, "purchase_cost_paise": 1100, "batch_code": "B1"}
+    assert _row_missing(row) == ["expiry"]
+    assert _collect_missing([row]) == ["row 1: expiry"]
+    row["expiry_on"] = "2027-06-30"
+    assert _row_missing(row) == []
+
+
+def test_parse_helpers():
+    assert _parse_rupees_paise("14") == 1400
+    assert _parse_rupees_paise("Rs 11.50") == 1150
+    assert _parse_rupees_paise("₹25") == 2500
+    assert _parse_rupees_paise("bad") is None
+    assert str(_parse_expiry_date("2027-06-30")) == "2027-06-30"
+    assert str(_parse_expiry_date("30/06/2027")) == "2027-06-30"
+    assert _parse_expiry_date("2027-06") is None
+
+
+@pytest.mark.db
+async def test_whatsapp_write_disabled_by_default(seeded, client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "whatsapp_write_enabled", False)
+    monkeypatch.setattr(get_settings(), "whatsapp_bridge_token", TOKEN)
+    resp = await client.post(
+        "/v1/inbound/whatsapp/action",
+        headers=BRIDGE_HEADERS,
+        json={"message_id": "wa-off-1", "sender_phone": SHARMA_OWNER, "text": "HISTORY"},
+    )
+    assert resp.status_code == 404
+
+
+@pytest.mark.db
+async def test_whatsapp_write_full_lifecycle_and_history_isolation(seeded, client, login, monkeypatch):
+    monkeypatch.setattr(get_settings(), "whatsapp_write_enabled", True)
+    monkeypatch.setattr(get_settings(), "whatsapp_bridge_token", TOKEN)
+
+    # 1. Unbound sender rejected
+    bad = await client.post(
+        "/v1/inbound/whatsapp/action",
+        headers=BRIDGE_HEADERS,
+        json={"message_id": "wa-unb-1", "sender_phone": "+919999999999", "text": "HISTORY"},
+    )
+    assert bad.status_code == 200
+    assert bad.json()["action"] == "rejected"
+    assert "verified shop owner" in bad.json()["reply_text"]
+
+    # 2. Incomplete ADD creates awaiting_info draft (never infers expiry)
+    draft_resp = await client.post(
+        "/v1/inbound/whatsapp/action",
+        headers=BRIDGE_HEADERS,
+        json={
+            "message_id": "wa-add-1",
+            "sender_phone": SHARMA_OWNER,
+            "text": "ADD 10 Maggi 70g MRP 14 cost 11 batch WA-B1",
+        },
+    )
+    assert draft_resp.status_code == 200
+    draft_body = draft_resp.json()
+    assert draft_body["action"] == "draft"
+    assert draft_body["status"] == "awaiting_info"
+    code = draft_body["short_code"]
+    assert code
+
+    # 3. Duplicate message_id delivery is strictly idempotent
+    dup_resp = await client.post(
+        "/v1/inbound/whatsapp/action",
+        headers=BRIDGE_HEADERS,
+        json={
+            "message_id": "wa-add-1",
+            "sender_phone": SHARMA_OWNER,
+            "text": "ADD 10 Maggi 70g MRP 14 cost 11 batch WA-B1",
+        },
+    )
+    assert dup_resp.status_code == 200
+    assert dup_resp.json()["duplicate"] is True
+
+    # 4. CONFIRM blocked while expiry is missing
+    blocked = await client.post(
+        "/v1/inbound/whatsapp/action",
+        headers=BRIDGE_HEADERS,
+        json={"message_id": "wa-cnf-block", "sender_phone": SHARMA_OWNER, "text": f"CONFIRM {code}"},
+    )
+    assert blocked.status_code == 200
+    assert blocked.json()["action"] == "rejected"
+    assert blocked.json()["status"] == "awaiting_info"
+
+    # 5. EDIT fills expiry -> draft becomes edited (still zero stock)
+    edited = await client.post(
+        "/v1/inbound/whatsapp/action",
+        headers=BRIDGE_HEADERS,
+        json={"message_id": "wa-edit-1", "sender_phone": SHARMA_OWNER, "text": f"EDIT {code} 1 exp 2027-06-30"},
+    )
+    assert edited.status_code == 200
+    assert edited.json()["action"] == "edit"
+    assert edited.json()["status"] == "edited"
+
+    # 6. History API scoped to owning shop; another shop cannot see it
+    sharma_hdr = await login(SHARMA_OWNER)
+    bansal_hdr = await login(BANSAL_OWNER)
+
+    hist = await client.get(f"/v1/shops/{SHARMA}/whatsapp-history", headers=sharma_hdr)
+    assert hist.status_code == 200
+    items = hist.json()
+    assert len(items) == 1
+    assert items[0]["short_code"] == code
+    assert items[0]["status"] == "edited"
+
+    cross = await client.get(f"/v1/shops/{SHARMA}/whatsapp-history", headers=bansal_hdr)
+    assert cross.status_code in (403, 404)
+    bansal_hist = await client.get(f"/v1/shops/{BANSAL}/whatsapp-history", headers=bansal_hdr)
+    assert bansal_hist.status_code == 200
+    assert bansal_hist.json() == []
+
+    # 7. CANCEL marks cancelled with zero stock added
+    cancelled = await client.post(
+        "/v1/inbound/whatsapp/action",
+        headers=BRIDGE_HEADERS,
+        json={"message_id": "wa-can-1", "sender_phone": SHARMA_OWNER, "text": f"CANCEL {code}"},
+    )
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
