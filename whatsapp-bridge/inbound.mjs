@@ -62,10 +62,17 @@ export function createDedupeCache(maxSize = 500) {
   };
 }
 
+const WRITE_CMD_RE = /^\s*(?:add(?:\s+stock)?\b|stock\s+add\b|receive\b|restock\b|inward\b|confirm\b|yes\b|haan\b|ha\b|ok\b|edit\b|cancel\b|no\b|nahi\b|nahin\b|stop\b|reject\b|history\b|log\b|activity\b|recent\b)/i;
+
+/** True when an inbound text message should go to the autonomous write endpoint instead of help. */
+export function isWriteCommand(text) {
+  return typeof text === "string" && WRITE_CMD_RE.test(text.trim());
+}
+
 export function shouldHandleText(msg, allowed, nowMs = Date.now()) {
   const checked = shouldHandleInbound(msg, allowed, nowMs);
   if (checked.reason !== "not_image") return { ok: false };
   const text = msg.message?.conversation ?? msg.message?.extendedTextMessage?.text;
-  if (typeof text !== "string" || !text.trim() || text.length > 500) return { ok: false };
+  if (typeof text !== "string" || !text.trim() || text.length > 1000) return { ok: false };
   return { ok: true, id: msg.key.id, sender: senderPhoneFromKey(msg.key), text: text.trim(), replyJid: msg.key.remoteJid };
 }

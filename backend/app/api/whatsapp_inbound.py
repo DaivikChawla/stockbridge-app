@@ -227,6 +227,25 @@ async def inbound_whatsapp_bill(
 
     dup = await _is_duplicate_invoice(session, distributor_id, shop_id, draft.invoice_ref)
     reply = format_bill_reply(draft, duplicate_invoice=dup)
+    if get_settings().whatsapp_write_enabled and draft.rows:
+        from app.api.whatsapp_write import owner_target, save_bill_photo_draft
+
+        verified = await owner_target(session, body.sender_phone)
+        if verified is not None and verified[1] == shop_id:
+            saved = await save_bill_photo_draft(session, distributor_id, shop_id, body.message_id, draft, cat)
+            if saved is not None:
+                if saved.missing_fields:
+                    reply = (
+                        f"{reply}\n\n"
+                        f"Draft code: {saved.short_code}\n"
+                        f"Fill missing fields in WhatsApp: EDIT {saved.short_code} <row> qty|mrp|cost|batch|exp <value>"
+                    )[:1500]
+                else:
+                    reply = (
+                        f"{reply}\n\n"
+                        f"Draft code: {saved.short_code}\n"
+                        f"Reply CONFIRM {saved.short_code} to add stock now, or CANCEL {saved.short_code}."
+                    )[:1500]
     log.info("whatsapp.inbound_bill shop=%s ocr=ok items=%d dup=%s", shop_id, len(draft.rows), dup)
     return InboundBillOut(
         duplicate=False,

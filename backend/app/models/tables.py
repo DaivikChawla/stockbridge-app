@@ -224,6 +224,40 @@ class StockReceipt(Tenant, Stamped, table=True):
     purchase_cost_paise: int
 
 
+class WhatsappActivity(Tenant, table=True):
+    """Shop-scoped log of WhatsApp stock-intake drafts, edits, confirmations, and cancellations (p90)."""
+
+    __tablename__ = "whatsapp_activity"
+    __table_args__ = (
+        sa.UniqueConstraint("shop_id", "message_id", name="uq_whatsapp_activity_shop_message"),
+        sa.UniqueConstraint("shop_id", "short_code", name="uq_whatsapp_activity_shop_code"),
+        tfk(["distributor_id", "shop_id"], "shop"),
+        sa.Index("ix_whatsapp_activity_shop_created", "shop_id", "created_at"),
+        sa.CheckConstraint(
+            "source IN ('text', 'bill_photo', 'command', 'help')",
+            name="source_valid",
+        ),
+        sa.CheckConstraint(
+            "status IN ('draft', 'awaiting_info', 'confirmed', 'edited', 'cancelled', 'failed')",
+            name="status_valid",
+        ),
+    )
+    id: uuid.UUID = Field(default_factory=new_id, primary_key=True)
+    shop_id: uuid.UUID = Field(index=True)
+    short_code: str = Field(max_length=16)
+    message_id: str = Field(max_length=128)
+    source: str = Field(max_length=24)
+    status: str = Field(max_length=24)
+    summary: str = Field(max_length=240)
+    invoice_ref: str | None = Field(default=None, max_length=80)
+    rows_json: list[dict[str, Any]] = Field(default_factory=list, **jsonb(server_default="[]"))
+    missing_fields: list[str] = Field(default_factory=list, **jsonb(server_default="[]"))
+    receipt_ids: list[str] = Field(default_factory=list, **jsonb(server_default="[]"))
+    error_code: str | None = Field(default=None, max_length=64)
+    created_at: datetime = Field(default_factory=utcnow, **tz(now=True))
+    updated_at: datetime = Field(default_factory=utcnow, **tz(now=True))
+
+
 class StockCount(Tenant, Stamped, table=True):
     __tablename__ = "stock_count"
     __table_args__ = (
@@ -790,5 +824,5 @@ class DeviceToken(Tenant, table=True):
 TENANT_MODELS: list[type[SQLModel]] = [
     Route, AppUser, Shop, UserScope, Consent, CatalogueItem, Batch, Lot, StockCount, Sale, SaleLine,
     SaleEdit, PaymentEvent, CounterSession, CounterLine, KhataEntry, ReorderSuggestion, AgentCycle, Proposal, Move, Request, Answer, Document,
-    RoutePlan, Stop, Delivery, ShopMemory, AuditEvent, Event, IdempotencyRecord, DeviceToken,
+    RoutePlan, Stop, Delivery, ShopMemory, AuditEvent, Event, IdempotencyRecord, DeviceToken, WhatsappActivity,
 ]

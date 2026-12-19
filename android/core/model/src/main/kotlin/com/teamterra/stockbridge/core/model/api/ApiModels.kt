@@ -2147,3 +2147,54 @@ data class WhatIfReceiver(
     @SerialName("name") val name: String,
     @SerialName("qty") val qty: Int,
 )
+
+@Serializable
+data class WhatsappActionIn(
+    @SerialName("message_id") val messageId: String,
+    @SerialName("sender_phone") val senderPhone: String,
+    @SerialName("text") val text: String,
+)
+
+@Serializable
+data class WhatsappActionOut(
+    @SerialName("duplicate") val duplicate: Boolean = false,
+    @SerialName("action") val action: String = "ignored",
+    @SerialName("short_code") val shortCode: String? = null,
+    @SerialName("status") val status: String? = null,
+    @SerialName("receipt_ids") val receiptIds: List<String>? = null,
+    @SerialName("reply_text") val replyText: String = "",
+)
+
+@Serializable
+data class WhatsappActivityOut(
+    @SerialName("id") val id: String,
+    @SerialName("shop_id") val shopId: String,
+    @SerialName("short_code") val shortCode: String,
+    @SerialName("source") val source: String,
+    @SerialName("status") val status: String,
+    @SerialName("summary") val summary: String,
+    @SerialName("invoice_ref") val invoiceRef: String? = null,
+    @SerialName("rows") val rows: List<WhatsappActivityRowOut>? = null,
+    @SerialName("missing_fields") val missingFields: List<String>? = null,
+    @SerialName("receipt_ids") val receiptIds: List<String>? = null,
+    @SerialName("error_code") val errorCode: String? = null,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("updated_at") val updatedAt: String,
+)
+
+@Serializable
+data class WhatsappActivityRowOut(
+    @SerialName("item_id") val itemId: String? = null,
+    @SerialName("label") val label: String = "",
+    @SerialName("qty") val qty: Int? = null,
+    @SerialName("mrp_paise") val mrpPaise: Int? = null,
+    @SerialName("purchase_cost_paise") val purchaseCostPaise: Int? = null,
+    @SerialName("batch_code") val batchCode: String? = null,
+    @SerialName("expiry_on") val expiryOn: String? = null,
+    @SerialName("expiry_hint") val expiryHint: String? = null,
+    @SerialName("missing_fields") val missingFields: List<String>? = null,
+    @SerialName("receipt_id") val receiptId: String? = null,
+    @SerialName("lot_id") val lotId: String? = null,
+    @SerialName("before_qty") val beforeQty: Int? = null,
+    @SerialName("after_qty") val afterQty: Int? = null,
+)

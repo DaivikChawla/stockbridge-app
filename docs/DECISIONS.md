@@ -862,3 +862,13 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 **Decision.** Accept allow-listed direct text messages through the existing authenticated bridge. General help uses the configured provider with a fixed help response if unavailable. Stock queries resolve the sender to an active shop-owner account and its current single shop scope, then read lots only for that shop and distributor. No demo-shop fallback is used. No stock changes are made.
 
 **Consequences.** A WhatsApp number must match an active owner account with exactly one shop scope. Multi-shop owners need an explicit selection flow before they can use stock lookup. Live use requires configuring the bridge and API settings and checking the linked device.
+
+## ADR p90: Opt-in autonomous WhatsApp stock writes and history log (20 Dec 2026)
+
+**Status.** Proposed. Gated behind `WHATSAPP_WRITE_ENABLED=false` (API) and `WRITE_ENABLED=false` (bridge), both default off.
+
+**Context.** The WhatsApp channel could draft bill photos and answer help/stock lookups, but shop owners still had to open the app to confirm additions and lacked a unified log of WhatsApp actions.
+
+**Decision.** Add a tenant-scoped, RLS-protected `whatsapp_activity` table (migration `0016`) keyed uniquely by `(shop_id, message_id)` and `(shop_id, short_code)`. `POST /v1/inbound/whatsapp/action` supports `ADD` (reusing `parse_stock_voice`, zero stock written), `EDIT`, `CONFIRM`/`YES` (reusing `receive_row` atomically after requiring all fields including explicit expiry), `CANCEL`/`NO`, and `HISTORY` strictly for verified single-shop `shop_owner` accounts with no demo fallback. `GET /v1/shops/{shop_id}/whatsapp-history` exposes the shop-scoped timeline (keeping purchase costs private to the owner). Tighten `whatsapp_help.py` stock-lookup matching so how-to questions stay on the help assistant.
+
+**Consequences.** Sunday's frozen demo stays unaffected while flags remain off. Enabling writes in production requires applying migration `0016`, binding real owner phones to single-shop `app_user` accounts, and toggling both flags. The Shop app history screen can consume the new endpoints in a follow-up PR.
