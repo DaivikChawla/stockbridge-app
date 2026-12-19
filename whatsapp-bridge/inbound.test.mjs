@@ -64,6 +64,10 @@ test("isWriteCommand routes action commands away from help", async () => {
   const { isWriteCommand } = await import("./inbound.mjs");
   assert.equal(isWriteCommand("ADD 20 Maggi 70g MRP 14 cost 11 batch B1 exp 2027-06-30"), true);
   assert.equal(isWriteCommand("CONFIRM WA123ABC"), true);
+  assert.equal(isWriteCommand("CONFIRN"), true);
+  assert.equal(isWriteCommand("cnfrm WA123ABC"), true);
+  assert.equal(isWriteCommand("confirm karo"), true);
+  assert.equal(isWriteCommand("cancle WA123ABC"), true);
   assert.equal(isWriteCommand("yes"), true);
   assert.equal(isWriteCommand("EDIT WA123ABC 1 qty 18"), true);
   assert.equal(isWriteCommand("CANCEL WA123ABC"), true);
