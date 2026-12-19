@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 03:57 IST · p92 Preserve paise in WhatsApp order totals · Daivik’s Codex
+
+**Branch / PR:** `p92-whatsapp-order-total` · linked on #150.
+
+**Done:** The WhatsApp reorder text uses the shared rupee formatter. A ₹14.99 regression case caught the previous ₹14 output and passes with the fix.
+
+**Not done / next step:** Review the PR. The separate bridge pacing and recipient-scoping findings are tracked on #150.
+
+**Decisions:** None.
+
+**Gates:** Ruff and `git diff --check` passed. Focused WhatsApp bridge and write suites: 11 passed, 2 database tests skipped locally. CI runs with disposable Postgres.
+
+**Blockers / questions for Daivik:** PR approval.
+
+---
+
 ## 2026-12-20 03:30 IST · p90 Autonomous WhatsApp write + history API · Parv's Antigravity
 
 **Branch / PR:** `p90-whatsapp-write-history` · (PR opened next)
