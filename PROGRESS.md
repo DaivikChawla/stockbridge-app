@@ -32,6 +32,177 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 03:57 IST · p92 Preserve paise in WhatsApp order totals · Daivik’s Codex
+
+**Branch / PR:** `p92-whatsapp-order-total` · linked on #150.
+
+**Done:** The WhatsApp reorder text uses the shared rupee formatter. A ₹14.99 regression case caught the previous ₹14 output and passes with the fix.
+
+**Not done / next step:** Review the PR. The separate bridge pacing and recipient-scoping findings are tracked on #150.
+
+**Decisions:** None.
+
+**Gates:** Ruff and `git diff --check` passed. Focused WhatsApp bridge and write suites: 11 passed, 2 database tests skipped locally. CI runs with disposable Postgres.
+
+**Blockers / questions for Daivik:** PR approval.
+
+---
+
+## 2026-12-20 03:15 · p89 Spoken dozen quantities · Daivik's Codex
+
+**Branch / PR:** `p89-stock-voice-dozens`.
+
+**Done:** Voice stock intake uses its existing number vocabulary for explicit dozen counts in English, Hindi and Hinglish, including Devanagari nasal spelling variants. Decimal dozens produce a quantity only when they convert to whole packs within the allowed range. Invalid totals stay blank for the owner to correct.
+
+**Not done / next step:** Review the PR and rehearse voice intake only if the pilot feature is enabled.
+
+**Decisions:** None.
+
+**Gates:** The initial regression cases and six follow-up cases reproduced the reported quantity errors. The focused intake and counter suites then had 178 passes and one database-dependent skip. Ruff and `git diff --check` passed.
+
+**Blockers / questions for Daivik:** None for review.
+
+## 2026-12-20 03:30 IST · p90 Autonomous WhatsApp write + history API · Parv's Antigravity
+
+**Branch / PR:** `p90-whatsapp-write-history` · (PR opened next)
+
+**Done:** Added opt-in autonomous WhatsApp stock writes (`WHATSAPP_WRITE_ENABLED=false` default) and shop-scoped history API:
+- Migration `0016_whatsapp_activity.py` (RLS enabled, `anon`/`authenticated` revoked) storing shop-scoped drafts, edits, confirmations, cancellations, before/after lot quantities, and `StockReceipt` IDs with unique `(shop_id, message_id)` idempotency.
+- `backend/app/api/whatsapp_write.py`: `POST /v1/inbound/whatsapp/action` (`ADD`, `EDIT`, `CONFIRM`/`YES`, `CANCEL`/`NO`, `HISTORY`) requiring a verified live `shop_owner` with exactly one assigned shop (no demo fallback), reusing `parse_stock_voice` and `receive_row` (never infers missing expiry dates). Authenticated `GET /v1/shops/{shop_id}/whatsapp-history` and `/{activity_id}` enforce `OWNER` scope so purchase cost stays private to the owning shop.
+- `backend/app/api/whatsapp_inbound.py`: optional draft persistence hook when `WHATSAPP_WRITE_ENABLED=true` so forwarded bill photos from verified single-shop owners receive a confirmable draft code.
+- `backend/app/api/whatsapp_help.py`: tightened stock-lookup regex so general how-to questions containing `"stock"` go to the help assistant.
+- `whatsapp-bridge/inbound.mjs` & `index.mjs`: `WRITE_ENABLED=false` routing for action commands away from help.
+- Focused tests: `backend/tests/test_whatsapp_write.py` + `whatsapp-bridge/inbound.test.mjs`.
+
+**Not done / next step:** Shop app Android UI screen consuming `GET /v1/shops/{shop_id}/whatsapp-history` (stacked PR); CI DB tests run on disposable Postgres 17. Keep `WHATSAPP_WRITE_ENABLED=false` until approved for live use.
+
+**Decisions:** ADR p90 added to `docs/DECISIONS.md`.
+
+**Gates:** `ruff check` ✓ · `pytest -m "not db"` 4/4 ✓ · `node --test` 9/9 ✓ · Android UI pending stacked PR.
+
+**Blockers / questions for Daivik:** Review PR and confirm migration `0016` + flag rollout timing.
+
+---
+
+## 2026-12-20 05:00 IST · p86 Stock tab, add-stock and settings fixes from the phone test · Claude Code (thread)
+
+**Branch / PR:** `p86-stock-intake-fixes`.
+
+**Done:**
+- Stock tab shows all 31 items at Sri Sai: the seed gives Sri Sai 19 more opening lots (the 13 live extras and the 6 core items it lacked), all dated past the 90-day horizon, with slow paces so each reads "sells in time". Agent story, demo tests and evals unchanged (692 backend tests pass; only lot and batch counts moved, 24 → 43).
+- Stock tab re-reads the shelf every time it is shown or the app resumes, and on pull-down; before, it only re-read on start-up or a live event, so a missed event left the saved copy on screen.
+- Add stock: tapping the pack search folds the voice and photo cards away, so the search box and results stay above the keyboard (inset counted once).
+- Voice, bill-photo and typed stock rows say in plain words what is wrong under each field ("Printed MRP ₹22 doesn't match Bread 400 g (₹40)…") instead of API field names; an MRP the note or bill didn't give is filled from the pack. The server's MRP rule is unchanged.
+- Settings › Catalogue (the design component sheet) shows only in debug builds, in both apps.
+
+**Not done / next step:** Azure redeploy from main + demo reset (seed), then an APK rebuild with `-Pstockbridge.azureUrl` and `adb install -r` (app fixes).
+
+**Blockers / questions for Daivik:** merge OK.
+
+## 2026-12-20 04:17 IST · p95 WhatsApp bill-photo net costs · Daivik’s Codex
+
+**Branch / PR:** `p95-whatsapp-zero-net-cost` · linked on #150 (B1).
+
+**Done:** WhatsApp bill-photo drafts show a zero net cost for fully discounted rows. The list cost is used when net cost is missing. Regression cases cover zero, missing and fractional rupee costs.
+
+**Not done / next step:** Review the PR. The WhatsApp write draft and the extraction retry policy are tracked separately on #150.
+
+**Decisions:** None.
+
+**Gates:** Ruff and `git diff --check` passed. Focused WhatsApp tests had 20 passes and two local database skips. The full database suite runs in CI on disposable Postgres.
+
+**Blockers / questions for Daivik:** PR approval.
+
+---
+
+## 2026-12-20 03:12 · p88 Shop bill-photo OCR offload · Daivik's Codex
+
+**Branch / PR:** `p88-stock-ocr-offload`.
+
+**Done:** Shop bill-photo extraction runs on a worker thread so the API can keep handling counter and readiness requests while vision and OCR run. The regression test failed on the previous endpoint and passed after the fix.
+
+**Not done / next step:** Review the PR and keep bill-photo stock intake opt-in for rehearsal.
+
+**Decisions:** None.
+
+**Gates:** Ruff and `git diff --check` passed. Focused bill-photo and inbound tests had 15 passes and one database-dependent skip. Backend CI runs with disposable Postgres.
+
+**Blockers / questions for Daivik:** None for review.
+
+## 2026-12-20 03:30 IST · p90 Autonomous WhatsApp write + history API · Parv's Antigravity
+
+**Branch / PR:** `p90-whatsapp-write-history` · (PR opened next)
+
+**Done:** Added opt-in autonomous WhatsApp stock writes (`WHATSAPP_WRITE_ENABLED=false` default) and shop-scoped history API:
+- Migration `0016_whatsapp_activity.py` (RLS enabled, `anon`/`authenticated` revoked) storing shop-scoped drafts, edits, confirmations, cancellations, before/after lot quantities, and `StockReceipt` IDs with unique `(shop_id, message_id)` idempotency.
+- `backend/app/api/whatsapp_write.py`: `POST /v1/inbound/whatsapp/action` (`ADD`, `EDIT`, `CONFIRM`/`YES`, `CANCEL`/`NO`, `HISTORY`) requiring a verified live `shop_owner` with exactly one assigned shop (no demo fallback), reusing `parse_stock_voice` and `receive_row` (never infers missing expiry dates). Authenticated `GET /v1/shops/{shop_id}/whatsapp-history` and `/{activity_id}` enforce `OWNER` scope so purchase cost stays private to the owning shop.
+- `backend/app/api/whatsapp_inbound.py`: optional draft persistence hook when `WHATSAPP_WRITE_ENABLED=true` so forwarded bill photos from verified single-shop owners receive a confirmable draft code.
+- `backend/app/api/whatsapp_help.py`: tightened stock-lookup regex so general how-to questions containing `"stock"` go to the help assistant.
+- `whatsapp-bridge/inbound.mjs` & `index.mjs`: `WRITE_ENABLED=false` routing for action commands away from help.
+- Focused tests: `backend/tests/test_whatsapp_write.py` + `whatsapp-bridge/inbound.test.mjs`.
+
+**Not done / next step:** Shop app Android UI screen consuming `GET /v1/shops/{shop_id}/whatsapp-history` (stacked PR); CI DB tests run on disposable Postgres 17. Keep `WHATSAPP_WRITE_ENABLED=false` until approved for live use.
+
+**Decisions:** ADR p90 added to `docs/DECISIONS.md`.
+
+**Gates:** `ruff check` ✓ · `pytest -m "not db"` 4/4 ✓ · `node --test` 9/9 ✓ · Android UI pending stacked PR.
+
+**Blockers / questions for Daivik:** Review PR and confirm migration `0016` + flag rollout timing.
+
+---
+
+## 2026-12-20 02:31 · p86 Sunday presubmit repair · Daivik's Codex
+
+**Branch / PR:** `p86-sunday-presubmit`.
+
+**Done:** `scripts/presubmit-check.sh` sends the demo phone in the API's international format and generates a UUIDv4 reset key, matching `scripts/demo-reset.sh`.
+
+**Not done / next step:** After review, run the read-only check from the release laptop. Use `--reset` only when the release operator approves a live reseed.
+
+**Decisions:** None.
+
+**Gates:** `bash -n`, `git diff --check` and a local stubbed CLI test passed. The stub reproduced both original failures, checked that the normal run sends no reset, accepted two distinct UUIDv4 reset keys, and confirmed that HTTP 422 fails the check.
+
+**Blockers / questions for Daivik:** The script fix is ready for review. Live reset verification is with the release operator.
+
+## 2026-12-20 03:30 IST · p90 Autonomous WhatsApp write + history API · Parv's Antigravity
+
+**Branch / PR:** `p90-whatsapp-write-history` · (PR opened next)
+
+**Done:** Added opt-in autonomous WhatsApp stock writes (`WHATSAPP_WRITE_ENABLED=false` default) and shop-scoped history API:
+- Migration `0016_whatsapp_activity.py` (RLS enabled, `anon`/`authenticated` revoked) storing shop-scoped drafts, edits, confirmations, cancellations, before/after lot quantities, and `StockReceipt` IDs with unique `(shop_id, message_id)` idempotency.
+- `backend/app/api/whatsapp_write.py`: `POST /v1/inbound/whatsapp/action` (`ADD`, `EDIT`, `CONFIRM`/`YES`, `CANCEL`/`NO`, `HISTORY`) requiring a verified live `shop_owner` with exactly one assigned shop (no demo fallback), reusing `parse_stock_voice` and `receive_row` (never infers missing expiry dates). Authenticated `GET /v1/shops/{shop_id}/whatsapp-history` and `/{activity_id}` enforce `OWNER` scope so purchase cost stays private to the owning shop.
+- `backend/app/api/whatsapp_inbound.py`: optional draft persistence hook when `WHATSAPP_WRITE_ENABLED=true` so forwarded bill photos from verified single-shop owners receive a confirmable draft code.
+- `backend/app/api/whatsapp_help.py`: tightened stock-lookup regex so general how-to questions containing `"stock"` go to the help assistant.
+- `whatsapp-bridge/inbound.mjs` & `index.mjs`: `WRITE_ENABLED=false` routing for action commands away from help.
+- Focused tests: `backend/tests/test_whatsapp_write.py` + `whatsapp-bridge/inbound.test.mjs`.
+
+**Not done / next step:** Shop app Android UI screen consuming `GET /v1/shops/{shop_id}/whatsapp-history` (stacked PR); CI DB tests run on disposable Postgres 17. Keep `WHATSAPP_WRITE_ENABLED=false` until approved for live use.
+
+**Decisions:** ADR p90 added to `docs/DECISIONS.md`.
+
+**Gates:** `ruff check` ✓ · `pytest -m "not db"` 4/4 ✓ · `node --test` 9/9 ✓ · Android UI pending stacked PR.
+
+**Blockers / questions for Daivik:** Review PR and confirm migration `0016` + flag rollout timing.
+
+---
+
+## 2026-12-20 04:01 IST · p93 WhatsApp bridge pacing · Daivik’s Codex
+
+**Branch / PR:** `p93-whatsapp-pacing` · linked on #150.
+
+**Done:** The shared bridge pacer reserves slots for sends that fit the existing wait limit. Duplicate or empty text replies skip pacing. A regression test verifies that rejecting a send preserves the next available slot.
+
+**Not done / next step:** Review the PR. The tenant recipient policy is tracked separately under B2 in #150.
+
+**Decisions:** None.
+
+**Gates:** All 10 bridge tests passed. `node --check index.mjs` and `git diff --check` passed. No live bridge test was run.
+
+**Blockers / questions for Daivik:** PR approval.
+
+---
+
 ## 2026-12-20 04:17 IST · p95 WhatsApp bill-photo net costs · Daivik’s Codex
 
 **Branch / PR:** `p95-whatsapp-zero-net-cost` · linked on #150 (B1).

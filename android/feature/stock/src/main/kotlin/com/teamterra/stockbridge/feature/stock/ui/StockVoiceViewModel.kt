@@ -195,13 +195,7 @@ class StockVoiceViewModel @Inject constructor(
                 }
 
                 is ApiResult.Failure -> {
-                    val err = when ((res.error as? ApiError.Http)?.code) {
-                        "intake_pack_unavailable", "intake_mrp_mismatch" -> IntakeError.Pack
-                        "intake_expiry_mismatch" -> IntakeError.ExpiryMismatch
-                        "intake_expired" -> IntakeError.Expired
-                        else -> IntakeError.Retry
-                    }
-                    setRowResult(rowId, null, err)
+                    setRowResult(rowId, null, intakeErrorFor(res.error))
                 }
             }
         }

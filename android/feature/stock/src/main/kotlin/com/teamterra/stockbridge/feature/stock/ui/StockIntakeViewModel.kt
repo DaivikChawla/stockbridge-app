@@ -33,8 +33,6 @@ import kotlinx.coroutines.withContext
 
 private const val WORKBOOK_LIMIT = 512 * 1024
 private const val MAX_QTY = 100_000
-private const val MAX_MONEY_PAISE = 2_000_000_000
-private val decimalMoney = Regex("[0-9]+(?:\\.[0-9]{1,2})?")
 
 internal data class IntakeDraft(
     val pack: CatalogueItemOut? = null,
@@ -44,6 +42,16 @@ internal data class IntakeDraft(
     val batch: String = "",
     val expiry: String = ""
 ) {
+    /** Every field that keeps this draft from a valid request, in screen order (empty when [request] is non-null). */
+    fun issues(): List<IntakeIssue> = listOfNotNull(
+        IntakeIssue.Pack.takeIf { pack == null },
+        IntakeIssue.Qty.takeIf { qty.trim().toIntOrNull()?.takeIf { it in 1..MAX_QTY } == null },
+        mrpIssue(mrp, pack),
+        IntakeIssue.Cost.takeIf { moneyPaise(cost) == null },
+        batchIssue(batch),
+        expiryIssue(expiry)
+    )
+
     fun request(): StockIntakeIn? {
         val product = pack ?: return null
         val quantity = qty.trim().toIntOrNull()?.takeIf { it in 1..MAX_QTY } ?: return null
@@ -59,15 +67,26 @@ internal data class IntakeDraft(
         return StockIntakeIn(product.id, batchCode, expiryDate.toString(), quantity, printedMrp, purchaseCost)
     }
 
-    private fun asPaise(text: String): Int? {
-        val amount = text.trim().replace(',', '.')
-        if (amount.length > 12 || !decimalMoney.matches(amount)) return null
-        return amount.toBigDecimal().movePointRight(2).toLong()
-            .takeIf { it in 0..MAX_MONEY_PAISE.toLong() }?.toInt()
-    }
+    private fun asPaise(text: String): Int? = moneyPaise(text)
 }
 
 internal enum class IntakeError { Fields, Expired, ExpiryMismatch, Pack, Retry, Workbook }
+
+/**
+ * What a failed send means for the row. Only an answer that may not have reached the server (no network, a timeout, a
+ * 5xx, a conflict still in flight) is [IntakeError.Retry], which keeps the same key and locks the row so a resend
+ * can't add the stock twice. Any other refusal (401, 403, 404, 422) added nothing, so the owner can edit and go back.
+ */
+internal fun intakeErrorFor(error: ApiError): IntakeError {
+    if (error is ApiError.Unauthorized) return IntakeError.Fields
+    val http = error as? ApiError.Http ?: return IntakeError.Retry
+    return when (http.code) {
+        "intake_pack_unavailable", "intake_mrp_mismatch" -> IntakeError.Pack
+        "intake_expiry_mismatch" -> IntakeError.ExpiryMismatch
+        "intake_expired" -> IntakeError.Expired
+        else -> if (http.status in 400..499 && http.status !in setOf(408, 409, 429)) IntakeError.Fields else IntakeError.Retry
+    }
+}
 
 internal data class IntakeUi(
     val loading: Boolean = true,
@@ -272,12 +291,7 @@ class StockIntakeViewModel @Inject constructor(
                 }
 
                 is ApiResult.Failure -> {
-                    val error = when ((result.error as? ApiError.Http)?.code) {
-                        "intake_pack_unavailable", "intake_mrp_mismatch" -> IntakeError.Pack
-                        "intake_expiry_mismatch" -> IntakeError.ExpiryMismatch
-                        "intake_expired" -> IntakeError.Expired
-                        else -> IntakeError.Retry
-                    }
+                    val error = intakeErrorFor(result.error)
                     val failedRow = (result.error as? ApiError.Http)?.problem?.detail?.toIntOrNull()
                     if (error != IntakeError.Retry && draft == null) key = null
                     state.value = state.value.copy(sending = false, error = error, failedRow = failedRow)

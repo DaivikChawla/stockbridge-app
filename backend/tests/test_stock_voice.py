@@ -64,6 +64,18 @@ def test_hindi_devanagari_phrase_and_mixed_multi_item_note():
     assert {"mrp_paise", "purchase_cost_paise", "batch_code", "expiry_on"}.issubset(set(salt.missing_fields))
 
 
+@pytest.mark.parametrize(("phrase", "qty"), [
+    ("five dozen Lays", 60), ("paanch darjan Lays", 60), ("छह दर्जन Lays", 72),
+    ("पाँच दर्जन Lays", 60), ("1.5 dozen Lays", 18), ("2.5 dozen Lays", 30),
+    (".5 dozen Lays", 6), ("1.2 dozen Lays", None), ("-1 dozen Lays", None),
+    ("dozen Lays", 12), ("8333 dozen Lays", 99_996), ("10000 dozen Lays", None),
+])
+def test_dozen_multiplier_uses_the_existing_number_vocabulary(phrase, qty):
+    row, = parse_stock_voice(phrase, CAT)
+    assert row.item_id == "lays_10" and row.unit_kind == "packs" and row.qty == qty
+    assert ("qty" in row.missing_fields) == (qty is None)
+
+
 def test_cases_ask_for_units_per_case_unless_spoken():
     missing = parse_stock_voice("2 cases Lays mrp 10 cost 8 batch C1 expiry 2027-04-01", CAT)
     assert len(missing) == 1

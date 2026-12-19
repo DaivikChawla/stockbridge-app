@@ -72,6 +72,11 @@ def test_order_text_lists_the_packs_and_total():
                     "Total ₹360. Sent from Stockbridge.")
 
 
+def test_order_text_keeps_paise_in_the_total():
+    text = order_text("Sharma Kirana", date(2026, 12, 21), [{"item_id": "sample", "qty": 1}], 1_499)
+    assert text.endswith("Total ₹14.99. Sent from Stockbridge.")
+
+
 async def test_a_burst_of_asks_leaves_spaced_out_so_the_bridge_never_refuses_one(monkeypatch):
     # Six questions in one agent run: each leaves at least SPACING_S after the last, so none waits past the bridge's
     # 10 s limit or the sender's timeout.
