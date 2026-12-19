@@ -16,6 +16,23 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 10:30 · p67 WhatsApp from a linked phone number · Claude Code (thread)
+
+**Branch / PR:** `p67-whatsapp-bridge`, based on main. Not merged; merging waits for Daivik.
+
+**Done:**
+- `whatsapp-bridge/`: a small Node service (Baileys 7.1.1) that links one phone number by QR, like WhatsApp Web, and sends what the server asks on `POST /send`. Token required; it only writes to numbers on `ALLOW_TO`, one message every 2 s; never logs numbers or text. README has the laptop steps.
+- Server: `BridgeWhatsAppSender` sends the agent's WhatsApp messages through it, after the transaction, as a background task that never raises. Unset or down: simulated as before. `WHATSAPP_ASK_ALL` sends every agent question on WhatsApp too; `WHATSAPP_DEMO_TO` sends owners' messages to one team phone; `WHATSAPP_ORDER_TO` gets a copy of each order a shop sends.
+- Risk, stated in the README: unofficial library, against WhatsApp's terms, the number can be banned. Use a spare SIM.
+
+**Not done / next step:** run the bridge on the laptop, scan the QR with a spare SIM's WhatsApp, open a tunnel, set the env on Azure, redeploy. The day book's "WhatsApp is simulated" note doesn't yet change when the bridge is on.
+
+**Decisions:** none recorded as an ADR; demo switches only.
+
+**Gates:** backend Ruff ✓, pytest on local Postgres 16 (new tests in test_whatsapp_bridge.py and test_messages_api.py) · bridge `npm test` ✓.
+
+**Blockers / questions for Daivik:** a spare SIM; merge the PR.
+
 ## 2026-12-18 21:50 · p64 Same shops, different rules: backtest baselines · Claude Code (thread)
 
 **Branch / PR:** `p64-backtest-baselines`, based on main. Not merged; merging waits for Daivik.
