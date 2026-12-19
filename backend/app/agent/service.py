@@ -174,6 +174,51 @@ async def active_memory(session: AsyncSession, shop_ids: list[uuid.UUID], now: d
         (col(ShopMemory.expires_at).is_(None)) | (col(ShopMemory.expires_at) > now)))).all())
 
 
+async def offered_by_lot(session: AsyncSession, shop_ids: list[uuid.UUID], now: datetime) -> dict[str, int]:
+    """p68: units each lot's owner asked the agent to move ({lot id: qty}), from live "offer" memory rows."""
+    out: dict[str, int] = {}
+    for m in await active_memory(session, shop_ids, now):
+        if m.kind == "offer":
+            for lot_id, qty in (m.value or {}).get("lots", {}).items():
+                out[lot_id] = int(qty)
+    return out
+
+
+def with_offers(twin: RouteTwin, risk: list[dict], offered: dict[str, int]) -> list[dict]:
+    """p68: the owner's own offers join the at-risk list. A lot already at risk offers at least what the owner asked
+    (never more than is free on the shelf); a lot the twin thinks sells in time joins with the owner's units, in the
+    mode its dates give. Lots too close to expiry to move stay out: no move can land in time."""
+    if not offered:
+        return risk
+    by_lot = {r["lot_id"]: r for r in risk}
+    out = list(risk)
+    for lot in twin.lots:
+        want = offered.get(lot.id)
+        if not want or _is_virtual(lot.id) or lot.qty <= 0:
+            continue
+        free = max(0, lot.qty - lot.reserved_qty)
+        units = min(want, free)
+        if units <= 0:
+            continue
+        if lot.id in by_lot:
+            r = by_lot[lot.id]
+            if r.get("mode") == "claim":
+                continue  # too close to expiry to move: the brand claim stands, the offer doesn't grow it
+            if units > r["unsold"]:
+                r.update(unsold=units, value_at_risk=units * twin.items[lot.item_id].unit_cost, owner_offered=True)
+            continue
+        dte = lot.days_to_expiry(twin.today)
+        p = twin.policy
+        if dte - p.lead_days < p.min_sell_days:
+            continue
+        mode = "take_back" if dte >= p.return_window_days else "clearance"
+        out.append({"lot_id": lot.id, "shop_id": lot.shop_id, "item_id": lot.item_id, "batch": lot.batch,
+                    "qty": lot.qty, "unsold": units, "days_to_expiry": dte,
+                    "days_of_cover": None, "value_at_risk": units * twin.items[lot.item_id].unit_cost,
+                    "mode": mode, "owner_offered": True})
+    return sorted(out, key=lambda d: -d["value_at_risk"])
+
+
 async def remember(ctx: Ctx, shop_id: uuid.UUID, kind: str, item_id: str | None, value: dict, note: str,
                    expires_at: datetime | None, source: uuid.UUID | None) -> ShopMemory:
     s = ctx.session
@@ -259,7 +304,7 @@ async def plan_input(session: AsyncSession, route: Route, cycle: AgentCycle, now
     """Everything the planner needs, read from rows: the twin, this cycle's answers and long-term memory."""
     rnd = (await session.exec(select(func.count()).select_from(Proposal).where(Proposal.cycle_id == cycle.id))).one() + 1
     twin = await load_route_twin(session, route)
-    risk = real_risk(twin)
+    risk = with_offers(twin, real_risk(twin), await offered_by_lot(session, [_uuid(s) for s in twin.shops], now))
     reqs = await cycle_requests(session, cycle.id)
     answers = {a.request_id: a for a in (await session.exec(select(Answer).where(
         col(Answer.request_id).in_([r.id for r, _ in reqs] or [uuid.uuid4()])))).all()}

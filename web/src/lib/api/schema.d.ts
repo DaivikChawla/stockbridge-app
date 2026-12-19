@@ -1512,6 +1512,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/shops/{shop_id}/lots/{lot_id}/offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Offer Lot
+         * @description The owner asks the agent to move units of this lot to another shop on the route (p68). Nothing moves now: the
+         *     agent plans it on its next run, other owners still say yes or no, and this owner still confirms the give. The
+         *     offer lasts until the lot expires; 0 withdraws it. Only the shop's owner, and only while the shop shares stock.
+         */
+        post: operations["offer_lot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/shops/{shop_id}/weekly-report": {
         parameters: {
             query?: never;
@@ -1777,6 +1799,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/inbound/whatsapp/help": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Whatsapp Help */
+        post: operations["inbound_whatsapp_help"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/inbound/whatsapp/bill": {
         parameters: {
             query?: never;
@@ -1791,23 +1830,6 @@ export interface paths {
          * @description Extract a draft summary from a forwarded bill photo without writing stock.
          */
         post: operations["inbound_whatsapp_bill"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/inbound/whatsapp/help": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Whatsapp Help */
-        post: operations["inbound_whatsapp_help"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3245,6 +3267,26 @@ export interface components {
          * @enum {string}
          */
         Locale: "en" | "hi";
+        /**
+         * LotOfferIn
+         * @description p68: the owner asks the agent to move units of one lot to another shop on the route. 0 withdraws.
+         */
+        LotOfferIn: {
+            /** Qty */
+            qty: number;
+        };
+        /** LotOfferOut */
+        LotOfferOut: {
+            /**
+             * Lot Id
+             * Format: uuid
+             */
+            lot_id: string;
+            /** Offered Qty */
+            offered_qty: number;
+            /** Note */
+            note: string;
+        };
         /**
          * LotSource
          * @enum {string}
@@ -4688,6 +4730,11 @@ export interface components {
              * @description Units still on the shelf when this lot expires, at this shop's own pace (first expiry first out)
              */
             unsold_at_expiry?: number | null;
+            /**
+             * Offered Qty
+             * @description Units the owner asked the agent to move to another shop (p68); null when none
+             */
+            offered_qty?: number | null;
         };
         /** StockWorkbookRow */
         StockWorkbookRow: {
@@ -10700,6 +10747,86 @@ export interface operations {
             };
         };
     };
+    offer_lot: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                shop_id: string;
+                lot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LotOfferIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotOfferOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_weekly_report: {
         parameters: {
             query?: {
@@ -11623,6 +11750,41 @@ export interface operations {
             };
         };
     };
+    inbound_whatsapp_help: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelpIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     inbound_whatsapp_bill: {
         parameters: {
             query?: never;
@@ -11685,41 +11847,6 @@ export interface operations {
                 content: {
                     "application/problem+json": unknown;
                     "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    inbound_whatsapp_help: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["HelpIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HelpOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

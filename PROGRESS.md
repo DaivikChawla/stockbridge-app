@@ -16,13 +16,25 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 01:30 IST · p85 Azure keep-alive ping · Claude Code (thread)
+
+**Branch / PR:** `p85-azure-keepalive`.
+
+**Done:** `.github/workflows/keepalive.yml` opens `/v1/healthz` every 5 minutes (retries 3 times, fails if no 200) and prints `/v1/readyz` as a warning only. No secrets, read-only permissions. Also runs by hand (workflow_dispatch).
+
+**Not done / next step:** Always On in the App Service settings is still the sure fix (docs/DEPLOY.md sets it on B1); check it is on.
+
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-12-20 · p85 WhatsApp help and shop stock · Parv Dua
 
-**Branch / PR:** `p85-whatsapp-helpbot`.
+**Branch / PR:** `p85-whatsapp-helpbot` · #148.
 
 **Done:** Added opt-in WhatsApp text help with provider fallback and read-only stock lookup for an active owner with exactly one current shop scope. The bridge accepts only allow-listed direct messages and the API requires its bearer token. Generated API clients and added tests.
 
-**Not done / next step:** Review and merge the PR, configure both feature flags and the help model, then test on the linked spare SIM.
+**Not done / next step:** Configure both feature flags and the help model, then test on the linked spare SIM.
 
 **Decisions:** ADR p85 in `docs/DECISIONS.md`.
 
@@ -348,6 +360,45 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 11:30 · p68 Owner offers a batch to other shops · Claude Code (thread)
+
+**Branch / PR:** `p68-owner-offer`, based on main. Not merged; merging waits for Daivik.
+
+**Done:**
+- Shop app, item screen: the owner gets "Offer N to other shops" under each batch with free units, and "Take the offer back" once offered. Helpers don't see it.
+- `POST /v1/shops/{shop_id}/lots/{lot_id}/offer {qty}` (owner only, shop must share stock, 0 withdraws). Stored as shop memory kind `offer` until the lot expires; `offered_qty` on the stock view. The memory list hides offers, so older apps never see a kind they don't know.
+- Agent: `with_offers` adds the owner's units to the at-risk list on its next run (a lot already at risk keeps the larger of the two; never more than is free; not within the claim window). Other owners still say yes or no, and this owner still confirms the give.
+- Migration 0015 (renumbered from 0013 to follow main's 0014) widens the memory kind check. Before it runs, an offer answers 409 `not_available` and everything else works (tested).
+
+**Not done / next step:** run `alembic upgrade head` on Supabase, redeploy Azure, rebuild the shop APK with the original key. Without the APK rebuild the button doesn't exist; without the migration the button says it isn't switched on yet. The demo path is unchanged either way.
+
+**Decisions:** none recorded as an ADR.
+
+**Gates:** backend Ruff ✓, pytest 613 passed on local Postgres 16 (tests/test_owner_offer.py) · API clients regenerated · web typecheck ✓ · Android not built here (no SDK): CI on this PR.
+
+**Blockers / questions for Daivik:** merge the PR.
+
+## 2026-12-19 20:30 · p71 Speaker labels split two customers (Sarvam diarization) · Claude Code (thread)
+
+**Branch / PR:** `p71-speaker-split`, based on main. Not merged; merging waits for Daivik.
+
+**Done:**
+- `SARVAM_DIARIZATION=true` asks Sarvam's realtime socket for speaker labels (`with_diarization`). A final with two voices becomes one `transcript.final` per voice (`-s0`, `-s1`), so the checksum's utterance grouping keeps two customers apart even when they speak without a pause.
+- Off by default; a final without labels is one utterance, as before.
+- Tests: `test_two_voices_in_one_breath_are_two_customers_with_speaker_labels` (on: the first voice's Lay's + Kurkure make Rs 20, one confirm; off: three pairs make Rs 20, no single reading); Sarvam client query and turn grouping.
+
+**Why Sarvam:** it already runs our Hindi/Hinglish streaming and has diarization on the same socket. ElevenLabs' realtime Scribe and AssemblyAI's streaming also label speakers, but each is a new vendor and AssemblyAI's streaming languages didn't show Hindi.
+
+**Not done / next step:** Sarvam's realtime page describes diarized `words` on `transcript.final`, but its connection-parameter table lists `with_diarization` only for batch. If the socket refuses the parameter, the proxy reopens it without (tested); if it ignores it, words come without speakers and nothing changes. Turn it on only after a try with a live key on real counter audio (Sarvam's docs don't say whether speaker ids stay the same across utterances, so we only split within one utterance). Short phrases ("do lays") give a diarizer little to go on.
+
+**Gates:** backend tests ✓ · ruff ✓.
+
+**Blockers / questions for Daivik:** merge OK; whether to turn it on for Sunday (needs a Sarvam key and a test).
+
+---
+
+
+---
 
 ## 2026-12-18 21:50 · p64 Same shops, different rules: backtest baselines · Claude Code (thread)
 

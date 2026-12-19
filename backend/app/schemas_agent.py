@@ -389,6 +389,8 @@ class StockLotOut(BaseModel):
     fate: Fate | None = Field(None, description="Null when the shop has no selling rate yet")
     unsold_at_expiry: int | None = Field(None, description="Units still on the shelf when this lot expires, at "
                                                            "this shop's own pace (first expiry first out)")
+    offered_qty: int | None = Field(None, description="Units the owner asked the agent to move to another shop (p68); "
+                                                      "null when none")
 
 
 class StockItemOut(BaseModel):
@@ -493,3 +495,15 @@ class RecoveryOut(BaseModel):
 
 class RecoveryPage(BaseModel):
     items: list[RecoveryOut]
+
+
+class LotOfferIn(BaseModel):
+    """p68: the owner asks the agent to move units of one lot to another shop on the route. 0 withdraws."""
+    qty: int = Field(ge=0, le=100_000)
+
+
+class LotOfferOut(BaseModel):
+    lot_id: uuid.UUID
+    offered_qty: int
+    note: str
+
