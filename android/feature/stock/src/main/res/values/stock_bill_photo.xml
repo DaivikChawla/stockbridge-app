@@ -20,7 +20,6 @@
     <string name="bill_photo_net_cost">Net cost per pack (private): %1$s</string>
     <string name="bill_photo_pack_date_hint">Batch or expiry missing from the bill. Enter it from the pack or take a pack-date photo.</string>
     <string name="bill_photo_expiry_hint">Read month: %1$s. Enter the exact date (YYYY-MM-DD).</string>
-    <string name="bill_photo_blocked">Complete before confirming: %1$s</string>
     <string name="bill_photo_remove">Remove row</string>
     <string name="bill_photo_err_unavailable">Bill reading isn’t switched on yet. Enter the batch manually below.</string>
     <string name="bill_photo_err_invalid">Use a PNG, JPEG, or WebP photo up to 5 MB.</string>

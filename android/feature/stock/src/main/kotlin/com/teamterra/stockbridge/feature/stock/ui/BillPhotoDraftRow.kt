@@ -10,7 +10,6 @@ import java.util.UUID
 
 private const val MAX_BILL_QTY = 100_000
 private const val MAX_BILL_MONEY_PAISE = 2_000_000_000L
-private val billDecimal = Regex("[0-9]+(?:\\.[0-9]{1,2})?")
 
 /**
  * Editable row extracted from a purchase bill photo (p79).
@@ -55,19 +54,16 @@ internal data class BillPhotoDraftRow(
 
     fun netCostText(): String = netCostPaise()?.let(::paiseText).orEmpty()
 
-    fun blockedFields(duplicateInvoice: Boolean, duplicateReviewed: Boolean): List<String> {
-        val missing = mutableListOf<String>()
-        if (duplicateInvoice && !duplicateReviewed) missing.add("duplicate_review")
-        if (pack == null) missing.add("item_id")
-        val qty = receivedQty.trim().toIntOrNull()?.takeIf { it in 1..MAX_BILL_QTY }
-        if (qty == null) missing.add("received_qty")
-        val mrpPaise = parsePaise(mrp)
-        if (mrpPaise == null || (pack != null && mrpPaise != pack.mrpPaise)) missing.add("mrp_paise")
-        if (netCostPaise() == null) missing.add("purchase_cost_paise")
-        if (batch.trim().isEmpty() || batch.trim().length > 40) missing.add("batch_code")
-        if (runCatching { LocalDate.parse(expiry.trim()) }.isFailure) missing.add("expiry_on")
-        return missing.distinct()
-    }
+    /** What keeps this row from confirmation, one plain problem per field (empty when [toRequest] is non-null). */
+    fun issues(duplicateInvoice: Boolean, duplicateReviewed: Boolean): List<IntakeIssue> = listOfNotNull(
+        IntakeIssue.DuplicateReview.takeIf { duplicateInvoice && !duplicateReviewed },
+        IntakeIssue.Pack.takeIf { pack == null },
+        IntakeIssue.Qty.takeIf { receivedQty.trim().toIntOrNull()?.takeIf { it in 1..MAX_BILL_QTY } == null },
+        mrpIssue(mrp, pack),
+        IntakeIssue.Cost.takeIf { netCostPaise() == null },
+        batchIssue(batch),
+        expiryIssue(expiry)
+    )
 
     fun toRequest(duplicateInvoice: Boolean, duplicateReviewed: Boolean): StockIntakeIn? {
         if (duplicateInvoice && !duplicateReviewed) return null
@@ -90,7 +86,8 @@ internal data class BillPhotoDraftRow(
                 // Ordered quantity is never auto-treated as received until owner confirms what arrived.
                 receivedQty = "",
                 unitKind = if (row.unitKind == "cases") "cases" else "packs",
-                mrp = row.mrpPaise?.let(::paiseText).orEmpty(),
+                // An MRP the bill didn't show is filled from the pack's own MRP, so the owner only checks it.
+                mrp = (row.mrpPaise ?: row.itemId?.let(byId::get)?.mrpPaise)?.let(::paiseText).orEmpty(),
                 grossCost = row.purchaseCostPaise?.let(::paiseText).orEmpty(),
                 discountPct = row.discountPct?.let {
                     BigDecimal.valueOf(it).stripTrailingZeros().toPlainString()
@@ -106,11 +103,6 @@ internal data class BillPhotoDraftRow(
 
         private fun paiseText(paise: Int): String = BigDecimal.valueOf(paise.toLong(), 2).stripTrailingZeros().toPlainString()
 
-        private fun parsePaise(text: String): Int? {
-            val clean = text.trim().replace(',', '.')
-            if (clean.length > 12 || !billDecimal.matches(clean)) return null
-            return clean.toBigDecimal().movePointRight(2).toLong()
-                .takeIf { it in 0..MAX_BILL_MONEY_PAISE }?.toInt()
-        }
+        private fun parsePaise(text: String): Int? = moneyPaise(text)
     }
 }

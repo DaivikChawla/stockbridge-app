@@ -81,3 +81,12 @@ def test_format_bill_reply_marks_draft_only_and_missing_fields():
 def test_format_bill_reply_empty_draft():
     text = W.format_bill_reply(BillPhotoDraft(), duplicate_invoice=False)
     assert "No stock was added" in text
+
+
+@pytest.mark.parametrize(("net_cost_paise", "expected"), [(0, "Rs 0"), (None, "Rs 8"), (725, "Rs 7.25")])
+def test_bill_reply_uses_net_cost_when_present(net_cost_paise, expected):
+    draft = BillPhotoDraft(rows=[BillPhotoRow(
+        line_label="Parle-G 65g", purchase_cost_paise=800, net_cost_paise=net_cost_paise,
+    )])
+    text = W.format_bill_reply(draft, duplicate_invoice=False)
+    assert f"Cost {expected} |" in text

@@ -7,9 +7,11 @@ import android.os.Build
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 
 private const val MAX_SEEN_KEYS = 64
 
@@ -24,22 +26,8 @@ class SharedIntakeStore @Inject constructor() {
 
     private val seenKeys = LinkedHashSet<String>()
 
-    /** Handle an incoming `ACTION_SEND` intent safely; returns true when it was a share intent worth routing. */
-    fun handleShareIntent(context: Context, intent: Intent?): Boolean {
-        if (intent?.action != Intent.ACTION_SEND) return false
-        val uri = intent.streamUri()
-        val mime = intent.type ?: uri?.let(context.contentResolver::getType)
-        val kind = mediaKindFor(mime)
-        if (kind == null) {
-            mutablePending.value = SharedIntakeResult.Rejected(SharedMediaError.UnsupportedType)
-            return true
-        }
-        val bytes = uri?.let { readBounded(context, it, maxBytesFor(kind)) }
-        val validated = when {
-            bytes == null -> SharedIntakeResult.Rejected(SharedMediaError.Unreadable)
-            bytes.size > maxBytesFor(kind) -> SharedIntakeResult.Rejected(SharedMediaError.TooLarge)
-            else -> validateSharedMedia(mime, bytes)
-        }
+    internal suspend fun handleShareIntent(context: Context, intent: Intent) {
+        val validated = withContext(Dispatchers.IO) { readAttachment(context, intent) }
         mutablePending.value = when (validated) {
             is SharedIntakeResult.Accepted -> {
                 val duplicate = synchronized(seenKeys) {
@@ -57,8 +45,15 @@ class SharedIntakeStore @Inject constructor() {
 
             is SharedIntakeResult.Rejected -> validated
         }
-        return true
     }
+
+    private fun readAttachment(context: Context, intent: Intent): SharedIntakeResult = runCatching {
+        val uri = intent.streamUri()
+        val mime = intent.type ?: uri?.let(context.contentResolver::getType)
+        val kind = mediaKindFor(mime) ?: return SharedIntakeResult.Rejected(SharedMediaError.UnsupportedType)
+        val bytes = uri?.let { readBounded(context, it, maxBytesFor(kind)) }
+        validateSharedMedia(mime, bytes)
+    }.getOrElse { SharedIntakeResult.Rejected(SharedMediaError.Unreadable) }
 
     fun dismiss() {
         mutablePending.value = null

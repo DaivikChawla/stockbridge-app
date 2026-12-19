@@ -37,4 +37,13 @@
     <string name="stock_excel_save_row">पंक्ति सहेजें</string>
     <string name="stock_excel_remove_row">पंक्ति हटाएँ</string>
     <string name="stock_excel_confirm">सारा स्टॉक जोड़ने की पुष्टि करें</string>
+    <string name="intake_issue_duplicate">यह बिल शायद पहले जुड़ चुका है। पुष्टि से पहले जाँचें।</string>
+    <string name="intake_issue_pack">पैक चुनें।</string>
+    <string name="intake_issue_units_per_case">एक केस में कितने पैक हैं, लिखें।</string>
+    <string name="intake_issue_qty">कितने पैक आए, लिखें।</string>
+    <string name="intake_issue_mrp_missing">पैक पर छपी MRP लिखें।</string>
+    <string name="intake_issue_mrp_mismatch">छपी MRP %1$s, %2$s %3$s (%4$s) से मेल नहीं खाती। पैक देखें, या सही पैक साइज़ चुनें।</string>
+    <string name="intake_issue_cost">हर पैक की ख़रीद क़ीमत लिखें।</string>
+    <string name="intake_issue_batch">पैक से बैच कोड लिखें (40 अक्षर तक)।</string>
+    <string name="intake_issue_expiry">एक्सपायरी तारीख YYYY-MM-DD में लिखें।</string>
 </resources>

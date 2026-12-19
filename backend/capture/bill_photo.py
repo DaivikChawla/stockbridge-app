@@ -477,6 +477,7 @@ def _invoice_schema_prompt(cat: Catalogue | None) -> str:
             "with their labels copied from the row or table header). Separate fields with |. Use labels Qty, "
             "MRP, Rate, Disc, Batch and Exp only when the photo supplies that label or its equivalent. "
             "Copy digits and dates as printed, e.g. Exp 04/2027. An amount with just Rs or ₹ has no price label. "
+            "Do not confuse handwritten 'Rs' or '₹' after a number with trailing digits such as 85 or 25 (e.g. '25Rs' is NOT qty 2585). "
             "Do not add labels to it or treat it as quantity. Omit unclear fields. Do not infer or calculate values."
         )
     prompt = (
