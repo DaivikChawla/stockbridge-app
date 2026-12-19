@@ -113,7 +113,9 @@ _PER_CASE = re.compile(
     r"\b(\d{1,4})\s*(?:packs?|packets?|pieces?|pcs?|units?|पैक|पीस)?\s*(?:per|/)\s*(?:case|carton|peti|box|पेटी)\b",
     re.IGNORECASE,
 )
-_DOZEN_BEFORE = re.compile(r"\b(\d{1,4}|ek|one|do|two|teen|three|char|four|एक|दो|तीन|चार)\s+(?:dozen|darjan|दर्जन)\b", re.IGNORECASE)
+_DOZEN_NUMBER_WORDS = "|".join(re.escape(word) for word in INVENTORY_NUMBERS
+                               if not word.isdecimal() and word not in {"dozen", "darjan", "दर्जन"})
+_DOZEN_BEFORE = re.compile(rf"\b(\d+|{_DOZEN_NUMBER_WORDS})\s+(?:dozen|darjan|दर्जन)\b", re.IGNORECASE)
 
 
 @dataclass
@@ -266,9 +268,8 @@ def _parse_clause(clause: str, cat: Catalogue) -> VoiceStockRow | None:
             work = _strip_match(work, m)
         m = _DOZEN_BEFORE.search(work)
         if m:
-            raw_n = m.group(1).lower()
-            mult = int(raw_n) if raw_n.isdigit() else INVENTORY_NUMBERS.get(raw_n, 0)
-            if 1 <= mult * 12 <= MAX_QTY:
+            mult = _token_number(m.group(1).lower())
+            if mult is not None and mult * 12 <= MAX_QTY:
                 row.qty = mult * 12
                 row.unit_kind = "packs"
             work = _strip_match(work, m)

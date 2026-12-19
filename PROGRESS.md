@@ -16,6 +16,20 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 03:15 · p89 Spoken dozen quantities · Daivik's Codex
+
+**Branch / PR:** `p89-stock-voice-dozens`.
+
+**Done:** Voice stock intake uses its existing number vocabulary for explicit dozen counts in English, Hindi and Hinglish. A quantity over the pack limit stays blank for the owner to correct.
+
+**Not done / next step:** Review the PR and rehearse voice intake only if the pilot feature is enabled.
+
+**Decisions:** None.
+
+**Gates:** Four of the new regression cases failed before the fix. Afterward, the focused intake and counter suites had 172 passes and one database-dependent skip. Ruff and `git diff --check` passed.
+
+**Blockers / questions for Daivik:** None for review.
+
 ## 2026-12-20 01:30 IST · p85 Azure keep-alive ping · Claude Code (thread)
 
 **Branch / PR:** `p85-azure-keepalive`.
