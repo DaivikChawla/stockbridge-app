@@ -38,7 +38,8 @@
     "evals": "Results",
     "delivery": "Delivery",
     "settings": "Settings",
-    "savings": "Savings"
+    "savings": "Savings",
+    "scheme": "Scheme check"
   },
   "shell": {
     "route": "Route",
@@ -756,5 +757,42 @@
     "simTitle": "What our simulation saw",
     "simBody": "In our simulation of a 200-shop distributor over a year, Stockbridge saved {pct}% of the expiry loss, net of clearance discounts.",
     "simLimits": "A simulation, not a pilot: moves land the same day, no drop fails and handling cost is not counted. Details on the Results page."
+  },
+  "scheme": {
+    "title": "Should the shop take this scheme?",
+    "subtitle": "Check a salesman's \"buy 12, get 1 free\" against what the shop really sells, before it says yes",
+    "noRoute": "Pick a route to check a scheme",
+    "noRates": "Selling rates are hidden for your role",
+    "noRatesBody": "The scheme check needs each shop's sales. Ask the distributor's office to run it.",
+    "noItems": "No item sells on this route yet",
+    "inputsTitle": "The scheme",
+    "inputsSub": "Pick the shop and item, then the offer as the salesman put it",
+    "shop": "Shop",
+    "item": "Item",
+    "buy": "Buy",
+    "free": "Get free",
+    "times": "How many times",
+    "shelfLife": "Shelf life of the new stock",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "units": "{count, plural, one {# pack} other {# packs}}",
+    "less": "Less: {what}",
+    "more": "More: {what}",
+    "howNote": "Uses each shop's own counter sales on this route. Stock must sell {margin} days before expiry, and a move to another shop takes {lead} days on the van.",
+    "resultTitle": "For {shop}",
+    "checkTag": "A check, not an order",
+    "verdict": {
+      "take": "Take it: it sells in time",
+      "pool": "Take it and share it on the van",
+      "skip": "Skip it: some of it would expire",
+      "unknown": "Can't tell yet"
+    },
+    "unknownBody": "This shop has no counter sales for this item yet, so there is nothing to check against.",
+    "sellsLine": "The scheme brings {units} packs, {free} of them free. The shop sells about {rate} a day and has {stock} on the shelf, so it sells {here} of them before they get close to expiry.",
+    "coverLine": "With the scheme, its stock of this item lasts about {days} days.",
+    "poolTitle": "{units, plural, one {# pack won't sell here in time} other {# packs won't sell here in time}}. Room at other shops on the route:",
+    "noRoom": "No other sharing shop on the route has room for them.",
+    "expireLine": "{units, plural, one {# pack would still expire} other {# packs would still expire}}, about {value} at MRP, against {free} of free stock.",
+    "bestLine": "{count, plural, one {Taking the scheme # time sells in time, with the van's help.} other {Taking the scheme # times sells in time, with the van's help.}}",
+    "limits": "Sales rates are the last {window} days at the counter and can change. Values are at MRP. Nothing is ordered or moved from this page."
   }
 }
