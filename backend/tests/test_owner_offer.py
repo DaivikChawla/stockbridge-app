@@ -124,3 +124,4 @@ async def test_a_batch_too_close_to_expiry_to_move_is_refused(seeded, client, lo
     r = await client.post(f"/v1/shops/{SHARMA}/lots/{MAGGI_LOT}/offer", headers=await login(SHARMA_OWNER),
                           json={"qty": 2})
     assert r.status_code == 422 and r.json()["code"] == "too_close_to_expiry"
+    assert stock["offer_min_days"] == stock["lead_days"] + 7

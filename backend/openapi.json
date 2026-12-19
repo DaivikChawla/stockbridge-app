@@ -16266,6 +16266,18 @@
             "type": "array",
             "title": "Items",
             "description": "Most urgent first: will expire or claim (soonest first), cutting close, running low, sold out, then the rest by name"
+          },
+          "offer_min_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Min Days",
+            "description": "Minimum days until expiry for a new stock offer"
           }
         },
         "type": "object",

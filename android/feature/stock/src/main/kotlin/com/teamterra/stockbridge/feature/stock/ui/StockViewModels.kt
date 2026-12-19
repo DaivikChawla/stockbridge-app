@@ -7,6 +7,7 @@ import com.teamterra.stockbridge.core.data.session.Sessions
 import com.teamterra.stockbridge.core.model.api.StockCountOut
 import com.teamterra.stockbridge.core.model.api.StockItemOut
 import com.teamterra.stockbridge.core.model.api.StockLotOut
+import com.teamterra.stockbridge.core.network.http.ApiError
 import com.teamterra.stockbridge.core.network.http.getOrNull
 import com.teamterra.stockbridge.feature.stock.data.CountResult
 import com.teamterra.stockbridge.feature.stock.data.StockFilter
@@ -87,13 +88,15 @@ internal suspend fun whoOf(sessions: Sessions): Who {
     return Who(shopName = me.shops.firstOrNull { it.id == shop }?.name, helperOrg = me.user.helperOrg)
 }
 
+data class FailedOffer(val lotId: String, val error: ApiError)
+
 data class ItemUi(
     val state: StockState = StockState(),
     val itemId: String = "",
     /** p68: the lot whose offer is being sent, and whether the last offer failed. */
     val offering: String? = null,
     /** The lot whose last offer failed, so the error shows under that batch only. */
-    val offerFailed: String? = null
+    val offerFailed: FailedOffer? = null
 ) {
     val item: StockItemOut? get() = state.stock?.items?.firstOrNull { it.itemId == itemId }
 }
@@ -105,7 +108,7 @@ class StockItemViewModel
 constructor(private val repo: StockRepository, handle: SavedStateHandle) : ViewModel() {
     private val itemId: String = checkNotNull(handle[ITEM_ID])
 
-    private val offer = MutableStateFlow<Pair<String?, String?>>(null to null)
+    private val offer = MutableStateFlow<Pair<String?, FailedOffer?>>(null to null)
 
     val ui: StateFlow<ItemUi> =
         combine(repo.state, offer) { state, (lot, failed) ->
@@ -122,8 +125,7 @@ constructor(private val repo: StockRepository, handle: SavedStateHandle) : ViewM
         if (offer.value.first != null) return
         offer.value = lotId to null
         viewModelScope.launch {
-            val ok = repo.offer(lotId, qty)
-            offer.value = null to (if (ok) null else lotId)
+            offer.value = null to repo.offer(lotId, qty)?.let { FailedOffer(lotId, it) }
         }
     }
 

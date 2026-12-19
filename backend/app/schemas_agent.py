@@ -418,6 +418,7 @@ class ShopStockOut(BaseModel):
     lead_days: int
     items: list[StockItemOut] = Field(description="Most urgent first: will expire or claim (soonest first), "
                                                   "cutting close, running low, sold out, then the rest by name")
+    offer_min_days: int | None = Field(None, description="Minimum days until expiry for a new stock offer")
 
 
 # ---------------------------------------------------------------- the weekly report (task 23)
