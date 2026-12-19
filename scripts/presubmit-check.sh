@@ -9,7 +9,7 @@ API="${API:-https://stockbridge-api-ur2b.azurewebsites.net}"
 WEB="${WEB:-https://stockbridge-three.vercel.app}"
 REPO_URL="https://github.com/DaivikChawla/stockbridge-app"
 AZ_APP="${AZ_APP:-stockbridge-api-ur2b}"
-DEMO_PHONE="9000000001"; DEMO_CODE="123456"; CATALOGUE_ITEMS=31  # p70: 18 fixed + 13 at checked real MRPs
+DEMO_PHONE="+919000000001"; DEMO_CODE="123456"; CATALOGUE_ITEMS=31  # p70: 18 fixed + 13 at checked real MRPs
 YOUTUBE=""; APK_DIR=""; RESET=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -48,7 +48,8 @@ if [ -n "$TOKEN" ]; then
   if [ "$N" = "$CATALOGUE_ITEMS" ]; then pass "catalogue has $N active items"
   else fail "catalogue has ${N:-no} active items, expected $CATALOGUE_ITEMS" "the server runs old code or old data: redeploy from main (item 3), then run this script with --reset"; fi
   if [ "$RESET" = 1 ]; then
-    R=$(curl -s -m 60 -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" -H "Idempotency-Key: presubmit-$(date +%s)" "$API/v1/demo/reset")
+    R=$(curl -s -m 60 -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" \
+      -H "Idempotency-Key: $(python3 -c 'import uuid; print(uuid.uuid4())')" "$API/v1/demo/reset")
     if [ "$R" = 200 ]; then pass "demo data reset to the Bengaluru seed; sign in again on the dashboard and both phones"
     else fail "demo reset answered HTTP $R" "check DEMO_MODE and DEMO_RESET_ENABLED are on in the Azure app settings"; fi
   else
