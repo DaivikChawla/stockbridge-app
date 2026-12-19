@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 19:46 IST · p75 Manual stock intake · Parv Dua
+
+**Branch / PR:** `p75-manual-stock-intake` · Issue #56
+
+**Done:** Stock has a gated Add stock action for owners. Pick a catalogue pack, enter quantity, MRP, purchase cost, batch and expiry, then edit or confirm the draft. Confirmation adds units, records the receipt and refreshes stock. See `docs/screens/p75/` for the emulator flow.
+
+**Not done / next step:** Before merging, align migration `0014` and regenerate API clients if #130 or another contract PR lands first. After approval, apply the migration and release the API and Shop APK from main. Enable `MANUAL_STOCK_INTAKE_ENABLED` only for the approved pilot.
+
+**Decisions:** ADR p75. The shop’s purchase cost is private to its receipt. New packs are added to the shared catalogue by the distributor.
+
+**Gates:** Ruff and the three intake tests passed on local Postgres. Android formatting, Stock lint and Stock unit tests passed, and the debug APK built with one Gradle worker. Emulator: changed the draft from 6 to 7 packs, checked zero receipts before confirmation, then verified a 7-pack lot and receipt. Full local suites were stopped to reduce CPU use.
+
+**Blockers / questions for Daivik:** Review the PR and coordinate the migration order with #130.
+
+---
+
 ## 2026-12-18 21:50 · p64 Same shops, different rules: backtest baselines · Claude Code (thread)
 
 **Branch / PR:** `p64-backtest-baselines`, based on main. Not merged; merging waits for Daivik.

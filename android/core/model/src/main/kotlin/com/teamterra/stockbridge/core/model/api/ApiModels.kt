@@ -1479,6 +1479,23 @@ enum class StockCountStatus {
 }
 
 @Serializable
+data class StockIntakeIn(
+    @SerialName("item_id") val itemId: String,
+    @SerialName("batch_code") val batchCode: String,
+    @SerialName("expiry_on") val expiryOn: String,
+    @SerialName("qty") val qty: Int,
+    @SerialName("mrp_paise") val mrpPaise: Int,
+    @SerialName("purchase_cost_paise") val purchaseCostPaise: Int,
+)
+
+@Serializable
+data class StockIntakeOut(
+    @SerialName("receipt_id") val receiptId: String,
+    @SerialName("lot_id") val lotId: String,
+    @SerialName("qty") val qty: Int,
+)
+
+@Serializable
 data class StockItemOut(
     @SerialName("item_id") val itemId: String,
     @SerialName("name") val name: String,

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stock_intake_title">Add stock</string>
+    <string name="stock_intake_search">Search products or packs</string>
+    <string name="stock_intake_no_packs">No packs found. Try another name or ask your distributor to add the pack.</string>
+    <string name="stock_intake_pack_option">%1$s %2$s · %3$s</string>
+    <string name="stock_intake_pack_name">%1$s %2$s</string>
+    <string name="stock_intake_change_pack">Change pack</string>
+    <string name="stock_intake_qty">Packs received</string>
+    <string name="stock_intake_mrp">Printed MRP per pack (₹)</string>
+    <string name="stock_intake_cost">Purchase cost per pack (₹)</string>
+    <string name="stock_intake_batch">Batch code</string>
+    <string name="stock_intake_expiry">Expiry date (YYYY-MM-DD)</string>
+    <string name="stock_intake_expiry_label">Expiry date</string>
+    <string name="stock_intake_review">Review stock</string>
+    <string name="stock_intake_edit">Edit draft</string>
+    <string name="stock_intake_confirm">Confirm stock</string>
+    <string name="stock_intake_retry">Retry confirmation</string>
+    <string name="stock_intake_sending">Adding stock…</string>
+    <string name="stock_intake_back">Back to stock</string>
+    <string name="stock_intake_fact">%1$s: %2$s</string>
+    <string name="stock_intake_fields_error">Check each field. Use the MRP of the selected pack and enter the expiry as YYYY-MM-DD.</string>
+    <string name="stock_intake_pack_error">Check the printed MRP and choose the matching catalogue pack.</string>
+    <string name="stock_intake_expired_error">This batch has already expired. Check the date.</string>
+    <string name="stock_intake_expiry_conflict">This batch code already has a different expiry. Check it against the pack.</string>
+    <string name="stock_intake_retry_error">We couldn’t verify the update. Retry this confirmation to avoid adding the stock twice.</string>
+    <string name="stock_intake_load_failed">Couldn’t load the product catalogue. Try again.</string>
+    <plurals name="stock_intake_added">
+        <item quantity="one">%d pack added to stock</item>
+        <item quantity="other">%d packs added to stock</item>
+    </plurals>
+</resources>
