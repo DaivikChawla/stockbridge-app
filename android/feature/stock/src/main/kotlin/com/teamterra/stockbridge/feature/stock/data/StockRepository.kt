@@ -207,6 +207,22 @@ class StockRepository(
         }
     }
 
+    /**
+     * p68: the owner offers [qty] of a lot to other shops (0 withdraws). True when the server took it; then the shelf
+     * is read again so the lot shows the offer. Nothing is queued offline: the owner sees it failed and can retry.
+     */
+    suspend fun offer(lotId: String, qty: Int): Boolean {
+        val shop = held.value.shopId ?: return false
+        return when (api.offer(shop, lotId, qty, UUID.randomUUID().toString())) {
+            is ApiResult.Ok -> {
+                scope.launch { refresh() }
+                true
+            }
+
+            is ApiResult.Failure -> false
+        }
+    }
+
     /** The shop's recent counts with the server's verdict (Applied or Flagged), newest first. */
     suspend fun recentCounts(): List<StockCountOut> {
         val shop = held.value.shopId ?: return emptyList()

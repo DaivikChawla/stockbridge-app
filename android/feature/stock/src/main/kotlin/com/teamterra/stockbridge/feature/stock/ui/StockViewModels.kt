@@ -20,7 +20,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -71,7 +70,14 @@ internal suspend fun whoOf(sessions: Sessions): Who {
     return Who(shopName = me.shops.firstOrNull { it.id == shop }?.name, helperOrg = me.user.helperOrg)
 }
 
-data class ItemUi(val state: StockState = StockState(), val itemId: String = "") {
+data class ItemUi(
+    val state: StockState = StockState(),
+    val itemId: String = "",
+    /** p68: the lot whose offer is being sent, and whether the last offer failed. */
+    val offering: String? = null,
+    /** The lot whose last offer failed, so the error shows under that batch only. */
+    val offerFailed: String? = null
+) {
     val item: StockItemOut? get() = state.stock?.items?.firstOrNull { it.itemId == itemId }
 }
 
@@ -82,14 +88,26 @@ class StockItemViewModel
 constructor(private val repo: StockRepository, handle: SavedStateHandle) : ViewModel() {
     private val itemId: String = checkNotNull(handle[ITEM_ID])
 
+    private val offer = MutableStateFlow<Pair<String?, String?>>(null to null)
+
     val ui: StateFlow<ItemUi> =
-        repo.state.map {
-            ItemUi(it, itemId)
+        combine(repo.state, offer) { state, (lot, failed) ->
+            ItemUi(state, itemId, offering = lot, offerFailed = failed)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), ItemUi(repo.state.value, itemId))
 
     /** The shelf could not be read (opened from a link before the stock list): read it again. */
     fun retry() {
         viewModelScope.launch { repo.refresh() }
+    }
+
+    /** p68: offer [qty] of this lot to other shops (0 withdraws). */
+    fun offer(lotId: String, qty: Int) {
+        if (offer.value.first != null) return
+        offer.value = lotId to null
+        viewModelScope.launch {
+            val ok = repo.offer(lotId, qty)
+            offer.value = null to (if (ok) null else lotId)
+        }
     }
 
     companion object {
