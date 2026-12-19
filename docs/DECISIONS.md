@@ -780,3 +780,13 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 **Decision.** Add a separate deterministic parser (`backend/capture/stock_voice.py`) and endpoints (`GET /v1/shops/{shop_id}/stock-intake/voice`, `POST /v1/shops/{shop_id}/stock-intake/voice/parse`) requiring owner scope and live `microphone` consent. Parsing writes no stock, stores no audio, and logs no transcripts. Ambiguous packs return candidate lists, case quantities stay blocked until `units_per_case` is provided, and partial expiry hints (month/year only) stay blocked instead of inferring a day or shelf life. Android reuses the one-shot on-device `HoldToTalkEngine` inside Stock → + Add stock, triggered only on explicit owner tap, and confirms each edited draft row atomically via `#137`'s idempotent `POST /stock-intake`.
 
 **Consequences.** Zero risk to the live Counter/UPI flow or Sunday demo when flags stay off. Manual stock intake remains usable if recognition or parsing fails. Pilot testing on device with live mic capture and Hindi/English phrasing is required before enabling.
+
+## ADR p79: Purchase bill photo intake keeps ordered qty, discounts, and duplicate checks explicit
+
+**Status.** Proposed. Behind `BILL_PHOTO_STOCK_INTAKE_ENABLED=false` (in addition to `MANUAL_STOCK_INTAKE_ENABLED=false`).
+
+**Context.** Distributor invoices often mix ordered quantities, gross purchase rates, percentage or rupee discounts, printed MRP, and missing batch/expiry columns. Re-uploading the same invoice risks double-counting stock, and storing raw bill images or supplier identifiers adds unnecessary privacy risk.
+
+**Decision.** Add separate `backend/capture/bill_photo.py` and `backend/app/api/stock_intake_bill_photo.py` endpoints. Uploaded PNG/JPEG/WebP images (<= 5 MiB, magic-byte verified) are decoded strictly in memory and dropped immediately. Optional vision extraction falls back cleanly to `ocr_status="unavailable"` when no key is configured or extraction fails. Invoice quantity is stored as `ordered_qty` and leaves `received_qty` blank and blocked until the owner confirms what arrived. Discounts stay distinct from printed MRP and gross cost, with private `net_cost_paise` sent on confirmation. Duplicate detection stores only a salted per-shop SHA-256 invoice reference hash in `audit_event` (`stock.invoice_confirmed`) and blocks confirmation until the owner explicitly reviews the duplicate.
+
+**Consequences.** Zero schema migrations and zero risk to Sunday's demo while flags remain off. Manual stock intake continues to work if bill photo extraction is unavailable or fails. Live camera capture and vision accuracy require pilot testing on real (consented, redacted) invoices before enabling.

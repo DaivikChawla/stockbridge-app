@@ -53,15 +53,25 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-fun StockIntakeRoute(onBack: () -> Unit, vm: StockIntakeViewModel = hiltViewModel(), voiceVm: StockVoiceViewModel = hiltViewModel()) {
+fun StockIntakeRoute(
+    onBack: () -> Unit,
+    vm: StockIntakeViewModel = hiltViewModel(),
+    voiceVm: StockVoiceViewModel = hiltViewModel(),
+    billVm: StockBillPhotoViewModel = hiltViewModel()
+) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val voiceAvailable by voiceVm.available.collectAsStateWithLifecycle()
     val voiceUi by voiceVm.ui.collectAsStateWithLifecycle()
+    val billAvailable by billVm.available.collectAsStateWithLifecycle()
+    val billUi by billVm.ui.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let(vm::importWorkbook)
     }
     LaunchedEffect(vm) { vm.start() }
-    LaunchedEffect(ui.catalogue) { voiceVm.setCatalogue(ui.catalogue) }
+    LaunchedEffect(ui.catalogue) {
+        voiceVm.setCatalogue(ui.catalogue)
+        billVm.setCatalogue(ui.catalogue)
+    }
     val editBack = ui.review != null && ui.received == null && ui.error != IntakeError.Retry
     val pickBack = ui.picking && (ui.draft.pack != null || ui.editingRow != null)
     val rowBack = ui.editingRow != null
@@ -88,20 +98,35 @@ fun StockIntakeRoute(onBack: () -> Unit, vm: StockIntakeViewModel = hiltViewMode
                 vm::load
             )
 
-            ui.picking -> if (voiceAvailable && voiceUi.rows.isNotEmpty() && !rowBack) {
+            ui.picking -> if (!rowBack && ((voiceAvailable && voiceUi.rows.isNotEmpty()) || (billAvailable && billUi.rows.isNotEmpty()))) {
                 Column(
                     content.verticalScroll(rememberScrollState()).padding(vertical = spacing.m),
                     verticalArrangement = Arrangement.spacedBy(spacing.m)
                 ) {
-                    StockVoiceSection(
-                        ui = voiceUi,
-                        catalogue = ui.catalogue,
-                        onStart = voiceVm::startListening,
-                        onStop = voiceVm::stopListening,
-                        onUpdateRow = voiceVm::updateRow,
-                        onRemoveRow = voiceVm::removeRow,
-                        onConfirmRow = voiceVm::confirmRow
-                    )
+                    if (voiceAvailable && voiceUi.rows.isNotEmpty()) {
+                        StockVoiceSection(
+                            ui = voiceUi,
+                            catalogue = ui.catalogue,
+                            onStart = voiceVm::startListening,
+                            onStop = voiceVm::stopListening,
+                            onUpdateRow = voiceVm::updateRow,
+                            onRemoveRow = voiceVm::removeRow,
+                            onConfirmRow = voiceVm::confirmRow
+                        )
+                    }
+                    if (billAvailable && billUi.rows.isNotEmpty()) {
+                        StockBillPhotoSection(
+                            ui = billUi,
+                            catalogue = ui.catalogue,
+                            onBitmap = billVm::submitBitmap,
+                            onImageBase64 = billVm::extractFromBase64,
+                            onHeaderRef = billVm::updateHeaderRef,
+                            onDuplicateReviewed = billVm::setDuplicateReviewed,
+                            onUpdateRow = billVm::updateRow,
+                            onRemoveRow = billVm::removeRow,
+                            onConfirmRow = billVm::confirmRow
+                        )
+                    }
                 }
             } else {
                 Column(content, verticalArrangement = Arrangement.spacedBy(spacing.m)) {
@@ -114,6 +139,20 @@ fun StockIntakeRoute(onBack: () -> Unit, vm: StockIntakeViewModel = hiltViewMode
                             onUpdateRow = voiceVm::updateRow,
                             onRemoveRow = voiceVm::removeRow,
                             onConfirmRow = voiceVm::confirmRow,
+                            modifier = Modifier.padding(top = spacing.m)
+                        )
+                    }
+                    if (billAvailable && !rowBack) {
+                        StockBillPhotoSection(
+                            ui = billUi,
+                            catalogue = ui.catalogue,
+                            onBitmap = billVm::submitBitmap,
+                            onImageBase64 = billVm::extractFromBase64,
+                            onHeaderRef = billVm::updateHeaderRef,
+                            onDuplicateReviewed = billVm::setDuplicateReviewed,
+                            onUpdateRow = billVm::updateRow,
+                            onRemoveRow = billVm::removeRow,
+                            onConfirmRow = billVm::confirmRow,
                             modifier = Modifier.padding(top = spacing.m)
                         )
                     }
