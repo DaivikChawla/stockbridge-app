@@ -14,7 +14,7 @@ import http from "node:http";
 import makeWASocket, { DisconnectReason, downloadMediaMessage, useMultiFileAuthState } from "@whiskeysockets/baileys";
 import qrcode from "qrcode-terminal";
 
-import { createDedupeCache, isWriteCommand, MAX_IMAGE_BYTES, shouldHandleInbound, shouldHandleText } from "./inbound.mjs";
+import { createDedupeCache, MAX_IMAGE_BYTES, shouldHandleInbound, shouldHandleText } from "./inbound.mjs";
 import { allowList, makePacer, normalise, refuse } from "./rules.mjs";
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -26,6 +26,7 @@ const INBOUND_ENABLED = String(process.env.INBOUND_ENABLED ?? "false").toLowerCa
 const HELP_ENABLED = String(process.env.HELP_ENABLED ?? "false").toLowerCase() === "true";
 const WRITE_ENABLED = String(process.env.WRITE_ENABLED ?? "false").toLowerCase() === "true";
 const BACKEND_API_URL = String(process.env.BACKEND_API_URL ?? "").replace(/\/+$/, "");
+const MAX_SEND_WAIT_MS = 10_000;
 const pace = makePacer(2000);
 const seenInbound = createDedupeCache(500);
 const quiet = { level: "silent", child: () => quiet, trace() {}, debug() {}, info() {}, warn() {}, error() {}, fatal() {} };
@@ -72,7 +73,7 @@ async function connect() {
         if (!decision.ok && (HELP_ENABLED || WRITE_ENABLED)) {
           const textMsg = shouldHandleText(msg, ALLOWED);
           if (textMsg.ok && seenInbound.add(textMsg.id)) {
-            const useWrite = WRITE_ENABLED && isWriteCommand(textMsg.text);
+            const useWrite = WRITE_ENABLED;
             const path = useWrite ? "/v1/inbound/whatsapp/action" : (HELP_ENABLED ? "/v1/inbound/whatsapp/help" : null);
             if (path) {
               try {
@@ -86,10 +87,12 @@ async function connect() {
                 });
                 if (response.ok) {
                   const data = await response.json();
-                  const wait = pace();
-                  if (data.reply_text && !data.duplicate && wait <= 10000) {
-                    await new Promise((resolve) => setTimeout(resolve, wait));
-                    await sock.sendMessage(textMsg.replyJid, { text: String(data.reply_text).slice(0, 1500) });
+                  if (data.reply_text && !data.duplicate) {
+                    const wait = pace(MAX_SEND_WAIT_MS);
+                    if (wait !== null) {
+                      await new Promise((resolve) => setTimeout(resolve, wait));
+                      await sock.sendMessage(textMsg.replyJid, { text: String(data.reply_text).slice(0, 1500) });
+                    }
                   }
                 }
               } catch (error) { console.warn("inbound text error:", error?.name ?? "error"); }
@@ -121,8 +124,8 @@ async function connect() {
           }
           const data = await resp.json();
           if (data?.reply_text && !data.duplicate) {
-            const wait = pace();
-            if (wait <= 10_000) {
+            const wait = pace(MAX_SEND_WAIT_MS);
+            if (wait !== null) {
               await new Promise((r) => setTimeout(r, wait));
               await sock.sendMessage(decision.replyJid, { text: String(data.reply_text).slice(0, 1500) });
               console.log(`inbound reply sent (${String(data.reply_text).length} chars)`);
@@ -166,8 +169,8 @@ const server = http.createServer((req, res) => {
     const why = refuse(body, ALLOWED);
     if (why) return reply(res, 422, { error: why });
     if (state !== "linked" || !sock) return reply(res, 503, { error: "not_linked", state });
-    const wait = pace();
-    if (wait > 10_000) return reply(res, 429, { error: "too_many" });
+    const wait = pace(MAX_SEND_WAIT_MS);
+    if (wait === null) return reply(res, 429, { error: "too_many" });
     await new Promise((r) => setTimeout(r, wait));
     try {
       const sent = await sock.sendMessage(`${normalise(body.to)}@s.whatsapp.net`, { text: body.text });
