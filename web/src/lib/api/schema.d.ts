@@ -673,7 +673,8 @@ export interface paths {
          * Answer Sale
          * @description The owner's one tap on a `needs_answer` bill. `kind: pack` → `{line, item_id}`; the checksum runs again
          *     (saved, another question, or flagged). `kind: confirm` → `{confirm: true}` saves the bill shown;
-         *     `false` flags it; the bill keeps its heard lines for the owner to fix.
+         *     `false` flags it; the bill keeps its heard lines for the owner to fix. `kind: split` (two customers, same
+         *     prices) → `{item_id: "basket:<n>"}` picks the n-th basket; a paired payment's bill gets the rest.
          */
         post: operations["answer_sale"];
         delete?: never;
@@ -4134,7 +4135,7 @@ export interface components {
             lines: components["schemas"]["SaleLineOut"][];
             /**
              * Question
-             * @description When status is needs_answer: the one question to ask. `kind: pack` → pick one of `options` for `line`; `kind: confirm` → yes/no on `bill` (the items that add up), with `left_out` shown
+             * @description When status is needs_answer: the one question to ask. `kind: pack` → pick one of `options` for `line`; `kind: confirm` → yes/no on `bill` (the items that add up), with `left_out` shown; `kind: split` → tap one of `baskets` (each a whole bill; answer `item_id: basket:<n>`)
              */
             question?: {
                 [key: string]: unknown;

@@ -266,9 +266,17 @@ def test_too_many_pack_choices_is_never_a_match():
     assert checksum.reconcile(lines, 8000, max_combos=100, catalogue=CAT).status == "ask"
 
 
-def test_two_ways_to_leave_lines_out_is_flagged():
+def test_two_ways_to_leave_lines_out_is_a_basket_choice():
     lines = [Line(1, ["lays_10"], "lays"), Line(1, ["kurkure_10"], "kurkure"), Line(1, ["tata_salt_1kg"], "namak")]
-    assert checksum.reconcile_pool(lines, 1000, catalogue=CAT).status == "mismatch"
+    res = checksum.reconcile_pool(lines, 1000, catalogue=CAT)
+    assert res.status == "ask" and res.question["kind"] == "split" and len(res.question["baskets"]) == 2
+
+
+def test_too_many_ways_stays_flagged():
+    # Five single Rs 10 items for Rs 20: ten ways. Too many baskets to show, so the bill is flagged for the owner.
+    ids = ["lays_10", "kurkure_10", "parle_g_10", "dairymilk_10", "goodday_10"]
+    lines = [Line(1, [i], i) for i in ids]
+    assert checksum.reconcile_pool(lines, 2000, catalogue=CAT).status == "mismatch"
 
 
 # ---------------------------------------------------------------- keyterms

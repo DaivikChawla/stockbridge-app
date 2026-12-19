@@ -745,6 +745,20 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 - A sale can take up to about 6 s to bill when the model is slow; the phone's "Waiting" state already covers that.
 - If the API ever runs more than one worker, the wait in point 3 must move to the database (a row per parse in flight).
 
+## ADR p69: Two customers, same-price items: baskets, never a pick (19 Dec 2026)
+
+**Context.** Two customers ask for same-price items (say five ₹10 items), then pay ₹30 and ₹20. Several sets of items add up to ₹30, so the first bill was flagged, and a flagged bill keeps every line it was checked against (task 36). The ₹20 payment then found nothing and was flagged too. The 18-item real-MRP catalogue and the pause/utterance grouping of #114 make such ties rarer, but ₹10 items repeat at real MRPs, so ties still happen.
+
+**Decision.**
+1. When more than one set of lines fits the payment equally well (any window of whole utterances or pause clusters, or any subset when there are none), the bill asks a `split` question: each way is a whole basket for the owner's one tap, words said first on the left. Never a silent pick. More than 4 ways stays flagged.
+2. A window that leaves out more utterances is no longer a lower rank than one that leaves out fewer: "do lays" + Kurkure and Kurkure + Parle-G + Dairy Milk are both ₹30, and neither is more likely.
+3. The next payment, if its own words don't fit, is tried against what each of the waiting baskets leaves. When the rest adds up exactly, it shows the same baskets in the same order (the rest of each), and one tap on either bill settles both. When only one way works for both amounts, each bill is a yes/no.
+4. The answer is `item_id: basket:<n>`, so the API body and the app's existing basket picker (Chosen → SaleAnswer) carry it unchanged.
+
+**Evidence.** `tests/test_two_customers.py`: on main the ₹30/₹20 case over five ₹10 items leaves both bills flagged; here one tap saves both. The published capture eval (224 UPI bills) is unchanged: 206 saved correct, 0 wrong without warning, 18 flagged.
+
+**Consequences.** The app needs the new APK to draw `split` baskets; an older app shows such a bill as waiting with no question (fix in Bills on the new APK). A tap on one bill can save the paired bill without its own tap: its items are exactly what is left and add up to its payment.
+
 ## ADR p73: Pack thumbnails for the 13 live catalogue extras (19 Dec 2026)
 
 **Context.** PR `#132` (`p70-live-catalogue`) promotes 13 additional real-MRP items to active in the live demo catalogue (31 total). `packPhoto()` in `android/feature/counter/.../Chits.kt` only mapped the original 18 items, returning `null` for the new 13 across counter chits, manual entry, stock, offers, and reorder screens.
