@@ -27,7 +27,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 **Why Sarvam:** it already runs our Hindi/Hinglish streaming and has diarization on the same socket. ElevenLabs' realtime Scribe and AssemblyAI's streaming also label speakers, but each is a new vendor and AssemblyAI's streaming languages didn't show Hindi.
 
-**Not done / next step:** turn it on only after a try on real counter audio (Sarvam's docs don't say whether speaker ids stay the same across utterances, so we only split within one utterance). Short phrases ("do lays") give a diarizer little to go on.
+**Not done / next step:** Sarvam's realtime page describes diarized `words` on `transcript.final`, but its connection-parameter table lists `with_diarization` only for batch. If the socket refuses the parameter, the proxy reopens it without (tested); if it ignores it, words come without speakers and nothing changes. Turn it on only after a try with a live key on real counter audio (Sarvam's docs don't say whether speaker ids stay the same across utterances, so we only split within one utterance). Short phrases ("do lays") give a diarizer little to go on.
 
 **Gates:** backend tests ✓ · ruff ✓.
 

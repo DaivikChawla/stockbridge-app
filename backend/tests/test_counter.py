@@ -977,3 +977,27 @@ async def test_two_voices_in_one_breath_are_two_customers_with_speaker_labels(li
         assert sorted(b["item_id"] for b in q["bill"]) == ["kurkure_10", "lays_10"]
     else:  # Lay's+Kurkure, Lay's+Parle-G and Kurkure+Parle-G all make Rs 20: prices alone can't say
         assert q.get("kind") != "confirm"
+
+
+class RefusesDiarization(FakeSarvam):
+    """p71: Sarvam refuses `with_diarization` on the realtime socket: the proxy opens it again without."""
+
+    async def __aenter__(self):
+        from speech.sarvam import SarvamError
+        if self.diarize:
+            raise SarvamError("diarization_refused", "invalid_request")
+        return self
+
+
+async def test_a_refused_speaker_label_request_falls_back_to_plain_sarvam(live, monkeypatch):
+    from app.api import speech
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "sarvam_api_key", "test-key")
+    monkeypatch.setattr(get_settings(), "sarvam_diarization", True)
+    monkeypatch.setattr(speech, "stream_factory", RefusesDiarization)
+    RefusesDiarization.instances.clear()
+    ws = await _socket(live, SHARMA_OWNER)
+    assert (await _until(ws, "ready"))["stt"] == "sarvam"  # still Sarvam, not the phone's recogniser
+    assert [i.diarize for i in RefusesDiarization.instances] == [True, False]
+    await ws.close()

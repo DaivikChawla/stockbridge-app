@@ -9,6 +9,7 @@ to disk, the database or logs, and transcripts are not logged either.
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 from collections.abc import AsyncIterator
@@ -61,6 +62,9 @@ def stream_url(base: str, *, language: str = "hi", keyterms: list[str] | None = 
     if keyterms:
         q["keyterms"] = json.dumps(keyterms[:50], ensure_ascii=False)
     if diarize:  # p71: speaker labels on each final's words (Sarvam realtime `with_diarization`)
+        # Word times are a documented realtime parameter; with diarization the words carry `speaker` too. If Sarvam
+        # ignores `with_diarization`, the words come without speakers and nothing changes.
+        q["timestamp_granularity"] = "word"
         q["with_diarization"] = "true"
     return f"{base}?{urlencode(q)}"
 
@@ -71,6 +75,7 @@ class SarvamStream:
     def __init__(self, api_key: str, base_url: str, *, language: str = "hi", keyterms: list[str] | None = None,
                  open_timeout: float = 5.0, diarize: bool = False) -> None:
         self._url = stream_url(base_url, language=language, keyterms=keyterms, diarize=diarize)
+        self._diarize = diarize
         self._key = api_key
         self._timeout = open_timeout
         self._ws: ClientConnection | None = None
@@ -81,7 +86,26 @@ class SarvamStream:
                                      open_timeout=self._timeout, max_size=2**20)
         except Exception as e:  # handshake refused (bad key: 403), DNS, timeout
             raise SarvamError("connect_failed", type(e).__name__) from None
+        if self._diarize:
+            await self._first_reply()
         return self
+
+    async def _first_reply(self) -> None:
+        """p71: with diarization, read Sarvam's first message: a refused parameter is a fatal `error` right after the
+        handshake, raised here so the caller can open again without it. `session.begin` is the normal answer."""
+        assert self._ws is not None
+        try:
+            raw = await asyncio.wait_for(self._ws.recv(), self._timeout)
+        except Exception:
+            return  # nothing yet: carry on, as without diarization
+        try:
+            msg = json.loads(raw)
+        except (json.JSONDecodeError, TypeError):
+            return
+        data = msg.get("data") if isinstance(msg.get("data"), dict) else msg
+        if (msg.get("type") or msg.get("event")) == "error" and data.get("is_fatal", True):
+            await self._ws.close()
+            raise SarvamError("diarization_refused", str(data.get("code", "error")))
 
     async def __aexit__(self, *_: object) -> None:
         if self._ws is not None:

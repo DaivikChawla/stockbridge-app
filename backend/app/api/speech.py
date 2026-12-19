@@ -138,8 +138,15 @@ async def ws_speech(ws: WebSocket, shop_id: uuid.UUID) -> None:
     if settings.sarvam_api_key:
         try:
             extra = {"diarize": True} if settings.sarvam_diarization else {}
-            stream = opened = await stream_factory(settings.sarvam_api_key, settings.sarvam_ws_url,
-                                                   language=locale, keyterms=terms, **extra).__aenter__()
+            try:
+                stream = opened = await stream_factory(settings.sarvam_api_key, settings.sarvam_ws_url,
+                                                       language=locale, keyterms=terms, **extra).__aenter__()
+            except SarvamError as e:
+                if e.code != "diarization_refused":
+                    raise
+                # p71: Sarvam refused speaker labels on this socket: open it again without them.
+                stream = opened = await stream_factory(settings.sarvam_api_key, settings.sarvam_ws_url,
+                                                       language=locale, keyterms=terms).__aenter__()
         except SarvamError as e:
             stream = None
             await send({"type": "ready", "stt": "device"})

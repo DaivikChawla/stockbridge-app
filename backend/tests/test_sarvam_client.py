@@ -71,6 +71,7 @@ async def test_diarization_asks_for_speaker_labels_and_groups_words_into_turns()
 
     async def handler(ws):
         seen["query"] = parse_qs(urlparse(ws.request.path).query)
+        await ws.send(json.dumps({"type": "session.begin"}))
         async for raw in ws:
             if json.loads(raw).get("event") == "audio_input":
                 words = [{"word": "do", "speaker": "0"}, {"word": "lays", "speaker": "0"},
@@ -87,7 +88,7 @@ async def test_diarization_asks_for_speaker_labels_and_groups_words_into_turns()
         async with SarvamStream("k", url, diarize=True) as s:
             await s.send(b"\x00" * 10)
             got = [t async for t in s]
-    assert seen["query"]["with_diarization"] == ["true"]
+    assert seen["query"]["with_diarization"] == ["true"] and seen["query"]["timestamp_granularity"] == ["word"]
     assert got[0].turns == [("0", "do lays"), ("1", "ek kurkure")]
     assert got[1].turns == []  # no labels: one utterance, as without diarization
 
@@ -95,3 +96,15 @@ async def test_diarization_asks_for_speaker_labels_and_groups_words_into_turns()
 def test_diarization_is_off_unless_asked():
     from speech.sarvam import stream_url
     assert "with_diarization" not in stream_url("wss://x/ws")
+
+
+async def test_a_refused_diarization_parameter_is_raised_on_open():
+    async def handler(ws):
+        await ws.send(json.dumps({"type": "error", "code": "invalid_request", "is_fatal": True}))
+
+    srv, url = await _server(handler)
+    async with srv:
+        with pytest.raises(SarvamError) as e:
+            async with SarvamStream("k", url, diarize=True):
+                pass
+    assert e.value.code == "diarization_refused"
