@@ -16,6 +16,25 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 23:35 IST · p82 Opt-in inbound WhatsApp bill-photo draft reply · Parv's Antigravity
+
+**Branch / PR:** `p82-whatsapp-inbound-bill`, based on `origin/main` (`8539f04`).
+
+**Done:**
+- Backend (`backend/app/api/whatsapp_inbound.py`): added `POST /v1/inbound/whatsapp/bill` gated behind `WHATSAPP_INBOUND_ENABLED=false` (default off) and constant-time `WHATSAPP_BRIDGE_TOKEN` auth. Deduplicates `message_id` in memory, maps `sender_phone` via optional `WHATSAPP_INBOUND_SHOP_MAP` (or synthetic demo tenant first shop in `demo_mode`), decodes PNG/JPEG/WebP strictly in memory (`<= 5 MiB`), reuses `capture/bill_photo.py`'s vision extractor (`llm._post` handles reasoning-off flag), checks duplicate invoice hash in `audit_event`, and returns a concise WhatsApp draft summary reply. Writes zero stock, stores no images/phone numbers/raw bill text, never infers expiry, and leaves ordered quantity unconfirmed.
+- Bridge (`whatsapp-bridge/inbound.mjs`, `inbound.test.mjs`, `index.mjs`): added opt-in `messages.upsert` image listener behind `INBOUND_ENABLED=false` + `BACKEND_API_URL`. Filters groups, broadcasts, `fromMe`, stale messages, non-images, and non-`ALLOW_TO` senders; supports LID `remoteJidAlt`; deduplicates `message.key.id`; downloads media in memory (`<= 5 MiB`); forwards to backend; replies with the same 2 s pacer.
+- Contract regenerated (`openapi.json`, `ApiModels.kt`, `schema.d.ts`) and registered `POST /v1/inbound/whatsapp/bill` in `tests/test_idempotency.py` `NO_KEY`.
+
+**Not done / next step:** merge if approved; test end-to-end with one synthetic invoice forwarded to the linked spare SIM before enabling `WHATSAPP_INBOUND_ENABLED=true` and `INBOUND_ENABLED=true`.
+
+**Decisions:** ADR p82 in `docs/DECISIONS.md`.
+
+**Gates:** backend `ruff` ✓ · `pytest tests/test_whatsapp_inbound.py tests/test_idempotency.py::test_every_write_endpoint_takes_the_key tests/test_bill_photo.py -m "not db"` ✓ · bridge `node --test` ✓. Zero schema migrations or APK rebuilds.
+
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-12-19 22:58 IST · p74 Auto swipe-deck live refresh on sale events · Amogh Anand (Antigravity)
 
 **Branch / PR:** `p74-deck-live-refresh` · #135 (rebased on `main`).

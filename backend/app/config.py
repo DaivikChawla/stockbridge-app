@@ -75,6 +75,9 @@ class Settings(BaseSettings):
     whatsapp_demo_to: str = ""
     # Demo: send a random 6-digit login OTP to WHATSAPP_DEMO_TO via the bridge; DEMO_OTP stays as fallback.
     whatsapp_otp_enabled: bool = False
+    # Opt-in inbound WhatsApp bill-photo draft extraction (p82). Creates draft reply only; never writes stock.
+    whatsapp_inbound_enabled: bool = False
+    whatsapp_inbound_shop_map: str = ""  # optional comma-separated digits:shop_uuid bindings
     # Speech eval (prompt 17): local folder of the team-recorded clips (docs/field/recording_protocol.md).
     speech_clips_dir: str = ""
 

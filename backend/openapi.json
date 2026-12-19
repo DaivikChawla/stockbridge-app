@@ -9268,6 +9268,100 @@
         }
       }
     },
+    "/v1/inbound/whatsapp/bill": {
+      "post": {
+        "tags": [
+          "stock-intake"
+        ],
+        "summary": "Inbound Whatsapp Bill",
+        "description": "Extract a draft summary from a forwarded bill photo without writing stock.",
+        "operationId": "inbound_whatsapp_bill",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InboundBillIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboundBillOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Temporarily unavailable"
+          }
+        }
+      }
+    },
     "/v1/evals": {
       "get": {
         "tags": [
@@ -12563,6 +12657,89 @@
           "lots_topped_up"
         ],
         "title": "ImportResult"
+      },
+      "InboundBillIn": {
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Message Id"
+          },
+          "sender_phone": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 6,
+            "title": "Sender Phone"
+          },
+          "image_base64": {
+            "type": "string",
+            "maxLength": 7000000,
+            "minLength": 16,
+            "title": "Image Base64"
+          },
+          "mime_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mime Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message_id",
+          "sender_phone",
+          "image_base64"
+        ],
+        "title": "InboundBillIn"
+      },
+      "InboundBillOut": {
+        "properties": {
+          "duplicate": {
+            "type": "boolean",
+            "title": "Duplicate",
+            "default": false
+          },
+          "ocr_status": {
+            "type": "string",
+            "title": "Ocr Status",
+            "default": "ok"
+          },
+          "invoice_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Ref"
+          },
+          "duplicate_invoice": {
+            "type": "boolean",
+            "title": "Duplicate Invoice",
+            "default": false
+          },
+          "item_count": {
+            "type": "integer",
+            "title": "Item Count",
+            "default": 0
+          },
+          "reply_text": {
+            "type": "string",
+            "title": "Reply Text",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "InboundBillOut"
       },
       "KhataBalance": {
         "properties": {

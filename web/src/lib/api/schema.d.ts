@@ -1777,6 +1777,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/inbound/whatsapp/bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inbound Whatsapp Bill
+         * @description Extract a draft summary from a forwarded bill photo without writing stock.
+         */
+        post: operations["inbound_whatsapp_bill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/evals": {
         parameters: {
             query?: never;
@@ -3040,6 +3060,47 @@ export interface components {
              * @default false
              */
             already_loaded: boolean;
+        };
+        /** InboundBillIn */
+        InboundBillIn: {
+            /** Message Id */
+            message_id: string;
+            /** Sender Phone */
+            sender_phone: string;
+            /** Image Base64 */
+            image_base64: string;
+            /** Mime Type */
+            mime_type?: string | null;
+        };
+        /** InboundBillOut */
+        InboundBillOut: {
+            /**
+             * Duplicate
+             * @default false
+             */
+            duplicate: boolean;
+            /**
+             * Ocr Status
+             * @default ok
+             */
+            ocr_status: string;
+            /** Invoice Ref */
+            invoice_ref?: string | null;
+            /**
+             * Duplicate Invoice
+             * @default false
+             */
+            duplicate_invoice: boolean;
+            /**
+             * Item Count
+             * @default 0
+             */
+            item_count: number;
+            /**
+             * Reply Text
+             * @default
+             */
+            reply_text: string;
         };
         /** KhataBalance */
         KhataBalance: {
@@ -11521,6 +11582,72 @@ export interface operations {
             };
             /** @description Validation error */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    inbound_whatsapp_bill: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InboundBillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboundBillOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Temporarily unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
