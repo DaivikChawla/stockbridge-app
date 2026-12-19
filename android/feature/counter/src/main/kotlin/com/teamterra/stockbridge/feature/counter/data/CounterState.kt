@@ -219,8 +219,10 @@ data class CounterState(
 
 object CounterRules {
     const val POOL_MS = 120_000L
+
     /** Retain the short window for offline pairing and alerts awaiting consent. */
     const val WORDS_AFTER_PAYMENT_MS = 30_000L
+
     /** The server can ask the owner to confirm late words until capture_flow.LATE_WINDOW ends. */
     const val SERVER_LATE_WORDS_MS = 90_000L
 
