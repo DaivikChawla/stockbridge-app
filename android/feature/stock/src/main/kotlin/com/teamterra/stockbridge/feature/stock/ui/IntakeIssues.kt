@@ -64,25 +64,32 @@ internal fun expiryIssue(expiry: String): IntakeIssue? =
 
 /** The plain sentence for one problem. */
 @Composable
-internal fun intakeIssueText(issue: IntakeIssue): String =
-    when (issue) {
-        IntakeIssue.DuplicateReview -> stringResource(R.string.intake_issue_duplicate)
-        IntakeIssue.Pack -> stringResource(R.string.intake_issue_pack)
-        IntakeIssue.UnitsPerCase -> stringResource(R.string.intake_issue_units_per_case)
-        IntakeIssue.Qty -> stringResource(R.string.intake_issue_qty)
-        IntakeIssue.MrpMissing -> stringResource(R.string.intake_issue_mrp_missing)
-        is IntakeIssue.MrpMismatch ->
-            stringResource(
-                R.string.intake_issue_mrp_mismatch,
-                formatRupees(issue.enteredPaise.toLong()),
-                issue.pack.name,
-                issue.pack.pack,
-                formatRupees(issue.pack.mrpPaise.toLong())
-            )
-        IntakeIssue.Cost -> stringResource(R.string.intake_issue_cost)
-        IntakeIssue.Batch -> stringResource(R.string.intake_issue_batch)
-        IntakeIssue.Expiry -> stringResource(R.string.intake_issue_expiry)
-    }
+internal fun intakeIssueText(issue: IntakeIssue): String = when (issue) {
+    IntakeIssue.DuplicateReview -> stringResource(R.string.intake_issue_duplicate)
+
+    IntakeIssue.Pack -> stringResource(R.string.intake_issue_pack)
+
+    IntakeIssue.UnitsPerCase -> stringResource(R.string.intake_issue_units_per_case)
+
+    IntakeIssue.Qty -> stringResource(R.string.intake_issue_qty)
+
+    IntakeIssue.MrpMissing -> stringResource(R.string.intake_issue_mrp_missing)
+
+    is IntakeIssue.MrpMismatch ->
+        stringResource(
+            R.string.intake_issue_mrp_mismatch,
+            formatRupees(issue.enteredPaise.toLong()),
+            issue.pack.name,
+            issue.pack.pack,
+            formatRupees(issue.pack.mrpPaise.toLong())
+        )
+
+    IntakeIssue.Cost -> stringResource(R.string.intake_issue_cost)
+
+    IntakeIssue.Batch -> stringResource(R.string.intake_issue_batch)
+
+    IntakeIssue.Expiry -> stringResource(R.string.intake_issue_expiry)
+}
 
 /** The problem with the field just above, in the error colour; nothing when the field is fine. */
 @Composable

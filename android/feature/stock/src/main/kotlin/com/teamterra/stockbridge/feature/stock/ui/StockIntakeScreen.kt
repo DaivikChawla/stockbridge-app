@@ -217,8 +217,7 @@ fun StockIntakeRoute(
 }
 
 /** The voice and bill-photo cards show only when they are on, no row is being edited, and no pack search is open. */
-internal fun showCaptureSection(available: Boolean, rowBack: Boolean, searching: Boolean): Boolean =
-    available && !rowBack && !searching
+internal fun showCaptureSection(available: Boolean, rowBack: Boolean, searching: Boolean): Boolean = available && !rowBack && !searching
 
 @Composable
 internal fun PackPicker(
