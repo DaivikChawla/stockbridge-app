@@ -207,7 +207,6 @@ private fun Doing(item: StockItemOut, openOffer: (String) -> Unit, openDocument:
 
 private const val WEEK = 7
 
-
 /**
  * p68: the owner asks Stockbridge to move this batch to a shop that will sell it. Nothing leaves now: the agent plans
  * it on its next run, the other owner says yes or no, and this owner confirms the give as usual.
