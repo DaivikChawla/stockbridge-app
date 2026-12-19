@@ -947,6 +947,48 @@ class CounterRepository(
         CounterEdit(clear = true, utteranceIds = current.words.takeLast(100).map { it.utteranceId })
     }
 
+    /**
+     * Reset the Auto counter screen (current bill, heard words, and swipe-deck history) for a fresh customer/demo
+     * immediately on-device, and clear any unbilled server lines so they cannot match the next payment. Already-saved
+     * bills stay in Bills, and unverified payment alerts / Manual handoffs are preserved.
+     */
+    fun clearSession() {
+        synchronized(undoLock) {
+            if (!undoSending) {
+                undo?.cancel()
+                undo = null
+            }
+        }
+        val current = mutable.value
+        val utteranceIds = current.words.takeLast(100).map { it.utteranceId }
+        val lineIds = current.claimed + current.counter?.lines.orEmpty().map { it.id }
+        synchronized(clearedUtterances) {
+            clearedUtterances.addAll(utteranceIds)
+            while (clearedUtterances.size > 100) clearedUtterances.remove(clearedUtterances.first())
+        }
+        dispatch(CounterEvent.SessionCleared(lineIds, utteranceIds.toSet()))
+
+        val shop = shopId ?: return
+        val login = loginNow ?: return
+        scope.launch {
+            counterWrites.withLock {
+                val session = tokens.current()?.takeIf { it.loginId == login && shop in it.shopIds } ?: return@withLock
+                val body = CounterEdit(clear = true, utteranceIds = utteranceIds)
+                val key = UUID.randomUUID().toString()
+                val first = api.edit(shop, body, key, session)
+                val result = if (first is ApiResult.Failure && first.error == ApiError.Timeout) {
+                    api.edit(shop, body, key, session)
+                } else {
+                    first
+                }
+                if (shopId != shop || loginNow != login) return@withLock
+                if (result is ApiResult.Ok) {
+                    dispatch(CounterEvent.CounterLoaded(result.value))
+                }
+            }
+        }
+    }
+
     fun adjustLineQty(lineId: String, delta: Int) = editCounter { current ->
         current.counter?.lines?.firstOrNull { it.id == lineId }?.let { line ->
             CounterEdit(quantities = mapOf(lineId to (line.qty + delta).coerceIn(0, 50)))

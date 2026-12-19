@@ -32,8 +32,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -321,7 +323,7 @@ private fun Header(ui: CounterUi, controls: ListenControls, nav: CounterNav, act
             }
         }
         if (ui.consentsLoaded) ModeSwitch(ui, actions)
-        if (ui.auto) ListenLine(ui.listen, controls)
+        if (ui.auto) ListenLine(ui.listen, controls, ui.counter.hasSessionContent, actions::clearSession)
     }
 }
 
@@ -367,7 +369,7 @@ private fun HintLine(ui: CounterUi, actions: CounterActions) {
 }
 
 @Composable
-private fun ListenLine(listen: ListenStatus, controls: ListenControls) {
+private fun ListenLine(listen: ListenStatus, controls: ListenControls, hasSessionContent: Boolean, onClearSession: () -> Unit) {
     val spacing = StockbridgeTheme.spacing
     val text =
         when (listen) {
@@ -407,7 +409,10 @@ private fun ListenLine(listen: ListenStatus, controls: ListenControls) {
             color = StockbridgeTheme.colors.inkSoft
         )
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(spacing.s),
+        verticalArrangement = Arrangement.spacedBy(spacing.s)
+    ) {
         when (listen) {
             is ListenStatus.Listening, ListenStatus.Starting -> {
                 StockbridgeButton(stringResource(R.string.counter_pause), controls.pause, kind = ButtonKind.Outlined)
@@ -423,6 +428,14 @@ private fun ListenLine(listen: ListenStatus, controls: ListenControls) {
                 stringResource(R.string.counter_start),
                 controls.start,
                 kind = ButtonKind.Tonal
+            )
+        }
+        if (hasSessionContent) {
+            StockbridgeButton(
+                stringResource(R.string.counter_clear_session),
+                onClearSession,
+                kind = ButtonKind.Outlined,
+                modifier = Modifier.testTag("clear-session")
             )
         }
     }
@@ -1149,23 +1162,47 @@ private fun Saved(ui: CounterUi, sale: SaleOut, asked: List<Basket>?, actions: C
         if (cash) RubberStamp(stringResource(R.string.counter_stamp_cash), StampTone.Yes, land = true)
     }
     Text(stringResource(R.string.counter_saved_note), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("saved"))
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(spacing.s),
-        verticalArrangement = Arrangement.spacedBy(spacing.s)
-    ) {
-        StockbridgeButton(
-            stringResource(R.string.counter_edit_items),
-            { nav.openBill(sale.id) },
-            kind = ButtonKind.Tonal,
-            modifier = Modifier.testTag("edit-saved-bill")
-        )
-        StockbridgeButton(stringResource(R.string.counter_next), actions::nextCustomer, kind = ButtonKind.Outlined)
+    val stacked = LocalDensity.current.fontScale > STACK_FONT_SCALE
+    if (stacked) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.s)) {
+            StockbridgeButton(
+                stringResource(R.string.counter_edit_items),
+                { nav.openBill(sale.id) },
+                kind = ButtonKind.Tonal,
+                modifier = Modifier.fillMaxWidth().testTag("edit-saved-bill")
+            )
+            StockbridgeButton(
+                stringResource(R.string.counter_next),
+                actions::nextCustomer,
+                kind = ButtonKind.Outlined,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(spacing.s)
+        ) {
+            StockbridgeButton(
+                stringResource(R.string.counter_edit_items),
+                { nav.openBill(sale.id) },
+                kind = ButtonKind.Tonal,
+                modifier = Modifier.weight(1f).fillMaxHeight().testTag("edit-saved-bill")
+            )
+            StockbridgeButton(
+                stringResource(R.string.counter_next),
+                actions::nextCustomer,
+                kind = ButtonKind.Outlined,
+                modifier = Modifier.weight(1f).fillMaxHeight()
+            )
+        }
     }
 }
 
 @Composable
 private fun Mismatch(ui: CounterUi, sale: SaleOut, actions: CounterActions, nav: CounterNav) {
     val spacing = StockbridgeTheme.spacing
+    val stacked = LocalDensity.current.fontScale > STACK_FONT_SCALE
     RedHand(
         stringResource(R.string.counter_mismatch_note, formatRupees(sale.totalPaise.toLong()), formatRupees((sale.paidPaise ?: 0).toLong()))
     )
@@ -1181,20 +1218,48 @@ private fun Mismatch(ui: CounterUi, sale: SaleOut, actions: CounterActions, nav:
     }
     RubberStamp(stringResource(R.string.counter_stamp_check), StampTone.Refused)
     Text(stringResource(R.string.counter_mismatch_body), style = MaterialTheme.typography.bodyMedium)
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(spacing.s),
+    Column(
         verticalArrangement = Arrangement.spacedBy(spacing.s),
-        modifier = Modifier.testTag("mismatch")
+        modifier = Modifier.fillMaxWidth().testTag("mismatch")
     ) {
-        // The payment is already on this bill: fix it, rather than start a second bill for the same payment.
-        StockbridgeButton(stringResource(R.string.counter_fix_bill), { nav.openBill(sale.id) }, modifier = Modifier.testTag("fix-bill"))
-        StockbridgeButton(stringResource(R.string.counter_switch_manual), actions::switchToManual, kind = ButtonKind.Outlined)
+        // Primary action full-width to match the bill chit; secondary actions sit paired at equal width below.
         StockbridgeButton(
-            stringResource(R.string.counter_next),
-            actions::nextCustomer,
-            kind = ButtonKind.Outlined,
-            modifier = Modifier.testTag("mismatch-next")
+            stringResource(R.string.counter_fix_bill),
+            { nav.openBill(sale.id) },
+            modifier = Modifier.fillMaxWidth().testTag("fix-bill")
         )
+        if (stacked) {
+            StockbridgeButton(
+                stringResource(R.string.counter_switch_manual),
+                actions::switchToManual,
+                kind = ButtonKind.Outlined,
+                modifier = Modifier.fillMaxWidth()
+            )
+            StockbridgeButton(
+                stringResource(R.string.counter_next),
+                actions::nextCustomer,
+                kind = ButtonKind.Outlined,
+                modifier = Modifier.fillMaxWidth().testTag("mismatch-next")
+            )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(spacing.s)
+            ) {
+                StockbridgeButton(
+                    stringResource(R.string.counter_switch_manual),
+                    actions::switchToManual,
+                    kind = ButtonKind.Outlined,
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                )
+                StockbridgeButton(
+                    stringResource(R.string.counter_next),
+                    actions::nextCustomer,
+                    kind = ButtonKind.Outlined,
+                    modifier = Modifier.weight(1f).fillMaxHeight().testTag("mismatch-next")
+                )
+            }
+        }
     }
 }
 
