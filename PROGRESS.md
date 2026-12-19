@@ -26,7 +26,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 **Decisions:** ADR p75. The shop’s purchase cost is private to its receipt. New packs are added to the shared catalogue by the distributor.
 
-**Gates:** Ruff and the three intake tests passed on local Postgres. Android formatting, Stock lint and Stock unit tests passed, and the debug APK built with one Gradle worker. Emulator: changed the draft from 6 to 7 packs, checked zero receipts before confirmation, then verified a 7-pack lot and receipt. Full local suites were stopped to reduce CPU use.
+**Gates:** Ruff and the three intake tests passed on local Postgres. Android formatting, Stock lint and Stock unit tests passed, and the debug APK built with one Gradle worker. Emulator: changed the draft from 6 to 7 packs, checked zero receipts before confirmation, then verified a 7-pack lot and receipt. Full local suites were stopped to reduce CPU use. The CI follow-up checks the full schema against SQLModel and still requires RLS on every table. The focused migration and intake checks passed.
 
 **Blockers / questions for Daivik:** Review the PR and coordinate the migration order with #130.
 
