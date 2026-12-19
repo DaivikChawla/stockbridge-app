@@ -9401,6 +9401,65 @@
         }
       }
     },
+    "/v1/inbound/whatsapp/help": {
+      "post": {
+        "tags": [
+          "whatsapp"
+        ],
+        "summary": "Whatsapp Help",
+        "operationId": "inbound_whatsapp_help",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HelpIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HelpOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/inbound/whatsapp/bill": {
       "post": {
         "tags": [
@@ -12733,6 +12792,48 @@
           "timings_ms"
         ],
         "title": "HeardOut"
+      },
+      "HelpIn": {
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Message Id"
+          },
+          "sender_phone": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 6,
+            "title": "Sender Phone"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message_id",
+          "sender_phone",
+          "text"
+        ],
+        "title": "HelpIn"
+      },
+      "HelpOut": {
+        "properties": {
+          "reply_text": {
+            "type": "string",
+            "title": "Reply Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reply_text"
+        ],
+        "title": "HelpOut"
       },
       "ImportResult": {
         "properties": {

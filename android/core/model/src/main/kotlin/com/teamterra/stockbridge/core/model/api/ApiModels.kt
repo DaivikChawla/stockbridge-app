@@ -644,6 +644,18 @@ data class HeardOut(
 )
 
 @Serializable
+data class HelpIn(
+    @SerialName("message_id") val messageId: String,
+    @SerialName("sender_phone") val senderPhone: String,
+    @SerialName("text") val text: String,
+)
+
+@Serializable
+data class HelpOut(
+    @SerialName("reply_text") val replyText: String,
+)
+
+@Serializable
 data class ImportResult(
     @SerialName("simulated") val simulated: Boolean = true,
     @SerialName("label") val label: String = "Simulated import",

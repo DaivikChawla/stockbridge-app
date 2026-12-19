@@ -14,7 +14,7 @@ import http from "node:http";
 import makeWASocket, { DisconnectReason, downloadMediaMessage, useMultiFileAuthState } from "@whiskeysockets/baileys";
 import qrcode from "qrcode-terminal";
 
-import { createDedupeCache, MAX_IMAGE_BYTES, shouldHandleInbound } from "./inbound.mjs";
+import { createDedupeCache, MAX_IMAGE_BYTES, shouldHandleInbound, shouldHandleText } from "./inbound.mjs";
 import { allowList, makePacer, normalise, refuse } from "./rules.mjs";
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -23,6 +23,7 @@ const ALLOWED = allowList(process.env.ALLOW_TO);
 const AUTH_DIR = process.env.AUTH_DIR ?? "./auth";
 const HOST = process.env.HOST ?? "127.0.0.1"; // 0.0.0.0 only behind a tunnel or firewall: the token is the only lock
 const INBOUND_ENABLED = String(process.env.INBOUND_ENABLED ?? "false").toLowerCase() === "true";
+const HELP_ENABLED = String(process.env.HELP_ENABLED ?? "false").toLowerCase() === "true";
 const BACKEND_API_URL = String(process.env.BACKEND_API_URL ?? "").replace(/\/+$/, "");
 const pace = makePacer(2000);
 const seenInbound = createDedupeCache(500);
@@ -67,6 +68,26 @@ async function connect() {
       if (type !== "notify" || state !== "linked") return;
       for (const msg of messages ?? []) {
         const decision = shouldHandleInbound(msg, ALLOWED);
+        if (!decision.ok && HELP_ENABLED) {
+          const help = shouldHandleText(msg, ALLOWED);
+          if (help.ok && seenInbound.add(help.id)) {
+            try {
+              const response = await fetch(`${BACKEND_API_URL}/v1/inbound/whatsapp/help`, {
+                method: "POST", headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
+                body: JSON.stringify({ message_id: help.id, sender_phone: help.sender, text: help.text }),
+                signal: AbortSignal.timeout(12000),
+              });
+              if (response.ok) {
+                const data = await response.json();
+                const wait = pace();
+                if (data.reply_text && wait <= 10000) {
+                  await new Promise((resolve) => setTimeout(resolve, wait));
+                  await sock.sendMessage(help.replyJid, { text: String(data.reply_text).slice(0, 1500) });
+                }
+              }
+            } catch (error) { console.warn("inbound help error:", error?.name ?? "error"); }
+          }
+        }
         if (!decision.ok) continue;
         if (!seenInbound.add(decision.id)) continue;
         try {
