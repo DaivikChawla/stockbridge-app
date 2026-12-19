@@ -8,6 +8,7 @@
 //
 // Env: BRIDGE_TOKEN (required, the same value as the server's WHATSAPP_BRIDGE_TOKEN), ALLOW_TO (comma-separated
 // numbers it may write to), PORT (default 8787), HOST (default 127.0.0.1), AUTH_DIR (default ./auth).
+import { createHash, timingSafeEqual } from "node:crypto";
 import http from "node:http";
 
 import makeWASocket, { DisconnectReason, useMultiFileAuthState } from "@whiskeysockets/baileys";
@@ -64,10 +65,16 @@ function reply(res, code, body) {
   res.end(JSON.stringify(body));
 }
 
+// Compares hashes, so the check takes the same time however much of a wrong token matches.
+const WANT = createHash("sha256").update(`Bearer ${TOKEN}`).digest();
+function sameToken(header) {
+  return timingSafeEqual(createHash("sha256").update(String(header ?? "")).digest(), WANT);
+}
+
 const server = http.createServer((req, res) => {
   if (req.method === "GET" && req.url === "/status") return reply(res, 200, { state });
   if (req.method !== "POST" || req.url !== "/send") return reply(res, 404, { error: "not_found" });
-  if (req.headers.authorization !== `Bearer ${TOKEN}`) return reply(res, 401, { error: "unauthorized" });
+  if (!sameToken(req.headers.authorization)) return reply(res, 401, { error: "unauthorized" });
   let raw = "";
   req.on("data", (c) => {
     raw += c;
@@ -91,7 +98,9 @@ const server = http.createServer((req, res) => {
       console.log(`sent ${body.text.length} chars`); // never the number or the text
       reply(res, 200, { id: sent?.key?.id ?? null });
     } catch (e) {
-      reply(res, 502, { error: "send_failed", detail: e.message });
+      // The error's text can carry the number it was sending to: reply and log its kind only.
+      console.error("send failed:", e?.name ?? "Error");
+      reply(res, 502, { error: "send_failed" });
     }
   });
 });

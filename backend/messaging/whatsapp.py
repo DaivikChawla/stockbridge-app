@@ -67,6 +67,8 @@ class BridgeWhatsAppSender:
 
     LABEL = "WhatsApp (linked number)"
 
+    SPACING_S = 2.1  # the bridge sends at most one message every 2 s and refuses a wait over 10 s
+
     def __init__(self, url: str, token: str, delay_s: float = 1.0, timeout_s: float = 8.0, transport=None) -> None:  # noqa: ANN001
         self.transport = transport  # tests only
         self.url = url.rstrip("/")
@@ -75,6 +77,7 @@ class BridgeWhatsAppSender:
         self.timeout_s = timeout_s
         self.fallback = SimulatedWhatsAppSender()
         self.tasks: set = set()
+        self._next_at = 0.0  # p67: messages leave at least SPACING_S apart, so a burst never hits the bridge's limit
 
     def send(self, msg: OutboundMessage) -> SendResult:
         import asyncio
@@ -95,7 +98,10 @@ class BridgeWhatsAppSender:
 
         import httpx
 
-        await asyncio.sleep(self.delay_s)
+        loop = asyncio.get_running_loop()
+        at = max(loop.time() + self.delay_s, self._next_at)
+        self._next_at = at + self.SPACING_S
+        await asyncio.sleep(at - loop.time())
         try:
             async with httpx.AsyncClient(timeout=self.timeout_s, transport=self.transport) as c:
                 r = await c.post(f"{self.url}/send", json={"to": msg.to, "text": msg.text},
