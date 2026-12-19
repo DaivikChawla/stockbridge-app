@@ -57,9 +57,11 @@ fun StockIntakeRoute(
     onBack: () -> Unit,
     vm: StockIntakeViewModel = hiltViewModel(),
     voiceVm: StockVoiceViewModel = hiltViewModel(),
-    billVm: StockBillPhotoViewModel = hiltViewModel()
+    billVm: StockBillPhotoViewModel = hiltViewModel(),
+    sharedVm: SharedIntakeViewModel = hiltViewModel()
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val shared by sharedVm.pending.collectAsStateWithLifecycle()
     val voiceAvailable by voiceVm.available.collectAsStateWithLifecycle()
     val voiceUi by voiceVm.ui.collectAsStateWithLifecycle()
     val billAvailable by billVm.available.collectAsStateWithLifecycle()
@@ -103,6 +105,9 @@ fun StockIntakeRoute(
                     content.verticalScroll(rememberScrollState()).padding(vertical = spacing.m),
                     verticalArrangement = Arrangement.spacedBy(spacing.m)
                 ) {
+                    shared?.let { result ->
+                        SharedIntakeBanner(result = result, onDismiss = sharedVm::dismiss)
+                    }
                     if (voiceAvailable && voiceUi.rows.isNotEmpty()) {
                         StockVoiceSection(
                             ui = voiceUi,
@@ -130,6 +135,9 @@ fun StockIntakeRoute(
                 }
             } else {
                 Column(content, verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+                    shared?.let { result ->
+                        SharedIntakeBanner(result = result, onDismiss = sharedVm::dismiss, modifier = Modifier.padding(top = spacing.m))
+                    }
                     if (voiceAvailable && !rowBack) {
                         StockVoiceSection(
                             ui = voiceUi,

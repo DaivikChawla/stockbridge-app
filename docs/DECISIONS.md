@@ -790,3 +790,13 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 **Decision.** Add separate `backend/capture/bill_photo.py` and `backend/app/api/stock_intake_bill_photo.py` endpoints. Uploaded PNG/JPEG/WebP images (<= 5 MiB, magic-byte verified) are decoded strictly in memory and dropped immediately. Optional vision extraction falls back cleanly to `ocr_status="unavailable"` when no key is configured or extraction fails. Invoice quantity is stored as `ordered_qty` and leaves `received_qty` blank and blocked until the owner confirms what arrived. Discounts stay distinct from printed MRP and gross cost, with private `net_cost_paise` sent on confirmation. Duplicate detection stores only a salted per-shop SHA-256 invoice reference hash in `audit_event` (`stock.invoice_confirmed`) and blocks confirmation until the owner explicitly reviews the duplicate.
 
 **Consequences.** Zero schema migrations and zero risk to Sunday's demo while flags remain off. Manual stock intake continues to work if bill photo extraction is unavailable or fails. Live camera capture and vision accuracy require pilot testing on real (consented, redacted) invoices before enabling.
+
+## ADR p80: WhatsApp voice and media start with Android Share/Open-in; #129 stays outbound-only
+
+**Status.** Proposed. Zero backend/contract changes and zero effect on the live demo or `#129`.
+
+**Context.** Owners frequently receive distributor bills or voice notes on WhatsApp. Inspection of PR `#129` (`p67-whatsapp-bridge`, `whatsapp-bridge/index.mjs` lines 75–76) confirms it implements only outbound `GET /status` and `POST /send`, with no `messages.upsert` or inbound webhook handler. It uses an unofficial library and is reserved for spare-SIM testing, off on the live demo.
+
+**Decision.** Implement WhatsApp voice and media intake first via Android's native `ACTION_SEND` Share/Open-in flow for `image/*` and `audio/*` (including WhatsApp `audio/ogg; codecs=opus` voice notes). Attachments are read with bounded in-memory buffers (`<= 5 MiB` image, `<= 10 MiB` audio), validated by MIME type, deduplicated per session via SHA-256 hash to warn on repeated shares, and never persisted to disk or logged. Routing is restricted to signed-in `shop_owner` accounts after onboarding and lands on Stock → + Add stock, where the owner confirms through the same in-app draft flow.
+
+**Consequences.** Safe for the existing release with zero new background listeners, zero sender-ID storage, and zero dependency on `#129`. Any future inbound WhatsApp automation requires separate approval from Daivik, spare-SIM isolation, verified sender-to-shop binding, server-side message-ID dedupe, and explicit in-app confirmation before writing stock.

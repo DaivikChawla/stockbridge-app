@@ -16,6 +16,26 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 20:25 IST · p80 WhatsApp voice and media Share/Open-in stock intake · Parv's Antigravity
+
+**Branch / PR:** `p80-whatsapp-share-stock-intake`, stacked on PR `#137` (`p75-manual-stock-intake`).
+
+**Done:**
+- Verified PR `#129` (`p67-whatsapp-bridge`) directly in `whatsapp-bridge/index.mjs` (lines 75–76): it is **outbound-only** (`GET /status`, `POST /send`), with no `messages.upsert` or inbound webhook handler. Left `#129` untouched and disabled on the live demo.
+- Added Android `ACTION_SEND` Share/Open-in intent filters for `image/*` and `audio/*` in `android/app-shop/src/main/AndroidManifest.xml`, wired through `MainActivity.kt` and `ShopApp.kt` (owner-only routing via `ShopLinksViewModel.canReceiveSharedIntake()`; never bypasses onboarding or exposes shares to helpers).
+- Added `SharedIntakeAttachment.kt` (pure MIME validation incl. WhatsApp `audio/ogg; codecs=opus`, 5 MiB image / 10 MiB audio limits, SHA-256 dedupe key), `SharedIntakeStore.kt` (in-memory only, bounded stream read, session dedupe set, never writes to disk or logs contents/sender IDs), `SharedIntakeBanner.kt` (with duplicate-share warning and English/Hindi strings in `stock_shared_intake.xml`), and a minimal hook in `StockIntakeScreen.kt`.
+- Added `SharedIntakeAttachmentTest.kt` (3 tests covering image/OGG audio acceptance, unsupported/empty/oversized rejection, and SHA-256 dedupe key stability).
+
+**Not done / next step:** merge after `#137`, `#138`, `#139`, `#140`. For any future **automated inbound** WhatsApp pilot, coordinate separately with Daivik (spare SIM only, verified sender-to-shop binding, server-side message-ID dedupe, and explicit in-app confirmation before any stock write).
+
+**Decisions:** ADR p80 in `docs/DECISIONS.md`.
+
+**Gates:** Android `:spotlessCheck` ✓ · `:feature:stock:testDebugUnitTest` (`SharedIntakeAttachmentTest`: 3/3 passed) ✓ · `:feature:stock:lintDebug` (0 errors) ✓ · `:app-shop:lintDebug` (0 errors) ✓ · `:app-shop:assembleDebug` ✓ (`--max-workers=1 --no-parallel`). Zero backend/API contract changes.
+
+**Blockers / questions for Daivik:** none (automated inbound bridge stays disabled on live demo).
+
+---
+
 ## 2026-12-19 20:15 IST · p79 Purchase bill photo stock intake · Parv's Antigravity
 
 **Branch / PR:** `p79-bill-photo-stock-intake`, stacked on PR `#137` (`p75-manual-stock-intake`).

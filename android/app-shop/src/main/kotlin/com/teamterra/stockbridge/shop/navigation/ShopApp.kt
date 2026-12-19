@@ -107,6 +107,8 @@ fun ShopApp(
     shell: ShellViewModel,
     link: DeepLink? = null,
     onLinkOpened: () -> Unit = {},
+    sharePending: Boolean = false,
+    onShareOpened: () -> Unit = {},
     onboarding: OnboardingViewModel = hiltViewModel()
 ) {
     // Language, sign-in and consent come first (prompt 19); the main screens open only when onboarding is done.
@@ -115,11 +117,18 @@ fun ShopApp(
         OnboardingHost(onboarding)
         return
     }
-    MainShell(shell, link, onLinkOpened)
+    MainShell(shell, link, onLinkOpened, sharePending, onShareOpened)
 }
 
 @Composable
-private fun MainShell(shell: ShellViewModel, link: DeepLink?, onLinkOpened: () -> Unit, links: ShopLinksViewModel = hiltViewModel()) {
+private fun MainShell(
+    shell: ShellViewModel,
+    link: DeepLink?,
+    onLinkOpened: () -> Unit,
+    sharePending: Boolean,
+    onShareOpened: () -> Unit,
+    links: ShopLinksViewModel = hiltViewModel()
+) {
     val nav = rememberNavController()
     val pages = remember(nav) { ShopPages(nav) }
     DisposableEffect(nav) {
@@ -167,6 +176,14 @@ private fun MainShell(shell: ShellViewModel, link: DeepLink?, onLinkOpened: () -
             }
         }
         onLinkOpened()
+    }
+    LaunchedEffect(sharePending) {
+        if (!sharePending) return@LaunchedEffect
+        if (links.canReceiveSharedIntake()) {
+            nav.navigate(StockIntake) { launchSingleTop = true }
+            pages.jumped()
+        }
+        onShareOpened()
     }
     // The NavHost fills the screen and never changes size: the tab bar belongs to each top-level page (task 32c), so a
     // page opened from a tab glides in over its bar, as in the preview Daivik chose, with no jump when it hides.
