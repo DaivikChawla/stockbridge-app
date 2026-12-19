@@ -28,6 +28,7 @@ IST = ZoneInfo("Asia/Kolkata")
 KM_PER_DEG_LAT = 110.574
 KM_PER_DEG_LNG_EQUATOR = 111.320
 RATE_STATUSES = ("saved", "cash_confirmed")
+NEW_ITEM_DAYS = 7  # p87: a shop's item is "new" until it has been on the shelf and selling here for a week
 
 
 def km_from_depot(depot_lat: float, depot_lng: float, lat: float, lng: float) -> tuple[float, float]:
@@ -80,8 +81,10 @@ async def load_twin(session: AsyncSession, route_id: uuid.UUID) -> RouteTwin:
         shops[str(s.id)] = TwinShop(id=str(s.id), name=s.name, x=x, y=y, weekly_budget=s.weekly_budget_paise // 100,
                                     spent_this_week=s.spent_this_week_paise // 100, consent_share_sales=True)
 
+    fresh = await new_items(session, route.distributor_id, shop_ids)
     lots = [TwinLot(id=str(lot.id), shop_id=str(lot.shop_id), item_id=b.item_id, batch=b.batch_code, qty=lot.qty,
-                    expiry_day=(b.expiry_on - today).days, reserved_qty=lot.reserved_qty)
+                    expiry_day=(b.expiry_on - today).days, reserved_qty=lot.reserved_qty,
+                    new=(str(lot.shop_id), b.item_id) in fresh)
             for lot, b in (await session.exec(
                 select(Lot, Batch).join(Batch, (Batch.id == Lot.batch_id) & (Batch.distributor_id == Lot.distributor_id))
                 .where(Lot.shop_id.in_(shop_ids), Lot.distributor_id == route.distributor_id)
@@ -90,6 +93,31 @@ async def load_twin(session: AsyncSession, route_id: uuid.UUID) -> RouteTwin:
     rates = await rolling_rates(session, route.distributor_id, shop_ids, today, policy.rate_window_days)
     return RouteTwin(route_name=route.name, depot=(0.0, 0.0), shops=shops, lots=lots, rates=rates, policy=policy,
                      items=items)
+
+
+async def new_items(session: AsyncSession, distributor_id: uuid.UUID, shop_ids: list[uuid.UUID],
+                    now: datetime | None = None) -> set[tuple[str, str]]:
+    """(shop, item) pairs the shop took in less than NEW_ITEM_DAYS ago and has not sold for that long: stock added by
+    Excel, voice note, bill photo or by hand. With no pace of its own yet, nothing predicts its fate. Real time, not
+    the demo day: stock and sales arrive in real time."""
+    if not shop_ids:
+        return set()
+    since = (now or utcnow()) - timedelta(days=NEW_ITEM_DAYS)
+    first_lot = (await session.exec(
+        select(Lot.shop_id, Batch.item_id, func.min(Lot.created_at))
+        .join(Batch, (Batch.id == Lot.batch_id) & (Batch.distributor_id == Lot.distributor_id))
+        .where(Lot.distributor_id == distributor_id, Lot.shop_id.in_(shop_ids))
+        .group_by(Lot.shop_id, Batch.item_id))).all()
+    recent = {(str(shop), item) for shop, item, first in first_lot if first > since}
+    if not recent:
+        return set()
+    sold_before = {(str(shop), item) for shop, item in (await session.exec(
+        select(SaleLine.shop_id, SaleLine.item_id)
+        .join(Sale, (Sale.id == SaleLine.sale_id) & (Sale.distributor_id == SaleLine.distributor_id))
+        .where(SaleLine.distributor_id == distributor_id, SaleLine.shop_id.in_(shop_ids),
+               Sale.status.in_(RATE_STATUSES), Sale.client_created_at <= since)
+        .distinct())).all()}
+    return recent - sold_before
 
 
 async def rolling_rates(session: AsyncSession, distributor_id: uuid.UUID, shop_ids: list[uuid.UUID], today: date,

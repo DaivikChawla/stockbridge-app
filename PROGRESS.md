@@ -16,6 +16,18 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 05:40 IST · p87 New stock gets no expiry prediction for its first week · Claude Code (thread)
+
+**Branch / PR:** `p87-new-item-fates`.
+
+**Done:** stock a shop took in under 7 days ago, for an item with no week of its own sales there, now shows no fate on the Stock tab (null, which the app already shows as no tag) and is left out of the agent's risk list. Past-date lots and drafted claims still show "claim". The Stock tab also stops calling "will expire" past the agent's 90-day horizon. Demo opening lots now date from a month back, so the story's fates and plan are unchanged (all backend tests pass).
+
+**Not done / next step:** Azure redeploy from main, then a demo reset (needed: it re-dates the opening lots). No APK rebuild.
+
+**Blockers / questions for Daivik:** merge OK.
+
+---
+
 ## 2026-12-20 05:13 IST · p99 Backend UPI credit wording · Daivik’s Codex
 
 **Branch / PR:** `p99-upi-credit-wording` · tracked on #150.
