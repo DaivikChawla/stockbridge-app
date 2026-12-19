@@ -338,7 +338,9 @@ async def owner_target(session: AsyncSession, phone: str) -> tuple[uuid.UUID, uu
         if mapped_shop_id is not None:
             for dist in distributors:
                 bind_tenant(session, dist.id)
-                shop = await session.get(Shop, (dist.id, mapped_shop_id))
+                shop = (await session.exec(select(Shop).where(
+                    Shop.distributor_id == dist.id, Shop.id == mapped_shop_id,
+                ))).first()
                 if shop is None:
                     continue
                 owner = (await session.exec(
@@ -599,10 +601,14 @@ async def inbound_whatsapp_action(
                 ),
             )
 
-        shop = await session.get(Shop, (distributor_id, shop_id))
+        shop = (await session.exec(select(Shop).where(
+            Shop.distributor_id == distributor_id, Shop.id == shop_id,
+        ))).first()
         if shop is None:
             raise not_found("shop")
-        route = await session.get(Route, (distributor_id, shop.route_id))
+        route = (await session.exec(select(Route).where(
+            Route.distributor_id == distributor_id, Route.id == shop.route_id,
+        ))).first()
         if route is None:
             raise not_found("route")
         p = Principal(
@@ -655,7 +661,9 @@ async def inbound_whatsapp_action(
         except ApiError as exc:
             await session.rollback()
             bind_tenant(session, distributor_id)
-            err_draft = await session.get(WhatsappActivity, (distributor_id, draft.id))
+            err_draft = (await session.exec(select(WhatsappActivity).where(
+                WhatsappActivity.distributor_id == distributor_id, WhatsappActivity.id == draft.id,
+            ))).first()
             if err_draft is not None:
                 err_draft.status = "failed"
                 err_draft.error_code = exc.code
