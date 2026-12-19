@@ -32,6 +32,9 @@ from app.api import (
     shopview,
     speech,
     stock,
+    stock_intake,
+    stock_intake_bill_photo,
+    stock_intake_voice,
     twin,
     whatif,
 )
@@ -66,6 +69,9 @@ their responses. Seeded data is synthetic (`synthetic: true` on `/v1/me`).
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     settings.check()
+    from messaging import whatsapp
+
+    whatsapp.configure(settings.whatsapp_bridge_url, settings.whatsapp_bridge_token)
     broker = LocalBroker()
     app.state.route_locks = {}
     app.state.broker = broker
@@ -88,7 +94,7 @@ def create_app() -> FastAPI:
                   servers=[{"url": "/", "description": "This server"}])
     errors.install(app)
     for module in (auth, org, stock, consents, sales, counter, bills, speech, devices, agent, delivery, messages, documents,
-                   shopbooks, shopview, twin, whatif, evals, demo, routes):
+                   shopbooks, shopview, stock_intake, stock_intake_voice, stock_intake_bill_photo, twin, whatif, evals, demo, routes):
         app.include_router(module.router)
     app.include_router(legacy.router)
     return app

@@ -14,6 +14,7 @@ import com.teamterra.stockbridge.core.model.api.ConsentKind
 import com.teamterra.stockbridge.core.model.api.CounterLineOut
 import com.teamterra.stockbridge.core.model.api.CounterOut
 import com.teamterra.stockbridge.core.model.api.EventOut
+import com.teamterra.stockbridge.core.model.api.EventType
 import com.teamterra.stockbridge.core.model.api.HeardOut
 import com.teamterra.stockbridge.core.model.api.Locale
 import com.teamterra.stockbridge.core.model.api.SaleOut
@@ -26,6 +27,7 @@ import com.teamterra.stockbridge.core.testing.FakeTokenStore
 import com.teamterra.stockbridge.core.testing.testSession
 import com.teamterra.stockbridge.feature.counter.data.AlertTicket
 import com.teamterra.stockbridge.feature.counter.data.CheckedAlert
+import com.teamterra.stockbridge.feature.counter.data.Chosen
 import com.teamterra.stockbridge.feature.counter.data.CounterApi
 import com.teamterra.stockbridge.feature.counter.data.CounterEvent
 import com.teamterra.stockbridge.feature.counter.data.CounterProblem
@@ -69,6 +71,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -184,7 +187,10 @@ class CounterRepositoryTest {
 
     private val mode = MutableStateFlow(CounterMode.Auto)
 
-    private fun TestScope.repository(consents: ConsentRepository = Consents(live = true)): CounterRepository {
+    private fun TestScope.repository(
+        consents: ConsentRepository = Consents(live = true),
+        events: Flow<EventOut> = MutableSharedFlow()
+    ): CounterRepository {
         val client = client()
         val outbox =
             Outbox(dao, OutboxSender(dao, { _, _ -> ApiResult.Failure(ApiError.Offline) }, tokens), tokens, { null }, backgroundScope)
@@ -195,7 +201,7 @@ class CounterRepositoryTest {
             consents,
             outbox,
             backgroundScope,
-            MutableSharedFlow<EventOut>(),
+            events,
             { Locale.EN },
             clock = { testScheduler.currentTime },
             mode = mode
@@ -1212,5 +1218,155 @@ class CounterRepositoryTest {
             )
         )
         assertTrue(repo.state.value.counter?.lines.orEmpty().isEmpty())
+    }
+
+    @Test
+    fun aLiveSaleEventRefreshesAnArchivedBillInTheSwipeDeck() = runTest {
+        val events = MutableSharedFlow<EventOut>()
+        val sale1V1 = Samples.sale("needs_answer", question = Samples.packQuestion, id = "sale-1", paid = 3000).copy(version = 1)
+        val sale1V2 = sale1V1.copy(version = 2)
+        val sale1V3 = Samples.sale("saved", id = "sale-1", paid = 3000, lines = Samples.savedLines).copy(version = 3)
+        val sale2V1 = Samples.sale("needs_answer", question = Samples.packQuestion, id = "sale-2", paid = 2000).copy(version = 1)
+        var currentSale1 = sale1V1
+        var payCalls = 0
+        answer = { req ->
+            when (req.url.encodedPath) {
+                "/v1/payments/notification" -> {
+                    val out =
+                        if (payCalls++ == 0) {
+                            Samples.payment("needs_answer", sale = sale1V1, id = "pay-1").copy(amountPaise = 3000)
+                        } else {
+                            Samples.payment("needs_answer", sale = sale2V1, id = "pay-2").copy(amountPaise = 2000)
+                        }
+                    respondJson(StockbridgeJson.encodeToString(com.teamterra.stockbridge.core.model.api.PaymentOut.serializer(), out))
+                }
+
+                "/v1/sales/sale-1" -> respondJson(StockbridgeJson.encodeToString(SaleOut.serializer(), currentSale1))
+
+                "/v1/counter/shop-1" -> respondJson("""{"lines":[]}""")
+
+                else -> respondJson("{}")
+            }
+        }
+        val repo = repository(events = events)
+        runCurrent()
+        // Payment 1 lands on screen, then Payment 2 pushes sale-1 into the swipe deck (recentCards).
+        repo.onAlert(UpiCredit(3000, UpiApp.GooglePay, verified = true), 1_000L, "hash-deck-00000001", ticket)
+        runCurrent()
+        repo.onAlert(UpiCredit(2000, UpiApp.GooglePay, verified = true), 2_000L, "hash-deck-00000002", ticket)
+        runCurrent()
+        assertEquals("sale-2", repo.state.value.sale?.id)
+        assertEquals(listOf("sale-1"), repo.state.value.deckCards.map { it.sale?.id })
+        assertEquals(1, repo.state.value.deckCards.single().sale?.version)
+
+        // Echoed event at the same version is ignored without re-fetching.
+        requests.clear()
+        events.emit(
+            EventOut(
+                seq = 10,
+                type = EventType.SALE_NEEDS_ANSWER,
+                channel = "shop:shop-1",
+                occurredAt = "2026-12-19T10:00:00Z",
+                entity = "sale",
+                entityId = "sale-1",
+                version = 1,
+                data = JsonObject(emptyMap())
+            )
+        )
+        runCurrent()
+        assertTrue(requests.none { it.url.encodedPath == "/v1/sales/sale-1" })
+
+        // Server narrows sale-1 (e.g. paired split) and bumps its version: the archived card refreshes in place.
+        currentSale1 = sale1V2
+        events.emit(
+            EventOut(
+                seq = 11,
+                type = EventType.SALE_NEEDS_ANSWER,
+                channel = "shop:shop-1",
+                occurredAt = "2026-12-19T10:00:01Z",
+                entity = "sale",
+                entityId = "sale-1",
+                version = 2,
+                data = JsonObject(emptyMap())
+            )
+        )
+        runCurrent()
+        assertEquals(2, repo.state.value.deckCards.single().sale?.version)
+
+        // Server settles sale-1 (e.g. answering sale-2 settles both): the archived card flips to Saved.
+        currentSale1 = sale1V3
+        events.emit(
+            EventOut(
+                seq = 12,
+                type = EventType.SALE_SAVED,
+                channel = "shop:shop-1",
+                occurredAt = "2026-12-19T10:00:02Z",
+                entity = "sale",
+                entityId = "sale-1",
+                version = 3,
+                data = JsonObject(emptyMap())
+            )
+        )
+        runCurrent()
+        val archived = repo.state.value.deckCards.single()
+        assertEquals("saved", archived.sale?.status)
+        assertEquals(3, archived.sale?.version)
+        assertTrue(archived.outcome is Outcome.Saved)
+    }
+
+    @Test
+    fun aLiveSaleUpdateCancelsAStalePendingUndoForThatBill() = runTest {
+        val events = MutableSharedFlow<EventOut>()
+        val sale1V1 = Samples.sale("needs_answer", question = Samples.packQuestion, id = "sale-1", paid = 31300).copy(version = 1)
+        val sale1V2 = sale1V1.copy(version = 2)
+        answer = { req ->
+            when (req.url.encodedPath) {
+                "/v1/payments/notification" ->
+                    respondJson(
+                        StockbridgeJson.encodeToString(
+                            com.teamterra.stockbridge.core.model.api.PaymentOut.serializer(),
+                            Samples.payment("needs_answer", sale = sale1V1, id = "pay-1")
+                        )
+                    )
+
+                "/v1/sales/sale-1" -> respondJson(StockbridgeJson.encodeToString(SaleOut.serializer(), sale1V2))
+
+                "/v1/counter/shop-1" -> respondJson("""{"lines":[]}""")
+
+                else -> respondJson("{}")
+            }
+        }
+        val repo = repository(events = events)
+        runCurrent()
+        repo.onAlert(gpay, 1_000L, "hash-undo-00000001", ticket)
+        runCurrent()
+        requests.clear()
+
+        // Owner taps a choice during the 5 s undo window against version 1.
+        repo.choose(Chosen("sale-1", line = 2, itemId = "goodday_20", confirm = null, atMillis = 1_500L, version = 1))
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertEquals("sale-1", repo.state.value.chosen?.saleId)
+
+        // Before the undo timer fires, the server emits version 2 of sale-1.
+        events.emit(
+            EventOut(
+                seq = 20,
+                type = EventType.SALE_NEEDS_ANSWER,
+                channel = "shop:shop-1",
+                occurredAt = "2026-12-19T10:00:05Z",
+                entity = "sale",
+                entityId = "sale-1",
+                version = 2,
+                data = JsonObject(emptyMap())
+            )
+        )
+        runCurrent()
+        assertEquals(2, repo.state.value.sale?.version)
+        assertNull(repo.state.value.chosen)
+
+        // Past the 5 s undo window, the stale version-1 tap is never sent.
+        settle()
+        assertTrue(requests.none { it.url.encodedPath == "/v1/sales/sale-1/answer" })
     }
 }

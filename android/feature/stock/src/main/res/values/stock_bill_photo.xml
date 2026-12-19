@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bill_photo_heading">Add from purchase bill photo</string>
+    <string name="bill_photo_disclosure">Photos are processed once to fill editable drafts and are never stored. Invoice quantities are treated as ordered until you confirm what arrived.</string>
+    <string name="bill_photo_camera">Take bill photo</string>
+    <string name="bill_photo_picker">Choose photo</string>
+    <string name="bill_photo_reading">Reading invoice…</string>
+    <string name="bill_photo_supplier">Supplier: %1$s</string>
+    <string name="bill_photo_date">Invoice date: %1$s</string>
+    <string name="bill_photo_invoice_ref">Invoice reference</string>
+    <string name="bill_photo_duplicate_warning">This invoice reference was already confirmed for this shop. Review carefully before adding stock again.</string>
+    <string name="bill_photo_duplicate_ack">I reviewed this duplicate invoice</string>
+    <string name="bill_photo_row_title">Invoice line</string>
+    <string name="bill_photo_ordered_note">Ordered on invoice: %1$s %2$s. Confirm how many packs arrived.</string>
+    <string name="bill_photo_pick_pack">Select matching pack</string>
+    <string name="bill_photo_received_qty">Packs received (confirm arrived)</string>
+    <string name="bill_photo_gross_cost">Purchase cost per pack before discount (₹)</string>
+    <string name="bill_photo_discount_pct">Discount (%)</string>
+    <string name="bill_photo_discount_rs">Discount per pack (₹)</string>
+    <string name="bill_photo_net_cost">Net cost per pack (private): %1$s</string>
+    <string name="bill_photo_pack_date_hint">Batch or expiry missing from the bill. Enter it from the pack or take a pack-date photo.</string>
+    <string name="bill_photo_expiry_hint">Read month: %1$s. Enter the exact date (YYYY-MM-DD).</string>
+    <string name="bill_photo_blocked">Complete before confirming: %1$s</string>
+    <string name="bill_photo_remove">Remove row</string>
+    <string name="bill_photo_err_unavailable">Bill reading isn’t switched on yet. Enter the batch manually below.</string>
+    <string name="bill_photo_err_invalid">Use a PNG, JPEG, or WebP photo up to 5 MB.</string>
+    <string name="bill_photo_err_parse">Couldn’t read that bill photo. Try again or enter manually below.</string>
+    <string name="bill_photo_err_empty">No bill lines found. Retake the photo or enter manually below.</string>
+</resources>

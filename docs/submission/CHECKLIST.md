@@ -5,13 +5,13 @@
 **Consistency:** every number below is also in the deck (`docs/submission/stockbridge-deck.pdf`) and the README, with the same label. If you change one, change all three. The source of each number is in brackets in the answer, so the judges see it too.
 
 ## Before you open the form
-- [x] The video is on YouTube (unlisted is fine: anyone with the link can watch it) and its link replaces `<YOUTUBE_URL>` in the README, the deck (slide 12, `docs/submission/deck/deck.html`) and field 11.
+- [x] The unlisted YouTube video is linked from the README, deck slide 13 and field 11.
 - [x] The dashboard is deployed (12 Dec) and its link, https://stockbridge-three.vercel.app, is in the README, the deck and field 10. On submission day, sign in on it once from a private window with Nanda Kumar, 9000000001, code 123456, and check https://stockbridge-api-ur2b.azurewebsites.net/v1/readyz answers `{"status":"ok",...}`.
-- [x] The two APKs are uploaded to Google Drive ("anyone with the link"), and the links are filled in the README, the deck (slide 12), and below:
+- [x] The two APKs are uploaded to Google Drive ("anyone with the link"), and the links are filled in the README, deck slide 13 and below:
   - Shop APK: https://drive.google.com/file/d/175mPtNpkd84dcJrngC8xJQbm3lJ-o-tB/view?usp=sharing
   - Delivery APK: https://drive.google.com/file/d/15fKk7BplnX4hc1JH1WAXNfQnes_l8es7/view?usp=sharing
 - [ ] Daivik makes `https://github.com/DaivikChawla/stockbridge-app` public after reviewing personal email addresses in the historical review transcript. The history scan found no leaked credentials. Open the repo signed out before submitting.
-- [x] The deck rebuilt with S24 light-mode screenshots and updated links (`docs/submission/stockbridge-deck.pdf`). Rebuild once more after `<YOUTUBE_URL>` is pasted.
+- [x] The deck PDF and PPTX are rebuilt for the online jury round. Both have 14 slides.
 - [ ] Nothing anywhere points to `DaivikChawla/stockbridge` (the frozen Homingo repo) as this project's code.
 
 ---
@@ -73,7 +73,7 @@ Yes. We spoke in person with 4 kirana store owners and showed them the working d
 The team talked to 4 kirana stores (Daivik, 16 Dec). Add places, quotes or findings only as the team gives them; never invent any. Sources: `docs/research/MARKET.md`.
 
 ## 8. Presentation upload (PPT/PDF)
-Upload `docs/submission/stockbridge-deck.pdf` (12 slides). The PDF has searchable text and clickable demo links.
+Upload `docs/submission/stockbridge-deck.pdf` (14 slides). The PDF has searchable text and clickable demo links.
 
 ## 9. GitHub Repository Link*
 **Decided (16 Dec):** make the main repository (`DaivikChawla/stockbridge-app`) public so judges can see the full commit history, PRs, CI runs, and reviews. Full git-history secret scan passed with zero real keys. Never paste `DaivikChawla/stockbridge` (the frozen Homingo submission).
@@ -94,13 +94,6 @@ https://youtu.be/YfO_T80Ujsg
 One command fills it everywhere and rebuilds the deck PDF: `scripts/set-youtube-link.sh <link>`. Unlisted counts as accessible by link. Before pasting, open it in a private window, signed out, to check it plays.
 
 ---
-
-## Open placeholders (1 blank left)
-The dashboard, repo, and both APK links are filled. Only the YouTube demo video link remains:
-
-| Placeholder | Where | Waiting on | Who |
-|---|---|---|---|
-| `<YOUTUBE_URL>` | README, deck slide 12, field 11 | Final `F02.mp4` + voice-over clips, Remotion `render:final`, YouTube upload | Daivik, Amogh |
 
 ## After submitting
 - [ ] Save a screenshot of the confirmation in `docs/submission/`.

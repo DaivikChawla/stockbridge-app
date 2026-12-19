@@ -16,9 +16,27 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 22:58 IST · p74 Auto swipe-deck live refresh on sale events · Amogh Anand (Antigravity)
+
+**Branch / PR:** `p74-deck-live-refresh` · #135 (rebased on `main`).
+
+**Done:**
+- `android/feature/counter/.../CounterRepository.kt`: `onEvent()` now refreshes both the active bill (`s.sale`) and archived swipe-deck cards (`s.recentCards`) on `SALE_SAVED`, `SALE_NEEDS_ANSWER`, and `SALE_UPDATED`, skipping echoed events whose `version <= held.version`. `refreshSale()` also cancels any pending 5 s undo timer whose bill changed version or left `needs_answer`, so a stale tap is never sent.
+- `android/feature/counter/.../CounterRepositoryTest.kt`: added two unit tests (`aLiveSaleEventRefreshesAnArchivedBillInTheSwipeDeck` and `aLiveSaleUpdateCancelsAStalePendingUndoForThatBill`) covering version-echo skip, archived card update/settlement (matching Bills edits, reclaim, and `#131` paired splits), and stale undo cancellation.
+
+**Not done / next step:** Rebuild the Shop APK from `main` with the original demo signing key so the fix is included on device (pairs cleanly with `#131` in either merge order).
+
+**Decisions:** none (extends existing `SaleChanged` reducer behavior in `CounterState.kt` and `EventOut.version` rule in `ARCHITECTURE.md` §5.4).
+
+**Gates:** `spotlessCheck` ✓ · `:feature:counter:testDebugUnitTest` ✓ · `:feature:counter:lint` ✓ · Android CI `build` ✓.
+
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-12-19 19:55 · p70 Live demo catalogue: 31 items at real MRPs · Claude Code (thread)
 
-**Branch / PR:** `p70-live-catalogue`, stacked on `p69-two-customer-split` (#131). Not merged; merging waits for Daivik.
+**Branch / PR:** `p70-live-catalogue`, stacked on `p69-two-customer-split` (#131).
 
 **Done:**
 - 13 archived products go live in the demo catalogue at MRPs read from store listings on 19 Dec (`LIVE_EXTRAS`); the 18 fixed items keep the demo story's prices.
@@ -32,13 +50,13 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 **Gates:** backend tests ✓ · ruff ✓.
 
-**Blockers / questions for Daivik:** merge OK (after #131).
+**Blockers / questions for Daivik:** none (merged after #131).
 
 ---
 
 ## 2026-12-19 19:10 · p69 Two customers, same-price items · Claude Code (thread)
 
-**Branch / PR:** `p69-two-customer-split`, based on main. Replaces #128 (the stock filter), which Daivik said was the wrong idea. Not merged; merging waits for Daivik.
+**Branch / PR:** `p69-two-customer-split`, based on main. Replaces #128 (the stock filter), which Daivik said was the wrong idea.
 
 **Done:**
 - `capture/checksum.py`: ties become a `split` question (`_split`): one basket per way, said first on the left, at most 4. Any fitting window of whole utterances/clusters counts, not only the ones leaving fewest out.
@@ -54,7 +72,173 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 **Gates:** backend 613 tests ✓ · ruff ✓ · contract ✓ · android by CI · web contract types only.
 
-**Blockers / questions for Daivik:** merge OK for this PR, and to close #128.
+**Blockers / questions for Daivik:** close #128.
+
+---
+
+## 2026-12-19 22:50 IST · p81 Opt-in WhatsApp login OTP · Parv's Antigravity
+
+**Branch / PR:** `p81-whatsapp-otp`, based on `origin/main` (`003ec3f`).
+
+**Done:**
+- Added opt-in `WHATSAPP_OTP_ENABLED` (default `false`) in `backend/app/config.py`, `backend/.env.example`, and `backend/app/api/auth.py` (works for both Shop and Delivery apps and the web dashboard with zero APK rebuilds and zero contract/schema changes).
+- When `DEMO_MODE=true`, `WHATSAPP_OTP_ENABLED=true`, `WHATSAPP_DEMO_TO` is set, and the WhatsApp bridge is live, `POST /v1/auth/otp/request` sends a random 6-digit single-use code (5-min TTL, stored in memory as an HMAC-SHA256 digest, never logged) to `WHATSAPP_DEMO_TO` and returns `simulated=false, label="WhatsApp OTP"`.
+- `POST /v1/auth/otp/verify` accepts the WhatsApp code (single-use) while keeping `DEMO_OTP` (`123456`) as a fallback in demo mode so the jury round can never lock anyone out if the laptop or tunnel drops.
+- Added `backend/tests/test_whatsapp_otp.py` (3 tests: flag off stays simulated, flag on sends 6-digit single-use HMAC-stored code to `WHATSAPP_DEMO_TO`, expired code rejected and pruned).
+
+**Not done / next step:** merge if approved, rebuild/push API image when ready to demo live WhatsApp OTP, and set `WHATSAPP_OTP_ENABLED=true` only after rehearsing. Keep it `false` for safe fallback.
+
+**Decisions:** ADR p81 in `docs/DECISIONS.md`.
+
+**Gates:** backend `ruff` ✓ · `pytest tests/test_whatsapp_otp.py` (3/3 passed) ✓ · `pytest tests/test_whatsapp_bridge.py -m "not db"` ✓. Zero API contract or schema changes.
+
+**Blockers / questions for Daivik:** none.
+
+---
+
+## 2026-12-19 21:20 IST · p67 WhatsApp from a linked phone number · Claude Code (thread)
+
+**Branch / PR:** `p67-whatsapp-bridge` · #129 (merged with `main`).
+
+**Done:**
+- `whatsapp-bridge/`: a small Node service (Baileys 7.1.1) that links one phone number by QR, like WhatsApp Web, and sends what the server asks on `POST /send`. Token required; it only writes to numbers on `ALLOW_TO`, one message every 2 s; never logs numbers or text. README has the laptop steps.
+- Server: `BridgeWhatsAppSender` sends the agent's WhatsApp messages through it, after the transaction, as a background task that never raises. Unset or down: simulated as before. `WHATSAPP_ASK_ALL` sends every agent question on WhatsApp too; `WHATSAPP_DEMO_TO` sends owners' messages to one team phone; `WHATSAPP_ORDER_TO` gets a copy of each order a shop sends.
+- Risk, stated in the README: unofficial library, against WhatsApp's terms, the number can be banned. Use a spare SIM.
+
+**Not done / next step:** set `ALLOW_TO` in local `auth/.bridge.env` (never committed), open a tunnel, set the env vars on Azure, and redeploy. The day book's "WhatsApp is simulated" note doesn't yet change when the bridge is on.
+
+**Decisions:** none recorded as an ADR; demo switches only (default off).
+
+**Gates:** backend Ruff ✓, pytest on local Postgres 16 (new tests in test_whatsapp_bridge.py and test_messages_api.py) · bridge `npm test` ✓ (3/3).
+
+**Blockers / questions for Daivik:** spare SIM only; keep off unless rehearsed.
+
+---
+
+## 2026-12-19 20:25 IST · p80 WhatsApp voice and media Share/Open-in stock intake · Parv's Antigravity
+
+**Branch / PR:** `p80-whatsapp-share-stock-intake`, stacked on PR `#137` (`p75-manual-stock-intake`).
+
+**Done:**
+- Verified PR `#129` (`p67-whatsapp-bridge`) directly in `whatsapp-bridge/index.mjs` (lines 75–76): it is **outbound-only** (`GET /status`, `POST /send`), with no `messages.upsert` or inbound webhook handler. Left `#129` untouched and disabled on the live demo.
+- Added Android `ACTION_SEND` Share/Open-in intent filters for `image/*` and `audio/*` in `android/app-shop/src/main/AndroidManifest.xml`, wired through `MainActivity.kt` and `ShopApp.kt` (owner-only routing via `ShopLinksViewModel.canReceiveSharedIntake()`; never bypasses onboarding or exposes shares to helpers).
+- Added `SharedIntakeAttachment.kt` (pure MIME validation incl. WhatsApp `audio/ogg; codecs=opus`, 5 MiB image / 10 MiB audio limits, SHA-256 dedupe key), `SharedIntakeStore.kt` (in-memory only, bounded stream read, session dedupe set, never writes to disk or logs contents/sender IDs), `SharedIntakeBanner.kt` (with duplicate-share warning and English/Hindi strings in `stock_shared_intake.xml`), and a minimal hook in `StockIntakeScreen.kt`.
+- Added `SharedIntakeAttachmentTest.kt` (3 tests covering image/OGG audio acceptance, unsupported/empty/oversized rejection, and SHA-256 dedupe key stability).
+
+**Not done / next step:** merge after `#137`, `#138`, `#139`, `#140`. For any future **automated inbound** WhatsApp pilot, coordinate separately with Daivik (spare SIM only, verified sender-to-shop binding, server-side message-ID dedupe, and explicit in-app confirmation before any stock write).
+
+**Decisions:** ADR p80 in `docs/DECISIONS.md`.
+
+**Gates:** Android `:spotlessCheck` ✓ · `:feature:stock:testDebugUnitTest` (`SharedIntakeAttachmentTest`: 3/3 passed) ✓ · `:feature:stock:lintDebug` (0 errors) ✓ · `:app-shop:lintDebug` (0 errors) ✓ · `:app-shop:assembleDebug` ✓ (`--max-workers=1 --no-parallel`). Zero backend/API contract changes.
+
+**Blockers / questions for Daivik:** none (automated inbound bridge stays disabled on live demo).
+
+---
+
+## 2026-12-19 20:15 IST · p79 Purchase bill photo stock intake · Parv's Antigravity
+
+**Branch / PR:** `p79-bill-photo-stock-intake`, stacked on PR `#137` (`p75-manual-stock-intake`).
+
+**Done:**
+- Backend parser (`backend/capture/bill_photo.py`): extracts invoice headers (`invoice_ref`, `invoice_date`, `supplier_name`) and line items keeping `ordered_qty`, `mrp_paise`, gross `purchase_cost_paise`, `discount_pct` / `discount_paise`, computed `net_cost_paise`, `batch_code`, and `expiry_on` / `expiry_hint` distinct. Never infers expiry dates or treats ordered quantity as received. Includes pack-date snippet parser, PNG/JPEG/WebP magic-byte + 5 MiB limit validator, per-shop salted SHA-256 invoice reference hash, and optional in-memory OpenAI-compatible vision extraction with safe fallback.
+- Backend API (`backend/app/api/stock_intake_bill_photo.py`): `GET /bill-photo`, read-only `POST /bill-photo/parse`, `/bill-photo/pack-date`, `/bill-photo/image`, and idempotent `POST /bill-photo/record-invoice` (stores only salted invoice hash in `audit_event`, zero schema migration). Behind `BILL_PHOTO_STOCK_INTAKE_ENABLED=false` (plus `MANUAL_STOCK_INTAKE_ENABLED=true`). Regenerated `openapi.json`, `ApiModels.kt`, and `schema.d.ts`. Marked read-only parse endpoints in `tests/test_idempotency.py` `NO_KEY`.
+- Synthetic invoice fixture (`backend/tests/fixtures/synthetic_invoice.png`), backend tests (`backend/tests/test_bill_photo.py`, 6 pure + Postgres API test).
+- Android Shop app (`android/feature/stock/`): `StockBillPhotoApi`, `BillPhotoDraftRow`, `StockBillPhotoViewModel`, `StockBillPhotoSection`, English/Hindi string resources, minimal hook in `StockIntakeScreen.kt`, and `StockBillPhotoDraftTest.kt` (3 tests).
+
+**Not done / next step:** merge after `#137`, `#138`, `#139`. Keep flags off for Sunday.
+
+**Decisions:** ADR p79 in `docs/DECISIONS.md`.
+
+**Gates:** backend ruff ✓ · `pytest tests/test_bill_photo.py -m "not db"` (6/6 passed) ✓ · `test_every_write_endpoint_takes_the_key` ✓ · CI backend `test` + `contract` + `image` + `agent-run` ✓ · Android `:spotlessCheck` ✓ · `:feature:stock:testDebugUnitTest` (`StockBillPhotoDraftTest`: 3/3 passed) ✓ · `:feature:stock:lintDebug` (0 errors) ✓ (`--max-workers=1 --no-parallel`).
+
+**Blockers / questions for Daivik:** keep flags off for Sunday unless rehearsed.
+
+---
+
+## 2026-12-19 20:05 IST · p78 In-app voice note stock intake · Parv's Antigravity
+
+**Branch / PR:** `p78-voice-stock-intake`, stacked on PR `#137` (`p75-manual-stock-intake`).
+
+**Done:**
+- Backend pure parser (`backend/capture/stock_voice.py`): parses Hindi, English, and mixed inventory phrases into editable draft rows (catalogue alias matching with candidate lists for ambiguous packs, packs/dozens/cases with explicit units-per-case, printed MRP kept separate from private purchase cost, batch code, exact or partial expiry hint). Merges comma-separated field clauses (`batch`, `MRP`, `cost`, `expiry`) onto the preceding row; never infers expiry from shelf life or guesses units per case.
+- Backend endpoints (`backend/app/api/stock_intake_voice.py`): `GET /v1/shops/{shop_id}/stock-intake/voice` and `POST /v1/shops/{shop_id}/stock-intake/voice/parse`, gated behind `VOICE_STOCK_INTAKE_ENABLED` (default `false`) + `MANUAL_STOCK_INTAKE_ENABLED` + owner scope + live `microphone` consent. Parsing writes zero stock, touches zero Counter/UPI state, stores no audio, and logs no transcripts. Regenerated `backend/openapi.json`, `ApiModels.kt`, and `web/src/lib/api/schema.d.ts`.
+- Android Shop app (`android/feature/stock/`): added `StockVoiceApi`, `VoiceDraftRow`, `StockVoiceViewModel`, `StockVoiceSection`, English/Hindi string resources, and a minimal hook inside `StockIntakeScreen.kt`. Mic starts only on explicit owner tap (reuses `HoldToTalkEngine` with `RECORD_AUDIO` prompt and disclosure). Each draft row is editable, removable, blocked until valid, and confirmed explicitly through `#137`'s atomic idempotent `POST /stock-intake`. Manual intake remains usable if voice is disabled or fails.
+- Tests: `backend/tests/test_stock_voice.py` (8 pure tests + Postgres API test) and `android/feature/stock/.../StockVoiceDraftTest.kt` (3 tests).
+
+**Not done / next step:** merge after `#137` and `#138`. For an approved pilot, set `MANUAL_STOCK_INTAKE_ENABLED=true` and `VOICE_STOCK_INTAKE_ENABLED=true`, rebuild the Shop APK, and verify live mic capture on a device.
+
+**Decisions:** ADR p78 in `docs/DECISIONS.md`.
+
+**Gates:** backend ruff ✓ · `pytest tests/test_stock_voice.py -m "not db"` (8 passed) ✓ · CI backend `test` + `contract` + `image` + `agent-run` ✓ · Android `:spotlessCheck` ✓ · `:feature:stock:testDebugUnitTest` (`StockVoiceDraftTest`: 3/3 passed) ✓ · `:feature:stock:lintDebug` (0 errors) ✓ · `:app-shop:assembleDebug` ✓ (`--max-workers=1 --no-parallel`).
+
+**Blockers / questions for Daivik:** keep flags off for Sunday unless rehearsed.
+
+---
+
+## 2026-12-19 19:56 IST · p76 Excel stock intake · Parv Dua
+
+**Branch / PR:** `p76-excel-stock-intake` · stacked on #137
+
+**Done:** Add stock imports the first sheet of the Excel template into editable rows. Owners can use the manual fields to correct or remove rows and confirm the workbook together. A rejected row rolls back the whole write. The starter workbook is at `docs/field/stock-intake-template.xlsx`.
+
+**Not done / next step:** Rebase onto main after #137 and regenerate clients if needed. Pilot with the updated API and Shop APK after the approved release. The existing stock intake flag defaults off.
+
+**Decisions:** ADR p76. Import is a read-only preview. Confirmation uses the manual stock receipt and route write path. No new migration.
+
+**Gates:** Ruff, five focused tests on local Postgres, API regeneration, Android format, Stock compilation and unit tests with one Gradle worker. Device file-picker run deferred. CI follow-up registers the workbook preview as read-only. All 18 focused intake, migration and idempotency checks passed.
+
+**Blockers / questions for Daivik:** Review #137 first.
+
+---
+
+## 2026-12-19 19:46 IST · p75 Manual stock intake · Parv Dua
+
+**Branch / PR:** `p75-manual-stock-intake` · #137
+
+**Done:** Stock has a gated Add stock action for owners. Pick a catalogue pack, enter quantity, MRP, purchase cost, batch and expiry, then edit or confirm the draft. Confirmation adds units, records the receipt and refreshes stock. See `docs/screens/p75/` for the emulator flow.
+
+**Not done / next step:** Before merging, align migration `0014` and regenerate API clients if #130 or another contract PR lands first. After approval, apply the migration and release the API and Shop APK from main. Enable `MANUAL_STOCK_INTAKE_ENABLED` only for the approved pilot.
+
+**Decisions:** ADR p75. The shop’s purchase cost is private to its receipt. New packs are added to the shared catalogue by the distributor.
+
+**Gates:** Ruff and the three intake tests passed on local Postgres. Android formatting, Stock lint and Stock unit tests passed, and the debug APK built with one Gradle worker. Emulator: changed the draft from 6 to 7 packs, checked zero receipts before confirmation, then verified a 7-pack lot and receipt. Full local suites were stopped to reduce CPU use. The CI follow-up checks the full schema against SQLModel and still requires RLS on every table. The focused migration and intake checks passed.
+
+**Blockers / questions for Daivik:** Review the PR and coordinate the migration order with #130.
+
+---
+
+## 2026-12-19 19:30 · p73 Pack thumbnails for 13 live catalogue items · Parv's Antigravity
+
+**Branch / PR:** `p73-live-pack-thumbnails`, based on `origin/main` (`9e573e4`). Not merged; merging waits for Daivik.
+
+**Done:**
+- Added 13 transparent `192×192` RGBA WebP pack thumbnails in `android/feature/counter/src/main/res/drawable-nodpi/` matching the existing 18 items' size and cutout style (Amul Butter, Amul Taaza, Mother Dairy Dahi, Aashirvaad Atta, Fortune Soyabean Oil, Tata Sampann Toor Dal, India Gate Basmati Rice, Everest Garam Masala, MDH Chana Masala, Haldiram's Bhujia, Parachute coconut oil, Vim bar, Harpic).
+- Mapped all 13 IDs in `packPhoto()` (`Chits.kt`) so counter chits, manual entry, stock, offers, and reorder screens show pack photos across all 31 live catalogue items from `#132` (`p70-live-catalogue`).
+- Added `PackPhotoTest.kt` verifying all 31 live catalogue IDs map to unique non-null drawable resources and unknown IDs return `null`.
+
+**Not done / next step:** merge after `#132` (or independently — Android builds cleanly either way because IDs already exist as inactive items on `main`). Rebuild the Shop APK on Amogh's laptop with the original demo signing key so the new thumbnails appear on device.
+
+**Decisions:** ADR p73 in `docs/DECISIONS.md`.
+
+**Gates:** Android `:spotlessCheck` ✓ · `:feature:counter:lintDebug` ✓ · `:feature:counter:testDebugUnitTest` (incl. `PackPhotoTest`) ✓ · `:app-shop:assembleDebug` ✓.
+
+**Blockers / questions for Daivik:** merge PR after review.
+
+---
+
+## 2026-12-19 19:16 IST · p72 Jury deck exports · Parv Dua
+
+**Branch / PR:** `p72-jury-deck-artifacts` · #134
+
+**Done:** Rebuilt `docs/submission/stockbridge-deck.pdf` and `docs/submission/stockbridge-deck.pptx` from the 14-slide jury deck source merged in #124. Updated the deck count and links-slide references.
+
+**Not done / next step:** After Daivik merges, publish the PDF from main to the team Drive and the links site on the approved laptop.
+
+**Decisions:** None.
+
+**Gates:** Deck build passed. Visually checked all 14 PDF pages and all 14 PPTX slides rendered in LibreOffice Impress. Verified searchable PDF text, five clickable links on page 13, and slide images, alt text and notes in the PPTX. `bash -n scripts/set-youtube-link.sh` passed.
+
+**Blockers / questions for Daivik:** Review and merge the deck exports before publishing.
 
 ---
 
