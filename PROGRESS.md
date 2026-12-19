@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 00:58 IST · p84 Optional bill-photo vision provider · Parv Dua
+
+**Branch / PR:** `p84-bill-vision-provider`.
+
+**Done:** Added a bill-photo-only vision provider and local catalogue matching after transcription. Parse labeled values deterministically so unlabeled prices stay blank and month-only expiry stays partial. Keep the existing OCR fallback when vision fails.
+
+**Not done / next step:** After approval, configure both bill-photo process settings on the main deployment and run a synthetic WhatsApp smoke test. The handwritten sample still needs manual completion of the quantities and prices. WhatsApp replies remain summaries.
+
+**Decisions:** ADR p84 in `docs/DECISIONS.md`.
+
+**Gates:** Ruff and focused bill-photo/WhatsApp tests passed. Live local extractor checks used the synthetic printed invoice and the cropped handwritten test. The printed fixture returned all three lines with expected quantities, costs, prices, and batch fields. The handwritten test returned three rows with uncertain numbers blank. No Android or web changes.
+
+**Blockers / questions for Daivik:** Deployment and production credential configuration need approval.
+
+---
+
 ## 2026-12-19 23:55 IST · p83 Bill-photo OCR fallback when vision API returns 503 · Parv's Antigravity
 
 **Branch / PR:** `p83-bill-ocr-fallback`, PR #144, synced with `main` (`e3d005c`).
