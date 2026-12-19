@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 05:19 IST · p102 Speech handshake fallback · Daivik’s Codex
+
+**Branch / PR:** `p102-speech-handshake-fallback` · tracked on #150.
+
+**Done:** A 400 or 422 handshake refusal with speaker labels requested now enters the existing plain streaming retry. Authentication and rate-limit refusals retain the normal failure path. Added mocked handshake coverage for all paths.
+
+**Not done / next step:** Review the backend CI results. Keep speaker splitting off for Sunday until the real-noise device check is recorded.
+
+**Decisions:** None. This uses the existing speech fallback policy.
+
+**Gates:** Ruff and `git diff --check` passed. Seven focused tests passed without opening a socket. CI runs the existing local-socket integration tests.
+
+**Blockers / questions for Daivik:** PR review.
+
+---
+
 ## 2026-12-20 05:13 IST · p99 Backend UPI credit wording · Daivik’s Codex
 
 **Branch / PR:** `p99-upi-credit-wording` · tracked on #150.
