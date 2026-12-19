@@ -40,6 +40,7 @@ from app.schemas_agent import (
     ReorderSend,
 )
 from app.writes import IdempotencyKey, audit, begin_idempotent, body_hash, commit_idempotent
+from messaging.templates import rupees
 from twin.store import route_today
 
 router = APIRouter(prefix="/v1")
@@ -208,7 +209,7 @@ def order_text(shop_name: str, for_on: date, lines: list[dict], total_paise: int
     """The distributor's copy of a sent order, as one WhatsApp message (p67)."""
     rows = [f"{ln['qty']} × {ln.get('name') or ln['item_id']}" for ln in lines if ln["qty"] > 0]
     return (f"New order from {shop_name} for the van on {for_on.strftime('%a %d %b')}:\n" + "\n".join(rows)
-            + f"\nTotal ₹{total_paise // 100:,}. Sent from Stockbridge.")
+            + f"\nTotal {rupees(total_paise)}. Sent from Stockbridge.")
 
 
 def copy_order_to_whatsapp(shop: Shop, order_id: uuid.UUID, for_on: date, lines: list[dict], total_paise: int) -> None:
