@@ -16,6 +16,42 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 03:15 · p89 Spoken dozen quantities · Daivik's Codex
+
+**Branch / PR:** `p89-stock-voice-dozens`.
+
+**Done:** Voice stock intake uses its existing number vocabulary for explicit dozen counts in English, Hindi and Hinglish, including Devanagari nasal spelling variants. Decimal dozens produce a quantity only when they convert to whole packs within the allowed range. Invalid totals stay blank for the owner to correct.
+
+**Not done / next step:** Review the PR and rehearse voice intake only if the pilot feature is enabled.
+
+**Decisions:** None.
+
+**Gates:** The initial regression cases and six follow-up cases reproduced the reported quantity errors. The focused intake and counter suites then had 178 passes and one database-dependent skip. Ruff and `git diff --check` passed.
+
+**Blockers / questions for Daivik:** None for review.
+
+## 2026-12-20 03:30 IST · p90 Autonomous WhatsApp write + history API · Parv's Antigravity
+
+**Branch / PR:** `p90-whatsapp-write-history` · (PR opened next)
+
+**Done:** Added opt-in autonomous WhatsApp stock writes (`WHATSAPP_WRITE_ENABLED=false` default) and shop-scoped history API:
+- Migration `0016_whatsapp_activity.py` (RLS enabled, `anon`/`authenticated` revoked) storing shop-scoped drafts, edits, confirmations, cancellations, before/after lot quantities, and `StockReceipt` IDs with unique `(shop_id, message_id)` idempotency.
+- `backend/app/api/whatsapp_write.py`: `POST /v1/inbound/whatsapp/action` (`ADD`, `EDIT`, `CONFIRM`/`YES`, `CANCEL`/`NO`, `HISTORY`) requiring a verified live `shop_owner` with exactly one assigned shop (no demo fallback), reusing `parse_stock_voice` and `receive_row` (never infers missing expiry dates). Authenticated `GET /v1/shops/{shop_id}/whatsapp-history` and `/{activity_id}` enforce `OWNER` scope so purchase cost stays private to the owning shop.
+- `backend/app/api/whatsapp_inbound.py`: optional draft persistence hook when `WHATSAPP_WRITE_ENABLED=true` so forwarded bill photos from verified single-shop owners receive a confirmable draft code.
+- `backend/app/api/whatsapp_help.py`: tightened stock-lookup regex so general how-to questions containing `"stock"` go to the help assistant.
+- `whatsapp-bridge/inbound.mjs` & `index.mjs`: `WRITE_ENABLED=false` routing for action commands away from help.
+- Focused tests: `backend/tests/test_whatsapp_write.py` + `whatsapp-bridge/inbound.test.mjs`.
+
+**Not done / next step:** Shop app Android UI screen consuming `GET /v1/shops/{shop_id}/whatsapp-history` (stacked PR); CI DB tests run on disposable Postgres 17. Keep `WHATSAPP_WRITE_ENABLED=false` until approved for live use.
+
+**Decisions:** ADR p90 added to `docs/DECISIONS.md`.
+
+**Gates:** `ruff check` ✓ · `pytest -m "not db"` 4/4 ✓ · `node --test` 9/9 ✓ · Android UI pending stacked PR.
+
+**Blockers / questions for Daivik:** Review PR and confirm migration `0016` + flag rollout timing.
+
+---
+
 ## 2026-12-20 05:00 IST · p86 Stock tab, add-stock and settings fixes from the phone test · Claude Code (thread)
 
 **Branch / PR:** `p86-stock-intake-fixes`.
