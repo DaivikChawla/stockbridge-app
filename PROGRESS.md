@@ -297,6 +297,24 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 11:30 · p68 Owner offers a batch to other shops · Claude Code (thread)
+
+**Branch / PR:** `p68-owner-offer`, based on main. Not merged; merging waits for Daivik.
+
+**Done:**
+- Shop app, item screen: the owner gets "Offer N to other shops" under each batch with free units, and "Take the offer back" once offered. Helpers don't see it.
+- `POST /v1/shops/{shop_id}/lots/{lot_id}/offer {qty}` (owner only, shop must share stock, 0 withdraws). Stored as shop memory kind `offer` until the lot expires; `offered_qty` on the stock view. The memory list hides offers, so older apps never see a kind they don't know.
+- Agent: `with_offers` adds the owner's units to the at-risk list on its next run (a lot already at risk keeps the larger of the two; never more than is free; not within the claim window). Other owners still say yes or no, and this owner still confirms the give.
+- Migration 0015 (renumbered from 0013 to follow main's 0014) widens the memory kind check. Before it runs, an offer answers 409 `not_available` and everything else works (tested).
+
+**Not done / next step:** run `alembic upgrade head` on Supabase, redeploy Azure, rebuild the shop APK with the original key. Without the APK rebuild the button doesn't exist; without the migration the button says it isn't switched on yet. The demo path is unchanged either way.
+
+**Decisions:** none recorded as an ADR.
+
+**Gates:** backend Ruff ✓, pytest 613 passed on local Postgres 16 (tests/test_owner_offer.py) · API clients regenerated · web typecheck ✓ · Android not built here (no SDK): CI on this PR.
+
+**Blockers / questions for Daivik:** merge the PR.
+
 ## 2026-12-18 21:50 · p64 Same shops, different rules: backtest baselines · Claude Code (thread)
 
 **Branch / PR:** `p64-backtest-baselines`, based on main. Not merged; merging waits for Daivik.

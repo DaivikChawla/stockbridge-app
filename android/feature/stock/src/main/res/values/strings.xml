@@ -90,4 +90,9 @@
     <string name="stock_alert_body">%1$s. See what Stockbridge is doing about it.</string>
     <string name="stock_alert_body_more">%1$s and %2$d more. See what Stockbridge is doing about it.</string>
     <string name="stock_item_name_pack" translatable="false">%1$s %2$s</string>
+    <!-- p68: the owner offers a batch to other shops -->
+    <string name="stock_offer_button">Offer %1$d to other shops</string>
+    <string name="stock_offer_done">Offered %1$d to other shops. Stockbridge plans it on its next run and asks you before anything leaves.</string>
+    <string name="stock_offer_withdraw">Take the offer back</string>
+    <string name="stock_offer_failed">Couldn\'t send the offer. Check the connection and try again.</string>
 </resources>
