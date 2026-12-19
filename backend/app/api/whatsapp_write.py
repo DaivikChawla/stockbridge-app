@@ -428,6 +428,7 @@ async def inbound_whatsapp_action(
         draft.updated_at = now
         session.add(draft)
         audit(session, distributor_id, user.id, "whatsapp.draft_cancelled", "shop", shop_id)
+        await session.commit()
         return WhatsappActionOut(
             action="cancel",
             short_code=draft.short_code,
@@ -505,6 +506,7 @@ async def inbound_whatsapp_action(
         draft.status = "awaiting_info" if missing else "edited"
         draft.updated_at = now
         session.add(draft)
+        await session.commit()
         return WhatsappActionOut(
             action="edit",
             short_code=draft.short_code,
@@ -545,6 +547,7 @@ async def inbound_whatsapp_action(
             draft.status = "awaiting_info"
             draft.updated_at = now
             session.add(draft)
+            await session.commit()
             return WhatsappActionOut(
                 action="rejected",
                 short_code=draft.short_code,
@@ -585,6 +588,7 @@ async def inbound_whatsapp_action(
             draft.error_code = "invalid_draft_row"
             draft.updated_at = now
             session.add(draft)
+            await session.commit()
             return WhatsappActionOut(
                 action="rejected",
                 short_code=draft.short_code,
@@ -616,6 +620,7 @@ async def inbound_whatsapp_action(
                 err_draft.error_code = exc.code
                 err_draft.updated_at = utcnow()
                 session.add(err_draft)
+                await session.commit()
             return WhatsappActionOut(
                 action="rejected",
                 short_code=draft.short_code,
@@ -631,6 +636,7 @@ async def inbound_whatsapp_action(
         draft.updated_at = now
         session.add(draft)
         audit(session, distributor_id, user.id, "whatsapp.stock_confirmed", "shop", shop_id)
+        await session.commit()
         reply = (
             f"Confirmed {draft.short_code} — {len(receipt_ids)} receipt(s) saved:\n"
             + "\n".join(summary_lines[:8])
@@ -675,6 +681,7 @@ async def inbound_whatsapp_action(
     )
     session.add(activity)
     audit(session, distributor_id, user.id, "whatsapp.draft_created", "shop", shop_id)
+    await session.commit()
     return WhatsappActionOut(
         action="draft",
         short_code=short_code,

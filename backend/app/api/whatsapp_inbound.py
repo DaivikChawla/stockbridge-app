@@ -234,6 +234,7 @@ async def inbound_whatsapp_bill(
         if verified is not None and verified[1] == shop_id:
             saved = await save_bill_photo_draft(session, distributor_id, shop_id, body.message_id, draft, cat)
             if saved is not None:
+                await session.commit()
                 if saved.missing_fields:
                     reply = (
                         f"{reply}\n\n"
