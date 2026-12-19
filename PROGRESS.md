@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 19:16 IST · p72 Jury deck exports · Parv Dua
+
+**Branch / PR:** `p72-jury-deck-artifacts` · #134
+
+**Done:** Rebuilt `docs/submission/stockbridge-deck.pdf` and `docs/submission/stockbridge-deck.pptx` from the 14-slide jury deck source merged in #124. Updated the deck count and links-slide references.
+
+**Not done / next step:** After Daivik merges, publish the PDF from main to the team Drive and the links site on the approved laptop.
+
+**Decisions:** None.
+
+**Gates:** Deck build passed. Visually checked all 14 PDF pages and all 14 PPTX slides rendered in LibreOffice Impress. Verified searchable PDF text, five clickable links on page 13, and slide images, alt text and notes in the PPTX. `bash -n scripts/set-youtube-link.sh` passed.
+
+**Blockers / questions for Daivik:** Review and merge the deck exports before publishing.
+
+---
+
 ## 2026-12-18 21:50 · p64 Same shops, different rules: backtest baselines · Claude Code (thread)
 
 **Branch / PR:** `p64-backtest-baselines`, based on main. Not merged; merging waits for Daivik.
