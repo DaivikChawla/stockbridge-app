@@ -166,14 +166,15 @@ async def test_users_crud(seeded, client, login):
 async def test_catalogue(seeded, client, login):
     owner = await login(SHARMA_OWNER)
     items = (await client.get("/v1/catalogue", headers=owner)).json()
-    assert len(items) == 18
-    assert "amul_butter_100" not in {i["id"] for i in items}
+    assert len(items) == 31  # p70: 18 fixed items + 13 checked real-MRP items
+    ids = {i["id"] for i in items}
+    assert "amul_butter_100" in ids and "kitkat_10" not in ids  # p70: checked items live, the rest archived
     surf = next(i for i in items if i["id"] == "surf_20")
     assert surf["mrp_paise"] == 2000 and "surf bada" in surf["aliases"] and surf["local_names"]["hi"] and "pa" not in surf["local_names"]
     h = await login(ADMIN)
     costs = (await client.get("/v1/catalogue/items", headers=h)).json()
     assert next(i for i in costs if i["id"] == "surf_20")["unit_cost_paise"] == 1700
-    assert not next(i for i in costs if i["id"] == "amul_butter_100")["active"]
+    assert not next(i for i in costs if i["id"] == "kitkat_10")["active"]
     new = {"id": "sunfeast_yippee_15", "name": "Sunfeast YiPPee!", "pack": "70 g", "category": "noodles",
            "mrp_paise": 1500, "unit_cost_paise": 1250, "shelf_life_days": 270, "aliases": ["yippee"],
            "local_names": {"hi": ["यिप्पी"]}}
@@ -184,7 +185,7 @@ async def test_catalogue(seeded, client, login):
             ).status_code == 422
     r = await client.patch("/v1/catalogue/items/sunfeast_yippee_15", headers=h, json={"active": False})
     assert r.status_code == 200 and r.json()["active"] is False
-    assert len((await client.get("/v1/catalogue", headers=owner)).json()) == 18
+    assert len((await client.get("/v1/catalogue", headers=owner)).json()) == 31
     assert (await client.patch("/v1/catalogue/items/nope", headers=h, json={"active": False})).status_code == 404
     assert (await client.post("/v1/catalogue/items", headers=owner, json=new)).status_code == 403
 

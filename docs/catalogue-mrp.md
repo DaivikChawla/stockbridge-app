@@ -48,6 +48,20 @@ the customers apart. "One sentence each": each customer says their items togethe
 | Real MRPs | 24 | 23.1% | 4.5% |
 | Real MRPs, without the extra ₹10 singles | 28 | 17.7% | 4.3% |
 | Real MRPs, all | 31 | 24.1% | 4.0% |
+| **Live demo (p70):** today's 18 + 13 checked items | 31 | 30.8% | 6.5% |
 
-No catalogue ever gave a single wrong reading. A tie is a basket choice for the owner (p69), never a guess. Equal
+With the p69 checksum no catalogue gave a single wrong reading. Main before p69 picked one reading that was the
+wrong customer's items for 7.1% of these payments with today's 18 (a confirm the owner had to refuse). A tie is a basket choice for the owner (p69), never a guess. Equal
 totals between two customers (both ₹20) can't be split by price at all; only timing or the speaker can.
+
+## What the live demo uses (p70)
+
+The demo's stock story, the capture evals and the pitch numbers rest on the 18 fixed items, so they keep their
+prices. Thirteen more items go live at the MRPs above: Amul Butter, Amul Taaza, Mother Dairy Dahi, Aashirvaad Atta,
+Fortune oil, Toor Dal, India Gate rice, Everest Garam Masala, MDH Chana Masala, Haldiram's Bhujia, Parachute, Vim bar
+and Harpic (500 ml, ₹120, BigBasket and Blinkit). `LIVE_MRP_PAISE` in `catalogue_extra.py` lists today's MRPs of the
+18 where they differ (Maggi ₹15/₹60, Horlicks ₹259, bread ₹45, Tata Salt ₹32, Dettol ₹40, Colgate ₹73, Kissan ₹90);
+moving those changes the demo story's numbers, so it waits for after the jury round.
+
+The real-MRP 28 (dropping the extra ₹10 singles) ties least, but the demo story and the counter's test phrases use
+Lay's, Dairy Milk and Parle-G ₹10, so it isn't the live set yet.

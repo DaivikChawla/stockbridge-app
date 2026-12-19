@@ -42,7 +42,7 @@ from app.models.tables import (
 )
 from app.seed import demo_data
 from app.seed.catalogue import ITEMS
-from app.seed.catalogue_extra import EXTRA_ITEMS, LOCAL_NAMES
+from app.seed.catalogue_extra import EXTRA_ITEMS, LIVE_EXTRAS, LOCAL_NAMES
 from app.writes import EventDraft, append_events
 from twin.store import IST, latlng_from_km, route_today
 
@@ -238,13 +238,16 @@ async def load_demo(session: AsyncSession, today: date | None = None) -> dict[st
 
     items = []
     for it in ITEMS:
+        mrp = it.price * 100  # the demo story's prices (LIVE_MRP_PAISE lists today's printed MRPs where they differ)
         items.append(CatalogueItem(distributor_id=DISTRIBUTOR_ID, id=it.id, name=it.name, pack=it.pack,
-                                   category=it.category, mrp_paise=it.price * 100, unit_cost_paise=it.unit_cost * 100,
+                                   category=it.category, mrp_paise=mrp,
+                                   unit_cost_paise=round(it.unit_cost * mrp / it.price),
                                    shelf_life_days=it.shelf_life_days, aliases=list(it.aliases)))
     for it in EXTRA_ITEMS:
         items.append(CatalogueItem(distributor_id=DISTRIBUTOR_ID, id=it.id, name=it.name, pack=it.pack,
                                    category=it.category, mrp_paise=it.mrp_paise, unit_cost_paise=it.unit_cost_paise,
-                                   shelf_life_days=it.shelf_life_days, aliases=list(it.aliases), active=False))
+                                   shelf_life_days=it.shelf_life_days, aliases=list(it.aliases),
+                                   active=it.id in LIVE_EXTRAS))
     for c in items:
         c.local_names = {"en": [f"{c.name} {c.pack}"], **LOCAL_NAMES[c.id]}
     session.add_all(items)
@@ -294,7 +297,7 @@ async def load_demo(session: AsyncSession, today: date | None = None) -> dict[st
                      for tid, uid, tok, app, plat, created, seen in kept_tokens if uid in user_ids])
     await session.flush()
     return {"distributors": 1, "routes": 1, "shops": len(shop_specs), "users": len(users),
-            "catalogue_items": len(ITEMS), "batches": len(batches), "lots": len(lots), "consents": len(consents),
+            "catalogue_items": len(ITEMS) + len(LIVE_EXTRAS), "batches": len(batches), "lots": len(lots), "consents": len(consents),
             "sales": len(sales), "sale_lines": len(lines)}
 
 

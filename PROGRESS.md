@@ -34,6 +34,26 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 19:55 · p70 Live demo catalogue: 31 items at real MRPs · Claude Code (thread)
+
+**Branch / PR:** `p70-live-catalogue`, stacked on `p69-two-customer-split` (#131).
+
+**Done:**
+- 13 archived products go live in the demo catalogue at MRPs read from store listings on 19 Dec (`LIVE_EXTRAS`); the 18 fixed items keep the demo story's prices.
+- `evals/catalogue_clash.py`: ties on the first of two payments drop from 45.9% to 30.8% (each item said alone) and 12.0% to 6.5% (one sentence per customer).
+- Spoken names checked: no bare "tel" alias (so "parachute tel" is one item); `tests/test_live_catalogue.py`.
+- Item counts in tests 18 → 31.
+
+**Not done / next step:** a demo reset on Azure applies it (the seed replaces the demo distributor's rows). Today's MRPs for the 18 (`LIVE_MRP_PAISE`) wait until after the jury round: they move the demo story's numbers.
+
+**Decisions:** none new beyond docs/catalogue-mrp.md.
+
+**Gates:** backend tests ✓ · ruff ✓.
+
+**Blockers / questions for Daivik:** none (merged after #131).
+
+---
+
 ## 2026-12-19 19:10 · p69 Two customers, same-price items · Claude Code (thread)
 
 **Branch / PR:** `p69-two-customer-split`, based on main. Replaces #128 (the stock filter), which Daivik said was the wrong idea.
