@@ -48,15 +48,15 @@ REAL = [
 ]
 
 
-# Live demo (p70): today's 18 (the demo's stock story uses them) at real MRPs where checked, plus 13 more items whose
-# MRPs were checked. Seven Rs 10 packs remain, as at a real counter.
+# Live demo (p70): today's 18 at the prices the demo story uses, plus 13 more items at MRPs checked on 19 Dec 2026.
+# Seven Rs 10 packs remain, as at a real counter.
 LIVE_31 = [
     ("parle_g_10", "parle", 10), ("parle_g_50", "parle", 50), ("goodday_10", "goodday", 10),
-    ("goodday_20", "goodday", 20), ("surf_10", "surf", 10), ("surf_20", "surf", 20), ("maggi_14", "maggi", 15),
-    ("maggi_56", "maggi", 60), ("horlicks_500", "horlicks", 259), ("bournvita_500", "bournvita", 245),
-    ("bread_400", "bread", 45), ("tata_salt_1kg", "salt", 32), ("dettol_75", "dettol", 40),
-    ("colgate_100", "colgate", 73), ("lays_10", "lays", 10), ("kurkure_10", "kurkure", 10),
-    ("dairymilk_10", "dairymilk", 10), ("kissan_jam_200", "jam", 90),
+    ("goodday_20", "goodday", 20), ("surf_10", "surf", 10), ("surf_20", "surf", 20), ("maggi_14", "maggi", 14),
+    ("maggi_56", "maggi", 56), ("horlicks_500", "horlicks", 250), ("bournvita_500", "bournvita", 245),
+    ("bread_400", "bread", 40), ("tata_salt_1kg", "salt", 28), ("dettol_75", "dettol", 45),
+    ("colgate_100", "colgate", 55), ("lays_10", "lays", 10), ("kurkure_10", "kurkure", 10),
+    ("dairymilk_10", "dairymilk", 10), ("kissan_jam_200", "jam", 95),
     ("amul_butter_100", "butter", 66), ("amul_taaza_500", "doodh", 27), ("md_dahi_400", "dahi", 50),
     ("aashirvaad_atta_5kg", "atta", 306), ("fortune_soya_1l", "tel", 190), ("tata_sampann_toor_1kg", "dal", 199),
     ("india_gate_basmati_1kg", "chawal", 167), ("everest_garam_masala_100", "garam masala", 115),
