@@ -81,6 +81,24 @@ async def owner_shop(session: AsyncSession, phone: str):
     return matches[0] if len(matches) == 1 else None
 
 
+_HOW_TO_RE = re.compile(
+    r"\b(how\s+(?:do\s+i|to|can\s+i)|where\s+(?:do\s+i|is)|kaise|kese|kahan|explain|help|guide|steps?)\b|कैसे|कहाँ|मदद",
+    re.I,
+)
+_STOCK_QUERY_RE = re.compile(
+    r"^\s*(?:check\s+)?(?:stock|inventory)\b|\b(bacha|bachaa|kitna|kitni)\b|स्टॉक\s+\S+|कितना|कितनी",
+    re.I,
+)
+
+
+def is_stock_lookup(text: str) -> bool:
+    """Route direct stock lookups to DB query, keeping how-to questions on the help assistant."""
+    cleaned = text.strip()
+    if not cleaned or _HOW_TO_RE.search(cleaned):
+        return False
+    return bool(_STOCK_QUERY_RE.search(cleaned))
+
+
 @router.post("/inbound/whatsapp/help", response_model=HelpOut, operation_id="inbound_whatsapp_help")
 async def whatsapp_help(body: HelpIn, authorization: str | None = Header(default=None),
                         session: AsyncSession = Depends(get_session)) -> HelpOut:
@@ -88,7 +106,7 @@ async def whatsapp_help(body: HelpIn, authorization: str | None = Header(default
         raise not_found("whatsapp help")
     _check_bridge_token(authorization)
     text = body.text.strip()
-    if re.search(r"\b(stock|inventory|bacha|bachaa|kitna|kitni)\b|स्टॉक|कितना|कितनी", text, re.I):
+    if is_stock_lookup(text):
         target = await owner_shop(session, body.sender_phone)
         if target is None:
             return HelpOut(reply_text="Stock lookup requires a verified shop owner with one assigned shop. Contact your distributor.")

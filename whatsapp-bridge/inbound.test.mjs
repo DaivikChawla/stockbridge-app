@@ -59,3 +59,16 @@ test("text help rejects groups, outsiders, stale messages and images", async () 
   assert.equal(shouldHandleText({ ...text, key: { ...text.key, remoteJid: "919900000099@s.whatsapp.net" } }, ALLOWED, NOW).ok, false);
   assert.equal(shouldHandleText({ ...text, messageTimestamp: 1 }, ALLOWED, NOW).ok, false);
 });
+
+test("isWriteCommand routes action commands away from help", async () => {
+  const { isWriteCommand } = await import("./inbound.mjs");
+  assert.equal(isWriteCommand("ADD 20 Maggi 70g MRP 14 cost 11 batch B1 exp 2027-06-30"), true);
+  assert.equal(isWriteCommand("CONFIRM WA123ABC"), true);
+  assert.equal(isWriteCommand("yes"), true);
+  assert.equal(isWriteCommand("EDIT WA123ABC 1 qty 18"), true);
+  assert.equal(isWriteCommand("CANCEL WA123ABC"), true);
+  assert.equal(isWriteCommand("HISTORY"), true);
+  assert.equal(isWriteCommand("How do I add stock?"), false);
+  assert.equal(isWriteCommand("stock Maggi"), false);
+  assert.equal(isWriteCommand("bill photo kaise bheju?"), false);
+});
