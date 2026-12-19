@@ -1797,6 +1797,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/inbound/whatsapp/help": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Whatsapp Help */
+        post: operations["inbound_whatsapp_help"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/evals": {
         parameters: {
             query?: never;
@@ -3024,6 +3041,20 @@ export interface components {
             timings_ms: {
                 [key: string]: number;
             };
+        };
+        /** HelpIn */
+        HelpIn: {
+            /** Message Id */
+            message_id: string;
+            /** Sender Phone */
+            sender_phone: string;
+            /** Text */
+            text: string;
+        };
+        /** HelpOut */
+        HelpOut: {
+            /** Reply Text */
+            reply_text: string;
         };
         /** ImportResult */
         ImportResult: {
@@ -11654,6 +11685,41 @@ export interface operations {
                 content: {
                     "application/problem+json": unknown;
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    inbound_whatsapp_help: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelpIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -854,3 +854,11 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 **Decision.** The optional [vision endpoint](https://console.groq.com/docs/vision) receives the bill image without the catalogue and transcribes item names and labeled fields. Existing deterministic invoice rules parse those fields. The local catalogue matches the product name and can use an explicitly printed MRP to distinguish pack options. An unlabeled rupee amount leaves MRP and cost blank. On vision failure or no rows, in-memory OCR still feeds text parsing and then the deterministic fallback.
 
 **Consequences.** The default vision path, counter, speech, API contract, and stock confirmation behavior retain their existing configuration. Handwriting can still leave fields unreadable. Review and confirm quantities received before entering stock.
+
+## ADR p85: Opt-in WhatsApp help and shop stock (20 Dec 2026)
+
+**Status.** Proposed. The bridge uses `HELP_ENABLED` and the API uses `WHATSAPP_HELP_ENABLED`, both default off.
+
+**Decision.** Accept allow-listed direct text messages through the existing authenticated bridge. General help uses the configured provider with a fixed help response if unavailable. Stock queries resolve the sender to an active shop-owner account and its current single shop scope, then read lots only for that shop and distributor. No demo-shop fallback is used. No stock changes are made.
+
+**Consequences.** A WhatsApp number must match an active owner account with exactly one shop scope. Multi-shop owners need an explicit selection flow before they can use stock lookup. Live use requires configuring the bridge and API settings and checking the linked device.

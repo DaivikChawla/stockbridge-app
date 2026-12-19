@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 · p85 WhatsApp help and shop stock · Parv Dua
+
+**Branch / PR:** `p85-whatsapp-helpbot`.
+
+**Done:** Added opt-in WhatsApp text help with provider fallback and read-only stock lookup for an active owner with exactly one current shop scope. The bridge accepts only allow-listed direct messages and the API requires its bearer token. Generated API clients and added tests.
+
+**Not done / next step:** Review and merge the PR, configure both feature flags and the help model, then test on the linked spare SIM.
+
+**Decisions:** ADR p85 in `docs/DECISIONS.md`.
+
+**Gates:** Ruff, focused backend tests with disposable Postgres, and bridge tests. No Android build run.
+
+**Blockers / questions for Daivik:** Multi-shop owners need a selection flow before stock lookup.
+
+---
+
 ## 2026-12-20 00:58 IST · p84 Optional bill-photo vision provider · Parv Dua
 
 **Branch / PR:** `p84-bill-vision-provider`.

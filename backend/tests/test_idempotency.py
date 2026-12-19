@@ -27,7 +27,7 @@ NO_KEY = {("post", "/v1/auth/otp/request"), ("post", "/v1/auth/otp/verify"),  # 
           ("post", "/v1/shops/{shop_id}/stock-intake/bill-photo/parse"),  # bill text read back: writes nothing
           ("post", "/v1/shops/{shop_id}/stock-intake/bill-photo/pack-date"),  # pack date read back: writes nothing
           ("post", "/v1/shops/{shop_id}/stock-intake/bill-photo/image"),  # image extraction: writes nothing
-          ("post", "/v1/inbound/whatsapp/bill")}  # inbound draft summary: deduped by message_id, writes no stock
+          ("post", "/v1/inbound/whatsapp/bill"), ("post", "/v1/inbound/whatsapp/help")}  # inbound draft summary: deduped by message_id, writes no stock
 
 
 def test_every_write_endpoint_takes_the_key():
