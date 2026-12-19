@@ -16,6 +16,20 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 03:12 · p88 Shop bill-photo OCR offload · Daivik's Codex
+
+**Branch / PR:** `p88-stock-ocr-offload`.
+
+**Done:** Shop bill-photo extraction runs on a worker thread so the API can keep handling counter and readiness requests while vision and OCR run. The regression test failed on the previous endpoint and passed after the fix.
+
+**Not done / next step:** Review the PR and keep bill-photo stock intake opt-in for rehearsal.
+
+**Decisions:** None.
+
+**Gates:** Ruff and `git diff --check` passed. Focused bill-photo and inbound tests had 15 passes and one database-dependent skip. Backend CI runs with disposable Postgres.
+
+**Blockers / questions for Daivik:** None for review.
+
 ## 2026-12-20 01:30 IST · p85 Azure keep-alive ping · Claude Code (thread)
 
 **Branch / PR:** `p85-azure-keepalive`.
