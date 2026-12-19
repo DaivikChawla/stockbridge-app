@@ -350,6 +350,26 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 **Blockers / questions for Daivik:** merge the PR.
 
+## 2026-12-19 20:30 · p71 Speaker labels split two customers (Sarvam diarization) · Claude Code (thread)
+
+**Branch / PR:** `p71-speaker-split`, based on main. Not merged; merging waits for Daivik.
+
+**Done:**
+- `SARVAM_DIARIZATION=true` asks Sarvam's realtime socket for speaker labels (`with_diarization`). A final with two voices becomes one `transcript.final` per voice (`-s0`, `-s1`), so the checksum's utterance grouping keeps two customers apart even when they speak without a pause.
+- Off by default; a final without labels is one utterance, as before.
+- Tests: `test_two_voices_in_one_breath_are_two_customers_with_speaker_labels` (on: the first voice's Lay's + Kurkure make Rs 20, one confirm; off: three pairs make Rs 20, no single reading); Sarvam client query and turn grouping.
+
+**Why Sarvam:** it already runs our Hindi/Hinglish streaming and has diarization on the same socket. ElevenLabs' realtime Scribe and AssemblyAI's streaming also label speakers, but each is a new vendor and AssemblyAI's streaming languages didn't show Hindi.
+
+**Not done / next step:** Sarvam's realtime page describes diarized `words` on `transcript.final`, but its connection-parameter table lists `with_diarization` only for batch. If the socket refuses the parameter, the proxy reopens it without (tested); if it ignores it, words come without speakers and nothing changes. Turn it on only after a try with a live key on real counter audio (Sarvam's docs don't say whether speaker ids stay the same across utterances, so we only split within one utterance). Short phrases ("do lays") give a diarizer little to go on.
+
+**Gates:** backend tests ✓ · ruff ✓.
+
+**Blockers / questions for Daivik:** merge OK; whether to turn it on for Sunday (needs a Sarvam key and a test).
+
+---
+
+
 ---
 
 ## 2026-12-18 21:50 · p64 Same shops, different rules: backtest baselines · Claude Code (thread)
