@@ -14,7 +14,7 @@ import http from "node:http";
 import makeWASocket, { DisconnectReason, downloadMediaMessage, useMultiFileAuthState } from "@whiskeysockets/baileys";
 import qrcode from "qrcode-terminal";
 
-import { createDedupeCache, isWriteCommand, MAX_IMAGE_BYTES, shouldHandleInbound, shouldHandleText } from "./inbound.mjs";
+import { createDedupeCache, MAX_IMAGE_BYTES, shouldHandleInbound, shouldHandleText } from "./inbound.mjs";
 import { allowList, makePacer, normalise, refuse } from "./rules.mjs";
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -72,7 +72,7 @@ async function connect() {
         if (!decision.ok && (HELP_ENABLED || WRITE_ENABLED)) {
           const textMsg = shouldHandleText(msg, ALLOWED);
           if (textMsg.ok && seenInbound.add(textMsg.id)) {
-            const useWrite = WRITE_ENABLED && isWriteCommand(textMsg.text);
+            const useWrite = WRITE_ENABLED;
             const path = useWrite ? "/v1/inbound/whatsapp/action" : (HELP_ENABLED ? "/v1/inbound/whatsapp/help" : null);
             if (path) {
               try {
