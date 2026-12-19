@@ -10,6 +10,7 @@ import {
   PackageX,
   Scale,
   Settings,
+  Tags,
   Truck,
   type LucideIcon,
 } from "lucide-react";
@@ -21,8 +22,8 @@ import {
  * prints the "More" heading before the first of them.
  */
 export const NAV: {
-  href: "/agent" | "/lots" | "/approvals" | "/daybook" | "/delivery" | "/documents" | "/whatif" | "/evals" | "/savings" | "/overview" | "/twin";
-  key: "book" | "lots" | "approvals" | "daybook" | "delivery" | "documents" | "whatif" | "evals" | "savings" | "overview" | "twin";
+  href: "/agent" | "/lots" | "/approvals" | "/daybook" | "/delivery" | "/documents" | "/whatif" | "/evals" | "/savings" | "/scheme" | "/overview" | "/twin";
+  key: "book" | "lots" | "approvals" | "daybook" | "delivery" | "documents" | "whatif" | "evals" | "savings" | "scheme" | "overview" | "twin";
   icon: LucideIcon;
   more?: true;
 }[] = [
@@ -37,6 +38,7 @@ export const NAV: {
   { href: "/whatif", key: "whatif", icon: Scale, more: true },
   { href: "/evals", key: "evals", icon: FlaskConical, more: true },
   { href: "/savings", key: "savings", icon: Calculator, more: true },
+  { href: "/scheme", key: "scheme", icon: Tags, more: true },
 ];
 
 /** Settings lives behind the gear menu and the command palette, not the sidebar, so the sidebar stays short. */

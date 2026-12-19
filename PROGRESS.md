@@ -16,6 +16,23 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 08:20 · p65 Scheme check page on the dashboard · Claude Code (thread)
+
+**Branch / PR:** `p65-scheme-check`, based on main. Not merged; merging waits for Daivik.
+
+**Done:**
+- New page `/scheme` ("Scheme check", under More): pick a shop, an item and a salesman's offer ("buy 12, get 1 free", how many times, shelf life of the new stock). It says take it, take it and share it on the van, skip it, or can't tell yet.
+- It reads each shop's own counter sales and stock from the route twin, keeps the agent's own margin before expiry (`policy.min_sell_days`) and gives moved stock `policy.lead_days` less time. When one shop can't sell the extra in time, it lists room at the other sharing shops, most first, and says how many times the scheme fits. Values at MRP. Nothing is ordered or moved from the page.
+- Logic in `web/src/lib/scheme.ts`, tests in `scheme.test.ts`; copy in en and hi.
+
+**Not done / next step:** redeploy Vercel to show it. No backend change.
+
+**Decisions:** none.
+
+**Gates:** web lint ✓ typecheck ✓ 78 tests ✓ build ✓ (`/scheme` static).
+
+**Blockers / questions for Daivik:** merge the PR.
+
 ## 2026-12-18 21:50 · p64 Same shops, different rules: backtest baselines · Claude Code (thread)
 
 **Branch / PR:** `p64-backtest-baselines`, based on main. Not merged; merging waits for Daivik.
