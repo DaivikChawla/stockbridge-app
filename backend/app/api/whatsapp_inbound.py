@@ -155,7 +155,9 @@ async def _resolve_target_shop(session: AsyncSession, sender_phone: str) -> tupl
         dist_rows = (await session.exec(select(Distributor))).all()
         for d in dist_rows:
             bind_tenant(session, d.id)
-            shop = await session.get(Shop, (d.id, mapped_shop_id))
+            shop = (await session.exec(select(Shop).where(
+                Shop.distributor_id == d.id, Shop.id == mapped_shop_id,
+            ))).first()
             if shop is not None:
                 return d.id, shop.id
         return None
