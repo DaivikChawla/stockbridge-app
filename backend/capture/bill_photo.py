@@ -9,8 +9,10 @@ from __future__ import annotations
 import base64
 import calendar
 import hashlib
+import io
 import json
 import re
+import subprocess
 import uuid
 from dataclasses import dataclass, field
 from datetime import date
@@ -418,49 +420,110 @@ def draft_from_vision_json(payload: dict, cat: Catalogue) -> BillPhotoDraft:
     return draft
 
 
-def extract_invoice_with_vision(image_bytes: bytes, mime: str, cat: Catalogue, *, timeout: float = 12.0) -> BillPhotoDraft | None:
-    """Optional in-memory vision extraction using the configured OpenAI-compatible key. Returns None when unavailable."""
-    from speech import llm
+def ocr_image_bytes(image_bytes: bytes, *, timeout: float = 10.0) -> str:
+    """Run in-memory OCR on invoice image bytes via Tesseract (no temp files written). Returns '' if unavailable."""
+    try:
+        from PIL import Image, ImageOps
 
-    key, model, url = llm._cfg()
-    if not key or not model:
-        return None
-    b64 = base64.b64encode(image_bytes).decode("ascii")
+        img = ImageOps.grayscale(Image.open(io.BytesIO(image_bytes)))
+        w, h = img.size
+        if 0 < w < 1600:
+            scale = min(3, max(2, 1800 // w))
+            img = img.resize((w * scale, h * scale), Image.Resampling.LANCZOS)
+        img = ImageOps.autocontrast(img)
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        payload = buf.getvalue()
+    except Exception:
+        payload = image_bytes
+    try:
+        proc = subprocess.run(
+            ["tesseract", "stdin", "stdout", "--psm", "4"],
+            input=payload,
+            capture_output=True,
+            timeout=timeout,
+            check=False,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return ""
+    if proc.returncode != 0:
+        return ""
+    return proc.stdout.decode("utf-8", errors="replace").strip()[:MAX_TEXT_LEN]
+
+
+def _invoice_schema_prompt(cat: Catalogue) -> str:
     catalogue_lines = "\n".join(f"- {it.id}: {it.label} (MRP {it.price} paise)" for it in cat.items[:60])
-    prompt = (
+    return (
         "Extract distributor purchase invoice headers and line items as JSON with keys: "
         "invoice_ref, invoice_date (YYYY-MM-DD or null), supplier_name, items (array of objects with "
         "item_id (matching catalogue or null), name, ordered_qty (int), unit_kind ('packs'|'cases'), "
         "mrp_paise (int|null), purchase_cost_paise (int|null), discount_pct (number|null), "
         "discount_paise (int|null), batch_code (string|null), expiry_on (YYYY-MM-DD|null), expiry_hint (string|null)). "
-        "Never infer expiry dates from typical shelf life. Use null when missing or unclear.\n"
+        "Never infer expiry dates from typical shelf life. Use null when missing or unclear. "
+        "Note: OCR may fuse table separators or misread '8' vs 'B' or drop '|' before '0%'.\n"
         f"Catalogue:\n{catalogue_lines}"
     )
-    body = {
-        "model": model,
-        "temperature": 0,
-        "max_tokens": 900,
-        "messages": [
-            {"role": "system", "content": "Return only valid JSON matching the requested schema."},
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": prompt},
-                    {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}"}},
-                ],
-            },
-        ],
-    }
-    try:
-        r = llm._post(url, key, body, timeout)
-        r.raise_for_status()
-        content = r.json()["choices"][0]["message"]["content"] or ""
-        m = re.search(r"\{.*\}", content, flags=re.S)
-        if not m:
-            return None
-        parsed = json.loads(m.group(0))
-    except Exception:
+
+
+def extract_invoice_from_ocr_text(text: str, cat: Catalogue, *, timeout: float = 12.0) -> BillPhotoDraft:
+    """Parse raw OCR text using the configured text LLM first, falling back to deterministic line rules."""
+    from speech import llm
+
+    if llm.available():
+        try:
+            parsed = llm.chat_json(
+                "Return only valid JSON matching the requested schema.",
+                f"{_invoice_schema_prompt(cat)}\n\nOCR text:\n{text}",
+                timeout=timeout,
+            )
+            if isinstance(parsed, dict):
+                draft = draft_from_vision_json(parsed, cat)
+                if draft.rows:
+                    return draft
+        except Exception:
+            pass
+    return parse_invoice_text(text, cat)
+
+
+def extract_invoice_with_vision(image_bytes: bytes, mime: str, cat: Catalogue, *, timeout: float = 12.0) -> BillPhotoDraft | None:
+    """Extract an invoice draft in memory: try direct vision first, then Tesseract OCR + text LLM/rule fallback."""
+    from speech import llm
+
+    key, model, url = llm._cfg()
+    if key and model:
+        b64 = base64.b64encode(image_bytes).decode("ascii")
+        prompt = _invoice_schema_prompt(cat)
+        body = {
+            "model": model,
+            "temperature": 0,
+            "max_tokens": 900,
+            "messages": [
+                {"role": "system", "content": "Return only valid JSON matching the requested schema."},
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": prompt},
+                        {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}"}},
+                    ],
+                },
+            ],
+        }
+        try:
+            r = llm._post(url, key, body, min(timeout, 8.0))
+            r.raise_for_status()
+            content = r.json()["choices"][0]["message"]["content"] or ""
+            m = re.search(r"\{.*\}", content, flags=re.S)
+            if m:
+                parsed = json.loads(m.group(0))
+                if isinstance(parsed, dict):
+                    draft = draft_from_vision_json(parsed, cat)
+                    if draft.rows:
+                        return draft
+        except Exception:
+            pass
+
+    ocr_text = ocr_image_bytes(image_bytes, timeout=10.0)
+    if not ocr_text:
         return None
-    if not isinstance(parsed, dict):
-        return None
-    return draft_from_vision_json(parsed, cat)
+    draft = extract_invoice_from_ocr_text(ocr_text, cat, timeout=timeout)
+    return draft if (draft.rows or draft.invoice_ref) else None

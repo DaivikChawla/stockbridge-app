@@ -834,3 +834,13 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 **Decision.** Add an opt-in inbound image listener to `whatsapp-bridge/` (restricted to `ALLOW_TO` senders, ignoring groups/broadcasts/`fromMe`/stale messages, supporting `@lid` via `remoteJidAlt`, bounded `message.key.id` dedupe, in-memory media download `<= 5 MiB`). It posts to `POST /v1/inbound/whatsapp/bill`, authenticated strictly by `WHATSAPP_BRIDGE_TOKEN` (constant-time compare). The backend reuses `capture/bill_photo.py` (`extract_invoice_with_vision` in memory) and checks the salted per-shop duplicate-invoice hash, returning a concise WhatsApp summary labelled `DRAFT ONLY, no stock added yet` with explicit missing/partial expiry warnings. Owners still review and confirm in Stockbridge (`Stock -> + Add stock`).
 
 **Consequences.** Zero schema migrations and zero risk to live stock or Sunday's demo while flags remain off. No images, phone numbers, or raw bill text are stored or logged. Production use still requires the official WhatsApp Business Cloud API webhook instead of the unofficial demo bridge.
+
+## ADR p83: In-memory OCR fallback for bill photos when direct vision fails (19 Dec 2026)
+
+**Status.** Accepted for demo stability (no API contract or schema changes).
+
+**Context.** Live testing on 19 Dec showed the configured LLM endpoint accepts plain text (`HTTP 200`) but returns `HTTP 503` on image inputs due to upstream content-safety screening being temporarily unavailable.
+
+**Decision.** Install `tesseract-ocr` in the API container and run `ocr_image_bytes()` strictly in memory (grayscale + upscale via Pillow, piped over `stdin`/`stdout` with zero temp files) whenever direct vision extraction returns `None` or zero rows. Extracted OCR text is parsed by the working plain-text LLM (`llm.chat_json`) and falls back further to deterministic `parse_invoice_text()` rules.
+
+**Consequences.** Bill-photo drafts work reliably even during upstream vision outages, with no extra API keys or persistent files. Missing or ambiguous batch/expiry fields remain blocked for explicit owner confirmation.

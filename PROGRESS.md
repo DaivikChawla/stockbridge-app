@@ -16,6 +16,23 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 23:55 IST · p83 Bill-photo OCR fallback when vision API returns 503 · Parv's Antigravity
+
+**Branch / PR:** `p83-bill-ocr-fallback`, PR #144, synced with `main` (`e3d005c`).
+
+**Done:**
+- `backend/Dockerfile`: added `tesseract-ocr` (no extra API keys needed).
+- `backend/capture/bill_photo.py`: added in-memory `ocr_image_bytes()` (Pillow grayscale + upscale + `tesseract stdin stdout --psm 4`, zero temp files) and `extract_invoice_from_ocr_text()` (sends OCR text to the working text LLM first, falling back to deterministic `parse_invoice_text()`). `extract_invoice_with_vision()` now tries direct vision first, then automatically falls back to OCR + text extraction whenever direct vision is unavailable (e.g., upstream HTTP 503).
+- `backend/tests/test_bill_photo.py`: added `test_vision_outage_falls_back_to_in_memory_ocr`.
+
+**Not done / next step:** merge after CI passes, rebuild/push/deploy Azure image, and smoke test `synthetic_invoice.png` end-to-end against `POST /v1/inbound/whatsapp/bill`.
+
+**Decisions:** ADR p83 in `docs/DECISIONS.md`.
+
+**Gates:** backend `ruff` ✓ · `pytest tests/test_bill_photo.py tests/test_whatsapp_inbound.py -m "not db"` ✓. After syncing main, 12 focused tests passed and Tesseract read the synthetic invoice into three draft rows with vision disabled. Zero migrations or API contract changes.
+
+---
+
 ## 2026-12-19 23:52 IST · p83 Auto counter Clear session + realigned Mismatch/Saved buttons · Amogh Anand (Antigravity)
 
 **Branch / PR:** `p83-auto-clear-session-buttons`, based on `origin/main` (`d2908b4`).

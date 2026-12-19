@@ -136,8 +136,11 @@ def test_vision_json_filters_unknown_items_and_extracts_valid_draft(monkeypatch)
     assert parsed.rows[0].item_id == "lays_10" and parsed.rows[0].net_cost_paise == 760
     assert parsed.rows[1].item_id is None and "item_id" in parsed.rows[1].missing_fields
 
-    # Mocked vision call succeeds cleanly, and returns None safely when no key is set.
+    # Mocked vision call succeeds cleanly, and returns None safely when neither key nor OCR is available.
+    from capture import bill_photo as bill_mod
+
     monkeypatch.setattr(get_settings(), "nvidia_api_key", "")
+    monkeypatch.setattr(bill_mod, "ocr_image_bytes", lambda *_a, **_kw: "")
     assert extract_invoice_with_vision(FIXTURE_PNG.read_bytes(), "image/png", CAT) is None
 
     monkeypatch.setattr(get_settings(), "nvidia_api_key", "test-key")
@@ -179,8 +182,11 @@ async def test_bill_photo_api_guards_fallback_zero_writes_and_duplicate_detectio
     bad_img = base64.b64encode(b"not-an-image-bytes").decode()
     assert (await client.post(f"{base}/image", headers=owner, json={"image_base64": bad_img})).status_code == 422
 
-    # Without a vision key, valid synthetic PNG returns ocr_status="unavailable" instead of crashing.
+    # Without a vision key or OCR binary, valid synthetic PNG returns ocr_status="unavailable" instead of crashing.
+    from capture import bill_photo as bill_mod
+
     monkeypatch.setattr(get_settings(), "nvidia_api_key", "")
+    monkeypatch.setattr(bill_mod, "ocr_image_bytes", lambda *_a, **_kw: "")
     syn_b64 = base64.b64encode(FIXTURE_PNG.read_bytes()).decode()
     img_res = await client.post(f"{base}/image", headers=owner, json={"image_base64": syn_b64})
     assert img_res.status_code == 200 and img_res.json()["ocr_status"] == "unavailable"
@@ -202,3 +208,25 @@ async def test_bill_photo_api_guards_fallback_zero_writes_and_duplicate_detectio
     assert rec.status_code == 200 and rec.json()["recorded"] is True
     again = await client.post(f"{base}/parse", headers=owner, json={"text": SYNTHETIC_INVOICE_TEXT})
     assert again.status_code == 200 and again.json()["duplicate_invoice"] is True
+
+
+def test_vision_outage_falls_back_to_in_memory_ocr(monkeypatch):
+    from capture import bill_photo as B
+    from speech import llm
+
+    monkeypatch.setattr(llm, "_cfg", lambda: ("", "", ""))
+    monkeypatch.setattr(
+        B,
+        "ocr_image_bytes",
+        lambda _bytes, timeout=10.0: (
+            "Invoice No: INV-OCR-7\n"
+            "Lays | Qty 24 | MRP 10 | Rate 8 | Disc 5% | Batch B24 | Exp 2027-03-15\n"
+        ),
+    )
+    draft = B.extract_invoice_with_vision(b"fake-png-bytes", "image/png", CAT)
+    assert draft is not None
+    assert draft.invoice_ref == "INV-OCR-7"
+    assert len(draft.rows) == 1
+    assert draft.rows[0].ordered_qty == 24
+    assert draft.rows[0].batch_code == "B24"
+    assert draft.rows[0].expiry_on == date(2027, 3, 15)
