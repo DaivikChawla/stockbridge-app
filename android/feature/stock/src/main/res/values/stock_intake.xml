@@ -20,6 +20,7 @@
     <string name="stock_intake_back">Back to stock</string>
     <string name="stock_intake_fact">%1$s: %2$s</string>
     <string name="stock_intake_fields_error">Check each field. Use the MRP of the selected pack and enter the expiry as YYYY-MM-DD.</string>
+    <string name="stock_intake_changed_error">Stock changed while this draft was open. Review it and confirm again.</string>
     <string name="stock_intake_pack_error">Check the printed MRP and choose the matching catalogue pack.</string>
     <string name="stock_intake_expired_error">This batch has already expired. Check the date.</string>
     <string name="stock_intake_expiry_conflict">This batch code already has a different expiry. Check it against the pack.</string>
@@ -42,9 +43,9 @@
     <string name="intake_issue_pack">Pick the pack.</string>
     <string name="intake_issue_units_per_case">Enter how many packs are in one case.</string>
     <string name="intake_issue_qty">Enter how many packs arrived.</string>
-    <string name="intake_issue_mrp_missing">Enter the MRP printed on the pack.</string>
+    <string name="intake_issue_mrp_missing">Enter the MRP printed on the pack. Use a dot for paise, as in 8.20.</string>
     <string name="intake_issue_mrp_mismatch">Printed MRP %1$s doesn\'t match %2$s %3$s (%4$s). Check the pack, or pick the right pack size.</string>
-    <string name="intake_issue_cost">Enter the purchase cost per pack.</string>
+    <string name="intake_issue_cost">Enter the purchase cost per pack. Use a dot for paise, as in 8.20.</string>
     <string name="intake_issue_batch">Enter the batch code from the pack (up to 40 characters).</string>
     <string name="intake_issue_expiry">Enter the expiry date as YYYY-MM-DD.</string>
 </resources>

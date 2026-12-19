@@ -234,6 +234,7 @@ private fun VoiceDraftRowEditor(
             IntakeError.Pack -> R.string.stock_intake_pack_error
             IntakeError.ExpiryMismatch -> R.string.stock_intake_expiry_conflict
             IntakeError.Expired -> R.string.stock_intake_expired_error
+            IntakeError.Changed -> R.string.stock_intake_changed_error
             IntakeError.Retry -> R.string.stock_intake_retry_error
             IntakeError.Fields -> R.string.stock_intake_fields_error
             IntakeError.Workbook -> R.string.stock_excel_invalid

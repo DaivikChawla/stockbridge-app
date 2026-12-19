@@ -13,7 +13,7 @@ class StockIntakeDraftTest {
     @Test
     fun reviewUsesEditedQuantityAndExactPaise() {
         val before = requireNotNull(draft.request())
-        val edited = requireNotNull(draft.copy(qty = "14", cost = "8,20").request())
+        val edited = requireNotNull(draft.copy(qty = "14", cost = "8.20").request())
         assertEquals(12, before.qty)
         assertEquals(790, before.purchaseCostPaise)
         assertEquals(14, edited.qty)

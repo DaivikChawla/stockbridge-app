@@ -95,11 +95,13 @@ class IntakeIssueTest {
     }
 
     @Test
-    fun commasAreThousandsWhenGroupedAndADecimalOtherwise() {
+    fun onlyValidThousandsGroupsCanContainCommas() {
         assertEquals(120000, moneyPaise("1,200"))
         assertEquals(12000000, moneyPaise("1,20,000"))
         assertEquals(1200050, moneyPaise("12,000.50"))
-        assertEquals(820, moneyPaise("8,20"))
+        assertEquals(820, moneyPaise("8.20"))
+        assertNull(moneyPaise("8,20"))
+        assertNull(moneyPaise("1,00"))
         assertEquals(4000, moneyPaise(" 40 "))
         assertNull(moneyPaise("1,2345"))
         assertNull(moneyPaise("forty"))
@@ -112,6 +114,8 @@ class IntakeIssueTest {
         assertEquals(IntakeError.Fields, intakeErrorFor(http(403)))
         assertEquals(IntakeError.Fields, intakeErrorFor(ApiError.Unauthorized(null)))
         assertEquals(IntakeError.Fields, intakeErrorFor(http(404)))
+        assertEquals(IntakeError.Changed, intakeErrorFor(http(409, "route_changed")))
+        assertEquals(IntakeError.Changed, intakeErrorFor(http(409, "conflict")))
         assertEquals(IntakeError.Pack, intakeErrorFor(http(422, "intake_mrp_mismatch")))
         assertEquals(IntakeError.Retry, intakeErrorFor(http(503)))
         assertEquals(IntakeError.Retry, intakeErrorFor(http(409, "idempotency_in_progress")))
