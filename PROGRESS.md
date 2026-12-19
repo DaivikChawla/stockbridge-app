@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 05:09 IST · p98 Khata voice amount grouping · Daivik’s Codex
+
+**Branch / PR:** `p98-khata-grouped-amounts` · tracked on #150.
+
+**Done:** The Khata voice draft keeps Indian and Western digit groups together, including Hindi-script digits. It reads back the full amount for credit or repayment and asks again for malformed groups or fractional rupee amounts.
+
+**Not done / next step:** Review the PR and verify on the intended Shop build by entering a grouped credit and repayment and checking the read-back.
+
+**Decisions:** None. Voice drafts still represent whole rupees.
+
+**Gates:** Ruff, the agent-rule tests and `git diff --check` passed. Backend CI runs with disposable Postgres.
+
+**Blockers / questions for Daivik:** PR review.
+
+---
+
 ## 2026-12-20 05:01 IST · p96 Auto counter late-transcript window · Daivik’s Codex
 
 **Branch / PR:** `p96-counter-late-window` · tracked on #150.

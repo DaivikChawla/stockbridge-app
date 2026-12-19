@@ -69,13 +69,20 @@ def test_counts_in_the_agent_log_are_plural_only_above_one():
     ("Raju dedh sau", "Raju", 150),
     ("शर्मा जी 80 उधार", "शर्मा जी", 80),
     ("Pinky ne pachas wapas kiye", "Pinky", -50),
+    ("Sharma ji 1,200 udhaar", "Sharma ji", 1200),
+    ("Sharma ji 1, 200 udhaar", "Sharma ji", 1200),
+    ("Sharma ji ne ₹1,500 diye", "Sharma ji", -1500),
+    ("Sharma ji 1,25,000 udhaar", "Sharma ji", 125000),
+    ("Sharma ji, 125,000 udhaar", "Sharma ji", 125000),
+    ("शर्मा जी १,२०० उधार", "शर्मा जी", 1200),
 ])
 def test_khata_parses_spoken_lines(said, label, rupees):
     line = khata.parse(said)
     assert line is not None and line.customer_label == label and line.amount_rupees == rupees
 
 
-@pytest.mark.parametrize("said", ["udhaar", "120 udhaar", "Sharma ji udhaar",
+@pytest.mark.parametrize("said", ["udhaar", "120 udhaar", "Sharma ji udhaar", "Sharma ji 1,20 udhaar",
+                                  "Sharma ji 2,000.50 udhaar", "Sharma ji 10,00,000 udhaar",
                                   "Sharma 120 ਵਾਪਸ"])  # unread script: never guessed as new credit
 def test_khata_asks_again_when_name_or_amount_is_missing(said):
     assert khata.parse(said) is None
