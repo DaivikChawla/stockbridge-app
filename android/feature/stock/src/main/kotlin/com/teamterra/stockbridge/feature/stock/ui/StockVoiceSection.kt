@@ -158,6 +158,7 @@ private fun VoiceDraftRowEditor(
     val locked = row.sending || row.error == IntakeError.Retry
     Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         val pack = row.draft.pack
+        val issues = row.issues()
         Text(
             if (pack != null) {
                 stringResource(R.string.stock_intake_pack_name, pack.name, pack.pack)
@@ -191,6 +192,7 @@ private fun VoiceDraftRowEditor(
                 }
             }
         }
+        FieldIssue(issues.issue<IntakeIssue.Pack>())
 
         if (row.unitKind == "cases") {
             VoiceField(R.string.voice_intake_cases, row.cases, !locked, KeyboardType.Number) { v ->
@@ -207,31 +209,27 @@ private fun VoiceDraftRowEditor(
                 onUpdate { it.copy(draft = it.draft.copy(qty = v)) }
             }
         }
+        FieldIssue(issues.issue<IntakeIssue.UnitsPerCase>() ?: issues.issue<IntakeIssue.Qty>())
 
         VoiceField(R.string.stock_intake_mrp, row.draft.mrp, !locked, KeyboardType.Decimal) { v ->
             onUpdate { it.copy(draft = it.draft.copy(mrp = v), uncertainFields = it.uncertainFields - "mrp_paise") }
         }
+        FieldIssue(issues.mrp())
         VoiceField(R.string.stock_intake_cost, row.draft.cost, !locked, KeyboardType.Decimal) { v ->
             onUpdate { it.copy(draft = it.draft.copy(cost = v)) }
         }
+        FieldIssue(issues.issue<IntakeIssue.Cost>())
         VoiceField(R.string.stock_intake_batch, row.draft.batch, !locked) { v ->
             onUpdate { it.copy(draft = it.draft.copy(batch = v)) }
         }
+        FieldIssue(issues.issue<IntakeIssue.Batch>())
         row.expiryHint?.takeIf { row.draft.expiry.isBlank() }?.let { hint ->
             Text(stringResource(R.string.voice_intake_expiry_hint, hint), style = MaterialTheme.typography.bodySmall)
         }
         VoiceField(R.string.stock_intake_expiry, row.draft.expiry, !locked) { v ->
             onUpdate { it.copy(draft = it.draft.copy(expiry = v), uncertainFields = it.uncertainFields - "expiry_on") }
         }
-
-        val blocked = row.blockedFields()
-        if (blocked.isNotEmpty()) {
-            Text(
-                stringResource(R.string.voice_intake_blocked, blocked.joinToString(", ")),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
+        FieldIssue(issues.issue<IntakeIssue.Expiry>())
         val rowErr = when (row.error) {
             IntakeError.Pack -> R.string.stock_intake_pack_error
             IntakeError.ExpiryMismatch -> R.string.stock_intake_expiry_conflict
@@ -265,7 +263,7 @@ private fun VoiceDraftRowEditor(
         StockbridgeButton(
             stringResource(actionLabel),
             onClick = onConfirm,
-            enabled = !row.sending && blocked.isEmpty(),
+            enabled = !row.sending && issues.isEmpty(),
             modifier = Modifier.fillMaxWidth()
         )
     }

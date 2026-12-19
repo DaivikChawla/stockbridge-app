@@ -34,14 +34,15 @@ import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 
 /**
  * Settings: the app's language and theme, then the app's own [sections] (the shop app adds the counter mode,
- * consent and helper hand-off), then links to the component catalogue and (debug builds) the debug menu.
+ * consent and helper hand-off), then, in debug builds only, links to the component catalogue and the debug menu.
+ * Pass null for a link that the build should not show (the demo and release builds hide both).
  */
 @Composable
 fun SettingsScreen(
     theme: ThemeMode,
     onTheme: (ThemeMode) -> Unit,
     onBack: () -> Unit,
-    onOpenCatalogue: () -> Unit,
+    onOpenCatalogue: (() -> Unit)?,
     onOpenDebug: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onLanguage: (AppLanguage) -> Unit = {},
@@ -76,8 +77,8 @@ fun SettingsScreen(
                 onSelect = { onTheme(ThemeMode.entries[it]) }
             )
             sections()
-            HorizontalDivider(color = StockbridgeTheme.colors.rule)
-            LinkRow(stringResource(R.string.ui_catalogue), onOpenCatalogue)
+            if (onOpenCatalogue != null || onOpenDebug != null) HorizontalDivider(color = StockbridgeTheme.colors.rule)
+            if (onOpenCatalogue != null) LinkRow(stringResource(R.string.ui_catalogue), onOpenCatalogue)
             if (onOpenDebug != null) LinkRow(stringResource(R.string.ui_debug_menu), onOpenDebug)
         }
     }

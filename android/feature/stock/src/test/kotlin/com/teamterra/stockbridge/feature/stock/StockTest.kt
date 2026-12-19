@@ -345,6 +345,22 @@ class StockRepositoryTest {
     }
 
     @Test
+    fun aSavedShelfFromAnEarlierDemoIsReplacedByTheServersOnTheNextRead() = runTest {
+        // A phone that kept last week's 18-item shelf (app reinstalled with install -r, or a reset it missed) must show
+        // the server's shelf as soon as it is read, and save that one for the next start.
+        val old = shelf.copy(items = listOf(item("old_item", null, listOf(lot("o1", 90, 5, null)))))
+        val key = "stock:$base:user-1:shop-1"
+        cache.put(CacheEntry(key, StockbridgeJson.encodeToString(ShopStockOut.serializer(), old), null, 1L))
+        val repo = repository()
+        runCurrent()
+        assertEquals(shelf, repo.state.value.stock)
+        assertTrue(cache.entries.value[key]!!.json.contains("horlicks"))
+        repo.refresh()
+        assertEquals(shelf, repo.state.value.stock)
+        assertFalse(repo.state.value.stale)
+    }
+
+    @Test
     fun aFailedReadKeepsTheSavedCopyMarkedAsSuch() = runTest {
         val repo = repository()
         runCurrent()

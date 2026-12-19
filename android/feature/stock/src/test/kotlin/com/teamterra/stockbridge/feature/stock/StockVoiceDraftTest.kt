@@ -2,6 +2,7 @@ package com.teamterra.stockbridge.feature.stock
 
 import com.teamterra.stockbridge.core.model.api.CatalogueItemOut
 import com.teamterra.stockbridge.core.model.api.VoiceStockRowOut
+import com.teamterra.stockbridge.feature.stock.ui.IntakeIssue
 import com.teamterra.stockbridge.feature.stock.ui.VoiceDraftRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -31,7 +32,7 @@ class StockVoiceDraftTest {
         )
         val draft = VoiceDraftRow.fromApi(apiRow, catalogue)
         assertNull(draft.toRequest())
-        assertTrue("units_per_case" in draft.blockedFields())
+        assertTrue(IntakeIssue.UnitsPerCase in draft.issues())
 
         val edited = draft.copy(unitsPerCase = "24")
         val req = edited.toRequest()
@@ -57,7 +58,7 @@ class StockVoiceDraftTest {
         assertEquals("2027-03", draft.expiryHint)
         assertEquals("", draft.draft.expiry)
         assertNull(draft.toRequest())
-        assertTrue("expiry_on" in draft.blockedFields())
+        assertTrue(IntakeIssue.Expiry in draft.issues())
 
         val fixed = draft.copy(draft = draft.draft.copy(expiry = "2027-03-20"))
         assertEquals("2027-03-20", fixed.toRequest()?.expiryOn)
@@ -76,7 +77,7 @@ class StockVoiceDraftTest {
         assertNull(draft.draft.pack)
         assertEquals(listOf("goodday_10", "goodday_20"), draft.candidates)
         assertNull(draft.toRequest())
-        assertTrue("item_id" in draft.blockedFields())
+        assertTrue(IntakeIssue.Pack in draft.issues())
 
         val picked = draft.copy(draft = draft.draft.copy(pack = goodday20, mrp = "20", cost = "16.50"))
         val req = picked.toRequest()

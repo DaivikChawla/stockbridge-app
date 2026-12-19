@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="shared_intake_image_title">Shared bill image ready</string>
-    <string name="shared_intake_audio_title">Shared voice note ready</string>
+    <string name="shared_intake_image_title">Shared bill image</string>
+    <string name="shared_intake_audio_title">Shared voice note</string>
     <string name="shared_intake_meta">%1$s · %2$d KB</string>
     <string name="shared_intake_privacy">Kept in memory only and never stored or logged. Nothing is added to stock until you confirm.</string>
     <string name="shared_intake_duplicate">This exact file was already shared in this session. Review carefully to avoid adding stock twice.</string>
-    <string name="shared_intake_image_guide">Use the bill photo draft editor when enabled, or enter the pack details manually below.</string>
-    <string name="shared_intake_audio_guide">Use the voice note draft editor when enabled, or enter the pack details manually below.</string>
+    <string name="shared_intake_image_guide">Enter the pack details from the bill below. To scan the image, select it in the bill photo editor if available.</string>
+    <string name="shared_intake_audio_guide">Enter the pack details from the voice note below.</string>
     <string name="shared_intake_err_type">That file type isn’t supported. Share a PNG, JPEG, or WebP photo or an OGG, MP3, MP4, AAC, or WAV audio note.</string>
     <string name="shared_intake_err_size">That file is too large (limit: 5 MB for images, 10 MB for audio).</string>
     <string name="shared_intake_err_read">Couldn’t read the shared file. Try sharing it again or enter stock manually.</string>

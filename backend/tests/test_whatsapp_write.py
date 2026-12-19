@@ -4,7 +4,14 @@ from __future__ import annotations
 import pytest
 
 from app.api.whatsapp_help import is_stock_lookup
-from app.api.whatsapp_write import _collect_missing, _parse_expiry_date, _parse_rupees_paise, _row_missing
+from app.api.whatsapp_write import (
+    _CANCEL_RE,
+    _CONFIRM_RE,
+    _collect_missing,
+    _parse_expiry_date,
+    _parse_rupees_paise,
+    _row_missing,
+)
 from app.config import get_settings
 from tests.demo_ids import BANSAL, BANSAL_OWNER, SHARMA, SHARMA_OWNER
 
@@ -42,6 +49,34 @@ def test_parse_helpers():
     assert str(_parse_expiry_date("2027-06-30")) == "2027-06-30"
     assert str(_parse_expiry_date("30/06/2027")) == "2027-06-30"
     assert _parse_expiry_date("2027-06") is None
+
+
+def test_confirm_and_cancel_accept_common_typos_and_hinglish():
+    assert _CONFIRM_RE.fullmatch("CONFIRN") is not None
+    assert _CONFIRM_RE.fullmatch("cnfrm WA123ABC").group(1) == "WA123ABC"
+    assert _CONFIRM_RE.fullmatch("confirm karo") is not None
+    assert _CONFIRM_RE.fullmatch("save it") is not None
+    assert _CANCEL_RE.fullmatch("cancle WA123ABC").group(1) == "WA123ABC"
+    assert _CANCEL_RE.fullmatch("nahi") is not None
+
+
+def test_ai_router_builds_rows_without_inventing_expiry():
+    from app.api.whatsapp_write import _build_rows_from_ai_items
+    from capture.catalogue import Catalogue, CItem
+
+    cat = Catalogue([CItem(id="maggi-70g", label="Maggi 70g", price=1400, aliases=("maggi", "maggie"))])
+    rows = _build_rows_from_ai_items(
+        [{"name": "Maggie", "qty": 10, "mrp_rs": 20, "cost_rs": None, "batch": None, "exp": None}],
+        cat,
+    )
+    assert len(rows) == 1
+    assert rows[0]["item_id"] == "maggi-70g"
+    assert rows[0]["qty"] == 10
+    assert rows[0]["mrp_paise"] == 2000
+    assert rows[0]["expiry_on"] is None
+    assert "expiry" in rows[0]["missing_fields"]
+    assert "batch" in rows[0]["missing_fields"]
+    assert "cost" in rows[0]["missing_fields"]
 
 
 @pytest.mark.db

@@ -7,7 +7,7 @@ from app.models.tables import CatalogueItem, Consent, Lot, Shop
 from app.seed import demo_data
 from app.seed.catalogue import ITEMS
 from app.seed.catalogue_extra import LIVE_EXTRAS
-from tests.demo_ids import BANSAL, ROUTE_ID
+from tests.demo_ids import BANSAL, ROUTE_ID, SHARMA, SHARMA_OWNER
 
 pytestmark = pytest.mark.db
 
@@ -40,7 +40,7 @@ async def test_seed_counts_and_labels(seeded):
         assert any(not i.active for i in items)
         assert all(i.local_names.get("hi") and i.local_names.get("en") and "pa" not in i.local_names for i in items)
         assert all(i.mrp_paise > 0 and i.unit_cost_paise <= i.mrp_paise for i in items)
-        assert (await s.exec(select(func.count()).select_from(Lot))).one() == 24
+        assert (await s.exec(select(func.count()).select_from(Lot))).one() == 43  # 24, plus 19 at Sri Sai (p86)
         assert (await s.exec(select(func.count()).select_from(Consent))).one() == 16
         assert len({sh.name for sh in (await s.exec(select(Shop))).all()}) == 11
 
@@ -136,3 +136,20 @@ async def test_the_new_shop_waits_for_the_helper(seeded, client, login):
         assert (await s.exec(select(func.count()).select_from(Consent).where(Consent.shop_id == NAYAK))).one() == 0
     twin = await _twin()
     assert "nayak" not in twin.shops and str(NAYAK) not in twin.shops
+
+
+async def test_sri_sai_stocks_every_live_item_without_changing_the_story(seeded, client, login):
+    """p86: the demo counter shop lists all 31 live items on its Stock tab, and none of the new lots is at risk."""
+    from app.seed.catalogue import ITEMS
+    from app.seed.catalogue_extra import LIVE_EXTRAS
+    from app.seed.load import EXTRA_LOTS
+
+    h = await login(SHARMA_OWNER)
+    stock = (await client.get(f"/v1/shops/{SHARMA}/stock", headers=h)).json()
+    assert {it["item_id"] for it in stock["items"]} == {i.id for i in ITEMS} | LIVE_EXTRAS
+    new = {item for _, shop, item, *_ in EXTRA_LOTS if shop == "sharma"}
+    assert len(new) == 19
+    for it in stock["items"]:
+        if it["item_id"] in new:
+            assert all(ln["days_to_expiry"] > 90 for ln in it["lots"])
+            assert it["fate"] not in ("will_expire", "claim")

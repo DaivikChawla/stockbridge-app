@@ -91,10 +91,42 @@ EXTRA_LOTS = [  # (key, shop, item, batch, qty, expiry offset days)
     ("X5", "goyal", "harpic_500", "HP0730", 6, 400),
     ("X6", "goyal", "good_knight_refill", "GK0615", 8, 500),
     ("X7", "goyal", "parachute_100", "PC1002", 10, 300),
+    # p86: Sri Sai (the counter on the demo S24) stocks every live catalogue item, so its Stock tab lists all 31 and a
+    # counter sale of a new item has a lot to come off. All dated past the 90-day horizon, so the agent's story holds.
+    ("S1", "sharma", "amul_butter_100", "AB2601", 10, 150),
+    ("S2", "sharma", "amul_taaza_500", "AT2602", 12, 120),
+    ("S3", "sharma", "md_dahi_400", "MD2603", 6, 110),
+    ("S4", "sharma", "aashirvaad_atta_5kg", "AA2604", 6, 160),
+    ("S5", "sharma", "fortune_soya_1l", "FS2605", 8, 240),
+    ("S6", "sharma", "tata_sampann_toor_1kg", "TS2606", 8, 250),
+    ("S7", "sharma", "india_gate_basmati_1kg", "IG2607", 6, 400),
+    ("S8", "sharma", "everest_garam_masala_100", "EG2608", 6, 330),
+    ("S9", "sharma", "mdh_chana_masala_100", "MC2609", 6, 330),
+    ("S10", "sharma", "haldiram_bhujia_200", "HB2610", 10, 150),
+    ("S11", "sharma", "parachute_100", "PA2611", 10, 450),
+    ("S12", "sharma", "vim_bar_10", "VB2612", 20, 600),
+    ("S13", "sharma", "harpic_500", "HP2613", 4, 600),
+    ("S14", "sharma", "maggi_56", "M2614", 6, 240),
+    ("S15", "sharma", "bournvita_500", "BV2615", 4, 330),
+    ("S16", "sharma", "dettol_75", "DT2616", 8, 800),
+    ("S17", "sharma", "colgate_100", "CG2617", 6, 600),
+    ("S18", "sharma", "kurkure_10", "K2618", 20, 110),
+    ("S19", "sharma", "kissan_jam_200", "KJ2619", 4, 330),
 ]
 EXTRA_RATES = [("dhillon", "tata_tea_premium_250", 0.30), ("dhillon", "fortune_soya_1l", 0.25),
                ("dhillon", "clinic_plus_2", 2.0), ("goyal", "bisleri_1l", 1.5), ("goyal", "harpic_500", 0.10),
-               ("goyal", "good_knight_refill", 0.15), ("goyal", "parachute_100", 0.20)]
+               ("goyal", "good_knight_refill", 0.15), ("goyal", "parachute_100", 0.20),
+               # p86: Sri Sai's pace for its new lines, so each one reads "sells in time" on the Stock tab.
+               ("sharma", "amul_butter_100", 0.3), ("sharma", "amul_taaza_500", 1.0), ("sharma", "md_dahi_400", 0.3),
+               ("sharma", "aashirvaad_atta_5kg", 0.1), ("sharma", "fortune_soya_1l", 0.15),
+               ("sharma", "tata_sampann_toor_1kg", 0.15), ("sharma", "india_gate_basmati_1kg", 0.1),
+               ("sharma", "everest_garam_masala_100", 0.1), ("sharma", "mdh_chana_masala_100", 0.1),
+               ("sharma", "haldiram_bhujia_200", 0.3), ("sharma", "parachute_100", 0.2), ("sharma", "vim_bar_10", 0.5),
+               ("sharma", "harpic_500", 0.1), ("sharma", "maggi_56", 0.2), ("sharma", "colgate_100", 0.2),
+               ("sharma", "kurkure_10", 1.0), ("sharma", "kissan_jam_200", 0.1),
+               # Slow enough that Sri Sai's own shelf covers its demand, so it never becomes a home for the Bournvita or
+               # Dettol the agent moves in the story.
+               ("sharma", "bournvita_500", 0.02), ("sharma", "dettol_75", 0.02)]
 
 STAFF = [  # (key, name, phone, role, helper_org)
     ("admin", "Nanda Kumar", "+919000000001", Role.distributor_admin, None),

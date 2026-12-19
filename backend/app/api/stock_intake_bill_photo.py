@@ -5,6 +5,7 @@ Duplicate invoice detection stores only a salted per-shop SHA-256 hash in `audit
 """
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import date
 from typing import Annotated
@@ -162,7 +163,7 @@ async def extract_bill_photo_image(shop_id: uuid.UUID, body: BillPhotoImageIn,
         raise ApiError(422, "invalid_image", "Upload a PNG, JPEG, or WebP image up to 5 MB")
     image_bytes, mime = decoded
     cat = await load_catalogue(p.session, p.distributor_id)
-    draft = extract_invoice_with_vision(image_bytes, mime, cat)
+    draft = await asyncio.to_thread(extract_invoice_with_vision, image_bytes, mime, cat)
     if draft is None:
         return BillPhotoDraftOut(ocr_status="unavailable", rows=[])
     return await _to_out(p, shop_id, draft, ocr_status="ok")

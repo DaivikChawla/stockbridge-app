@@ -23,12 +23,13 @@ export function refuse({ to, text }, allowed) {
   return null;
 }
 
-/** At most one message every `gapMs`; returns the wait before the next one may go. */
+/** Reserve a send slot and return its delay, or return null if it exceeds the caller's wait limit. */
 export function makePacer(gapMs, now = () => Date.now()) {
   let next = 0;
-  return () => {
+  return (maxWaitMs = Infinity) => {
     const t = now();
     const wait = Math.max(0, next - t);
+    if (wait > maxWaitMs) return null;
     next = Math.max(t, next) + gapMs;
     return wait;
   };

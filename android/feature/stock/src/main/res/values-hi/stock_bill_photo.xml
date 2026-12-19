@@ -20,7 +20,6 @@
     <string name="bill_photo_net_cost">असली प्रति पैक लागत (निजी): %1$s</string>
     <string name="bill_photo_pack_date_hint">बिल पर बैच या एक्सपायरी नहीं है। पैक से देखकर लिखें।</string>
     <string name="bill_photo_expiry_hint">पढ़ा गया महीना: %1$s। सही तारीख़ (YYYY-MM-DD) लिखें।</string>
-    <string name="bill_photo_blocked">पुष्टि से पहले भरें: %1$s</string>
     <string name="bill_photo_remove">हटाएँ</string>
     <string name="bill_photo_err_unavailable">बिल पढ़ना अभी चालू नहीं है। नीचे हाथ से दर्ज करें।</string>
     <string name="bill_photo_err_invalid">5 MB तक की PNG, JPEG या WebP फ़ोटो चुनें।</string>

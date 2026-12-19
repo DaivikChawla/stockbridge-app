@@ -3,6 +3,7 @@ package com.teamterra.stockbridge.feature.stock
 import com.teamterra.stockbridge.core.model.api.BillPhotoRowOut
 import com.teamterra.stockbridge.core.model.api.CatalogueItemOut
 import com.teamterra.stockbridge.feature.stock.ui.BillPhotoDraftRow
+import com.teamterra.stockbridge.feature.stock.ui.IntakeIssue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -32,7 +33,7 @@ class StockBillPhotoDraftTest {
         assertEquals("", draft.receivedQty)
         assertEquals(760, draft.netCostPaise())
         assertNull(draft.toRequest(duplicateInvoice = false, duplicateReviewed = false))
-        assertTrue("received_qty" in draft.blockedFields(duplicateInvoice = false, duplicateReviewed = false))
+        assertTrue(IntakeIssue.Qty in draft.issues(duplicateInvoice = false, duplicateReviewed = false))
 
         val confirmed = draft.copy(receivedQty = "22")
         val req = confirmed.toRequest(duplicateInvoice = false, duplicateReviewed = false)
@@ -56,7 +57,7 @@ class StockBillPhotoDraftTest {
             expiry = "2027-04-20"
         )
         assertNull(ready.toRequest(duplicateInvoice = true, duplicateReviewed = false))
-        assertTrue("duplicate_review" in ready.blockedFields(duplicateInvoice = true, duplicateReviewed = false))
+        assertTrue(IntakeIssue.DuplicateReview in ready.issues(duplicateInvoice = true, duplicateReviewed = false))
         assertNotNull(ready.toRequest(duplicateInvoice = true, duplicateReviewed = true))
         assertEquals(1100, ready.toRequest(duplicateInvoice = true, duplicateReviewed = true)?.purchaseCostPaise)
     }
@@ -76,6 +77,6 @@ class StockBillPhotoDraftTest {
         val draft = BillPhotoDraftRow.fromApi(apiRow, catalogue)
         assertEquals("2027-04", draft.expiryHint)
         assertEquals("", draft.expiry)
-        assertTrue("expiry_on" in draft.blockedFields(duplicateInvoice = false, duplicateReviewed = false))
+        assertTrue(IntakeIssue.Expiry in draft.issues(duplicateInvoice = false, duplicateReviewed = false))
     }
 }
