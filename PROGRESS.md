@@ -18,7 +18,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ## 2026-12-19 19:16 IST · p72 Jury deck exports · Parv Dua
 
-**Branch / PR:** `p72-jury-deck-artifacts` · Issue #56
+**Branch / PR:** `p72-jury-deck-artifacts` · #134
 
 **Done:** Rebuilt `docs/submission/stockbridge-deck.pdf` and `docs/submission/stockbridge-deck.pptx` from the 14-slide jury deck source merged in #124. Updated the deck count and links-slide references.
 
