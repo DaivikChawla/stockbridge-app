@@ -249,10 +249,12 @@ private fun OfferLot(lot: StockLotOut, c: OfferControls) {
 
 internal fun offerErrorText(error: ApiError): Int = when (error) {
     ApiError.Offline, ApiError.Timeout -> R.string.stock_offer_failed
+
     is ApiError.Http -> when (error.code) {
         "too_close_to_expiry" -> R.string.stock_offer_too_close
         "not_sharing" -> R.string.stock_offer_not_sharing
         else -> R.string.stock_offer_refused
     }
+
     else -> R.string.stock_offer_refused
 }
