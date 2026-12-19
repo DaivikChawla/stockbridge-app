@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Puts the demo video's YouTube link everywhere it belongs, then rebuilds the deck PDF.
 #   scripts/set-youtube-link.sh https://youtu.be/XXXXXXXXXXX
-# Changes README.md (links table), the deck (slide 12) and docs/submission/CHECKLIST.md (field 11). Commit after.
+# Changes README.md (links table), the deck (links slide) and docs/submission/CHECKLIST.md (field 11). Commit after.
 set -euo pipefail
 URL="${1:-}"
 case "$URL" in
@@ -31,4 +31,4 @@ PW=$(ls -d web/node_modules/.pnpm/playwright@*/node_modules/playwright 2>/dev/nu
 if [ -z "$PW" ]; then echo "Run 'pnpm install' in web/ first, then: cd docs/submission/deck && node build.mjs ../../../$PW"; exit 1; fi
 (cd docs/submission/deck && node build.mjs "../../../$PW" ${PPTXGENJS:-})
 grep -n "<YOUTUBE_URL>" README.md docs/submission/deck/deck.html && { echo "a placeholder is left"; exit 1; } || true
-echo "Done. Check docs/submission/stockbridge-deck.pdf page 12, then commit and push."
+echo "Done. Check the links slide in docs/submission/stockbridge-deck.pdf, then commit and push."

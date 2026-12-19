@@ -236,3 +236,34 @@ async def test_a_bad_row_never_stops_the_sweep(seeded, client, login, open_all_d
         sent = (await s.exec(select(AuditEvent).where(AuditEvent.action == "message.whatsapp_simulated"))).all()
         failed = (await s.exec(select(AuditEvent).where(AuditEvent.action == "message.whatsapp_failed"))).all()
     assert len(failed) == 1 and len(sent) == len(reqs) - 1
+
+
+async def test_with_the_bridge_on_and_ask_all_every_question_goes_on_whatsapp(seeded, client, login, open_all_day,
+                                                                               monkeypatch):
+    """p67: the WhatsApp bridge as the demo uses it: every agent question also goes on WhatsApp, to the demo number."""
+    from app.config import get_settings
+    from messaging import whatsapp as W
+
+    class Recording(W.BridgeWhatsAppSender):
+        def __init__(self) -> None:
+            super().__init__("http://bridge.test", "t" * 20)
+            self.out: list[W.OutboundMessage] = []
+
+        def send(self, msg: W.OutboundMessage) -> W.SendResult:
+            self.out.append(msg)
+            return W.SendResult(simulated=False, label=self.LABEL)
+
+    rec = Recording()
+    old = W.sender()
+    W.set_sender(rec)
+    monkeypatch.setattr(get_settings(), "whatsapp_ask_all", True)
+    monkeypatch.setattr(get_settings(), "whatsapp_demo_to", "+919876543210")
+    try:
+        cid = await h.start(client, login)
+    finally:
+        W.set_sender(old)
+    trace = (await h.cycle(cid)).trace
+    asks = [t for t in trace if t["step"] == "ask"]
+    assert asks and len(rec.out) == len(asks)
+    assert all(m.to == "+919876543210" and m.reason == "ask_all" and m.text for m in rec.out)
+    assert any("on WhatsApp too" in t["msg"] for t in trace if t["step"] == "fallback")

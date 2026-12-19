@@ -200,7 +200,28 @@ async def send_reorder(suggestion_id: uuid.UUID, body: ReorderSend, request: Req
            "over_budget": bool(over), "over_paise": over})
     out = _reorder_out(fresh, p.role)
     await commit_idempotent(p, idem, out, 200)
+    copy_order_to_whatsapp(shop, fresh.id, fresh.for_on, new_lines, total)
     return out
+
+
+def order_text(shop_name: str, for_on: date, lines: list[dict], total_paise: int) -> str:
+    """The distributor's copy of a sent order, as one WhatsApp message (p67)."""
+    rows = [f"{ln['qty']} × {ln.get('name') or ln['item_id']}" for ln in lines if ln["qty"] > 0]
+    return (f"New order from {shop_name} for the van on {for_on.strftime('%a %d %b')}:\n" + "\n".join(rows)
+            + f"\nTotal ₹{total_paise // 100:,}. Sent from Stockbridge.")
+
+
+def copy_order_to_whatsapp(shop: Shop, order_id: uuid.UUID, for_on: date, lines: list[dict], total_paise: int) -> None:
+    """After the order is committed: a copy to the distributor's order desk on WhatsApp, when one is set and the
+    bridge is on. Never fails the send: the order already stands in the app."""
+    from app.config import get_settings
+    from messaging.whatsapp import OutboundMessage, is_live, sender
+
+    to = get_settings().whatsapp_order_to
+    if not to or not is_live():
+        return
+    sender().send(OutboundMessage(shop_id=shop.id, request_id=order_id, key="order.sent", locale="en",
+                                  text=order_text(shop.name, for_on, lines, total_paise), reason="order", to=to))
 
 
 # ---------------------------------------------------------------- khata
