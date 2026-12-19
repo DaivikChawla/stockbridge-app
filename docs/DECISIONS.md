@@ -745,3 +745,12 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 - A sale can take up to about 6 s to bill when the model is slow; the phone's "Waiting" state already covers that.
 - If the API ever runs more than one worker, the wait in point 3 must move to the database (a row per parse in flight).
 
+## ADR p73: Pack thumbnails for the 13 live catalogue extras (19 Dec 2026)
+
+**Context.** PR `#132` (`p70-live-catalogue`) promotes 13 additional real-MRP items to active in the live demo catalogue (31 total). `packPhoto()` in `android/feature/counter/.../Chits.kt` only mapped the original 18 items, returning `null` for the new 13 across counter chits, manual entry, stock, offers, and reorder screens.
+
+**Decision.** Add 13 transparent `192×192` RGBA WebP drawables matching the existing packshot format (`drawable-nodpi/pack_*.webp`, 5–10 KB each), wire all 13 in `packPhoto()`, and guard coverage with `PackPhotoTest`. Ten packshots are clean studio-style renders isolated from white backgrounds; three (`parachute_100`, `vim_bar_10`, `harpic_500`) are resized transparent cutouts from public retailer product listings (BigBasket, single-pack crop for Vim bar).
+
+**Consequences.** Zero backend or API contract changes, and safe to merge before or after `#132`. Requires a Shop APK rebuild from approved `main` to display on device.
+
+
