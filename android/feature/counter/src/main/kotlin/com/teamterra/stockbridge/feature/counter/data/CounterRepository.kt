@@ -1237,8 +1237,12 @@ class CounterRepository(
         when (e.type) {
             EventType.SALE_SAVED, EventType.SALE_NEEDS_ANSWER, EventType.SALE_UPDATED -> {
                 val s = mutable.value
+                val held = s.sale?.takeIf { it.id == e.entityId } ?: s.recentCards.firstOrNull { it.sale?.id == e.entityId }?.sale
+                val v = e.version
                 when {
-                    s.sale?.id == e.entityId -> refreshSale(e.entityId)
+                    // Refresh both the live bill and any archived swipe-deck card (e.g. Bills edit, reclaim, or paired
+                    // split updates), skipping echoed events for a version we already hold.
+                    held != null -> if (v == null || v > held.version) refreshSale(e.entityId)
 
                     // A bill the outbox just delivered: show what the server made of it.
                     s.queued != null -> (api.sale(e.entityId) as? ApiResult.Ok)?.let { dispatch(CounterEvent.QueuedDelivered(it.value)) }
@@ -1259,7 +1263,21 @@ class CounterRepository(
     }
 
     private suspend fun refreshSale(id: String) {
-        (api.sale(id) as? ApiResult.Ok)?.let { dispatch(CounterEvent.SaleChanged(it.value)) }
+        (api.sale(id) as? ApiResult.Ok)?.let {
+            cancelUndoIfStale(it.value)
+            dispatch(CounterEvent.SaleChanged(it.value))
+        }
+    }
+
+    /** The server updated or settled this bill while a tap was still in its undo window: drop the stale tap. */
+    private fun cancelUndoIfStale(fresh: SaleOut) = synchronized(undoLock) {
+        val pending = mutable.value.chosen
+        if (pending == null || pending.saleId != fresh.id || undoSending) return@synchronized
+        val versionChanged = pending.version != null && pending.version != fresh.version
+        if (fresh.status != CounterState.STATUS_ASK || versionChanged) {
+            undo?.cancel()
+            undo = null
+        }
     }
 
     private fun problem(e: ApiError) {
