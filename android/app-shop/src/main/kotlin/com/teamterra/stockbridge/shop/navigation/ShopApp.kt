@@ -81,6 +81,7 @@ import com.teamterra.stockbridge.feature.requests.ui.HistoryRoute
 import com.teamterra.stockbridge.feature.requests.ui.InboxRoute
 import com.teamterra.stockbridge.feature.requests.ui.OfferRoute
 import com.teamterra.stockbridge.feature.stock.ui.StockCheckRoute
+import com.teamterra.stockbridge.feature.stock.ui.StockIntakeRoute
 import com.teamterra.stockbridge.feature.stock.ui.StockItemRoute
 import com.teamterra.stockbridge.feature.stock.ui.StockRoute
 import com.teamterra.stockbridge.shop.DebugMenu
@@ -374,7 +375,8 @@ private fun NavGraphBuilder.shopGraph(pages: ShopPages, shell: ShellViewModel) {
                 StockRoute(
                     openItem = { pages.open(StockItem(it)) },
                     openOffer = { pages.open(OfferDetail(it)) },
-                    openCheck = { pages.open(StockCheck) }
+                    openCheck = { pages.open(StockCheck) },
+                    openIntake = { pages.open(StockIntake) }
                 )
             }
 
@@ -403,6 +405,7 @@ private fun NavGraphBuilder.shopGraph(pages: ShopPages, shell: ShellViewModel) {
         )
     }
     screen<StockCheck> { StockCheckRoute(onBack = { pages.back(it) }) }
+    screen<StockIntake> { StockIntakeRoute(onBack = { pages.back(it) }) }
     screen<KhataCustomer> { KhataCustomerRoute(onBack = { pages.back(it) }) }
     screen<OfferDetail> { OfferRoute(onBack = { pages.back(it) }) }
     screen<RecentOffers> { HistoryRoute(onBack = { pages.back(it) }, openDocument = { pages.open(DocumentView(it)) }) }

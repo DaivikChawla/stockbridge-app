@@ -76,9 +76,17 @@ import java.util.Locale
 
 /** The Stock tab (task 23, board shop-stock): the shelf most urgent first, one "needs you" card, filters. */
 @Composable
-fun StockRoute(openItem: (String) -> Unit, openOffer: (String) -> Unit, openCheck: () -> Unit, vm: StockViewModel = hiltViewModel()) {
+fun StockRoute(
+    openItem: (String) -> Unit,
+    openOffer: (String) -> Unit,
+    openCheck: () -> Unit,
+    openIntake: () -> Unit,
+    vm: StockViewModel = hiltViewModel(),
+    intake: StockIntakeViewModel = hiltViewModel()
+) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    StockContent(ui, vm::setFilter, vm::refresh, openItem, openOffer, openCheck)
+    val canReceive by intake.available.collectAsStateWithLifecycle()
+    StockContent(ui, vm::setFilter, vm::refresh, openItem, openOffer, openCheck, openIntake.takeIf { canReceive })
 }
 
 @Composable
@@ -88,12 +96,13 @@ fun StockContent(
     onRetry: () -> Unit,
     openItem: (String) -> Unit,
     openOffer: (String) -> Unit,
-    openCheck: () -> Unit
+    openCheck: () -> Unit,
+    openIntake: (() -> Unit)? = null
 ) {
     val spacing = StockbridgeTheme.spacing
     val stock = ui.state.stock
     Column(Modifier.fillMaxSize().ledgerPaper().statusBarsPadding()) {
-        Header(ui, openCheck)
+        Header(ui, openCheck, openIntake)
         when {
             stock == null && ui.state.load == StockLoad.Failed ->
                 ErrorState(
@@ -148,7 +157,7 @@ fun StockContent(
 }
 
 @Composable
-private fun Header(ui: StockUi, openCheck: () -> Unit) {
+private fun Header(ui: StockUi, openCheck: () -> Unit, openIntake: (() -> Unit)?) {
     val spacing = StockbridgeTheme.spacing
     Row(
         Modifier.fillMaxWidth().padding(start = LedgerMargin.contentStart, end = spacing.s, top = spacing.l, bottom = spacing.s),
@@ -164,6 +173,11 @@ private fun Header(ui: StockUi, openCheck: () -> Unit) {
         }
         IconButton(onClick = openCheck) {
             Icon(painterResource(DsR.drawable.sb_ic_edit), contentDescription = stringResource(R.string.stock_count))
+        }
+        if (openIntake != null) {
+            IconButton(onClick = openIntake) {
+                Icon(painterResource(DsR.drawable.sb_ic_add), contentDescription = stringResource(R.string.stock_intake_title))
+            }
         }
     }
 }

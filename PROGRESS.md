@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 19:46 IST · p75 Manual stock intake · Parv Dua
+
+**Branch / PR:** `p75-manual-stock-intake` · #137
+
+**Done:** Stock has a gated Add stock action for owners. Pick a catalogue pack, enter quantity, MRP, purchase cost, batch and expiry, then edit or confirm the draft. Confirmation adds units, records the receipt and refreshes stock. See `docs/screens/p75/` for the emulator flow.
+
+**Not done / next step:** Before merging, align migration `0014` and regenerate API clients if #130 or another contract PR lands first. After approval, apply the migration and release the API and Shop APK from main. Enable `MANUAL_STOCK_INTAKE_ENABLED` only for the approved pilot.
+
+**Decisions:** ADR p75. The shop’s purchase cost is private to its receipt. New packs are added to the shared catalogue by the distributor.
+
+**Gates:** Ruff and the three intake tests passed on local Postgres. Android formatting, Stock lint and Stock unit tests passed, and the debug APK built with one Gradle worker. Emulator: changed the draft from 6 to 7 packs, checked zero receipts before confirmation, then verified a 7-pack lot and receipt. Full local suites were stopped to reduce CPU use. The CI follow-up checks the full schema against SQLModel and still requires RLS on every table. The focused migration and intake checks passed.
+
+**Blockers / questions for Daivik:** Review the PR and coordinate the migration order with #130.
+
+---
+
 ## 2026-12-19 19:30 · p73 Pack thumbnails for 13 live catalogue items · Parv's Antigravity
 
 **Branch / PR:** `p73-live-pack-thumbnails`, based on `origin/main` (`9e573e4`). Not merged; merging waits for Daivik.

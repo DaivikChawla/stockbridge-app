@@ -46,6 +46,8 @@ import kotlinx.serialization.Serializable
 /** The weekly stock check, for a JanAI Café helper or the owner (task 23). */
 @Serializable data object StockCheck
 
+@Serializable data object StockIntake
+
 /** One customer's khata page (task 23). */
 @Serializable data class KhataCustomer(val label: String)
 

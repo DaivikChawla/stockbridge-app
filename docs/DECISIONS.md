@@ -753,4 +753,12 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 
 **Consequences.** Zero backend or API contract changes, and safe to merge before or after `#132`. Requires a Shop APK rebuild from approved `main` to display on device.
 
+## ADR p75: Manual stock intake requires an owner-confirmed receipt
 
+**Status.** Proposed. The feature is off by default (`MANUAL_STOCK_INTAKE_ENABLED=false`).
+
+**Context.** A stock count sets the number already on the shelf. Receiving goods adds packs. The printed MRP identifies the pack used by Counter, and the shop’s purchase cost can differ from the distributor’s landed cost.
+
+**Decision.** Stock → Add stock opens a draft for one existing catalogue pack and one manufacturer batch. The draft has received quantity, printed MRP, purchase cost per pack, batch code and expiry. The owner can edit the review before submitting. The server requires an active pack with the same printed MRP, rejects expired stock or conflicting batch dates, and uses the existing route write transaction to add units, record the receipt and publish a stock update. The receipt’s purchase cost stays out of catalogue reads, stock events and the route twin. The confirmation key is kept with the receipt so a retry can recover it after API idempotency records expire.
+
+**Consequences.** Owners can add a new batch or top up an existing one. New catalogue packs remain a distributor task. An older server returns 404 on the capability check, which hides the Stock action. To enable the feature, the approved release needs the database migration, API and Shop APK. The manual form and its confirmation are online.
