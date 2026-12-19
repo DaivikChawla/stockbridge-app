@@ -32,6 +32,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 05:01 IST · p96 Auto counter late-transcript window · Daivik’s Codex
+
+**Branch / PR:** `p96-counter-late-window` · tracked on #150.
+
+**Done:** Shop Auto keeps a server-accepted payment in Waiting until 90 seconds from the original alert. A payment posted after reconnect uses the same deadline. The offline pairing and consent wait stay at 30 seconds, and a stale offline timer cannot expire a server-accepted card.
+
+**Not done / next step:** Review the Android CI result and run the S24 payment-first case. Speech at 45 seconds should enter the existing server confirmation flow. A payment with no words should offer manual entry after 90 seconds.
+
+**Decisions:** None. This follows the current server matching policy.
+
+**Gates:** Token check and `git diff --check` passed. Added repository and reducer regression coverage. Full Android CI runs on the PR.
+
+**Blockers / questions for Daivik:** PR review and the S24 smoke test.
+
+---
+
 ## 2026-12-20 03:57 IST · p92 Preserve paise in WhatsApp order totals · Daivik’s Codex
 
 **Branch / PR:** `p92-whatsapp-order-total` · linked on #150.

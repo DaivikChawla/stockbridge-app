@@ -657,14 +657,14 @@ class CounterRepository(
             when (r) {
                 is ApiResult.Ok -> {
                     dispatch(CounterEvent.PaymentPosted(view, r.value))
-                    if (r.value.status == "waiting") expireWait(view.hash)
+                    if (r.value.status == "waiting") expireWait(view, r.value.paymentId)
                     if (r.value.sale?.status in SAVED) loadShelf(shop)
                 }
 
                 is ApiResult.Failure ->
                     if (r.error.isNetwork()) {
                         dispatch(CounterEvent.PaymentHeld(view))
-                        expireWait(view.hash)
+                        expireWait(view, paymentId = null)
                         pairOffline()
                         retryHeld(ticket, view, key, body)
                         val left = view.atMillis + CounterRules.WORDS_AFTER_PAYMENT_MS - clock()
@@ -701,6 +701,7 @@ class CounterRepository(
                     settledHeld += view.hash
                     if (mutable.value.queued == null) dispatch(CounterEvent.PaymentPosted(view, r.value))
                 }
+                if (r.value.status == "waiting") expireWait(view, r.value.paymentId)
                 if (r.value.sale?.status in SAVED) loadShelf(shop)
                 return
             }
@@ -711,10 +712,11 @@ class CounterRepository(
         }
     }
 
-    private fun expireWait(hash: String) {
+    private fun expireWait(view: PaymentView, paymentId: String?) {
+        val window = if (paymentId == null) CounterRules.WORDS_AFTER_PAYMENT_MS else CounterRules.SERVER_LATE_WORDS_MS
         scope.launch {
-            delay(CounterRules.WORDS_AFTER_PAYMENT_MS)
-            dispatch(CounterEvent.WaitExpired(hash))
+            delay((view.atMillis + window - clock()).coerceAtLeast(0L))
+            dispatch(CounterEvent.WaitExpired(view.hash, paymentId))
         }
     }
 
