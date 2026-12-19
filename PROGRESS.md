@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 05:13 IST · p99 Backend UPI credit wording · Daivik’s Codex
+
+**Branch / PR:** `p99-upi-credit-wording` · tracked on #150.
+
+**Done:** The server parser accepts “paid to you,” excludes balance clauses from payment amounts, and requires the credited amounts to agree. Added synthetic cases for credit wording, suffix INR, balance text, conflicting amounts and outgoing payments.
+
+**Not done / next step:** Review the PR and check the parser workflow on the approved release build.
+
+**Decisions:** None. The server now follows the app’s credit-amount rules for these cases.
+
+**Gates:** Ruff, `git diff --check` and all 156 local capture parser tests passed. Backend CI runs with disposable Postgres.
+
+**Blockers / questions for Daivik:** PR review.
+
+---
+
 ## 2026-12-20 03:57 IST · p92 Preserve paise in WhatsApp order totals · Daivik’s Codex
 
 **Branch / PR:** `p92-whatsapp-order-total` · linked on #150.
