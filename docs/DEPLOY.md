@@ -5,6 +5,8 @@ https://stockbridge-api-ur2b.azurewebsites.net (Azure App Service, B1) and the d
 (Vercel). Every command below needs the logins (Azure for Students, Vercel, Supabase, the domain).
 Hosting decision: `docs/DECISIONS.md` (API on Azure App Service, Central India; Postgres on Supabase, Mumbai; web on
 Vercel) and `docs/ARCHITECTURE.md` §12 (B1 Linux, Always On, WebSockets on, one instance, ADR-010).
+
+Keep-alive: `.github/workflows/keepalive.yml` opens `/v1/healthz` every 5 minutes (and reports `/v1/readyz` as a warning), so the API stays awake even if Always On is off. Run it by hand from the Actions tab with "Run workflow".
 **Fallback if Azure is unavailable:** the API on Render's free plan, Singapore, from `render.yaml` (§2b, ADR-040). Steps
 §1, §3, §4 and §5 are the same for both hosts; only the API URL changes.
 
