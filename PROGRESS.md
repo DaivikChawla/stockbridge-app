@@ -18,7 +18,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ## 2026-12-19 19:46 IST · p75 Manual stock intake · Parv Dua
 
-**Branch / PR:** `p75-manual-stock-intake` · Issue #56
+**Branch / PR:** `p75-manual-stock-intake` · #137
 
 **Done:** Stock has a gated Add stock action for owners. Pick a catalogue pack, enter quantity, MRP, purchase cost, batch and expiry, then edit or confirm the draft. Confirmation adds units, records the receipt and refreshes stock. See `docs/screens/p75/` for the emulator flow.
 
