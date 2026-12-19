@@ -169,6 +169,17 @@ data class CounterState(
             }
         }
 
+    /** True when the Auto counter screen holds any heard words, open lines, bill/payment card, swipe history, or error. */
+    val hasSessionContent: Boolean
+        get() = words.isNotEmpty() ||
+            partial != null ||
+            !counter?.lines.isNullOrEmpty() ||
+            payment != null ||
+            sale != null ||
+            queued != null ||
+            recentCards.isNotEmpty() ||
+            problem != null
+
     /** The one alert the screen asks about now. */
     val unverified: UnverifiedPayment? get() = toConfirm.firstOrNull()
 
@@ -290,6 +301,9 @@ sealed interface CounterEvent {
 
     /** The owner cleared the ongoing Auto bill and heard history on this counter. */
     data class Cleared(val lineIds: Set<String>, val utteranceIds: Set<String>) : CounterEvent
+
+    /** The owner cleared the Auto counter session (current bill, heard words, and swipe-deck history on screen). */
+    data class SessionCleared(val lineIds: Set<String>, val utteranceIds: Set<String>) : CounterEvent
 
     /** An older response might still list a removed line. */
     data class LinesCleared(val lineIds: Set<String>) : CounterEvent
@@ -439,6 +453,20 @@ fun reduce(state: CounterState, event: CounterEvent): CounterState = when (event
             partial = null,
             problem = null
         )
+
+    is CounterEvent.SessionCleared -> {
+        val nextCleared = state.cleared + event.lineIds
+        CounterState(
+            shopId = state.shopId,
+            loginId = state.loginId,
+            counter = state.counter?.withoutClaimed(state.claimed + nextCleared),
+            claimed = state.claimed,
+            cleared = nextCleared,
+            toConfirm = state.toConfirm,
+            handoffs = state.handoffs,
+            handoffDraft = state.handoffDraft
+        )
+    }
 
     is CounterEvent.LinesCleared -> {
         val nextCleared = state.cleared + event.lineIds
