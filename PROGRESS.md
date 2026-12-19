@@ -20,13 +20,13 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 **Branch / PR:** `p89-stock-voice-dozens`.
 
-**Done:** Voice stock intake uses its existing number vocabulary for explicit dozen counts in English, Hindi and Hinglish. A quantity over the pack limit stays blank for the owner to correct.
+**Done:** Voice stock intake uses its existing number vocabulary for explicit dozen counts in English, Hindi and Hinglish, including Devanagari nasal spelling variants. Decimal dozens produce a quantity only when they convert to whole packs within the allowed range. Invalid totals stay blank for the owner to correct.
 
 **Not done / next step:** Review the PR and rehearse voice intake only if the pilot feature is enabled.
 
 **Decisions:** None.
 
-**Gates:** Four of the new regression cases failed before the fix. Afterward, the focused intake and counter suites had 172 passes and one database-dependent skip. Ruff and `git diff --check` passed.
+**Gates:** The initial regression cases and six follow-up cases reproduced the reported quantity errors. The focused intake and counter suites then had 178 passes and one database-dependent skip. Ruff and `git diff --check` passed.
 
 **Blockers / questions for Daivik:** None for review.
 

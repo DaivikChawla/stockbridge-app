@@ -113,9 +113,15 @@ _PER_CASE = re.compile(
     r"\b(\d{1,4})\s*(?:packs?|packets?|pieces?|pcs?|units?|पैक|पीस)?\s*(?:per|/)\s*(?:case|carton|peti|box|पेटी)\b",
     re.IGNORECASE,
 )
-_DOZEN_NUMBER_WORDS = "|".join(re.escape(word) for word in INVENTORY_NUMBERS
-                               if not word.isdecimal() and word not in {"dozen", "darjan", "दर्जन"})
-_DOZEN_BEFORE = re.compile(rf"\b(\d+|{_DOZEN_NUMBER_WORDS})\s+(?:dozen|darjan|दर्जन)\b", re.IGNORECASE)
+_DOZEN_NUMBER_WORDS = "|".join(
+    re.escape(word).replace("ं", "[ंँ]") for word in INVENTORY_NUMBERS
+    if not word.isdecimal() and word not in {"dozen", "darjan", "दर्जन"}
+)
+_DOZEN_BEFORE = re.compile(
+    rf"(?<![\w.])(?:(?P<number>[+-]?\d*\.?\d+)|(?P<word>{_DOZEN_NUMBER_WORDS}))"
+    r"\s+(?:dozen|darjan|दर्जन)\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass
@@ -268,9 +274,13 @@ def _parse_clause(clause: str, cat: Catalogue) -> VoiceStockRow | None:
             work = _strip_match(work, m)
         m = _DOZEN_BEFORE.search(work)
         if m:
-            mult = _token_number(m.group(1).lower())
-            if mult is not None and mult * 12 <= MAX_QTY:
-                row.qty = mult * 12
+            if number := m.group("number"):
+                numerator, denominator = Decimal(number).as_integer_ratio()
+            else:
+                numerator, denominator = INVENTORY_NUMBERS[tokens(m.group("word"))[0]], 1
+            qty, remainder = divmod(numerator * 12, denominator)
+            if remainder == 0 and 1 <= qty <= MAX_QTY:
+                row.qty = qty
                 row.unit_kind = "packs"
             work = _strip_match(work, m)
 
