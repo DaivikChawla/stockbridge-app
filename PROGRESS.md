@@ -26,6 +26,52 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 **Blockers / questions for Daivik:** merge OK.
 
+## 2026-12-20 05:17 IST · p101 Stock-intake price entry and refusals · Daivik’s Codex
+
+**Branch / PR:** `p101-stock-intake-price-and-retry` · tracked on #150.
+
+**Done:** Stock-intake prices keep valid thousands groups and accept a decimal point for paise. Malformed comma groups remain editable. Definitive stock conflicts or a route change leave a draft editable and show a review message. An uncertain send keeps its retry key and edit lock.
+
+**Not done / next step:** Verify the Android workflow and try a malformed price, a valid grouped price, and a refused draft on the intended Shop build.
+
+**Decisions:** ADR p101 documents the price format and retry distinction.
+
+**Gates:** Token, string resource and diff checks passed. Added cases for comma grouping and confirmed versus uncertain stock conflicts. Android CI runs the tests.
+
+**Blockers / questions for Daivik:** PR review.
+
+---
+
+## 2026-12-20 05:15 IST · p100 Voice stock microphone consent · Daivik’s Codex
+
+**Branch / PR:** `p100-stock-voice-consent` · tracked on #150.
+
+**Done:** The voice-stock parser uses the shared microphone-consent check and returns `403 consent_missing` when consent is missing. Shop recognizes the standard response and the older backend’s response. The API test forces a revoked grant, verifies the rejection, then grants consent and verifies parsing succeeds.
+
+**Not done / next step:** Review the backend, contract and Android workflows. Verify the Shop consent message on the intended build after an owner declines microphone consent.
+
+**Decisions:** None. This follows the existing microphone-consent convention.
+
+**Gates:** Ruff, generated client checks and `git diff --check` passed. Local voice-stock tests had 20 passes and one database skip. CI runs the disposable-Postgres consent case.
+
+**Blockers / questions for Daivik:** PR review.
+
+---
+
+## 2026-12-20 05:05 IST · p97 Stock offer cutoff and feedback · Daivik’s Codex
+
+**Branch / PR:** `p97-offer-claim-window` · tracked on #150.
+
+**Done:** The stock response exposes the route’s minimum days to expiry for a new offer. Shop hides the offer action below that limit, keeps withdrawal available, and explains expiry or stock-sharing refusals in English and Hindi. Added API and Android boundary coverage and regenerated both clients.
+
+**Not done / next step:** Verify the backend and Android workflows, then check an eligible batch, a claim-window batch, and withdrawal on the intended Shop build.
+
+**Decisions:** None. The existing server offer policy remains the source of the cutoff.
+
+**Gates:** Ruff, token check, client generation and `git diff --check` passed. The focused backend suite had 3 passes and 4 local database skips. CI runs the database and Android cases.
+
+**Blockers / questions for Daivik:** PR review and the S24 stock-offer check.
+
 ---
 
 ## 2026-12-20 05:13 IST · p99 Backend UPI credit wording · Daivik’s Codex

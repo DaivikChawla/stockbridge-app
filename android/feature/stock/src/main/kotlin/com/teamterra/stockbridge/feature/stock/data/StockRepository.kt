@@ -208,18 +208,17 @@ class StockRepository(
     }
 
     /**
-     * p68: the owner offers [qty] of a lot to other shops (0 withdraws). True when the server took it; then the shelf
-     * is read again so the lot shows the offer. Nothing is queued offline: the owner sees it failed and can retry.
+     * Offer [qty] units (0 withdraws). A successful write refreshes the shelf; failed writes return the API error.
      */
-    suspend fun offer(lotId: String, qty: Int): Boolean {
-        val shop = held.value.shopId ?: return false
-        return when (api.offer(shop, lotId, qty, UUID.randomUUID().toString())) {
+    suspend fun offer(lotId: String, qty: Int): ApiError? {
+        val shop = held.value.shopId ?: return ApiError.Unknown("No active shop")
+        return when (val result = api.offer(shop, lotId, qty, UUID.randomUUID().toString())) {
             is ApiResult.Ok -> {
                 scope.launch { refresh() }
-                true
+                null
             }
 
-            is ApiResult.Failure -> false
+            is ApiResult.Failure -> result.error
         }
     }
 
