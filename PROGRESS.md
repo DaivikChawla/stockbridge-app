@@ -16,6 +16,23 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 05:00 IST · p86 Stock tab, add-stock and settings fixes from the phone test · Claude Code (thread)
+
+**Branch / PR:** `p86-stock-intake-fixes`.
+
+**Done:**
+- Stock tab shows all 31 items at Sri Sai: the seed gives Sri Sai 19 more opening lots (the 13 live extras and the 6 core items it lacked), all dated past the 90-day horizon, with slow paces so each reads "sells in time". Agent story, demo tests and evals unchanged (692 backend tests pass; only lot and batch counts moved, 24 → 43).
+- Stock tab re-reads the shelf every time it is shown or the app resumes, and on pull-down; before, it only re-read on start-up or a live event, so a missed event left the saved copy on screen.
+- Add stock: tapping the pack search folds the voice and photo cards away, so the search box and results stay above the keyboard (inset counted once).
+- Voice, bill-photo and typed stock rows say in plain words what is wrong under each field ("Printed MRP ₹22 doesn't match Bread 400 g (₹40)…") instead of API field names; an MRP the note or bill didn't give is filled from the pack. The server's MRP rule is unchanged.
+- Settings › Catalogue (the design component sheet) shows only in debug builds, in both apps.
+
+**Not done / next step:** Azure redeploy from main + demo reset (seed), then an APK rebuild with `-Pstockbridge.azureUrl` and `adb install -r` (app fixes).
+
+**Blockers / questions for Daivik:** merge OK.
+
+---
+
 ## 2026-12-20 03:30 IST · p90 Autonomous WhatsApp write + history API · Parv's Antigravity
 
 **Branch / PR:** `p90-whatsapp-write-history` · (PR opened next)

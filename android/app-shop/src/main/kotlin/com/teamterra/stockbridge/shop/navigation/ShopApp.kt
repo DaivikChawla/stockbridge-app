@@ -84,6 +84,7 @@ import com.teamterra.stockbridge.feature.stock.ui.StockCheckRoute
 import com.teamterra.stockbridge.feature.stock.ui.StockIntakeRoute
 import com.teamterra.stockbridge.feature.stock.ui.StockItemRoute
 import com.teamterra.stockbridge.feature.stock.ui.StockRoute
+import com.teamterra.stockbridge.shop.BuildConfig
 import com.teamterra.stockbridge.shop.DebugMenu
 import com.teamterra.stockbridge.shop.R
 import com.teamterra.stockbridge.shop.home.HomeNav
@@ -434,7 +435,8 @@ private fun NavGraphBuilder.shopGraph(pages: ShopPages, shell: ShellViewModel) {
             theme = settings?.theme ?: ThemeMode.Light,
             onTheme = shell::setTheme,
             onBack = { pages.back(it) },
-            onOpenCatalogue = { pages.open(Catalogue) },
+            // The component catalogue is a developer screen: debug builds only, never the stage demo or release.
+            onOpenCatalogue = if (BuildConfig.DEBUG) ({ pages.open(Catalogue) }) else null,
             onOpenDebug = if (DebugMenu != null) ({ pages.open(Debug) }) else null,
             sections = {
                 ShopSettingsSections(hiltViewModel(), onOpenAbout = {

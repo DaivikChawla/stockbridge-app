@@ -190,6 +190,8 @@ private fun BillPhotoRowEditor(
     val locked = row.sending || row.error == IntakeError.Retry
     Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         val pack = row.pack
+        val issues = row.issues(duplicateInvoice, duplicateReviewed)
+        FieldIssue(issues.issue<IntakeIssue.DuplicateReview>())
         Text(
             if (pack != null) {
                 stringResource(R.string.stock_intake_pack_name, pack.name, pack.pack)
@@ -223,12 +225,15 @@ private fun BillPhotoRowEditor(
                 }
             }
         }
+        FieldIssue(issues.issue<IntakeIssue.Pack>())
         BillField(R.string.bill_photo_received_qty, row.receivedQty, !locked, KeyboardType.Number) { v ->
             onUpdate { it.copy(receivedQty = v, uncertainFields = it.uncertainFields - "received_qty") }
         }
+        FieldIssue(issues.issue<IntakeIssue.Qty>())
         BillField(R.string.stock_intake_mrp, row.mrp, !locked, KeyboardType.Decimal) { v ->
             onUpdate { it.copy(mrp = v, uncertainFields = it.uncertainFields - "mrp_paise") }
         }
+        FieldIssue(issues.mrp())
         BillField(R.string.bill_photo_gross_cost, row.grossCost, !locked, KeyboardType.Decimal) { v ->
             onUpdate { it.copy(grossCost = v) }
         }
@@ -241,9 +246,11 @@ private fun BillPhotoRowEditor(
         row.netCostPaise()?.let { net ->
             Text(stringResource(R.string.bill_photo_net_cost, formatRupees(net.toLong())), style = MaterialTheme.typography.bodySmall)
         }
+        FieldIssue(issues.issue<IntakeIssue.Cost>())
         BillField(R.string.stock_intake_batch, row.batch, !locked) { v ->
             onUpdate { it.copy(batch = v) }
         }
+        FieldIssue(issues.issue<IntakeIssue.Batch>())
         if (row.batch.isBlank() || row.expiry.isBlank()) {
             Text(stringResource(R.string.bill_photo_pack_date_hint), style = MaterialTheme.typography.bodySmall)
         }
@@ -253,15 +260,7 @@ private fun BillPhotoRowEditor(
         BillField(R.string.stock_intake_expiry, row.expiry, !locked) { v ->
             onUpdate { it.copy(expiry = v, uncertainFields = it.uncertainFields - "expiry_on") }
         }
-
-        val blocked = row.blockedFields(duplicateInvoice, duplicateReviewed)
-        if (blocked.isNotEmpty()) {
-            Text(
-                stringResource(R.string.bill_photo_blocked, blocked.joinToString(", ")),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
+        FieldIssue(issues.issue<IntakeIssue.Expiry>())
         if (!locked) {
             StockbridgeButton(stringResource(R.string.bill_photo_remove), onClick = onRemove, kind = ButtonKind.Text)
         }

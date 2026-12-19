@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -25,6 +26,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -86,9 +90,14 @@ fun StockIntakeRoute(
     BackHandler(enabled = ui.sending || editBack || pickBack || rowBack) {
         if (!ui.sending) back()
     }
+    // While the owner searches for a pack, the voice and bill-photo cards fold away so the search box and its
+    // results sit right under the top bar, above the keyboard, instead of being squeezed off the screen.
+    var searching by rememberSaveable { mutableStateOf(false) }
     Scaffold(topBar = { SbTopBar(stringResource(R.string.stock_intake_title), onBack = back.takeUnless { ui.sending }) }) { padding ->
         val spacing = StockbridgeTheme.spacing
-        val content = Modifier.fillMaxSize().ledgerPaper().padding(padding)
+        // consumeWindowInsets: the Scaffold padding already holds the navigation bar, so imePadding adds only
+        // the part of the keyboard above it (no double gap).
+        val content = Modifier.fillMaxSize().ledgerPaper().padding(padding).consumeWindowInsets(padding)
             .padding(start = LedgerMargin.contentStart, end = spacing.gutter).imePadding()
         when {
             ui.loading -> LoadingState(content)
@@ -138,7 +147,7 @@ fun StockIntakeRoute(
                     shared?.let { result ->
                         SharedIntakeBanner(result = result, onDismiss = sharedVm::dismiss, modifier = Modifier.padding(top = spacing.m))
                     }
-                    if (voiceAvailable && !rowBack) {
+                    if (showCaptureSection(voiceAvailable, rowBack, searching)) {
                         StockVoiceSection(
                             ui = voiceUi,
                             catalogue = ui.catalogue,
@@ -150,7 +159,7 @@ fun StockIntakeRoute(
                             modifier = Modifier.padding(top = spacing.m)
                         )
                     }
-                    if (billAvailable && !rowBack) {
+                    if (showCaptureSection(billAvailable, rowBack, searching)) {
                         StockBillPhotoSection(
                             ui = billUi,
                             catalogue = ui.catalogue,
@@ -173,7 +182,8 @@ fun StockIntakeRoute(
                         } else {
                             { picker.launch("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") }
                         },
-                        ui.error
+                        ui.error,
+                        onSearching = { searching = it }
                     )
                 }
             }
@@ -206,15 +216,25 @@ fun StockIntakeRoute(
     }
 }
 
+/** The voice and bill-photo cards show only when they are on, no row is being edited, and no pack search is open. */
+internal fun showCaptureSection(available: Boolean, rowBack: Boolean, searching: Boolean): Boolean =
+    available && !rowBack && !searching
+
 @Composable
-private fun PackPicker(
+internal fun PackPicker(
     catalogue: List<CatalogueItemOut>,
     modifier: Modifier,
     select: (CatalogueItemOut) -> Unit,
     importWorkbook: (() -> Unit)?,
-    error: IntakeError?
+    error: IntakeError?,
+    onSearching: (Boolean) -> Unit = {}
 ) {
     var search by rememberSaveable { mutableStateOf("") }
+    var focused by rememberSaveable { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    LaunchedEffect(focused, search) { onSearching(focused || search.isNotBlank()) }
+    // Back first closes the keyboard and the search, then leaves the screen.
+    BackHandler(enabled = focused) { focus.clearFocus() }
     val query = search.trim()
     val matches = catalogue.filter { pack ->
         query.isEmpty() || listOf(pack.name, pack.pack).plus(pack.aliases).plus(pack.localNames.values.flatten())
@@ -226,7 +246,12 @@ private fun PackPicker(
             StockbridgeButton(stringResource(R.string.stock_excel_import), importWorkbook, kind = ButtonKind.Outlined)
         }
         if (error == IntakeError.Workbook) ErrorText(R.string.stock_excel_invalid)
-        IntakeField(R.string.stock_intake_search, search, { search = it })
+        IntakeField(
+            R.string.stock_intake_search,
+            search,
+            { search = it },
+            modifier = Modifier.testTag(PACK_SEARCH_TAG).onFocusChanged { focused = it.isFocused }
+        )
         if (matches.isEmpty()) Text(stringResource(R.string.stock_intake_no_packs))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(spacing.s)) {
             items(matches, key = { it.id }) { pack ->
@@ -254,12 +279,19 @@ private fun IntakeFields(
         Text(stringResource(R.string.stock_intake_pack_name, it.name, it.pack), style = MaterialTheme.typography.titleLarge)
     }
     StockbridgeButton(stringResource(R.string.stock_intake_change_pack), pick, kind = ButtonKind.Outlined)
+    // After a Review that failed, each field says what is wrong with it, in plain words.
+    val issues = if (error == IntakeError.Fields) draft.issues() else emptyList()
     IntakeField(R.string.stock_intake_qty, draft.qty, { edit(draft.copy(qty = it)) }, KeyboardType.Number)
+    FieldIssue(issues.issue<IntakeIssue.Qty>())
     IntakeField(R.string.stock_intake_mrp, draft.mrp, { edit(draft.copy(mrp = it)) }, KeyboardType.Decimal)
+    FieldIssue(issues.mrp())
     IntakeField(R.string.stock_intake_cost, draft.cost, { edit(draft.copy(cost = it)) }, KeyboardType.Decimal)
+    FieldIssue(issues.issue<IntakeIssue.Cost>())
     IntakeField(R.string.stock_intake_batch, draft.batch, { edit(draft.copy(batch = it)) })
+    FieldIssue(issues.issue<IntakeIssue.Batch>())
     IntakeField(R.string.stock_intake_expiry, draft.expiry, { edit(draft.copy(expiry = it)) })
-    if (error == IntakeError.Fields) ErrorText(R.string.stock_intake_fields_error)
+    FieldIssue(issues.issue<IntakeIssue.Expiry>())
+    if (error == IntakeError.Fields && issues.isEmpty()) ErrorText(R.string.stock_intake_fields_error)
     StockbridgeButton(
         stringResource(if (workbook) R.string.stock_excel_save_row else R.string.stock_intake_review),
         review,
@@ -367,11 +399,17 @@ private fun ErrorText(message: Int) {
 }
 
 @Composable
-private fun IntakeField(label: Int, value: String, change: (String) -> Unit, type: KeyboardType = KeyboardType.Text) {
+private fun IntakeField(
+    label: Int,
+    value: String,
+    change: (String) -> Unit,
+    type: KeyboardType = KeyboardType.Text,
+    modifier: Modifier = Modifier
+) {
     OutlinedTextField(
         value,
         change,
-        Modifier.fillMaxWidth(),
+        modifier.fillMaxWidth(),
         label = { Text(stringResource(label)) },
         colors = paperFieldColors(),
         singleLine = true,
@@ -403,3 +441,5 @@ private fun WorkbookReviewPreview() {
         WorkbookReview(IntakeUi(workbook = listOf(draft)), Modifier.fillMaxSize().ledgerPaper(), {}, {}, {})
     }
 }
+
+internal const val PACK_SEARCH_TAG = "stock_intake_pack_search"

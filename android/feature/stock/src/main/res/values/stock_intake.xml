@@ -37,4 +37,14 @@
     <string name="stock_excel_save_row">Save draft row</string>
     <string name="stock_excel_remove_row">Remove row</string>
     <string name="stock_excel_confirm">Confirm all stock</string>
+    <!-- p86: one plain sentence under the field it is about (IntakeIssues.kt). -->
+    <string name="intake_issue_duplicate">This bill may already be added. Check it before you confirm.</string>
+    <string name="intake_issue_pack">Pick the pack.</string>
+    <string name="intake_issue_units_per_case">Enter how many packs are in one case.</string>
+    <string name="intake_issue_qty">Enter how many packs arrived.</string>
+    <string name="intake_issue_mrp_missing">Enter the MRP printed on the pack.</string>
+    <string name="intake_issue_mrp_mismatch">Printed MRP %1$s doesn\'t match %2$s %3$s (%4$s). Check the pack, or pick the right pack size.</string>
+    <string name="intake_issue_cost">Enter the purchase cost per pack.</string>
+    <string name="intake_issue_batch">Enter the batch code from the pack (up to 40 characters).</string>
+    <string name="intake_issue_expiry">Enter the expiry date as YYYY-MM-DD.</string>
 </resources>

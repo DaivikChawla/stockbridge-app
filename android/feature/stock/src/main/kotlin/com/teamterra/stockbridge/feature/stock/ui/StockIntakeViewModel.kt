@@ -44,6 +44,16 @@ internal data class IntakeDraft(
     val batch: String = "",
     val expiry: String = ""
 ) {
+    /** Every field that keeps this draft from a valid request, in screen order (empty when [request] is non-null). */
+    fun issues(): List<IntakeIssue> = listOfNotNull(
+        IntakeIssue.Pack.takeIf { pack == null },
+        IntakeIssue.Qty.takeIf { qty.trim().toIntOrNull()?.takeIf { it in 1..MAX_QTY } == null },
+        mrpIssue(mrp, pack),
+        IntakeIssue.Cost.takeIf { moneyPaise(cost) == null },
+        batchIssue(batch),
+        expiryIssue(expiry)
+    )
+
     fun request(): StockIntakeIn? {
         val product = pack ?: return null
         val quantity = qty.trim().toIntOrNull()?.takeIf { it in 1..MAX_QTY } ?: return null

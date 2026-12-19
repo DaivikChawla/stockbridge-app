@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,6 +29,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -46,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.teamterra.stockbridge.core.designsystem.R as DsR
 import com.teamterra.stockbridge.core.designsystem.component.ButtonKind
@@ -86,9 +90,15 @@ fun StockRoute(
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val canReceive by intake.available.collectAsStateWithLifecycle()
+    // Each time the tab is shown or the app comes back, read the shelf again: the saved copy is only for start-up.
+    LifecycleResumeEffect(Unit) {
+        vm.refresh()
+        onPauseOrDispose { }
+    }
     StockContent(ui, vm::setFilter, vm::refresh, openItem, openOffer, openCheck, openIntake.takeIf { canReceive })
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StockContent(
     ui: StockUi,
@@ -125,31 +135,34 @@ fun StockContent(
             // The header stays; the list scrolls on a sheet of its own, so its lines move with the rows.
             else -> {
                 val list = rememberLazyListState()
-                LazyColumn(Modifier.fillMaxSize().ledgerPaper(list).tabContent(), state = list) {
-                    if (ui.state.stale) item { SavedCopy(ui.state.savedAt, onRetry) }
-                    ui.needsYou?.let { n -> item { NeedsYou(n, ui.waitingGiveCount, openOffer) } }
-                    item { Filters(ui.filter, onFilter) }
-                    item { ListHeader() }
-                    val rows = ui.items
-                    if (rows.isEmpty()) {
-                        item {
-                            Text(
-                                stringResource(
-                                    if (ui.filter ==
-                                        StockFilter.Low
-                                    ) {
-                                        R.string.stock_empty_filter_low
-                                    } else {
-                                        R.string.stock_empty_filter_expiring
-                                    }
-                                ),
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.l)
-                            )
+                // Pull down to read the shelf again (the same read as Retry).
+                PullToRefreshBox(ui.refreshing, onRetry, Modifier.fillMaxSize().testTag(STOCK_LIST_TAG)) {
+                    LazyColumn(Modifier.fillMaxSize().ledgerPaper(list).tabContent(), state = list) {
+                        if (ui.state.stale) item { SavedCopy(ui.state.savedAt, onRetry) }
+                        ui.needsYou?.let { n -> item { NeedsYou(n, ui.waitingGiveCount, openOffer) } }
+                        item { Filters(ui.filter, onFilter) }
+                        item { ListHeader() }
+                        val rows = ui.items
+                        if (rows.isEmpty()) {
+                            item {
+                                Text(
+                                    stringResource(
+                                        if (ui.filter ==
+                                            StockFilter.Low
+                                        ) {
+                                            R.string.stock_empty_filter_low
+                                        } else {
+                                            R.string.stock_empty_filter_expiring
+                                        }
+                                    ),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.padding(start = LedgerMargin.contentStart, end = spacing.gutter, top = spacing.l)
+                                )
+                            }
                         }
+                        // No "Synthetic sales" chip here (ADR-042): onboarding and About say once that the data is demo data.
+                        items(rows, key = { it.itemId }) { StockRow(it, openItem, Modifier.animateItem()) }
                     }
-                    // No "Synthetic sales" chip here (ADR-042): onboarding and About say once that the data is demo data.
-                    items(rows, key = { it.itemId }) { StockRow(it, openItem, Modifier.animateItem()) }
                 }
             }
         }
@@ -408,3 +421,5 @@ fun stamp(epochMs: Long): String = Instant
 
 private const val SHORT_DATE = "EEE d MMM"
 private const val STAMP = "EEEE d MMM, h:mm a"
+
+internal const val STOCK_LIST_TAG = "stock_list"

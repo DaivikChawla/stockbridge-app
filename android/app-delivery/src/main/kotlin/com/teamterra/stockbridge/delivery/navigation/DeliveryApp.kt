@@ -41,6 +41,7 @@ import com.teamterra.stockbridge.core.ui.CatalogueScreen
 import com.teamterra.stockbridge.core.ui.Heading
 import com.teamterra.stockbridge.core.ui.SettingsScreen
 import com.teamterra.stockbridge.core.ui.ShellViewModel
+import com.teamterra.stockbridge.delivery.BuildConfig
 import com.teamterra.stockbridge.delivery.DebugMenu
 import com.teamterra.stockbridge.delivery.R
 import com.teamterra.stockbridge.feature.route.data.RouteAccess
@@ -121,7 +122,8 @@ private fun DeliveryNav(shell: ShellViewModel, route: RouteViewModel) {
                 theme = settings?.theme ?: ThemeMode.Light,
                 onTheme = shell::setTheme,
                 onBack = { back(it) },
-                onOpenCatalogue = { open(Catalogue) },
+                // The component catalogue is a developer screen: debug builds only, never the stage demo or release.
+                onOpenCatalogue = if (BuildConfig.DEBUG) ({ open(Catalogue) }) else null,
                 onOpenDebug = if (DebugMenu != null) ({ open(Debug) }) else null,
                 // Said once here and at sign-in, not as a chip on Today (ADR-042); only for a route the server marks synthetic.
                 sections = {

@@ -12,7 +12,6 @@
     <string name="voice_intake_units_per_case">Units per case (required)</string>
     <string name="voice_intake_total_packs">Total packs: %1$d</string>
     <string name="voice_intake_expiry_hint">Heard month: %1$s. Enter the exact date (YYYY-MM-DD).</string>
-    <string name="voice_intake_blocked">Fill missing fields before confirming: %1$s</string>
     <string name="voice_intake_remove">Remove row</string>
     <string name="voice_intake_err_consent">Turn on microphone consent in Settings before using voice stock intake.</string>
     <string name="voice_intake_err_permission">Allow microphone permission to record a voice note.</string>
