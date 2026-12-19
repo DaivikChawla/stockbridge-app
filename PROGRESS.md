@@ -16,19 +16,35 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
-## 2026-12-20 04:13 IST · p94 Android share attachment reads · Daivik’s Codex
+## 2026-12-20 04:17 IST · p95 WhatsApp bill-photo net costs · Daivik’s Codex
 
-**Branch / PR:** `p94-android-share-io` · linked on #150 (C1).
+**Branch / PR:** `p95-whatsapp-zero-net-cost` · linked on #150 (B1).
 
-**Done:** Shop validates shared files on the IO dispatcher. The activity ViewModel retains the work across rotation and cancels a superseded share. The English and Hindi banners describe how to continue with manual entry. Added a regression test for the attachment read thread.
+**Done:** WhatsApp bill-photo drafts show a zero net cost for fully discounted rows. The list cost is used when net cost is missing. Regression cases cover zero, missing and fractional rupee costs.
 
-**Not done / next step:** Run Android CI, then verify WhatsApp image and audio shares on the S24. Share a photo during cold launch and a voice note while the app is open, then confirm the correct banner appears in Add stock. Rotate the phone during an attachment read.
+**Not done / next step:** Review the PR. The WhatsApp write draft and the extraction retry policy are tracked separately on #150.
 
 **Decisions:** None.
 
-**Gates:** Token check, string resource validation and `git diff --check` passed. The local Android Gradle gate could not download the pinned wrapper. Android CI and the S24 check are pending.
+**Gates:** Ruff and `git diff --check` passed. Focused WhatsApp tests had 20 passes and two local database skips. The full database suite runs in CI on disposable Postgres.
 
-**Blockers / questions for Daivik:** PR approval and S24 access for the device check.
+**Blockers / questions for Daivik:** PR approval.
+
+---
+
+## 2026-12-20 04:13 IST · p94 Android share attachment reads · Daivik’s Codex
+
+**Branch / PR:** `p94-android-share-io` · #160 · C1 on #150.
+
+**Done:** Shop validates shared files on the IO dispatcher. The activity ViewModel retains the work across rotation and cancels a superseded share. The English and Hindi banners describe how to continue with manual entry. Added a regression test for the attachment read thread.
+
+**Not done / next step:** Verify WhatsApp image and audio shares on the S24. Share a photo during cold launch and a voice note while the app is open, then confirm the correct banner appears in Add stock. Rotate the phone during an attachment read.
+
+**Decisions:** None.
+
+**Gates:** Token check, string resource validation and `git diff --check` passed. [Android CI](https://github.com/DaivikChawla/stockbridge-app/actions/runs/50549496201/job/155975152666) passed formatting, lint, unit tests and the debug build. The S24 check is pending.
+
+**Blockers / questions for Daivik:** S24 access for the device check.
 
 ---
 
