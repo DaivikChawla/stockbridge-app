@@ -69,7 +69,7 @@
     <string name="counter_switch_manual">Switch to Manual</string>
 
     <string name="counter_waiting_note">%1$s received. Say the items.</string>
-    <string name="counter_waiting_body">Words in the next 30 seconds still close this bill.</string>
+    <string name="counter_waiting_body">Words for this bill can still be matched.</string>
     <string name="counter_nothing_heard">Nothing heard for %1$s.</string>
     <string name="counter_enter_by_hand">Enter it by hand</string>
 
