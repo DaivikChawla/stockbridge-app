@@ -22,6 +22,7 @@ PAID = {"diye", "diya", "de", "jama", "wapas", "lautaye", "paid", "returned", "�
 CREDIT = {"udhaar", "udhar", "udhaari", "baaki", "baki", "likh", "likho", "credit", "उधार", "बाकी", "लिखो"}
 FILLER = {"ne", "ka", "ki", "ke", "ko", "rupaye", "rupees", "rs", "rs.", "₹", "rupay", "रुपये", "रुपए",
           "mein", "में", "do", "दो", "hai", "है"}
+_AMOUNT_TOKEN = re.compile(r"₹?(\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})")
 
 
 @dataclass(frozen=True)
@@ -33,9 +34,12 @@ class KhataLine:
 def _amount(tokens: list[str]) -> tuple[int | None, set[int]]:
     """The amount and the token positions it used. Digits win; else number words with sau/hazaar."""
     for i, t in enumerate(tokens):
-        m = re.fullmatch(r"₹?(\d{1,6})", t)
+        m = _AMOUNT_TOKEN.fullmatch(t)
         if m:
-            return int(m.group(1)), {i}
+            digits = m.group(1).replace(",", "")
+            return (int(digits), {i}) if len(digits) <= 6 else (None, set())
+        if re.fullmatch(r"₹?\d[\d,.]*", t):
+            return None, set()  # invalid grouping or a fractional amount in a whole-rupee draft
     total, cur, used = 0.0, 0.0, set()
     for i, t in enumerate(tokens):
         if t in FRACTION:
@@ -67,7 +71,8 @@ _UNREAD_SCRIPT = re.compile(r"[\u0A00-\u0A7F]")
 def parse(text: str) -> KhataLine | None:
     if _UNREAD_SCRIPT.search(text):
         return None
-    tokens = [t for t in re.split(r"[\s,]+", text.strip().lower()) if t]
+    line = re.sub(r"(?<=\d)[ \t]*,[ \t]*(?=\d)", ",", text.strip().lower())
+    tokens = [t for t in re.split(r"\s+|(?<!\d),|,(?!\d)", line) if t]
     amount, used = _amount(tokens)
     if amount is None:
         return None

@@ -58,7 +58,7 @@
     <string name="counter_fix_in_bills">बिल्स में ठीक करें</string>
     <string name="counter_switch_manual">मैनुअल पर जाएँ</string>
     <string name="counter_waiting_note">%1$s मिले। सामान बोलें।</string>
-    <string name="counter_waiting_body">अगले 30 सेकंड में बोले गए शब्द भी यह बिल बंद करते हैं।</string>
+    <string name="counter_waiting_body">इस बिल के लिए बोले गए शब्द अभी भी जोड़े जा सकते हैं।</string>
     <string name="counter_nothing_heard">%1$s के लिए कुछ नहीं सुना।</string>
     <string name="counter_enter_by_hand">हाथ से लिखें</string>
     <string name="counter_confirm_payment">%2$s पर %1$s मिले?</string>

@@ -269,6 +269,26 @@ class CounterRepositoryTest {
     }
 
     @Test
+    fun aReconnectedPaymentWaitsForTheServerWindowFromTheOriginalAlert() = runTest {
+        val repo = repository()
+        runCurrent()
+        answer = { respondJson("""{"status":"waiting","payment_id":"p1","amount_paise":31300,"upi_app":"gpay"}""") }
+        offline = true
+        repo.onAlert(gpay, 0, "hash-waiting-payment", ticket)
+        runCurrent()
+        offline = false
+
+        advanceTimeBy(89_999)
+        runCurrent()
+        assertEquals("p1", repo.state.value.payment?.paymentId)
+        assertTrue(repo.state.value.outcome is Outcome.WaitingForWords)
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertTrue(repo.state.value.outcome is Outcome.NothingHeard)
+    }
+
+    @Test
     fun aPaymentIsPostedAsTheAlertsOwnLogin() = runTest {
         val repo = repository()
         runCurrent()
