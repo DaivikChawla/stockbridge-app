@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 05:22 IST · p103 WhatsApp stored purchase-cost privacy · Daivik’s Codex
+
+**Branch / PR:** `p103-whatsapp-intent-privacy` · tracked on #150.
+
+**Done:** The WhatsApp intent request omits the stored purchase-cost amount from the pending-draft context. The saved draft retains the cost for owner review. The classifier still receives the owner’s current message and the names of missing fields.
+
+**Not done / next step:** Review backend CI and the remaining WhatsApp stock-write findings on #150 before enabling live writes.
+
+**Decisions:** None. This follows the existing minimum-data rule.
+
+**Gates:** Ruff and `git diff --check` passed. The focused suites had 14 passes and two local database skips. The new test intercepts the outgoing request without contacting a provider.
+
+**Blockers / questions for Daivik:** PR review.
+
+---
+
 ## 2026-12-20 05:15 IST · p100 Voice stock microphone consent · Daivik’s Codex
 
 **Branch / PR:** `p100-stock-voice-consent` · tracked on #150.

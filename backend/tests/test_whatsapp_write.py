@@ -1,8 +1,13 @@
 """Tests for autonomous WhatsApp stock writes, history API, and helpbot stock-regex fix (p90)."""
 from __future__ import annotations
 
+import json
+import uuid
+
+import httpx
 import pytest
 
+from app.api import whatsapp_write
 from app.api.whatsapp_help import is_stock_lookup
 from app.api.whatsapp_write import (
     _CANCEL_RE,
@@ -13,6 +18,7 @@ from app.api.whatsapp_write import (
     _row_missing,
 )
 from app.config import get_settings
+from app.models.tables import WhatsappActivity
 from tests.demo_ids import BANSAL, BANSAL_OWNER, SHARMA, SHARMA_OWNER
 
 TOKEN = "w" * 24
@@ -77,6 +83,32 @@ def test_ai_router_builds_rows_without_inventing_expiry():
     assert "expiry" in rows[0]["missing_fields"]
     assert "batch" in rows[0]["missing_fields"]
     assert "cost" in rows[0]["missing_fields"]
+
+
+def test_intent_provider_does_not_receive_stored_purchase_cost(monkeypatch):
+    monkeypatch.setenv("BILL_PHOTO_GROQ_API_KEY", "test")
+    monkeypatch.setenv("WHATSAPP_HELP_GROQ_MODEL", "test")
+    draft = WhatsappActivity(
+        distributor_id=uuid.uuid4(), shop_id=SHARMA, short_code="WA123ABC", message_id="test-draft",
+        source="text", status="awaiting_info", summary="Synthetic draft",
+        rows_json=[{"item_id": "maggi-70g", "label": "Maggi 70g", "qty": 10, "mrp_paise": 1400,
+                    "purchase_cost_paise": 1234567, "missing_fields": ["expiry"]}],
+    )
+
+    def post(url, *, json: dict, **kwargs):
+        system = json["messages"][0]["content"]
+        assert "12345.67" not in system
+        assert "1234567" not in system
+        request = httpx.Request("POST", url)
+        return httpx.Response(200, request=request, json={"choices": [{"message": {"content": '{"intent":"help"}'}}]})
+
+    monkeypatch.setattr(whatsapp_write.httpx, "post", post)
+    result = whatsapp_write.classify_natural_intent("Which field is missing?", draft)
+    assert result == {"intent": "help"}
+    context = json.loads(whatsapp_write._draft_context_json(draft))
+    assert context["rows"][0]["missing"] == ["expiry"]
+    assert "cost_rs" not in context["rows"][0]
+    assert draft.rows_json[0]["purchase_cost_paise"] == 1234567
 
 
 @pytest.mark.db
