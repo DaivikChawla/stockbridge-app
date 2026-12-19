@@ -563,7 +563,7 @@ export interface paths {
         /**
          * Post Heard
          * @description Auto mode, device path: a final result from the phone's on-device speech recognizer. Free; the default.
-         *     Parsed against this shop's catalogue; if a payment is waiting for these words, its bill closes now.
+         *     Parsed against the distributor's catalogue; if a payment is waiting for these words, its bill closes now.
          */
         post: operations["add_heard"];
         delete?: never;
