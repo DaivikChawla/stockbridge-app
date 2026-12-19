@@ -6,7 +6,7 @@ any error or timeout, callers get None and fall back to the rule-based path, so 
 free API is slow or down.
 
 With `schema`, the request asks for constrained JSON (`response_format` json_schema), so the model can only
-answer with item ids from the shop's catalogue. The caller still validates everything it gets.
+answer with item ids from the distributor's catalogue. The caller still validates everything it gets.
 """
 from __future__ import annotations
 

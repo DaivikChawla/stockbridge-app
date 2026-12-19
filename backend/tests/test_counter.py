@@ -199,6 +199,24 @@ async def test_two_packs_fit_asks_one_question_then_saves(client, login, seeded)
     assert again.status_code == 409
 
 
+async def test_the_shops_own_stock_puts_the_likely_pack_first_and_the_owner_still_taps(client, login, seeded):
+    """p66: Sharma has no ₹10 Good Day left, so of the two ₹30 baskets the one with Good Day ₹20 is offered first.
+    The owner still decides with one tap."""
+    from app.models.tables import Batch
+
+    async with sessionmaker()() as s:
+        batches = select(Batch.id).where(Batch.item_id == "goodday_10")
+        await s.exec(update(Lot).where(Lot.shop_id == SHARMA, Lot.batch_id.in_(batches)).values(qty=0))
+        await s.commit()
+    h = await login(SHARMA_OWNER)
+    await heard(client, h, "ek good day ek surf de do")
+    body = (await pay(client, h, 3000)).json()
+    assert body["status"] == "needs_answer", body
+    q = body["sale"]["question"]
+    assert q["kind"] == "pack" and len(q["options"]) == 2
+    assert q["options"][0]["item_id"] in ("goodday_20", "surf_10")
+
+
 async def test_nothing_fits_is_flagged_and_stock_is_untouched(client, login, seeded):
     h = await login(SHARMA_OWNER)
     before = await lot_qty(SHARMA_LOT)

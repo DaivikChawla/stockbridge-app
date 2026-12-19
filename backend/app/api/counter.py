@@ -198,7 +198,7 @@ async def _add_heard(conn: HTTPConnection, p: Principal, shop: Shop, text: str, 
 async def post_heard(request: Request, shop_id: uuid.UUID, body: HeardIn, idempotency_key: IdempotencyKey = None,
                      p: Principal = Depends(principal)) -> HeardOut:
     """Auto mode, device path: a final result from the phone's on-device speech recognizer. Free; the default.
-    Parsed against this shop's catalogue; if a payment is waiting for these words, its bill closes now."""
+    Parsed against the distributor's catalogue; if a payment is waiting for these words, its bill closes now."""
     shop = await counter_shop(p, shop_id)
     # A replay is returned only after the microphone consent is checked under the route lock (task 24b).
     idem = await begin_idempotent(p, request, idempotency_key, body_hash(body.model_dump_json()), early=False)

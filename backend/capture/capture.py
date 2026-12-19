@@ -1,7 +1,7 @@
 """Turn what was said at the counter into candidate bill lines.
 
 Two parsers produce the same output shape: a list of Line(qty, candidates).
-- llm_parse: an LLM (NVIDIA NIM) constrained by a JSON schema to this shop's catalogue ids.
+- llm_parse: an LLM (NVIDIA NIM) constrained by a JSON schema to the distributor's catalogue ids (every shop on it shares one catalogue).
 - rule_parse: a deterministic alias matcher with English and Hindi number words (romanised or Devanagari).
 parse() runs both: the rule parser's lines win, quantity included, and the model only adds items the rules missed.
 

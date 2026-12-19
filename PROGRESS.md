@@ -16,6 +16,24 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 09:10 · p66 Shop stock puts the likely pack first in the one-tap choice · Claude Code (thread)
+
+**Branch / PR:** `p66-stock-filter`, based on main. Not merged; merging waits for Daivik.
+
+**Done:**
+- When a UPI amount fits more than one basket of pack sizes, the payment check (`capture_flow.fit`) now looks at the shop's lots. If only one of the tied baskets fits the packs in stock, that pack is listed first. The owner still picks with one tap; nothing is saved by stock alone (`checksum.narrow_to_stock`, `checksum.with_stock`). No stock records, every pack in stock, or a bill that already fits one way or none: nothing changes.
+- Why stock doesn't decide: an earlier cut let it. On a tie study it saved 19 of 200 tied bills wrong when a tenth of the true items were missing from the records.
+- `evals/eval_stock.py` (results in `capture_stock.json`): the published 224 UPI bills hold no ties, so nothing changes there. On 200 built ties, the right pack is first 108 times without stock and 144 (shop stocks 80% of other packs) to 186 (50%) with it; 127 and 159 when records miss a tenth of true items. No bill is saved without a tap.
+- Docs said the parser uses "this shop's catalogue"; the code loads the distributor's catalogue. Fixed in capture.py, llm.py, sarvam.py, counter.py, README and DECISIONS (new ADR).
+
+**Not done / next step:** Azure redeploy to make it live. No APK change.
+
+**Decisions:** ADR p66 in docs/DECISIONS.md.
+
+**Gates:** backend Ruff ✓, pytest 615 passed on local Postgres 16.
+
+**Blockers / questions for Daivik:** merge the PR.
+
 ## 2026-12-18 21:50 · p64 Same shops, different rules: backtest baselines · Claude Code (thread)
 
 **Branch / PR:** `p64-backtest-baselines`, based on main. Not merged; merging waits for Daivik.

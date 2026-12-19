@@ -361,7 +361,7 @@ GST fields on the document drafts are indicative until the team's CA checks them
 
 **Inside the product (runtime)**
 - **An LLM on NVIDIA NIM** (free developer API): turns counter speech into catalogue items and words the owners' messages. The model is set with `STOCKBRIDGE_MODEL` in `.env` (default in `backend/.env.example`); the eval results above were measured with that default. Its output is checked against the catalogue, and a rule parser takes over when it is slow (4 s) or down.
-- **Sarvam Saaras v4** (speech to text): the server's streaming speech endpoint (`/v1/ws/speech/{shop_id}`), in code-mix mode with up to 50 of the shop's catalogue names as keyterms. Audio is processed in memory and never stored.
+- **Sarvam Saaras v4** (speech to text): the server's streaming speech endpoint (`/v1/ws/speech/{shop_id}`), in code-mix mode with up to 50 of the distributor's catalogue names as keyterms. Audio is processed in memory and never stored.
 - **Android's on-device speech recogniser**: a free fallback. The shop app can also select it in Settings.
 - **Android's built-in text to speech**: reads offers, one-tap questions and reports aloud on the phone, in English or Hindi. The server can also voice a request with **Sarvam Bulbul** (`GET /v1/requests/{id}/audio`).
 - **Lyzr agent** (optional, switched on by `LYZR_API_KEY` and `LYZR_AGENT_ID`): wired to answer an owner's questions about one request. Without it the NIM model answers with the same prompt and checks, and without that a template does. The trace says which.
