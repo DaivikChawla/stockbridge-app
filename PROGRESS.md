@@ -26,7 +26,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 **Decisions:** ADR p76. Import is a read-only preview. Confirmation uses the manual stock receipt and route write path. No new migration.
 
-**Gates:** Ruff, five focused tests on local Postgres, API regeneration, Android format, Stock compilation and unit tests with one Gradle worker. Device file-picker run and full suites deferred.
+**Gates:** Ruff, five focused tests on local Postgres, API regeneration, Android format, Stock compilation and unit tests with one Gradle worker. Device file-picker run deferred. CI follow-up registers the workbook preview as read-only. All 18 focused intake, migration and idempotency checks passed.
 
 **Blockers / questions for Daivik:** Review #137 first.
 
