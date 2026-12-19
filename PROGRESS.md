@@ -16,6 +16,24 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 20:15 IST · p79 Purchase bill photo stock intake · Parv's Antigravity
+
+**Branch / PR:** `p79-bill-photo-stock-intake`, stacked on PR `#137` (`p75-manual-stock-intake`). Not merged; merging waits for Daivik.
+
+**Done:**
+- Backend parser (`backend/capture/bill_photo.py`): extracts invoice headers (`invoice_ref`, `invoice_date`, `supplier_name`) and line items keeping `ordered_qty`, `mrp_paise`, gross `purchase_cost_paise`, `discount_pct` / `discount_paise`, computed `net_cost_paise`, `batch_code`, and `expiry_on` / `expiry_hint` distinct. Never infers expiry dates or treats ordered quantity as received. Includes pack-date snippet parser, PNG/JPEG/WebP magic-byte + 5 MiB limit validator, per-shop salted SHA-256 invoice reference hash, and optional in-memory OpenAI-compatible vision extraction with safe fallback.
+- Backend API (`backend/app/api/stock_intake_bill_photo.py`): `GET /bill-photo`, read-only `POST /bill-photo/parse`, `/bill-photo/pack-date`, `/bill-photo/image`, and idempotent `POST /bill-photo/record-invoice` (stores only salted invoice hash in `audit_event`, zero schema migration). Behind `BILL_PHOTO_STOCK_INTAKE_ENABLED=false` (plus `MANUAL_STOCK_INTAKE_ENABLED=true`). Regenerated `openapi.json`, `ApiModels.kt`, and `schema.d.ts`. Marked read-only parse endpoints in `tests/test_idempotency.py` `NO_KEY`.
+- Synthetic invoice fixture (`backend/tests/fixtures/synthetic_invoice.png`), backend tests (`backend/tests/test_bill_photo.py`, 6 pure + Postgres API test).
+- Android Shop app (`android/feature/stock/`): `StockBillPhotoApi`, `BillPhotoDraftRow`, `StockBillPhotoViewModel`, `StockBillPhotoSection`, English/Hindi string resources, minimal hook in `StockIntakeScreen.kt`, and `StockBillPhotoDraftTest.kt` (3 tests).
+
+**Not done / next step:** merge `#137` first (note its `test_rls_on_every_table` 34→35 failure), coordinate `StockIntakeScreen.kt` with `#138` and `#139`, then merge this PR. Keep flags off for Sunday.
+
+**Decisions:** ADR p79 in `docs/DECISIONS.md`.
+
+**Gates:** backend ruff ✓ · `pytest tests/test_bill_photo.py -m "not db"` (6/6 passed) ✓ · `test_every_write_endpoint_takes_the_key` ✓ · DB test runs in CI (no local Postgres here) · Android `:spotlessCheck` ✓ · `:feature:stock:testDebugUnitTest` (`StockBillPhotoDraftTest`: 3/3 passed) ✓ · `:feature:stock:lintDebug` (0 errors) ✓ · `:app-shop:assembleDebug` ✓ (`--max-workers=1 --no-parallel`).
+
+**Blockers / questions for Daivik:** merge order `#137` → `#138`/`#139`/`#140`.
+
 ## 2026-12-19 19:46 IST · p75 Manual stock intake · Parv Dua
 
 **Branch / PR:** `p75-manual-stock-intake` · #137

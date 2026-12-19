@@ -1556,6 +1556,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/shops/{shop_id}/stock-intake/bill-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bill Photo Stock Intake Available
+         * @description The Add stock screen shows Bill photo only when both manual and bill photo flags are enabled.
+         */
+        get: operations["bill_photo_stock_intake_available"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shops/{shop_id}/stock-intake/bill-photo/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse Bill Photo Text
+         * @description Parse OCR or pasted purchase bill text into editable drafts. Writes no stock.
+         */
+        post: operations["parse_bill_photo_text"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shops/{shop_id}/stock-intake/bill-photo/pack-date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse Pack Date Text Api
+         * @description Extract batch code and printed expiry date from a pack-date label snippet. Never infers a day.
+         */
+        post: operations["parse_pack_date_text"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shops/{shop_id}/stock-intake/bill-photo/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extract Bill Photo Image
+         * @description Accept an in-memory bill image (PNG/JPEG/WebP <= 5 MiB). Drops bytes immediately; never stores or logs.
+         */
+        post: operations["extract_bill_photo_image"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shops/{shop_id}/stock-intake/bill-photo/record-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Confirmed Invoice
+         * @description Record a salted hash of a confirmed invoice reference for per-shop duplicate detection.
+         */
+        post: operations["record_confirmed_invoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/routes/{route_id}/twin": {
         parameters: {
             query?: never;
@@ -1954,6 +2054,78 @@ export interface components {
             expiry_on: string;
             /** Mfg On */
             mfg_on: string | null;
+        };
+        /** BillPhotoDraftOut */
+        BillPhotoDraftOut: {
+            /**
+             * Ocr Status
+             * @default ok
+             */
+            ocr_status: string;
+            /** Invoice Ref */
+            invoice_ref?: string | null;
+            /** Invoice Date */
+            invoice_date?: string | null;
+            /** Supplier Name */
+            supplier_name?: string | null;
+            /**
+             * Duplicate Invoice
+             * @default false
+             */
+            duplicate_invoice: boolean;
+            /** Rows */
+            rows?: components["schemas"]["BillPhotoRowOut"][];
+        };
+        /** BillPhotoImageIn */
+        BillPhotoImageIn: {
+            /** Image Base64 */
+            image_base64: string;
+        };
+        /** BillPhotoRowOut */
+        BillPhotoRowOut: {
+            /** Item Id */
+            item_id?: string | null;
+            /** Candidates */
+            candidates?: string[];
+            /** Ordered Qty */
+            ordered_qty?: number | null;
+            /**
+             * Unit Kind
+             * @default packs
+             */
+            unit_kind: string;
+            /** Mrp Paise */
+            mrp_paise?: number | null;
+            /** Purchase Cost Paise */
+            purchase_cost_paise?: number | null;
+            /** Discount Pct */
+            discount_pct?: number | null;
+            /** Discount Paise */
+            discount_paise?: number | null;
+            /** Net Cost Paise */
+            net_cost_paise?: number | null;
+            /** Batch Code */
+            batch_code?: string | null;
+            /** Expiry On */
+            expiry_on?: string | null;
+            /** Expiry Hint */
+            expiry_hint?: string | null;
+            /** Missing Fields */
+            missing_fields?: string[];
+            /** Uncertain Fields */
+            uncertain_fields?: string[];
+            /**
+             * Line Label
+             * @default
+             */
+            line_label: string;
+        };
+        /** BillPhotoTextIn */
+        BillPhotoTextIn: {
+            /** Text */
+            text: string;
+            /** Invoice Ref */
+            invoice_ref?: string | null;
         };
         /** Body_import_sample_bill */
         Body_import_sample_bill: {
@@ -3141,6 +3313,20 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** PackDateOut */
+        PackDateOut: {
+            /** Batch Code */
+            batch_code?: string | null;
+            /** Expiry On */
+            expiry_on?: string | null;
+            /** Expiry Hint */
+            expiry_hint?: string | null;
+        };
+        /** PackDateTextIn */
+        PackDateTextIn: {
+            /** Text */
+            text: string;
+        };
         /**
          * ParseIn
          * @description Manual mode's spoken items: turned into lines, nothing written. The words are never stored or logged.
@@ -3305,6 +3491,20 @@ export interface components {
             solve_ms: number;
             /** Status */
             status: string;
+        };
+        /** RecordInvoiceIn */
+        RecordInvoiceIn: {
+            /** Invoice Ref */
+            invoice_ref: string;
+            /** Receipt Count */
+            receipt_count: number;
+        };
+        /** RecordInvoiceOut */
+        RecordInvoiceOut: {
+            /** Recorded */
+            recorded: boolean;
+            /** Duplicate Invoice */
+            duplicate_invoice: boolean;
         };
         /**
          * RecoveryOut
@@ -10386,6 +10586,341 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockIntakeOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    bill_photo_stock_intake_available: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_bill_photo_text: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillPhotoTextIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillPhotoDraftOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    parse_pack_date_text: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackDateTextIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackDateOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    extract_bill_photo_image: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillPhotoImageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillPhotoDraftOut"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    record_confirmed_invoice: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                shop_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordInvoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordInvoiceOut"];
                 };
             };
             /** @description Not signed in */

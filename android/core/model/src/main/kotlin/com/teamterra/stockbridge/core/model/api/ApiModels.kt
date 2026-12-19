@@ -119,6 +119,46 @@ data class BatchOut(
 )
 
 @Serializable
+data class BillPhotoDraftOut(
+    @SerialName("ocr_status") val ocrStatus: String = "ok",
+    @SerialName("invoice_ref") val invoiceRef: String? = null,
+    @SerialName("invoice_date") val invoiceDate: String? = null,
+    @SerialName("supplier_name") val supplierName: String? = null,
+    @SerialName("duplicate_invoice") val duplicateInvoice: Boolean = false,
+    @SerialName("rows") val rows: List<BillPhotoRowOut>? = null,
+)
+
+@Serializable
+data class BillPhotoImageIn(
+    @SerialName("image_base64") val imageBase64: String,
+)
+
+@Serializable
+data class BillPhotoRowOut(
+    @SerialName("item_id") val itemId: String? = null,
+    @SerialName("candidates") val candidates: List<String>? = null,
+    @SerialName("ordered_qty") val orderedQty: Int? = null,
+    @SerialName("unit_kind") val unitKind: String = "packs",
+    @SerialName("mrp_paise") val mrpPaise: Int? = null,
+    @SerialName("purchase_cost_paise") val purchaseCostPaise: Int? = null,
+    @SerialName("discount_pct") val discountPct: Double? = null,
+    @SerialName("discount_paise") val discountPaise: Int? = null,
+    @SerialName("net_cost_paise") val netCostPaise: Int? = null,
+    @SerialName("batch_code") val batchCode: String? = null,
+    @SerialName("expiry_on") val expiryOn: String? = null,
+    @SerialName("expiry_hint") val expiryHint: String? = null,
+    @SerialName("missing_fields") val missingFields: List<String>? = null,
+    @SerialName("uncertain_fields") val uncertainFields: List<String>? = null,
+    @SerialName("line_label") val lineLabel: String = "",
+)
+
+@Serializable
+data class BillPhotoTextIn(
+    @SerialName("text") val text: String,
+    @SerialName("invoice_ref") val invoiceRef: String? = null,
+)
+
+@Serializable
 data class CatalogueItemAdmin(
     @SerialName("id") val id: String,
     @SerialName("name") val name: String,
@@ -862,6 +902,18 @@ data class OtpVerify(
     @SerialName("code") val code: String,
 )
 
+@Serializable
+data class PackDateOut(
+    @SerialName("batch_code") val batchCode: String? = null,
+    @SerialName("expiry_on") val expiryOn: String? = null,
+    @SerialName("expiry_hint") val expiryHint: String? = null,
+)
+
+@Serializable
+data class PackDateTextIn(
+    @SerialName("text") val text: String,
+)
+
 /**
  * Manual mode's spoken items: turned into lines, nothing written. The words are never stored or logged.
  */
@@ -953,6 +1005,18 @@ data class ProposalOut(
     @SerialName("solver") val solver: String,
     @SerialName("solve_ms") val solveMs: Int,
     @SerialName("status") val status: String,
+)
+
+@Serializable
+data class RecordInvoiceIn(
+    @SerialName("invoice_ref") val invoiceRef: String,
+    @SerialName("receipt_count") val receiptCount: Int,
+)
+
+@Serializable
+data class RecordInvoiceOut(
+    @SerialName("recorded") val recorded: Boolean,
+    @SerialName("duplicate_invoice") val duplicateInvoice: Boolean,
 )
 
 /**

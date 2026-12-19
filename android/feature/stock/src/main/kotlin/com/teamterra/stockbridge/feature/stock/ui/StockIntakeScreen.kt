@@ -51,9 +51,12 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-fun StockIntakeRoute(onBack: () -> Unit, vm: StockIntakeViewModel = hiltViewModel()) {
+fun StockIntakeRoute(onBack: () -> Unit, vm: StockIntakeViewModel = hiltViewModel(), billVm: StockBillPhotoViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val billAvailable by billVm.available.collectAsStateWithLifecycle()
+    val billUi by billVm.ui.collectAsStateWithLifecycle()
     LaunchedEffect(vm) { vm.start() }
+    LaunchedEffect(ui.catalogue) { billVm.setCatalogue(ui.catalogue) }
     val editBack = ui.review != null && ui.received == null && ui.error != IntakeError.Retry
     val pickBack = ui.picking && ui.draft.pack != null
     val back = when {
@@ -78,7 +81,42 @@ fun StockIntakeRoute(onBack: () -> Unit, vm: StockIntakeViewModel = hiltViewMode
                 vm::load
             )
 
-            ui.picking -> PackPicker(ui.catalogue, content, vm::select)
+            ui.picking -> if (billAvailable && billUi.rows.isNotEmpty()) {
+                Column(
+                    content.verticalScroll(rememberScrollState()).padding(vertical = spacing.m),
+                    verticalArrangement = Arrangement.spacedBy(spacing.m)
+                ) {
+                    StockBillPhotoSection(
+                        ui = billUi,
+                        catalogue = ui.catalogue,
+                        onBitmap = billVm::submitBitmap,
+                        onImageBase64 = billVm::extractFromBase64,
+                        onHeaderRef = billVm::updateHeaderRef,
+                        onDuplicateReviewed = billVm::setDuplicateReviewed,
+                        onUpdateRow = billVm::updateRow,
+                        onRemoveRow = billVm::removeRow,
+                        onConfirmRow = billVm::confirmRow
+                    )
+                }
+            } else {
+                Column(content, verticalArrangement = Arrangement.spacedBy(spacing.m)) {
+                    if (billAvailable) {
+                        StockBillPhotoSection(
+                            ui = billUi,
+                            catalogue = ui.catalogue,
+                            onBitmap = billVm::submitBitmap,
+                            onImageBase64 = billVm::extractFromBase64,
+                            onHeaderRef = billVm::updateHeaderRef,
+                            onDuplicateReviewed = billVm::setDuplicateReviewed,
+                            onUpdateRow = billVm::updateRow,
+                            onRemoveRow = billVm::removeRow,
+                            onConfirmRow = billVm::confirmRow,
+                            modifier = Modifier.padding(top = spacing.m)
+                        )
+                    }
+                    PackPicker(ui.catalogue, Modifier.weight(1f).fillMaxWidth(), vm::select)
+                }
+            }
 
             else -> Column(
                 content.verticalScroll(rememberScrollState()).padding(vertical = spacing.l),
