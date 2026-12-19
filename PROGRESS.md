@@ -16,6 +16,20 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 23:56 · p77 Sunday demo regression · Daivik's Codex
+
+**Branch / PR:** `p77-sunday-demo-smoke`. The original local comparison covered `9e573e4` and `bd3043c`. GitHub now shows #131 and #132 merged, and main at `d2908b4` at the time of verification.
+
+**Done:** All five synthetic demo counter fixtures matched across the original revisions for quantities, packs, prices and checksum outcomes. The 2,000-sample synthetic catalogue comparison reproduced tie rates of 45.9% → 30.8% for separately spoken items and 12.0% → 6.5% for one sentence per customer. Amogh reported on [#56](https://github.com/DaivikChawla/stockbridge-app/issues/56) that the original-signer Shop APK from `8539f04` includes #131 and #135, upgraded in place and launched on the S24.
+
+**Not done / next step:** On the signed Sunday build, recreate the paired ₹30/₹20 case and test each card as the entry point in separate runs. One tap should save both bills and refresh both cards in the swipe deck and Bills. Confirm the 31-item demo catalogue after a human-approved reseed. Run the requested targeted tests locally when a fresh disposable Postgres is available.
+
+**Decisions:** None.
+
+**Gates:** Full backend CI on disposable Postgres 17 passed with zero failures or skips. [#131 `8330a77`](https://github.com/DaivikChawla/stockbridge-app/actions/runs/50518285263/job/155877650237) had 646 passes, [#132 `ffb62c5`](https://github.com/DaivikChawla/stockbridge-app/actions/runs/50518364366/job/155877901598) had 661, and [main `d2908b4`](https://github.com/DaivikChawla/stockbridge-app/actions/runs/50521480773/job/155887611750) had 666. These full suites include the counter, demo story, delivery-confirm and two-customer tests. Earlier local Ruff passed on both revisions. Earlier targeted pytest had 201 passed and 78 skipped on `9e573e4`, and 217 passed and 83 skipped on `bd3043c`. S24 install and launch are verified by Amogh. The paired-card interaction is pending.
+
+**Blockers / questions for Daivik:** Local Postgres 16.2 failed during `initdb` because the sandbox denied `shmget`, including with the mmap settings. This session made no deployment or shared-data changes.
+
 ## 2026-12-19 23:35 IST · p82 Opt-in inbound WhatsApp bill-photo draft reply · Parv's Antigravity
 
 **Branch / PR:** `p82-whatsapp-inbound-bill`, based on `origin/main` (`8539f04`).
