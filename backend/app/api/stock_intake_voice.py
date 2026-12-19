@@ -13,9 +13,9 @@ from pydantic import BaseModel, Field
 
 from app.api.stock_intake import intake_shop
 from app.authz import Principal, principal
-from app.capture_flow import consent_live, load_catalogue
+from app.capture_flow import load_catalogue, require_consent
 from app.config import get_settings
-from app.errors import ApiError, not_found, responses
+from app.errors import not_found, responses
 from app.models.enums import Locale
 from capture.stock_voice import MAX_TEXT_LEN, parse_stock_voice
 
@@ -63,13 +63,12 @@ async def voice_stock_intake_available(shop_id: uuid.UUID, p: Principal = Depend
 
 
 @router.post("/shops/{shop_id}/stock-intake/voice/parse", response_model=VoiceStockDraftOut,
-             operation_id="parse_voice_stock_intake", responses=responses(401, 403, 404, 409, 422))
+             operation_id="parse_voice_stock_intake", responses=responses(401, 403, 404, 422))
 async def parse_voice_stock_intake(shop_id: uuid.UUID, body: VoiceStockParseIn,
                                    p: Principal = Depends(principal)) -> VoiceStockDraftOut:
     """Parse one spoken inventory note into editable draft rows. Writes no stock and requires mic consent."""
     shop = await voice_intake_shop(p, shop_id)
-    if not await consent_live(p.session, shop.id, "microphone"):
-        raise ApiError(409, "consent_required", "Turn on microphone consent before using voice stock intake")
+    await require_consent(p.session, shop.id, "microphone")
     cat = await load_catalogue(p.session, p.distributor_id)
     rows = parse_stock_voice(body.text, cat)
     return VoiceStockDraftOut(rows=[VoiceStockRowOut(**r.__dict__) for r in rows])
