@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     # A second, separate switch for POST /v1/demo/reset on a deployment (task 31): off unless set, even in demo mode.
     demo_reset_enabled: bool = False
     manual_stock_intake_enabled: bool = False
+    voice_stock_intake_enabled: bool = False
     bill_photo_stock_intake_enabled: bool = False
     db_pool_size: int = 5
     db_max_overflow: int = 2

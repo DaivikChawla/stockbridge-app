@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_intake_heading">बोलकर स्टॉक जोड़ें</string>
+    <string name="voice_intake_disclosure">आवाज़ सिर्फ़ ड्राफ़्ट भरने के लिए एक बार उपयोग होती है और सेव नहीं की जाती। पुष्टि करने से पहले कुछ भी स्टॉक में नहीं जुड़ता।</string>
+    <string name="voice_intake_record">बोलकर नोट रिकॉर्ड करें</string>
+    <string name="voice_intake_stop">रोकें और ड्राफ़्ट भरें</string>
+    <string name="voice_intake_listening">सुन रहा है…</string>
+    <string name="voice_intake_parsing">ड्राफ़्ट भर रहा है…</string>
+    <string name="voice_intake_draft_row">बोलकर बना ड्राफ़्ट</string>
+    <string name="voice_intake_pick_pack">सही पैक चुनें</string>
+    <string name="voice_intake_cases">आई पेटियाँ (केस)</string>
+    <string name="voice_intake_units_per_case">एक पेटी में पैक (ज़रूरी)</string>
+    <string name="voice_intake_total_packs">कुल पैक: %1$d</string>
+    <string name="voice_intake_expiry_hint">सुना गया महीना: %1$s। सही तारीख़ (YYYY-MM-DD) लिखें।</string>
+    <string name="voice_intake_blocked">पुष्टि से पहले छूटी जानकारी भरें: %1$s</string>
+    <string name="voice_intake_remove">हटाएँ</string>
+    <string name="voice_intake_err_consent">बोलकर स्टॉक जोड़ने से पहले सेटिंग्स में माइक की अनुमति चालू करें।</string>
+    <string name="voice_intake_err_permission">वॉइस नोट रिकॉर्ड करने के लिए माइक की अनुमति दें।</string>
+    <string name="voice_intake_err_no_recognizer">इस फ़ोन पर स्पीच पहचान उपलब्ध नहीं है। हाथ से लिखकर जोड़ें।</string>
+    <string name="voice_intake_err_no_items">कोई सामान सुनाई नहीं दिया। फिर बोलें या हाथ से जोड़ें।</string>
+    <string name="voice_intake_err_parse">नोट से ड्राफ़्ट नहीं बन पाया। फिर कोशिश करें या हाथ से जोड़ें।</string>
+</resources>

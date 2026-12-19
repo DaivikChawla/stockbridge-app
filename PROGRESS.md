@@ -18,7 +18,7 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ## 2026-12-19 20:15 IST · p79 Purchase bill photo stock intake · Parv's Antigravity
 
-**Branch / PR:** `p79-bill-photo-stock-intake`, stacked on PR `#137` (`p75-manual-stock-intake`). Not merged; merging waits for Daivik.
+**Branch / PR:** `p79-bill-photo-stock-intake`, stacked on PR `#137` (`p75-manual-stock-intake`).
 
 **Done:**
 - Backend parser (`backend/capture/bill_photo.py`): extracts invoice headers (`invoice_ref`, `invoice_date`, `supplier_name`) and line items keeping `ordered_qty`, `mrp_paise`, gross `purchase_cost_paise`, `discount_pct` / `discount_paise`, computed `net_cost_paise`, `batch_code`, and `expiry_on` / `expiry_hint` distinct. Never infers expiry dates or treats ordered quantity as received. Includes pack-date snippet parser, PNG/JPEG/WebP magic-byte + 5 MiB limit validator, per-shop salted SHA-256 invoice reference hash, and optional in-memory OpenAI-compatible vision extraction with safe fallback.
@@ -26,13 +26,51 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 - Synthetic invoice fixture (`backend/tests/fixtures/synthetic_invoice.png`), backend tests (`backend/tests/test_bill_photo.py`, 6 pure + Postgres API test).
 - Android Shop app (`android/feature/stock/`): `StockBillPhotoApi`, `BillPhotoDraftRow`, `StockBillPhotoViewModel`, `StockBillPhotoSection`, English/Hindi string resources, minimal hook in `StockIntakeScreen.kt`, and `StockBillPhotoDraftTest.kt` (3 tests).
 
-**Not done / next step:** merge `#137` first (note its `test_rls_on_every_table` 34→35 failure), coordinate `StockIntakeScreen.kt` with `#138` and `#139`, then merge this PR. Keep flags off for Sunday.
+**Not done / next step:** merge after `#137`, `#138`, `#139`. Keep flags off for Sunday.
 
 **Decisions:** ADR p79 in `docs/DECISIONS.md`.
 
-**Gates:** backend ruff ✓ · `pytest tests/test_bill_photo.py -m "not db"` (6/6 passed) ✓ · `test_every_write_endpoint_takes_the_key` ✓ · DB test runs in CI (no local Postgres here) · Android `:spotlessCheck` ✓ · `:feature:stock:testDebugUnitTest` (`StockBillPhotoDraftTest`: 3/3 passed) ✓ · `:feature:stock:lintDebug` (0 errors) ✓ · `:app-shop:assembleDebug` ✓ (`--max-workers=1 --no-parallel`).
+**Gates:** backend ruff ✓ · `pytest tests/test_bill_photo.py -m "not db"` (6/6 passed) ✓ · `test_every_write_endpoint_takes_the_key` ✓ · CI backend `test` + `contract` + `image` + `agent-run` ✓ · Android `:spotlessCheck` ✓ · `:feature:stock:testDebugUnitTest` (`StockBillPhotoDraftTest`: 3/3 passed) ✓ · `:feature:stock:lintDebug` (0 errors) ✓ (`--max-workers=1 --no-parallel`).
 
-**Blockers / questions for Daivik:** merge order `#137` → `#138`/`#139`/`#140`.
+**Blockers / questions for Daivik:** keep flags off for Sunday unless rehearsed.
+
+---
+
+## 2026-12-19 20:05 IST · p78 In-app voice note stock intake · Parv's Antigravity
+
+**Branch / PR:** `p78-voice-stock-intake`, stacked on PR `#137` (`p75-manual-stock-intake`).
+
+**Done:**
+- Backend pure parser (`backend/capture/stock_voice.py`): parses Hindi, English, and mixed inventory phrases into editable draft rows (catalogue alias matching with candidate lists for ambiguous packs, packs/dozens/cases with explicit units-per-case, printed MRP kept separate from private purchase cost, batch code, exact or partial expiry hint). Merges comma-separated field clauses (`batch`, `MRP`, `cost`, `expiry`) onto the preceding row; never infers expiry from shelf life or guesses units per case.
+- Backend endpoints (`backend/app/api/stock_intake_voice.py`): `GET /v1/shops/{shop_id}/stock-intake/voice` and `POST /v1/shops/{shop_id}/stock-intake/voice/parse`, gated behind `VOICE_STOCK_INTAKE_ENABLED` (default `false`) + `MANUAL_STOCK_INTAKE_ENABLED` + owner scope + live `microphone` consent. Parsing writes zero stock, touches zero Counter/UPI state, stores no audio, and logs no transcripts. Regenerated `backend/openapi.json`, `ApiModels.kt`, and `web/src/lib/api/schema.d.ts`.
+- Android Shop app (`android/feature/stock/`): added `StockVoiceApi`, `VoiceDraftRow`, `StockVoiceViewModel`, `StockVoiceSection`, English/Hindi string resources, and a minimal hook inside `StockIntakeScreen.kt`. Mic starts only on explicit owner tap (reuses `HoldToTalkEngine` with `RECORD_AUDIO` prompt and disclosure). Each draft row is editable, removable, blocked until valid, and confirmed explicitly through `#137`'s atomic idempotent `POST /stock-intake`. Manual intake remains usable if voice is disabled or fails.
+- Tests: `backend/tests/test_stock_voice.py` (8 pure tests + Postgres API test) and `android/feature/stock/.../StockVoiceDraftTest.kt` (3 tests).
+
+**Not done / next step:** merge after `#137` and `#138`. For an approved pilot, set `MANUAL_STOCK_INTAKE_ENABLED=true` and `VOICE_STOCK_INTAKE_ENABLED=true`, rebuild the Shop APK, and verify live mic capture on a device.
+
+**Decisions:** ADR p78 in `docs/DECISIONS.md`.
+
+**Gates:** backend ruff ✓ · `pytest tests/test_stock_voice.py -m "not db"` (8 passed) ✓ · CI backend `test` + `contract` + `image` + `agent-run` ✓ · Android `:spotlessCheck` ✓ · `:feature:stock:testDebugUnitTest` (`StockVoiceDraftTest`: 3/3 passed) ✓ · `:feature:stock:lintDebug` (0 errors) ✓ · `:app-shop:assembleDebug` ✓ (`--max-workers=1 --no-parallel`).
+
+**Blockers / questions for Daivik:** keep flags off for Sunday unless rehearsed.
+
+---
+
+## 2026-12-19 19:56 IST · p76 Excel stock intake · Parv Dua
+
+**Branch / PR:** `p76-excel-stock-intake` · stacked on #137
+
+**Done:** Add stock imports the first sheet of the Excel template into editable rows. Owners can use the manual fields to correct or remove rows and confirm the workbook together. A rejected row rolls back the whole write. The starter workbook is at `docs/field/stock-intake-template.xlsx`.
+
+**Not done / next step:** Rebase onto main after #137 and regenerate clients if needed. Pilot with the updated API and Shop APK after the approved release. The existing stock intake flag defaults off.
+
+**Decisions:** ADR p76. Import is a read-only preview. Confirmation uses the manual stock receipt and route write path. No new migration.
+
+**Gates:** Ruff, five focused tests on local Postgres, API regeneration, Android format, Stock compilation and unit tests with one Gradle worker. Device file-picker run deferred. CI follow-up registers the workbook preview as read-only. All 18 focused intake, migration and idempotency checks passed.
+
+**Blockers / questions for Daivik:** Review #137 first.
+
+---
 
 ## 2026-12-19 19:46 IST · p75 Manual stock intake · Parv Dua
 
@@ -47,6 +85,41 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 **Gates:** Ruff and the three intake tests passed on local Postgres. Android formatting, Stock lint and Stock unit tests passed, and the debug APK built with one Gradle worker. Emulator: changed the draft from 6 to 7 packs, checked zero receipts before confirmation, then verified a 7-pack lot and receipt. Full local suites were stopped to reduce CPU use. The CI follow-up checks the full schema against SQLModel and still requires RLS on every table. The focused migration and intake checks passed.
 
 **Blockers / questions for Daivik:** Review the PR and coordinate the migration order with #130.
+
+---
+
+## 2026-12-19 19:30 · p73 Pack thumbnails for 13 live catalogue items · Parv's Antigravity
+
+**Branch / PR:** `p73-live-pack-thumbnails`, based on `origin/main` (`9e573e4`). Not merged; merging waits for Daivik.
+
+**Done:**
+- Added 13 transparent `192×192` RGBA WebP pack thumbnails in `android/feature/counter/src/main/res/drawable-nodpi/` matching the existing 18 items' size and cutout style (Amul Butter, Amul Taaza, Mother Dairy Dahi, Aashirvaad Atta, Fortune Soyabean Oil, Tata Sampann Toor Dal, India Gate Basmati Rice, Everest Garam Masala, MDH Chana Masala, Haldiram's Bhujia, Parachute coconut oil, Vim bar, Harpic).
+- Mapped all 13 IDs in `packPhoto()` (`Chits.kt`) so counter chits, manual entry, stock, offers, and reorder screens show pack photos across all 31 live catalogue items from `#132` (`p70-live-catalogue`).
+- Added `PackPhotoTest.kt` verifying all 31 live catalogue IDs map to unique non-null drawable resources and unknown IDs return `null`.
+
+**Not done / next step:** merge after `#132` (or independently — Android builds cleanly either way because IDs already exist as inactive items on `main`). Rebuild the Shop APK on Amogh's laptop with the original demo signing key so the new thumbnails appear on device.
+
+**Decisions:** ADR p73 in `docs/DECISIONS.md`.
+
+**Gates:** Android `:spotlessCheck` ✓ · `:feature:counter:lintDebug` ✓ · `:feature:counter:testDebugUnitTest` (incl. `PackPhotoTest`) ✓ · `:app-shop:assembleDebug` ✓.
+
+**Blockers / questions for Daivik:** merge PR after review.
+
+---
+
+## 2026-12-19 19:16 IST · p72 Jury deck exports · Parv Dua
+
+**Branch / PR:** `p72-jury-deck-artifacts` · #134
+
+**Done:** Rebuilt `docs/submission/stockbridge-deck.pdf` and `docs/submission/stockbridge-deck.pptx` from the 14-slide jury deck source merged in #124. Updated the deck count and links-slide references.
+
+**Not done / next step:** After Daivik merges, publish the PDF from main to the team Drive and the links site on the approved laptop.
+
+**Decisions:** None.
+
+**Gates:** Deck build passed. Visually checked all 14 PDF pages and all 14 PPTX slides rendered in LibreOffice Impress. Verified searchable PDF text, five clickable links on page 13, and slide images, alt text and notes in the PPTX. `bash -n scripts/set-youtube-link.sh` passed.
+
+**Blockers / questions for Daivik:** Review and merge the deck exports before publishing.
 
 ---
 
