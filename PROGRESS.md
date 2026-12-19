@@ -16,6 +16,25 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 19:30 · p73 Pack thumbnails for 13 live catalogue items · Parv's Antigravity
+
+**Branch / PR:** `p73-live-pack-thumbnails`, based on `origin/main` (`9e573e4`). Not merged; merging waits for Daivik.
+
+**Done:**
+- Added 13 transparent `192×192` RGBA WebP pack thumbnails in `android/feature/counter/src/main/res/drawable-nodpi/` matching the existing 18 items' size and cutout style (Amul Butter, Amul Taaza, Mother Dairy Dahi, Aashirvaad Atta, Fortune Soyabean Oil, Tata Sampann Toor Dal, India Gate Basmati Rice, Everest Garam Masala, MDH Chana Masala, Haldiram's Bhujia, Parachute coconut oil, Vim bar, Harpic).
+- Mapped all 13 IDs in `packPhoto()` (`Chits.kt`) so counter chits, manual entry, stock, offers, and reorder screens show pack photos across all 31 live catalogue items from `#132` (`p70-live-catalogue`).
+- Added `PackPhotoTest.kt` verifying all 31 live catalogue IDs map to unique non-null drawable resources and unknown IDs return `null`.
+
+**Not done / next step:** merge after `#132` (or independently — Android builds cleanly either way because IDs already exist as inactive items on `main`). Rebuild the Shop APK on Amogh's laptop with the original demo signing key so the new thumbnails appear on device.
+
+**Decisions:** ADR p73 in `docs/DECISIONS.md`.
+
+**Gates:** Android `:spotlessCheck` ✓ · `:feature:counter:lintDebug` ✓ · `:feature:counter:testDebugUnitTest` (incl. `PackPhotoTest`) ✓ · `:app-shop:assembleDebug` ✓.
+
+**Blockers / questions for Daivik:** merge PR after review.
+
+---
+
 ## 2026-12-19 19:16 IST · p72 Jury deck exports · Parv Dua
 
 **Branch / PR:** `p72-jury-deck-artifacts` · #134
