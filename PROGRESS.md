@@ -31,6 +31,20 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 **Blockers / questions for Daivik:** merge OK.
 
+## 2026-12-20 04:17 IST · p95 WhatsApp bill-photo net costs · Daivik’s Codex
+
+**Branch / PR:** `p95-whatsapp-zero-net-cost` · linked on #150 (B1).
+
+**Done:** WhatsApp bill-photo drafts show a zero net cost for fully discounted rows. The list cost is used when net cost is missing. Regression cases cover zero, missing and fractional rupee costs.
+
+**Not done / next step:** Review the PR. The WhatsApp write draft and the extraction retry policy are tracked separately on #150.
+
+**Decisions:** None.
+
+**Gates:** Ruff and `git diff --check` passed. Focused WhatsApp tests had 20 passes and two local database skips. The full database suite runs in CI on disposable Postgres.
+
+**Blockers / questions for Daivik:** PR approval.
+
 ---
 
 ## 2026-12-20 03:30 IST · p90 Autonomous WhatsApp write + history API · Parv's Antigravity
