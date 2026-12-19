@@ -745,3 +745,58 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 - A sale can take up to about 6 s to bill when the model is slow; the phone's "Waiting" state already covers that.
 - If the API ever runs more than one worker, the wait in point 3 must move to the database (a row per parse in flight).
 
+## ADR p73: Pack thumbnails for the 13 live catalogue extras (19 Dec 2026)
+
+**Context.** PR `#132` (`p70-live-catalogue`) promotes 13 additional real-MRP items to active in the live demo catalogue (31 total). `packPhoto()` in `android/feature/counter/.../Chits.kt` only mapped the original 18 items, returning `null` for the new 13 across counter chits, manual entry, stock, offers, and reorder screens.
+
+**Decision.** Add 13 transparent `192×192` RGBA WebP drawables matching the existing packshot format (`drawable-nodpi/pack_*.webp`, 5–10 KB each), wire all 13 in `packPhoto()`, and guard coverage with `PackPhotoTest`. Ten packshots are clean studio-style renders isolated from white backgrounds; three (`parachute_100`, `vim_bar_10`, `harpic_500`) are resized transparent cutouts from public retailer product listings (BigBasket, single-pack crop for Vim bar).
+
+**Consequences.** Zero backend or API contract changes, and safe to merge before or after `#132`. Requires a Shop APK rebuild from approved `main` to display on device.
+
+## ADR p75: Manual stock intake requires an owner-confirmed receipt
+
+**Status.** Proposed. The feature is off by default (`MANUAL_STOCK_INTAKE_ENABLED=false`).
+
+**Context.** A stock count sets the number already on the shelf. Receiving goods adds packs. The printed MRP identifies the pack used by Counter, and the shop’s purchase cost can differ from the distributor’s landed cost.
+
+**Decision.** Stock → Add stock opens a draft for one existing catalogue pack and one manufacturer batch. The draft has received quantity, printed MRP, purchase cost per pack, batch code and expiry. The owner can edit the review before submitting. The server requires an active pack with the same printed MRP, rejects expired stock or conflicting batch dates, and uses the existing route write transaction to add units, record the receipt and publish a stock update. The receipt’s purchase cost stays out of catalogue reads, stock events and the route twin. The confirmation key is kept with the receipt so a retry can recover it after API idempotency records expire.
+
+**Consequences.** Owners can add a new batch or top up an existing one. New catalogue packs remain a distributor task. An older server returns 404 on the capability check, which hides the Stock action. To enable the feature, the approved release needs the database migration, API and Shop APK. The manual form and its confirmation are online.
+
+## ADR p76: Excel uploads are drafts until the owner confirms the workbook
+
+**Status.** Proposed on top of ADR p75. Uses the same default-off stock intake flag.
+
+**Decision.** Read the first sheet from the `docs/field/stock-intake-template.xlsx` format. Use one row per pack and batch, with MRP and purchase cost in rupees. Accept up to 100 rows under 512 KB. Leave formula and error cells blank for the owner to fill. The Shop app uses the manual intake fields to edit each draft row. Confirm the reviewed set in one route transaction with one stable confirmation key. Any rejected row rolls back the entire confirmation.
+
+**Consequences.** No migration. Stock only changes after confirmation. Rows that cannot be matched to a catalogue pack stay editable and need the owner's input.
+
+## ADR p78: In-app voice note stock intake stays separate from Counter and defaults off
+
+**Status.** Proposed. Behind `VOICE_STOCK_INTAKE_ENABLED=false` (in addition to `MANUAL_STOCK_INTAKE_ENABLED=false`).
+
+**Context.** Owners receiving goods often speak Hindi, English, or mixed notes with cases, batch codes, printed MRP, purchase cost, and expiry. Feeding those phrases into the Counter/UPI capture pipeline would risk mixing inventory intake with live customer bills.
+
+**Decision.** Add a separate deterministic parser (`backend/capture/stock_voice.py`) and endpoints (`GET /v1/shops/{shop_id}/stock-intake/voice`, `POST /v1/shops/{shop_id}/stock-intake/voice/parse`) requiring owner scope and live `microphone` consent. Parsing writes no stock, stores no audio, and logs no transcripts. Ambiguous packs return candidate lists, case quantities stay blocked until `units_per_case` is provided, and partial expiry hints (month/year only) stay blocked instead of inferring a day or shelf life. Android reuses the one-shot on-device `HoldToTalkEngine` inside Stock → + Add stock, triggered only on explicit owner tap, and confirms each edited draft row atomically via `#137`'s idempotent `POST /stock-intake`.
+
+**Consequences.** Zero risk to the live Counter/UPI flow or Sunday demo when flags stay off. Manual stock intake remains usable if recognition or parsing fails. Pilot testing on device with live mic capture and Hindi/English phrasing is required before enabling.
+
+## ADR p79: Purchase bill photo intake keeps ordered qty, discounts, and duplicate checks explicit
+
+**Status.** Proposed. Behind `BILL_PHOTO_STOCK_INTAKE_ENABLED=false` (in addition to `MANUAL_STOCK_INTAKE_ENABLED=false`).
+
+**Context.** Distributor invoices often mix ordered quantities, gross purchase rates, percentage or rupee discounts, printed MRP, and missing batch/expiry columns. Re-uploading the same invoice risks double-counting stock, and storing raw bill images or supplier identifiers adds unnecessary privacy risk.
+
+**Decision.** Add separate `backend/capture/bill_photo.py` and `backend/app/api/stock_intake_bill_photo.py` endpoints. Uploaded PNG/JPEG/WebP images (<= 5 MiB, magic-byte verified) are decoded strictly in memory and dropped immediately. Optional vision extraction falls back cleanly to `ocr_status="unavailable"` when no key is configured or extraction fails. Invoice quantity is stored as `ordered_qty` and leaves `received_qty` blank and blocked until the owner confirms what arrived. Discounts stay distinct from printed MRP and gross cost, with private `net_cost_paise` sent on confirmation. Duplicate detection stores only a salted per-shop SHA-256 invoice reference hash in `audit_event` (`stock.invoice_confirmed`) and blocks confirmation until the owner explicitly reviews the duplicate.
+
+**Consequences.** Zero schema migrations and zero risk to Sunday's demo while flags remain off. Manual stock intake continues to work if bill photo extraction is unavailable or fails. Live camera capture and vision accuracy require pilot testing on real (consented, redacted) invoices before enabling.
+
+## ADR p80: WhatsApp voice and media start with Android Share/Open-in; #129 stays outbound-only
+
+**Status.** Proposed. Zero backend/contract changes and zero effect on the live demo or `#129`.
+
+**Context.** Owners frequently receive distributor bills or voice notes on WhatsApp. Inspection of PR `#129` (`p67-whatsapp-bridge`, `whatsapp-bridge/index.mjs` lines 75–76) confirms it implements only outbound `GET /status` and `POST /send`, with no `messages.upsert` or inbound webhook handler. It uses an unofficial library and is reserved for spare-SIM testing, off on the live demo.
+
+**Decision.** Implement WhatsApp voice and media intake first via Android's native `ACTION_SEND` Share/Open-in flow for `image/*` and `audio/*` (including WhatsApp `audio/ogg; codecs=opus` voice notes). Attachments are read with bounded in-memory buffers (`<= 5 MiB` image, `<= 10 MiB` audio), validated by MIME type, deduplicated per session via SHA-256 hash to warn on repeated shares, and never persisted to disk or logged. Routing is restricted to signed-in `shop_owner` accounts after onboarding and lands on Stock → + Add stock, where the owner confirms through the same in-app draft flow.
+
+**Consequences.** Safe for the existing release with zero new background listeners, zero sender-ID storage, and zero dependency on `#129`. Any future inbound WhatsApp automation requires separate approval from Daivik, spare-SIM isolation, verified sender-to-shop binding, server-side message-ID dedupe, and explicit in-app confirmation before writing stock.

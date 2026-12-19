@@ -14,6 +14,11 @@ class ShopLinksViewModel
 constructor(private val tokens: TokenStore, private val stock: StockRepository) : ViewModel() {
     suspend fun allowed(link: DeepLink): Boolean = tokens.current()?.shopIds?.contains(link.shopId) == true
 
+    /** Only a signed-in shop owner may open a shared WhatsApp/Files attachment inside stock intake (p80). */
+    suspend fun canReceiveSharedIntake(): Boolean = tokens.current()?.let {
+        it.role.equals("shop_owner", ignoreCase = true) && it.shopIds.isNotEmpty()
+    } == true
+
     /** The daily expiry alert: the Stock tab opens on Expiring. */
     fun showExpiring() = stock.setFilter(StockFilter.Expiring)
 }
