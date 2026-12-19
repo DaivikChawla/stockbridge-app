@@ -7,7 +7,11 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 from websockets.asyncio.server import serve
+from websockets.datastructures import Headers
+from websockets.exceptions import InvalidStatus
+from websockets.http11 import Response
 
+from speech import sarvam
 from speech.sarvam import MAX_FRAME, SarvamError, SarvamStream
 
 
@@ -96,6 +100,25 @@ async def test_diarization_asks_for_speaker_labels_and_groups_words_into_turns()
 def test_diarization_is_off_unless_asked():
     from speech.sarvam import stream_url
     assert "with_diarization" not in stream_url("wss://x/ws")
+
+
+@pytest.mark.parametrize(("status", "diarize", "code"), [
+    (400, True, "diarization_refused"),
+    (422, True, "diarization_refused"),
+    (400, False, "connect_failed"),
+    (401, True, "connect_failed"),
+    (403, True, "connect_failed"),
+    (429, True, "connect_failed"),
+])
+async def test_speaker_parameter_handshake_refusal_can_retry_without_labels(monkeypatch, status, diarize, code):
+    async def refused(*args, **kwargs):
+        raise InvalidStatus(Response(status, "Rejected", Headers()))
+
+    monkeypatch.setattr(sarvam, "connect", refused)
+    with pytest.raises(SarvamError) as err:
+        async with SarvamStream("test", "wss://speech.invalid/ws", diarize=diarize):
+            pass
+    assert err.value.code == code
 
 
 async def test_a_refused_diarization_parameter_is_raised_on_open():

@@ -32,6 +32,38 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 05:19 IST · p102 Speech handshake fallback · Daivik’s Codex
+
+**Branch / PR:** `p102-speech-handshake-fallback` · tracked on #150.
+
+**Done:** A 400 or 422 handshake refusal with speaker labels requested now enters the existing plain streaming retry. Authentication and rate-limit refusals retain the normal failure path. Added mocked handshake coverage for all paths.
+
+**Not done / next step:** Review the backend CI results. Keep speaker splitting off for Sunday until the real-noise device check is recorded.
+
+**Decisions:** None. This uses the existing speech fallback policy.
+
+**Gates:** Ruff and `git diff --check` passed. Seven focused tests passed without opening a socket. CI runs the existing local-socket integration tests.
+
+**Blockers / questions for Daivik:** PR review.
+
+---
+
+## 2026-12-20 05:17 IST · p101 Stock-intake price entry and refusals · Daivik’s Codex
+
+**Branch / PR:** `p101-stock-intake-price-and-retry` · tracked on #150.
+
+**Done:** Stock-intake prices keep valid thousands groups and accept a decimal point for paise. Malformed comma groups remain editable. Definitive stock conflicts or a route change leave a draft editable and show a review message. An uncertain send keeps its retry key and edit lock.
+
+**Not done / next step:** Verify the Android workflow and try a malformed price, a valid grouped price, and a refused draft on the intended Shop build.
+
+**Decisions:** ADR p101 documents the price format and retry distinction.
+
+**Gates:** Token, string resource and diff checks passed. Added cases for comma grouping and confirmed versus uncertain stock conflicts. Android CI runs the tests.
+
+**Blockers / questions for Daivik:** PR review.
+
+---
+
 ## 2026-12-20 05:15 IST · p100 Voice stock microphone consent · Daivik’s Codex
 
 **Branch / PR:** `p100-stock-voice-consent` · tracked on #150.
