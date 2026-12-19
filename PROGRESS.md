@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 00:58 IST · p84 Optional bill-photo vision provider · Parv Dua
+
+**Branch / PR:** `p84-bill-vision-provider`.
+
+**Done:** Added a bill-photo-only vision provider and local catalogue matching after transcription. Parse labeled values deterministically so unlabeled prices stay blank and month-only expiry stays partial. Keep the existing OCR fallback when vision fails.
+
+**Not done / next step:** After approval, configure both bill-photo process settings on the main deployment and run a synthetic WhatsApp smoke test. The handwritten sample still needs manual completion of the quantities and prices. WhatsApp replies remain summaries.
+
+**Decisions:** ADR p84 in `docs/DECISIONS.md`.
+
+**Gates:** Ruff and focused bill-photo/WhatsApp tests passed. Live local extractor checks used the synthetic printed invoice and the cropped handwritten test. The printed fixture returned all three lines with expected quantities, costs, prices, and batch fields. The handwritten test returned three rows with uncertain numbers blank. No Android or web changes.
+
+**Blockers / questions for Daivik:** Deployment and production credential configuration need approval.
+
+---
+
 ## 2026-12-19 23:55 IST · p83 Bill-photo OCR fallback when vision API returns 503 · Parv's Antigravity
 
 **Branch / PR:** `p83-bill-ocr-fallback`, PR #144, synced with `main` (`e3d005c`).
@@ -297,6 +313,25 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 08:20 · p65 Scheme check page on the dashboard · Claude Code (thread)
+
+**Branch / PR:** `p65-scheme-check`, based on main. Not merged; merging waits for Daivik.
+
+**Done:**
+- New page `/scheme` ("Scheme check", under More): pick a shop, an item and a salesman's offer ("buy 12, get 1 free", how many times, shelf life of the new stock). It says take it, take it and share it on the van, skip it, or can't tell yet.
+- It reads each shop's own counter sales and stock from the route twin, keeps the agent's own margin before expiry (`policy.min_sell_days`) and gives moved stock `policy.lead_days` less time. When one shop can't sell the extra in time, it lists room at the other sharing shops, most first, and says how many times the scheme fits. Values at MRP. Nothing is ordered or moved from the page.
+- Logic in `web/src/lib/scheme.ts`, tests in `scheme.test.ts`; copy in en and hi.
+
+**Not done / next step:** redeploy Vercel to show it. No backend change.
+
+**Decisions:** none.
+
+**Gates:** web lint ✓ typecheck ✓ 78 tests ✓ build ✓ (`/scheme` static).
+
+**Blockers / questions for Daivik:** merge the PR.
+
+---
+
 ## 2026-12-19 11:30 · p68 Owner offers a batch to other shops · Claude Code (thread)
 
 **Branch / PR:** `p68-owner-offer`, based on main. Not merged; merging waits for Daivik.
@@ -314,6 +349,8 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 **Gates:** backend Ruff ✓, pytest 613 passed on local Postgres 16 (tests/test_owner_offer.py) · API clients regenerated · web typecheck ✓ · Android not built here (no SDK): CI on this PR.
 
 **Blockers / questions for Daivik:** merge the PR.
+
+---
 
 ## 2026-12-18 21:50 · p64 Same shops, different rules: backtest baselines · Claude Code (thread)
 
