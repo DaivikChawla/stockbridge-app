@@ -189,7 +189,8 @@ async def shop_stock(shop_id: uuid.UUID, p: Principal = Depends(principal)) -> S
                                       sold_30d=sold30.get(item_id, 0) if sales else None, running_low=True,
                                       waiting_request_id=rid, waiting_request_kind=kind, lots=[]))
     items.sort(key=_urgency)
-    return ShopStockOut(shop_id=shop.id, today=today, synthetic=synthetic, lead_days=policy.lead_days, items=items)
+    return ShopStockOut(shop_id=shop.id, today=today, synthetic=synthetic, lead_days=policy.lead_days, items=items,
+                        offer_min_days=policy.lead_days + policy.min_sell_days)
 
 
 @router.post("/shops/{shop_id}/lots/{lot_id}/offer", response_model=LotOfferOut, operation_id="offer_lot",

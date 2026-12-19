@@ -9,6 +9,7 @@ import com.teamterra.stockbridge.core.data.outbox.OutboxKind
 import com.teamterra.stockbridge.core.data.outbox.OutboxSender
 import com.teamterra.stockbridge.core.data.outbox.OutboxState
 import com.teamterra.stockbridge.core.designsystem.component.Fate
+import com.teamterra.stockbridge.core.model.api.Problem
 import com.teamterra.stockbridge.core.model.api.ShopStockOut
 import com.teamterra.stockbridge.core.model.api.StockCountCreate
 import com.teamterra.stockbridge.core.model.api.StockItemOut
@@ -19,6 +20,7 @@ import com.teamterra.stockbridge.core.network.http.ApiError
 import com.teamterra.stockbridge.core.network.http.ApiResult
 import com.teamterra.stockbridge.core.testing.FakeTokenStore
 import com.teamterra.stockbridge.core.testing.testSession
+import com.teamterra.stockbridge.feature.stock.R
 import com.teamterra.stockbridge.feature.stock.alert.ExpiryAlerts
 import com.teamterra.stockbridge.feature.stock.data.CountResult
 import com.teamterra.stockbridge.feature.stock.data.Doing
@@ -29,6 +31,7 @@ import com.teamterra.stockbridge.feature.stock.data.StockRepository
 import com.teamterra.stockbridge.feature.stock.data.StockRules
 import com.teamterra.stockbridge.feature.stock.data.StockState
 import com.teamterra.stockbridge.feature.stock.ui.CheckUi
+import com.teamterra.stockbridge.feature.stock.ui.offerErrorText
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
@@ -98,6 +101,22 @@ private fun item(
 )
 
 class StockRulesTest {
+    @Test
+    fun aNewOfferUsesTheServerCutoffEvenWhenTheBatchHasNoFate() {
+        val stock = ShopStockOut("shop-1", "2026-12-04", true, 2, emptyList(), offerMinDays = 12)
+        assertFalse(StockRules.canOffer(lot("a", 11, 6, null), stock))
+        assertTrue(StockRules.canOffer(lot("a", 12, 6, null), stock))
+        assertFalse(StockRules.canOffer(lot("a", 12, 6, null).copy(reservedQty = 6), stock))
+        assertFalse(StockRules.canOffer(lot("a", 8, 6, null), stock.copy(offerMinDays = null)))
+    }
+
+    @Test
+    fun aRejectedOfferReportsTheClaimWindowWithoutSuggestingANetworkRetry() {
+        val error = ApiError.Http(422, Problem(title = "Too close to expiry", status = 422, code = "too_close_to_expiry"))
+        assertEquals(R.string.stock_offer_too_close, offerErrorText(error))
+        assertEquals(R.string.stock_offer_failed, offerErrorText(ApiError.Offline))
+    }
+
     @Test
     fun ownerMatchesTheStoredRoleName() {
         // The session stores the role enum's name (SHOP_OWNER); the wire value (shop_owner) also counts.

@@ -261,6 +261,9 @@ private fun BillPhotoRowEditor(
             onUpdate { it.copy(expiry = v, uncertainFields = it.uncertainFields - "expiry_on") }
         }
         FieldIssue(issues.issue<IntakeIssue.Expiry>())
+        if (row.error == IntakeError.Changed) {
+            Text(stringResource(R.string.stock_intake_changed_error), color = MaterialTheme.colorScheme.error)
+        }
         if (!locked) {
             StockbridgeButton(stringResource(R.string.bill_photo_remove), onClick = onRemove, kind = ButtonKind.Text)
         }

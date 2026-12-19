@@ -6,11 +6,13 @@ from datetime import date
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy import update
 from sqlmodel import select
 
 from app.config import get_settings
 from app.db import sessionmaker
-from app.models.tables import CounterLine, Lot, Sale, StockReceipt
+from app.models.base import utcnow
+from app.models.tables import Consent, CounterLine, Lot, Sale, StockReceipt
 from capture.catalogue import from_rows
 from capture.stock_voice import parse_stock_voice
 from tests.demo_ids import ADMIN, DHILLON, SHARMA, SHARMA_OWNER
@@ -156,18 +158,21 @@ async def test_voice_intake_flags_consent_scope_and_writes_no_stock(client, logi
 
     # Requires live microphone consent.
     async with sessionmaker()() as s:
+        await s.execute(update(Consent).where(Consent.shop_id == SHARMA, Consent.kind == "microphone",
+                                             Consent.revoked_at.is_(None)).values(revoked_at=utcnow()))
+        await s.commit()
         before_lots = len((await s.exec(select(Lot))).all())
         before_receipts = len((await s.exec(select(StockReceipt))).all())
         before_lines = len((await s.exec(select(CounterLine))).all())
         before_sales = len((await s.exec(select(Sale))).all())
 
-    r = await client.post(parse_path, headers=owner,
-                          json={"text": "12 lays mrp 10 cost 8 batch B9 expiry 2027-03-01", "locale": "en"})
-    if r.status_code == 409:
-        assert r.json()["code"] == "consent_required"
-        await client.post(f"/v1/shops/{SHARMA}/consents", headers=owner, json={"kind": "microphone", "version": "v1"})
-        r = await client.post(parse_path, headers=owner,
-                              json={"text": "12 lays mrp 10 cost 8 batch B9 expiry 2027-03-01", "locale": "en"})
+    body = {"text": "12 lays mrp 10 cost 8 batch B9 expiry 2027-03-01", "locale": "en"}
+    r = await client.post(parse_path, headers=owner, json=body)
+    assert r.status_code == 403 and r.json()["code"] == "consent_missing"
+    granted = await client.post(f"/v1/shops/{SHARMA}/consents", headers=owner,
+                                json={"kind": "microphone", "text_version": "mic-v1", "locale": "en"})
+    assert granted.status_code == 201
+    r = await client.post(parse_path, headers=owner, json=body)
     assert r.status_code == 200, r.text
     row = r.json()["rows"][0]
     assert row["item_id"] == "lays_10" and row["qty"] == 12 and row["purchase_cost_paise"] == 800

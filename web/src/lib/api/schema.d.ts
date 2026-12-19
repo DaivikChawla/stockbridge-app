@@ -4569,6 +4569,11 @@ export interface components {
              * @description Most urgent first: will expire or claim (soonest first), cutting close, running low, sold out, then the rest by name
              */
             items: components["schemas"]["StockItemOut"][];
+            /**
+             * Offer Min Days
+             * @description Minimum days until expiry for a new stock offer
+             */
+            offer_min_days?: number | null;
         };
         /** ShopUpdate */
         ShopUpdate: {
@@ -11434,16 +11439,6 @@ export interface operations {
             };
             /** @description Not found (or not yours) */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

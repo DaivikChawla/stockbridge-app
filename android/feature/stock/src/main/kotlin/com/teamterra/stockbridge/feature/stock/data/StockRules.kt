@@ -1,6 +1,8 @@
 package com.teamterra.stockbridge.feature.stock.data
 
 import com.teamterra.stockbridge.core.designsystem.component.Fate
+import com.teamterra.stockbridge.core.model.api.Policy
+import com.teamterra.stockbridge.core.model.api.ShopStockOut
 import com.teamterra.stockbridge.core.model.api.StockItemOut
 import com.teamterra.stockbridge.core.model.api.StockLotOut
 
@@ -49,6 +51,11 @@ object StockRules {
     fun keyLot(item: StockItemOut): StockLotOut? = item.lots.minWithOrNull(
         compareByDescending<StockLotOut> { rank(fateOf(it.fate)) }.thenBy { it.daysToExpiry }
     )
+
+    fun canOffer(lot: StockLotOut, stock: ShopStockOut): Boolean {
+        val minimum = stock.offerMinDays ?: (stock.leadDays + Policy().minSellDays)
+        return lot.qty > lot.reservedQty && lot.daysToExpiry > 0 && lot.daysToExpiry >= minimum
+    }
 
     private fun rank(f: Fate?): Int = when (f) {
         Fate.Claim -> 3
