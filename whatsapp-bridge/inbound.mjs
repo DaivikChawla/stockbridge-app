@@ -62,7 +62,7 @@ export function createDedupeCache(maxSize = 500) {
   };
 }
 
-const WRITE_CMD_RE = /^\s*(?:add(?:\s+stock)?\b|stock\s+add\b|receive\b|restock\b|inward\b|confirm\b|yes\b|haan\b|ha\b|ok\b|edit\b|cancel\b|no\b|nahi\b|nahin\b|stop\b|reject\b|history\b|log\b|activity\b|recent\b)/i;
+const WRITE_CMD_RE = /^\s*(?:add(?:\s+stock)?\b|stock\s+add\b|receive\b|restock\b|inward\b|confirm\b|confirn\b|comfirm\b|confrim\b|confrm\b|cnfrm\b|save\b|done\b|yes\b|haan\b|ha\b|ok\b|edit\b|cancel\b|cancle\b|cncl\b|no\b|nahi\b|nahin\b|stop\b|reject\b|mat\b|history\b|log\b|activity\b|recent\b)/i;
 
 /** True when an inbound text message should go to the autonomous write endpoint instead of help. */
 export function isWriteCommand(text) {
