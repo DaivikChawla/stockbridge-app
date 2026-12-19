@@ -49,3 +49,13 @@ test("dedupe cache rejects duplicates and bounds size", () => {
   assert.equal(cache.add("c"), true);
   assert.equal(cache.add("a"), true);
 });
+
+test("text help rejects groups, outsiders, stale messages and images", async () => {
+  const { shouldHandleText } = await import("./inbound.mjs");
+  const text = baseMsg({ message: { conversation: "stock Maggi" } });
+  assert.equal(shouldHandleText(text, ALLOWED, NOW).ok, true);
+  assert.equal(shouldHandleText(baseMsg(), ALLOWED, NOW).ok, false);
+  assert.equal(shouldHandleText({ ...text, key: { ...text.key, remoteJid: "1@g.us" } }, ALLOWED, NOW).ok, false);
+  assert.equal(shouldHandleText({ ...text, key: { ...text.key, remoteJid: "919900000099@s.whatsapp.net" } }, ALLOWED, NOW).ok, false);
+  assert.equal(shouldHandleText({ ...text, messageTimestamp: 1 }, ALLOWED, NOW).ok, false);
+});

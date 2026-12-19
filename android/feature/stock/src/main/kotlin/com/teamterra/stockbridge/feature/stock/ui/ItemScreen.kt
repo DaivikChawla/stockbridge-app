@@ -40,6 +40,7 @@ import com.teamterra.stockbridge.core.designsystem.component.formatRupees
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.designsystem.theme.tabularFigures
 import com.teamterra.stockbridge.core.model.api.StockItemOut
+import com.teamterra.stockbridge.core.model.api.StockLotOut
 import com.teamterra.stockbridge.core.ui.SbTopBar
 import com.teamterra.stockbridge.feature.counter.ui.packPhoto
 import com.teamterra.stockbridge.feature.stock.R
@@ -56,7 +57,7 @@ fun StockItemRoute(
     vm: StockItemViewModel = hiltViewModel()
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    StockItemContent(ui, onBack, openOffer, openDocument, onRetry = vm::retry)
+    StockItemContent(ui, onBack, openOffer, openDocument, onRetry = vm::retry, onOfferLot = vm::offer)
 }
 
 @Composable
@@ -65,12 +66,20 @@ fun StockItemContent(
     onBack: () -> Unit,
     openOffer: (String) -> Unit,
     openDocument: (String) -> Unit,
-    onRetry: () -> Unit = {}
+    onRetry: () -> Unit = {},
+    onOfferLot: (String, Int) -> Unit = { _, _ -> }
 ) {
     val item = ui.item
     Scaffold(topBar = { SbTopBar(item?.let { "${it.name} ${it.pack}" } ?: stringResource(R.string.stock_title), onBack) }) { padding ->
         when {
-            item != null -> ItemBody(item, Modifier.padding(padding), openOffer, openDocument)
+            item != null ->
+                ItemBody(
+                    item,
+                    Modifier.padding(padding),
+                    openOffer,
+                    openDocument,
+                    offers = if (ui.state.isOwner) OfferControls(ui.offering, ui.offerFailed, onOfferLot) else null
+                )
 
             // Opened from a link with no shelf read yet, and the read failed: say so and offer Retry (task 24c).
             ui.state.stock == null && ui.state.load == StockLoad.Failed ->
@@ -88,8 +97,17 @@ fun StockItemContent(
     }
 }
 
+/** p68: the owner's "offer to other shops" controls; null for a helper, who doesn't decide where stock goes. */
+data class OfferControls(val sending: String?, val failed: String?, val onOffer: (String, Int) -> Unit)
+
 @Composable
-private fun ItemBody(item: StockItemOut, modifier: Modifier, openOffer: (String) -> Unit, openDocument: (String) -> Unit) {
+private fun ItemBody(
+    item: StockItemOut,
+    modifier: Modifier,
+    openOffer: (String) -> Unit,
+    openDocument: (String) -> Unit,
+    offers: OfferControls? = null
+) {
     val spacing = StockbridgeTheme.spacing
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(spacing.gutter),
@@ -141,6 +159,7 @@ private fun ItemBody(item: StockItemOut, modifier: Modifier, openOffer: (String)
                     lot.reservedQty.takeIf {
                         it > 0
                     }?.let { Text(stringResource(R.string.stock_batch_reserved, it), style = MaterialTheme.typography.bodyMedium) }
+                    offers?.let { OfferLot(lot, it) }
                     HorizontalDivider(color = StockbridgeTheme.colors.rule)
                 }
             }
@@ -187,3 +206,33 @@ private fun Doing(item: StockItemOut, openOffer: (String) -> Unit, openDocument:
 }
 
 private const val WEEK = 7
+
+/**
+ * p68: the owner asks Stockbridge to move this batch to a shop that will sell it. Nothing leaves now: the agent plans
+ * it on its next run, the other owner says yes or no, and this owner confirms the give as usual.
+ */
+@Composable
+private fun OfferLot(lot: StockLotOut, c: OfferControls) {
+    val free = lot.qty - lot.reservedQty
+    val offered = lot.offeredQty ?: 0
+    val busy = c.sending == lot.lotId
+    if (offered > 0) {
+        Text(stringResource(R.string.stock_offer_done, offered), style = MaterialTheme.typography.bodyMedium)
+        StockbridgeButton(
+            stringResource(R.string.stock_offer_withdraw),
+            { c.onOffer(lot.lotId, 0) },
+            kind = ButtonKind.Text,
+            enabled = !busy
+        )
+    } else if (free > 0 && lot.daysToExpiry > 0) {
+        StockbridgeButton(
+            stringResource(R.string.stock_offer_button, free),
+            { c.onOffer(lot.lotId, free) },
+            kind = ButtonKind.Outlined,
+            enabled = !busy
+        )
+    }
+    if (c.failed == lot.lotId && !busy) {
+        Text(stringResource(R.string.stock_offer_failed), style = MaterialTheme.typography.bodyMedium)
+    }
+}

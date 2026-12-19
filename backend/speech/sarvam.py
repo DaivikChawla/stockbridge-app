@@ -9,10 +9,11 @@ to disk, the database or logs, and transcripts are not logged either.
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlencode
 
@@ -32,13 +33,39 @@ class SarvamError(Exception):
 class Transcript:
     final: bool
     text: str
+    # p71: with diarization on, a final's words grouped into turns by speaker, in order: (speaker, text). Empty when
+    # Sarvam gave no speaker labels; then the final is one utterance, as before.
+    turns: list[tuple[str, str]] = field(default_factory=list)
 
 
-def stream_url(base: str, *, language: str = "hi", keyterms: list[str] | None = None) -> str:
+def speaker_turns(words: Any) -> list[tuple[str, str]]:
+    """Consecutive words of one speaker as one turn. Words without a speaker label make no turns at all."""
+    if not isinstance(words, list) or not words:
+        return []
+    turns: list[tuple[str, str]] = []
+    for w in words:
+        if not isinstance(w, dict) or w.get("speaker") is None:
+            return []
+        spk, word = str(w["speaker"]), str(w.get("word") or w.get("text") or "").strip()
+        if not word:
+            continue
+        if turns and turns[-1][0] == spk:
+            turns[-1] = (spk, f"{turns[-1][1]} {word}")
+        else:
+            turns.append((spk, word))
+    return turns
+
+
+def stream_url(base: str, *, language: str = "hi", keyterms: list[str] | None = None, diarize: bool = False) -> str:
     q: dict[str, Any] = {"language_code": LANGS.get(language, "hi-IN"), "model": "saaras:v4", "mode": "codemix",
                          "sample_rate": 16000, "encoding": "linear16", "endpointing": "vad"}
     if keyterms:
         q["keyterms"] = json.dumps(keyterms[:50], ensure_ascii=False)
+    if diarize:  # p71: speaker labels on each final's words (Sarvam realtime `with_diarization`)
+        # Word times are a documented realtime parameter; with diarization the words carry `speaker` too. If Sarvam
+        # ignores `with_diarization`, the words come without speakers and nothing changes.
+        q["timestamp_granularity"] = "word"
+        q["with_diarization"] = "true"
     return f"{base}?{urlencode(q)}"
 
 
@@ -46,8 +73,9 @@ class SarvamStream:
     """One streaming session. `async with SarvamStream(...) as s: await s.send(pcm); async for t in s: ...`"""
 
     def __init__(self, api_key: str, base_url: str, *, language: str = "hi", keyterms: list[str] | None = None,
-                 open_timeout: float = 5.0) -> None:
-        self._url = stream_url(base_url, language=language, keyterms=keyterms)
+                 open_timeout: float = 5.0, diarize: bool = False) -> None:
+        self._url = stream_url(base_url, language=language, keyterms=keyterms, diarize=diarize)
+        self._diarize = diarize
         self._key = api_key
         self._timeout = open_timeout
         self._ws: ClientConnection | None = None
@@ -58,7 +86,26 @@ class SarvamStream:
                                      open_timeout=self._timeout, max_size=2**20)
         except Exception as e:  # handshake refused (bad key: 403), DNS, timeout
             raise SarvamError("connect_failed", type(e).__name__) from None
+        if self._diarize:
+            await self._first_reply()
         return self
+
+    async def _first_reply(self) -> None:
+        """p71: with diarization, read Sarvam's first message: a refused parameter is a fatal `error` right after the
+        handshake, raised here so the caller can open again without it. `session.begin` is the normal answer."""
+        assert self._ws is not None
+        try:
+            raw = await asyncio.wait_for(self._ws.recv(), self._timeout)
+        except Exception:
+            return  # nothing yet: carry on, as without diarization
+        try:
+            msg = json.loads(raw)
+        except (json.JSONDecodeError, TypeError):
+            return
+        data = msg.get("data") if isinstance(msg.get("data"), dict) else msg
+        if (msg.get("type") or msg.get("event")) == "error" and data.get("is_fatal", True):
+            await self._ws.close()
+            raise SarvamError("diarization_refused", str(data.get("code", "error")))
 
     async def __aexit__(self, *_: object) -> None:
         if self._ws is not None:
@@ -101,7 +148,7 @@ class SarvamStream:
             if kind == "transcript.partial":
                 yield Transcript(False, str(data.get("text", "")))
             elif kind == "transcript.final":
-                yield Transcript(True, str(data.get("text", "")))
+                yield Transcript(True, str(data.get("text", "")), speaker_turns(data.get("words")))
             elif kind == "error":
                 if data.get("is_fatal", True):
                     raise SarvamError(str(data.get("code", "error")), str(data.get("message", ""))[:200])

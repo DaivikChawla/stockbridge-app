@@ -1369,4 +1369,51 @@ class CounterRepositoryTest {
         settle()
         assertTrue(requests.none { it.url.encodedPath == "/v1/sales/sale-1/answer" })
     }
+
+    @Test
+    fun clearSessionResetsScreenCancelsPendingUndoAndClearsServerPool() = runTest {
+        val sale1 = Samples.sale("needs_answer", question = Samples.packQuestion, id = "sale-1", paid = 31300)
+        val sale2 = Samples.sale("flagged", id = "sale-2", paid = 2800, lines = Samples.savedLines.take(1))
+        var payCount = 0
+        answer = { req ->
+            when (req.url.encodedPath) {
+                "/v1/payments/notification" -> {
+                    payCount++
+                    val out = if (payCount == 1) {
+                        Samples.payment("needs_answer", sale = sale1, id = "pay-1")
+                    } else {
+                        Samples.payment("flagged", sale = sale2, id = "pay-2").copy(amountPaise = 2800)
+                    }
+                    respondJson(StockbridgeJson.encodeToString(com.teamterra.stockbridge.core.model.api.PaymentOut.serializer(), out))
+                }
+
+                "/v1/counter/shop-1" -> respondJson("""{"lines":[]}""")
+
+                "/v1/counter/shop-1/edit" -> respondJson("""{"lines":[]}""")
+
+                else -> respondJson("{}")
+            }
+        }
+        val repo = repository()
+        runCurrent()
+        repo.onAlert(UpiCredit(31300, UpiApp.GooglePay, verified = true), 1_000L, "hash-sess-00000001", ticket)
+        runCurrent()
+        // Pending undo tap on sale-1, then second payment archives sale-1 into swipe deck.
+        repo.choose(Chosen("sale-1", line = 2, itemId = "goodday_20", confirm = null, atMillis = 1_200L, version = 1))
+        repo.onAlert(UpiCredit(2800, UpiApp.GooglePay, verified = true), 2_000L, "hash-sess-00000002", ticket)
+        runCurrent()
+        assertTrue(repo.state.value.hasSessionContent)
+        assertEquals(1, repo.state.value.deckCards.size)
+        requests.clear()
+
+        repo.clearSession()
+        // Screen clears synchronously right away.
+        assertFalse(repo.state.value.hasSessionContent)
+        assertEquals(Outcome.Idle, repo.state.value.outcome)
+        assertTrue(repo.state.value.recentCards.isEmpty())
+
+        settle()
+        // Server pool is cleared via /edit and no stale answer was sent.
+        assertTrue(requests.any { it.url.encodedPath == "/v1/counter/shop-1/edit" })
+    }
 }

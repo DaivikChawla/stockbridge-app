@@ -7968,6 +7968,139 @@
         }
       }
     },
+    "/v1/shops/{shop_id}/lots/{lot_id}/offer": {
+      "post": {
+        "tags": [
+          "lots"
+        ],
+        "summary": "Offer Lot",
+        "description": "The owner asks the agent to move units of this lot to another shop on the route (p68). Nothing moves now: the\nagent plans it on its next run, other owners still say yes or no, and this owner still confirms the give. The\noffer lasts until the lot expires; 0 withdraws it. Only the shop's owner, and only while the shop shares stock.",
+        "operationId": "offer_lot",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Shop Id"
+            }
+          },
+          {
+            "name": "lot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Lot Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days.",
+              "title": "Idempotency-Key"
+            },
+            "description": "UUID made when the write is created on the device. A retry with the same key and body gets the first response back; the change happens once. Kept 7 days."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LotOfferIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LotOfferOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role not allowed"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found (or not yours)"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          }
+        }
+      }
+    },
     "/v1/shops/{shop_id}/weekly-report": {
       "get": {
         "tags": [
@@ -9264,6 +9397,65 @@
               }
             },
             "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/v1/inbound/whatsapp/help": {
+      "post": {
+        "tags": [
+          "whatsapp"
+        ],
+        "summary": "Whatsapp Help",
+        "operationId": "inbound_whatsapp_help",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HelpIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HelpOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -12601,6 +12793,48 @@
         ],
         "title": "HeardOut"
       },
+      "HelpIn": {
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Message Id"
+          },
+          "sender_phone": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 6,
+            "title": "Sender Phone"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message_id",
+          "sender_phone",
+          "text"
+        ],
+        "title": "HelpIn"
+      },
+      "HelpOut": {
+        "properties": {
+          "reply_text": {
+            "type": "string",
+            "title": "Reply Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reply_text"
+        ],
+        "title": "HelpOut"
+      },
       "ImportResult": {
         "properties": {
           "simulated": {
@@ -12996,6 +13230,46 @@
           "hi"
         ],
         "title": "Locale"
+      },
+      "LotOfferIn": {
+        "properties": {
+          "qty": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Qty"
+          }
+        },
+        "type": "object",
+        "required": [
+          "qty"
+        ],
+        "title": "LotOfferIn",
+        "description": "p68: the owner asks the agent to move units of one lot to another shop on the route. 0 withdraws."
+      },
+      "LotOfferOut": {
+        "properties": {
+          "lot_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lot Id"
+          },
+          "offered_qty": {
+            "type": "integer",
+            "title": "Offered Qty"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lot_id",
+          "offered_qty",
+          "note"
+        ],
+        "title": "LotOfferOut"
       },
       "LotSource": {
         "type": "string",
@@ -16266,6 +16540,18 @@
             ],
             "title": "Unsold At Expiry",
             "description": "Units still on the shelf when this lot expires, at this shop's own pace (first expiry first out)"
+          },
+          "offered_qty": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offered Qty",
+            "description": "Units the owner asked the agent to move to another shop (p68); null when none"
           }
         },
         "type": "object",

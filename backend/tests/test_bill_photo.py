@@ -136,8 +136,11 @@ def test_vision_json_filters_unknown_items_and_extracts_valid_draft(monkeypatch)
     assert parsed.rows[0].item_id == "lays_10" and parsed.rows[0].net_cost_paise == 760
     assert parsed.rows[1].item_id is None and "item_id" in parsed.rows[1].missing_fields
 
-    # Mocked vision call succeeds cleanly, and returns None safely when no key is set.
+    # Mocked vision call succeeds cleanly, and returns None safely when neither key nor OCR is available.
+    from capture import bill_photo as bill_mod
+
     monkeypatch.setattr(get_settings(), "nvidia_api_key", "")
+    monkeypatch.setattr(bill_mod, "ocr_image_bytes", lambda *_a, **_kw: "")
     assert extract_invoice_with_vision(FIXTURE_PNG.read_bytes(), "image/png", CAT) is None
 
     monkeypatch.setattr(get_settings(), "nvidia_api_key", "test-key")
@@ -179,8 +182,11 @@ async def test_bill_photo_api_guards_fallback_zero_writes_and_duplicate_detectio
     bad_img = base64.b64encode(b"not-an-image-bytes").decode()
     assert (await client.post(f"{base}/image", headers=owner, json={"image_base64": bad_img})).status_code == 422
 
-    # Without a vision key, valid synthetic PNG returns ocr_status="unavailable" instead of crashing.
+    # Without a vision key or OCR binary, valid synthetic PNG returns ocr_status="unavailable" instead of crashing.
+    from capture import bill_photo as bill_mod
+
     monkeypatch.setattr(get_settings(), "nvidia_api_key", "")
+    monkeypatch.setattr(bill_mod, "ocr_image_bytes", lambda *_a, **_kw: "")
     syn_b64 = base64.b64encode(FIXTURE_PNG.read_bytes()).decode()
     img_res = await client.post(f"{base}/image", headers=owner, json={"image_base64": syn_b64})
     assert img_res.status_code == 200 and img_res.json()["ocr_status"] == "unavailable"
@@ -202,3 +208,66 @@ async def test_bill_photo_api_guards_fallback_zero_writes_and_duplicate_detectio
     assert rec.status_code == 200 and rec.json()["recorded"] is True
     again = await client.post(f"{base}/parse", headers=owner, json={"text": SYNTHETIC_INVOICE_TEXT})
     assert again.status_code == 200 and again.json()["duplicate_invoice"] is True
+
+
+def test_vision_outage_falls_back_to_in_memory_ocr(monkeypatch):
+    from capture import bill_photo as B
+    from speech import llm
+
+    monkeypatch.setattr(llm, "_cfg", lambda: ("", "", ""))
+    monkeypatch.setattr(
+        B,
+        "ocr_image_bytes",
+        lambda _bytes, timeout=10.0: (
+            "Invoice No: INV-OCR-7\n"
+            "Lays | Qty 24 | MRP 10 | Rate 8 | Disc 5% | Batch B24 | Exp 2027-03-15\n"
+        ),
+    )
+    draft = B.extract_invoice_with_vision(b"fake-png-bytes", "image/png", CAT)
+    assert draft is not None
+    assert draft.invoice_ref == "INV-OCR-7"
+    assert len(draft.rows) == 1
+    assert draft.rows[0].ordered_qty == 24
+    assert draft.rows[0].batch_code == "B24"
+    assert draft.rows[0].expiry_on == date(2027, 3, 15)
+
+
+def test_optional_vision_transcribes_without_catalogue_then_matches_printed_mrp(monkeypatch):
+    monkeypatch.setenv("BILL_PHOTO_GROQ_API_KEY", "invoice-test-key")
+    monkeypatch.setenv("BILL_PHOTO_GROQ_MODEL", "test-vision")
+
+    def vision(request):
+        assert request.url.host == "api.groq.com"
+        assert request.headers["Authorization"] == "Bearer invoice-test-key"
+        body = json.loads(request.content)
+        assert body["response_format"] == {"type": "json_object"}
+        prompt = body["messages"][1]["content"][0]["text"]
+        assert "goodday_20" not in prompt and "Catalogue:" not in prompt
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps({"items": [
+            {"name": "Good Day", "item_id": "lays_10", "labeled_fields": "Qty 10 | MRP 20"},
+            {"name": "Maggi", "labeled_fields": "12 Qty | MRP 10 | Exp 04/2027", "expiry_on": "2027-04-01"},
+            {"name": "Lay's", "labeled_fields": "10 Rs | 24 Qty", "purchase_cost_paise": 2400, "ordered_qty": 10},
+        ]})}}]})
+
+    monkeypatch.setattr(llm, "transport", httpx.MockTransport(vision))
+    draft = extract_invoice_with_vision(FIXTURE_PNG.read_bytes(), "image/png", CAT)
+    assert draft is not None
+    goodday, maggi, lays = draft.rows
+    assert goodday.item_id == "goodday_20" and goodday.ordered_qty == 10
+    assert maggi.mrp_paise == 1000 and "mrp_paise" in maggi.uncertain_fields
+    assert maggi.expiry_hint == "2027-04" and maggi.expiry_on is None
+    assert lays.item_id == "lays_10" and lays.ordered_qty == 24
+    assert lays.mrp_paise is None and lays.purchase_cost_paise is None
+
+
+def test_optional_vision_failure_keeps_ocr_draft(monkeypatch):
+    from capture import bill_photo
+
+    monkeypatch.setenv("BILL_PHOTO_GROQ_API_KEY", "invoice-test-key")
+    monkeypatch.setenv("BILL_PHOTO_GROQ_MODEL", "test-vision")
+    monkeypatch.setattr(llm, "transport", httpx.MockTransport(lambda _request: httpx.Response(503)))
+    monkeypatch.setattr(llm, "available", lambda: False)
+    monkeypatch.setattr(bill_photo, "ocr_image_bytes", lambda _data, *, timeout: SYNTHETIC_INVOICE_TEXT)
+    draft = extract_invoice_with_vision(FIXTURE_PNG.read_bytes(), "image/png", CAT)
+    assert draft is not None and len(draft.rows) == 3
+    assert draft.rows[0].batch_code == "B24"

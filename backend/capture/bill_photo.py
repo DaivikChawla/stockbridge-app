@@ -9,12 +9,17 @@ from __future__ import annotations
 import base64
 import calendar
 import hashlib
+import io
 import json
+import os
 import re
+import subprocess
 import uuid
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, InvalidOperation
+
+import httpx
 
 from capture.catalogue import Catalogue, stem, tokens
 
@@ -76,7 +81,8 @@ _DISC_RS = re.compile(
     re.IGNORECASE,
 )
 _QTY = re.compile(
-    r"\bqty\s*[:\-]?\s*(\d{1,5})\s*(cases?|cartons?|box(?:es)?|packs?|pkts?|pcs?|units?)?\b",
+    r"\bqty\s*[:\-]?\s*(\d{1,5})\s*(cases?|cartons?|box(?:es)?|packs?|pkts?|pcs?|units?)?\b"
+    r"|(?<![\d.,])\b(\d{1,5})\s*qty\b",
     re.IGNORECASE,
 )
 _SKIP_LINE = re.compile(
@@ -314,7 +320,7 @@ def _parse_invoice_line(line: str, cat: Catalogue) -> BillPhotoRow | None:
         row.discount_paise = _to_paise(m.group(1))
     m = _QTY.search(stripped)
     if m:
-        q = int(m.group(1))
+        q = int(m.group(1) or m.group(3))
         if 1 <= q <= MAX_QTY:
             row.ordered_qty = q
             unit_raw = (m.group(2) or "").lower()
@@ -364,7 +370,7 @@ def parse_invoice_text(text: str, cat: Catalogue, invoice_ref_override: str | No
     return draft
 
 
-def draft_from_vision_json(payload: dict, cat: Catalogue) -> BillPhotoDraft:
+def draft_from_vision_json(payload: dict, cat: Catalogue, *, catalogue_in_prompt: bool = True) -> BillPhotoDraft:
     """Validate structured JSON extracted from an invoice image. Never invents item IDs or expiry dates."""
     draft = BillPhotoDraft(
         invoice_ref=str(payload.get("invoice_ref") or "").strip()[:MAX_REF_LEN] or None,
@@ -377,9 +383,22 @@ def draft_from_vision_json(payload: dict, cat: Catalogue) -> BillPhotoDraft:
     for raw in items[:MAX_ROWS]:
         if not isinstance(raw, dict):
             continue
-        item_id = raw.get("item_id")
-        cands: list[str] = []
         label = str(raw.get("name") or "").strip()[:60]
+        if not catalogue_in_prompt:
+            # Parse labeled values ourselves. A bare rupee amount cannot determine MRP or cost.
+            fields = str(raw.get("labeled_fields") or "").strip()[:300]
+            row = _parse_invoice_line(f"{label} | {fields}", cat) or BillPhotoRow()
+            cands, _ = _match_pack(tokens(label), cat)
+            if cat.in_paise and row.mrp_paise is not None:
+                cands = [candidate for candidate in cands if cat.by_id[candidate].price == row.mrp_paise] or cands
+            row.item_id = cands[0] if len(cands) == 1 else None
+            row.candidates = cands
+            row.line_label = cat.by_id[row.item_id].label if row.item_id is not None else label
+            if label or fields:
+                draft.rows.append(_finalize_row(row, cat))
+            continue
+        item_id = raw.get("item_id")
+        cands = []
         if isinstance(item_id, str) and item_id in cat.by_id:
             cands = [item_id]
             label = cat.by_id[item_id].label
@@ -418,49 +437,130 @@ def draft_from_vision_json(payload: dict, cat: Catalogue) -> BillPhotoDraft:
     return draft
 
 
-def extract_invoice_with_vision(image_bytes: bytes, mime: str, cat: Catalogue, *, timeout: float = 12.0) -> BillPhotoDraft | None:
-    """Optional in-memory vision extraction using the configured OpenAI-compatible key. Returns None when unavailable."""
-    from speech import llm
+def ocr_image_bytes(image_bytes: bytes, *, timeout: float = 10.0) -> str:
+    """Run in-memory OCR on invoice image bytes via Tesseract (no temp files written). Returns '' if unavailable."""
+    try:
+        from PIL import Image, ImageOps
 
-    key, model, url = llm._cfg()
-    if not key or not model:
-        return None
-    b64 = base64.b64encode(image_bytes).decode("ascii")
-    catalogue_lines = "\n".join(f"- {it.id}: {it.label} (MRP {it.price} paise)" for it in cat.items[:60])
+        img = ImageOps.grayscale(Image.open(io.BytesIO(image_bytes)))
+        w, h = img.size
+        if 0 < w < 1600:
+            scale = min(3, max(2, 1800 // w))
+            img = img.resize((w * scale, h * scale), Image.Resampling.LANCZOS)
+        img = ImageOps.autocontrast(img)
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        payload = buf.getvalue()
+    except Exception:
+        payload = image_bytes
+    try:
+        proc = subprocess.run(
+            ["tesseract", "stdin", "stdout", "--psm", "4"],
+            input=payload,
+            capture_output=True,
+            timeout=timeout,
+            check=False,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return ""
+    if proc.returncode != 0:
+        return ""
+    return proc.stdout.decode("utf-8", errors="replace").strip()[:MAX_TEXT_LEN]
+
+
+def _invoice_schema_prompt(cat: Catalogue | None) -> str:
+    if cat is None:
+        return (
+            "Transcribe distributor invoice headers and every visible item row as JSON with keys "
+            "invoice_ref, invoice_date (YYYY-MM-DD or null), supplier_name and items. "
+            "Each item has name (as written) and labeled_fields (a string of values copied from the row, "
+            "with their labels copied from the row or table header). Separate fields with |. Use labels Qty, "
+            "MRP, Rate, Disc, Batch and Exp only when the photo supplies that label or its equivalent. "
+            "Copy digits and dates as printed, e.g. Exp 04/2027. An amount with just Rs or ₹ has no price label. "
+            "Do not add labels to it or treat it as quantity. Omit unclear fields. Do not infer or calculate values."
+        )
     prompt = (
         "Extract distributor purchase invoice headers and line items as JSON with keys: "
         "invoice_ref, invoice_date (YYYY-MM-DD or null), supplier_name, items (array of objects with "
-        "item_id (matching catalogue or null), name, ordered_qty (int), unit_kind ('packs'|'cases'), "
+        "item_id (matching catalogue or null), name, ordered_qty (int|null), unit_kind ('packs'|'cases'), "
         "mrp_paise (int|null), purchase_cost_paise (int|null), discount_pct (number|null), "
         "discount_paise (int|null), batch_code (string|null), expiry_on (YYYY-MM-DD|null), expiry_hint (string|null)). "
-        "Never infer expiry dates from typical shelf life. Use null when missing or unclear.\n"
-        f"Catalogue:\n{catalogue_lines}"
+        "Never infer expiry dates from typical shelf life. Use null when missing or unclear. "
+        "Note: OCR may fuse table separators or misread '8' vs 'B' or drop '|' before '0%'."
     )
-    body = {
-        "model": model,
-        "temperature": 0,
-        "max_tokens": 900,
-        "messages": [
-            {"role": "system", "content": "Return only valid JSON matching the requested schema."},
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": prompt},
-                    {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}"}},
-                ],
-            },
-        ],
-    }
-    try:
-        r = llm._post(url, key, body, timeout)
-        r.raise_for_status()
-        content = r.json()["choices"][0]["message"]["content"] or ""
-        m = re.search(r"\{.*\}", content, flags=re.S)
-        if not m:
-            return None
-        parsed = json.loads(m.group(0))
-    except Exception:
+    catalogue_lines = "\n".join(f"- {it.id}: {it.label} (MRP {it.price} paise)" for it in cat.items[:60])
+    return f"{prompt}\nCatalogue:\n{catalogue_lines}"
+
+
+def extract_invoice_from_ocr_text(text: str, cat: Catalogue, *, timeout: float = 12.0,
+                                  use_catalogue_prompt: bool = True) -> BillPhotoDraft:
+    """Parse raw OCR text using the configured text LLM first, falling back to deterministic line rules."""
+    from speech import llm
+
+    if llm.available():
+        try:
+            parsed = llm.chat_json(
+                "Return only valid JSON matching the requested schema.",
+                f"{_invoice_schema_prompt(cat if use_catalogue_prompt else None)}\n\nOCR text:\n{text}",
+                timeout=timeout,
+            )
+            if isinstance(parsed, dict):
+                draft = draft_from_vision_json(parsed, cat, catalogue_in_prompt=use_catalogue_prompt)
+                if draft.rows:
+                    return draft
+        except Exception:
+            pass
+    return parse_invoice_text(text, cat)
+
+
+def extract_invoice_with_vision(image_bytes: bytes, mime: str, cat: Catalogue, *, timeout: float = 12.0) -> BillPhotoDraft | None:
+    """Extract an invoice draft in memory: try direct vision first, then Tesseract OCR + text LLM/rule fallback."""
+    from speech import llm
+
+    bill_key = os.getenv("BILL_PHOTO_GROQ_API_KEY", "").strip()
+    bill_model = os.getenv("BILL_PHOTO_GROQ_MODEL", "").strip()
+    use_groq = bool(bill_key and bill_model)
+    key, model, url = (bill_key, bill_model, "https://api.groq.com/openai/v1/chat/completions") if use_groq else llm._cfg()
+    if key and model:
+        b64 = base64.b64encode(image_bytes).decode("ascii")
+        prompt = _invoice_schema_prompt(None if use_groq else cat)
+        body = {
+            "model": model,
+            "temperature": 0,
+            "max_tokens": 900,
+            "messages": [
+                {"role": "system", "content": "Return only valid JSON matching the requested schema."},
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": prompt},
+                        {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}"}},
+                    ],
+                },
+            ],
+        }
+        try:
+            vision_timeout = min(timeout, 8.0)
+            if use_groq:
+                body["response_format"] = {"type": "json_object"}
+                with httpx.Client(transport=llm.transport, timeout=vision_timeout) as client:
+                    r = client.post(url, json=body, headers={"Authorization": f"Bearer {key}", "User-Agent": "Stockbridge"})
+            else:
+                r = llm._post(url, key, body, vision_timeout)
+            r.raise_for_status()
+            content = r.json()["choices"][0]["message"]["content"] or ""
+            m = re.search(r"\{.*\}", content, flags=re.S)
+            if m:
+                parsed = json.loads(m.group(0))
+                if isinstance(parsed, dict):
+                    draft = draft_from_vision_json(parsed, cat, catalogue_in_prompt=not use_groq)
+                    if draft.rows:
+                        return draft
+        except Exception:
+            pass
+
+    ocr_text = ocr_image_bytes(image_bytes, timeout=10.0)
+    if not ocr_text:
         return None
-    if not isinstance(parsed, dict):
-        return None
-    return draft_from_vision_json(parsed, cat)
+    draft = extract_invoice_from_ocr_text(ocr_text, cat, timeout=timeout, use_catalogue_prompt=not use_groq)
+    return draft if (draft.rows or draft.invoice_ref) else None

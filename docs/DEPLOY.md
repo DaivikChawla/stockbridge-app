@@ -5,6 +5,8 @@ https://stockbridge-api-ur2b.azurewebsites.net (Azure App Service, B1) and the d
 (Vercel). Every command below needs the logins (Azure for Students, Vercel, Supabase, the domain).
 Hosting decision: `docs/DECISIONS.md` (API on Azure App Service, Central India; Postgres on Supabase, Mumbai; web on
 Vercel) and `docs/ARCHITECTURE.md` §12 (B1 Linux, Always On, WebSockets on, one instance, ADR-010).
+
+Keep-alive: `.github/workflows/keepalive.yml` opens `/v1/healthz` every 5 minutes (and reports `/v1/readyz` as a warning), so the API stays awake even if Always On is off. Run it by hand from the Actions tab with "Run workflow".
 **Fallback if Azure is unavailable:** the API on Render's free plan, Singapore, from `render.yaml` (§2b, ADR-040). Steps
 §1, §3, §4 and §5 are the same for both hosts; only the API URL changes.
 
@@ -146,6 +148,7 @@ A variable left blank takes the code's default (`app/config.py`).
 | `STOCKBRIDGE_MODEL` | blank | blank = the default in `backend/.env.example` |
 | `LLM_TIMEOUT_S` | blank | blank = 4.0 s |
 | `SARVAM_API_KEY` | optional | dashboard.sarvam.ai → API keys; blank = the phone's own recogniser |
+| `SARVAM_DIARIZATION` | blank | `true` asks Sarvam for speaker labels (p71); needs `SARVAM_API_KEY`. Sarvam's realtime docs describe diarized words on each final but don't list `with_diarization` among the realtime connection parameters, so check with a live key: if Sarvam refuses it, the socket reopens without it; if it ignores it, nothing changes. Keep it off for a demo until two people have been tried at the counter |
 | `SARVAM_TTS_MODEL`, `SARVAM_TTS_SPEAKER`, `TTS_CACHE_DIR` | blank | defaults; the TTS cache is lost on each restart, which is fine |
 | `LYZR_API_KEY`, `LYZR_AGENT_ID` | optional | Lyzr Agent Studio (studio.lyzr.ai); blank = NIM, then a template |
 | `LYZR_BASE_URL` | blank | default |

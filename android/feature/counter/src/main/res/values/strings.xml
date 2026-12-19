@@ -82,6 +82,7 @@
     <string name="counter_cash">Paid in cash, %1$s</string>
     <string name="counter_cash_unknown">Paid in cash</string>
     <string name="counter_clear">Clear bill</string>
+    <string name="counter_clear_session">Clear session</string>
 
     <string name="counter_guide_step1">1. Speak what the customer takes in English or Hindi, e.g. \"2 Lay\'s and 1 Maggi\".</string>
     <string name="counter_guide_step2">2. Live items, prices, and total appear here so you can tell the customer what to pay.</string>

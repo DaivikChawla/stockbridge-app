@@ -644,6 +644,18 @@ data class HeardOut(
 )
 
 @Serializable
+data class HelpIn(
+    @SerialName("message_id") val messageId: String,
+    @SerialName("sender_phone") val senderPhone: String,
+    @SerialName("text") val text: String,
+)
+
+@Serializable
+data class HelpOut(
+    @SerialName("reply_text") val replyText: String,
+)
+
+@Serializable
 data class ImportResult(
     @SerialName("simulated") val simulated: Boolean = true,
     @SerialName("label") val label: String = "Simulated import",
@@ -761,6 +773,21 @@ enum class Locale {
     @SerialName("en") EN,
     @SerialName("hi") HI,
 }
+
+/**
+ * p68: the owner asks the agent to move units of one lot to another shop on the route. 0 withdraws.
+ */
+@Serializable
+data class LotOfferIn(
+    @SerialName("qty") val qty: Int,
+)
+
+@Serializable
+data class LotOfferOut(
+    @SerialName("lot_id") val lotId: String,
+    @SerialName("offered_qty") val offeredQty: Int,
+    @SerialName("note") val note: String,
+)
 
 @Serializable
 enum class LotSource {
@@ -1638,6 +1665,10 @@ data class StockLotOut(
      * Units still on the shelf when this lot expires, at this shop's own pace (first expiry first out)
      */
     @SerialName("unsold_at_expiry") val unsoldAtExpiry: Int? = null,
+    /**
+     * Units the owner asked the agent to move to another shop (p68); null when none
+     */
+    @SerialName("offered_qty") val offeredQty: Int? = null,
 )
 
 @Serializable

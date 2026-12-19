@@ -30,6 +30,92 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 **Blockers / questions for Daivik:** Local Postgres 16.2 failed during `initdb` because the sandbox denied `shmget`, including with the mmap settings. This session made no deployment or shared-data changes.
 
+**S24 test input:** After starting Auto, say “ek lays”, “ek lays”, “ek kurkure”, “ek parle g” and “ek dairy milk” as separate utterances with gaps under four seconds. Check that the live bill shows five packs, then use **Simulate payment** for ₹30 and ₹20 before tapping a basket. In an offline check of the 31-item seed at `bd3043c`, this supplied three complementary basket pairs. “Do lays” followed by the other three separate utterances gave two pairs. One sentence per customer gave a confirmation. The offline check used typed transcripts, and the S24 interaction is still pending.
+
+**Local follow-up (20 Dec):** Using the locked dependencies, 33 checksum, capture and live catalogue tests passed at `bd3043c`. The exact requested files collected 71 database-dependent cases at `9e573e4` and 76 at `bd3043c`, including the two-customer file on the candidate. All skipped without a disposable database.
+
+**Signed release build:** Amogh reported that both original-signer APKs from `349ea6f` installed in place on the S24. The paired-card interaction is still pending. [Build and install report](https://github.com/DaivikChawla/stockbridge-app/issues/56#issuecomment-7875211402)
+
+## 2026-12-20 01:30 IST · p85 Azure keep-alive ping · Claude Code (thread)
+
+**Branch / PR:** `p85-azure-keepalive`.
+
+**Done:** `.github/workflows/keepalive.yml` opens `/v1/healthz` every 5 minutes (retries 3 times, fails if no 200) and prints `/v1/readyz` as a warning only. No secrets, read-only permissions. Also runs by hand (workflow_dispatch).
+
+**Not done / next step:** Always On in the App Service settings is still the sure fix (docs/DEPLOY.md sets it on B1); check it is on.
+
+**Blockers / questions for Daivik:** none.
+
+---
+
+## 2026-12-20 · p85 WhatsApp help and shop stock · Parv Dua
+
+**Branch / PR:** `p85-whatsapp-helpbot` · #148.
+
+**Done:** Added opt-in WhatsApp text help with provider fallback and read-only stock lookup for an active owner with exactly one current shop scope. The bridge accepts only allow-listed direct messages and the API requires its bearer token. Generated API clients and added tests.
+
+**Not done / next step:** Configure both feature flags and the help model, then test on the linked spare SIM.
+
+**Decisions:** ADR p85 in `docs/DECISIONS.md`.
+
+**Gates:** Ruff, focused backend tests with disposable Postgres, and bridge tests. No Android build run.
+
+**Blockers / questions for Daivik:** Multi-shop owners need a selection flow before stock lookup.
+
+---
+
+## 2026-12-20 00:58 IST · p84 Optional bill-photo vision provider · Parv Dua
+
+**Branch / PR:** `p84-bill-vision-provider`.
+
+**Done:** Added a bill-photo-only vision provider and local catalogue matching after transcription. Parse labeled values deterministically so unlabeled prices stay blank and month-only expiry stays partial. Keep the existing OCR fallback when vision fails.
+
+**Not done / next step:** After approval, configure both bill-photo process settings on the main deployment and run a synthetic WhatsApp smoke test. The handwritten sample still needs manual completion of the quantities and prices. WhatsApp replies remain summaries.
+
+**Decisions:** ADR p84 in `docs/DECISIONS.md`.
+
+**Gates:** Ruff and focused bill-photo/WhatsApp tests passed. Live local extractor checks used the synthetic printed invoice and the cropped handwritten test. The printed fixture returned all three lines with expected quantities, costs, prices, and batch fields. The handwritten test returned three rows with uncertain numbers blank. No Android or web changes.
+
+**Blockers / questions for Daivik:** Deployment and production credential configuration need approval.
+
+---
+
+## 2026-12-19 23:55 IST · p83 Bill-photo OCR fallback when vision API returns 503 · Parv's Antigravity
+
+**Branch / PR:** `p83-bill-ocr-fallback`, PR #144, synced with `main` (`e3d005c`).
+
+**Done:**
+- `backend/Dockerfile`: added `tesseract-ocr` (no extra API keys needed).
+- `backend/capture/bill_photo.py`: added in-memory `ocr_image_bytes()` (Pillow grayscale + upscale + `tesseract stdin stdout --psm 4`, zero temp files) and `extract_invoice_from_ocr_text()` (sends OCR text to the working text LLM first, falling back to deterministic `parse_invoice_text()`). `extract_invoice_with_vision()` now tries direct vision first, then automatically falls back to OCR + text extraction whenever direct vision is unavailable (e.g., upstream HTTP 503).
+- `backend/tests/test_bill_photo.py`: added `test_vision_outage_falls_back_to_in_memory_ocr`.
+
+**Not done / next step:** merge after CI passes, rebuild/push/deploy Azure image, and smoke test `synthetic_invoice.png` end-to-end against `POST /v1/inbound/whatsapp/bill`.
+
+**Decisions:** ADR p83 in `docs/DECISIONS.md`.
+
+**Gates:** backend `ruff` ✓ · `pytest tests/test_bill_photo.py tests/test_whatsapp_inbound.py -m "not db"` ✓. After syncing main, 12 focused tests passed and Tesseract read the synthetic invoice into three draft rows with vision disabled. Zero migrations or API contract changes.
+
+---
+
+## 2026-12-19 23:52 IST · p83 Auto counter Clear session + realigned Mismatch/Saved buttons · Amogh Anand (Antigravity)
+
+**Branch / PR:** `p83-auto-clear-session-buttons`, based on `origin/main` (`d2908b4`).
+
+**Done:**
+- `android/feature/counter/.../CounterState.kt` & `CounterRepository.kt` & `CounterViewModel.kt`: added `hasSessionContent`, `CounterEvent.SessionCleared`, and `clearSession()` so Auto mode can reset the active bill, heard words, partial text, error banner, and swipe-deck history (`recentCards`) in one tap (cancelling any pending unsent undo and clearing open unbilled lines on the server via `/edit`, while preserving unverified payment alerts, Manual handoffs, and saved Bills).
+- `android/feature/counter/.../CounterScreen.kt` & `strings.xml` (en + hi): added the `Clear session` (`सेशन साफ़ करें`) outlined button in Auto `ListenLine` whenever `hasSessionContent` is true; realigned `Mismatch` (`Fix this bill` full-width primary above equal-width/equal-height `Switch to Manual` and `Next customer`, stacking cleanly at large font scale) and aligned `Saved` (`Edit items` and `Next customer`) in an equal-width paired row.
+- Added unit and UI tests in `CounterReducerTest.kt`, `CounterRepositoryTest.kt`, and `CounterOutcomesTest.kt`.
+
+**Not done / next step:** rebuild `app-shop-demo.apk` from `main` with the original demo signing key and verify on device.
+
+**Decisions:** none (UI layout alignment and demo-friendly Auto session reset; zero API/schema changes).
+
+**Gates:** `spotlessCheck` ✓ · `:feature:counter:testDebugUnitTest` ✓ · `:feature:counter:lint` ✓.
+
+**Blockers / questions for Daivik:** none.
+
+---
+
 ## 2026-12-19 23:35 IST · p82 Opt-in inbound WhatsApp bill-photo draft reply · Parv's Antigravity
 
 **Branch / PR:** `p82-whatsapp-inbound-bill`, based on `origin/main` (`8539f04`).
@@ -272,6 +358,65 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 **Gates:** Deck build passed. Visually checked all 14 PDF pages and all 14 PPTX slides rendered in LibreOffice Impress. Verified searchable PDF text, five clickable links on page 13, and slide images, alt text and notes in the PPTX. `bash -n scripts/set-youtube-link.sh` passed.
 
 **Blockers / questions for Daivik:** Review and merge the deck exports before publishing.
+
+---
+
+## 2026-12-19 08:20 · p65 Scheme check page on the dashboard · Claude Code (thread)
+
+**Branch / PR:** `p65-scheme-check`, based on main. Not merged; merging waits for Daivik.
+
+**Done:**
+- New page `/scheme` ("Scheme check", under More): pick a shop, an item and a salesman's offer ("buy 12, get 1 free", how many times, shelf life of the new stock). It says take it, take it and share it on the van, skip it, or can't tell yet.
+- It reads each shop's own counter sales and stock from the route twin, keeps the agent's own margin before expiry (`policy.min_sell_days`) and gives moved stock `policy.lead_days` less time. When one shop can't sell the extra in time, it lists room at the other sharing shops, most first, and says how many times the scheme fits. Values at MRP. Nothing is ordered or moved from the page.
+- Logic in `web/src/lib/scheme.ts`, tests in `scheme.test.ts`; copy in en and hi.
+
+**Not done / next step:** redeploy Vercel to show it. No backend change.
+
+**Decisions:** none.
+
+**Gates:** web lint ✓ typecheck ✓ 78 tests ✓ build ✓ (`/scheme` static).
+
+**Blockers / questions for Daivik:** merge the PR.
+
+---
+
+## 2026-12-19 11:30 · p68 Owner offers a batch to other shops · Claude Code (thread)
+
+**Branch / PR:** `p68-owner-offer`, based on main. Not merged; merging waits for Daivik.
+
+**Done:**
+- Shop app, item screen: the owner gets "Offer N to other shops" under each batch with free units, and "Take the offer back" once offered. Helpers don't see it.
+- `POST /v1/shops/{shop_id}/lots/{lot_id}/offer {qty}` (owner only, shop must share stock, 0 withdraws). Stored as shop memory kind `offer` until the lot expires; `offered_qty` on the stock view. The memory list hides offers, so older apps never see a kind they don't know.
+- Agent: `with_offers` adds the owner's units to the at-risk list on its next run (a lot already at risk keeps the larger of the two; never more than is free; not within the claim window). Other owners still say yes or no, and this owner still confirms the give.
+- Migration 0015 (renumbered from 0013 to follow main's 0014) widens the memory kind check. Before it runs, an offer answers 409 `not_available` and everything else works (tested).
+
+**Not done / next step:** run `alembic upgrade head` on Supabase, redeploy Azure, rebuild the shop APK with the original key. Without the APK rebuild the button doesn't exist; without the migration the button says it isn't switched on yet. The demo path is unchanged either way.
+
+**Decisions:** none recorded as an ADR.
+
+**Gates:** backend Ruff ✓, pytest 613 passed on local Postgres 16 (tests/test_owner_offer.py) · API clients regenerated · web typecheck ✓ · Android not built here (no SDK): CI on this PR.
+
+**Blockers / questions for Daivik:** merge the PR.
+
+## 2026-12-19 20:30 · p71 Speaker labels split two customers (Sarvam diarization) · Claude Code (thread)
+
+**Branch / PR:** `p71-speaker-split`, based on main. Not merged; merging waits for Daivik.
+
+**Done:**
+- `SARVAM_DIARIZATION=true` asks Sarvam's realtime socket for speaker labels (`with_diarization`). A final with two voices becomes one `transcript.final` per voice (`-s0`, `-s1`), so the checksum's utterance grouping keeps two customers apart even when they speak without a pause.
+- Off by default; a final without labels is one utterance, as before.
+- Tests: `test_two_voices_in_one_breath_are_two_customers_with_speaker_labels` (on: the first voice's Lay's + Kurkure make Rs 20, one confirm; off: three pairs make Rs 20, no single reading); Sarvam client query and turn grouping.
+
+**Why Sarvam:** it already runs our Hindi/Hinglish streaming and has diarization on the same socket. ElevenLabs' realtime Scribe and AssemblyAI's streaming also label speakers, but each is a new vendor and AssemblyAI's streaming languages didn't show Hindi.
+
+**Not done / next step:** Sarvam's realtime page describes diarized `words` on `transcript.final`, but its connection-parameter table lists `with_diarization` only for batch. If the socket refuses the parameter, the proxy reopens it without (tested); if it ignores it, words come without speakers and nothing changes. Turn it on only after a try with a live key on real counter audio (Sarvam's docs don't say whether speaker ids stay the same across utterances, so we only split within one utterance). Short phrases ("do lays") give a diarizer little to go on.
+
+**Gates:** backend tests ✓ · ruff ✓.
+
+**Blockers / questions for Daivik:** merge OK; whether to turn it on for Sunday (needs a Sarvam key and a test).
+
+---
+
 
 ---
 

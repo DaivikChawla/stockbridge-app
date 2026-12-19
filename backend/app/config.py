@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     llm_thinking_off: bool = True
     sarvam_api_key: str = ""
     sarvam_ws_url: str = "wss://api.sarvam.ai/speech-to-text-realtime/ws"
+    # p71: ask Sarvam for speaker labels; a final with two voices becomes one utterance per voice, so two customers
+    # who speak without a pause stay apart. Off unless set; without labels nothing changes.
+    sarvam_diarization: bool = False
     # Owner messaging (prompt 16). Lyzr answers owners' questions when both are set; else the NIM model.
     lyzr_api_key: str = ""
     lyzr_agent_id: str = ""

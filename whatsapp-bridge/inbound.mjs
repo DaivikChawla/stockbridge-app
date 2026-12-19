@@ -61,3 +61,11 @@ export function createDedupeCache(maxSize = 500) {
     },
   };
 }
+
+export function shouldHandleText(msg, allowed, nowMs = Date.now()) {
+  const checked = shouldHandleInbound(msg, allowed, nowMs);
+  if (checked.reason !== "not_image") return { ok: false };
+  const text = msg.message?.conversation ?? msg.message?.extendedTextMessage?.text;
+  if (typeof text !== "string" || !text.trim() || text.length > 500) return { ok: false };
+  return { ok: true, id: msg.key.id, sender: senderPhoneFromKey(msg.key), text: text.trim(), replyJid: msg.key.remoteJid };
+}

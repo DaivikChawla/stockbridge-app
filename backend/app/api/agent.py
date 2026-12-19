@@ -474,7 +474,8 @@ async def shop_memory(shop_id: uuid.UUID, p: Principal = Depends(principal)) -> 
     shop = await shop_for_own_data(p, shop_id)
     if p.role == ACCOUNTANT:
         raise not_found("shop")
-    rows = await service.active_memory(p.session, [shop.id], utcnow())
+    # An owner's offer (p68) shows on the stock screen, not here: apps built before it know only these four kinds.
+    rows = [m for m in await service.active_memory(p.session, [shop.id], utcnow()) if m.kind != "offer"]
     return ShopMemoryPage(items=[ShopMemoryOut.model_validate(m) for m in sorted(rows, key=lambda m: m.created_at)])
 
 

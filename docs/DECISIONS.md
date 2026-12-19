@@ -834,3 +834,31 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 **Decision.** Add an opt-in inbound image listener to `whatsapp-bridge/` (restricted to `ALLOW_TO` senders, ignoring groups/broadcasts/`fromMe`/stale messages, supporting `@lid` via `remoteJidAlt`, bounded `message.key.id` dedupe, in-memory media download `<= 5 MiB`). It posts to `POST /v1/inbound/whatsapp/bill`, authenticated strictly by `WHATSAPP_BRIDGE_TOKEN` (constant-time compare). The backend reuses `capture/bill_photo.py` (`extract_invoice_with_vision` in memory) and checks the salted per-shop duplicate-invoice hash, returning a concise WhatsApp summary labelled `DRAFT ONLY, no stock added yet` with explicit missing/partial expiry warnings. Owners still review and confirm in Stockbridge (`Stock -> + Add stock`).
 
 **Consequences.** Zero schema migrations and zero risk to live stock or Sunday's demo while flags remain off. No images, phone numbers, or raw bill text are stored or logged. Production use still requires the official WhatsApp Business Cloud API webhook instead of the unofficial demo bridge.
+
+## ADR p83: In-memory OCR fallback for bill photos when direct vision fails (19 Dec 2026)
+
+**Status.** Accepted for demo stability (no API contract or schema changes).
+
+**Context.** Live testing on 19 Dec showed the configured LLM endpoint accepts plain text (`HTTP 200`) but returns `HTTP 503` on image inputs due to upstream content-safety screening being temporarily unavailable.
+
+**Decision.** Install `tesseract-ocr` in the API container and run `ocr_image_bytes()` strictly in memory (grayscale + upscale via Pillow, piped over `stdin`/`stdout` with zero temp files) whenever direct vision extraction returns `None` or zero rows. Extracted OCR text is parsed by the working plain-text LLM (`llm.chat_json`) and falls back further to deterministic `parse_invoice_text()` rules.
+
+**Consequences.** Bill-photo drafts work reliably even during upstream vision outages, with no extra API keys or persistent files. Missing or ambiguous batch/expiry fields remain blocked for explicit owner confirmation.
+
+## ADR p84: Optional bill-photo vision with catalogue matching after transcription (20 Dec 2026)
+
+**Status.** Proposed. Enable only by setting both `BILL_PHOTO_GROQ_API_KEY` and `BILL_PHOTO_GROQ_MODEL` in the API process environment. Store the key in the deployment secret configuration.
+
+**Context.** Catalogue prices in the extraction prompt can be repeated as invoice prices. A handwritten bill also exposed swapped quantities and prices, and a synthetic printed test exposed an inferred day on a month-only expiry.
+
+**Decision.** The optional [vision endpoint](https://console.groq.com/docs/vision) receives the bill image without the catalogue and transcribes item names and labeled fields. Existing deterministic invoice rules parse those fields. The local catalogue matches the product name and can use an explicitly printed MRP to distinguish pack options. An unlabeled rupee amount leaves MRP and cost blank. On vision failure or no rows, in-memory OCR still feeds text parsing and then the deterministic fallback.
+
+**Consequences.** The default vision path, counter, speech, API contract, and stock confirmation behavior retain their existing configuration. Handwriting can still leave fields unreadable. Review and confirm quantities received before entering stock.
+
+## ADR p85: Opt-in WhatsApp help and shop stock (20 Dec 2026)
+
+**Status.** Proposed. The bridge uses `HELP_ENABLED` and the API uses `WHATSAPP_HELP_ENABLED`, both default off.
+
+**Decision.** Accept allow-listed direct text messages through the existing authenticated bridge. General help uses the configured provider with a fixed help response if unavailable. Stock queries resolve the sender to an active shop-owner account and its current single shop scope, then read lots only for that shop and distributor. No demo-shop fallback is used. No stock changes are made.
+
+**Consequences.** A WhatsApp number must match an active owner account with exactly one shop scope. Multi-shop owners need an explicit selection flow before they can use stock lookup. Live use requires configuring the bridge and API settings and checking the linked device.
