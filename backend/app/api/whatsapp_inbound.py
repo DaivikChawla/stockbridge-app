@@ -131,7 +131,8 @@ def format_bill_reply(draft: BillPhotoDraft, *, duplicate_invoice: bool) -> str:
         label = (row.line_label or row.item_id or "Unknown pack")[:38]
         qty = f"{row.ordered_qty} {row.unit_kind} ordered" if row.ordered_qty is not None else "qty missing"
         mrp = f"MRP {_fmt_rs(row.mrp_paise)}"
-        cost = f"Cost {_fmt_rs(row.net_cost_paise or row.purchase_cost_paise)}"
+        cost_paise = row.net_cost_paise if row.net_cost_paise is not None else row.purchase_cost_paise
+        cost = f"Cost {_fmt_rs(cost_paise)}"
         batch = f"Batch {row.batch_code}" if row.batch_code else "Batch missing"
         if row.expiry_on is not None:
             exp = f"Exp {row.expiry_on.isoformat()}"

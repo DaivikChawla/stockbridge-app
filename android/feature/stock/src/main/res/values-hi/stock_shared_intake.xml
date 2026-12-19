@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="shared_intake_image_title">शेयर की गई बिल फ़ोटो तैयार है</string>
-    <string name="shared_intake_audio_title">शेयर किया गया वॉइस नोट तैयार है</string>
+    <string name="shared_intake_image_title">शेयर की गई बिल फ़ोटो</string>
+    <string name="shared_intake_audio_title">शेयर किया गया वॉइस नोट</string>
     <string name="shared_intake_meta">%1$s · %2$d KB</string>
     <string name="shared_intake_privacy">फ़ाइल सिर्फ़ मेमोरी में रहती है और सेव या लॉग नहीं होती। पुष्टि से पहले कुछ भी स्टॉक में नहीं जुड़ता।</string>
     <string name="shared_intake_duplicate">यह फ़ाइल इस सत्र में पहले भी शेयर हुई है। दो बार स्टॉक जुड़ने से बचाने के लिए जाँच लें।</string>
-    <string name="shared_intake_image_guide">चालू होने पर बिल फ़ोटो ड्राफ़्ट एडिटर का उपयोग करें, या नीचे हाथ से दर्ज करें।</string>
-    <string name="shared_intake_audio_guide">चालू होने पर वॉइस नोट ड्राफ़्ट एडिटर का उपयोग करें, या नीचे हाथ से दर्ज करें।</string>
+    <string name="shared_intake_image_guide">बिल से पैक की जानकारी नीचे दर्ज करें। फ़ोटो स्कैन करने के लिए, अगर बिल फ़ोटो एडिटर उपलब्ध है तो उसमें फ़ोटो चुनें।</string>
+    <string name="shared_intake_audio_guide">वॉइस नोट से पैक की जानकारी नीचे दर्ज करें।</string>
     <string name="shared_intake_err_type">यह फ़ाइल प्रकार समर्थित नहीं है। PNG, JPEG, WebP फ़ोटो या OGG, MP3, MP4, AAC, WAV ऑडियो शेयर करें।</string>
     <string name="shared_intake_err_size">फ़ाइल बहुत बड़ी है (सीमा: फ़ोटो 5 MB, ऑडियो 10 MB)।</string>
     <string name="shared_intake_err_read">शेयर की गई फ़ाइल नहीं पढ़ सके। फिर से शेयर करें या हाथ से दर्ज करें।</string>
