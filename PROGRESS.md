@@ -16,6 +16,25 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-19 21:20 IST · p67 WhatsApp from a linked phone number · Claude Code (thread)
+
+**Branch / PR:** `p67-whatsapp-bridge` · #129 (merged with `main`).
+
+**Done:**
+- `whatsapp-bridge/`: a small Node service (Baileys 7.1.1) that links one phone number by QR, like WhatsApp Web, and sends what the server asks on `POST /send`. Token required; it only writes to numbers on `ALLOW_TO`, one message every 2 s; never logs numbers or text. README has the laptop steps.
+- Server: `BridgeWhatsAppSender` sends the agent's WhatsApp messages through it, after the transaction, as a background task that never raises. Unset or down: simulated as before. `WHATSAPP_ASK_ALL` sends every agent question on WhatsApp too; `WHATSAPP_DEMO_TO` sends owners' messages to one team phone; `WHATSAPP_ORDER_TO` gets a copy of each order a shop sends.
+- Risk, stated in the README: unofficial library, against WhatsApp's terms, the number can be banned. Use a spare SIM.
+
+**Not done / next step:** set `ALLOW_TO` in local `auth/.bridge.env` (never committed), open a tunnel, set the env vars on Azure, and redeploy. The day book's "WhatsApp is simulated" note doesn't yet change when the bridge is on.
+
+**Decisions:** none recorded as an ADR; demo switches only (default off).
+
+**Gates:** backend Ruff ✓, pytest on local Postgres 16 (new tests in test_whatsapp_bridge.py and test_messages_api.py) · bridge `npm test` ✓ (3/3).
+
+**Blockers / questions for Daivik:** spare SIM only; keep off unless rehearsed.
+
+---
+
 ## 2026-12-19 20:25 IST · p80 WhatsApp voice and media Share/Open-in stock intake · Parv's Antigravity
 
 **Branch / PR:** `p80-whatsapp-share-stock-intake`, stacked on PR `#137` (`p75-manual-stock-intake`).

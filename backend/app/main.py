@@ -69,6 +69,9 @@ their responses. Seeded data is synthetic (`synthetic: true` on `/v1/me`).
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     settings.check()
+    from messaging import whatsapp
+
+    whatsapp.configure(settings.whatsapp_bridge_url, settings.whatsapp_bridge_token)
     broker = LocalBroker()
     app.state.route_locks = {}
     app.state.broker = broker
