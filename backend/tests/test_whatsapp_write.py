@@ -513,3 +513,133 @@ async def test_multiturn_sequence_with_stale_drafts(seeded, client, login, monke
             WhatsappActivity.short_code == code2,
         ))).all()
         assert len(acts) == 1
+
+
+def test_explicit_labels_win_and_short_pack_replies_are_not_costs():
+    row = {"item_id": "maggi_14", "qty": 10, "mrp_paise": None, "purchase_cost_paise": None}
+    updates, confirm = whatsapp_write._parse_terse_draft_reply("10rs, mrp 14, b1, 30 jun 27", row)
+    assert updates == {"exp": "2027-06-30", "mrp_paise": 1400, "purchase_cost_paise": 1000, "batch_code": "b1"}
+    assert not confirm
+    assert whatsapp_write._parse_terse_draft_reply("10 11", {})[0] == {"qty": 10, "mrp_paise": 1100}
+    assert whatsapp_write._parse_terse_draft_reply("1", row)[0] == {}
+    assert whatsapp_write._parse_terse_draft_reply("skip batch don't confirm", row) == ({"skip_batch": True}, False)
+    assert whatsapp_write._parse_terse_draft_reply("exp 06/2027", row)[0] == {}
+    assert _parse_rupees_paise("Infinity") is None
+    assert not _CONFIRM_RE.fullmatch("add Maggi")
+    options = {"candidates": [
+        {"item_id": "maggi_14", "label": "Maggi 70 g", "mrp_paise": 1400},
+        {"item_id": "maggi_56", "label": "Maggi 280 g", "mrp_paise": 5600},
+    ]}
+    assert whatsapp_write._match_candidate_reply("70g", options)["item_id"] == "maggi_14"
+    assert whatsapp_write._match_candidate_reply("cost 14rs", options) is None
+    assert whatsapp_write._match_candidate_reply("mrp rs 14", options)["item_id"] == "maggi_14"
+
+
+@pytest.mark.db
+async def test_photo_partial_confirmation_retry_and_pending_row_edit(seeded, client, monkeypatch):
+    import asyncio
+    import base64
+    from datetime import date
+    from pathlib import Path
+    from threading import Event
+
+    from app.api import whatsapp_inbound
+    from capture.bill_photo import BillPhotoDraft, BillPhotoRow
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "whatsapp_write_enabled", True)
+    monkeypatch.setattr(settings, "whatsapp_inbound_enabled", True)
+    monkeypatch.setattr(settings, "whatsapp_bridge_token", TOKEN)
+    fixture = Path(__file__).parent / "fixtures" / "synthetic_invoice.png"
+    entered, release = Event(), Event()
+    invoice = BillPhotoDraft(invoice_ref="SYN-WA-AUDIT", rows=[
+        BillPhotoRow(item_id="maggi_14", ordered_qty=3, mrp_paise=1400, purchase_cost_paise=1000,
+                     batch_code="SYN-M", expiry_on=date(2027, 6, 30)),
+        BillPhotoRow(item_id="lays_10", ordered_qty=4, mrp_paise=1000, purchase_cost_paise=800,
+                     expiry_hint="2027-04"),
+    ])
+
+    def recognize(*args, **kwargs):
+        assert kwargs["require_verbatim_fields"]
+        entered.set()
+        assert release.wait(5)
+        return invoice
+
+    monkeypatch.setattr(whatsapp_inbound, "extract_invoice_with_vision", recognize)
+
+    async def send(path, message, **extra):
+        response = await client.post(
+            f"/v1/inbound/whatsapp/{path}", headers=BRIDGE_HEADERS,
+            json={"message_id": message, "sender_phone": SHARMA_OWNER, **extra},
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    photo_payload = {"image_base64": base64.b64encode(fixture.read_bytes()).decode(), "mime_type": "image/png"}
+    first = asyncio.create_task(send("bill", "audit-photo", **photo_payload))
+    try:
+        assert await asyncio.to_thread(entered.wait, 5)
+        assert (await send("bill", "audit-photo", **photo_payload))["duplicate"]
+    finally:
+        release.set()
+    photo = await first
+    assert photo["item_count"] == 2 and "1 ready" in photo["reply_text"]
+    assert "2027-04 (full date needed)" in photo["reply_text"]
+    a, b = await asyncio.gather(send("action", "audit-add", text="add"), send("action", "audit-add", text="add"))
+    replies = [a, b]
+    assert sum(len(reply["receipt_ids"]) for reply in replies) == 1
+    assert sum(reply["duplicate"] for reply in replies) == 1
+    partial = next(reply for reply in replies if reply["receipt_ids"])
+    assert partial["status"] == "awaiting_info"
+    assert not (await send("action", "audit-add-again", text="confirm"))["receipt_ids"]
+    saved_row_edit = await send("action", "audit-edit-saved", text=f"EDIT {partial['short_code']} 1 qty 50")
+    assert saved_row_edit["action"] == "rejected"
+    completed = await send("action", "audit-edit-pending", text="row 2 B1, 30 jun 27, confirm")
+    assert completed["status"] == "confirmed" and len(completed["receipt_ids"]) == 1
+    duplicate_invoice = await send("bill", "audit-photo-new-id", **photo_payload)
+    assert duplicate_invoice["duplicate_invoice"] is True
+    assert "Draft WA" not in duplicate_invoice["reply_text"]
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(("mrp", "expires", "error"), [
+    (13, "2027-06-30", "printed MRP"),
+    (14, "2020-06-30", "already expired"),
+])
+async def test_confirm_rejection_rolls_back_without_expired_orm_access(seeded, client, monkeypatch, mrp, expires, error):
+    monkeypatch.setattr(get_settings(), "whatsapp_write_enabled", True)
+    monkeypatch.setattr(get_settings(), "whatsapp_bridge_token", TOKEN)
+
+    async def action(text, message):
+        response = await client.post("/v1/inbound/whatsapp/action", headers=BRIDGE_HEADERS,
+                                     json={"message_id": message, "sender_phone": SHARMA_OWNER, "text": text})
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    draft = await action(f"add 3 Maggi 70g MRP {mrp} cost 10 batch SYN-E exp {expires}", f"invalid-draft-{mrp}")
+    assert draft["action"] == "draft"
+    denied = await action("add", f"invalid-confirm-{mrp}")
+    assert denied["status"] == "failed"
+    assert denied["receipt_ids"] == [] and error in denied["reply_text"]
+    assert denied["short_code"] == draft["short_code"]
+
+
+@pytest.mark.db
+async def test_model_cannot_turn_partial_expiry_or_add_message_into_a_stock_write(seeded, client, login, monkeypatch):
+    monkeypatch.setattr(get_settings(), "whatsapp_write_enabled", True)
+    monkeypatch.setattr(get_settings(), "whatsapp_bridge_token", TOKEN)
+    monkeypatch.setattr(whatsapp_write, "classify_natural_intent", lambda *_: {
+        "intent": "add", "auto_confirm": True, "items": [
+            {"name": "Maggi 70 g", "qty": 10, "mrp_rs": 14, "cost_rs": 11,
+             "skip_batch": True, "exp": "2027-06-01"},
+        ],
+    })
+    result = await client.post("/v1/inbound/whatsapp/action", headers=BRIDGE_HEADERS, json={
+        "message_id": "audit-partial-expiry", "sender_phone": SHARMA_OWNER,
+        "text": "Please put 10 Maggi in stock. Expiry June 2027.",
+    })
+    assert result.status_code == 200
+    assert result.json()["action"] == "draft" and result.json()["receipt_ids"] == []
+    history = await client.get(f"/v1/shops/{SHARMA}/whatsapp-history", headers=await login(SHARMA_OWNER))
+    row, = history.json()[0]["rows"]
+    assert row["expiry_on"] is None and row["batch_code"] is None

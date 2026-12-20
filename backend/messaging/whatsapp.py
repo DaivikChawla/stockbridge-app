@@ -106,9 +106,8 @@ class BridgeWhatsAppSender:
             async with httpx.AsyncClient(timeout=self.timeout_s, transport=self.transport) as c:
                 r = await c.post(f"{self.url}/send", json={"to": msg.to, "text": msg.text},
                                  headers={"Authorization": f"Bearer {self.token}"})
-            ok = r.status_code == 200
             log.info("whatsapp.bridge shop=%s request=%s key=%s chars=%d status=%s", msg.shop_id, msg.request_id,
-                     msg.key, len(msg.text), r.status_code if ok else f"{r.status_code} {r.text[:80]}")
+                     msg.key, len(msg.text), r.status_code)
         except Exception as exc:  # the demo never waits on WhatsApp
             log.warning("whatsapp.bridge_failed shop=%s key=%s error=%s", msg.shop_id, msg.key, type(exc).__name__)
 

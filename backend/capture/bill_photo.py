@@ -14,6 +14,7 @@ import json
 import os
 import re
 import subprocess
+import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import date
@@ -525,19 +526,23 @@ def extract_invoice_from_ocr_text(text: str, cat: Catalogue, *, timeout: float =
     return parse_invoice_text(text, cat)
 
 
-def extract_invoice_with_vision(image_bytes: bytes, mime: str, cat: Catalogue, *, timeout: float = 12.0) -> BillPhotoDraft | None:
+def extract_invoice_with_vision(
+    image_bytes: bytes, mime: str, cat: Catalogue, *, timeout: float = 12.0, require_verbatim_fields: bool = False,
+) -> BillPhotoDraft | None:
     """Extract an invoice draft in memory: try direct vision first, then Tesseract OCR + text LLM/rule fallback."""
     from app.config import get_settings
     from speech import llm
 
+    deadline = time.monotonic() + timeout if require_verbatim_fields else None
     settings = get_settings()
     bill_key = (os.getenv("BILL_PHOTO_GROQ_API_KEY") or settings.bill_photo_groq_api_key).strip()
     bill_model = (os.getenv("BILL_PHOTO_GROQ_MODEL") or settings.bill_photo_groq_model).strip()
     use_groq = bool(bill_key and bill_model)
     key, model, url = (bill_key, bill_model, "https://api.groq.com/openai/v1/chat/completions") if use_groq else llm._cfg()
+    transcribe = use_groq or require_verbatim_fields
     if key and model:
         b64 = base64.b64encode(image_bytes).decode("ascii")
-        prompt = _invoice_schema_prompt(None if use_groq else cat)
+        prompt = _invoice_schema_prompt(None if transcribe else cat)
         body = {
             "model": model,
             "temperature": 0,
@@ -567,14 +572,21 @@ def extract_invoice_with_vision(image_bytes: bytes, mime: str, cat: Catalogue, *
             if m:
                 parsed = json.loads(m.group(0))
                 if isinstance(parsed, dict):
-                    draft = draft_from_vision_json(parsed, cat, catalogue_in_prompt=not use_groq)
+                    draft = draft_from_vision_json(parsed, cat, catalogue_in_prompt=not transcribe)
                     if draft.rows:
                         return draft
         except Exception:
             pass
 
-    ocr_text = ocr_image_bytes(image_bytes, timeout=10.0)
+    remaining = deadline - time.monotonic() if deadline is not None else 10.0
+    if remaining <= 0:
+        return None
+    ocr_text = ocr_image_bytes(image_bytes, timeout=min(10.0, remaining))
     if not ocr_text:
         return None
-    draft = extract_invoice_from_ocr_text(ocr_text, cat, timeout=timeout, use_catalogue_prompt=not use_groq)
+    if require_verbatim_fields:
+        # A text model can turn "04/2027" into an invented day. Use the OCR evidence directly.
+        draft = parse_invoice_text(ocr_text, cat)
+    else:
+        draft = extract_invoice_from_ocr_text(ocr_text, cat, timeout=timeout, use_catalogue_prompt=not use_groq)
     return draft if (draft.rows or draft.invoice_ref) else None

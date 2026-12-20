@@ -14,7 +14,10 @@ import http from "node:http";
 import makeWASocket, { DisconnectReason, downloadMediaMessage, useMultiFileAuthState } from "@whiskeysockets/baileys";
 import qrcode from "qrcode-terminal";
 
-import { createDedupeCache, MAX_IMAGE_BYTES, shouldHandleInbound, shouldHandleText } from "./inbound.mjs";
+import {
+  createDedupeCache, INBOUND_UNAVAILABLE, MAX_IMAGE_BYTES, requestInboundReply,
+  withDeadline, shouldHandleInbound, shouldHandleText, unsupportedReply,
+} from "./inbound.mjs";
 import { allowList, makePacer, normalise, refuse } from "./rules.mjs";
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -62,77 +65,53 @@ async function connect() {
         return;
       }
       state = "reconnecting";
-      setTimeout(() => connect().catch((e) => console.error("reconnect failed:", e.message)), 3000);
+      setTimeout(() => connect().catch(() => console.error("reconnect failed")), 3000);
     }
   });
   if ((INBOUND_ENABLED || HELP_ENABLED || WRITE_ENABLED) && BACKEND_API_URL) {
     sock.ev.on("messages.upsert", async ({ messages, type }) => {
       if (type !== "notify" || state !== "linked") return;
       for (const msg of messages ?? []) {
-        const decision = shouldHandleInbound(msg, ALLOWED);
-        if (!decision.ok && (HELP_ENABLED || WRITE_ENABLED)) {
-          const textMsg = shouldHandleText(msg, ALLOWED);
-          if (textMsg.ok && seenInbound.add(textMsg.id)) {
-            const useWrite = WRITE_ENABLED;
-            const path = useWrite ? "/v1/inbound/whatsapp/action" : (HELP_ENABLED ? "/v1/inbound/whatsapp/help" : null);
-            if (path) {
-              try {
-                const payload = useWrite
-                  ? { message_id: textMsg.id, sender_phone: textMsg.sender, text: textMsg.text }
-                  : { message_id: textMsg.id, sender_phone: textMsg.sender, text: textMsg.text.slice(0, 500) };
-                const response = await fetch(`${BACKEND_API_URL}${path}`, {
-                  method: "POST", headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
-                  body: JSON.stringify(payload),
-                  signal: AbortSignal.timeout(useWrite ? 20000 : 12000),
-                });
-                if (response.ok) {
-                  const data = await response.json();
-                  if (data.reply_text && !data.duplicate) {
-                    const wait = pace(MAX_SEND_WAIT_MS);
-                    if (wait !== null) {
-                      await new Promise((resolve) => setTimeout(resolve, wait));
-                      await sock.sendMessage(textMsg.replyJid, { text: String(data.reply_text).slice(0, 1500) });
-                    }
-                  }
-                }
-              } catch (error) { console.warn("inbound text error:", error?.name ?? "error"); }
+        const address = shouldHandleInbound(msg, ALLOWED);
+        if (!address.sender) continue;
+        const text = (HELP_ENABLED || WRITE_ENABLED) && shouldHandleText(msg, ALLOWED).text;
+        const fallback = !text && !address.ok ? unsupportedReply(msg.message) : "";
+        if (!(text || fallback || (address.ok && INBOUND_ENABLED))) continue;
+        if (!seenInbound.add(`${address.sender}:${address.id}`)) continue;
+
+        let replyText = fallback;
+        const metadata = { message_id: address.id, sender_phone: address.sender };
+        if (text) {
+          const path = WRITE_ENABLED ? "action" : "help";
+          replyText = await requestInboundReply(
+            `${BACKEND_API_URL}/v1/inbound/whatsapp/${path}`, TOKEN,
+            { ...metadata, text: WRITE_ENABLED ? text : text.slice(0, 500) }, WRITE_ENABLED ? 20_000 : 12_000,
+          );
+        } else if (address.ok && INBOUND_ENABLED) {
+          try {
+            const buf = await withDeadline(() => downloadMediaMessage(
+              msg, "buffer", {}, { logger: quiet, reuploadRequest: sock.updateMediaMessage },
+            ));
+            if (Buffer.isBuffer(buf) && buf.length > 0 && buf.length <= MAX_IMAGE_BYTES) {
+              replyText = await requestInboundReply(
+                `${BACKEND_API_URL}/v1/inbound/whatsapp/bill`, TOKEN,
+                { ...metadata, image_base64: buf.toString("base64"), mime_type: address.image.mime }, 30_000,
+              );
+            } else {
+              replyText = unsupportedReply({ imageMessage: {} });
             }
+          } catch {
+            replyText = INBOUND_UNAVAILABLE;
           }
         }
-        if (!INBOUND_ENABLED || !decision.ok) continue;
-        if (!seenInbound.add(decision.id)) continue;
+        if (!replyText) continue;
+        const wait = pace(MAX_SEND_WAIT_MS);
+        if (wait === null) continue;
+        await new Promise((resolve) => setTimeout(resolve, wait));
         try {
-          const buf = await downloadMediaMessage(msg, "buffer", {}, { logger: quiet, reuploadRequest: sock.updateMediaMessage });
-          if (!Buffer.isBuffer(buf) || buf.length === 0 || buf.length > MAX_IMAGE_BYTES) continue;
-          const resp = await fetch(`${BACKEND_API_URL}/v1/inbound/whatsapp/bill`, {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${TOKEN}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              message_id: decision.id,
-              sender_phone: decision.sender,
-              image_base64: buf.toString("base64"),
-              mime_type: decision.image.mime,
-            }),
-            signal: AbortSignal.timeout(30_000),
-          });
-          if (!resp.ok) {
-            console.warn(`inbound bill failed: http ${resp.status}`);
-            continue;
-          }
-          const data = await resp.json();
-          if (data?.reply_text && !data.duplicate) {
-            const wait = pace(MAX_SEND_WAIT_MS);
-            if (wait !== null) {
-              await new Promise((r) => setTimeout(r, wait));
-              await sock.sendMessage(decision.replyJid, { text: String(data.reply_text).slice(0, 1500) });
-              console.log(`inbound reply sent (${String(data.reply_text).length} chars)`);
-            }
-          }
-        } catch (e) {
-          console.warn("inbound bill error:", e?.name ?? "error");
+          await withDeadline(() => sock.sendMessage(address.replyJid, { text: replyText }));
+        } catch {
+          console.warn("inbound reply could not be sent");
         }
       }
     });
@@ -173,19 +152,19 @@ const server = http.createServer((req, res) => {
     if (wait === null) return reply(res, 429, { error: "too_many" });
     await new Promise((r) => setTimeout(r, wait));
     try {
-      const sent = await sock.sendMessage(`${normalise(body.to)}@s.whatsapp.net`, { text: body.text });
+      const sent = await withDeadline(() => sock.sendMessage(`${normalise(body.to)}@s.whatsapp.net`, { text: body.text }));
       console.log(`sent ${body.text.length} chars`); // never the number or the text
       reply(res, 200, { id: sent?.key?.id ?? null });
-    } catch (e) {
+    } catch {
       // The error's text can carry the number it was sending to: reply and log its kind only.
-      console.error("send failed:", e?.name ?? "Error");
+      console.error("send failed");
       reply(res, 502, { error: "send_failed" });
     }
   });
 });
 
 server.listen(PORT, HOST, () => console.log(`Bridge on http://${HOST}:${PORT}`));
-connect().catch((e) => {
-  console.error("could not start:", e.message);
+connect().catch(() => {
+  console.error("could not start");
   process.exit(1);
 });

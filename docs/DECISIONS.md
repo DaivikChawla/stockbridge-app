@@ -888,3 +888,7 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 ## ADR p106: Generic Hindi names retain the full pack family (20 Dec 2026)
 
 **Decision.** For the generic Hindi Maggi and Parle-G phrases, combine the active catalogue’s Hindi and Romanized pack matches. Match longer aliases first and keep the existing price filters. This works for stored catalogue rows without requiring a seed reset.
+
+## ADR p118: WhatsApp draft confirmation and bridge failures (20 Dec 2026)
+
+**Decision.** Keep stock writes behind owner commands and serialize actions per shop after releasing the database connection. Reject mismatched or expired stock through the existing receipt validation. Record the first confirmed row's invoice hash so a resubmitted invoice can be reviewed in the app without creating another WhatsApp draft. Keep the image OCR and help calls outside database transactions. The bridge gives a short recovery reply on downstream errors and only accepts direct messages from allow-listed senders.

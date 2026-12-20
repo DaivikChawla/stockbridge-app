@@ -121,6 +121,7 @@ async def test_inbound_bill_does_not_mark_seen_on_ocr_failure(monkeypatch):
         async def commit(self):
             return None
 
+    monkeypatch.setattr(W, "bind_tenant", lambda *_: None)
     monkeypatch.setattr(W, "_resolve_target_shop", _target)
     monkeypatch.setattr(W, "load_catalogue", _cat)
     monkeypatch.setattr(W, "decode_image_base64", lambda _b64: (b"img", "image/jpeg"))
@@ -133,4 +134,5 @@ async def test_inbound_bill_does_not_mark_seen_on_ocr_failure(monkeypatch):
     )
     out = await W.inbound_whatsapp_bill(body, authorization=f"Bearer {'t' * 24}", session=_FakeSession())
     assert out.ocr_status == "unavailable"
-    assert "msg-retry-1" not in W._seen_ids
+    assert not W._seen_ids
+    assert not W._in_flight

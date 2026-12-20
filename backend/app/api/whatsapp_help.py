@@ -95,10 +95,14 @@ _STOCK_QUERY_RE = re.compile(
 )
 
 
+def is_how_to(text: str) -> bool:
+    return bool(_HOW_TO_RE.search(text))
+
+
 def is_stock_lookup(text: str) -> bool:
     """Route direct stock lookups to DB query, keeping how-to questions on the help assistant."""
     cleaned = text.strip()
-    if not cleaned or _HOW_TO_RE.search(cleaned):
+    if not cleaned or is_how_to(cleaned):
         return False
     return bool(_STOCK_QUERY_RE.search(cleaned))
 

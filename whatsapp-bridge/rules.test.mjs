@@ -38,3 +38,7 @@ test("a rejected message leaves the next available slot unchanged", () => {
   t += 2000;
   assert.equal(pace(2000), 2000);
 });
+
+test("refuses null and non-object JSON payloads", () => {
+  for (const body of [null, [], "text"]) assert.equal(refuse(body, new Set()), "bad_payload");
+});

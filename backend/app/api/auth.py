@@ -116,13 +116,15 @@ async def request_otp(body: OtpRequest, request: Request,
         raise ApiError(501, "otp_provider_missing", "SMS sign-in is not set up", "Only demo mode is available.")
     _by_address.hit(_client_address(request))
     _rate_limit(body.phone)
-    if s.whatsapp_otp_enabled and s.whatsapp_demo_to and is_live():
+    if s.whatsapp_otp_enabled and is_live():
         # p88: a WhatsApp message goes out only for a phone with an active account; the answer looks the same.
         user = (await session.exec(select(AppUser).where(AppUser.phone == body.phone))).first()
         if user is None or user.disabled_at is not None:
             return OtpRequested(simulated=False, label="WhatsApp OTP")
         # p94: a real registered user gets the code on their own WhatsApp; seeded demo phones still go to demo_to.
         target = otp_recipient(body.phone, s.whatsapp_demo_to, is_registered_real_user=True)
+        if not target:
+            return OtpRequested(simulated=False, label="WhatsApp OTP")
         code = f"{secrets.randbelow(1_000_000):06d}"
         now = time.monotonic()
         _prune_otps(now)

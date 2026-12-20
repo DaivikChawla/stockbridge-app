@@ -290,3 +290,20 @@ def test_optional_vision_failure_keeps_ocr_draft(monkeypatch):
     draft = extract_invoice_with_vision(FIXTURE_PNG.read_bytes(), "image/png", CAT)
     assert draft is not None and len(draft.rows) == 3
     assert draft.rows[0].batch_code == "B24"
+
+
+def test_whatsapp_ocr_fallback_keeps_partial_expiry_and_unlabelled_money_out_of_quantity(monkeypatch):
+    from capture import bill_photo
+
+    monkeypatch.setattr(llm, "_cfg", lambda: ("", "", ""))
+    monkeypatch.delenv("BILL_PHOTO_GROQ_API_KEY", raising=False)
+    monkeypatch.setattr(get_settings(), "bill_photo_groq_api_key", "")
+    monkeypatch.setattr(bill_photo, "ocr_image_bytes", lambda *args, **kwargs: "Maggi | 25Rs | Exp 04/2027")
+    monkeypatch.setattr(bill_photo, "extract_invoice_from_ocr_text",
+                        lambda *args, **kwargs: pytest.fail("WhatsApp expiry must come from the OCR text"))
+    result = bill_photo.extract_invoice_with_vision(
+        FIXTURE_PNG.read_bytes(), "image/png", CAT, timeout=20, require_verbatim_fields=True,
+    )
+    assert result is not None and len(result.rows) == 1
+    row = result.rows[0]
+    assert row.ordered_qty is None and row.expiry_on is None and row.expiry_hint == "2027-04"
