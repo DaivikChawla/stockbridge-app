@@ -26,6 +26,28 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 13:30 IST · p96 Multi-turn WhatsApp stock-intake conversation fix · Parv's Antigravity
+
+**Branch / PR:** `p96-whatsapp-multiturn-fix` (stacked on PR #189 `p95-whatsapp-friendly-intake`; NOT merged into frozen `main` `10f98f5`).
+
+**Done:** Fixed the 4 multi-turn conversation bugs in `backend/app/api/whatsapp_write.py`:
+- `_find_draft(..., short_code=None)` now returns the most recent active draft updated within 30 min (`order_by(updated_at DESC)`) instead of returning `None` when 2+ pending drafts exist; added `CLEAR` / `RESET` / `NEW` and auto-cancellation of stale drafts (>30 min) on new `add`.
+- Replying with a pack number (`1`) or label (`Maggi 70 g (MRP Rs 14)`, `70g`) updates the active draft in-place instead of starting a new draft and dropping `qty`; also guarded `intent == "add"` from creating a duplicate draft when matching a pending row's candidate with `qty=None`.
+- Added deterministic `_parse_terse_draft_reply()` for unlabeled replies like `"10, 10rs,21dec-2027"` and `"skip batch confirm"`, plus fixed `_TEXT_DMY_RE` to accept hyphenated dates like `21-dec-27`.
+- Fixed two `_confirm_draft()` signature mismatches from PR #189 (`request` + `draft.id` args).
+- Tightened `classify_natural_intent()` prompt so it never tells the owner it cannot process raw data when a draft is active; added `cost_present` boolean while keeping stored `purchase_cost_paise` out of the provider prompt.
+- Added unit + DB multi-turn sequence tests (including 3 pre-existing stale drafts) in `backend/tests/test_whatsapp_write.py`.
+
+**Not done / next step:** Wait for `main` freeze to lift after the 4:20 PM pitch before merging PR #189 and this PR.
+
+**Decisions:** Respects `main` freeze at `10f98f5` (Issue #56). No demo reset run.
+
+**Gates:** `ruff check` ✓ · `pytest -m "not db"` ✓ · CI Postgres 17 DB tests running on PR.
+
+**Blockers / questions for Daivik:** Review after Sunday pitch freeze lifts.
+
+---
+
 ## 2026-12-20 07:13 IST · p117 Guard AudioRecord release in Sarvam mic source · Daivik's Antigravity
 
 **Branch / PR:** `p117-mic-release-guard`.

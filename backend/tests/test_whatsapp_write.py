@@ -114,7 +114,59 @@ def test_parse_helpers():
     assert str(_parse_expiry_date("30/06/27")) == "2027-06-30"
     assert str(_parse_expiry_date("30 jun 2027")) == "2027-06-30"
     assert str(_parse_expiry_date("june 30, 27")) == "2027-06-30"
+    assert str(_parse_expiry_date("21dec-2027")) == "2027-12-21"
+    assert str(_parse_expiry_date("21-dec-27")) == "2027-12-21"
+    assert str(_parse_expiry_date("21 dec 2027")) == "2027-12-21"
     assert _parse_expiry_date("june 2027") is None
+    assert _parse_expiry_date("dec 2027") is None
+
+
+def test_terse_draft_reply_and_candidate_matching():
+    row = {
+        "item_id": None,
+        "candidates": [
+            {"item_id": "maggi_14", "label": "Maggi 70 g", "mrp_paise": 1400},
+            {"item_id": "maggi_4", "label": "Maggi 4-pack", "mrp_paise": 5600},
+        ],
+        "qty": 10,
+        "mrp_paise": None,
+        "purchase_cost_paise": None,
+        "batch_code": None,
+        "expiry_on": None,
+        "missing_fields": ["item", "mrp", "cost", "batch", "expiry"],
+    }
+    assert whatsapp_write._match_candidate_reply("1", row)["item_id"] == "maggi_14"
+    assert whatsapp_write._match_candidate_reply("Maggi 70 g (MRP Rs 14)", row)["item_id"] == "maggi_14"
+    assert whatsapp_write._match_candidate_reply("4-pack", row)["item_id"] == "maggi_4"
+
+    row_after_pick = {
+        **row,
+        "item_id": "maggi_14",
+        "mrp_paise": 1400,
+        "candidates": [],
+        "qty": None,
+        "missing_fields": ["qty", "cost", "batch", "expiry"],
+    }
+    upd, wants_confirm = whatsapp_write._parse_terse_draft_reply("10, 10rs,21dec-2027", row_after_pick)
+    assert upd["qty"] == 10
+    assert upd["purchase_cost_paise"] == 1000
+    assert upd["exp"] == "2027-12-21"
+    assert "batch_code" not in upd
+    assert wants_confirm is False
+
+    # Already has qty=10 & mrp=14 -> '10, 10rs,21dec-2027' fills cost + exp cleanly without inventing batch
+    row_has_qty = {**row_after_pick, "qty": 10, "missing_fields": ["cost", "batch", "expiry"]}
+    upd2, wants_confirm2 = whatsapp_write._parse_terse_draft_reply("10, 10rs,21dec-2027", row_has_qty)
+    assert upd2["purchase_cost_paise"] == 1000
+    assert upd2["exp"] == "2027-12-21"
+    assert "batch_code" not in upd2
+    assert wants_confirm2 is False
+
+    # Explicit 'skip batch confirm' sets skip_batch + wants_confirm
+    row_only_batch = {**row_has_qty, "purchase_cost_paise": 1000, "expiry_on": "2027-12-21", "missing_fields": ["batch"]}
+    upd3, wants_confirm3 = whatsapp_write._parse_terse_draft_reply("skip batch confirm", row_only_batch)
+    assert upd3["skip_batch"] is True
+    assert wants_confirm3 is True
 
 
 def test_friendly_pack_matching_mrp_disambiguation_and_skip_batch():
@@ -163,6 +215,9 @@ def test_confirm_and_cancel_accept_common_typos_and_hinglish():
     assert _CONFIRM_RE.fullmatch("cnfrm WA123ABC").group(1) == "WA123ABC"
     assert _CONFIRM_RE.fullmatch("confirm karo") is not None
     assert _CONFIRM_RE.fullmatch("save it") is not None
+    assert _CONFIRM_RE.fullmatch("add") is not None
+    assert _CONFIRM_RE.fullmatch("add ready") is not None
+    assert _row_missing({"receipt_id": "abc-123"}) == []
     assert _CANCEL_RE.fullmatch("cancle WA123ABC").group(1) == "WA123ABC"
     assert _CANCEL_RE.fullmatch("nahi") is not None
 
@@ -314,3 +369,147 @@ async def test_whatsapp_write_full_lifecycle_and_history_isolation(seeded, clien
     )
     assert cancelled.status_code == 200
     assert cancelled.json()["status"] == "cancelled"
+
+
+@pytest.mark.db
+async def test_multiturn_sequence_with_stale_drafts(seeded, client, login, monkeypatch):
+    from datetime import timedelta
+
+    from sqlmodel import select
+
+    from app.db import bind_tenant, sessionmaker
+    from app.models.base import utcnow
+    from app.models.tables import Batch, Lot, StockReceipt
+    from tests.demo_ids import DISTRIBUTOR_ID
+
+    monkeypatch.setattr(get_settings(), "whatsapp_write_enabled", True)
+    monkeypatch.setattr(get_settings(), "whatsapp_bridge_token", TOKEN)
+
+    # Seed 3 stale pending drafts (maggi_14 and maggi_56 are already seeded, so "Maggie" is ambiguous).
+    async with sessionmaker()() as s:
+        bind_tenant(s, DISTRIBUTOR_ID)
+        old_ts = utcnow() - timedelta(hours=2)
+        for idx in range(3):
+            s.add(WhatsappActivity(
+                distributor_id=DISTRIBUTOR_ID,
+                shop_id=SHARMA,
+                short_code=f"WASTL{idx}X",
+                message_id=f"stale-{idx}",
+                source="text",
+                status="awaiting_info",
+                summary="Stale draft",
+                rows_json=[{"item_id": None, "label": "Old", "qty": 1, "missing_fields": ["item"]}],
+                missing_fields=["row 1: item"],
+                created_at=old_ts,
+                updated_at=old_ts,
+            ))
+        await s.commit()
+
+    def fake_intent(text, draft):
+        if "maggie 10 add" in text.lower():
+            return {
+                "intent": "add",
+                "auto_confirm": False,
+                "items": [{"name": "Maggie", "qty": 10, "mrp_rs": None, "cost_rs": None, "batch": None, "exp": None}],
+            }
+        return {"intent": "help", "reply": "Should not hit fallback"}
+
+    monkeypatch.setattr(whatsapp_write, "classify_natural_intent", fake_intent)
+
+    # 1. "Maggie 10 add" -> auto-cancels stale drafts, creates draft #4 with qty=10 & 2 Maggi candidates
+    r1 = await client.post(
+        "/v1/inbound/whatsapp/action",
+        headers=BRIDGE_HEADERS,
+        json={"message_id": "mt-1", "sender_phone": SHARMA_OWNER, "text": "Maggie 10 add"},
+    )
+    assert r1.status_code == 200
+    b1 = r1.json()
+    assert b1["action"] == "draft"
+    code = b1["short_code"]
+    assert "Which pack?" in b1["reply_text"]
+
+    # 2. "1" -> updates draft #4 in-place (keeps qty=10, selects first pack)
+    r2 = await client.post(
+        "/v1/inbound/whatsapp/action",
+        headers=BRIDGE_HEADERS,
+        json={"message_id": "mt-2", "sender_phone": SHARMA_OWNER, "text": "1"},
+    )
+    assert r2.status_code == 200
+    b2 = r2.json()
+    assert b2["action"] == "edit"
+    assert b2["short_code"] == code
+    assert "10 packs" in b2["reply_text"]
+
+    # 3. "10, 10rs,21dec-2027" -> updates draft #4 (cost=10, exp=2027-12-21, NO new draft!)
+    r3 = await client.post(
+        "/v1/inbound/whatsapp/action",
+        headers=BRIDGE_HEADERS,
+        json={"message_id": "mt-3", "sender_phone": SHARMA_OWNER, "text": "10, 10rs,21dec-2027"},
+    )
+    assert r3.status_code == 200
+    b3 = r3.json()
+    assert b3["action"] == "edit"
+    assert b3["short_code"] == code
+    assert "Cost Rs 10" in b3["reply_text"]
+    assert "2027-12-21" in b3["reply_text"]
+
+    # 4. "skip batch confirm" -> atomically creates StockReceipt and updates Lot!
+    r4 = await client.post(
+        "/v1/inbound/whatsapp/action",
+        headers=BRIDGE_HEADERS,
+        json={"message_id": "mt-4", "sender_phone": SHARMA_OWNER, "text": "skip batch confirm"},
+    )
+    assert r4.status_code == 200
+    b4 = r4.json()
+    assert b4["action"] == "confirm"
+    assert b4["status"] == "confirmed"
+    assert b4["short_code"] == code
+    assert len(b4["receipt_ids"]) == 1
+
+    # Verify DB receipt & lot exist and stale drafts did not interfere
+    async with sessionmaker()() as s:
+        bind_tenant(s, DISTRIBUTOR_ID)
+        receipt = (await s.exec(select(StockReceipt).where(
+            StockReceipt.distributor_id == DISTRIBUTOR_ID,
+            StockReceipt.id == uuid.UUID(b4["receipt_ids"][0]),
+        ))).first()
+        assert receipt is not None
+        assert receipt.qty == 10
+        assert receipt.purchase_cost_paise == 1000
+        lot = (await s.exec(select(Lot).where(
+            Lot.distributor_id == DISTRIBUTOR_ID,
+            Lot.id == receipt.lot_id,
+        ))).first()
+        assert lot is not None and lot.qty >= 10
+        batch = (await s.exec(select(Batch).where(
+            Batch.distributor_id == DISTRIBUTOR_ID,
+            Batch.id == lot.batch_id,
+        ))).first()
+        assert batch is not None and batch.expiry_on.isoformat() == "2027-12-21"
+
+    # Also verify replying with a full pack label updates active draft instead of creating a duplicate
+    r5 = await client.post(
+        "/v1/inbound/whatsapp/action",
+        headers=BRIDGE_HEADERS,
+        json={"message_id": "mt-5", "sender_phone": SHARMA_OWNER, "text": "Maggie 10 add"},
+    )
+    assert r5.status_code == 200
+    code2 = r5.json()["short_code"]
+    r6 = await client.post(
+        "/v1/inbound/whatsapp/action",
+        headers=BRIDGE_HEADERS,
+        json={"message_id": "mt-6", "sender_phone": SHARMA_OWNER, "text": "Maggi 70 g (MRP Rs 14)"},
+    )
+    assert r6.status_code == 200
+    assert r6.json()["action"] == "edit"
+    assert r6.json()["short_code"] == code2
+    assert "10 packs" in r6.json()["reply_text"]
+
+    # Confirm no duplicate drafts created for mt-6
+    async with sessionmaker()() as s:
+        bind_tenant(s, DISTRIBUTOR_ID)
+        acts = (await s.exec(select(WhatsappActivity).where(
+            WhatsappActivity.shop_id == SHARMA,
+            WhatsappActivity.short_code == code2,
+        ))).all()
+        assert len(acts) == 1
