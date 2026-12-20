@@ -78,9 +78,16 @@ def _rate_limit(phone: str, bucket: dict[str, deque[float]] | None = None, recor
         q.append(now)
 
 
+def otp_recipient(phone: str, demo_to: str, *, is_registered_real_user: bool) -> str:
+    """Send OTP directly to registered non-demo users; route demo/unknown phones to demo_to."""
+    if is_registered_real_user and not phone.startswith("+9190000"):
+        return phone
+    return demo_to
+
+
 @router.post("/auth/otp/request", status_code=status.HTTP_202_ACCEPTED, response_model=OtpRequested,
              operation_id="request_otp", responses=responses(422, 429, 501))
-async def request_otp(body: OtpRequest) -> OtpRequested:
+async def request_otp(body: OtpRequest, session: AsyncSession = Depends(get_session)) -> OtpRequested:
     """Send a code. The answer is the same whether or not the phone is registered."""
     from messaging.whatsapp import OutboundMessage, is_live, sender
 
@@ -89,6 +96,10 @@ async def request_otp(body: OtpRequest) -> OtpRequested:
         raise ApiError(501, "otp_provider_missing", "SMS sign-in is not set up", "Only demo mode is available.")
     _rate_limit(body.phone)
     if s.whatsapp_otp_enabled and s.whatsapp_demo_to and is_live():
+        user = (await session.exec(select(AppUser).where(
+            AppUser.phone == body.phone, AppUser.disabled_at.is_(None),
+        ))).first()
+        target = otp_recipient(body.phone, s.whatsapp_demo_to, is_registered_real_user=user is not None)
         code = f"{secrets.randbelow(1_000_000):06d}"
         now = time.monotonic()
         _prune_otps(now)
@@ -100,7 +111,7 @@ async def request_otp(body: OtpRequest) -> OtpRequested:
             locale="en",
             text=f"Your Stockbridge login code is {code}. It expires in 5 minutes.",
             reason="otp",
-            to=s.whatsapp_demo_to,
+            to=target,
         ))
         return OtpRequested(simulated=res.simulated, label="WhatsApp OTP" if not res.simulated else res.label)
     return OtpRequested(simulated=True, label="Simulated OTP")
