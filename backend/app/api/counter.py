@@ -233,13 +233,13 @@ async def replace_heard(conn: HTTPConnection, p: Principal, shop: Shop, base_utt
             await s.delete(row)
         events: list[EventDraft] = [counter_changed(shop)]
         new: list[CounterLine] = []
-        any_fallback = False
+        fallback_label: str | None = None
         parse_ms = 0
         parser_label = "rules"
         for uid, pr in parsed_parts:
             parse_ms += pr.parse_ms
             if pr.fallback:
-                any_fallback = True
+                fallback_label = pr.fallback
                 events.append(cf.step_event(route, shop.id, "parse", "llm", "rules", "llm_unavailable"))
             if pr.parser != "rules":
                 parser_label = pr.parser
@@ -262,7 +262,7 @@ async def replace_heard(conn: HTTPConnection, p: Principal, shop: Shop, base_utt
         timings = {"parse_ms": parse_ms, "save_ms": _ms(t0) - parse_ms}
         if stt_ms is not None:
             timings = {"stt_final_ms": stt_ms, **timings}
-        out = HeardOut(counter=await counter_out(p, shop), parser=parser_label, fallback=any_fallback,
+        out = HeardOut(counter=await counter_out(p, shop), parser=parser_label, fallback=fallback_label,
                        sale=await sale_out(p, sale) if sale is not None else None, timings_ms=timings)
         return out, events
 
