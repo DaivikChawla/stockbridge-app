@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 06:16 IST · p108 Service WhatsApp stamp and inbound bill retry fixes · Daivik's Antigravity
+
+**Branch / PR:** `p108-service-otp-ocr-fixes` · tracked on #150.
+
+**Done:** Require `whatsapp_demo_to` in `whatsapp_everyone()` so `WHATSAPP_ASK_ALL` never targets unconfigured placeholder phones; stamp `request.whatsapp_at` only when `send_whatsapp()` succeeds without raising; and defer `_mark_seen()` in `inbound_whatsapp_bill()` until OCR succeeds so transient OCR failures remain retryable.
+
+**Not done / next step:** Follow up with `p109-p3-cleanup`.
+
+**Decisions:** None.
+
+**Gates:** Ruff and focused pytest run locally; backend CI runs full DB tests.
+
+**Blockers / questions for Daivik:** None.
+
+---
+
 ## 2026-12-20 05:55 IST · p106 Hindi pack choices in Auto Counter · Parv Dua
 
 **Branch / PR:** `p106-counter-hindi-pack-choices`.
