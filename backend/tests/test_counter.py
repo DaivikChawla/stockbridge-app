@@ -1001,3 +1001,24 @@ async def test_a_refused_speaker_label_request_falls_back_to_plain_sarvam(live, 
     assert (await _until(ws, "ready"))["stt"] == "sarvam"  # still Sarvam, not the phone's recogniser
     assert [i.diarize for i in RefusesDiarization.instances] == [True, False]
     await ws.close()
+
+
+async def test_auto_chips_uses_catalogue_when_generic_alias_is_missing(client, login, seeded):
+    from app.models.tables import CatalogueItem
+
+    async with sessionmaker()() as session:
+        item = (await session.exec(select(CatalogueItem).where(CatalogueItem.id == "lays_10"))).one()
+        item.aliases = ["lays"]
+        item.local_names = {}
+        session.add(item)
+        await session.commit()
+    headers = await login(SHARMA_OWNER)
+    result = await heard(client, headers, "ek chips dedo")
+    assert result["parser"] == "rules"
+    line, = result["counter"]["lines"]
+    assert line["qty"] == 1 and line["candidates"] == ["lays_10"]
+    payment = await pay(client, headers, 1000)
+    assert payment.status_code == 200, payment.text
+    body = payment.json()
+    assert body["status"] == "saved"
+    assert [(line["item_id"], line["qty"]) for line in body["sale"]["lines"]] == [("lays_10", 1)]
