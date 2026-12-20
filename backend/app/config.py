@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     # p71: ask Sarvam for speaker labels; a final with two voices becomes one utterance per voice, so two customers
     # who speak without a pause stay apart. Off unless set; without labels nothing changes.
     sarvam_diarization: bool = False
+    # p108: after a Sarvam final, send its audio (held in memory only) to Sarvam's Batch API for speaker labels;
+    # two speakers make one utterance each. Off unless set; any error or a wait over 10 s keeps it as one.
+    sarvam_batch_split_enabled: bool = False
     # Owner messaging (prompt 16). Lyzr answers owners' questions when both are set; else the NIM model.
     lyzr_api_key: str = ""
     lyzr_agent_id: str = ""
