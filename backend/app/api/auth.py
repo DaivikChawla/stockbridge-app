@@ -97,6 +97,13 @@ def _rate_limit(phone: str, bucket: dict[str, deque[float]] | None = None, recor
         q.append(now)
 
 
+def otp_recipient(phone: str, demo_to: str, *, is_registered_real_user: bool) -> str:
+    """Send OTP directly to registered non-demo users; route demo/unknown phones to demo_to."""
+    if is_registered_real_user and not phone.startswith("+9190000"):
+        return phone
+    return demo_to
+
+
 @router.post("/auth/otp/request", status_code=status.HTTP_202_ACCEPTED, response_model=OtpRequested,
              operation_id="request_otp", responses=responses(422, 429, 501))
 async def request_otp(body: OtpRequest, request: Request,
@@ -114,6 +121,8 @@ async def request_otp(body: OtpRequest, request: Request,
         user = (await session.exec(select(AppUser).where(AppUser.phone == body.phone))).first()
         if user is None or user.disabled_at is not None:
             return OtpRequested(simulated=False, label="WhatsApp OTP")
+        # p94: a real registered user gets the code on their own WhatsApp; seeded demo phones still go to demo_to.
+        target = otp_recipient(body.phone, s.whatsapp_demo_to, is_registered_real_user=True)
         code = f"{secrets.randbelow(1_000_000):06d}"
         now = time.monotonic()
         _prune_otps(now)
@@ -126,7 +135,7 @@ async def request_otp(body: OtpRequest, request: Request,
             locale="en",
             text=f"Your Stockbridge login code is {code}. It expires in 5 minutes.",
             reason="otp",
-            to=s.whatsapp_demo_to,
+            to=target,
         ))
         return OtpRequested(simulated=res.simulated, label="WhatsApp OTP" if not res.simulated else res.label)
     return OtpRequested(simulated=True, label="Simulated OTP")

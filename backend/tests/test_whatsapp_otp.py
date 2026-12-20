@@ -138,3 +138,27 @@ def test_an_unknown_phone_gets_the_same_answer_and_no_message(monkeypatch):
 
     asyncio.run(run())
     assert sent == [] and auth._otps == {}
+
+
+def test_a_registered_real_phone_gets_the_code_on_its_own_whatsapp(monkeypatch):
+    """p94: a real registered user's code goes to their own number, not the demo inbox."""
+    sent: list[dict] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(req.content))
+        return httpx.Response(200, json={"id": "x"})
+
+    s = get_settings()
+    monkeypatch.setattr(s, "demo_mode", True)
+    monkeypatch.setattr(s, "whatsapp_otp_enabled", True)
+    monkeypatch.setattr(s, "whatsapp_demo_to", "+919000000009")
+
+    async def run() -> None:
+        bridge = W.BridgeWhatsAppSender("http://bridge.local", "t" * 24, delay_s=0.0,
+                                        transport=httpx.MockTransport(handler))
+        W.set_sender(bridge)
+        await auth.request_otp(OtpRequest(phone="+919811111111"), REQUEST, _Session())
+        await asyncio.gather(*list(bridge.tasks))
+
+    asyncio.run(run())
+    assert len(sent) == 1 and sent[0]["to"] == "+919811111111"
