@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 07:10 IST · p116 Surface failed Clear session and dedupe utterance IDs · Daivik's Antigravity
+
+**Branch / PR:** `p116-clear-session-error`.
+
+**Done:** If `clearSession()` fails on the server (e.g. a momentary Wi-Fi blip right before a demo sentence), re-fetch the real server counter lines via `refreshCounter(shop)` and show the error via `problem(result.error)` instead of silently pretending the counter pool is clean. Also deduplicate `utteranceIds` before taking the last 100 so duplicate IDs never crowd out earlier lines.
+
+**Not done / next step:** Merge after Android CI passes and include in the next APK rebuild.
+
+**Decisions:** None.
+
+**Gates:** `git diff --check` passed locally; Android CI runs spotless, unit tests, and demo build.
+
+**Blockers / questions for Daivik:** None.
+
+---
+
 ## 2026-12-20 07:01 IST · p115 Calm demo-reset cooldown and disabled messages · Daivik's Antigravity
 
 **Branch / PR:** `p115-demo-reset-messages`.
