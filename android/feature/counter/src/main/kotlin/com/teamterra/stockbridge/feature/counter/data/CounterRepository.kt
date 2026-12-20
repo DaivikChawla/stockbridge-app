@@ -644,7 +644,7 @@ class CounterRepository(
         val shop = ticket.shopId
         scope.launch {
             if (!still(ticket)) return@launch
-            sendChosenNow() // a new customer is paying: the last tap is final
+            flushChosenNow() // a new customer is paying: finish the last tap first
             val key = UUID.nameUUIDFromBytes("pay|$shop|${view.hash}".toByteArray()).toString()
             val body = PaymentIn(shop, view.amountPaise.toInt(), view.app, postedAt = iso(view.atMillis), notificationHash = view.hash)
             // Sent as the alert's own login and server, never whoever is signed in by the time the call runs (24b).
@@ -802,12 +802,22 @@ class CounterRepository(
     }
 
     /** The screen is going away or a new payment came: send the pending tap now rather than lose it. */
-    fun sendChosenNow() = synchronized(undoLock) {
-        val c = mutable.value.chosen ?: return@synchronized
-        if (undo?.isActive != true || undoSending) return@synchronized
-        undo?.cancel()
+    fun sendChosenNow() {
+        startFlushChosen()
+    }
+
+    private suspend fun flushChosenNow() {
+        startFlushChosen()?.join()
+    }
+
+    private fun startFlushChosen(): Job? = synchronized(undoLock) {
+        val current = undo
+        if (undoSending) return@synchronized current
+        val c = mutable.value.chosen ?: return@synchronized null
+        if (current?.isActive != true) return@synchronized null
+        current.cancel()
         undoSending = true
-        undo = scope.launch { send(c) }
+        scope.launch { send(c) }.also { undo = it }
     }
 
     private fun startSending(): Boolean = synchronized(undoLock) {

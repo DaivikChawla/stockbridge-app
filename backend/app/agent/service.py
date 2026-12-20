@@ -666,7 +666,8 @@ async def void_docs(ctx: Ctx, move_id: uuid.UUID) -> list[str]:
                                                                Document.status == "draft"))).all():
         doc.status, doc.version, doc.updated_at = "void", doc.version + 1, ctx.now
         ctx.session.add(doc)
-        ctx.event("document.drafted", "document", doc.id, doc_payload(doc, sim), shops=(doc.shop_id,),
+        shops = tuple(sh for sh in (doc.shop_id, doc.counterparty_shop_id) if sh is not None)
+        ctx.event("document.drafted", "document", doc.id, doc_payload(doc, sim), shops=shops,
                   version=doc.version)
         out.append(doc.number)
     for doc in (await ctx.session.exec(select(Document).where(Document.move_id == move_id,
