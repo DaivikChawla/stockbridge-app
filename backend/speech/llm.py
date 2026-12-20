@@ -54,6 +54,9 @@ def available() -> bool:
     return bool(key and model)
 
 
+_THINK_RE = re.compile(r"<think>.*?(?:</think>|$)", flags=re.S | re.I)
+
+
 def chat_json(system: str, user: str, *, timeout: float = 12.0, model: str | None = None,
               schema: dict | None = None) -> dict | None:
     """Ask the model for a JSON object. Returns the parsed dict, or None on any failure."""
@@ -74,6 +77,7 @@ def chat_json(system: str, user: str, *, timeout: float = 12.0, model: str | Non
         text = r.json()["choices"][0]["message"]["content"] or ""
     except Exception:
         return None
+    text = _THINK_RE.sub("", text).strip()
     m = re.search(r"\{.*\}", text, flags=re.S)
     if not m:
         return None

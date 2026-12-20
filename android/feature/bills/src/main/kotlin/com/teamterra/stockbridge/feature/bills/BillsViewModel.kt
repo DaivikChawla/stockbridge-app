@@ -299,7 +299,7 @@ internal fun editProblem(e: ApiError): EditProblem = when {
         "does_not_add_up" -> EditProblem.DoesNotAddUp
         "on_khata" -> EditProblem.OnKhata
         "stock_counted" -> EditProblem.StockCounted
-        "not_editable" -> EditProblem.NotEditable
+        "not_editable", "not_waiting" -> EditProblem.NotEditable
         else -> EditProblem.Failed
     }
 

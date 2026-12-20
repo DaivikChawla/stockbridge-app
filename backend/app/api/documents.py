@@ -164,7 +164,8 @@ async def approve_export(document_id: uuid.UUID, request: Request, idempotency_k
               {"number": fresh.number, "amount_paise": fresh.amount_paise, "export": "Simulated Tally export",
                **({"simulated": True} if sim else {})})
         ctx = Ctx(session=p.session, route=route, now=now, actor=p.id)
-        ctx.event("document.drafted", "document", fresh.id, doc_payload(fresh, sim), shops=(fresh.shop_id,),
+        shops = tuple(s for s in (fresh.shop_id, fresh.counterparty_shop_id) if s is not None)
+        ctx.event("document.drafted", "document", fresh.id, doc_payload(fresh, sim), shops=shops,
                   version=fresh.version)
         return DocumentOut.model_validate(fresh).model_copy(update={"simulated": sim}), ctx.drafts
 

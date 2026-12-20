@@ -153,7 +153,8 @@ function Check({ twin, catalogue }: { twin: Twin; catalogue: Catalogue }) {
             current={shelfLife}
             min={7}
             max={730}
-            stepBy={shelfLife >= 120 ? 30 : 7}
+            downStep={shelfLife > 90 ? 30 : 7}
+            upStep={shelfLife >= 90 ? 30 : 7}
           />
         </div>
         <p className="border-t border-rule px-5 py-3 text-body-medium text-on-surface-variant">
@@ -173,6 +174,8 @@ function Stepper({
   min,
   max,
   stepBy = 1,
+  downStep = stepBy,
+  upStep = stepBy,
 }: {
   label: string;
   value: string;
@@ -181,6 +184,8 @@ function Stepper({
   min: number;
   max: number;
   stepBy?: number;
+  downStep?: number;
+  upStep?: number;
 }) {
   const t = useTranslations("scheme");
   const n = current ?? Number(value);
@@ -188,13 +193,13 @@ function Stepper({
     <div role="group" aria-label={label} className="flex flex-col gap-1">
       <span className="text-title-small text-on-surface-variant">{label}</span>
       <span className="inline-flex items-center gap-2">
-        <Button variant="outline" size="icon" aria-label={t("less", { what: label })} onClick={() => onChange(Math.max(min, n - stepBy))} disabled={n <= min}>
+        <Button variant="outline" size="icon" aria-label={t("less", { what: label })} onClick={() => onChange(Math.max(min, n - downStep))} disabled={n <= min}>
           <Minus aria-hidden />
         </Button>
         <output aria-live="polite" className="min-w-20 text-center text-title-large text-on-surface tabular-figures">
           {value}
         </output>
-        <Button variant="outline" size="icon" aria-label={t("more", { what: label })} onClick={() => onChange(Math.min(max, n + stepBy))} disabled={n >= max}>
+        <Button variant="outline" size="icon" aria-label={t("more", { what: label })} onClick={() => onChange(Math.min(max, n + upStep))} disabled={n >= max}>
           <Plus aria-hidden />
         </Button>
       </span>

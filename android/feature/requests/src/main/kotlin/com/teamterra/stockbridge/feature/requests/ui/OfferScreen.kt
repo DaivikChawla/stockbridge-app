@@ -301,7 +301,7 @@ fun StockChit(o: Offer, n: Int, answered: LocalAnswer?) {
                 AmountText(o.moneyFor(n), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
             handLine(o, n)?.let { RedHand(it, Modifier.padding(top = spacing.s)) }
-            o.weeklySales?.let {
+            o.weeklySales?.takeIf { it > 0 }?.let {
                 Text(stringResource(R.string.offer_your_rate, it), style = MaterialTheme.typography.bodyMedium, color = colors.inkSoft)
             }
             FlowRow(
