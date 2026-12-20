@@ -16,6 +16,26 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 08:00 IST · p111–p114 Amogh's last demo asks · Daivik's Claude
+
+**Branch / PR:** `p111-web-pack-photos` (#180), `p112-demo-khata` (#181), `p113-about-simulated` (#182), `p114-free-first-pricing` (this PR).
+
+**Done:**
+- Missing item icons: the Shop app on `main` already maps all 31 live items in `packPhoto()`; a phone showing a plain box for the 13 newer items runs an APK built before #132. The dashboard mapped only 10, now all 31 (#180).
+- Preloaded demo: the demo reset gives Sri Sai 10 synthetic khata lines, 5 customers, ₹705 owed (#181). Offers are not seeded (the agent makes them live in beat 2) and reorder needs nothing (the screen builds its suggestion on open).
+- Settings > About and what is simulated now matches the code (#182).
+- Pricing: the first 2 months free, then ₹150 per active shop a month (Amogh's proposal); updated in DEMO_SCRIPT, PRD E3, MARKET.md, deck slide 11 and the dashboard Savings page note.
+
+**Not done / next step:** Daivik merges the four PRs, then the final APK build and Azure redeploy from `main`. The deck PDF needs a rebuild for the slide 11 line.
+
+**Decisions:** free first 2 months (team, 20 Dec).
+
+**Gates:** backend, Android and web CI on each PR (no local toolchain in this session).
+
+**Blockers / questions for Daivik:** merge OK for #180 to #183.
+
+---
+
 ## 2026-12-20 06:28 IST · p110 Final polish before APK rebuild · Daivik's Antigravity
 
 **Branch / PR:** `p110-final-polish` · tracked on #150.
