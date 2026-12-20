@@ -6,8 +6,11 @@
     <string name="voice_intake_stop">Stop and fill draft</string>
     <string name="voice_intake_listening">Listening…</string>
     <string name="voice_intake_parsing">Filling draft rows…</string>
+    <string name="voice_intake_heard_label">Heard note (edit &amp; re-parse)</string>
+    <string name="voice_intake_reparse">Re-parse note</string>
     <string name="voice_intake_draft_row">Voice draft row</string>
     <string name="voice_intake_pick_pack">Select matching pack</string>
+    <string name="voice_intake_search_pack">Search pack</string>
     <string name="voice_intake_cases">Cases received</string>
     <string name="voice_intake_units_per_case">Units per case (required)</string>
     <string name="voice_intake_total_packs">Total packs: %1$d</string>

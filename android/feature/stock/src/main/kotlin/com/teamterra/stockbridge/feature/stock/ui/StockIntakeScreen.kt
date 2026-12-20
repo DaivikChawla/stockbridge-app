@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -70,6 +71,7 @@ fun StockIntakeRoute(
     val voiceUi by voiceVm.ui.collectAsStateWithLifecycle()
     val billAvailable by billVm.available.collectAsStateWithLifecycle()
     val billUi by billVm.ui.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let(vm::importWorkbook)
     }
@@ -123,6 +125,8 @@ fun StockIntakeRoute(
                             catalogue = ui.catalogue,
                             onStart = voiceVm::startListening,
                             onStop = voiceVm::stopListening,
+                            onTranscriptChange = voiceVm::updateTranscript,
+                            onReparse = voiceVm::reparseTranscript,
                             onUpdateRow = voiceVm::updateRow,
                             onRemoveRow = voiceVm::removeRow,
                             onConfirmRow = voiceVm::confirmRow
@@ -132,8 +136,7 @@ fun StockIntakeRoute(
                         StockBillPhotoSection(
                             ui = billUi,
                             catalogue = ui.catalogue,
-                            onBitmap = billVm::submitBitmap,
-                            onImageBase64 = billVm::extractFromBase64,
+                            onImageUri = { uri, tmp -> billVm.submitImageUri(context, uri, tmp) },
                             onHeaderRef = billVm::updateHeaderRef,
                             onDuplicateReviewed = billVm::setDuplicateReviewed,
                             onUpdateRow = billVm::updateRow,
@@ -153,6 +156,8 @@ fun StockIntakeRoute(
                             catalogue = ui.catalogue,
                             onStart = voiceVm::startListening,
                             onStop = voiceVm::stopListening,
+                            onTranscriptChange = voiceVm::updateTranscript,
+                            onReparse = voiceVm::reparseTranscript,
                             onUpdateRow = voiceVm::updateRow,
                             onRemoveRow = voiceVm::removeRow,
                             onConfirmRow = voiceVm::confirmRow,
@@ -163,8 +168,7 @@ fun StockIntakeRoute(
                         StockBillPhotoSection(
                             ui = billUi,
                             catalogue = ui.catalogue,
-                            onBitmap = billVm::submitBitmap,
-                            onImageBase64 = billVm::extractFromBase64,
+                            onImageUri = { uri, tmp -> billVm.submitImageUri(context, uri, tmp) },
                             onHeaderRef = billVm::updateHeaderRef,
                             onDuplicateReviewed = billVm::setDuplicateReviewed,
                             onUpdateRow = billVm::updateRow,

@@ -88,6 +88,17 @@
                 android:value="true" />
         </service>
 
+        <!-- Temporary full-resolution camera capture URI for bill photo intake; deleted immediately after encoding. -->
+        <provider
+            android:name="com.teamterra.stockbridge.feature.stock.ui.BillPhotoFileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/bill_photo_paths" />
+        </provider>
+
         <!-- WorkManager is started by the Application with HiltWorkerFactory, so its default initializer is removed. -->
         <provider
             android:name="androidx.startup.InitializationProvider"

@@ -64,9 +64,9 @@ _MONTHS: dict[str, int] = {
 }
 _MONTH_ALT = "|".join(sorted(_MONTHS, key=len, reverse=True))
 
-# Split clauses only on explicit item separators (never on dots inside decimals or dates).
+# Split clauses only on explicit item separators (never on dots inside decimals or dates, nor commas in "June 30, 2027").
 _CLAUSE_SPLIT = re.compile(
-    r"(?:[,;।|\n]+|\s+(?:and|aur|plus|phir|then|और|फिर|प्लस)\s+)",
+    r"(?:,(?!\s*\d{4}\b)|[;।|\n]+|\s+(?:and|aur|plus|phir|then|और|फिर|प्लस)\s+)",
     re.IGNORECASE,
 )
 
@@ -81,7 +81,19 @@ _DMY_EXPIRY = re.compile(
     re.IGNORECASE,
 )
 _TEXT_DMY_EXPIRY = re.compile(
-    rf"(?:exp(?:iry|ires?)?|एक्सपायरी|एक्सपायर)\s*(?:date|on|तारीख)?\s*[:\-]?\s*(\d{{1,2}})\s+({_MONTH_ALT})\s+(\d{{4}})",
+    rf"(?:exp(?:iry|ires?)?|एक्सपायरी|एक्सपायर)?\s*(?:date|on|तारीख)?\s*[:\-]?\s*(\d{{1,2}})(?:st|nd|rd|th)?[\s\-]+({_MONTH_ALT})[a-z]*[\s,\-/]+(\d{{2,4}})\b",
+    re.IGNORECASE,
+)
+_TEXT_DMY_COMPACT_EXPIRY = re.compile(
+    rf"(?:exp(?:iry|ires?)?|एक्सपायरी|एक्सपायर)?\s*(?:date|on|तारीख)?\s*[:\-]?\s*(\d{{1,2}})({_MONTH_ALT})[a-z]*[\s,\-/]+(\d{{2,4}})\b",
+    re.IGNORECASE,
+)
+_TEXT_MDY_EXPIRY = re.compile(
+    rf"(?:exp(?:iry|ires?)?|एक्सपायरी|एक्सपायर)?\s*(?:date|on|तारीख)?\s*[:\-]?\s*({_MONTH_ALT})[a-z]*\s+(\d{{1,2}})(?:st|nd|rd|th)?[\s,\-/]+(\d{{2,4}})\b",
+    re.IGNORECASE,
+)
+_SPACED_DMY_EXPIRY = re.compile(
+    r"(?:exp(?:iry|ires?)?|एक्सपायरी|एक्सपायर)\s*(?:date|on|तारीख)?\s*[:\-]?\s*(\d{1,2})\s+(\d{1,2})\s+(\d{2,4})\b",
     re.IGNORECASE,
 )
 _MY_EXPIRY = re.compile(
@@ -92,8 +104,10 @@ _TEXT_MY_EXPIRY = re.compile(
     rf"(?:exp(?:iry|ires?)?|एक्सपायरी|एक्सपायर)\s*(?:date|on|तारीख)?\s*[:\-]?\s*({_MONTH_ALT})\s+(\d{{4}})",
     re.IGNORECASE,
 )
+_BATCH_STOP = r"(?=\s+(?:mrp|printed|cost|purchase|buying|buy|rate|price|khar[ie]d|exp(?:iry|ires?)?|qty|quantity|packs?|packets?|cases?|rupees?|rs\.?|₹|at|for|एमआरपी|खरीद|एक्सपायरी|रेट)\b|[,;।\n]|\s*$)"
 _BATCH = re.compile(
-    r"(?:batch(?:\s*(?:code|no|number|#))?|lot(?:\s*(?:code|no|number|#))?|बैच(?:\s*कोड)?|लॉट)\s*[:\-]?\s*([A-Za-z0-9][A-Za-z0-9\-/]{0,39})",
+    r"(?:(?:batch|badge|patch)(?:\s*(?:code|no\.?|number|#))?|lot(?:\s*(?:code|no\.?|number|#))?|बैच(?:\s*कोड)?|लॉट)\s*[:\-]?\s*"
+    rf"([A-Za-z0-9][A-Za-z0-9\-/]{{0,39}}(?:\s+[A-Za-z0-9]{{1,6}}){{0,3}}){_BATCH_STOP}",
     re.IGNORECASE,
 )
 _MRP = re.compile(
@@ -101,7 +115,12 @@ _MRP = re.compile(
     re.IGNORECASE,
 )
 _COST = re.compile(
-    r"(?:purchase\s*cost|buying\s*cost|buy(?:\s*price|\s*rate)?|cost(?:\s*price)?|rate|khar[ie]d(?:\s*rate|\s*daam|\s*cost)?|price|खरीद(?:\s*रेट|\s*दाम)?|लागत|रेट)\s*[:\-]?\s*(?:rs\.?|₹|inr)?\s*(\d+(?:\.\d{1,2})?)\s*(?:rs\.?|rupees?|rupaye|रुपये|/-)?",
+    r"(?:purchase\s*cost|buying\s*cost|buy(?:\s*price|\s*rate)?|bought\s*(?:at|for)|cost(?:\s*price)?|rate|khar[ie]d(?:\s*rate|\s*daam|\s*cost)?|price|खरीद(?:\s*रेट|\s*दाम)?|लागत|रेट)\s*[:\-]?\s*(?:rs\.?|₹|inr)?\s*(\d+(?:\.\d{1,2})?)\s*(?:rs\.?|rupees?|rupaye|रुपये|/-)?",
+    re.IGNORECASE,
+)
+_INFORMAL_COST = re.compile(
+    r"(?:\b(?:at|for)\s+(?:rs\.?|₹|inr)?\s*(\d+(?:\.\d{1,2})?)\s*(?:rs\.?|rupees?|rupaye|रुपये|/-)?(?:\s*(?:each|per\s*pack))?\b"
+    r"|\b(\d+(?:\.\d{1,2})?)\s*(?:rs\.?|rupees?|rupaye|रुपये|/-)\s*(?:each|per\s*pack|mein|me|में)\b)",
     re.IGNORECASE,
 )
 # Explicit case × units-per-case: "2 cases of 24", "2 peti 12 piece", "2 case x 24", "24 per case"
@@ -177,9 +196,25 @@ def _extract_expiry(text: str) -> tuple[str, date | None, str | None, bool]:
             y += 2000
         parsed = _valid_date(y, mo, d)
         return _strip_match(text, m), parsed, (None if parsed else m.group(0).strip()), (parsed is None)
-    m = _TEXT_DMY_EXPIRY.search(text)
+    m = _TEXT_DMY_EXPIRY.search(text) or _TEXT_DMY_COMPACT_EXPIRY.search(text)
     if m:
         d, mo, y = int(m.group(1)), _MONTHS[m.group(2).lower()], int(m.group(3))
+        if y < 100:
+            y += 2000
+        parsed = _valid_date(y, mo, d)
+        return _strip_match(text, m), parsed, (None if parsed else m.group(0).strip()), (parsed is None)
+    m = _TEXT_MDY_EXPIRY.search(text)
+    if m:
+        mo, d, y = _MONTHS[m.group(1).lower()], int(m.group(2)), int(m.group(3))
+        if y < 100:
+            y += 2000
+        parsed = _valid_date(y, mo, d)
+        return _strip_match(text, m), parsed, (None if parsed else m.group(0).strip()), (parsed is None)
+    m = _SPACED_DMY_EXPIRY.search(text)
+    if m:
+        d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if y < 100:
+            y += 2000
         parsed = _valid_date(y, mo, d)
         return _strip_match(text, m), parsed, (None if parsed else m.group(0).strip()), (parsed is None)
     # Month + year only: keep exact expiry_on blocked (None) and pass hint so the owner picks the exact day.
@@ -235,10 +270,10 @@ def _parse_clause(clause: str, cat: Catalogue) -> VoiceStockRow | None:
     row.expiry_on = exp
     row.expiry_hint = exp_hint
 
-    # 2. Batch code.
+    # 2. Batch code (collapse spaces from STT like "batch B 12" -> "B12").
     m = _BATCH.search(work)
     if m:
-        code = m.group(1).strip()
+        code = re.sub(r"\s+", "", m.group(1)).strip()
         if 1 <= len(code) <= MAX_BATCH_LEN:
             row.batch_code = code
         work = _strip_match(work, m)
@@ -254,6 +289,12 @@ def _parse_clause(clause: str, cat: Catalogue) -> VoiceStockRow | None:
     if m:
         row.purchase_cost_paise = _rupees_to_paise(m.group(1))
         work = _strip_match(work, m)
+    else:
+        m = _INFORMAL_COST.search(work)
+        if m:
+            raw_c = m.group(1) or m.group(2)
+            row.purchase_cost_paise = _rupees_to_paise(raw_c)
+            work = _strip_match(work, m)
 
     # 5. Cases × units_per_case (explicit only) and dozens.
     m = _CASES_OF.search(work)
@@ -291,6 +332,10 @@ def _parse_clause(clause: str, cat: Catalogue) -> VoiceStockRow | None:
             and row.purchase_cost_paise is None):
         return None
     cands, label, span = _match_pack(words, cat)
+    if len(cands) > 1 and row.mrp_paise is not None and cat.in_paise:
+        narrowed = [cid for cid in cands if cat.by_id[cid].price == row.mrp_paise]
+        if narrowed:
+            cands = narrowed
     row.candidates = cands
     if len(cands) == 1:
         row.item_id = cands[0]

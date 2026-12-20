@@ -6,8 +6,11 @@
     <string name="voice_intake_stop">रोकें और ड्राफ़्ट भरें</string>
     <string name="voice_intake_listening">सुन रहा है…</string>
     <string name="voice_intake_parsing">ड्राफ़्ट भर रहा है…</string>
+    <string name="voice_intake_heard_label">सुना गया नोट (सुधारें और फिर भरें)</string>
+    <string name="voice_intake_reparse">फिर से ड्राफ़्ट भरें</string>
     <string name="voice_intake_draft_row">बोलकर बना ड्राफ़्ट</string>
     <string name="voice_intake_pick_pack">सही पैक चुनें</string>
+    <string name="voice_intake_search_pack">पैक खोजें</string>
     <string name="voice_intake_cases">आई पेटियाँ (केस)</string>
     <string name="voice_intake_units_per_case">एक पेटी में पैक (ज़रूरी)</string>
     <string name="voice_intake_total_packs">कुल पैक: %1$d</string>

@@ -132,6 +132,58 @@ def test_multi_item_mixed_hindi_english_split():
     assert rows[1].item_id == "maggi_14" and rows[1].qty == 5 and rows[1].expiry_on == date(2027, 8, 1)
 
 
+def test_natural_spoken_dates_informal_cost_spaced_batch_and_mrp_disambiguation():
+    r1, = parse_stock_voice("12 lays MRP 10 at 8 rs batch B 12 expiry 30th June 2027", CAT)
+    assert r1.item_id == "lays_10" and r1.qty == 12
+    assert r1.mrp_paise == 1000 and r1.purchase_cost_paise == 800
+    assert r1.batch_code == "B12" and r1.expiry_on == date(2027, 6, 30)
+    assert r1.missing_fields == []
+
+    r2, = parse_stock_voice("10 maggi mrp 14 bought for 11 badge M 09 exp June 30, 2027", CAT)
+    assert r2.item_id == "maggi_14" and r2.purchase_cost_paise == 1100
+    assert r2.batch_code == "M09" and r2.expiry_on == date(2027, 6, 30)
+
+    r3, = parse_stock_voice("5 lays mrp 10 for 8 batch L7 expiry 30 6 2027", CAT)
+    assert r3.purchase_cost_paise == 800 and r3.batch_code == "L7" and r3.expiry_on == date(2027, 6, 30)
+
+    # MRP disambiguates Good Day 10 vs Good Day 20 automatically.
+    r4, = parse_stock_voice("6 good day mrp 20 bought at 16 batch G2 exp 21dec-2027", CAT)
+    assert r4.item_id == "goodday_20" and r4.purchase_cost_paise == 1600 and r4.expiry_on == date(2027, 12, 21)
+
+    # Month-only spoken date still stays blocked.
+    r5, = parse_stock_voice("6 lays mrp 10 at 8 rs batch B1 expiry June 2027", CAT)
+    assert r5.expiry_on is None and r5.expiry_hint == "2027-06" and "expiry_on" in r5.missing_fields
+
+
+def test_voice_llm_enrichment_fills_missing_fields_without_inventing_expiry(monkeypatch):
+    import json
+
+    import httpx
+
+    from app.api.stock_intake_voice import _extract_voice_with_llm, _merge_voice_rows
+    from speech import llm
+
+    monkeypatch.setenv("BILL_PHOTO_GROQ_API_KEY", "voice-test-key")
+    monkeypatch.setenv("WHATSAPP_HELP_GROQ_MODEL", "test-model")
+    fake = {"choices": [{"message": {"content": json.dumps({"items": [{
+        "name": "Maggi",
+        "qty": 12,
+        "mrp_rs": 14,
+        "cost_rs": 11.5,
+        "batch": "M 44",
+        "expiry_on": "2027-08-15",
+        "expiry_hint": None,
+    }]})}}]}
+    monkeypatch.setattr(llm, "transport", httpx.MockTransport(lambda _req: httpx.Response(200, json=fake)))
+    base = parse_stock_voice("12 maggi mrp 14", CAT)
+    enriched = _extract_voice_with_llm("12 maggi mrp 14 kharid gyarah pachaas batch M44", CAT)
+    merged = _merge_voice_rows(base, enriched, CAT)
+    assert len(merged) == 1
+    assert merged[0].item_id == "maggi_14" and merged[0].qty == 12
+    assert merged[0].purchase_cost_paise == 1150 and merged[0].batch_code == "M44"
+    assert merged[0].expiry_on == date(2027, 8, 15)
+
+
 @pytest.mark.db
 async def test_voice_intake_flags_consent_scope_and_writes_no_stock(client, login, seeded, monkeypatch):
     path = f"/v1/shops/{SHARMA}/stock-intake/voice"
