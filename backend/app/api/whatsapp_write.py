@@ -411,7 +411,6 @@ def _draft_context_json(draft: WhatsappActivity | None) -> str:
             "item_id": r.get("item_id"),
             "qty": r.get("qty"),
             "mrp_rs": (r["mrp_paise"] / 100) if isinstance(r.get("mrp_paise"), int) else None,
-            "cost_rs": (r["purchase_cost_paise"] / 100) if isinstance(r.get("purchase_cost_paise"), int) else None,
             "batch": r.get("batch_code"),
             "exp": r.get("expiry_on"),
             "missing": r.get("missing_fields") or [],
@@ -434,7 +433,7 @@ def classify_natural_intent(text: str, draft: WhatsappActivity | None) -> dict[s
         "   NEVER invent expiry dates, batch codes, or purchase cost — use null if not stated.\n"
         '2. {"intent":"edit","row":int,"updates":{"qty":int|null,"mrp_rs":number|null,"cost_rs":number|null,"batch":string|null,"exp":"YYYY-MM-DD"|null}}\n'
         "   Use when editing the active pending draft (e.g. 'row 1 qty 24 mrp 10' or 'maggi 10 packs'). "
-        "   Only include fields explicitly mentioned.\n"
+        "   Only include fields explicitly mentioned in the current message.\n"
         '3. {"intent":"confirm"} — when confirming/saving the pending draft (handles typos like confirn/cnfrm/karo).\n'
         '4. {"intent":"cancel"} — when cancelling/rejecting the pending draft.\n'
         '5. {"intent":"history"} — when asking for recent WhatsApp stock activity/history.\n'
