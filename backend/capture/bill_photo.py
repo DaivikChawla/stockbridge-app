@@ -527,10 +527,12 @@ def extract_invoice_from_ocr_text(text: str, cat: Catalogue, *, timeout: float =
 
 def extract_invoice_with_vision(image_bytes: bytes, mime: str, cat: Catalogue, *, timeout: float = 12.0) -> BillPhotoDraft | None:
     """Extract an invoice draft in memory: try direct vision first, then Tesseract OCR + text LLM/rule fallback."""
+    from app.config import get_settings
     from speech import llm
 
-    bill_key = os.getenv("BILL_PHOTO_GROQ_API_KEY", "").strip()
-    bill_model = os.getenv("BILL_PHOTO_GROQ_MODEL", "").strip()
+    settings = get_settings()
+    bill_key = (os.getenv("BILL_PHOTO_GROQ_API_KEY") or settings.bill_photo_groq_api_key).strip()
+    bill_model = (os.getenv("BILL_PHOTO_GROQ_MODEL") or settings.bill_photo_groq_model).strip()
     use_groq = bool(bill_key and bill_model)
     key, model, url = (bill_key, bill_model, "https://api.groq.com/openai/v1/chat/completions") if use_groq else llm._cfg()
     if key and model:

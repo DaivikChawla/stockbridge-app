@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 06:28 IST · p110 Final polish before APK rebuild · Daivik's Antigravity
+
+**Branch / PR:** `p110-final-polish` · tracked on #150.
+
+**Done:** Read `BILL_PHOTO_GROQ_API_KEY`/`BILL_PHOTO_GROQ_MODEL` from `Settings` as well as process env in `backend/capture/bill_photo.py`; include `counterparty_shop_id` when `void_docs()` emits `document.drafted` in `backend/app/agent/service.py`; and await the in-flight/flushed tap job in `CounterRepository.post()` via `flushChosenNow()` before posting the next payment.
+
+**Not done / next step:** Rebuild APKs and redeploy Azure from `main` after this PR merges.
+
+**Decisions:** None.
+
+**Gates:** Ruff passed; `pytest backend/tests/test_bill_photo.py -q` passed (10 passed, 1 skipped); full backend and Android CI run on the PR.
+
+**Blockers / questions for Daivik:** None.
+
+---
+
 ## 2026-12-20 06:18 IST · p109 Remaining P3 cleanup · Daivik's Antigravity
 
 **Branch / PR:** `p109-p3-cleanup` · tracked on #150.
