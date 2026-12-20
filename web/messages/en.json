@@ -742,7 +742,7 @@
     "more": "More: {what}",
     "reset": "Back to the example",
     "expiryNote": "Expiry today: software vendors estimate 1.5 to 3% of a distributor's sales (vendor estimate). Ask the distributor for their own figure.",
-    "feeNote": "Our fee: the first 2 months free, then ₹{fee} per active shop a month, paid by the distributor; shops use it free (our estimate).",
+    "feeNote": "Distributor plan: the first 2 months free, then ₹{fee} per connected shop a month (our starting estimate, set in the pilot). Shops pay separately only for Shop Pro.",
     "resultTitle": "A year, for this distributor",
     "estimateTag": "Our estimate",
     "lakh": "{value} lakh",

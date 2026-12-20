@@ -181,6 +181,7 @@ Put this on the business-model slide before a judge raises it.
 **Assumptions** (all ESTIMATE):
 - ₹150 per active shop per month = ₹1,800 per shop per year. Supported by brands' ₹200–250 per kirana spend.
 - Free for the first 2 months (team decision, 20 Dec): the distributor pays only after the dashboard's Savings page has shown the expiry avoided on its own route. Yearly figures in this file are the full run rate, after the free months.
+- Second plan (20 Dec): shops get billing, offers and ordering free; Shop Pro (expiry alerts, khata, stock by voice or photo) is free for 2 months, then a small monthly fee, price set in the pilot. Reason (team's field knowledge, not yet measured): most brands don't take expired stock back, so the shop carries that loss. Shop Pro revenue is not in any figure in this file.
 - 30% of shops are reachable in the near term: UPI-using and on a route with a paying distributor. This is an assumption; test it in interviews.
 
 **Headline method: count each physical shop once** (use this on the slide)
