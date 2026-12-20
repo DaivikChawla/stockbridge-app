@@ -92,6 +92,7 @@ UNITS = {"packet", "packets", "pack", "packs", "pkt", "pkts", "paket", "piece", 
 FILLERS = UNITS | {"of", "the", "small", "big", "large", "bade", "bada", "badi", "chhota", "chhote", "chhoti", "more",
                    "extra", "wala", "wale", "wali", "waale", "ke", "ka", "ki", "के", "का", "की", "वाला", "वाले", SEP}
 # What a product is, said after its name ("Good Day biscuit 4", "Dettol soap, two"): passed over before a count.
+CHIPS_NAMES = {"chips", "चिप्स", "चिपस"}
 GENERIC = {"biscuit", "biscuits", "noodle", "noodles", "chip", "chips", "soap", "soaps", "paste", "chocolate",
            "chocolates", "powder", "drink", "drinks", "water", "packet", "packets", "pack"}
 # After a count said after the item: these end it ("Maggi two and Lays three", "Lays five please").
@@ -105,7 +106,7 @@ _COUNT_PHRASES = sorted([(("half", "a", "dozen"), 6), (("half", "dozen"), 6), ((
 _NOT_ARTICLE = {"few", "lot", "little", "bit", "while", "minute", "second", "moment"}
 # How English speech engines write some brand names (heard on the S24): matched as the brand.
 SOUNDS_LIKE = {"parley": "parle", "parlay": "parle", "parly": "parle", "magi": "maggi", "maggy": "maggi",
-               "kurkurey": "kurkure", "horlick": "horlicks"}
+               "kurkurey": "kurkure", "horlick": "horlicks", "चिपस": "चिप्स"}
 # Hindi "do" is also "give", and English "do" a verb: never a count before these ("do you have", "do I"), nor after
 # an item ("maggi do" = give a Maggi).
 _DO = {"do", "dou", "दो"}
@@ -226,7 +227,9 @@ class _Reader:
         for n in range(min(self.cat.max_len, len(self.toks) - j), 0, -1):
             if SEP in self.toks[j:j + n]:
                 continue
-            cands = self.cat.lookup.get(" ".join(self.stems[j:j + n]))
+            # A bare English "chip" should not inherit the plural snack alias ("chip repair").
+            key = " ".join(self.stems[j:j + n])
+            cands = self.cat.index.get(key) if n == 1 and self.toks[j] == "chip" else self.cat.lookup.get(key)
             if cands:
                 return sorted(cands), n
         if j + 1 < len(self.toks) and SEP not in self.toks[j:j + 2]:
@@ -402,9 +405,16 @@ def _rule_parse(transcript: str, catalogue: Catalogue) -> tuple[list[Line], dict
                     and (set(cands) <= set(named) or set(named) <= set(cands)):
                 # "Maggi noodles", "dairy milk chocolate": two names for the same thing, said back to back. The
                 # wider set stays (narrowed by a price said with it), so the amount paid still picks the pack.
-                wide = sorted(set(named) | set(cands))
+                # A generic word after a specific brand describes that item ("some other brand chips").
+                if phrase in CHIPS_NAMES and prev.heard not in CHIPS_NAMES:
+                    wide = named
+                elif prev.heard in CHIPS_NAMES and phrase not in CHIPS_NAMES:
+                    wide = cands
+                else:
+                    wide = sorted(set(named) | set(cands))
                 prev.named = wide
-                prev.candidates = prev.candidates if prev.price_said is not None else wide
+                prev.candidates = wide if prev.price_said is None else (
+                    [candidate for candidate in prev.candidates if candidate in wide] or wide)
                 prev.heard = clean_heard(prev.heard + " " + phrase)
                 line = prev
             else:
