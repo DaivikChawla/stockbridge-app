@@ -6,13 +6,16 @@ const MAX_AGE_MS = 120_000;
 
 /** Extract sender phone digits from a Baileys message key, preferring PN alt JID when remoteJid is a LID. */
 export function senderPhoneFromKey(key) {
-  const candidates = [key?.remoteJidAlt, key?.participantAlt, key?.remoteJid];
-  for (const jid of candidates) {
-    if (typeof jid !== "string") continue;
-    if (jid.endsWith("@g.us") || jid === "status@broadcast" || jid.endsWith("@lid")) continue;
-    const raw = jid.split("@")[0].split(":")[0];
-    const n = normalise(raw);
-    if (n) return n;
+  const jid = key?.remoteJid;
+  const candidates = typeof jid === "string" && jid.endsWith("@lid")
+    ? [key.remoteJidAlt, key.participantAlt] : [jid];
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string" || !candidate.endsWith("@s.whatsapp.net")) continue;
+    const [raw] = candidate.split(/[:@]/);
+    if (/^\d+$/.test(raw)) {
+      const digits = normalise(raw);
+      if (digits) return digits;
+    }
   }
   return null;
 }
@@ -34,14 +37,15 @@ export function shouldHandleInbound(msg, allowed, nowMs = Date.now()) {
   if (!msg?.key?.id) return { ok: false, reason: "no_id" };
   if (msg.key.fromMe) return { ok: false, reason: "from_me" };
   const jid = String(msg.key.remoteJid ?? "");
-  if (jid.endsWith("@g.us") || jid === "status@broadcast") return { ok: false, reason: "group_or_broadcast" };
+  if (!jid.endsWith("@s.whatsapp.net") && !jid.endsWith("@lid")) return { ok: false, reason: "group_or_broadcast" };
   const tsMs = Number(msg.messageTimestamp ?? 0) * 1000;
-  if (!tsMs || nowMs - tsMs > MAX_AGE_MS) return { ok: false, reason: "stale" };
+  if (!Number.isFinite(tsMs) || !tsMs || Math.abs(nowMs - tsMs) > MAX_AGE_MS) return { ok: false, reason: "stale" };
   const sender = senderPhoneFromKey(msg.key);
   if (!sender || !allowed.has(sender)) return { ok: false, reason: "sender_not_allowed" };
   const image = extractImageInfo(msg.message);
-  if (!image) return { ok: false, reason: "not_image" };
-  return { ok: true, id: msg.key.id, sender, image, replyJid: msg.key.remoteJid };
+  const address = { id: msg.key.id, sender, replyJid: jid };
+  if (!image) return { ok: false, reason: "not_image", ...address };
+  return { ok: true, ...address, image };
 }
 
 /** Bounded in-memory message-ID deduplicator. */
@@ -74,5 +78,50 @@ export function shouldHandleText(msg, allowed, nowMs = Date.now()) {
   if (checked.reason !== "not_image") return { ok: false };
   const text = msg.message?.conversation ?? msg.message?.extendedTextMessage?.text;
   if (typeof text !== "string" || !text.trim() || text.length > 1000) return { ok: false };
-  return { ok: true, id: msg.key.id, sender: senderPhoneFromKey(msg.key), text: text.trim(), replyJid: msg.key.remoteJid };
+  return { ...checked, ok: true, text: text.trim() };
+}
+
+export function unsupportedReply(message) {
+  const content = message?.ephemeralMessage?.message ?? message;
+  if (content?.audioMessage || content?.documentMessage || content?.videoMessage || content?.imageMessage) {
+    return "Please send the bill as a clear photo under 5 MB, or type the stock details.";
+  }
+  const text = content?.conversation ?? content?.extendedTextMessage?.text;
+  if (typeof text === "string" && text.length > 1000) {
+    return "Please send a shorter message with the item and stock details.";
+  }
+  return "";
+}
+
+export const INBOUND_UNAVAILABLE =
+  "I couldn't get a reply from Stockbridge. Check HISTORY before trying a stock change again.";
+
+export async function requestInboundReply(url, token, payload, timeout, send = fetch) {
+  try {
+    const response = await send(url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(timeout),
+    });
+    if (!response.ok) return INBOUND_UNAVAILABLE;
+    const result = await response.json();
+    if (result?.duplicate === true) return "";
+    return typeof result?.reply_text === "string" && result.reply_text.trim()
+      ? result.reply_text.slice(0, 1500) : INBOUND_UNAVAILABLE;
+  } catch {
+    return INBOUND_UNAVAILABLE;
+  }
+}
+
+export async function withDeadline(send, timeout = 10_000) {
+  let timer;
+  try {
+    return await Promise.race([
+      send(),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("send_timeout")), timeout); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }

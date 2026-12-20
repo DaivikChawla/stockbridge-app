@@ -14,7 +14,9 @@ export function allowList(raw) {
 }
 
 /** Why a send must be refused, or null when it may go. The bridge only ever writes to numbers on ALLOW_TO. */
-export function refuse({ to, text }, allowed) {
+export function refuse(body, allowed) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return "bad_payload";
+  const { to, text } = body;
   const n = normalise(to);
   if (!n) return "not_a_phone_number";
   if (!allowed.has(n)) return "number_not_allowed";

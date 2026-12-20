@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 14:06 IST · p118 WhatsApp audit and regression fixes · Parv Dua
+
+**Branch / PR:** `p118-whatsapp-audit`, stacked on `p96-whatsapp-multiturn-fix` at `8f6bce8d`.
+
+**Done:** Fixed ambiguous pack and price replies, multi-row edits after partial saves, concurrent duplicate deliveries, invalid MRP and expired-batch rollback replies, duplicate invoice protections, and data minimization for the intent provider. Kept full expiry dates grounded in text or OCR transcription. Added bounded, privacy-safe replies for bridge and attachment failures and removed the demo inbox dependency for direct OTP.
+
+**Not done / next step:** Verify a synthetic receipt and the sign-in paths from an allow-listed phone on an approved release. API and bridge source both changed.
+
+**Decisions:** See ADR p118.
+
+**Gates:** Ruff, generated contract check, 14 bridge tests, 459 non-DB-selected tests and 80 focused PostgreSQL tests passed locally. The broader suite passed 786 tests before the final focused verification. Stacked PR CI pending.
+
+**Blockers / questions for Daivik:** The audit branch has not been deployed. The live image and linked bridge were healthy when checked.
+
+---
+
 ## 2026-12-20 13:30 IST · p96 Multi-turn WhatsApp stock-intake conversation fix · Parv's Antigravity
 
 **Branch / PR:** `p96-whatsapp-multiturn-fix` (stacked on PR #189 `p95-whatsapp-friendly-intake`; NOT merged into frozen `main` `10f98f5`).

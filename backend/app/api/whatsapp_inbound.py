@@ -47,6 +47,7 @@ log = logging.getLogger("stockbridge.whatsapp.inbound")
 _SEEN_MAX = 500
 _seen_order: deque[str] = deque()
 _seen_ids: set[str] = set()
+_in_flight: set[str] = set()
 
 
 class InboundBillIn(BaseModel):
@@ -118,7 +119,7 @@ def _fmt_rs(paise: int | None) -> str:
     return f"Rs {int(rupees)}" if paise % 100 == 0 else f"Rs {rupees:.2f}"
 
 
-def format_bill_reply(draft: BillPhotoDraft, *, duplicate_invoice: bool) -> str:
+def format_bill_reply(draft: BillPhotoDraft, *, duplicate_invoice: bool, follow_up: str | None = None) -> str:
     """Format a concise WhatsApp draft summary (<= 1500 chars) without writing stock."""
     if not draft.rows:
         return (
@@ -146,9 +147,9 @@ def format_bill_reply(draft: BillPhotoDraft, *, duplicate_invoice: bool) -> str:
     if len(draft.rows) > 8:
         lines.append(f"...and {len(draft.rows) - 8} more item(s).")
     lines.append("")
-    lines.append("Review and confirm in Stockbridge -> Stock -> + Add stock.")
-    lines.append("(Ordered qty is unconfirmed until you check what arrived; missing batch/expiry stay blocked.)")
-    return "\n".join(lines)[:1500]
+    footer = follow_up or ("Review and confirm in Stockbridge > Stock > + Add stock. "
+                           "Check what arrived and fill in any missing batch or expiry.")
+    return "\n".join(lines)[:1498 - len(footer)].rstrip() + "\n\n" + footer
 
 
 async def _resolve_target_shop(session: AsyncSession, sender_phone: str) -> tuple[uuid.UUID, uuid.UUID] | None:
@@ -199,30 +200,51 @@ async def inbound_whatsapp_bill(
     if not get_settings().whatsapp_inbound_enabled:
         raise not_found("inbound whatsapp bill intake")
     _check_bridge_token(authorization)
-    if body.message_id in _seen_ids:
-        return InboundBillOut(duplicate=True, ocr_status="skipped", item_count=0, reply_text="")
+    key = hashlib.sha256(f"{_normalise_digits(body.sender_phone)}:{body.message_id}".encode()).hexdigest()
+    if key in _seen_ids or key in _in_flight:
+        return InboundBillOut(duplicate=True, ocr_status="skipped")
+    _in_flight.add(key)
+    try:
+        result = await _read_bill(body, session)
+        if result.ocr_status == "ok":
+            _mark_seen(key)
+        return result
+    finally:
+        _in_flight.discard(key)
 
-    target = await _resolve_target_shop(session, body.sender_phone)
+
+async def _read_bill(body: InboundBillIn, session: AsyncSession) -> InboundBillOut:
+    from app.api.whatsapp_write import owner_target, save_bill_photo_draft
+
+    write_enabled = get_settings().whatsapp_write_enabled
+    if write_enabled:
+        owner = await owner_target(session, body.sender_phone)
+        target = owner[:2] if owner is not None else None
+    else:
+        target = await _resolve_target_shop(session, body.sender_phone)
     if target is None:
         return InboundBillOut(
             ocr_status="skipped",
             reply_text="This number is not linked to an approved Stockbridge shop. No stock was added.",
         )
     distributor_id, shop_id = target
-
+    bind_tenant(session, distributor_id)
     decoded = decode_image_base64(body.image_base64)
     if decoded is None:
         raise ApiError(422, "invalid_image", "Unsupported or oversized image",
                        "Send a PNG, JPEG, or WebP photo under 5 MB.")
     image_bytes, mime = decoded
+    if body.mime_type and body.mime_type.split(";", 1)[0].strip().lower() != mime:
+        raise ApiError(422, "invalid_image", "The attachment format does not match the image", "Send a bill photo.")
     cat = await load_catalogue(session, distributor_id)
     await session.commit()  # p88: no database connection held while the photo is read
     draft = await VISION_GATE.run(
-        partial(asyncio.to_thread, extract_invoice_with_vision, image_bytes, mime, cat, timeout=20.0))
+        partial(asyncio.to_thread, extract_invoice_with_vision, image_bytes, mime, cat, timeout=20.0,
+                require_verbatim_fields=True))
     del image_bytes  # drop raw bytes immediately after in-memory extraction
 
     if draft is None:
-        log.info("whatsapp.inbound_bill shop=%s ocr=unavailable", shop_id)
+        log.info("whatsapp.inbound_bill ocr=unavailable")
         return InboundBillOut(
             ocr_status="unavailable",
             item_count=0,
@@ -232,38 +254,28 @@ async def inbound_whatsapp_bill(
             ),
         )
 
-    _mark_seen(body.message_id)
     dup = await _is_duplicate_invoice(session, distributor_id, shop_id, draft.invoice_ref)
-    reply = format_bill_reply(draft, duplicate_invoice=dup)
-    if get_settings().whatsapp_write_enabled and draft.rows:
-        from app.api.whatsapp_write import owner_target, save_bill_photo_draft
-
-        verified = await owner_target(session, body.sender_phone)
-        if verified is not None and verified[1] == shop_id:
-            saved = await save_bill_photo_draft(session, distributor_id, shop_id, body.message_id, draft, cat)
-            if saved is not None:
-                await session.commit()
-                ready_count = sum(1 for r in (saved.rows_json or []) if not r.get("missing_fields"))
-                if saved.missing_fields and ready_count > 0:
-                    reply = (
-                        f"{reply}\n\n"
-                        f"Draft code: {saved.short_code}\n"
-                        f"Reply 'add' or 'confirm' to save the {ready_count} ready item(s) now, "
-                        f"or reply with the missing batch/expiry dates."
-                    )[:1500]
-                elif saved.missing_fields:
-                    reply = (
-                        f"{reply}\n\n"
-                        f"Draft code: {saved.short_code}\n"
-                        f"Reply normally with the missing details (e.g. 'row 1 cost 8, batch B1, exp 30/06/2027') or 'cancel'."
-                    )[:1500]
-                else:
-                    reply = (
-                        f"{reply}\n\n"
-                        f"Draft code: {saved.short_code}\n"
-                        f"Reply 'add' or 'confirm' to save all items now, or 'cancel'."
-                    )[:1500]
-    log.info("whatsapp.inbound_bill shop=%s ocr=ok items=%d dup=%s", shop_id, len(draft.rows), dup)
+    follow_up = None
+    if write_enabled and draft.rows and not dup:
+        saved = await save_bill_photo_draft(session, distributor_id, shop_id, body.message_id, draft, cat)
+        if saved is not None:
+            await session.commit()
+            prefix = f"Draft {saved.short_code}. "
+            ready_count = sum(1 for row in (saved.rows_json or [])
+                              if not row.get("missing_fields") and not row.get("receipt_id"))
+            if saved.status in ("confirmed", "cancelled"):
+                follow_up = prefix + f"This draft is already {saved.status}."
+            elif saved.missing_fields and ready_count:
+                follow_up = (
+                    prefix + f"Reply ADD to save the {ready_count} ready item(s), "
+                    "or send missing details with the row number."
+                )
+            elif saved.missing_fields:
+                follow_up = prefix + "Reply with the missing details, e.g. row 1 cost 8, batch B1, exp 30/06/2027."
+            else:
+                follow_up = prefix + "Check what arrived, then reply ADD to save or CANCEL to discard."
+    reply = format_bill_reply(draft, duplicate_invoice=dup, follow_up=follow_up)
+    log.info("whatsapp.inbound_bill ocr=ok items=%d dup=%s", len(draft.rows), dup)
     return InboundBillOut(
         duplicate=False,
         ocr_status="ok",

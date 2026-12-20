@@ -76,3 +76,38 @@ test("isWriteCommand routes action commands away from help", async () => {
   assert.equal(isWriteCommand("stock Maggi"), false);
   assert.equal(isWriteCommand("bill photo kaise bheju?"), false);
 });
+
+test("unsupported files and long text get help, and media captions never become stock commands", async () => {
+  const { shouldHandleText, unsupportedReply } = await import("./inbound.mjs");
+  for (const message of [{ audioMessage: {} }, { documentMessage: { caption: "ADD" } },
+                         { videoMessage: {} }, { conversation: "x".repeat(1001) }]) {
+    assert.equal(shouldHandleText(baseMsg({ message }), ALLOWED, NOW).ok, false);
+    assert.ok(unsupportedReply(message));
+  }
+  assert.equal(shouldHandleText(
+    baseMsg({ message: { imageMessage: { caption: "confirm" } } }), ALLOWED, NOW,
+  ).ok, false);
+});
+
+test("only a phone-number direct chat or a resolved LID can pass the allow list", () => {
+  const allowedPn = `${[...ALLOWED][0]}@s.whatsapp.net`;
+  for (const remoteJid of ["1@newsletter", "1@broadcast", "1@g.us"]) {
+    const key = { id: "m1", remoteJid, participantAlt: allowedPn };
+    assert.equal(shouldHandleInbound(baseMsg({ key }), ALLOWED, NOW).ok, false);
+  }
+  const key = { id: "m1", remoteJid: "1@s.whatsapp.net", remoteJidAlt: allowedPn };
+  assert.equal(shouldHandleInbound(baseMsg({ key }), ALLOWED, NOW).ok, false);
+});
+
+test("bridge gives bounded, safe replies for failed or malformed backend responses", async () => {
+  const { requestInboundReply, INBOUND_UNAVAILABLE, withDeadline } = await import("./inbound.mjs");
+  const call = (send) => requestInboundReply("http://example.invalid", "", {}, 100, send);
+  for (const status of [429, 500, 503]) {
+    assert.equal(await call(async () => new Response("private", { status })), INBOUND_UNAVAILABLE);
+  }
+  assert.equal(await call(async () => new Response("not JSON")), INBOUND_UNAVAILABLE);
+  assert.equal(await call(async () => Response.json(null)), INBOUND_UNAVAILABLE);
+  assert.equal(await call(async () => Response.json({ duplicate: true })), "");
+  assert.equal((await call(async () => Response.json({ reply_text: "x".repeat(2000) }))).length, 1500);
+  await assert.rejects(withDeadline(() => new Promise(() => {}), 5), /send_timeout/);
+});

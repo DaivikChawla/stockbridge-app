@@ -14,6 +14,7 @@ from app.api import auth
 from app.config import get_settings
 from app.schemas import OtpRequest
 from messaging import whatsapp as W
+from tests.demo_ids import SHARMA_OWNER
 
 
 class _Rows:
@@ -140,7 +141,8 @@ def test_an_unknown_phone_gets_the_same_answer_and_no_message(monkeypatch):
     assert sent == [] and auth._otps == {}
 
 
-def test_a_registered_real_phone_gets_the_code_on_its_own_whatsapp(monkeypatch):
+@pytest.mark.parametrize("has_demo_inbox", [True, False])
+def test_a_registered_real_phone_gets_the_code_on_its_own_whatsapp(monkeypatch, has_demo_inbox):
     """p94: a real registered user's code goes to their own number, not the demo inbox."""
     sent: list[dict] = []
 
@@ -151,7 +153,7 @@ def test_a_registered_real_phone_gets_the_code_on_its_own_whatsapp(monkeypatch):
     s = get_settings()
     monkeypatch.setattr(s, "demo_mode", True)
     monkeypatch.setattr(s, "whatsapp_otp_enabled", True)
-    monkeypatch.setattr(s, "whatsapp_demo_to", "+919000000009")
+    monkeypatch.setattr(s, "whatsapp_demo_to", SHARMA_OWNER if has_demo_inbox else "")
 
     async def run() -> None:
         bridge = W.BridgeWhatsAppSender("http://bridge.local", "t" * 24, delay_s=0.0,
