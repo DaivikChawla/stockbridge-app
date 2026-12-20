@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 07:01 IST · p115 Calm demo-reset cooldown and disabled messages · Daivik's Antigravity
+
+**Branch / PR:** `p115-demo-reset-messages`.
+
+**Done:** Show a calm cooldown message (`resetWait`, English and Hindi) in the dashboard's Reset Demo dialog when the server answers HTTP `429` from #174's 30 s cooldown, and treat HTTP `403` (reset secret required) as switched off instead of showing the generic failure message. Also ran the read-only `scripts/presubmit-check.sh` check (only remaining failure is Azure running `2e64fd6e` instead of latest `main`), and verified all 31 web pack photos, EN/HI message key parity, and deck image paths.
+
+**Not done / next step:** Let web CI run, merge, and include in the Vercel redeploy alongside #178 and #180–#183.
+
+**Decisions:** None.
+
+**Gates:** `git diff --check` and JSON validation passed locally; web CI runs build/lint checks.
+
+**Blockers / questions for Daivik:** None.
+
+---
+
 ## 2026-12-20 08:00 IST · p111–p114 Amogh's last demo asks · Daivik's Claude
 
 **Branch / PR:** `p111-web-pack-photos` (#180), `p112-demo-khata` (#181), `p113-about-simulated` (#182), `p114-free-first-pricing` (this PR).

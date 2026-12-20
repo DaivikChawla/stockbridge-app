@@ -29,7 +29,9 @@ export function ResetDemo({ primary = false }: { primary?: boolean }) {
   const tc = useTranslations("common");
   const reset = useResetDemo();
   const [open, setOpen] = useState(false);
-  const off = reset.error instanceof ApiError && reset.error.status === 404;
+  const status = reset.error instanceof ApiError ? reset.error.status : null;
+  const off = status === 404 || status === 403;
+  const wait = status === 429;
 
   const onOpenChange = (next: boolean) => {
     if (!next && reset.isPending) return; // the reset is going in: keep its progress on screen
@@ -55,7 +57,7 @@ export function ResetDemo({ primary = false }: { primary?: boolean }) {
         </DialogHeader>
         {reset.isError ? (
           <p role="alert" className="rounded-small bg-error-container px-3 py-2 text-body-medium text-on-error-container">
-            {off ? t("resetOff") : t("resetFailed")}
+            {off ? t("resetOff") : wait ? t("resetWait") : t("resetFailed")}
           </p>
         ) : null}
         <DialogFooter>
