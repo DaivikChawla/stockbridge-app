@@ -290,3 +290,31 @@ def test_optional_vision_failure_keeps_ocr_draft(monkeypatch):
     draft = extract_invoice_with_vision(FIXTURE_PNG.read_bytes(), "image/png", CAT)
     assert draft is not None and len(draft.rows) == 3
     assert draft.rows[0].batch_code == "B24"
+
+
+def test_bill_photo_parses_compact_dates_standalone_units_and_ocr_groq_fallback(monkeypatch):
+    from capture import bill_photo
+
+    text = (
+        "Invoice No: INV-2026-900\n"
+        "Lays 24 pcs MRP 10 Rate 8.50 Batch B9 Exp 21dec-2027\n"
+        "Maggi 2 cases MRP 14 Rate 11 Batch M3 Exp Jun 30, 2027\n"
+    )
+    draft = parse_invoice_text(text, CAT)
+    assert len(draft.rows) == 2
+    assert draft.rows[0].ordered_qty == 24 and draft.rows[0].unit_kind == "packs"
+    assert draft.rows[0].expiry_on == date(2027, 12, 21)
+    assert draft.rows[1].ordered_qty == 2 and draft.rows[1].unit_kind == "cases"
+    assert draft.rows[1].expiry_on == date(2027, 6, 30)
+
+    monkeypatch.setenv("BILL_PHOTO_GROQ_API_KEY", "ocr-json-key")
+    monkeypatch.setenv("WHATSAPP_HELP_GROQ_MODEL", "test-text-model")
+    fake = {"choices": [{"message": {"content": json.dumps({
+        "invoice_ref": "INV-GROQ-1",
+        "items": [{"name": "Lays", "ordered_qty": 12, "mrp_paise": 1000, "purchase_cost_paise": 800,
+                   "batch_code": "G1", "expiry_on": "2027-07-15"}],
+    })}}]}
+    monkeypatch.setattr(llm, "transport", httpx.MockTransport(lambda _req: httpx.Response(200, json=fake)))
+    ocr_draft = bill_photo.extract_invoice_from_ocr_text("messy ocr text lays 12 10 8 G1 15/07/27", CAT)
+    assert ocr_draft is not None and ocr_draft.invoice_ref == "INV-GROQ-1"
+    assert ocr_draft.rows[0].item_id == "lays_10" and ocr_draft.rows[0].batch_code == "G1"

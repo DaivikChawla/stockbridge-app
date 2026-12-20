@@ -34,6 +34,7 @@ internal data class VoiceIntakeUi(
     val listening: Boolean = false,
     val parsing: Boolean = false,
     val partialText: String = "",
+    val lastTranscript: String = "",
     val rows: List<VoiceDraftRow> = emptyList(),
     val error: VoiceError? = null
 )
@@ -81,9 +82,13 @@ class StockVoiceViewModel @Inject constructor(
         state.value = state.value.copy(listening = true, partialText = "", error = null)
         listenJob = viewModelScope.launch {
             var heardFinal: String? = null
+            var lastPartial = ""
             oneShot.events().collect { ev ->
                 when (ev) {
-                    is SpeechEvent.Partial -> state.value = state.value.copy(partialText = ev.text)
+                    is SpeechEvent.Partial -> {
+                        if (ev.text.isNotBlank()) lastPartial = ev.text
+                        state.value = state.value.copy(partialText = ev.text)
+                    }
 
                     is SpeechEvent.Final -> heardFinal = ev.text
 
@@ -100,8 +105,8 @@ class StockVoiceViewModel @Inject constructor(
                 }
             }
             engine = null
-            val finalText = heardFinal?.trim()
-            if (!finalText.isNullOrEmpty()) {
+            val finalText = heardFinal?.trim().takeUnless { it.isNullOrEmpty() } ?: lastPartial.trim()
+            if (finalText.isNotEmpty()) {
                 parseTranscript(finalText, locale)
             } else if (state.value.error == null) {
                 state.value = state.value.copy(listening = false, partialText = "", error = VoiceError.NoItems)
@@ -116,9 +121,25 @@ class StockVoiceViewModel @Inject constructor(
         engine?.release()
     }
 
-    internal fun parseTranscript(text: String, locale: Locale = Locale.EN) {
+    internal fun updateTranscript(text: String) {
+        state.value = state.value.copy(lastTranscript = text)
+    }
+
+    internal fun reparseTranscript(locale: Locale = Locale.EN) {
+        val text = state.value.lastTranscript.trim()
+        if (text.isEmpty() || state.value.parsing) return
+        parseTranscript(text, locale, replaceExisting = true)
+    }
+
+    internal fun parseTranscript(text: String, locale: Locale = Locale.EN, replaceExisting: Boolean = false) {
         viewModelScope.launch {
-            state.value = state.value.copy(listening = false, parsing = true, partialText = "", error = null)
+            state.value = state.value.copy(
+                listening = false,
+                parsing = true,
+                partialText = "",
+                lastTranscript = text,
+                error = null
+            )
             val session = tokens.current()
             val shop = session.voiceOwnerShop()
             if (session == null || shop == null) {
@@ -128,9 +149,14 @@ class StockVoiceViewModel @Inject constructor(
             when (val res = voiceApi.parse(session, shop, text, locale)) {
                 is ApiResult.Ok -> {
                     val parsed = res.value.rows.orEmpty().map { VoiceDraftRow.fromApi(it, catalogueCache) }
+                    val kept = if (replaceExisting) {
+                        state.value.rows.filter { it.confirmedQty != null || it.sending }
+                    } else {
+                        state.value.rows
+                    }
                     state.value = state.value.copy(
                         parsing = false,
-                        rows = state.value.rows + parsed,
+                        rows = kept + parsed,
                         error = if (parsed.isEmpty()) VoiceError.NoItems else null
                     )
                 }

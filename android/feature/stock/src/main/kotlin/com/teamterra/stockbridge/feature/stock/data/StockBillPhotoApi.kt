@@ -13,6 +13,7 @@ import com.teamterra.stockbridge.core.network.auth.v1
 import com.teamterra.stockbridge.core.network.http.ApiResult
 import com.teamterra.stockbridge.core.network.http.safeApiCall
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -29,6 +30,10 @@ class StockBillPhotoApi @Inject constructor(private val client: HttpClient) {
     suspend fun extractImage(session: StoredSession, shopId: String, imageBase64: String): ApiResult<BillPhotoDraftOut> = safeApiCall {
         client.post(session.v1("${path(shopId)}/image")) {
             asSession(session)
+            timeout {
+                requestTimeoutMillis = 45_000L
+                socketTimeoutMillis = 45_000L
+            }
             contentType(ContentType.Application.Json)
             setBody(BillPhotoImageIn(imageBase64 = imageBase64))
         }

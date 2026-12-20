@@ -1,8 +1,6 @@
 package com.teamterra.stockbridge.feature.stock.ui
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.util.Base64
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,6 +17,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -38,7 +41,7 @@ import com.teamterra.stockbridge.core.designsystem.component.paperFieldColors
 import com.teamterra.stockbridge.core.designsystem.theme.StockbridgeTheme
 import com.teamterra.stockbridge.core.model.api.CatalogueItemOut
 import com.teamterra.stockbridge.feature.stock.R
-import java.io.ByteArrayOutputStream
+import java.io.File
 import java.math.BigDecimal
 
 /**
@@ -49,8 +52,7 @@ import java.math.BigDecimal
 internal fun StockBillPhotoSection(
     ui: BillPhotoUi,
     catalogue: List<CatalogueItemOut>,
-    onBitmap: (Bitmap) -> Unit,
-    onImageBase64: (String) -> Unit,
+    onImageUri: (Uri, File?) -> Unit,
     onHeaderRef: (String) -> Unit,
     onDuplicateReviewed: (Boolean) -> Unit,
     onUpdateRow: (String, (BillPhotoDraftRow) -> BillPhotoDraftRow) -> Unit,
@@ -60,23 +62,21 @@ internal fun StockBillPhotoSection(
 ) {
     val context = LocalContext.current
     val spacing = StockbridgeTheme.spacing
-    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp ->
-        if (bmp != null) onBitmap(bmp)
+    var pendingCapture by remember { mutableStateOf<Pair<File, Uri>?>(null) }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
+        val current = pendingCapture
+        pendingCapture = null
+        if (current != null) {
+            if (captured) {
+                onImageUri(current.second, current.first)
+            } else {
+                current.first.delete()
+            }
+        }
     }
     val pickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
-            runCatching {
-                context.contentResolver.openInputStream(uri)?.use { stream ->
-                    val decoded = BitmapFactory.decodeStream(stream)
-                    if (decoded != null) {
-                        val out = ByteArrayOutputStream()
-                        decoded.compress(Bitmap.CompressFormat.JPEG, 85, out)
-                        Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
-                    } else {
-                        null
-                    }
-                }
-            }.getOrNull()?.let(onImageBase64)
+            onImageUri(uri, null)
         }
     }
 
@@ -88,7 +88,13 @@ internal fun StockBillPhotoSection(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
                 StockbridgeButton(
                     stringResource(R.string.bill_photo_camera),
-                    onClick = { cameraLauncher.launch(null) },
+                    onClick = {
+                        val capture = BillImageEncoder.createTempCameraCapture(context)
+                        if (capture != null) {
+                            pendingCapture = capture
+                            cameraLauncher.launch(capture.second)
+                        }
+                    },
                     enabled = !ui.busy,
                     kind = ButtonKind.Outlined
                 )
@@ -202,10 +208,32 @@ private fun BillPhotoRowEditor(
         )
         if (row.orderedQty.isNotBlank()) {
             Text(stringResource(R.string.bill_photo_ordered_note, row.orderedQty, row.unitKind), style = MaterialTheme.typography.bodySmall)
+            if (row.receivedQty.isBlank() && row.unitKind == "packs" && !locked) {
+                StockbridgeButton(
+                    stringResource(R.string.bill_photo_use_ordered, row.orderedQty),
+                    onClick = {
+                        onUpdate { it.copy(receivedQty = it.orderedQty, uncertainFields = it.uncertainFields - "received_qty") }
+                    },
+                    kind = ButtonKind.Outlined
+                )
+            }
         }
         if (pack == null || row.candidates.size > 1) {
             Text(stringResource(R.string.bill_photo_pick_pack), style = MaterialTheme.typography.bodySmall)
-            val options = row.candidates.mapNotNull(byId::get).ifEmpty { catalogue.take(6) }
+            val candidateItems = row.candidates.mapNotNull(byId::get)
+            var packQuery by rememberSaveable(row.rowId) { mutableStateOf("") }
+            if (candidateItems.isEmpty()) {
+                BillField(R.string.bill_photo_search_pack, packQuery, !locked) { packQuery = it }
+            }
+            val options = if (candidateItems.isNotEmpty()) {
+                candidateItems
+            } else {
+                val q = packQuery.trim()
+                catalogue.filter { item ->
+                    q.isEmpty() || listOf(item.name, item.pack).plus(item.aliases).plus(item.localNames.values.flatten())
+                        .any { it.contains(q, ignoreCase = true) }
+                }.take(8)
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 options.forEach { option ->
                     StockbridgeButton(
@@ -321,8 +349,7 @@ private fun BillPhotoPreview() {
                     rows = listOf(row)
                 ),
                 catalogue = listOf(lays),
-                onBitmap = {},
-                onImageBase64 = {},
+                onImageUri = { _, _ -> },
                 onHeaderRef = {},
                 onDuplicateReviewed = {},
                 onUpdateRow = { _, _ -> },

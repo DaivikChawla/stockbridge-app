@@ -1,6 +1,8 @@
 package com.teamterra.stockbridge.feature.stock.ui
 
+import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import android.util.Base64
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -14,8 +16,10 @@ import com.teamterra.stockbridge.feature.stock.data.StockIntakeApi
 import com.teamterra.stockbridge.feature.stock.data.StockRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,6 +27,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal enum class BillPhotoError { OcrUnavailable, InvalidImage, ParseFailed, NoItems }
 
@@ -77,42 +82,68 @@ class StockBillPhotoViewModel @Inject constructor(
         extractFromBase64(b64)
     }
 
+    internal fun submitImageUri(context: Context, uri: Uri, tempFile: File? = null) {
+        if (state.value.busy) {
+            tempFile?.delete()
+            return
+        }
+        state.value = state.value.copy(busy = true, error = null)
+        viewModelScope.launch {
+            val encoded = try {
+                withContext(Dispatchers.IO) {
+                    BillImageEncoder.encodeUriToJpegBase64(context.applicationContext, uri)
+                }
+            } finally {
+                tempFile?.delete()
+            }
+            if (encoded == null) {
+                state.value = state.value.copy(busy = false, error = BillPhotoError.InvalidImage)
+                return@launch
+            }
+            extractFromBase64Internal(encoded)
+        }
+    }
+
     internal fun extractFromBase64(imageBase64: String) {
         if (state.value.busy) return
         state.value = state.value.copy(busy = true, error = null)
         viewModelScope.launch {
-            val session = tokens.current()
-            val shop = session.billOwnerShop()
-            if (session == null || shop == null) {
-                state.value = state.value.copy(busy = false, error = BillPhotoError.ParseFailed)
-                return@launch
-            }
-            when (val res = billApi.extractImage(session, shop, imageBase64)) {
-                is ApiResult.Ok -> {
-                    val out = res.value
-                    if (out.ocrStatus == "unavailable") {
-                        state.value = state.value.copy(busy = false, error = BillPhotoError.OcrUnavailable)
-                        return@launch
-                    }
-                    val mapped = out.rows.orEmpty().map { BillPhotoDraftRow.fromApi(it, catalogueCache) }
-                    invoiceRecordKey = UUID.randomUUID().toString()
-                    state.value = BillPhotoUi(
-                        busy = false,
-                        invoiceRef = out.invoiceRef.orEmpty(),
-                        invoiceDate = out.invoiceDate.orEmpty(),
-                        supplierName = out.supplierName.orEmpty(),
-                        duplicateInvoice = out.duplicateInvoice,
-                        duplicateReviewed = false,
-                        rows = mapped,
-                        error = if (mapped.isEmpty()) BillPhotoError.NoItems else null
-                    )
-                }
+            extractFromBase64Internal(imageBase64)
+        }
+    }
 
-                is ApiResult.Failure -> {
-                    val code = (res.error as? ApiError.Http)?.code
-                    val err = if (code == "invalid_image") BillPhotoError.InvalidImage else BillPhotoError.ParseFailed
-                    state.value = state.value.copy(busy = false, error = err)
+    private suspend fun extractFromBase64Internal(imageBase64: String) {
+        val session = tokens.current()
+        val shop = session.billOwnerShop()
+        if (session == null || shop == null) {
+            state.value = state.value.copy(busy = false, error = BillPhotoError.ParseFailed)
+            return
+        }
+        when (val res = billApi.extractImage(session, shop, imageBase64)) {
+            is ApiResult.Ok -> {
+                val out = res.value
+                if (out.ocrStatus == "unavailable") {
+                    state.value = state.value.copy(busy = false, error = BillPhotoError.OcrUnavailable)
+                    return
                 }
+                val mapped = out.rows.orEmpty().map { BillPhotoDraftRow.fromApi(it, catalogueCache) }
+                invoiceRecordKey = UUID.randomUUID().toString()
+                state.value = BillPhotoUi(
+                    busy = false,
+                    invoiceRef = out.invoiceRef.orEmpty(),
+                    invoiceDate = out.invoiceDate.orEmpty(),
+                    supplierName = out.supplierName.orEmpty(),
+                    duplicateInvoice = out.duplicateInvoice,
+                    duplicateReviewed = false,
+                    rows = mapped,
+                    error = if (mapped.isEmpty()) BillPhotoError.NoItems else null
+                )
+            }
+
+            is ApiResult.Failure -> {
+                val code = (res.error as? ApiError.Http)?.code
+                val err = if (code == "invalid_image") BillPhotoError.InvalidImage else BillPhotoError.ParseFailed
+                state.value = state.value.copy(busy = false, error = err)
             }
         }
     }

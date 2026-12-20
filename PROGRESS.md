@@ -16,6 +16,23 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 15:12 IST · p97 In-app voice & bill-photo stock intake polish · Parv
+
+**Branch / PR:** `p97-voice-bill-photo-polish` (stacked on PR #190 `p96-whatsapp-multiturn-fix`; `main` remains frozen at `10f98f5`).
+
+**Done:**
+- Backend voice intake (`backend/capture/stock_voice.py`, `backend/app/api/stock_intake_voice.py`): expanded spoken date formats (`30th June 2027`, `June 30, 2027`, `21dec-2027`, `30 6 2027`, protecting commas inside dates from clause splitting), informal cost phrasings (`at 32 rs`, `bought for 11`), STT batch typos + spaced batch codes (`batch B 12` → `B12`), MRP-based pack disambiguation, and optional structured JSON enrichment when deterministic extraction leaves fields missing (never inventing expiry, batch, cost, or units-per-case).
+- Backend bill-photo intake (`backend/capture/bill_photo.py`): added compact/text dates (`21dec-2027`, `Jun 30, 2027`), standalone quantity units (`24 pcs`, `2 cases`), and structured JSON parsing over Tesseract OCR output when a configured provider key is present.
+- Android Shop app (`android/feature/stock/`, `android/app-shop/`): replaced low-res `TakePicturePreview` with full-resolution `TakePicture` via dedicated `BillPhotoFileProvider` (temp cache file deleted immediately after encoding), moved gallery/camera decode + EXIF rotation + `<= 1600 px` downscale onto `Dispatchers.IO`, raised `/bill-photo/image` Ktor timeout to 45 s, added 1-tap "Use ordered qty" button, replaced `catalogue.take(6)` with a searchable pack picker in both voice and bill-photo editors, preserved partial voice transcripts on stop, and added an editable heard-transcript box with Re-parse. Both English and Hindi strings updated.
+- Built Shop debug APK pointed at live Azure (`/Volumes/PARV/dev/stockbridge/releases/stockbridge-shop-p97-azure-debug.apk`).
+
+**Not done / next step:** Merge stacked PRs #189 → #190 → p97 after Daivik lifts the `main` freeze.
+**Decisions:** Added `BillPhotoFileProvider` subclass so `:feature:stock` does not collide with `:feature:books`'s `FileProvider`.
+**Gates:** backend unit tests ✓ (`33 passed`) · ruff ✓ · android `:feature:stock:testDebugUnitTest` ✓ · android `:app-shop:assembleDebug` ✓
+**Blockers / questions for Daivik:** None.
+
+---
+
 ## 2026-12-20 13:30 IST · p96 Multi-turn WhatsApp stock-intake conversation fix · Parv's Antigravity
 
 **Branch / PR:** `p96-whatsapp-multiturn-fix` (stacked on PR #189 `p95-whatsapp-friendly-intake`; NOT merged into frozen `main` `10f98f5`).

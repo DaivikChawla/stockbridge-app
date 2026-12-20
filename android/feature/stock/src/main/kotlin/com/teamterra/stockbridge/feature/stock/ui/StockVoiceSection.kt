@@ -15,6 +15,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -48,6 +52,8 @@ internal fun StockVoiceSection(
     catalogue: List<CatalogueItemOut>,
     onStart: (String, Locale) -> Unit,
     onStop: () -> Unit,
+    onTranscriptChange: (String) -> Unit = {},
+    onReparse: (Locale) -> Unit = {},
     onUpdateRow: (String, (VoiceDraftRow) -> VoiceDraftRow) -> Unit,
     onRemoveRow: (String) -> Unit,
     onConfirmRow: (String) -> Unit,
@@ -100,6 +106,25 @@ internal fun StockVoiceSection(
                         ) == PackageManager.PERMISSION_GRANTED
                         if (granted) onStart(langTag, apiLocale) else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                     },
+                    kind = ButtonKind.Outlined,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            if (!ui.listening && ui.lastTranscript.isNotBlank()) {
+                OutlinedTextField(
+                    value = ui.lastTranscript,
+                    onValueChange = onTranscriptChange,
+                    enabled = !ui.parsing,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.voice_intake_heard_label)) },
+                    colors = paperFieldColors(),
+                    maxLines = 3
+                )
+                StockbridgeButton(
+                    stringResource(R.string.voice_intake_reparse),
+                    onClick = { onReparse(apiLocale) },
+                    enabled = !ui.parsing && ui.lastTranscript.isNotBlank(),
                     kind = ButtonKind.Outlined,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -170,7 +195,20 @@ private fun VoiceDraftRowEditor(
 
         if (pack == null || row.candidates.size > 1) {
             Text(stringResource(R.string.voice_intake_pick_pack), style = MaterialTheme.typography.bodySmall)
-            val options = row.candidates.mapNotNull(byId::get).ifEmpty { catalogue.take(6) }
+            val candidateItems = row.candidates.mapNotNull(byId::get)
+            var packQuery by rememberSaveable(row.rowId) { mutableStateOf("") }
+            if (candidateItems.isEmpty()) {
+                VoiceField(R.string.voice_intake_search_pack, packQuery, !locked) { packQuery = it }
+            }
+            val options = if (candidateItems.isNotEmpty()) {
+                candidateItems
+            } else {
+                val q = packQuery.trim()
+                catalogue.filter { item ->
+                    q.isEmpty() || listOf(item.name, item.pack).plus(item.aliases).plus(item.localNames.values.flatten())
+                        .any { it.contains(q, ignoreCase = true) }
+                }.take(8)
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 options.forEach { option ->
                     StockbridgeButton(

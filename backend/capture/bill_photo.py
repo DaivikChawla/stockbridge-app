@@ -59,7 +59,11 @@ _EXP_DMY = re.compile(
     re.IGNORECASE,
 )
 _EXP_TEXT_DMY = re.compile(
-    rf"(?:exp(?:iry|\.)?|use\s*by|best\s*before)\s*[:\-]?\s*(\d{{1,2}})\s+({_MONTH_ALT})\s+(\d{{4}})",
+    rf"(?:exp(?:iry|\.)?|use\s*by|best\s*before)\s*[:\-]?\s*(\d{{1,2}})(?:st|nd|rd|th)?[\s\-]*({_MONTH_ALT})[a-z]*[\s,\-/]+(\d{{2,4}})",
+    re.IGNORECASE,
+)
+_EXP_TEXT_MDY = re.compile(
+    rf"(?:exp(?:iry|\.)?|use\s*by|best\s*before)\s*[:\-]?\s*({_MONTH_ALT})[a-z]*\s+(\d{{1,2}})(?:st|nd|rd|th)?[\s,\-/]+(\d{{2,4}})",
     re.IGNORECASE,
 )
 _EXP_MY = re.compile(
@@ -81,8 +85,8 @@ _DISC_RS = re.compile(
     re.IGNORECASE,
 )
 _QTY = re.compile(
-    r"\bqty\s*[:\-]?\s*(\d{1,5})\s*(cases?|cartons?|box(?:es)?|packs?|pkts?|pcs?|units?)?\b"
-    r"|(?<![\d.,])\b(\d{1,5})\s*qty\b",
+    r"\bqty\s*[:\-]?\s*(\d{1,5})\s*(cases?|cartons?|box(?:es)?|packs?|pkts?|pcs?|nos?|units?)?\b"
+    r"|(?<![\d.,])\b(\d{1,5})\s*(qty|packs?|pkts?|pcs?|nos|cases?|cartons?|boxes?)\b",
     re.IGNORECASE,
 )
 _SKIP_LINE = re.compile(
@@ -221,6 +225,15 @@ def _extract_expiry(text: str) -> tuple[date | None, str | None, bool]:
     m = _EXP_TEXT_DMY.search(text)
     if m:
         d, mo, y = int(m.group(1)), _MONTHS[m.group(2).lower()], int(m.group(3))
+        if y < 100:
+            y += 2000
+        parsed = _valid_date(y, mo, d)
+        return parsed, (None if parsed else m.group(0).strip()), (parsed is None)
+    m = _EXP_TEXT_MDY.search(text)
+    if m:
+        mo, d, y = _MONTHS[m.group(1).lower()], int(m.group(2)), int(m.group(3))
+        if y < 100:
+            y += 2000
         parsed = _valid_date(y, mo, d)
         return parsed, (None if parsed else m.group(0).strip()), (parsed is None)
     m = _EXP_MY.search(text)
@@ -323,7 +336,7 @@ def _parse_invoice_line(line: str, cat: Catalogue) -> BillPhotoRow | None:
         q = int(m.group(1) or m.group(3))
         if 1 <= q <= MAX_QTY:
             row.ordered_qty = q
-            unit_raw = (m.group(2) or "").lower()
+            unit_raw = (m.group(2) or m.group(4) or "").lower()
             row.unit_kind = "cases" if unit_raw.startswith(("case", "carton", "box")) else "packs"
 
     # Match item name against the catalogue; fall back to first column before '|' when present.
@@ -506,15 +519,48 @@ def _invoice_schema_prompt(cat: Catalogue | None) -> str:
 
 def extract_invoice_from_ocr_text(text: str, cat: Catalogue, *, timeout: float = 12.0,
                                   use_catalogue_prompt: bool = True) -> BillPhotoDraft:
-    """Parse raw OCR text using the configured text LLM first, falling back to deterministic line rules."""
+    """Parse raw OCR text using fast Groq JSON or configured text LLM, falling back to deterministic line rules."""
+    from app.config import get_settings
     from speech import llm
+
+    settings = get_settings()
+    groq_key = (os.getenv("BILL_PHOTO_GROQ_API_KEY") or settings.bill_photo_groq_api_key).strip()
+    groq_model = (os.getenv("WHATSAPP_HELP_GROQ_MODEL") or settings.whatsapp_help_groq_model).strip()
+    if groq_key and groq_model:
+        try:
+            with httpx.Client(transport=llm.transport, timeout=min(timeout, 6.0)) as client:
+                r = client.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {groq_key}", "User-Agent": "Stockbridge"},
+                    json={
+                        "model": groq_model,
+                        "temperature": 0,
+                        "max_tokens": 900,
+                        "response_format": {"type": "json_object"},
+                        "messages": [
+                            {"role": "system", "content": "Return only valid JSON matching the requested schema."},
+                            {"role": "user", "content": f"{_invoice_schema_prompt(cat if use_catalogue_prompt else None)}\n\nOCR text:\n{text}"},
+                        ],
+                    },
+                )
+            r.raise_for_status()
+            content = r.json()["choices"][0]["message"]["content"] or ""
+            m = re.search(r"\{.*\}", content, flags=re.S)
+            if m:
+                parsed = json.loads(m.group(0))
+                if isinstance(parsed, dict):
+                    draft = draft_from_vision_json(parsed, cat, catalogue_in_prompt=use_catalogue_prompt)
+                    if draft.rows:
+                        return draft
+        except Exception:
+            pass
 
     if llm.available():
         try:
             parsed = llm.chat_json(
                 "Return only valid JSON matching the requested schema.",
                 f"{_invoice_schema_prompt(cat if use_catalogue_prompt else None)}\n\nOCR text:\n{text}",
-                timeout=timeout,
+                timeout=min(timeout, 6.0),
             )
             if isinstance(parsed, dict):
                 draft = draft_from_vision_json(parsed, cat, catalogue_in_prompt=use_catalogue_prompt)

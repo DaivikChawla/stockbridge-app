@@ -12,7 +12,9 @@
     <string name="bill_photo_duplicate_ack">मैंने इस डुप्लीकेट बिल की जाँच कर ली है</string>
     <string name="bill_photo_row_title">बिल की लाइन</string>
     <string name="bill_photo_ordered_note">बिल पर ऑर्डर: %1$s %2$s। कितने पैक सच में आए, लिखें।</string>
+    <string name="bill_photo_use_ordered">ऑर्डर मात्रा भरें (%1$s)</string>
     <string name="bill_photo_pick_pack">सही पैक चुनें</string>
+    <string name="bill_photo_search_pack">पैक खोजें</string>
     <string name="bill_photo_received_qty">मिले हुए पैक (पुष्टि करें)</string>
     <string name="bill_photo_gross_cost">छूट से पहले प्रति पैक ख़रीद दर (₹)</string>
     <string name="bill_photo_discount_pct">छूट (%)</string>
