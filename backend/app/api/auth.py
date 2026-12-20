@@ -34,11 +34,11 @@ from app.security import issue_token, new_session_id
 
 router = APIRouter(prefix="/v1", tags=["auth"])
 
-# Small in-process limiter per phone: 5 code requests and 5 wrong codes per 10 minutes. One API instance (ADR-010).
+# Small in-process limiter per phone: 5 code requests per 10 minutes. One API instance (ADR-010).
+# Wrong codes do not block a phone (Daivik, 20 Dec): a typo at the live demo must not lock the counter out.
 _WINDOW_S, _MAX = 600, 5
 _OTP_TTL_S = 300
 _sent: dict[str, deque[float]] = defaultdict(deque)
-_failed: dict[str, deque[float]] = defaultdict(deque)
 # In-memory single-use WhatsApp OTPs keyed by phone: (HMAC-SHA256 digest, monotonic expiry).
 _otps: dict[str, tuple[str, float]] = {}
 # p88: each map keyed by a typed phone holds at most this many phones (the oldest go first), and one client address
@@ -169,12 +169,10 @@ async def verify_otp(body: OtpVerify, session: AsyncSession = Depends(get_sessio
     s = get_settings()
     if not s.demo_mode:
         raise ApiError(501, "otp_provider_missing", "SMS sign-in is not set up", "Only demo mode is available.")
-    _rate_limit(body.phone, _failed, record=False)  # 429 after 5 wrong codes in 10 minutes
     user = (await session.exec(select(AppUser).where(AppUser.phone == body.phone))).first()
     used_wa = _consume_whatsapp_otp(s.jwt_secret, body.phone, body.code) if user is not None else False
     valid_demo = s.demo_mode and body.code == s.demo_otp
     if user is None or user.disabled_at is not None or not (used_wa or valid_demo):
-        _failed[body.phone].append(time.monotonic())
         raise unauthorized("otp_invalid", "That code didn't work.")
     bind_tenant(session, user.distributor_id)
     rows = (await session.exec(select(UserScope).where(UserScope.user_id == user.id))).all()
