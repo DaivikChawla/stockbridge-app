@@ -483,12 +483,13 @@ async def test_count_from_a_clock_running_ahead_is_flagged(seeded, client, login
     assert r.json()["status"] == "flagged"
 
 
-async def test_wrong_codes_are_throttled(seeded, client):
+async def test_wrong_codes_never_block_the_phone(seeded, client):
+    """A typo at the live demo must not lock the counter out: wrong codes are refused, the right one still works."""
     phone = "+919000000105"
-    for _ in range(5):
+    for _ in range(8):
         assert (await client.post("/v1/auth/otp/verify", json={"phone": phone, "code": "000000"})).status_code == 401
     r = await client.post("/v1/auth/otp/verify", json={"phone": phone, "code": "123456"})
-    assert r.status_code == 429
+    assert r.status_code == 200
 
 
 async def test_the_people_list_reads_scopes_once_not_per_person(seeded, client, login):

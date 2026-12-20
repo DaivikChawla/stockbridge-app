@@ -113,7 +113,6 @@ def _fresh_otp_limiter():
     from app.limits import BILL_PHOTO_PER_USER, WHATIF_PER_USER
 
     auth._sent.clear()
-    auth._failed.clear()
     auth._by_address.clear()  # p88: per-address, per-user and per-process limits start empty in each test
     BILL_PHOTO_PER_USER.clear()
     WHATIF_PER_USER.clear()

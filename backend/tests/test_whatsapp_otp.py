@@ -38,12 +38,10 @@ REQUEST = SimpleNamespace(headers={}, client=SimpleNamespace(host="127.0.0.1"))
 def _reset_auth_and_sender():
     auth._otps.clear()
     auth._sent.clear()
-    auth._failed.clear()
     old_sender = W.sender()
     yield
     auth._otps.clear()
     auth._sent.clear()
-    auth._failed.clear()
     W.set_sender(old_sender)
 
 
