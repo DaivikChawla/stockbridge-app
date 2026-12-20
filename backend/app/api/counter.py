@@ -236,7 +236,7 @@ async def replace_heard(conn: HTTPConnection, p: Principal, shop: Shop, base_utt
         fallback_label: str | None = None
         parse_ms = 0
         parser_label = "rules"
-        for uid, pr in parsed_parts:
+        for part_idx, (uid, pr) in enumerate(parsed_parts):
             parse_ms += pr.parse_ms
             if pr.fallback:
                 fallback_label = pr.fallback
@@ -246,9 +246,10 @@ async def replace_heard(conn: HTTPConnection, p: Principal, shop: Shop, base_utt
             seen = (await s.exec(select(CounterLine.id).where(CounterLine.shop_id == shop.id,
                                                               CounterLine.utterance_id == uid))).first()
             if seen is None and pr.lines:
+                part_at = heard_at + timedelta(microseconds=part_idx)
                 rows = [CounterLine(distributor_id=p.distributor_id, shop_id=shop.id, session_id=session_id,
                                     utterance_id=uid, position=i, qty=ln.qty, candidates=ln.candidates,
-                                    heard=ln.heard or None, parser=ln.source, heard_at=heard_at)
+                                    heard=ln.heard or None, parser=ln.source, heard_at=part_at)
                         for i, ln in enumerate(pr.lines)]
                 for row in rows:
                     s.add(row)
