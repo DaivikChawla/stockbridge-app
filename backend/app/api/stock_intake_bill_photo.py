@@ -19,6 +19,7 @@ from app.authz import Principal, principal
 from app.capture_flow import load_catalogue
 from app.config import get_settings
 from app.errors import ApiError, not_found, responses
+from app.limits import BILL_PHOTO_PER_USER, VISION_GATE
 from app.models.tables import AuditEvent, Route
 from app.writes import audit, begin_idempotent, body_hash, route_write
 from capture.bill_photo import (
@@ -162,8 +163,11 @@ async def extract_bill_photo_image(shop_id: uuid.UUID, body: BillPhotoImageIn,
     if decoded is None:
         raise ApiError(422, "invalid_image", "Upload a PNG, JPEG, or WebP image up to 5 MB")
     image_bytes, mime = decoded
+    BILL_PHOTO_PER_USER.hit(str(p.id))  # p88: 20 photos a minute per user, far above a real owner's pace
     cat = await load_catalogue(p.session, p.distributor_id)
-    draft = await asyncio.to_thread(extract_invoice_with_vision, image_bytes, mime, cat)
+    # p88: give the database connection back while the photo is read (up to ~12 s), and read at most two at once.
+    await p.session.commit()
+    draft = await VISION_GATE.run(lambda: asyncio.to_thread(extract_invoice_with_vision, image_bytes, mime, cat))
     if draft is None:
         return BillPhotoDraftOut(ocr_status="unavailable", rows=[])
     return await _to_out(p, shop_id, draft, ocr_status="ok")

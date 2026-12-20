@@ -437,12 +437,21 @@ def draft_from_vision_json(payload: dict, cat: Catalogue, *, catalogue_in_prompt
     return draft
 
 
+MAX_OCR_PIXELS = 16_000_000  # p88: a phone photo is 12 MP at most; anything bigger is refused, never decoded
+MAX_OCR_SIDE = 8_000
+
+
 def ocr_image_bytes(image_bytes: bytes, *, timeout: float = 10.0) -> str:
-    """Run in-memory OCR on invoice image bytes via Tesseract (no temp files written). Returns '' if unavailable."""
+    """Run in-memory OCR on invoice image bytes via Tesseract (no temp files written). Returns '' if unavailable,
+    and '' for an image over 16 MP or 8000 px a side (a decompression bomb), checked before any pixel is decoded."""
     try:
         from PIL import Image, ImageOps
 
-        img = ImageOps.grayscale(Image.open(io.BytesIO(image_bytes)))
+        raw = Image.open(io.BytesIO(image_bytes))  # reads the header only
+        rw, rh = raw.size
+        if rw * rh > MAX_OCR_PIXELS or max(rw, rh) > MAX_OCR_SIDE:
+            return ""
+        img = ImageOps.grayscale(raw)
         w, h = img.size
         if 0 < w < 1600:
             scale = min(3, max(2, 1800 // w))
@@ -451,7 +460,9 @@ def ocr_image_bytes(image_bytes: bytes, *, timeout: float = 10.0) -> str:
         buf = io.BytesIO()
         img.save(buf, format="PNG")
         payload = buf.getvalue()
-    except Exception:
+    except Exception as e:  # PIL may be missing: then Tesseract reads the raw bytes
+        if type(e).__name__ == "DecompressionBombError":
+            return ""
         payload = image_bytes
     try:
         proc = subprocess.run(

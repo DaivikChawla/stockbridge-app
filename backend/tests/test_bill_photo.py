@@ -173,7 +173,8 @@ async def test_shop_bill_photo_extraction_runs_off_the_event_loop(monkeypatch):
     monkeypatch.setattr(api, "load_catalogue", AsyncMock(return_value=CAT))
     monkeypatch.setattr(api, "extract_invoice_with_vision", extract_without_draft)
     body = api.BillPhotoImageIn(image_base64=base64.b64encode(FIXTURE_PNG.read_bytes()).decode())
-    result = await api.extract_bill_photo_image(SHARMA, body, SimpleNamespace(session=None, distributor_id=None))
+    principal = SimpleNamespace(session=SimpleNamespace(commit=AsyncMock()), distributor_id=None, id="owner")
+    result = await api.extract_bill_photo_image(SHARMA, body, principal)
     assert result.ocr_status == "unavailable"
 
 

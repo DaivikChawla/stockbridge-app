@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
+import time
 from datetime import date, datetime
 from functools import lru_cache
 
@@ -14,7 +16,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.authz import ADMIN, Principal, principal
 from app.config import get_settings
 from app.db import get_session
-from app.errors import ApiError, not_found, responses
+from app.errors import ApiError, forbidden, not_found, responses
 from app.models.tables import Route
 from app.schemas import DemoResetOut, Health
 from app.seed.load import DISTRIBUTOR_ID, SeedRefused, check_demo_target, load_demo, reset_event
@@ -34,6 +36,20 @@ from twin.store import IST
 router = APIRouter(prefix="/v1")
 
 
+def _check_reset_guards(request: Request, settings) -> None:
+    """p88: the optional reset secret and cooldown. Both are off unless set on the server."""
+    if settings.demo_reset_secret:
+        sent = request.headers.get("x-demo-reset-secret", "")
+        if not hmac.compare_digest(sent.encode(), settings.demo_reset_secret.encode()):
+            raise forbidden("This reset needs the team's reset secret.")
+    if settings.demo_reset_cooldown_s > 0:
+        last = getattr(request.app.state, "last_demo_reset", None)
+        wait = settings.demo_reset_cooldown_s - (time.monotonic() - last) if last is not None else 0
+        if wait > 0:
+            raise ApiError(429, "too_many_requests", "The demo was reset a moment ago", "Wait a few seconds.",
+                           headers={"Retry-After": str(int(wait) + 1)})
+
+
 @router.post("/demo/reset", response_model=DemoResetOut, tags=["demo"], operation_id="reset_demo",
              responses=responses(401, 403, 404, 409))
 async def reset_demo(request: Request, today: date | None = None, idempotency_key: IdempotencyKey = None,
@@ -48,6 +64,7 @@ async def reset_demo(request: Request, today: date | None = None, idempotency_ke
     if not settings.demo_mode or not settings.demo_reset_enabled or p.distributor_id != DISTRIBUTOR_ID:
         raise not_found("endpoint")
     p.require(ADMIN)
+    _check_reset_guards(request, settings)
     idem = await begin_idempotent(p, request, idempotency_key, body_hash(str(today)))
     day = today or datetime.now(IST).date()
     route_ids = sorted((await p.session.exec(select(Route.id).where(Route.distributor_id == p.distributor_id))).all())
@@ -76,6 +93,7 @@ async def reset_demo(request: Request, today: date | None = None, idempotency_ke
                 p.session.add(make_record(idem, 200, out))
             await p.session.commit()
             await request.app.state.publish(events)  # before the locks are released: seq order
+            request.app.state.last_demo_reset = time.monotonic()
         except BaseException:
             await p.session.rollback()
             raise
