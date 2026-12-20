@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 07:13 IST · p117 Guard AudioRecord release in Sarvam mic source · Daivik's Antigravity
+
+**Branch / PR:** `p117-mic-release-guard`.
+
+**Done:** Check `AudioRecord.STATE_INITIALIZED` before starting and `RECORDSTATE_RECORDING` before calling `stop()` in `MicAudioSource.frames()`, wrapping `stop()` in `runCatching` so a refused/uninitialized start never throws inside `finally` and skips `record.release()` (leaking the mic during live demos).
+
+**Not done / next step:** Merge after Android CI passes and include in the next APK rebuild.
+
+**Decisions:** None.
+
+**Gates:** `git diff --check` passed locally; Android CI runs spotless, unit tests, and demo build.
+
+**Blockers / questions for Daivik:** None.
+
+---
+
 ## 2026-12-20 07:01 IST · p115 Calm demo-reset cooldown and disabled messages · Daivik's Antigravity
 
 **Branch / PR:** `p115-demo-reset-messages`.
