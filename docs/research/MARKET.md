@@ -180,6 +180,7 @@ Put this on the business-model slide before a judge raises it.
 
 **Assumptions** (all ESTIMATE):
 - ₹150 per active shop per month = ₹1,800 per shop per year. Supported by brands' ₹200–250 per kirana spend.
+- Free for the first 2 months (team decision, 20 Dec): the distributor pays only after the dashboard's Savings page has shown the expiry avoided on its own route. Yearly figures in this file are the full run rate, after the free months.
 - 30% of shops are reachable in the near term: UPI-using and on a route with a paying distributor. This is an assumption; test it in interviews.
 
 **Headline method: count each physical shop once** (use this on the slide)
