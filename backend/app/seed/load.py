@@ -376,12 +376,13 @@ async def load_demo(session: AsyncSession, today: date | None = None, *, with_bo
         session.add_all(khata)
         by_id = {c.id: c for c in items}
         for n, (ago, order) in enumerate(DEMO_PAST_ORDERS):
-            lines = [{"item_id": i, "name": f"{by_id[i].name} {by_id[i].pack}", "qty": q,
+            order_lines = [{"item_id": i, "name": f"{by_id[i].name} {by_id[i].pack}", "qty": q,
                       "unit_price_paise": by_id[i].unit_cost_paise, "amount_paise": q * by_id[i].unit_cost_paise,
                       "source": "fresh", "lot_id": None, "days_of_cover": None, "reason": ""} for i, q in order]
             session.add(ReorderSuggestion(id=sid("reorder", f"{KHATA_SHOP}:{n}"), distributor_id=DISTRIBUTOR_ID,
                                           shop_id=sid("shop", KHATA_SHOP), for_on=today - timedelta(days=ago),
-                                          lines=lines, budget_left_paise=sum(ln["amount_paise"] for ln in lines),
+                                          lines=order_lines,
+                                          budget_left_paise=sum(ln["amount_paise"] for ln in order_lines),
                                           status="sent"))
         await session.flush()
     books = {"khata_entries": len(khata), "past_orders": len(DEMO_PAST_ORDERS)} if with_books else {}
