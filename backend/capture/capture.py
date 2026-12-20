@@ -107,6 +107,9 @@ _NOT_ARTICLE = {"few", "lot", "little", "bit", "while", "minute", "second", "mom
 # How English speech engines write some brand names (heard on the S24): matched as the brand.
 SOUNDS_LIKE = {"parley": "parle", "parlay": "parle", "parly": "parle", "magi": "maggi", "maggy": "maggi",
                "kurkurey": "kurkure", "horlick": "horlicks", "चिपस": "चिप्स"}
+# Generic Hindi names can be attached to just one pack in stored catalogues. Keep the
+# same active pack family as the Romanized name after trying longer, specific aliases.
+HINDI_PACK_FAMILIES = {"मैगी": "maggi", "पारले जी": "parle g"}
 # Hindi "do" is also "give", and English "do" a verb: never a count before these ("do you have", "do I"), nor after
 # an item ("maggi do" = give a Maggi).
 _DO = {"do", "dou", "दो"}
@@ -230,6 +233,9 @@ class _Reader:
             # A bare English "chip" should not inherit the plural snack alias ("chip repair").
             key = " ".join(self.stems[j:j + n])
             cands = self.cat.index.get(key) if n == 1 and self.toks[j] == "chip" else self.cat.lookup.get(key)
+            family = HINDI_PACK_FAMILIES.get(key)
+            if family:
+                cands = (cands or frozenset()) | self.cat.lookup.get(family, frozenset())
             if cands:
                 return sorted(cands), n
         if j + 1 < len(self.toks) and SEP not in self.toks[j:j + 2]:

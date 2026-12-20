@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 05:55 IST · p106 Hindi pack choices in Auto Counter · Parv Dua
+
+**Branch / PR:** `p106-counter-hindi-pack-choices`.
+
+**Done:** Generic `मैगी` and `पारले जी` now include the active packs matching their Romanized names. The rule parser matched all 16 baskets from the synthetic provider comparison, up from 13. Added Counter API regressions for all three original misses, including UPI resolution to larger packs and cancellation of Lay’s.
+
+**Not done / next step:** Review the PR and verify the Hindi requests on the demo phone after deployment.
+
+**Decisions:** ADR p106 in `docs/DECISIONS.md`.
+
+**Gates:** Ruff, rule parser, live catalogue and focused Counter API tests on disposable Postgres.
+
+**Blockers / questions for Daivik:** PR review.
+
+---
+
 ## 2026-12-20 06:30 IST · p88 Safe server hardening before the jury round · Claude Code (thread)
 
 **Branch / PR:** `p88-safe-hardening`.

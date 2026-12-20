@@ -577,3 +577,22 @@ def test_chips_keep_pack_choices_and_respect_brand_and_price():
     assert capture.rule_parse("chip repair", catalogue) == []
     lines, removals, _, _ = capture.parse_with_removals("chips rehne do", False, catalogue)
     assert lines == [] and got(removals) == {("lays_10", "other_20"): 1}
+
+
+@pytest.mark.parametrize(("transcript", "expected"), [
+    ("एक गुड डे और दो मैगी दे दो", {("goodday_10", "goodday_20"): 1, MAGGI: 2}),
+    ("दो पारले जी और एक कुरकुरे", {PARLE: 2, ("kurkure_10",): 1}),
+    ("दो मैगी और एक लेज़, नहीं लेज़ रहने दो", {MAGGI: 2}),
+])
+def test_generic_hindi_names_keep_the_same_pack_choices_as_romanized_names(transcript, expected):
+    assert got(capture.rule_parse(transcript, CAT)) == expected
+
+
+@pytest.mark.parametrize(("transcript", "sku"), [
+    ("एक मैगी चार वाला", "maggi_56"),
+    ("एक पारले जी फैमिली पैक", "parle_g_50"),
+    ("एक 14 रुपये वाली मैगी", "maggi_14"),
+    ("एक 50 रुपये वाला पारले जी", "parle_g_50"),
+])
+def test_explicit_hindi_pack_names_and_prices_still_narrow(transcript, sku):
+    assert got(capture.rule_parse(transcript, CAT)) == {(sku,): 1}

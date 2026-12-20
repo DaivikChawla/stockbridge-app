@@ -884,3 +884,7 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 ## ADR p105: Generic spoken chips aliases in the Counter (20 Dec 2026)
 
 **Decision.** Build the aliases from active catalogue packs that name chips or are Lay’s. Match them locally and preserve pack candidates for the checksum and owner picker. A brand followed or preceded by the generic term retains the branded candidates. Keep the spoken count and use any explicitly stated price to narrow the candidates.
+
+## ADR p106: Generic Hindi names retain the full pack family (20 Dec 2026)
+
+**Decision.** For the generic Hindi Maggi and Parle-G phrases, combine the active catalogue’s Hindi and Romanized pack matches. Match longer aliases first and keep the existing price filters. This works for stored catalogue rows without requiring a seed reset.
