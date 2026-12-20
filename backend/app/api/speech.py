@@ -12,12 +12,15 @@ Protocol:
 4. Server: `transcript.partial {text}`, `transcript.final {text, utterance_id}`, `items.parsed {counter, sale,
    parser, timings_ms}`, `fallback {to: "device", reason}`, `error {code}`. With SARVAM_DIARIZATION on, a final
    that Sarvam heard in two voices comes as one `transcript.final` per voice (`utterance_id` ending `-s0`, `-s1`).
+   SARVAM_BATCH_SPLIT_ENABLED does the same through Sarvam's Batch API (p108): an utterance of 2 s or more waits
+   up to 10 s for speaker labels, and on any error or delay it stays one utterance.
 
 If Sarvam can't be reached or fails mid-stream, the socket stays open, sends `fallback`, and an `agent.step`
 event records the recovery on the dashboard trace. Text messages keep working.
 
 **Audio is never stored**: frames go from this socket to Sarvam in memory and are dropped. Nothing writes audio
 to disk, the database or logs; transcripts are not logged.
+With the batch split on, one utterance's audio is held in memory until its final, sent to Sarvam, then dropped.
 """
 from __future__ import annotations
 
@@ -50,6 +53,10 @@ RECHECK_S = 10.0  # while audio flows, consent and access are re-checked this of
 KEEPALIVE_S = 20.0
 # Tests replace this with a fake that speaks Sarvam's protocol.
 stream_factory: Any = SarvamStream
+batch_splitter: Any = None  # p108: tests swap this; None means speech.sarvam_batch.split_speakers
+# p108: only utterances this long go to the Batch API, so a short single order is never held back.
+MIN_SPLIT_BYTES = 2 * 16000 * 2  # 2 s of 16 kHz 16-bit mono
+MAX_SPLIT_BYTES = 30 * 16000 * 2  # keep at most the last 30 s in memory
 
 
 async def _check(token: str, shop_id: uuid.UUID) -> tuple[uuid.UUID, uuid.UUID, list[str]]:
@@ -60,6 +67,17 @@ async def _check(token: str, shop_id: uuid.UUID) -> tuple[uuid.UUID, uuid.UUID, 
         await cf.require_consent(session, shop.id, "microphone")
         terms = await keyterms.for_shop(session, p.distributor_id, shop.id, utcnow().date())
         return p.distributor_id, shop.id, terms
+
+
+async def _split(audio: bytes, api_key: str, locale: str) -> list[str] | None:
+    """p108: speaker texts from Sarvam's Batch API, or None (keep one utterance). Never raises."""
+    try:
+        from speech.sarvam_batch import split_speakers
+
+        splitter = batch_splitter or split_speakers
+        return await splitter(audio, api_key=api_key, language="en-IN" if locale == "en" else "hi-IN")
+    except Exception:  # noqa: BLE001  fail-safe: the bill stays as one
+        return None
 
 
 async def _heard(ws: WebSocket, token: str, shop_id: uuid.UUID, text: str, utterance_id: str,
@@ -133,6 +151,7 @@ async def ws_speech(ws: WebSocket, shop_id: uuid.UUID) -> None:
     reader: asyncio.Task[None] | None = None
     keeper: asyncio.Task[None] | None = None
     last_audio = [0.0]
+    heard = bytearray()  # p108: this utterance's audio, in memory only, for the speaker split; cleared per final
     last_up = [time.monotonic()]  # the last audio or ping sent to Sarvam
     checked = time.monotonic()
     if settings.sarvam_api_key:
@@ -160,12 +179,21 @@ async def ws_speech(ws: WebSocket, shop_id: uuid.UUID) -> None:
                     async for t in stream:  # type: ignore[union-attr]
                         if not t.final:
                             await send({"type": "transcript.partial", "text": t.text})
-                        elif t.text.strip():
+                        elif not t.text.strip():
+                            heard.clear()  # p108: a blank final ends an utterance too
+                        else:
                             stt_ms = int((time.perf_counter() - last_audio[0]) * 1000) if last_audio[0] else None
                             base = f"sv-{uuid.uuid4().hex[:20]}"
                             # p71: two voices in one final: one utterance each (the shop owner's voice is a turn too)
                             parts = ([(f"{base}-s{k}", text) for k, (_, text) in enumerate(t.turns)]
                                      if len(t.turns) > 1 else [(base, t.text)])
+                            audio = bytes(heard)
+                            heard.clear()  # the next utterance starts empty; this copy is dropped below
+                            if len(parts) == 1 and settings.sarvam_batch_split_enabled and len(audio) >= MIN_SPLIT_BYTES:
+                                texts = await _split(audio, settings.sarvam_api_key, locale)
+                                if texts:  # p108: two speakers: one utterance each, same ids as speaker labels
+                                    parts = [(f"{base}-s{k}", text) for k, text in enumerate(texts)]
+                            del audio
                             for uid, text in parts:
                                 if text.strip() and not await on_final(text, uid, stt_ms):
                                     return
@@ -208,6 +236,10 @@ async def ws_speech(ws: WebSocket, shop_id: uuid.UUID) -> None:
                 if stream is not None:
                     last_audio[0] = time.perf_counter()
                     last_up[0] = time.monotonic()
+                    if settings.sarvam_batch_split_enabled:  # p108: memory only, capped, cleared at each final
+                        heard.extend(msg["bytes"])
+                        if len(heard) > MAX_SPLIT_BYTES:
+                            del heard[:len(heard) - MAX_SPLIT_BYTES]
                     try:
                         await stream.send(msg["bytes"])  # forwarded and dropped: never kept
                     except Exception:

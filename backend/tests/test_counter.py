@@ -979,6 +979,54 @@ async def test_two_voices_in_one_breath_are_two_customers_with_speaker_labels(li
         assert q.get("kind") != "confirm"
 
 
+@pytest.mark.parametrize("outcome", ["split", "one", "error", "off", "short"])
+async def test_batch_split_makes_two_customers_and_never_breaks_the_bill(live, monkeypatch, outcome):
+    """p108: SARVAM_BATCH_SPLIT_ENABLED sends a final's audio to the Batch API. Two speakers: one utterance each.
+    One speaker, an error, the switch off or a short utterance: the final stays one, as before."""
+    from app.api import speech
+    from app.config import get_settings
+
+    calls: list[int] = []
+
+    async def splitter(audio, *, api_key, language):
+        calls.append(len(audio))
+        if outcome == "error":
+            raise RuntimeError("sarvam down")
+        return ["ek lays ek kurkure", "ek parle g"] if outcome == "split" else None
+
+    monkeypatch.setattr(get_settings(), "sarvam_api_key", "test-key")
+    monkeypatch.setattr(get_settings(), "sarvam_diarization", False)
+    monkeypatch.setattr(get_settings(), "sarvam_batch_split_enabled", outcome != "off")
+    monkeypatch.setattr(speech, "stream_factory", TwoVoices)
+    monkeypatch.setattr(speech, "batch_splitter", splitter)
+    TwoVoices.instances.clear()
+    ws = await _socket(live, SHARMA_OWNER)
+    assert (await _until(ws, "ready"))["stt"] == "sarvam"
+    seconds = 1 if outcome == "short" else 3
+    await ws.send(b"\x00\x01" * 16000 * seconds)  # one frame: one final from the fake
+    split = outcome == "split"
+    finals = []
+    for _ in range(2 if split else 1):
+        finals.append(await _until(ws, "transcript.final"))
+        await _until(ws, "items.parsed")
+    await ws.close()
+    if split:
+        assert [f["utterance_id"][-3:] for f in finals] == ["-s0", "-s1"]
+        assert [f["text"] for f in finals] == ["ek lays ek kurkure", "ek parle g"]
+    else:
+        assert finals[0]["text"] == "ek lays ek kurkure ek parle g"
+    assert calls == ([] if outcome in ("off", "short") else [16000 * 2 * seconds])
+    r = await live.http.post("/v1/payments/notification", headers=await live.h(SHARMA_OWNER), json={
+        "shop_id": str(SHARMA), "amount_paise": 2000, "upi_app": "phonepe", "posted_at": now(),
+        "notification_hash": uuid.uuid4().hex})
+    q = r.json()["sale"].get("question") or {}
+    if split:  # the first customer's Lay's and Kurkure make Rs 20: one reading, for the owner's yes
+        assert q.get("kind") == "confirm"
+        assert sorted(b["item_id"] for b in q["bill"]) == ["kurkure_10", "lays_10"]
+    else:
+        assert q.get("kind") != "confirm"
+
+
 class RefusesDiarization(FakeSarvam):
     """p71: Sarvam refuses `with_diarization` on the realtime socket: the proxy opens it again without."""
 
