@@ -301,8 +301,12 @@ async def load_demo(session: AsyncSession, today: date | None = None) -> dict[st
                                           mfg_on=min(today, expiry - timedelta(days=shelf[item])))
     session.add_all(batches.values())
     await session.flush()
+    # p87: opening stock has been on the shelf since the shops joined (a month back), so none of it counts as a new
+    # item; only stock added from now on (Excel, voice note, bill photo, by hand) does.
+    shelved = utcnow() - timedelta(days=30)
     lots = [Lot(id=sid("lot", key), distributor_id=DISTRIBUTOR_ID, shop_id=sid("shop", shop),
-                batch_id=batches[(item, code)].id, qty=qty, source="opening", stock_changed_at=onboarded)
+                batch_id=batches[(item, code)].id, qty=qty, source="opening", stock_changed_at=onboarded,
+                created_at=shelved)
             for key, shop, item, code, qty, _ in lot_specs]
     session.add_all(lots)
 

@@ -41,6 +41,9 @@ class Lot:
     qty: int
     expiry_day: int  # days from "today" (day 0)
     reserved_qty: int = 0  # approved to leave on a move, not yet picked up
+    # p87: the shop took this item in under a week ago and hasn't a week of its own sales yet: no pace to judge by, so
+    # the twin neither calls it at risk nor plans a move or a claim for it.
+    new: bool = False
 
     @property
     def free_qty(self) -> int:
@@ -115,7 +118,7 @@ class RouteTwin:
     def at_risk(self) -> list[dict]:
         out = []
         for lot in self.lots:
-            if lot.qty <= 0:
+            if lot.qty <= 0 or lot.new:
                 continue
             dte = lot.days_to_expiry(self.today)
             if dte > self.policy.horizon_days:

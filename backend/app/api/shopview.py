@@ -53,7 +53,7 @@ from app.schemas_agent import (
     WeeklyReportOut,
 )
 from app.writes import IdempotencyKey, audit, begin_idempotent, body_hash, commit_idempotent
-from twin.store import IST, ist_midnight, rolling_rates, route_today
+from twin.store import IST, ist_midnight, new_items, rolling_rates, route_today
 from twin.twin import Lot as TwinLot
 from twin.twin import Policy, RouteTwin
 
@@ -75,13 +75,15 @@ async def _policy(p: Principal) -> tuple[Policy, bool]:
     return (Policy(**dist.policy) if dist.policy else Policy()), dist.is_synthetic
 
 
-def lot_fate(twin: RouteTwin, lot: TwinLot, claimed: bool) -> tuple[str, int]:
+def lot_fate(twin: RouteTwin, lot: TwinLot, claimed: bool) -> tuple[str | None, int | None]:
     """One lot's fate at this shop's own pace, and the units left when it expires."""
     dte = lot.days_to_expiry(twin.today)
     if dte <= 0:
         return "claim", lot.qty  # past its date here: no shop can sell it (the agent drafts a claim for it)
     # Units already approved to leave on a move are not at risk here (as RouteTwin.at_risk counts them).
     unsold = twin.at_risk_units(lot)
+    if unsold > 0 and dte > twin.policy.horizon_days:
+        return None, None  # p87: as the agent, too far out to call: its pace will change before then
     if unsold > 0:
         too_late = dte - twin.policy.lead_days < twin.policy.min_sell_days
         return ("claim" if (too_late or claimed) else "will_expire"), unsold
@@ -120,6 +122,7 @@ async def shop_stock(shop_id: uuid.UUID, p: Principal = Depends(principal)) -> S
     views = [v for v in await lot_views(p, shop.id, today) if v.qty > 0 or v.reserved_qty > 0]
     sid = str(shop.id)
     rates = await rolling_rates(p.session, p.distributor_id, [shop.id], today, policy.rate_window_days)
+    fresh = await new_items(p.session, p.distributor_id, [shop.id])
     history = bool(rates)
     twin = RouteTwin(route_name=route.name, depot=(0.0, 0.0), shops={}, policy=policy, rates=rates,
                      lots=[TwinLot(id=str(v.id), shop_id=sid, item_id=v.item_id, batch=v.batch_code, qty=v.qty,
@@ -157,7 +160,8 @@ async def shop_stock(shop_id: uuid.UUID, p: Principal = Depends(principal)) -> S
         rate = twin.rate(sid, item_id) if sales else 0.0
         # With a sales history, an item that sold nothing is "not selling" (its stock will expire here). With no
         # history at all (a new shop) there is no pace to judge by: no fate, never a guess.
-        has_rate = sales and history
+        # p87: an item the shop took in under a week ago, with no week of its own sales, gets no prediction either.
+        has_rate = sales and history and (sid, item_id) not in fresh
         lots: list[StockLotOut] = []
         for v in vs:
             fate, unsold = lot_fate(twin, tl[str(v.id)], v.id in claims) if has_rate else (None, None)
