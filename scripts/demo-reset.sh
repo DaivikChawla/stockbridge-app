@@ -63,8 +63,11 @@ token="$(curl -fsS -X POST "$api/v1/auth/otp/verify" -H 'Content-Type: applicati
 
 query=""
 [ -n "$today" ] && query="?today=$today"
+# p88: when the server sets DEMO_RESET_SECRET, export the same value here; it is sent as X-Demo-Reset-Secret.
+secret_header=()
+[ -n "${DEMO_RESET_SECRET:-}" ] && secret_header=(-H "X-Demo-Reset-Secret: $DEMO_RESET_SECRET")
 out="$(curl -sS -w '\n%{http_code}' -X POST "$api/v1/demo/reset$query" -H "Authorization: Bearer $token" \
-  -H "Idempotency-Key: $(python3 -c 'import uuid; print(uuid.uuid4())')")"
+  ${secret_header[@]+"${secret_header[@]}"} -H "Idempotency-Key: $(python3 -c 'import uuid; print(uuid.uuid4())')")"
 code="${out##*$'\n'}"
 body="${out%$'\n'*}"
 if [ "$code" != 200 ]; then

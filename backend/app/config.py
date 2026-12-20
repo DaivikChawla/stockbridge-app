@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     demo_otp: str = "123456"
     # A second, separate switch for POST /v1/demo/reset on a deployment (task 31): off unless set, even in demo mode.
     demo_reset_enabled: bool = False
+    # p88, all off unless set: a shared secret the reset must send as X-Demo-Reset-Secret (the dashboard's Reset
+    # button doesn't send it, so setting this turns that button off), a minimum gap between resets, and a lock that
+    # stops the seeded demo accounts being demoted, re-scoped or disabled.
+    demo_reset_secret: str = ""
+    demo_reset_cooldown_s: int = 0
+    demo_lock_seeded_users: bool = False
     manual_stock_intake_enabled: bool = False
     voice_stock_intake_enabled: bool = False
     bill_photo_stock_intake_enabled: bool = False

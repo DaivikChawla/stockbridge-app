@@ -1022,3 +1022,23 @@ async def test_auto_chips_uses_catalogue_when_generic_alias_is_missing(client, l
     body = payment.json()
     assert body["status"] == "saved"
     assert [(line["item_id"], line["qty"]) for line in body["sale"]["lines"]] == [("lays_10", 1)]
+
+
+@pytest.mark.parametrize(("transcript", "candidates", "paise", "sold"), [
+    ("एक गुड डे और दो मैगी दे दो", {("goodday_10", "goodday_20"): 1, ("maggi_14", "maggi_56"): 2},
+     13_200, {"goodday_20": 1, "maggi_56": 2}),
+    ("दो पारले जी और एक कुरकुरे", {("parle_g_10", "parle_g_50"): 2, ("kurkure_10",): 1},
+     11_000, {"parle_g_50": 2, "kurkure_10": 1}),
+    ("दो मैगी और एक लेज़, नहीं लेज़ रहने दो", {("maggi_14", "maggi_56"): 2}, 11_200, {"maggi_56": 2}),
+])
+async def test_hindi_generic_brand_can_save_larger_packs_after_upi(client, login, seeded, transcript,
+                                                                 candidates, paise, sold):
+    headers = await login(SHARMA_OWNER)
+    result = await heard(client, headers, transcript)
+    assert result["parser"] == "rules"
+    assert {tuple(line["candidates"]): line["qty"] for line in result["counter"]["lines"]} == candidates
+    payment = await pay(client, headers, paise)
+    assert payment.status_code == 200, payment.text
+    body = payment.json()
+    assert body["status"] == "saved"
+    assert {line["item_id"]: line["qty"] for line in body["sale"]["lines"]} == sold

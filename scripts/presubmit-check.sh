@@ -48,10 +48,12 @@ if [ -n "$TOKEN" ]; then
   if [ "$N" = "$CATALOGUE_ITEMS" ]; then pass "catalogue has $N active items"
   else fail "catalogue has ${N:-no} active items, expected $CATALOGUE_ITEMS" "the server runs old code or old data: redeploy from main (item 3), then run this script with --reset"; fi
   if [ "$RESET" = 1 ]; then
-    R=$(curl -s -m 60 -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" \
+    SECRET_HEADER=()  # p88: sent only when DEMO_RESET_SECRET is exported, matching the server's setting
+    [ -n "${DEMO_RESET_SECRET:-}" ] && SECRET_HEADER=(-H "X-Demo-Reset-Secret: $DEMO_RESET_SECRET")
+    R=$(curl -s -m 60 -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" ${SECRET_HEADER[@]+"${SECRET_HEADER[@]}"} \
       -H "Idempotency-Key: $(python3 -c 'import uuid; print(uuid.uuid4())')" "$API/v1/demo/reset")
     if [ "$R" = 200 ]; then pass "demo data reset to the Bengaluru seed; sign in again on the dashboard and both phones"
-    else fail "demo reset answered HTTP $R" "check DEMO_MODE and DEMO_RESET_ENABLED are on in the Azure app settings"; fi
+    else fail "demo reset answered HTTP $R" "check DEMO_MODE and DEMO_RESET_ENABLED are on in the Azure app settings (403: export DEMO_RESET_SECRET; 429: wait for the reset cooldown)"; fi
   else
     hand "demo reset" "run this script again with --reset once nobody is mid-demo, then sign in again on the dashboard and both phones"
   fi

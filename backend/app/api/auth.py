@@ -7,8 +7,9 @@ import secrets
 import time
 import uuid
 from collections import defaultdict, deque
+from collections.abc import Callable
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -16,6 +17,7 @@ from app.authz import OFFICE, Principal, principal
 from app.config import get_settings
 from app.db import bind_tenant, get_session
 from app.errors import ApiError, responses, unauthorized
+from app.limits import RateLimit
 from app.models.tables import AppUser, Distributor, Route, Shop, UserScope
 from app.schemas import (
     DistributorBrief,
@@ -39,6 +41,22 @@ _sent: dict[str, deque[float]] = defaultdict(deque)
 _failed: dict[str, deque[float]] = defaultdict(deque)
 # In-memory single-use WhatsApp OTPs keyed by phone: (HMAC-SHA256 digest, monotonic expiry).
 _otps: dict[str, tuple[str, float]] = {}
+# p88: each map keyed by a typed phone holds at most this many phones (the oldest go first), and one client address
+# may ask for 30 codes in 10 minutes: plenty for a team's phones behind one Wi-Fi, too few to spray numbers.
+MAX_PHONES = 10_000
+_by_address = RateLimit(30, 600.0)
+
+
+def _client_address(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    first = forwarded.split(",")[0].strip()
+    return first or (request.client.host if request.client else "unknown")
+
+
+def _make_room(bucket: dict, phone: str, oldest: Callable[[str], float]) -> None:
+    """Drop the oldest phone when a new one would pass MAX_PHONES."""
+    while phone not in bucket and len(bucket) >= MAX_PHONES:
+        del bucket[min(bucket, key=oldest)]
 
 
 def _otp_digest(secret: str, phone: str, code: str) -> str:
@@ -68,6 +86,7 @@ def _rate_limit(phone: str, bucket: dict[str, deque[float]] | None = None, recor
     now = time.monotonic()
     for key in [k for k, q in bucket.items() if not q or now - q[-1] > _WINDOW_S]:
         del bucket[key]  # drop idle phones so the map can't grow without bound
+    _make_room(bucket, phone, lambda k: bucket[k][-1] if bucket[k] else 0.0)
     q = bucket[phone]
     while q and now - q[0] > _WINDOW_S:
         q.popleft()
@@ -87,22 +106,27 @@ def otp_recipient(phone: str, demo_to: str, *, is_registered_real_user: bool) ->
 
 @router.post("/auth/otp/request", status_code=status.HTTP_202_ACCEPTED, response_model=OtpRequested,
              operation_id="request_otp", responses=responses(422, 429, 501))
-async def request_otp(body: OtpRequest, session: AsyncSession = Depends(get_session)) -> OtpRequested:
+async def request_otp(body: OtpRequest, request: Request,
+                      session: AsyncSession = Depends(get_session)) -> OtpRequested:
     """Send a code. The answer is the same whether or not the phone is registered."""
     from messaging.whatsapp import OutboundMessage, is_live, sender
 
     s = get_settings()
     if not s.demo_mode:
         raise ApiError(501, "otp_provider_missing", "SMS sign-in is not set up", "Only demo mode is available.")
+    _by_address.hit(_client_address(request))
     _rate_limit(body.phone)
     if s.whatsapp_otp_enabled and s.whatsapp_demo_to and is_live():
-        user = (await session.exec(select(AppUser).where(
-            AppUser.phone == body.phone, AppUser.disabled_at.is_(None),
-        ))).first()
-        target = otp_recipient(body.phone, s.whatsapp_demo_to, is_registered_real_user=user is not None)
+        # p88: a WhatsApp message goes out only for a phone with an active account; the answer looks the same.
+        user = (await session.exec(select(AppUser).where(AppUser.phone == body.phone))).first()
+        if user is None or user.disabled_at is not None:
+            return OtpRequested(simulated=False, label="WhatsApp OTP")
+        # p94: a real registered user gets the code on their own WhatsApp; seeded demo phones still go to demo_to.
+        target = otp_recipient(body.phone, s.whatsapp_demo_to, is_registered_real_user=True)
         code = f"{secrets.randbelow(1_000_000):06d}"
         now = time.monotonic()
         _prune_otps(now)
+        _make_room(_otps, body.phone, lambda k: _otps[k][1])
         _otps[body.phone] = (_otp_digest(s.jwt_secret, body.phone, code), now + _OTP_TTL_S)
         res = sender().send(OutboundMessage(
             shop_id=uuid.UUID(int=0),

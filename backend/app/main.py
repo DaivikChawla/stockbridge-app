@@ -43,6 +43,7 @@ from app.api import (
 )
 from app.config import get_settings
 from app.db import dispose
+from app.limits import BodySizeLimit
 from app.realtime import housekeeping, routes
 from app.realtime.hub import LocalBroker
 from app.realtime.push import PushDispatcher, build_sender
@@ -96,6 +97,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="Stockbridge API", version="0.16.0", description=DESCRIPTION, lifespan=lifespan,
                   servers=[{"url": "/", "description": "This server"}])
     errors.install(app)
+    app.add_middleware(BodySizeLimit)  # p88: 413 before a too-large body is read (1 MB; 8 MB for photos and files)
     for module in (auth, org, stock, consents, sales, counter, bills, speech, devices, agent, delivery, messages, documents,
                    shopbooks, shopview, stock_intake, stock_intake_voice, stock_intake_bill_photo, twin, whatif,
                    whatsapp_help,
