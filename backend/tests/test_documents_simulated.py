@@ -22,7 +22,6 @@ def _fresh_code_limiter():
     from app.api import auth
 
     auth._sent.clear()
-    auth._failed.clear()
 
 
 def pdf_text(pdf: bytes) -> str:
