@@ -111,6 +111,51 @@ def test_parse_helpers():
     assert str(_parse_expiry_date("2027-06-30")) == "2027-06-30"
     assert str(_parse_expiry_date("30/06/2027")) == "2027-06-30"
     assert _parse_expiry_date("2027-06") is None
+    assert str(_parse_expiry_date("30/06/27")) == "2027-06-30"
+    assert str(_parse_expiry_date("30 jun 2027")) == "2027-06-30"
+    assert str(_parse_expiry_date("june 30, 27")) == "2027-06-30"
+    assert _parse_expiry_date("june 2027") is None
+
+
+def test_friendly_pack_matching_mrp_disambiguation_and_skip_batch():
+    from app.api.whatsapp_write import _build_rows_from_ai_items, _format_draft_reply
+    from app.models.tables import WhatsappActivity
+    from capture.catalogue import Catalogue, CItem
+
+    cat = Catalogue([
+        CItem(id="maggi_14", label="Maggi 70 g", price=1400, aliases=("maggi",)),
+        CItem(id="maggi_4", label="Maggi 4-pack", price=5600, aliases=("maggi",)),
+    ])
+    # Exact MRP disambiguates "Maggie" typo automatically
+    matched = _build_rows_from_ai_items(
+        [{"name": "Maggie", "qty": 10, "mrp_rs": 14, "cost_rs": 11, "skip_batch": True, "exp": "30 jun 2027"}],
+        cat,
+    )
+    assert matched[0]["item_id"] == "maggi_14"
+    assert matched[0]["batch_code"].startswith("WA-")
+    assert matched[0]["expiry_on"] == "2027-06-30"
+    assert matched[0]["missing_fields"] == []
+
+    # Without MRP, ambiguous match lists numbered options instead of CLI syntax
+    ambig = _build_rows_from_ai_items([{"name": "Maggie", "qty": 10}], cat)
+    assert ambig[0]["item_id"] is None
+    assert len(ambig[0]["candidates"]) == 2
+    act = WhatsappActivity(
+        distributor_id="00000000-0000-0000-0000-000000000001",
+        shop_id="00000000-0000-0000-0000-000000000002",
+        short_code="WA123456",
+        message_id="m-ambig",
+        source="text",
+        status="awaiting_info",
+        summary="Text intake: 1 item(s)",
+        rows_json=ambig,
+        missing_fields=["row 1: item, mrp, cost, batch, expiry"],
+    )
+    reply = _format_draft_reply(act)
+    assert "Which pack?" in reply
+    assert "1. Maggi 70 g" in reply
+    assert "2. Maggi 4-pack" in reply
+    assert "EDIT WA123456 <row>" not in reply
 
 
 def test_confirm_and_cancel_accept_common_typos_and_hinglish():
