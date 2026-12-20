@@ -33,6 +33,7 @@ from app.models.tables import (
     DeviceToken,
     Distributor,
     Event,
+    KhataEntry,
     Lot,
     Route,
     Sale,
@@ -128,6 +129,24 @@ EXTRA_RATES = [("dhillon", "tata_tea_premium_250", 0.30), ("dhillon", "fortune_s
                # Dettol the agent moves in the story.
                ("sharma", "bournvita_500", 0.02), ("sharma", "dettol_75", 0.02)]
 
+# p112 (Amogh's ask): Sri Sai's khata opens with a few customers already on it, so the Khata screen and the money
+# owed show real use on the demo phone. Synthetic first names only, never a phone number. Amounts in rupees;
+# positive = given on credit, negative = paid back. (customer, rupees, days ago, hour, minute, source)
+DEMO_KHATA = [
+    ("Lakshmi akka", 240, 12, 10, 30, "tap"),
+    ("Manju, tea stall", 300, 11, 8, 15, "tap"),
+    ("Fathima", 450, 10, 18, 40, "voice"),
+    ("Lakshmi akka", -240, 8, 11, 5, "tap"),
+    ("Manju, tea stall", -300, 7, 9, 0, "tap"),
+    ("Raju, auto stand", 120, 6, 19, 20, "voice"),
+    ("Fathima", -200, 5, 17, 45, "tap"),
+    ("Lakshmi akka", 185, 3, 10, 10, "tap"),
+    ("Raju, auto stand", 60, 2, 20, 5, "tap"),
+    ("Venkatesh sir", 90, 1, 9, 35, "voice"),
+]
+KHATA_SHOP = "sharma"
+
+
 STAFF = [  # (key, name, phone, role, helper_org)
     ("admin", "Nanda Kumar", "+919000000001", Role.distributor_admin, None),
     ("accountant", "Priya Nair", "+919000000002", Role.accountant, None),
@@ -207,8 +226,11 @@ async def check_demo_target(session: AsyncSession) -> Distributor | None:
     return dist
 
 
-async def load_demo(session: AsyncSession, today: date | None = None) -> dict[str, int]:
-    """Replace the demo data. The caller commits (and, in the API, holds every route lock)."""
+async def load_demo(session: AsyncSession, today: date | None = None, *, with_books: bool = False) -> dict[str, int]:
+    """Replace the demo data. The caller commits (and, in the API, holds every route lock).
+
+    `with_books` adds Sri Sai's opening khata (p112). The demo reset and the command line turn it on; the tests'
+    seed leaves it off, so their khata checks start from an empty book."""
     dist = await check_demo_target(session)
     if today is None:
         existing = await session.get(Route, ROUTE_ID)
@@ -337,9 +359,19 @@ async def load_demo(session: AsyncSession, today: date | None = None) -> dict[st
                                  platform=plat, created_at=created, last_seen_at=seen)
                      for tid, uid, tok, app, plat, created, seen in kept_tokens if uid in user_ids])
     await session.flush()
+    khata = []
+    if with_books:
+        khata = [KhataEntry(id=sid("khata", f"{KHATA_SHOP}:{i}"), distributor_id=DISTRIBUTOR_ID,
+                            shop_id=sid("shop", KHATA_SHOP), customer_label=who, amount_paise=rupees * 100,
+                            noted_at=datetime.combine(today - timedelta(days=ago), time(hh, mm), tzinfo=IST),
+                            source=src, created_by_user_id=users[KHATA_SHOP].id)
+                 for i, (who, rupees, ago, hh, mm, src) in enumerate(DEMO_KHATA)]
+        session.add_all(khata)
+        await session.flush()
+    books = {"khata_entries": len(khata)} if with_books else {}
     return {"distributors": 1, "routes": 1, "shops": len(shop_specs), "users": len(users),
             "catalogue_items": len(ITEMS) + len(LIVE_EXTRAS), "batches": len(batches), "lots": len(lots), "consents": len(consents),
-            "sales": len(sales), "sale_lines": len(lines)}
+            "sales": len(sales), "sale_lines": len(lines), **books}
 
 
 async def reset_event(session: AsyncSession, route: Route) -> EventDraft:
@@ -355,7 +387,7 @@ async def _main(today: date | None) -> None:
     if not get_settings().demo_mode:
         raise SystemExit("Refusing: DEMO_MODE is not true for this database's settings.")
     async with sessionmaker()() as session:
-        counts = await load_demo(session, today)
+        counts = await load_demo(session, today, with_books=True)
         route = (await session.exec(select(Route).where(Route.id == ROUTE_ID))).one()
         append_events(session, None, route, [await reset_event(session, route)])
         await session.commit()
