@@ -199,7 +199,7 @@ async def inbound_whatsapp_bill(
     if not get_settings().whatsapp_inbound_enabled:
         raise not_found("inbound whatsapp bill intake")
     _check_bridge_token(authorization)
-    if not _mark_seen(body.message_id):
+    if body.message_id in _seen_ids:
         return InboundBillOut(duplicate=True, ocr_status="skipped", item_count=0, reply_text="")
 
     target = await _resolve_target_shop(session, body.sender_phone)
@@ -232,6 +232,7 @@ async def inbound_whatsapp_bill(
             ),
         )
 
+    _mark_seen(body.message_id)
     dup = await _is_duplicate_invoice(session, distributor_id, shop_id, draft.invoice_ref)
     reply = format_bill_reply(draft, duplicate_invoice=dup)
     if get_settings().whatsapp_write_enabled and draft.rows:
