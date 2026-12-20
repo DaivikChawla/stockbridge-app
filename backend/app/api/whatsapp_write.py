@@ -679,15 +679,17 @@ def _parse_terse_draft_reply(text: str, row: dict[str, Any]) -> tuple[dict[str, 
             if qty_missing and num > 0:
                 updates["qty"] = num
                 qty_missing = False
-            elif cost_missing and not mrp_missing:
-                updates["purchase_cost_paise"] = num * 100
-                cost_missing = False
-            elif mrp_missing:
-                updates["mrp_paise"] = num * 100
-                mrp_missing = False
-            elif cost_missing:
-                updates["purchase_cost_paise"] = num * 100
-                cost_missing = False
+            elif num > 5 or len(parts) > 1:
+                # Never treat a stray single digit ('1'..'5') as rupees cost/MRP on its own.
+                if cost_missing and not mrp_missing:
+                    updates["purchase_cost_paise"] = num * 100
+                    cost_missing = False
+                elif mrp_missing:
+                    updates["mrp_paise"] = num * 100
+                    mrp_missing = False
+                elif cost_missing:
+                    updates["purchase_cost_paise"] = num * 100
+                    cost_missing = False
             continue
 
         # Explicit short batch-like token when only batch is missing (contains digit, e.g. 'B1', 'M0310').
@@ -1290,8 +1292,8 @@ async def inbound_whatsapp_action(
 
         # Terse unlabeled / labeled reply: '10, 10rs,21dec-2027', 'skip batch confirm', etc.
         if not changed and (active_draft.missing_fields or _SKIP_BATCH_RE.search(text) or _SKIP_COST_RE.search(text)):
-            # Do not steal full 'stock ...' lookups or new multi-word 'add ...' requests.
-            if not re.match(r"^\s*(?:stock|inventory|how\b|what\b|where\b|help\b)", text, re.I):
+            # Do not steal full 'stock ...' lookups or new add requests (e.g. 'Maggie 10 add').
+            if not re.match(r"^\s*(?:stock|inventory|how\b|what\b|where\b|help\b)", text, re.I) and not re.search(r"\badd\b", text, re.I):
                 updates, wants_confirm = _parse_terse_draft_reply(text, row)
                 if updates:
                     if "qty" in updates:
