@@ -34,7 +34,7 @@ from typing import Any
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app import capture_flow as cf
-from app.api.counter import add_heard, counter_shop
+from app.api.counter import add_heard, counter_shop, replace_heard
 from app.authz import load_principal
 from app.config import get_settings
 from app.db import sessionmaker
@@ -54,6 +54,7 @@ KEEPALIVE_S = 20.0
 # Tests replace this with a fake that speaks Sarvam's protocol.
 stream_factory: Any = SarvamStream
 batch_splitter: Any = None  # p108: tests swap this; None means speech.sarvam_batch.split_speakers
+SPLIT_TIMEOUT_S = 10.0  # p110: hard cap on background speaker split; fail-safe keeps the single utterance
 # p108: only utterances this long go to the Batch API, so a short single order is never held back.
 MIN_SPLIT_BYTES = 2 * 16000 * 2  # 2 s of 16 kHz 16-bit mono
 MAX_SPLIT_BYTES = 30 * 16000 * 2  # keep at most the last 30 s in memory
@@ -70,12 +71,15 @@ async def _check(token: str, shop_id: uuid.UUID) -> tuple[uuid.UUID, uuid.UUID, 
 
 
 async def _split(audio: bytes, api_key: str, locale: str) -> list[str] | None:
-    """p108: speaker texts from Sarvam's Batch API, or None (keep one utterance). Never raises."""
+    """p108/p110: speaker texts from Sarvam's Batch API, or None (keep one utterance). Never raises."""
     try:
         from speech.sarvam_batch import split_speakers
 
         splitter = batch_splitter or split_speakers
-        return await splitter(audio, api_key=api_key, language="en-IN" if locale == "en" else "hi-IN")
+        return await asyncio.wait_for(
+            splitter(audio, api_key=api_key, language="en-IN" if locale == "en" else "hi-IN"),
+            timeout=SPLIT_TIMEOUT_S,
+        )
     except Exception:  # noqa: BLE001  fail-safe: the bill stays as one
         return None
 
@@ -87,6 +91,15 @@ async def _heard(ws: WebSocket, token: str, shop_id: uuid.UUID, text: str, utter
         shop = await counter_shop(p, shop_id)
         out = await add_heard(ws, p, shop, text, utterance_id, stt_ms=stt_ms)
         return {"type": "items.parsed", **out.model_dump(mode="json")}
+
+
+async def _replace_heard(ws: WebSocket, token: str, shop_id: uuid.UUID, base_utterance_id: str,
+                         parts: list[tuple[str, str]], stt_ms: int | None) -> dict[str, Any] | None:
+    async with sessionmaker()() as session:
+        p = await load_principal(session, token)
+        shop = await counter_shop(p, shop_id)
+        out = await replace_heard(ws, p, shop, base_utterance_id, parts, stt_ms=stt_ms)
+        return {"type": "items.parsed", **out.model_dump(mode="json")} if out is not None else None
 
 
 @router.websocket("/v1/ws/speech/{shop_id}")
@@ -150,6 +163,7 @@ async def ws_speech(ws: WebSocket, shop_id: uuid.UUID) -> None:
     opened: SarvamStream | None = None
     reader: asyncio.Task[None] | None = None
     keeper: asyncio.Task[None] | None = None
+    split_tasks: set[asyncio.Task[None]] = set()
     last_audio = [0.0]
     heard = bytearray()  # p108: this utterance's audio, in memory only, for the speaker split; cleared per final
     last_up = [time.monotonic()]  # the last audio or ping sent to Sarvam
@@ -173,6 +187,20 @@ async def ws_speech(ws: WebSocket, shop_id: uuid.UUID) -> None:
         else:
             await send({"type": "ready", "stt": "sarvam"})
 
+            async def split_and_replace(audio: bytes, base: str, stt_ms: int | None) -> None:
+                try:
+                    texts = await _split(audio, settings.sarvam_api_key, locale)
+                finally:
+                    del audio
+                clean = [txt.strip() for txt in (texts or []) if txt.strip()]
+                if len(clean) < 2:
+                    return
+                parts = [(f"{base}-s{k}", txt) for k, txt in enumerate(clean)]
+                with contextlib.suppress(Exception):
+                    msg = await _replace_heard(ws, token, shop_id, base, parts, stt_ms)
+                    if msg is not None:
+                        await send(msg)
+
             async def read() -> None:
                 nonlocal stream
                 try:
@@ -188,15 +216,17 @@ async def ws_speech(ws: WebSocket, shop_id: uuid.UUID) -> None:
                             parts = ([(f"{base}-s{k}", text) for k, (_, text) in enumerate(t.turns)]
                                      if len(t.turns) > 1 else [(base, t.text)])
                             audio = bytes(heard)
-                            heard.clear()  # the next utterance starts empty; this copy is dropped below
-                            if len(parts) == 1 and settings.sarvam_batch_split_enabled and len(audio) >= MIN_SPLIT_BYTES:
-                                texts = await _split(audio, settings.sarvam_api_key, locale)
-                                if texts:  # p108: two speakers: one utterance each, same ids as speaker labels
-                                    parts = [(f"{base}-s{k}", text) for k, text in enumerate(texts)]
-                            del audio
+                            heard.clear()  # the next utterance starts empty; this copy is dropped after split or below
                             for uid, text in parts:
                                 if text.strip() and not await on_final(text, uid, stt_ms):
+                                    del audio
                                     return
+                            if (len(parts) == 1 and settings.sarvam_batch_split_enabled
+                                    and len(audio) >= MIN_SPLIT_BYTES):
+                                task = asyncio.create_task(split_and_replace(audio, base, stt_ms))
+                                split_tasks.add(task)
+                                task.add_done_callback(split_tasks.discard)
+                            del audio
                     raise SarvamError("closed")
                 except SarvamError as e:
                     stream = None
@@ -262,6 +292,11 @@ async def ws_speech(ws: WebSocket, shop_id: uuid.UUID) -> None:
     except WebSocketDisconnect:
         pass
     finally:
+        for task in list(split_tasks):
+            task.cancel()
+        for task in list(split_tasks):
+            with contextlib.suppress(BaseException):
+                await task
         if keeper is not None:
             keeper.cancel()
         if reader is not None:
