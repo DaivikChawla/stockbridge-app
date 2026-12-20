@@ -215,6 +215,9 @@ def test_confirm_and_cancel_accept_common_typos_and_hinglish():
     assert _CONFIRM_RE.fullmatch("cnfrm WA123ABC").group(1) == "WA123ABC"
     assert _CONFIRM_RE.fullmatch("confirm karo") is not None
     assert _CONFIRM_RE.fullmatch("save it") is not None
+    assert _CONFIRM_RE.fullmatch("add") is not None
+    assert _CONFIRM_RE.fullmatch("add ready") is not None
+    assert _row_missing({"receipt_id": "abc-123"}) == []
     assert _CANCEL_RE.fullmatch("cancle WA123ABC").group(1) == "WA123ABC"
     assert _CANCEL_RE.fullmatch("nahi") is not None
 

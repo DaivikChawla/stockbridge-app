@@ -57,8 +57,8 @@ router = APIRouter(prefix="/v1", tags=["whatsapp"])
 
 _REQUIRED_FIELDS = ("item_id", "qty", "mrp_paise", "purchase_cost_paise", "batch_code", "expiry_on")
 _CONFIRM_RE = re.compile(
-    r"^\s*(?:confirm|confirn|comfirm|confrim|confrm|cnfrm|save|done|yes|haan|ha|ok)"
-    r"(?:\s+(?:it|this|all|karo|krdo|kar\s+do|draft))?(?:\s+([A-Za-z0-9\-]{4,16}))?\s*[.!?]*\s*$",
+    r"^\s*(?:confirm|confirn|comfirm|confrim|confrm|cnfrm|save|done|yes|haan|ha|ok|add)"
+    r"(?:\s+(?:it|this|all|ready|them|stock|karo|krdo|kar\s+do|draft))?(?:\s+([A-Za-z0-9\-]{4,16}))?\s*[.!?]*\s*$",
     re.I,
 )
 _CANCEL_RE = re.compile(
@@ -165,6 +165,8 @@ def _short_code(message_id: str) -> str:
 
 
 def _row_missing(row: dict[str, Any]) -> list[str]:
+    if row.get("receipt_id"):
+        return []
     missing: list[str] = []
     if not row.get("item_id"):
         missing.append("item")
@@ -388,7 +390,12 @@ def _format_draft_reply(activity: WhatsappActivity, *, header_note: str | None =
         else:
             exp = "Exp?"
         miss = row.get("missing_fields") or []
-        flag = " [READY]" if not miss else ""
+        if row.get("receipt_id"):
+            flag = " [ADDED]"
+        elif not miss:
+            flag = " [READY]"
+        else:
+            flag = ""
         lines.append(f"{idx}. {label}: {qty} | {mrp} | {cost} | {batch} | {exp}{flag}")
     if len(rows) > 8:
         lines.append(f"...and {len(rows) - 8} more item(s).")
@@ -896,7 +903,11 @@ async def _confirm_draft(
             )
         rows = [dict(r) for r in (draft.rows_json or [])]
         missing = _collect_missing(rows)
-        if not rows or missing:
+        ready_indices = [
+            i for i, r in enumerate(rows)
+            if not r.get("receipt_id") and not r.get("missing_fields")
+        ]
+        if not rows or not ready_indices:
             draft.rows_json = rows
             draft.missing_fields = missing
             draft.status = "awaiting_info"
@@ -920,17 +931,18 @@ async def _confirm_draft(
             session=session,
         )
 
-        intake_items: list[StockIntakeIn] = []
+        intake_pairs: list[tuple[int, dict[str, Any], StockIntakeIn]] = []
         try:
-            for row in rows:
-                intake_items.append(StockIntakeIn(
+            for idx in ready_indices:
+                row = rows[idx]
+                intake_pairs.append((idx, row, StockIntakeIn(
                     item_id=str(row["item_id"]),
                     batch_code=str(row["batch_code"]),
                     expiry_on=date.fromisoformat(str(row["expiry_on"])),
                     qty=int(row["qty"]),
                     mrp_paise=int(row["mrp_paise"]),
                     purchase_cost_paise=int(row["purchase_cost_paise"]),
-                ))
+                )))
         except (ValidationError, ValueError, KeyError) as exc:
             draft.status = "failed"
             draft.error_code = "invalid_draft_row"
@@ -944,11 +956,12 @@ async def _confirm_draft(
                 reply_text=f"Draft {draft.short_code} has invalid fields and was not saved ({exc.__class__.__name__}).",
             )
 
-        receipt_ids: list[str] = []
+        existing_receipt_ids = list(draft.receipt_ids or [])
+        new_receipt_ids: list[str] = []
         summary_lines: list[str] = []
         all_events: list[EventDraft] = []
         try:
-            for idx, (row, item_in) in enumerate(zip(rows, intake_items, strict=True)):
+            for idx, row, item_in in intake_pairs:
                 before_qty = await _current_lot_qty(session, distributor_id, shop_id, item_in.item_id, item_in.batch_code)
                 row_key = uuid.uuid5(draft.id, f"row-{idx}")
                 digest = body_hash(item_in.model_dump_json())
@@ -959,7 +972,7 @@ async def _confirm_draft(
                 row["lot_id"] = str(out.lot_id)
                 row["before_qty"] = before_qty
                 row["after_qty"] = after_qty
-                receipt_ids.append(str(out.receipt_id))
+                new_receipt_ids.append(str(out.receipt_id))
                 summary_lines.append(f"{idx + 1}. {row.get('label', item_in.item_id)}: +{item_in.qty} (now {after_qty})")
         except ApiError as exc:
             await session.rollback()
@@ -980,10 +993,11 @@ async def _confirm_draft(
                 reply_text=f"Could not confirm {draft.short_code}: {exc.title}",
             )
 
+        remaining_missing = _collect_missing(rows)
         draft.rows_json = rows
-        draft.missing_fields = []
-        draft.receipt_ids = receipt_ids
-        draft.status = "confirmed"
+        draft.missing_fields = remaining_missing
+        draft.receipt_ids = existing_receipt_ids + new_receipt_ids
+        draft.status = "awaiting_info" if remaining_missing else "confirmed"
         draft.error_code = None
         draft.updated_at = now
         session.add(draft)
@@ -991,8 +1005,30 @@ async def _confirm_draft(
         audit(session, distributor_id, user.id, "whatsapp.stock_confirmed", "shop", shop_id)
         await session.commit()
         await request.app.state.publish(published)
+        if remaining_missing:
+            pending_lines = []
+            for idx, r in enumerate(rows, start=1):
+                if r.get("missing_fields"):
+                    hint = f" (saw {r['expiry_hint']})" if r.get("expiry_hint") and "expiry" in r["missing_fields"] else ""
+                    pending_lines.append(
+                        f"{idx}. {r.get('label', 'Item')} — need: {', '.join(r['missing_fields'])}{hint}"
+                    )
+            reply = (
+                f"Saved {len(new_receipt_ids)} ready item(s) from {draft.short_code}:\n"
+                + "\n".join(summary_lines[:6])
+                + f"\n\nStill need details for {len(pending_lines)} item(s):\n"
+                + "\n".join(pending_lines[:6])
+                + "\nReply with the missing batch/expiry dates, or 'cancel' to skip the rest."
+            )
+            return WhatsappActionOut(
+                action="confirm",
+                short_code=draft.short_code,
+                status="awaiting_info",
+                receipt_ids=new_receipt_ids,
+                reply_text=reply[:1500],
+            )
         reply = (
-            f"Confirmed {draft.short_code} — {len(receipt_ids)} receipt(s) saved:\n"
+            f"Confirmed {draft.short_code} — {len(new_receipt_ids)} receipt(s) saved:\n"
             + "\n".join(summary_lines[:8])
             + "\n\nView full history in Stockbridge -> Shop -> WhatsApp History."
         )
@@ -1000,7 +1036,7 @@ async def _confirm_draft(
             action="confirm",
             short_code=draft.short_code,
             status="confirmed",
-            receipt_ids=receipt_ids,
+            receipt_ids=new_receipt_ids,
             reply_text=reply[:1500],
         )
 
@@ -1212,7 +1248,7 @@ async def inbound_whatsapp_action(
             reply_text=_format_draft_reply(draft, header_note=f"Updated draft {draft.short_code}:"),
         )
 
-    # 4. CONFIRM — explicit code always works; bare YES/CONFIRM confirms the active complete draft.
+    # 4. CONFIRM — explicit code always works; bare YES/CONFIRM/ADD confirms ready item(s) on active draft.
     m_confirm = _CONFIRM_RE.fullmatch(text)
     if m_confirm:
         code = m_confirm.group(1)
@@ -1223,7 +1259,8 @@ async def inbound_whatsapp_action(
             if draft is None:
                 _remember_message(shop_id, body.message_id)
                 return _require_code_reply(None)
-            if draft.missing_fields:
+            ready_now = [r for r in (draft.rows_json or []) if not r.get("receipt_id") and not _row_missing(r)]
+            if not ready_now and draft.missing_fields:
                 _remember_message(shop_id, body.message_id)
                 return WhatsappActionOut(
                     action="rejected",

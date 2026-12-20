@@ -243,17 +243,25 @@ async def inbound_whatsapp_bill(
             saved = await save_bill_photo_draft(session, distributor_id, shop_id, body.message_id, draft, cat)
             if saved is not None:
                 await session.commit()
-                if saved.missing_fields:
+                ready_count = sum(1 for r in (saved.rows_json or []) if not r.get("missing_fields"))
+                if saved.missing_fields and ready_count > 0:
                     reply = (
                         f"{reply}\n\n"
                         f"Draft code: {saved.short_code}\n"
-                        f"Fill missing fields in WhatsApp: EDIT {saved.short_code} <row> qty|mrp|cost|batch|exp <value>"
+                        f"Reply 'add' or 'confirm' to save the {ready_count} ready item(s) now, "
+                        f"or reply with the missing batch/expiry dates."
+                    )[:1500]
+                elif saved.missing_fields:
+                    reply = (
+                        f"{reply}\n\n"
+                        f"Draft code: {saved.short_code}\n"
+                        f"Reply normally with the missing details (e.g. 'row 1 cost 8, batch B1, exp 30/06/2027') or 'cancel'."
                     )[:1500]
                 else:
                     reply = (
                         f"{reply}\n\n"
                         f"Draft code: {saved.short_code}\n"
-                        f"Reply CONFIRM {saved.short_code} to add stock now, or CANCEL {saved.short_code}."
+                        f"Reply 'add' or 'confirm' to save all items now, or 'cancel'."
                     )[:1500]
     log.info("whatsapp.inbound_bill shop=%s ocr=ok items=%d dup=%s", shop_id, len(draft.rows), dup)
     return InboundBillOut(
