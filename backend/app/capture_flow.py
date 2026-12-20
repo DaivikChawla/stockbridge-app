@@ -491,11 +491,12 @@ LEFTOVER_NOTE = "These earlier unbilled items add up to this payment. Owner conf
 
 async def bill_payment(session: AsyncSession, route: Route, sale: Sale, pay: PaymentEvent, rows: list[CounterLine],
                        res: checksum.Result, *, update: bool = False) -> list[EventDraft]:
+    from dataclasses import replace
+
     sale.parser = pool_parser([rows[i] for i in res.used] if res.used else rows)  # the lines on the bill
+    if res.status == "ask" and (res.question or {}).get("kind") == "split":
+        res = replace(res, question=with_line_ids(res.question, rows))
     events = await write_bill(session, route, sale, res, as_lines(rows), update=update)
-    if sale.status == "needs_answer" and (sale.question or {}).get("kind") == "split":
-        sale.question = with_line_ids(sale.question, rows)
-        session.add(sale)
     await consume(session, rows, res, sale)
     pay.sale_id = sale.id
     session.add(pay)
@@ -795,13 +796,12 @@ async def pair_split(p: Principal, shop: Shop, route: Route, pay: PaymentEvent, 
     for _, _, rest, res in ways:
         baskets.append({"used": list(range(len(rest))), "packs": [ln["item_id"] for ln in res.bill],
                         "bill": res.bill, "left_out": [], "line_ids": [str(r.id) for r in rest]})
+    line_ids = sorted({i for b in baskets for i in b["line_ids"]})
     mine = checksum.Result("ask", bill=[], heard_total=pay.amount_paise, paid=pay.amount_paise, used=None,
                            question={"kind": "split", "line": None, "heard": "", "qty": None, "options": [],
-                                     "baskets": baskets}, note=SPLIT_PAIR_NOTE)
+                                     "baskets": baskets, "pair": str(earlier.id), "line_ids": line_ids},
+                           note=SPLIT_PAIR_NOTE)
     events = await write_bill(session, route, sale, mine, as_lines(own), update=False)
-    sale.question = {**(sale.question or {}), "baskets": baskets, "pair": str(earlier.id),
-                     "line_ids": sorted({i for b in baskets for i in b["line_ids"]})}
-    session.add(sale)
     await consume(session, own, mine, sale)
     pay.sale_id = sale.id
     session.add(pay)

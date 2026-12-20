@@ -87,3 +87,11 @@ def test_an_unrelated_400_about_thinking_is_not_retried(nim):
 
     llm.transport = httpx.MockTransport(handler)
     assert llm.chat_json("s", "u") is None and len(nim) == 1
+
+
+def test_chat_json_strips_think_blocks_before_parsing(nim):
+    def handler(req: httpx.Request) -> httpx.Response:
+        return _answer('<think>maybe {"wrong": 1}</think>\n{"ok": true}')
+
+    llm.transport = httpx.MockTransport(handler)
+    assert llm.chat_json("s", "u") == {"ok": True}

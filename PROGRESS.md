@@ -16,6 +16,22 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 06:18 IST · p109 Remaining P3 cleanup · Daivik's Antigravity
+
+**Branch / PR:** `p109-p3-cleanup` · tracked on #150.
+
+**Done:** Strip `<think>...</think>` blocks in `speech/llm.py` `chat_json()`; emit `document.drafted` on `approve_export` to `counterparty_shop_id` as well as `shop_id`; include `line_ids`/`pair` inside `sale.question` before `write_bill()` emits split-question events in `capture_flow.py`; make the shelf-life stepper symmetric around 90 days in `web/src/features/scheme/scheme-page.tsx`; hide `"about 0 a week"` in `OfferScreen.kt`; and map `409 not_waiting` to `EditProblem.NotEditable` in `BillsViewModel.kt`. (Verified `planner.py` `trip` penalty matches `twin.items[...].unit_cost`, which is already in rupees from `store.py`.)
+
+**Not done / next step:** Let backend, web, and Android CI run on the PR.
+
+**Decisions:** None.
+
+**Gates:** Ruff and focused pytest run locally; full CI checks run on the PR.
+
+**Blockers / questions for Daivik:** None.
+
+---
+
 ## 2026-12-20 06:16 IST · p108 Service WhatsApp stamp and inbound bill retry fixes · Daivik's Antigravity
 
 **Branch / PR:** `p108-service-otp-ocr-fixes` · tracked on #150.
