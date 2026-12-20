@@ -345,10 +345,10 @@ Everything below is mocked for the prototype. Each one carries a **"Simulated"**
 |---|---|---|
 | Sign-in code ("Simulated OTP") | Shop app, delivery app, dashboard sign-in | No SMS is sent; demo mode accepts a fixed code |
 | Tally/Busy file import ("Simulated import") | Shop setup, dashboard | A sample file is read, not the distributor's books |
-| Bill-photo reading in JanAI Café setup | Shop app, assisted setup | A sample bill is read instead of the photo; its lines go through the Simulated import |
+| Bill-photo reading in JanAI Café setup | Shop app, assisted setup | A sample bill is read instead of the photo; its lines go through the Simulated import. (Adding stock from a bill photo on the Stock tab reads the real photo.) |
 | Seeded sales (`simulated_upi`) | Every surface | The demo route's past sales are generated, not real payments |
 | Demo reset | Dashboard and shop app settings | `scripts/demo-reset.sh` / `POST /v1/demo/reset`, demo mode only |
-| WhatsApp fallback to owners | Audit log ("Simulated WhatsApp") | No message leaves the server |
+| WhatsApp fallback to owners | Audit log ("Simulated WhatsApp") | No message leaves the server, unless the WhatsApp bridge (`whatsapp-bridge/`, a linked team number) is configured with `WHATSAPP_BRIDGE_URL` and `WHATSAPP_BRIDGE_TOKEN` |
 | Tally export of document drafts ("Simulated Tally export") | Dashboard Documents | A CSV in the format of [`docs/TALLY_EXPORT.md`](docs/TALLY_EXPORT.md); a draft resting on a Simulated answer says so on the dashboard, its PDF and the CSV |
 | "Answer for owners" sheet | Dashboard (demo mode) | The demo admin answers for owners who have no phone in the demo; tagged Simulated on the route book, approvals, Agent log and commit lines, and never taught to the agent as an owner's habit |
 | Counter demo tools ("Simulate payment", "Send as a Simulated bill") | Shop app, Auto counter (demo mode) | A payment no UPI app sent, and a server-owned demo line in place of the mic |
