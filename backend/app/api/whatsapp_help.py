@@ -4,6 +4,8 @@ from __future__ import annotations
 import asyncio
 import os
 import re
+import uuid
+from datetime import date
 
 import httpx
 from fastapi import APIRouter, Depends, Header
@@ -13,9 +15,10 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.api.whatsapp_inbound import _check_bridge_token, _normalise_digits
 from app.capture_flow import load_catalogue
+from app.config import get_settings
 from app.db import bind_tenant, get_session
 from app.errors import not_found
-from app.models.tables import AppUser, Batch, Distributor, Lot, UserScope
+from app.models.tables import AppUser, Batch, Distributor, Lot, Route, Shop, UserScope
 from capture.bill_photo import _match_pack
 from capture.catalogue import tokens
 
@@ -36,8 +39,9 @@ class HelpOut(BaseModel):
 
 
 def ask_help(text: str) -> str:
-    key = os.getenv("BILL_PHOTO_GROQ_API_KEY", "")
-    model = os.getenv("WHATSAPP_HELP_GROQ_MODEL", "")
+    settings = get_settings()
+    key = os.getenv("BILL_PHOTO_GROQ_API_KEY") or settings.bill_photo_groq_api_key
+    model = os.getenv("WHATSAPP_HELP_GROQ_MODEL") or settings.whatsapp_help_groq_model
     if not key or not model:
         return HELP
     try:
@@ -99,10 +103,36 @@ def is_stock_lookup(text: str) -> bool:
     return bool(_STOCK_QUERY_RE.search(cleaned))
 
 
+async def sellable_stock_by_item(
+    session: AsyncSession, distributor_id: uuid.UUID, shop_id: uuid.UUID, item_ids: list[str]
+) -> dict[str, int]:
+    """Sum non-expired, unreserved stock (`max(0, qty - reserved_qty)`) per item for one shop."""
+    shop = (await session.exec(select(Shop).where(
+        Shop.distributor_id == distributor_id, Shop.id == shop_id,
+    ))).first()
+    today = date.today()
+    if shop is not None:
+        route = (await session.exec(select(Route).where(
+            Route.distributor_id == distributor_id, Route.id == shop.route_id,
+        ))).first()
+        if route is not None and route.twin_today is not None:
+            today = route.twin_today
+    rows = (await session.exec(select(Batch.item_id, Lot.qty, Lot.reserved_qty).join(
+        Batch, (Batch.id == Lot.batch_id) & (Batch.distributor_id == Lot.distributor_id),
+    ).where(Lot.distributor_id == distributor_id, Lot.shop_id == shop_id,
+            Batch.item_id.in_(item_ids), Batch.expiry_on >= today))).all()
+    totals = {item: 0 for item in item_ids}
+    for item_id, qty, reserved in rows:
+        totals[item_id] = totals.get(item_id, 0) + max(0, qty - reserved)
+    return totals
+
+
 @router.post("/inbound/whatsapp/help", response_model=HelpOut, operation_id="inbound_whatsapp_help")
 async def whatsapp_help(body: HelpIn, authorization: str | None = Header(default=None),
                         session: AsyncSession = Depends(get_session)) -> HelpOut:
-    if os.getenv("WHATSAPP_HELP_ENABLED", "false").lower() != "true":
+    env_flag = os.getenv("WHATSAPP_HELP_ENABLED")
+    enabled = (env_flag.lower() == "true") if env_flag is not None else get_settings().whatsapp_help_enabled
+    if not enabled:
         raise not_found("whatsapp help")
     _check_bridge_token(authorization)
     text = body.text.strip()
@@ -116,11 +146,9 @@ async def whatsapp_help(body: HelpIn, authorization: str | None = Header(default
         candidates, _ = _match_pack(tokens(text), catalogue)
         if not candidates:
             return HelpOut(reply_text="Please include a product name, for example: stock Maggi.")
-        rows = (await session.exec(select(Batch.item_id, Lot.qty).join(
-            Batch, (Batch.id == Lot.batch_id) & (Batch.distributor_id == Lot.distributor_id),
-        ).where(Lot.distributor_id == distributor_id, Lot.shop_id == shop_id,
-                Batch.item_id.in_(candidates)))).all()
-        totals = {item: sum(qty for item_id, qty in rows if item_id == item) for item in candidates}
+        totals = await sellable_stock_by_item(session, distributor_id, shop_id, candidates)
         return HelpOut(reply_text="Your shop stock:\n" + "\n".join(
             f"{catalogue.by_id[item].label}: {totals[item]} packs" for item in candidates[:8]))
+    if session.in_transaction():
+        await session.commit()
     return HelpOut(reply_text=await asyncio.to_thread(ask_help, text))

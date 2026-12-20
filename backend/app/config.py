@@ -89,6 +89,11 @@ class Settings(BaseSettings):
     whatsapp_inbound_shop_map: str = ""  # optional comma-separated digits:shop_uuid bindings
     # Opt-in autonomous WhatsApp stock writes (p90): add/edit/confirm/cancel drafts + shop activity history.
     whatsapp_write_enabled: bool = False
+    # Optional Groq OCR / WhatsApp help settings (read from backend/.env as well as process env).
+    bill_photo_groq_api_key: str = ""
+    bill_photo_groq_model: str = ""
+    whatsapp_help_groq_model: str = ""
+    whatsapp_help_enabled: bool = False
     # Speech eval (prompt 17): local folder of the team-recorded clips (docs/field/recording_protocol.md).
     speech_clips_dir: str = ""
 

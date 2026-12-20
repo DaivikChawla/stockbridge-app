@@ -18,18 +18,19 @@ import json
 import os
 import re
 import uuid
+from collections import OrderedDict
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Annotated, Any
 
 import httpx
-from fastapi import APIRouter, Depends, Header, Query
+from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import BaseModel, Field, ValidationError
 from sqlmodel import desc, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.api.stock_intake import StockIntakeIn, receive_row
-from app.api.whatsapp_help import HELP, ask_help
+from app.api.whatsapp_help import HELP, ask_help, sellable_stock_by_item
 from app.api.whatsapp_inbound import _check_bridge_token, _fmt_rs, _normalise_digits, resolve_shop_mapping
 from app.authz import OWNER, Principal, get_shop, principal
 from app.capture_flow import load_catalogue
@@ -47,7 +48,7 @@ from app.models.tables import (
     UserScope,
     WhatsappActivity,
 )
-from app.writes import audit, body_hash
+from app.writes import EventDraft, append_events, audit, body_hash, route_locks
 from capture.bill_photo import BillPhotoDraft, _match_pack
 from capture.catalogue import Catalogue, tokens
 from capture.stock_voice import VoiceStockRow, parse_stock_voice
@@ -71,6 +72,32 @@ _EDIT_RE = re.compile(
 )
 _HISTORY_RE = re.compile(r"^\s*(?:history|log|activity|recent)\s*$", re.I)
 _ADD_PREFIX_RE = re.compile(r"^\s*(?:add(?:\s+stock)?|stock\s+add|receive|restock|inward)\s*[:\-]?\s+", re.I)
+_STOCK_ENTRY_CUE_RE = re.compile(
+    r"\b(?:mrp|cost|batch|exp|expiry|qty|quantity|packs?|pkts?|pieces?|pcs?|box(?:es)?|cases?|dozens?|darjan)\b|₹|\brs\.?\s*\d",
+    re.I,
+)
+_MAX_SEEN_MESSAGES = 2000
+_SEEN_MESSAGES: OrderedDict[tuple[uuid.UUID, str], None] = OrderedDict()
+
+
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_num(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _remember_message(shop_id: uuid.UUID, message_id: str) -> None:
+    key = (shop_id, message_id)
+    _SEEN_MESSAGES[key] = None
+    _SEEN_MESSAGES.move_to_end(key)
+    while len(_SEEN_MESSAGES) > _MAX_SEEN_MESSAGES:
+        _SEEN_MESSAGES.popitem(last=False)
+
+
+def _looks_like_stock_entry(text: str) -> bool:
+    return bool(_STOCK_ENTRY_CUE_RE.search(text))
 
 
 class WhatsappActionIn(BaseModel):
@@ -130,13 +157,13 @@ def _row_missing(row: dict[str, Any]) -> list[str]:
     if not row.get("item_id"):
         missing.append("item")
     qty = row.get("qty")
-    if not isinstance(qty, int) or qty <= 0:
+    if not _is_int(qty) or qty <= 0:
         missing.append("qty")
     mrp = row.get("mrp_paise")
-    if not isinstance(mrp, int) or mrp < 0:
+    if not _is_int(mrp) or mrp < 0:
         missing.append("mrp")
     cost = row.get("purchase_cost_paise")
-    if not isinstance(cost, int) or cost < 0:
+    if not _is_int(cost) or cost < 0:
         missing.append("cost")
     batch = str(row.get("batch_code") or "").strip()
     if not batch:
@@ -189,7 +216,7 @@ def bill_draft_to_rows(draft: BillPhotoDraft, catalogue: Catalogue) -> list[dict
             "label": label[:64],
             "qty": br.ordered_qty if br.unit_kind == "packs" else None,
             "mrp_paise": br.mrp_paise,
-            "purchase_cost_paise": br.net_cost_paise or br.purchase_cost_paise,
+            "purchase_cost_paise": br.net_cost_paise if br.net_cost_paise is not None else br.purchase_cost_paise,
             "batch_code": br.batch_code,
             "expiry_on": br.expiry_on.isoformat() if br.expiry_on else None,
             "expiry_hint": br.expiry_hint,
@@ -410,7 +437,7 @@ def _draft_context_json(draft: WhatsappActivity | None) -> str:
             "label": r.get("label"),
             "item_id": r.get("item_id"),
             "qty": r.get("qty"),
-            "mrp_rs": (r["mrp_paise"] / 100) if isinstance(r.get("mrp_paise"), int) else None,
+            "mrp_rs": (r["mrp_paise"] / 100) if _is_int(r.get("mrp_paise")) else None,
             "batch": r.get("batch_code"),
             "exp": r.get("expiry_on"),
             "missing": r.get("missing_fields") or [],
@@ -420,8 +447,9 @@ def _draft_context_json(draft: WhatsappActivity | None) -> str:
 
 def classify_natural_intent(text: str, draft: WhatsappActivity | None) -> dict[str, Any] | None:
     """Use the configured provider to classify natural English/Hinglish WhatsApp messages with draft context."""
-    key = os.getenv("BILL_PHOTO_GROQ_API_KEY", "")
-    model = os.getenv("WHATSAPP_HELP_GROQ_MODEL", "")
+    settings = get_settings()
+    key = os.getenv("BILL_PHOTO_GROQ_API_KEY") or settings.bill_photo_groq_api_key
+    model = os.getenv("WHATSAPP_HELP_GROQ_MODEL") or settings.whatsapp_help_groq_model
     if not key or not model:
         return None
     ctx = _draft_context_json(draft)
@@ -480,11 +508,11 @@ def _build_rows_from_ai_items(items: list[dict[str, Any]], catalogue: Catalogue)
         item_id = cands[0] if len(cands) == 1 else None
         label = catalogue.by_id[item_id].label if item_id else name
         qty_raw = item.get("qty")
-        qty = int(qty_raw) if isinstance(qty_raw, int) and 0 < qty_raw <= 100_000 else None
+        qty = qty_raw if _is_int(qty_raw) and 0 < qty_raw <= 100_000 else None
         mrp_raw = item.get("mrp_rs")
-        mrp_paise = _parse_rupees_paise(str(mrp_raw)) if isinstance(mrp_raw, (int, float)) and mrp_raw >= 0 else None
+        mrp_paise = _parse_rupees_paise(str(mrp_raw)) if _is_num(mrp_raw) and mrp_raw >= 0 else None
         cost_raw = item.get("cost_rs")
-        cost_paise = _parse_rupees_paise(str(cost_raw)) if isinstance(cost_raw, (int, float)) and cost_raw >= 0 else None
+        cost_paise = _parse_rupees_paise(str(cost_raw)) if _is_num(cost_raw) and cost_raw >= 0 else None
         batch_raw = item.get("batch")
         batch = str(batch_raw).strip()[:40] if isinstance(batch_raw, str) and batch_raw.strip() else None
         exp_raw = item.get("exp")
@@ -510,149 +538,170 @@ def _build_rows_from_ai_items(items: list[dict[str, Any]], catalogue: Catalogue)
 
 
 async def _confirm_draft(
+    request: Request,
     session: AsyncSession,
     distributor_id: uuid.UUID,
     shop_id: uuid.UUID,
     user: AppUser,
-    draft: WhatsappActivity | None,
+    draft_id: uuid.UUID | None,
     now: datetime,
 ) -> WhatsappActionOut:
-    if draft is None:
+    if draft_id is None:
         return WhatsappActionOut(
             action="rejected",
             reply_text="No matching pending draft found. Reply HISTORY or use CONFIRM WAXXXXXX.",
         )
-    if draft.status == "confirmed":
-        return WhatsappActionOut(
-            duplicate=True,
-            action="confirm",
-            short_code=draft.short_code,
-            status="confirmed",
-            receipt_ids=list(draft.receipt_ids or []),
-            reply_text=f"Draft {draft.short_code} was already confirmed earlier. No duplicate stock was added.",
-        )
-    if draft.status == "cancelled":
-        return WhatsappActionOut(
-            action="rejected",
-            short_code=draft.short_code,
-            status="cancelled",
-            reply_text=f"Draft {draft.short_code} was cancelled. Send a new ADD message to start again.",
-        )
-    rows = [dict(r) for r in (draft.rows_json or [])]
-    missing = _collect_missing(rows)
-    if not rows or missing:
-        draft.rows_json = rows
-        draft.missing_fields = missing
-        draft.status = "awaiting_info"
-        draft.updated_at = now
-        session.add(draft)
-        await session.commit()
-        return WhatsappActionOut(
-            action="rejected",
-            short_code=draft.short_code,
-            status="awaiting_info",
-            reply_text=_format_draft_reply(
-                draft,
-                header_note=f"Cannot confirm {draft.short_code} yet — missing required fields:",
-            ),
-        )
-
     shop = (await session.exec(select(Shop).where(
         Shop.distributor_id == distributor_id, Shop.id == shop_id,
     ))).first()
     if shop is None:
         raise not_found("shop")
-    route = (await session.exec(select(Route).where(
-        Route.distributor_id == distributor_id, Route.id == shop.route_id,
-    ))).first()
-    if route is None:
-        raise not_found("route")
-    p = Principal(
-        user=user,
-        shop_ids=frozenset({shop_id}),
-        route_ids=frozenset({shop.route_id}),
-        session=session,
-    )
 
-    intake_items: list[StockIntakeIn] = []
-    try:
-        for row in rows:
-            intake_items.append(StockIntakeIn(
-                item_id=str(row["item_id"]),
-                batch_code=str(row["batch_code"]),
-                expiry_on=date.fromisoformat(str(row["expiry_on"])),
-                qty=int(row["qty"]),
-                mrp_paise=int(row["mrp_paise"]),
-                purchase_cost_paise=int(row["purchase_cost_paise"]),
-            ))
-    except (ValidationError, ValueError, KeyError) as exc:
-        draft.status = "failed"
-        draft.error_code = "invalid_draft_row"
+    lock = route_locks(request).setdefault(shop.route_id, asyncio.Lock())
+    if session.in_transaction():
+        await session.commit()
+    async with lock:
+        bind_tenant(session, distributor_id)
+        route = (await session.exec(select(Route).where(
+            Route.distributor_id == distributor_id, Route.id == shop.route_id,
+        ).with_for_update().execution_options(populate_existing=True))).first()
+        if route is None:
+            raise not_found("route")
+        draft = (await session.exec(select(WhatsappActivity).where(
+            WhatsappActivity.distributor_id == distributor_id,
+            WhatsappActivity.shop_id == shop_id,
+            WhatsappActivity.id == draft_id,
+        ).with_for_update().execution_options(populate_existing=True))).first()
+        if draft is None:
+            return WhatsappActionOut(
+                action="rejected",
+                reply_text="No matching pending draft found. Reply HISTORY or use CONFIRM WAXXXXXX.",
+            )
+        if draft.status == "confirmed":
+            return WhatsappActionOut(
+                duplicate=True,
+                action="confirm",
+                short_code=draft.short_code,
+                status="confirmed",
+                receipt_ids=list(draft.receipt_ids or []),
+                reply_text=f"Draft {draft.short_code} was already confirmed earlier. No duplicate stock was added.",
+            )
+        if draft.status == "cancelled":
+            return WhatsappActionOut(
+                action="rejected",
+                short_code=draft.short_code,
+                status="cancelled",
+                reply_text=f"Draft {draft.short_code} was cancelled. Send a new ADD message to start again.",
+            )
+        rows = [dict(r) for r in (draft.rows_json or [])]
+        missing = _collect_missing(rows)
+        if not rows or missing:
+            draft.rows_json = rows
+            draft.missing_fields = missing
+            draft.status = "awaiting_info"
+            draft.updated_at = now
+            session.add(draft)
+            await session.commit()
+            return WhatsappActionOut(
+                action="rejected",
+                short_code=draft.short_code,
+                status="awaiting_info",
+                reply_text=_format_draft_reply(
+                    draft,
+                    header_note=f"Cannot confirm {draft.short_code} yet — missing required fields:",
+                ),
+            )
+
+        p = Principal(
+            user=user,
+            shop_ids=frozenset({shop_id}),
+            route_ids=frozenset({shop.route_id}),
+            session=session,
+        )
+
+        intake_items: list[StockIntakeIn] = []
+        try:
+            for row in rows:
+                intake_items.append(StockIntakeIn(
+                    item_id=str(row["item_id"]),
+                    batch_code=str(row["batch_code"]),
+                    expiry_on=date.fromisoformat(str(row["expiry_on"])),
+                    qty=int(row["qty"]),
+                    mrp_paise=int(row["mrp_paise"]),
+                    purchase_cost_paise=int(row["purchase_cost_paise"]),
+                ))
+        except (ValidationError, ValueError, KeyError) as exc:
+            draft.status = "failed"
+            draft.error_code = "invalid_draft_row"
+            draft.updated_at = now
+            session.add(draft)
+            await session.commit()
+            return WhatsappActionOut(
+                action="rejected",
+                short_code=draft.short_code,
+                status="failed",
+                reply_text=f"Draft {draft.short_code} has invalid fields and was not saved ({exc.__class__.__name__}).",
+            )
+
+        receipt_ids: list[str] = []
+        summary_lines: list[str] = []
+        all_events: list[EventDraft] = []
+        try:
+            for idx, (row, item_in) in enumerate(zip(rows, intake_items, strict=True)):
+                before_qty = await _current_lot_qty(session, distributor_id, shop_id, item_in.item_id, item_in.batch_code)
+                row_key = uuid.uuid5(draft.id, f"row-{idx}")
+                digest = body_hash(item_in.model_dump_json())
+                out, events = await receive_row(p, shop, route, item_in, row_key, digest)
+                all_events.extend(events)
+                after_qty = before_qty + item_in.qty
+                row["receipt_id"] = str(out.receipt_id)
+                row["lot_id"] = str(out.lot_id)
+                row["before_qty"] = before_qty
+                row["after_qty"] = after_qty
+                receipt_ids.append(str(out.receipt_id))
+                summary_lines.append(f"{idx + 1}. {row.get('label', item_in.item_id)}: +{item_in.qty} (now {after_qty})")
+        except ApiError as exc:
+            await session.rollback()
+            bind_tenant(session, distributor_id)
+            err_draft = (await session.exec(select(WhatsappActivity).where(
+                WhatsappActivity.distributor_id == distributor_id, WhatsappActivity.id == draft_id,
+            ))).first()
+            if err_draft is not None:
+                err_draft.status = "failed"
+                err_draft.error_code = exc.code
+                err_draft.updated_at = utcnow()
+                session.add(err_draft)
+                await session.commit()
+            return WhatsappActionOut(
+                action="rejected",
+                short_code=draft.short_code,
+                status="failed",
+                reply_text=f"Could not confirm {draft.short_code}: {exc.title}",
+            )
+
+        draft.rows_json = rows
+        draft.missing_fields = []
+        draft.receipt_ids = receipt_ids
+        draft.status = "confirmed"
+        draft.error_code = None
         draft.updated_at = now
         session.add(draft)
+        published = append_events(session, p, route, all_events)
+        audit(session, distributor_id, user.id, "whatsapp.stock_confirmed", "shop", shop_id)
         await session.commit()
-        return WhatsappActionOut(
-            action="rejected",
-            short_code=draft.short_code,
-            status="failed",
-            reply_text=f"Draft {draft.short_code} has invalid fields and was not saved ({exc.__class__.__name__}).",
+        await request.app.state.publish(published)
+        reply = (
+            f"Confirmed {draft.short_code} — {len(receipt_ids)} receipt(s) saved:\n"
+            + "\n".join(summary_lines[:8])
+            + "\n\nView full history in Stockbridge -> Shop -> WhatsApp History."
         )
-
-    receipt_ids: list[str] = []
-    summary_lines: list[str] = []
-    try:
-        for idx, (row, item_in) in enumerate(zip(rows, intake_items, strict=True)):
-            before_qty = await _current_lot_qty(session, distributor_id, shop_id, item_in.item_id, item_in.batch_code)
-            row_key = uuid.uuid5(draft.id, f"row-{idx}")
-            digest = body_hash(item_in.model_dump_json())
-            out, _events = await receive_row(p, shop, route, item_in, row_key, digest)
-            after_qty = before_qty + item_in.qty
-            row["receipt_id"] = str(out.receipt_id)
-            row["lot_id"] = str(out.lot_id)
-            row["before_qty"] = before_qty
-            row["after_qty"] = after_qty
-            receipt_ids.append(str(out.receipt_id))
-            summary_lines.append(f"{idx + 1}. {row.get('label', item_in.item_id)}: +{item_in.qty} (now {after_qty})")
-    except ApiError as exc:
-        await session.rollback()
-        bind_tenant(session, distributor_id)
-        err_draft = (await session.exec(select(WhatsappActivity).where(
-            WhatsappActivity.distributor_id == distributor_id, WhatsappActivity.id == draft.id,
-        ))).first()
-        if err_draft is not None:
-            err_draft.status = "failed"
-            err_draft.error_code = exc.code
-            err_draft.updated_at = utcnow()
-            session.add(err_draft)
-            await session.commit()
         return WhatsappActionOut(
-            action="rejected",
+            action="confirm",
             short_code=draft.short_code,
-            status="failed",
-            reply_text=f"Could not confirm {draft.short_code}: {exc.title}",
+            status="confirmed",
+            receipt_ids=receipt_ids,
+            reply_text=reply[:1500],
         )
-
-    draft.rows_json = rows
-    draft.missing_fields = []
-    draft.receipt_ids = receipt_ids
-    draft.status = "confirmed"
-    draft.error_code = None
-    draft.updated_at = now
-    session.add(draft)
-    audit(session, distributor_id, user.id, "whatsapp.stock_confirmed", "shop", shop_id)
-    await session.commit()
-    reply = (
-        f"Confirmed {draft.short_code} — {len(receipt_ids)} receipt(s) saved:\n"
-        + "\n".join(summary_lines[:8])
-        + "\n\nView full history in Stockbridge -> Shop -> WhatsApp History."
-    )
-    return WhatsappActionOut(
-        action="confirm",
-        short_code=draft.short_code,
-        status="confirmed",
-        receipt_ids=receipt_ids,
-        reply_text=reply[:1500],
-    )
 
 
 async def _history_reply(session: AsyncSession, distributor_id: uuid.UUID, shop_id: uuid.UUID) -> WhatsappActionOut:
@@ -669,9 +718,24 @@ async def _history_reply(session: AsyncSession, distributor_id: uuid.UUID, shop_
     return WhatsappActionOut(action="history", reply_text="\n".join(lines)[:1500])
 
 
+def _require_code_reply(draft: WhatsappActivity | None) -> WhatsappActionOut:
+    if draft is not None:
+        return WhatsappActionOut(
+            action="rejected",
+            short_code=draft.short_code,
+            status=draft.status,
+            reply_text=f"To save stock, reply with the draft code: CONFIRM {draft.short_code}",
+        )
+    return WhatsappActionOut(
+        action="rejected",
+        reply_text="To save stock, include the draft code: CONFIRM WAXXXXXX. Reply HISTORY to see recent drafts.",
+    )
+
+
 @router.post("/inbound/whatsapp/action", response_model=WhatsappActionOut,
              operation_id="inbound_whatsapp_action", responses=responses(401, 404, 422, 503))
 async def inbound_whatsapp_action(
+    request: Request,
     body: WhatsappActionIn,
     authorization: str | None = Header(default=None),
     session: AsyncSession = Depends(get_session),
@@ -693,7 +757,9 @@ async def inbound_whatsapp_action(
     distributor_id, shop_id, user = target
     bind_tenant(session, distributor_id)
 
-    # Strict DB-backed idempotency on repeated message deliveries.
+    # Strict idempotency on repeated message deliveries (DB-backed for drafts + bounded cache for actions).
+    if (shop_id, body.message_id) in _SEEN_MESSAGES:
+        return WhatsappActionOut(duplicate=True, action="ignored", reply_text="")
     dup = (await session.exec(select(WhatsappActivity).where(
         WhatsappActivity.shop_id == shop_id,
         WhatsappActivity.message_id == body.message_id,
@@ -713,7 +779,9 @@ async def inbound_whatsapp_action(
 
     # 1. HISTORY / LOG
     if _HISTORY_RE.fullmatch(text):
-        return await _history_reply(session, distributor_id, shop_id)
+        out = await _history_reply(session, distributor_id, shop_id)
+        _remember_message(shop_id, body.message_id)
+        return out
 
     # 2. CANCEL
     m_cancel = _CANCEL_RE.fullmatch(text)
@@ -723,6 +791,15 @@ async def inbound_whatsapp_action(
             return WhatsappActionOut(
                 action="rejected",
                 reply_text="No matching pending draft found. Reply HISTORY to see recent drafts or include the code: CANCEL WAXXXXXX.",
+            )
+        if draft.status == "cancelled":
+            _remember_message(shop_id, body.message_id)
+            return WhatsappActionOut(
+                duplicate=True,
+                action="cancel",
+                short_code=draft.short_code,
+                status="cancelled",
+                reply_text=f"Draft {draft.short_code} was already cancelled. No stock was added.",
             )
         if draft.status == "confirmed":
             return WhatsappActionOut(
@@ -736,6 +813,7 @@ async def inbound_whatsapp_action(
         session.add(draft)
         audit(session, distributor_id, user.id, "whatsapp.draft_cancelled", "shop", shop_id)
         await session.commit()
+        _remember_message(shop_id, body.message_id)
         return WhatsappActionOut(
             action="cancel",
             short_code=draft.short_code,
@@ -814,6 +892,7 @@ async def inbound_whatsapp_action(
         draft.updated_at = now
         session.add(draft)
         await session.commit()
+        _remember_message(shop_id, body.message_id)
         return WhatsappActionOut(
             action="edit",
             short_code=draft.short_code,
@@ -821,11 +900,20 @@ async def inbound_whatsapp_action(
             reply_text=_format_draft_reply(draft, header_note=f"Updated draft {draft.short_code}:"),
         )
 
-    # 4. CONFIRM
+    # 4. CONFIRM — explicit draft code is mandatory so casual "ok"/"yes" never writes stock.
     m_confirm = _CONFIRM_RE.fullmatch(text)
     if m_confirm:
-        draft = await _find_draft(session, distributor_id, shop_id, m_confirm.group(1))
-        return await _confirm_draft(session, distributor_id, shop_id, user, draft, now)
+        code = m_confirm.group(1)
+        if not code:
+            pending = await _find_draft(session, distributor_id, shop_id, None)
+            _remember_message(shop_id, body.message_id)
+            return _require_code_reply(pending)
+        draft = await _find_draft(session, distributor_id, shop_id, code)
+        out = await _confirm_draft(
+            request, session, distributor_id, shop_id, user, draft.id if draft is not None else None, now,
+        )
+        _remember_message(shop_id, body.message_id)
+        return out
 
     # 5. Explicit ADD prefix -> deterministic parser first
     if _ADD_PREFIX_RE.match(text):
@@ -853,6 +941,7 @@ async def inbound_whatsapp_action(
             session.add(activity)
             audit(session, distributor_id, user.id, "whatsapp.draft_created", "shop", shop_id)
             await session.commit()
+            _remember_message(shop_id, body.message_id)
             return WhatsappActionOut(
                 action="draft",
                 short_code=short_code,
@@ -860,69 +949,103 @@ async def inbound_whatsapp_action(
                 reply_text=_format_draft_reply(activity),
             )
 
-    # 6. Smart context-aware AI router for natural English/Hinglish messages
+    # 6. Smart context-aware AI router for natural English/Hinglish messages.
+    # Commit the read transaction before calling the external provider so no pooled connection sits idle.
     pending_draft = await _find_draft(session, distributor_id, shop_id, None)
+    pending_id = pending_draft.id if pending_draft is not None else None
+    if session.in_transaction():
+        await session.commit()
     intent_obj = await asyncio.to_thread(classify_natural_intent, text, pending_draft)
     intent = str((intent_obj or {}).get("intent") or "").lower()
 
+    bind_tenant(session, distributor_id)
     if intent == "history":
-        return await _history_reply(session, distributor_id, shop_id)
+        out = await _history_reply(session, distributor_id, shop_id)
+        _remember_message(shop_id, body.message_id)
+        return out
 
     if intent == "confirm":
-        return await _confirm_draft(session, distributor_id, shop_id, user, pending_draft, now)
+        fresh = (await session.exec(select(WhatsappActivity).where(
+            WhatsappActivity.distributor_id == distributor_id,
+            WhatsappActivity.shop_id == shop_id,
+            WhatsappActivity.id == pending_id,
+        ))).first() if pending_id is not None else None
+        _remember_message(shop_id, body.message_id)
+        return _require_code_reply(fresh)
 
     if intent == "cancel":
-        if pending_draft is None:
+        fresh = (await session.exec(select(WhatsappActivity).where(
+            WhatsappActivity.distributor_id == distributor_id,
+            WhatsappActivity.shop_id == shop_id,
+            WhatsappActivity.id == pending_id,
+        ))).first() if pending_id is not None else None
+        if fresh is None:
             return WhatsappActionOut(action="rejected", reply_text="No pending draft to cancel.")
-        pending_draft.status = "cancelled"
-        pending_draft.updated_at = now
-        session.add(pending_draft)
+        if fresh.status in ("confirmed", "cancelled"):
+            return WhatsappActionOut(
+                duplicate=fresh.status == "cancelled",
+                action="rejected" if fresh.status == "confirmed" else "cancel",
+                short_code=fresh.short_code,
+                status=fresh.status,
+                reply_text=f"Draft {fresh.short_code} is already {fresh.status}.",
+            )
+        fresh.status = "cancelled"
+        fresh.updated_at = now
+        session.add(fresh)
         audit(session, distributor_id, user.id, "whatsapp.draft_cancelled", "shop", shop_id)
         await session.commit()
+        _remember_message(shop_id, body.message_id)
         return WhatsappActionOut(
             action="cancel",
-            short_code=pending_draft.short_code,
+            short_code=fresh.short_code,
             status="cancelled",
-            reply_text=f"Cancelled draft {pending_draft.short_code}. No stock was added.",
+            reply_text=f"Cancelled draft {fresh.short_code}. No stock was added.",
         )
 
-    if intent == "edit" and pending_draft is not None and isinstance(intent_obj.get("updates"), dict):
-        rows = [dict(r) for r in (pending_draft.rows_json or [])]
-        row_num = intent_obj.get("row")
-        idx = (row_num - 1) if isinstance(row_num, int) else 0
-        if 0 <= idx < len(rows):
-            row = rows[idx]
-            upd = intent_obj["updates"]
-            if isinstance(upd.get("qty"), int) and 0 < upd["qty"] <= 100_000:
-                row["qty"] = upd["qty"]
-            if isinstance(upd.get("mrp_rs"), (int, float)) and upd["mrp_rs"] >= 0:
-                paise = _parse_rupees_paise(str(upd["mrp_rs"]))
-                if paise is not None:
-                    row["mrp_paise"] = paise
-            if isinstance(upd.get("cost_rs"), (int, float)) and upd["cost_rs"] >= 0:
-                paise = _parse_rupees_paise(str(upd["cost_rs"]))
-                if paise is not None:
-                    row["purchase_cost_paise"] = paise
-            if isinstance(upd.get("batch"), str) and upd["batch"].strip():
-                row["batch_code"] = upd["batch"].strip()[:40]
-            if isinstance(upd.get("exp"), str) and upd["exp"].strip():
-                parsed_exp = _parse_expiry_date(upd["exp"])
-                if parsed_exp is not None:
-                    row["expiry_on"] = parsed_exp.isoformat()
-                    row["expiry_hint"] = None
-            missing = _collect_missing(rows)
-            pending_draft.rows_json = rows
-            pending_draft.missing_fields = missing
-            pending_draft.status = "awaiting_info" if missing else "edited"
-            pending_draft.updated_at = now
-            session.add(pending_draft)
-            await session.commit()
-            return WhatsappActionOut(
-                action="edit",
-                short_code=pending_draft.short_code,
-                status=pending_draft.status,
-                reply_text=_format_draft_reply(pending_draft, header_note=f"Updated draft {pending_draft.short_code}:"),
-            )
+    if intent == "edit" and pending_id is not None and isinstance(intent_obj.get("updates"), dict):
+        fresh = (await session.exec(select(WhatsappActivity).where(
+            WhatsappActivity.distributor_id == distributor_id,
+            WhatsappActivity.shop_id == shop_id,
+            WhatsappActivity.id == pending_id,
+        ))).first()
+        if fresh is not None and fresh.status not in ("confirmed", "cancelled"):
+            rows = [dict(r) for r in (fresh.rows_json or [])]
+            row_num = intent_obj.get("row")
+            idx = (row_num - 1) if _is_int(row_num) else 0
+            if 0 <= idx < len(rows):
+                row = rows[idx]
+                upd = intent_obj["updates"]
+                if _is_int(upd.get("qty")) and 0 < upd["qty"] <= 100_000:
+                    row["qty"] = upd["qty"]
+                if _is_num(upd.get("mrp_rs")) and upd["mrp_rs"] >= 0:
+                    paise = _parse_rupees_paise(str(upd["mrp_rs"]))
+                    if paise is not None:
+                        row["mrp_paise"] = paise
+                if _is_num(upd.get("cost_rs")) and upd["cost_rs"] >= 0:
+                    paise = _parse_rupees_paise(str(upd["cost_rs"]))
+                    if paise is not None:
+                        row["purchase_cost_paise"] = paise
+                if isinstance(upd.get("batch"), str) and upd["batch"].strip():
+                    row["batch_code"] = upd["batch"].strip()[:40]
+                if isinstance(upd.get("exp"), str) and upd["exp"].strip():
+                    parsed_exp = _parse_expiry_date(upd["exp"])
+                    if parsed_exp is not None:
+                        row["expiry_on"] = parsed_exp.isoformat()
+                        row["expiry_hint"] = None
+                missing = _collect_missing(rows)
+                fresh.rows_json = rows
+                fresh.missing_fields = missing
+                fresh.status = "awaiting_info" if missing else "edited"
+                fresh.updated_at = now
+                session.add(fresh)
+                await session.commit()
+                _remember_message(shop_id, body.message_id)
+                return WhatsappActionOut(
+                    action="edit",
+                    short_code=fresh.short_code,
+                    status=fresh.status,
+                    reply_text=_format_draft_reply(fresh, header_note=f"Updated draft {fresh.short_code}:"),
+                )
 
     if intent == "add" and isinstance(intent_obj.get("items"), list):
         catalogue = await load_catalogue(session, distributor_id)
@@ -947,6 +1070,7 @@ async def inbound_whatsapp_action(
             session.add(activity)
             audit(session, distributor_id, user.id, "whatsapp.draft_created", "shop", shop_id)
             await session.commit()
+            _remember_message(shop_id, body.message_id)
             return WhatsappActionOut(
                 action="draft",
                 short_code=short_code,
@@ -960,11 +1084,7 @@ async def inbound_whatsapp_action(
         candidates, _ = _match_pack(tokens(query), catalogue)
         if not candidates:
             return WhatsappActionOut(action="help", reply_text="Please include a product name, for example: stock Maggi.")
-        lot_rows = (await session.exec(select(Batch.item_id, Lot.qty).join(
-            Batch, (Batch.id == Lot.batch_id) & (Batch.distributor_id == Lot.distributor_id),
-        ).where(Lot.distributor_id == distributor_id, Lot.shop_id == shop_id,
-                Batch.item_id.in_(candidates)))).all()
-        totals = {item: sum(qty for item_id, qty in lot_rows if item_id == item) for item in candidates}
+        totals = await sellable_stock_by_item(session, distributor_id, shop_id, candidates)
         return WhatsappActionOut(
             action="help",
             reply_text="Your shop stock:\n" + "\n".join(
@@ -975,36 +1095,40 @@ async def inbound_whatsapp_action(
     if intent == "help" and isinstance(intent_obj.get("reply"), str) and intent_obj["reply"].strip():
         return WhatsappActionOut(action="help", reply_text=intent_obj["reply"].strip()[:1500])
 
-    # Fallback: try deterministic voice parser, else conversational help
-    catalogue = await load_catalogue(session, distributor_id)
-    parsed = parse_stock_voice(text, catalogue)
-    if parsed:
-        rows = [_voice_row_to_dict(vr, catalogue) for vr in parsed]
-        missing = _collect_missing(rows)
-        short_code = _short_code(body.message_id)
-        activity = WhatsappActivity(
-            distributor_id=distributor_id,
-            shop_id=shop_id,
-            short_code=short_code,
-            message_id=body.message_id,
-            source="text",
-            status="awaiting_info" if missing else "draft",
-            summary=f"Text intake: {len(rows)} item(s)"[:240],
-            rows_json=rows,
-            missing_fields=missing,
-            receipt_ids=[],
-            created_at=now,
-            updated_at=now,
-        )
-        session.add(activity)
-        audit(session, distributor_id, user.id, "whatsapp.draft_created", "shop", shop_id)
+    # Fallback: try deterministic voice parser only when the text carries stock-entry cues; else help.
+    if _looks_like_stock_entry(text):
+        catalogue = await load_catalogue(session, distributor_id)
+        parsed = parse_stock_voice(text, catalogue)
+        if parsed:
+            rows = [_voice_row_to_dict(vr, catalogue) for vr in parsed]
+            missing = _collect_missing(rows)
+            short_code = _short_code(body.message_id)
+            activity = WhatsappActivity(
+                distributor_id=distributor_id,
+                shop_id=shop_id,
+                short_code=short_code,
+                message_id=body.message_id,
+                source="text",
+                status="awaiting_info" if missing else "draft",
+                summary=f"Text intake: {len(rows)} item(s)"[:240],
+                rows_json=rows,
+                missing_fields=missing,
+                receipt_ids=[],
+                created_at=now,
+                updated_at=now,
+            )
+            session.add(activity)
+            audit(session, distributor_id, user.id, "whatsapp.draft_created", "shop", shop_id)
+            await session.commit()
+            _remember_message(shop_id, body.message_id)
+            return WhatsappActionOut(
+                action="draft",
+                short_code=short_code,
+                status=activity.status,
+                reply_text=_format_draft_reply(activity),
+            )
+    if session.in_transaction():
         await session.commit()
-        return WhatsappActionOut(
-            action="draft",
-            short_code=short_code,
-            status=activity.status,
-            reply_text=_format_draft_reply(activity),
-        )
     fallback_reply = await asyncio.to_thread(ask_help, text)
     return WhatsappActionOut(action="help", reply_text=fallback_reply or HELP)
 

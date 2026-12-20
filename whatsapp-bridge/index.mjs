@@ -65,7 +65,7 @@ async function connect() {
       setTimeout(() => connect().catch((e) => console.error("reconnect failed:", e.message)), 3000);
     }
   });
-  if (INBOUND_ENABLED && BACKEND_API_URL) {
+  if ((INBOUND_ENABLED || HELP_ENABLED || WRITE_ENABLED) && BACKEND_API_URL) {
     sock.ev.on("messages.upsert", async ({ messages, type }) => {
       if (type !== "notify" || state !== "linked") return;
       for (const msg of messages ?? []) {
@@ -99,7 +99,7 @@ async function connect() {
             }
           }
         }
-        if (!decision.ok) continue;
+        if (!INBOUND_ENABLED || !decision.ok) continue;
         if (!seenInbound.add(decision.id)) continue;
         try {
           const buf = await downloadMediaMessage(msg, "buffer", {}, { logger: quiet, reuploadRequest: sock.updateMediaMessage });
