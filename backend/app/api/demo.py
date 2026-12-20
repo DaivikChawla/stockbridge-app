@@ -82,7 +82,7 @@ async def reset_demo(request: Request, today: date | None = None, idempotency_ke
                 await check_demo_target(p.session)  # before anything is deleted
             except SeedRefused as e:
                 raise ApiError(409, "not_a_demo_database", str(e)) from None
-            counts = await load_demo(p.session, day)
+            counts = await load_demo(p.session, day, with_books=True)
             events = []
             for route in routes:
                 events += append_events(p.session, p, route, [await reset_event(p.session, route)])

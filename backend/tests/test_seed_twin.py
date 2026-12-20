@@ -1,6 +1,6 @@
 """The demo seed, and the twin loaded from the database matching the prototype's story."""
 import pytest
-from sqlmodel import func, select
+from sqlmodel import col, func, select
 
 from agent.agent import RouteAgent
 from app.models.tables import CatalogueItem, Consent, Lot, Shop
@@ -153,3 +153,27 @@ async def test_sri_sai_stocks_every_live_item_without_changing_the_story(seeded,
         if it["item_id"] in new:
             assert all(ln["days_to_expiry"] > 90 for ln in it["lots"])
             assert it["fate"] not in ("will_expire", "claim")
+
+
+async def test_demo_reset_opens_sri_sais_khata(db):
+    """p112: the demo reset (with_books) gives Sri Sai a lived-in khata; nothing else in the seed changes."""
+    from app.api.shopbooks import khata_book
+    from app.db import sessionmaker
+    from app.models.tables import KhataEntry
+    from app.seed.load import DEMO_KHATA, load_demo
+    from tests.conftest import DEMO_TODAY
+
+    async with sessionmaker()() as s:
+        plain = await load_demo(s, DEMO_TODAY)
+        counts = await load_demo(s, DEMO_TODAY, with_books=True)
+        await s.commit()
+    assert counts == {**plain, "khata_entries": len(DEMO_KHATA)}
+    async with sessionmaker()() as s:
+        rows = (await s.exec(select(KhataEntry).order_by(col(KhataEntry.noted_at).desc()))).all()
+    assert {r.shop_id for r in rows} == {SHARMA} and all(r.sale_id is None for r in rows)
+    book = khata_book(list(rows))
+    assert {b.customer_label: b.balance_paise for b in book.balances} == {
+        "Fathima": 25000, "Lakshmi akka": 18500, "Raju, auto stand": 18000, "Venkatesh sir": 9000,
+        "Manju, tea stall": 0}
+    assert book.total_due_paise == 70500
+    assert all(not any(ch.isdigit() for ch in r.customer_label) for r in rows)  # never a phone number
