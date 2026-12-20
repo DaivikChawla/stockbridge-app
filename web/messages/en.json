@@ -317,6 +317,7 @@
     "resetConfirm": "Start again",
     "resetBusy": "Starting again...",
     "resetFailed": "The demo could not start again. Try once more.",
+    "resetWait": "The demo was reset a moment ago. Wait a few seconds and try again.",
     "resetOff": "Starting again is switched off on this server."
   },
   "lots": {
