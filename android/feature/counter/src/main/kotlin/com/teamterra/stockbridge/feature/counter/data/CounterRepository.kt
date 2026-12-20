@@ -972,7 +972,7 @@ class CounterRepository(
             }
         }
         val current = mutable.value
-        val utteranceIds = current.words.takeLast(100).map { it.utteranceId }
+        val utteranceIds = current.words.map { it.utteranceId }.distinct().takeLast(100)
         val lineIds = current.claimed + current.counter?.lines.orEmpty().map { it.id }
         synchronized(clearedUtterances) {
             clearedUtterances.addAll(utteranceIds)
@@ -994,8 +994,16 @@ class CounterRepository(
                     first
                 }
                 if (shopId != shop || loginNow != login) return@withLock
-                if (result is ApiResult.Ok) {
-                    dispatch(CounterEvent.CounterLoaded(result.value))
+                when (result) {
+                    is ApiResult.Ok -> {
+                        dispatch(CounterEvent.CounterLoaded(result.value))
+                        dispatch(CounterEvent.Problem(null))
+                    }
+
+                    is ApiResult.Failure -> {
+                        refreshCounter(shop)
+                        problem(result.error)
+                    }
                 }
             }
         }
