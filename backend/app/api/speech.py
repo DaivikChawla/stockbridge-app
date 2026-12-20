@@ -71,10 +71,10 @@ async def _check(token: str, shop_id: uuid.UUID) -> tuple[uuid.UUID, uuid.UUID, 
 
 async def _split(audio: bytes, api_key: str, locale: str) -> list[str] | None:
     """p108: speaker texts from Sarvam's Batch API, or None (keep one utterance). Never raises."""
-    from speech.sarvam_batch import split_speakers
-
-    splitter = batch_splitter or split_speakers
     try:
+        from speech.sarvam_batch import split_speakers
+
+        splitter = batch_splitter or split_speakers
         return await splitter(audio, api_key=api_key, language="en-IN" if locale == "en" else "hi-IN")
     except Exception:  # noqa: BLE001  fail-safe: the bill stays as one
         return None
@@ -179,7 +179,9 @@ async def ws_speech(ws: WebSocket, shop_id: uuid.UUID) -> None:
                     async for t in stream:  # type: ignore[union-attr]
                         if not t.final:
                             await send({"type": "transcript.partial", "text": t.text})
-                        elif t.text.strip():
+                        elif not t.text.strip():
+                            heard.clear()  # p108: a blank final ends an utterance too
+                        else:
                             stt_ms = int((time.perf_counter() - last_audio[0]) * 1000) if last_audio[0] else None
                             base = f"sv-{uuid.uuid4().hex[:20]}"
                             # p71: two voices in one final: one utterance each (the shop owner's voice is a turn too)
