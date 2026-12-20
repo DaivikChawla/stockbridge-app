@@ -19,6 +19,8 @@ from typing import Any, Literal, Protocol
 from app.realtime.events import freeze
 
 QUEUE_MAX = 1000
+STREAMS_PER_USER = 10  # p88: generous: a dashboard with a few tabs plus a phone reconnecting
+STREAMS_TOTAL = 200
 
 
 class Subscription:
@@ -86,7 +88,8 @@ class LocalBroker:
     def __init__(self) -> None:
         self._by_channel: dict[str, set[Subscription]] = defaultdict(set)
         self._taps: set[Subscription] = set()
-        self._all: set[Subscription] = set()
+        # Insertion-ordered (oldest first), so the stream caps end the oldest stream, never refuse a new one.
+        self._all: dict[Subscription, None] = {}
 
     async def publish(self, events: Iterable[Any]) -> None:
         for ev in events:
@@ -111,12 +114,25 @@ class LocalBroker:
         else:
             for ch in sub.channels:
                 self._by_channel[ch].add(sub)
-        self._all.add(sub)
+        self._all[sub] = None
+        if sub.channels is not None:
+            self._cap(sub)
         return sub
+
+    def _cap(self, new: Subscription) -> None:
+        """p88: at most STREAMS_PER_USER live streams per user and STREAMS_TOTAL in all. A new stream always opens;
+        the oldest one over the cap ends (its client was most likely gone already) and would reconnect if not."""
+        live = [s for s in self._all if s.channels is not None and s is not new and not s.closed.is_set()]
+        mine = [s for s in live if new.user_id is not None and s.user_id == new.user_id]
+        for old in mine[:max(0, len(mine) + 1 - STREAMS_PER_USER)]:
+            old.end("overflow")
+            live.remove(old)
+        for old in live[:max(0, len(live) + 1 - STREAMS_TOTAL)]:
+            old.end("overflow")
 
     def unsubscribe(self, sub: Subscription) -> None:
         self._taps.discard(sub)
-        self._all.discard(sub)
+        self._all.pop(sub, None)
         for ch in sub.channels or ():
             subs = self._by_channel.get(ch)
             if subs is not None:

@@ -172,6 +172,11 @@ def _sale_history(today: date, window: int, rates: list[tuple[str, str, float]],
     return sales, lines
 
 
+def seeded_user_ids() -> frozenset[uuid.UUID]:
+    """The demo route's own accounts: the office staff and every shop owner the seed makes."""
+    return frozenset(sid("user", key) for key in [k for k, *_ in STAFF] + SHOP_ORDER)
+
+
 async def clear_demo(session: AsyncSession) -> None:
     """Delete the demo distributor's rows, children first. Distributor and route rows stay (updated in place)."""
     for table in reversed(SQLModel.metadata.sorted_tables):

@@ -19,6 +19,7 @@ import logging
 import re
 import uuid
 from collections import deque
+from functools import partial
 
 from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel, Field
@@ -30,6 +31,7 @@ from app.capture_flow import load_catalogue
 from app.config import get_settings
 from app.db import bind_tenant, get_session
 from app.errors import ApiError, not_found, responses, unauthorized
+from app.limits import VISION_GATE
 from app.models.tables import AuditEvent, Distributor, Shop
 from capture.bill_photo import (
     BillPhotoDraft,
@@ -214,7 +216,9 @@ async def inbound_whatsapp_bill(
                        "Send a PNG, JPEG, or WebP photo under 5 MB.")
     image_bytes, mime = decoded
     cat = await load_catalogue(session, distributor_id)
-    draft = await asyncio.to_thread(extract_invoice_with_vision, image_bytes, mime, cat, timeout=20.0)
+    await session.commit()  # p88: no database connection held while the photo is read
+    draft = await VISION_GATE.run(
+        partial(asyncio.to_thread, extract_invoice_with_vision, image_bytes, mime, cat, timeout=20.0))
     del image_bytes  # drop raw bytes immediately after in-memory extraction
 
     if draft is None:

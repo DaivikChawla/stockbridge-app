@@ -16,6 +16,18 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 06:30 IST · p88 Safe server hardening before the jury round · Claude Code (thread)
+
+**Branch / PR:** `p88-safe-hardening`.
+
+**Done:** server-only guards, all generous enough for a live demo: request body limit (1 MB, 8 MB for photos and files; 413), bill-photo reading and what-if at most two at once with the database connection given back first (503 `busy` after an 8 s wait), per-user limits on bill-photo images (20/min) and what-if (10/min), a 16 MP / 8000 px ceiling before OCR decodes an image, OTP maps capped at 10,000 phones, 30 code requests per address per 10 minutes, no WhatsApp code sent to a phone without an account (same answer), stream caps (10 per user, 200 in all; the oldest ends, a new one always opens). Off unless set: `DEMO_RESET_SECRET`, `DEMO_RESET_COOLDOWN_S`, `DEMO_LOCK_SEEDED_USERS`. The counter's heard and parse endpoints have no rate limit. The demo OTP fallback is unchanged. 749 backend tests pass, no slowdown.
+
+**Not done / next step (after Sunday):** legacy route switch-off, the demo-OTP change when WhatsApp OTP is on, the Dockerfile forwarded-allow-ips change, and dashboard security headers / CSP.
+
+**Blockers / questions for Daivik:** whether to set the three switches on Azure (setting the reset secret turns the dashboard's Reset button off).
+
+---
+
 ## 2026-12-20 05:40 IST · p87 New stock gets no expiry prediction for its first week · Claude Code (thread)
 
 **Branch / PR:** `p87-new-item-fates`.

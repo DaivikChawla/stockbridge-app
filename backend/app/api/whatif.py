@@ -18,6 +18,7 @@ from sqlmodel import col, select
 from app.agent.service import active_memory, load_route_twin, simulated_moves
 from app.authz import ADMIN, Principal, get_route, principal
 from app.errors import ApiError, forbidden, responses
+from app.limits import WHATIF_GATE, WHATIF_PER_USER
 from app.models.base import utcnow
 from app.models.tables import CatalogueItem, Distributor, Move, Shop
 from twin.store import route_today
@@ -106,6 +107,7 @@ async def route_what_if(route_id: uuid.UUID, body: WhatIfIn, p: Principal = Depe
     """Dry run: units and ₹ at cost that would expire on the route without the agent and with it. Writes nothing."""
     if p.role != ADMIN:
         raise forbidden("Only the distributor admin runs what-if: it is built on shops' selling rates.")
+    WHATIF_PER_USER.hit(str(p.id))  # p88: 10 a minute per user
     route = await get_route(p, route_id)
     if body.closed_shop_id is not None:
         shop = await p.session.get(Shop, body.closed_shop_id)
@@ -115,8 +117,10 @@ async def route_what_if(route_id: uuid.UUID, body: WhatIfIn, p: Principal = Depe
     excluded, caps = memory_limits(await active_memory(p.session, [uuid.UUID(s) for s in twin.shops], utcnow()))
     sim = await simulated_reservations(p, [lt.id for lt in twin.lots if lt.reserved_qty > 0])
     # CP-SAT runs off the event loop, as the agent's own solve does, so sales and live updates never wait on it.
-    res = await asyncio.to_thread(what_if, twin, Scenario(body.demand_pct, body.delay_days,
-                                  str(body.closed_shop_id) if body.closed_shop_id else None), excluded, caps, sim)
+    # p88: at most two solves at once, and no database connection held while one runs.
+    await p.session.commit()
+    scenario = Scenario(body.demand_pct, body.delay_days, str(body.closed_shop_id) if body.closed_shop_id else None)
+    res = await WHATIF_GATE.run(lambda: asyncio.to_thread(what_if, twin, scenario, excluded, caps, sim))
     cost = dict((await p.session.exec(select(CatalogueItem.id, CatalogueItem.unit_cost_paise).where(
         CatalogueItem.distributor_id == p.distributor_id))).all())
     dist = await p.session.get(Distributor, p.distributor_id)

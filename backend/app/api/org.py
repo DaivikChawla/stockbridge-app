@@ -10,6 +10,7 @@ from sqlmodel import select
 
 from app.api.auth import user_out
 from app.authz import ADMIN, DRIVER, HELPER, OFFICE, OWNER, SHOP_ROLES, Principal, get_route, get_shop, principal
+from app.config import get_settings
 from app.errors import ApiError, forbidden, not_found, responses
 from app.models.base import utcnow
 from app.models.enums import ConsentKind, Role
@@ -27,6 +28,7 @@ from app.schemas import (
     UserDetail,
     UserUpdate,
 )
+from app.seed.load import seeded_user_ids
 from app.writes import (
     IdempotencyKey,
     IdempotentReplay,
@@ -292,6 +294,11 @@ async def update_user(request: Request, user_id: uuid.UUID, body: UserUpdate, id
     if user is None or user.distributor_id != p.distributor_id:
         raise not_found("user")
     data = body.model_dump(exclude_unset=True)
+    if (get_settings().demo_lock_seeded_users and user.id in seeded_user_ids()
+            and any(k in data for k in ("role", "disabled", "shop_ids", "route_ids"))):
+        # p88 (off unless set): the demo's own accounts keep their role, shops and access, so a stray edit on the
+        # dashboard can't lock a phone out mid-demo. Name and language stay editable.
+        raise ApiError(409, "seeded_user_locked", "This demo account is locked", "Its role and access can't change.")
     for k in ("name", "role", "locale", "disabled", "shop_ids", "route_ids"):
         if k in data and data[k] is None:
             raise ApiError(422, "validation_error", "Check the request", f"{k} can't be null")
