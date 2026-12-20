@@ -193,6 +193,90 @@ async def _add_heard(conn: HTTPConnection, p: Principal, shop: Shop, text: str, 
     return out
 
 
+async def replace_heard(conn: HTTPConnection, p: Principal, shop: Shop, base_utterance_id: str,
+                        parts: list[tuple[str, str]], stt_ms: int | None = None) -> HeardOut | None:
+    """p110: atomically replace one unbilled utterance with speaker-split utterances under the route lock.
+    Returns None (leaving everything untouched) if any base line is already on a bill, cleared, or missing."""
+    t0 = time.perf_counter()
+    received = utcnow()
+    await cf.require_consent(p.session, shop.id, "microphone")
+    cat = await cf.load_catalogue(p.session, p.distributor_id)
+    await p.session.commit()  # hold no pooled connection while parsing
+    parsed_parts: list[tuple[str, cf.Parsed]] = []
+    for uid, text in parts:
+        if text.strip():
+            parsed_parts.append((uid, await cf.parse_text(text, cat)))
+    if not any(pr.lines for _, pr in parsed_parts):
+        return None
+
+    async def mutate(route: Route) -> tuple[HeardOut | None, list[EventDraft]]:
+        s = p.session
+        await s.refresh(shop)
+        if shop.route_id != route.id:
+            raise ApiError(409, "route_changed", "The shop moved to another route; try again")
+        cleared = (await s.exec(select(CounterSession.id).where(
+            CounterSession.shop_id == shop.id, CounterSession.status == "cleared",
+            or_(CounterSession.closed_at >= received,
+                base_utterance_id == any_(CounterSession.cleared_utterance_ids))))).first()
+        if cleared is not None:
+            return None, []
+        base_rows = list((await s.exec(
+            select(CounterLine)
+            .where(CounterLine.shop_id == shop.id, CounterLine.utterance_id == base_utterance_id)
+            .with_for_update()
+        )).all())
+        if not base_rows or any(r.sale_id is not None for r in base_rows):
+            return None, []
+        heard_at = min(r.heard_at for r in base_rows)
+        session_id = base_rows[0].session_id
+        for row in base_rows:
+            await s.delete(row)
+        events: list[EventDraft] = [counter_changed(shop)]
+        new: list[CounterLine] = []
+        fallback_label: str | None = None
+        parse_ms = 0
+        parser_label = "rules"
+        for part_idx, (uid, pr) in enumerate(parsed_parts):
+            parse_ms += pr.parse_ms
+            if pr.fallback:
+                fallback_label = pr.fallback
+                events.append(cf.step_event(route, shop.id, "parse", "llm", "rules", "llm_unavailable"))
+            if pr.parser != "rules":
+                parser_label = pr.parser
+            seen = (await s.exec(select(CounterLine.id).where(CounterLine.shop_id == shop.id,
+                                                              CounterLine.utterance_id == uid))).first()
+            if seen is None and pr.lines:
+                part_at = heard_at + timedelta(microseconds=part_idx)
+                rows = [CounterLine(distributor_id=p.distributor_id, shop_id=shop.id, session_id=session_id,
+                                    utterance_id=uid, position=i, qty=ln.qty, candidates=ln.candidates,
+                                    heard=ln.heard or None, parser=ln.source, heard_at=part_at)
+                        for i, ln in enumerate(pr.lines)]
+                for row in rows:
+                    s.add(row)
+                new.extend(rows)
+        await s.flush()
+        now = utcnow()
+        events += await cf.close_expired(p, shop, route, cat, now)
+        more, sale = await cf.retry_waiting_payments(p, shop, route, cat, now,
+                                                     {r.id for r in new} if new else None)
+        events += more
+        timings = {"parse_ms": parse_ms, "save_ms": _ms(t0) - parse_ms}
+        if stt_ms is not None:
+            timings = {"stt_final_ms": stt_ms, **timings}
+        out = HeardOut(counter=await counter_out(p, shop), parser=parser_label, fallback=fallback_label,
+                       sale=await sale_out(p, sale) if sale is not None else None, timings_ms=timings)
+        return out, events
+
+    async def mic_now() -> None:
+        await cf.require_consent(p.session, shop.id, "microphone")
+
+    out = await route_write(conn, p, shop.route_id, mutate, None, guard=mic_now)  # type: ignore[arg-type]
+    if out is not None:
+        out.timings_ms["total_ms"] = _ms(t0)
+        cf.log_latency("heard_split_replace", shop.id, out.timings_ms)
+    return out
+
+
 @router.post("/counter/{shop_id}/heard", response_model=HeardOut, operation_id="add_heard",
              responses=responses(401, 403, 404, 409, 422))
 async def post_heard(request: Request, shop_id: uuid.UUID, body: HeardIn, idempotency_key: IdempotencyKey = None,

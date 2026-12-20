@@ -16,6 +16,16 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 15:10 IST · p110 Non-blocking Sarvam batch speaker split · Amogh's Antigravity
+**Branch / PR:** `p110-nonblocking-sarvam-split`
+**Done:** Made `#193`'s `SARVAM_BATCH_SPLIT_ENABLED` two-voice split non-blocking in `backend/app/api/speech.py` and `backend/app/api/counter.py`: Sarvam finals now call `on_final` immediately (zero latency added to single-voice sentences), while 2 s+ utterances run `_split()` in a tracked background task (cancelled on socket close, 10 s cap, audio dropped in `finally`). When 2+ speaker texts return, `replace_heard()` atomically deletes the `base` `CounterLine` rows under the route lock **only if all have `sale_id IS NULL`** and inserts `{base}-s0`/`{base}-s1` lines, emitting `counter.changed` and sending `items.parsed` on the socket. Verified no Shop APK change is needed (`SarvamSpeechEngine` applies `items.parsed` directly via `CounterEvent.HeardApplied` and `CounterRepository` also refreshes on `EventType.COUNTER_CHANGED`). Added 3 new tests in `backend/tests/test_counter.py`.
+**Not done / next step:** Wait for CI green and Daivik's merge decision (do not merge before Daivik says yes).
+**Decisions:** None (keeps `SARVAM_BATCH_SPLIT_ENABLED` off by default and audio in-memory only).
+**Gates:** backend ruff + non-DB tests ✓ · full DB tests run in GitHub Actions CI.
+**Blockers / questions for Daivik:** None.
+
+---
+
 ## 2026-12-20 07:13 IST · p117 Guard AudioRecord release in Sarvam mic source · Daivik's Antigravity
 
 **Branch / PR:** `p117-mic-release-guard`.
