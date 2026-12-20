@@ -65,16 +65,20 @@ class MicAudioSource(private val context: Context) : AudioSource {
             )
         val buffer = ShortArray(FRAME)
         try {
+            if (record.state != AudioRecord.STATE_INITIALIZED) return@flow
             // The last check, inside the source itself: nothing suspends between it and the recorder starting.
             if (!beforeStart()) return@flow
             record.startRecording()
+            if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) return@flow
             while (currentCoroutineContext().isActive) {
                 val n = record.read(buffer, 0, FRAME)
                 if (n <= 0) break
                 emit(buffer.copyOf(n))
             }
         } finally {
-            record.stop()
+            if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                runCatching { record.stop() }
+            }
             record.release()
         }
     }.flowOn(Dispatchers.IO)
