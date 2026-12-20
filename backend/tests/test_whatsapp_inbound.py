@@ -90,3 +90,47 @@ def test_bill_reply_uses_net_cost_when_present(net_cost_paise, expected):
     )])
     text = W.format_bill_reply(draft, duplicate_invoice=False)
     assert f"Cost {expected} |" in text
+
+
+def test_whatsapp_everyone_requires_demo_recipient(monkeypatch):
+    from app.agent import service
+    from messaging import whatsapp
+
+    s = get_settings()
+    monkeypatch.setattr(whatsapp, "is_live", lambda: True)
+    monkeypatch.setattr(s, "whatsapp_ask_all", True)
+    monkeypatch.setattr(s, "whatsapp_demo_to", "")
+    assert service.whatsapp_everyone() is False
+    monkeypatch.setattr(s, "whatsapp_demo_to", "+919876543210")
+    assert service.whatsapp_everyone() is True
+
+
+@pytest.mark.asyncio
+async def test_inbound_bill_does_not_mark_seen_on_ocr_failure(monkeypatch):
+    s = get_settings()
+    monkeypatch.setattr(s, "whatsapp_inbound_enabled", True)
+    monkeypatch.setattr(s, "whatsapp_bridge_token", "t" * 24)
+
+    async def _target(_session, _phone):
+        return uuid.uuid4(), uuid.uuid4()
+
+    async def _cat(_session, _dist):
+        return object()
+
+    class _FakeSession:
+        async def commit(self):
+            return None
+
+    monkeypatch.setattr(W, "_resolve_target_shop", _target)
+    monkeypatch.setattr(W, "load_catalogue", _cat)
+    monkeypatch.setattr(W, "decode_image_base64", lambda _b64: (b"img", "image/jpeg"))
+    monkeypatch.setattr(W, "extract_invoice_with_vision", lambda *_a, **_kw: None)
+
+    body = W.InboundBillIn(
+        message_id="msg-retry-1",
+        sender_phone="+919876543210",
+        image_base64="a" * 32,
+    )
+    out = await W.inbound_whatsapp_bill(body, authorization=f"Bearer {'t' * 24}", session=_FakeSession())
+    assert out.ocr_status == "unavailable"
+    assert "msg-retry-1" not in W._seen_ids

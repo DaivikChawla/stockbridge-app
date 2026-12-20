@@ -32,6 +32,38 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 ---
 
+## 2026-12-20 06:16 IST · p108 Service WhatsApp stamp and inbound bill retry fixes · Daivik's Antigravity
+
+**Branch / PR:** `p108-service-otp-ocr-fixes` · tracked on #150.
+
+**Done:** Require `whatsapp_demo_to` in `whatsapp_everyone()` so `WHATSAPP_ASK_ALL` never targets unconfigured placeholder phones; stamp `request.whatsapp_at` only when `send_whatsapp()` succeeds without raising; and defer `_mark_seen()` in `inbound_whatsapp_bill()` until OCR succeeds so transient OCR failures remain retryable.
+
+**Not done / next step:** Follow up with `p109-p3-cleanup`.
+
+**Decisions:** None.
+
+**Gates:** Ruff and focused pytest run locally; backend CI runs full DB tests.
+
+**Blockers / questions for Daivik:** None.
+
+---
+
+## 2026-12-20 06:14 IST · p107 WhatsApp write, help and bridge safety fixes · Daivik's Antigravity
+
+**Branch / PR:** `p107-whatsapp-write-safety` · tracked on #150.
+
+**Done:** Require an explicit draft code (`CONFIRM WAXXXXXX`) on WhatsApp stock-save confirmations (uncoded regex and intent-router confirmations prompt for the code without writing). Confirm under the route lock and `FOR UPDATE` on both `Route` and `WhatsappActivity`, persist and publish `receive_row` events, check non-expired unreserved stock (`max(0, qty - reserved_qty)`) using `route.twin_today`, reject `bool` values as numbers, preserve `net_cost_paise=0` in `bill_draft_to_rows`, read WhatsApp/Groq flags from `Settings` as well as process env, commit read transactions before external HTTP calls, gate `parse_stock_voice` fallback behind stock-entry cues, add bounded `message_id` dedupe for action replies, and decouple bridge `HELP_ENABLED`/`WRITE_ENABLED` from `INBOUND_ENABLED`.
+
+**Not done / next step:** Follow up with `p108-service-otp-ocr-fixes` and `p109-p3-cleanup`.
+
+**Decisions:** None.
+
+**Gates:** Ruff passed; 10 passed / 3 DB skipped in focused pytest; 10/10 bridge node tests passed; `node --check` passed.
+
+**Blockers / questions for Daivik:** None.
+
+---
+
 ## 2026-12-20 05:55 IST · p106 Hindi pack choices in Auto Counter · Parv Dua
 
 **Branch / PR:** `p106-counter-hindi-pack-choices`.

@@ -492,25 +492,26 @@ async def ask(ctx: Ctx, cycle: AgentCycle, r: Request, shop: str, text: str, mem
              kind=r.kind)
     ctx.event("request.created", "request", r.id, request_payload(r), shops=(r.shop_id,), version=r.version)
     if prefers_whatsapp(mem, r.shop_id):
-        r.whatsapp_at = ctx.now
-        # The day book says once, above the feed, that WhatsApp is simulated (ADR-042); not on every line.
-        ctx.step(cycle, "fallback", f"{shop} usually answers on WhatsApp: sent the same question there too.", rnd,
-                 request_id=str(r.id), simulated_channel="whatsapp")
-        await send_whatsapp(ctx, r, "preferred_channel")
+        if await send_whatsapp(ctx, r, "preferred_channel"):
+            r.whatsapp_at = ctx.now
+            # The day book says once, above the feed, that WhatsApp is simulated (ADR-042); not on every line.
+            ctx.step(cycle, "fallback", f"{shop} usually answers on WhatsApp: sent the same question there too.", rnd,
+                     request_id=str(r.id), simulated_channel="whatsapp")
     elif whatsapp_everyone():
-        r.whatsapp_at = ctx.now
-        ctx.step(cycle, "fallback", f"Sent the same question to {shop} on WhatsApp too.", rnd, request_id=str(r.id))
-        await send_whatsapp(ctx, r, "ask_all")
+        if await send_whatsapp(ctx, r, "ask_all"):
+            r.whatsapp_at = ctx.now
+            ctx.step(cycle, "fallback", f"Sent the same question to {shop} on WhatsApp too.", rnd, request_id=str(r.id))
 
 
 def whatsapp_everyone() -> bool:
-    """p67 demo switch: with the bridge on and WHATSAPP_ASK_ALL set, every question also goes on WhatsApp."""
+    """p67 demo switch: with the bridge on, WHATSAPP_ASK_ALL, and WHATSAPP_DEMO_TO set, copy every question."""
     from messaging.whatsapp import is_live
 
-    return is_live() and get_settings().whatsapp_ask_all
+    s = get_settings()
+    return is_live() and s.whatsapp_ask_all and bool(s.whatsapp_demo_to)
 
 
-async def send_whatsapp(ctx: Ctx, r: Request, reason: str) -> None:
+async def send_whatsapp(ctx: Ctx, r: Request, reason: str) -> bool:
     """The WhatsApp fallback (**Simulated**): the same message, rendered in the owner's language, through the
     sender seam. The audit row keeps the text (the accountant's view drops it); the log line never does."""
     from messaging import templates as T
@@ -533,10 +534,11 @@ async def send_whatsapp(ctx: Ctx, r: Request, reason: str) -> None:
         log.warning("whatsapp.failed request=%s key=%s error=%s", r.id, r.message_key, type(exc).__name__)
         audit(s, ctx.route.distributor_id, None, "message.whatsapp_failed", "request", r.id,
               {"shop_id": r.shop_id, "reason": reason, "key": r.message_key, "error": type(exc).__name__})
-        return
+        return False
     audit(s, ctx.route.distributor_id, None, "message.whatsapp_simulated", "request", r.id,
           {"shop_id": r.shop_id, "reason": reason, "key": r.message_key, "locale": locale, "text": text,
            "simulated": res.simulated, "label": res.label})
+    return True
 
 
 def request_payload(r: Request, reason: str | None = None) -> dict:
@@ -1108,12 +1110,12 @@ async def sweep(ctx: Ctx) -> int:
                       version=r.version)
             n += 1
         elif r.whatsapp_at is None and age >= min(timedelta(hours=WHATSAPP_AFTER_HOURS), window * 3 / 4):
-            r.whatsapp_at = ctx.now
-            s.add(r)
-            ctx.step(cycle, "fallback", f"Still no answer from {who}. Sent the question on WhatsApp.", prop.round,
-                     request_id=str(r.id), simulated_channel="whatsapp")
-            await send_whatsapp(ctx, r, "no_answer")
-            n += 1
+            if await send_whatsapp(ctx, r, "no_answer"):
+                r.whatsapp_at = ctx.now
+                s.add(r)
+                ctx.step(cycle, "fallback", f"Still no answer from {who}. Sent the question on WhatsApp.", prop.round,
+                         request_id=str(r.id), simulated_channel="whatsapp")
+                n += 1
     return n + await cancel_never_left(ctx)  # after the expiries: an unanswered new van day ends first
 
 

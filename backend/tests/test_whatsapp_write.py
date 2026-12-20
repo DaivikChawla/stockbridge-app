@@ -47,6 +47,62 @@ def test_row_missing_blocks_incomplete_rows():
     assert _row_missing(row) == []
 
 
+def test_bool_values_are_rejected_as_numbers():
+    row = {
+        "item_id": "maggi-70g",
+        "qty": True,
+        "mrp_paise": False,
+        "purchase_cost_paise": True,
+        "batch_code": "B1",
+        "expiry_on": "2027-06-30",
+    }
+    assert _row_missing(row) == ["qty", "mrp", "cost"]
+    from capture.catalogue import Catalogue, CItem
+
+    cat = Catalogue([CItem(id="maggi-70g", label="Maggi 70g", price=1400, aliases=("maggi",))])
+    rows = whatsapp_write._build_rows_from_ai_items(
+        [{"name": "Maggi", "qty": True, "mrp_rs": False, "cost_rs": True, "batch": "B1", "exp": "2027-06-30"}],
+        cat,
+    )
+    assert rows[0]["qty"] is None
+    assert rows[0]["mrp_paise"] is None
+    assert rows[0]["purchase_cost_paise"] is None
+
+
+def test_bill_draft_to_rows_preserves_zero_net_cost():
+    from capture.bill_photo import BillPhotoDraft, BillPhotoRow
+    from capture.catalogue import Catalogue, CItem
+
+    cat = Catalogue([CItem(id="maggi-70g", label="Maggi 70g", price=1400, aliases=("maggi",))])
+    draft = BillPhotoDraft(rows=[BillPhotoRow(
+        line_label="Maggi 70g",
+        item_id="maggi-70g",
+        unit_kind="packs",
+        ordered_qty=10,
+        mrp_paise=1400,
+        purchase_cost_paise=1100,
+        net_cost_paise=0,
+        batch_code="B1",
+    )])
+    rows = whatsapp_write.bill_draft_to_rows(draft, cat)
+    assert rows[0]["purchase_cost_paise"] == 0
+
+
+def test_chatter_fallback_and_explicit_confirm_code_prompt():
+    assert whatsapp_write._looks_like_stock_entry("10 Maggi MRP 14") is True
+    assert whatsapp_write._looks_like_stock_entry("Parle-G 5 packs batch B1") is True
+    assert whatsapp_write._looks_like_stock_entry("thanks bhai") is False
+    assert whatsapp_write._looks_like_stock_entry("good morning") is False
+    draft = WhatsappActivity(
+        distributor_id=uuid.uuid4(), shop_id=SHARMA, short_code="WA999ZZZ", message_id="m-code",
+        source="text", status="edited", summary="Synthetic draft",
+    )
+    out = whatsapp_write._require_code_reply(draft)
+    assert out.action == "rejected"
+    assert "CONFIRM WA999ZZZ" in out.reply_text
+    assert "CONFIRM WAXXXXXX" in whatsapp_write._require_code_reply(None).reply_text
+
+
 def test_parse_helpers():
     assert _parse_rupees_paise("14") == 1400
     assert _parse_rupees_paise("Rs 11.50") == 1150
