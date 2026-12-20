@@ -26,6 +26,20 @@ Newest entry at the top. Every session, by any person or any agent, adds one ent
 
 **Blockers / questions for Daivik:** whether to set the three switches on Azure (setting the reset secret turns the dashboard's Reset button off).
 
+## 2026-12-20 05:40 IST · p105 Auto Counter chips recognition · Parv Dua
+
+**Branch / PR:** `p105-counter-chips-alias`.
+
+**Done:** The Counter derives spoken chips aliases from active catalogue packs, including Lay’s rows without the stored aliases. It keeps generic pack choices, recognizes Hindi variants, and rejects bare “chip” as a plural snack alias unless it is explicitly listed. The synthetic Counter API flow produced one Lay’s line and saved it after a ₹10 payment.
+
+**Not done / next step:** Verify the spoken phrase through the microphone on the demo S24 after the reviewed backend is deployed.
+
+**Decisions:** ADR p105 in `docs/DECISIONS.md`.
+
+**Gates:** Ruff, parser, live catalogue and Counter API tests on disposable Postgres. Synthetic fallback probe used three transcripts and a catalogue without generic chips aliases. Both providers returned Lay’s plus Kurkure for at least one successful request. Provider-specific statuses and timings are in the PR.
+
+**Blockers / questions for Daivik:** Review and merge. The deployed catalogue and handset transcript at the time of the reported miss were not captured.
+
 ---
 
 ## 2026-12-20 05:40 IST · p87 New stock gets no expiry prediction for its first week · Claude Code (thread)

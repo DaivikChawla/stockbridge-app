@@ -112,6 +112,14 @@ def from_rows(rows: Iterable[Any]) -> Catalogue:
     for r in rows:
         if not getattr(r, "active", True):
             continue
-        names = list(dict.fromkeys([*r.aliases, *local_name_list(r.local_names)]))
+        names = [*r.aliases, *local_name_list(r.local_names)]
+        label_words = tokens(r.name)
+        # Older or manually entered packs can be missing the generic spoken name.
+        chips_pack = (label_words[:1] == ["lays"] or
+                      (getattr(r, "category", None) == "snacks" and "chips" in label_words) or
+                      any("chips" in tokens(name) or "चिप्स" in tokens(name) for name in names))
+        if chips_pack:
+            names.extend(("chips", "चिप्स"))
+        names = list(dict.fromkeys(names))
         items.append(CItem(r.id, f"{r.name} {r.pack}", r.mrp_paise, tuple(names)))
     return Catalogue(items, in_paise=True)

@@ -880,3 +880,7 @@ Per-row, per-entry, per-stamp, per-stop and per-page chips are removed. The READ
 **Context.** A malformed thousands group such as `1,00` could become ₹1.00 on a stock receipt.
 
 **Decision.** Stock-intake price fields accept a period before paise and commas in valid Indian or international thousands groups. Invalid grouping leaves the draft open for correction. A confirmed route change or rolled-back write leaves the draft editable. An uncertain write keeps its original retry key.
+
+## ADR p105: Generic spoken chips aliases in the Counter (20 Dec 2026)
+
+**Decision.** Build the aliases from active catalogue packs that name chips or are Lay’s. Match them locally and preserve pack candidates for the checksum and owner picker. A brand followed or preceded by the generic term retains the branded candidates. Keep the spoken count and use any explicitly stated price to narrow the candidates.

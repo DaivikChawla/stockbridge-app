@@ -550,3 +550,30 @@ def test_a_changed_count_does_not_free_it_for_the_next_line(fake_llm):
                                         ("do bada maggi", ("maggi_56",)), ("maggi 2 bada", ("maggi_56",))])
 def test_a_size_word_before_the_item_or_after_its_count_picks_the_pack(words, ids):
     assert set(got(capture.rule_parse(words, CAT))) == {ids}
+
+
+@pytest.mark.parametrize(("words", "qty"), [
+    ("ek chips dedo", 1), ("do chips dedo", 2), ("एक चिप्स दे दो", 1), ("एक चिपस देदो", 1),
+])
+def test_generic_chips_works_without_stored_alias(words, qty):
+    catalogue = from_rows([SimpleNamespace(id="lays_10", name="Lay's", pack="₹10", mrp_paise=1000,
+                                           aliases=["lays"], local_names={}, active=True)])
+    assert got(capture.rule_parse(words, catalogue)) == {("lays_10",): qty}
+
+
+def test_chips_keep_pack_choices_and_respect_brand_and_price():
+    catalogue = from_rows([
+        SimpleNamespace(id=item_id, name=name, pack=str(price), mrp_paise=price, category="snacks",
+                        aliases=aliases, local_names={}, active=True)
+        for item_id, name, price, aliases in [
+            ("lays_10", "Lay's", 1000, ["lays"]),
+            ("other_20", "Other Potato Chips", 2000, ["other"]),
+        ]
+    ])
+    assert got(capture.rule_parse("ek chips dedo", catalogue)) == {("lays_10", "other_20"): 1}
+    assert got(capture.rule_parse("ek lays chips dedo", catalogue)) == {("lays_10",): 1}
+    assert got(capture.rule_parse("ek chips lays dedo", catalogue)) == {("lays_10",): 1}
+    assert got(capture.rule_parse("ek das rupaye wali chips", catalogue)) == {("lays_10",): 1}
+    assert capture.rule_parse("chip repair", catalogue) == []
+    lines, removals, _, _ = capture.parse_with_removals("chips rehne do", False, catalogue)
+    assert lines == [] and got(removals) == {("lays_10", "other_20"): 1}
