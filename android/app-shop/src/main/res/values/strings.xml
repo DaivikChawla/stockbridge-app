@@ -11,6 +11,7 @@
     <string name="dest_khata">Khata</string>
     <string name="dest_reorder">Reorder</string>
     <string name="dest_report">Weekly report</string>
+    <string name="dest_distributors">Distributors</string>
     <string name="dest_settings">Settings</string>
 
     <string name="purpose_counter">The counter phone hears what customers ask for, and the UPI alert closes the bill.</string>

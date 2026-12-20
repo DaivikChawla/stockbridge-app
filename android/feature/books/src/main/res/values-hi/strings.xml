@@ -123,4 +123,24 @@
     <string name="books_khata_info_1">1. यह आपकी दुकान का निजी उधार खाता है। डिस्ट्रीब्यूटर इसे कभी नहीं देखता।</string>
     <string name="books_khata_info_2">2. + उधार जोड़ें से लिखकर या बोलकर नया उधार या भुगतान दर्ज करें।</string>
     <string name="books_khata_info_3">3. किसी भी ग्राहक पर टैप करके भुगतान मिले लिखें या सिम्युलेटेड रिमाइंडर भेजें।</string>
+    <!-- Distributors (p115) -->
+    <string name="books_dist_title">डिस्ट्रीब्यूटर</string>
+    <string name="books_dist_owner_only">डिस्ट्रीब्यूटर और ऑर्डर सिर्फ़ दुकान के मालिक को दिखते हैं।</string>
+    <string name="books_dist_unnamed">आपका डिस्ट्रीब्यूटर</string>
+    <string name="books_dist_supplies">अपनी वैन के रूट पर आपकी दुकान को माल देता है।</string>
+    <string name="books_dist_products_count">बिकने वाले सामान: %1$d</string>
+    <string name="books_dist_part_failed">यह हिस्सा लोड नहीं हुआ। वापस जाकर फिर खोलें।</string>
+    <string name="books_dist_orders_title">आपके भेजे ऑर्डर</string>
+    <string name="books_dist_orders_empty">अभी कोई ऑर्डर नहीं भेजा। दोबारा ऑर्डर से भेजा ऑर्डर यहाँ दिखेगा।</string>
+    <string name="books_dist_order_day">वैन का दिन %1$s</string>
+    <string name="books_dist_order_line">%1$d × %2$s</string>
+    <string name="books_dist_order_total">कुल %1$s</string>
+    <string name="books_dist_returns_title">वापसी और क्रेडिट नोट</string>
+    <string name="books_dist_returns_empty">अभी कुछ वापस नहीं भेजा। Stockbridge से स्टॉक वापस जाने पर उसका क्रेडिट नोट यहाँ दिखेगा।</string>
+    <string name="books_dist_doc_meta">%1$s · %2$s</string>
+    <string name="books_dist_open_doc">%1$s खोलें</string>
+    <string name="books_dist_products_title">ये क्या बेचते हैं</string>
+    <string name="books_dist_products_empty">अभी कोई सामान नहीं दिखाया गया।</string>
+    <string name="books_dist_item_name">%1$s %2$s</string>
+    <string name="books_dist_mrp">MRP %1$s</string>
 </resources>

@@ -23,6 +23,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object Report
 
+/** Who the shop buys from: orders sent, returns and what they sell (p115). */
+@Serializable data object Distributors
+
 @Serializable data object Settings
 
 @Serializable data object Catalogue

@@ -11,6 +11,7 @@
     <string name="dest_khata">खाता</string>
     <string name="dest_reorder">दोबारा ऑर्डर</string>
     <string name="dest_report">हफ़्ते की रिपोर्ट</string>
+    <string name="dest_distributors">डिस्ट्रीब्यूटर</string>
     <string name="dest_settings">सेटिंग</string>
 
     <string name="purpose_counter">काउंटर का फ़ोन सुनता है कि ग्राहक क्या माँग रहे हैं, और UPI अलर्ट से बिल पूरा होता है।</string>
