@@ -35,6 +35,7 @@ from app.models.tables import (
     Event,
     KhataEntry,
     Lot,
+    ReorderSuggestion,
     Route,
     Sale,
     SaleLine,
@@ -145,6 +146,12 @@ DEMO_KHATA = [
     ("Venkatesh sir", 90, 1, 9, 35, "voice"),
 ]
 KHATA_SHOP = "sharma"
+# p115: two orders Sri Sai already sent to the distributor (the Distributors screen's order history). Van days in the
+# past, so the Reorder screen still makes this week's suggestion. (days ago, [(item, qty)])
+DEMO_PAST_ORDERS = [
+    (10, [("parle_g_10", 30), ("maggi_14", 20), ("surf_10", 12), ("lays_10", 20)]),
+    (3, [("goodday_10", 12), ("dairymilk_10", 20), ("tata_salt_1kg", 10)]),
+]
 
 
 STAFF = [  # (key, name, phone, role, helper_org)
@@ -229,7 +236,7 @@ async def check_demo_target(session: AsyncSession) -> Distributor | None:
 async def load_demo(session: AsyncSession, today: date | None = None, *, with_books: bool = False) -> dict[str, int]:
     """Replace the demo data. The caller commits (and, in the API, holds every route lock).
 
-    `with_books` adds Sri Sai's opening khata (p112). The demo reset and the command line turn it on; the tests'
+    `with_books` adds Sri Sai's opening khata (p112) and two orders it sent before (p115). The demo reset and the command line turn it on; the tests'
     seed leaves it off, so their khata checks start from an empty book."""
     dist = await check_demo_target(session)
     if today is None:
@@ -367,8 +374,18 @@ async def load_demo(session: AsyncSession, today: date | None = None, *, with_bo
                             source=src, created_by_user_id=users[KHATA_SHOP].id)
                  for i, (who, rupees, ago, hh, mm, src) in enumerate(DEMO_KHATA)]
         session.add_all(khata)
+        by_id = {c.id: c for c in items}
+        for n, (ago, order) in enumerate(DEMO_PAST_ORDERS):
+            order_lines = [{"item_id": i, "name": f"{by_id[i].name} {by_id[i].pack}", "qty": q,
+                      "unit_price_paise": by_id[i].unit_cost_paise, "amount_paise": q * by_id[i].unit_cost_paise,
+                      "source": "fresh", "lot_id": None, "days_of_cover": None, "reason": ""} for i, q in order]
+            session.add(ReorderSuggestion(id=sid("reorder", f"{KHATA_SHOP}:{n}"), distributor_id=DISTRIBUTOR_ID,
+                                          shop_id=sid("shop", KHATA_SHOP), for_on=today - timedelta(days=ago),
+                                          lines=order_lines,
+                                          budget_left_paise=sum(ln["amount_paise"] for ln in order_lines),
+                                          status="sent"))
         await session.flush()
-    books = {"khata_entries": len(khata)} if with_books else {}
+    books = {"khata_entries": len(khata), "past_orders": len(DEMO_PAST_ORDERS)} if with_books else {}
     return {"distributors": 1, "routes": 1, "shops": len(shop_specs), "users": len(users),
             "catalogue_items": len(ITEMS) + len(LIVE_EXTRAS), "batches": len(batches), "lots": len(lots), "consents": len(consents),
             "sales": len(sales), "sale_lines": len(lines), **books}

@@ -60,6 +60,7 @@ data class HomeNav(
     val openKhata: () -> Unit = {},
     val openReorder: () -> Unit = {},
     val openReport: () -> Unit = {},
+    val openDistributors: () -> Unit = {},
     val openManual: () -> Unit = {},
     val openSettings: () -> Unit = {}
 )
@@ -162,6 +163,7 @@ fun HomeContent(
                 LinkRow(stringResource(R.string.dest_khata), nav.openKhata)
                 LinkRow(stringResource(R.string.dest_reorder), nav.openReorder)
                 LinkRow(stringResource(R.string.dest_report), nav.openReport)
+                LinkRow(stringResource(R.string.dest_distributors), nav.openDistributors)
                 LinkRow(stringResource(R.string.dest_manual), nav.openManual)
             }
         }

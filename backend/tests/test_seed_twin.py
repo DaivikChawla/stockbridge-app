@@ -160,14 +160,14 @@ async def test_demo_reset_opens_sri_sais_khata(db):
     from app.api.shopbooks import khata_book
     from app.db import sessionmaker
     from app.models.tables import KhataEntry
-    from app.seed.load import DEMO_KHATA, load_demo
+    from app.seed.load import DEMO_KHATA, DEMO_PAST_ORDERS, load_demo
     from tests.conftest import DEMO_TODAY
 
     async with sessionmaker()() as s:
         plain = await load_demo(s, DEMO_TODAY)
         counts = await load_demo(s, DEMO_TODAY, with_books=True)
         await s.commit()
-    assert counts == {**plain, "khata_entries": len(DEMO_KHATA)}
+    assert counts == {**plain, "khata_entries": len(DEMO_KHATA), "past_orders": len(DEMO_PAST_ORDERS)}
     async with sessionmaker()() as s:
         rows = (await s.exec(select(KhataEntry).order_by(col(KhataEntry.noted_at).desc()))).all()
     assert {r.shop_id for r in rows} == {SHARMA} and all(r.sale_id is None for r in rows)
@@ -177,3 +177,20 @@ async def test_demo_reset_opens_sri_sais_khata(db):
         "Manju, tea stall": 0}
     assert book.total_due_paise == 70500
     assert all(not any(ch.isdigit() for ch in r.customer_label) for r in rows)  # never a phone number
+
+
+async def test_demo_reset_past_orders_leave_this_weeks_reorder_alone(db, client, login):
+    """p115: Sri Sai's two seeded orders are sent and in the past, so the Reorder screen still suggests this week's."""
+    from app.db import sessionmaker
+    from app.seed.load import load_demo
+    from tests.conftest import DEMO_TODAY
+
+    async with sessionmaker()() as s:
+        await load_demo(s, DEMO_TODAY, with_books=True)
+        await s.commit()
+    h = await login(SHARMA_OWNER)
+    sent = (await client.get(f"/v1/shops/{SHARMA}/reorder-suggestions?status=sent", headers=h)).json()["items"]
+    assert len(sent) == 2 and all(o["for_on"] < DEMO_TODAY.isoformat() for o in sent)
+    assert all(o["total_paise"] == sum(ln["amount_paise"] for ln in o["lines"]) > 0 for o in sent)
+    new = await client.post(f"/v1/shops/{SHARMA}/reorder-suggestions", headers=h)
+    assert new.status_code == 201 and new.json()["status"] == "suggested"

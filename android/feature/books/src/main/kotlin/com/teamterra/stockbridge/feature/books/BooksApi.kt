@@ -1,5 +1,6 @@
 package com.teamterra.stockbridge.feature.books
 
+import com.teamterra.stockbridge.core.model.api.DocumentPage
 import com.teamterra.stockbridge.core.model.api.KhataBook
 import com.teamterra.stockbridge.core.model.api.KhataCreate
 import com.teamterra.stockbridge.core.model.api.KhataEntryOut
@@ -68,6 +69,11 @@ class BooksApi(private val client: HttpClient, private val endpoint: ApiEndpoint
             contentType(ContentType.Application.Json)
             setBody(body)
         }
+    }
+
+    /** The shop's own drafts from the distributor: credit notes for stock sent back, invoices, clearance bills. */
+    suspend fun documents(shopId: String): ApiResult<DocumentPage> = safeApiCall {
+        client.get(url("/documents")) { parameter("shop_id", shopId) }
     }
 
     suspend fun weeklyReport(shopId: String): ApiResult<WeeklyReportOut> = safeApiCall { client.get(url("/shops/$shopId/weekly-report")) }

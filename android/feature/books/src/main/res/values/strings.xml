@@ -129,4 +129,24 @@
     <string name="books_khata_info_1">1. Private credit book for your shop only. The distributor never sees it.</string>
     <string name="books_khata_info_2">2. Tap + Add udhar to record credit or payment by typing or voice.</string>
     <string name="books_khata_info_3">3. Tap any customer to open their ledger, record Got paid, or send a Simulated reminder.</string>
+    <!-- Distributors (p115) -->
+    <string name="books_dist_title">Distributors</string>
+    <string name="books_dist_owner_only">Only the shop\'s owner sees its distributors and orders.</string>
+    <string name="books_dist_unnamed">Your distributor</string>
+    <string name="books_dist_supplies">Supplies your shop on its van route.</string>
+    <string name="books_dist_products_count">Products on sale: %1$d</string>
+    <string name="books_dist_part_failed">Couldn\'t load this part. Go back and open it again.</string>
+    <string name="books_dist_orders_title">Orders you sent</string>
+    <string name="books_dist_orders_empty">No orders sent yet. An order you send from Reorder shows here.</string>
+    <string name="books_dist_order_day">Van day %1$s</string>
+    <string name="books_dist_order_line">%1$d × %2$s</string>
+    <string name="books_dist_order_total">Total %1$s</string>
+    <string name="books_dist_returns_title">Returns and credit notes</string>
+    <string name="books_dist_returns_empty">Nothing sent back yet. When stock goes back through Stockbridge, its credit note shows here.</string>
+    <string name="books_dist_doc_meta">%1$s · %2$s</string>
+    <string name="books_dist_open_doc">Open %1$s</string>
+    <string name="books_dist_products_title">What they sell</string>
+    <string name="books_dist_products_empty">No products listed yet.</string>
+    <string name="books_dist_item_name">%1$s %2$s</string>
+    <string name="books_dist_mrp">MRP %1$s</string>
 </resources>
